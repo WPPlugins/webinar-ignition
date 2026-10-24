@@ -84,10 +84,26 @@ if ( ! function_exists( 'wi_participant_has_valid_access' ) ) {
 		// Explicit non-placeholder lid in the URL is authoritative: resolve in DB or deny.
 		// Do not fall through to the access cookie (that "healed" tampered lids after a prior visit).
 		if ( ! wi_participant_lid_is_placeholder( $lid_raw ) ) {
-			if ( ! is_object( $webinar_data ) || ! function_exists( 'webinarignition_get_lead_info' ) ) {
+			if ( ! is_object( $webinar_data ) ) {
 				return false;
 			}
-			$lead = webinarignition_get_lead_info( $lid_raw, $webinar_data, false );
+			// Hash-gate: a personal link carries a 40-hex hash. A numeric/foreign ?lid must DENY
+			// here (null) and never fall through to the access cookie. Use the ONE central
+			// resolver so the numeric gate and the host guard both apply; it returns null for a
+			// numeric lid outside a host preview and for an unknown hash (allow_synthetic=false).
+			// The participant's OWN numeric id echoed from their own signed cookie stays allowed.
+			if ( ctype_digit( (string) $lid_raw )
+				&& function_exists( 'wi_lid_matches_current_participant_cookie' )
+				&& wi_lid_matches_current_participant_cookie( $lid_raw ) ) {
+				return true;
+			}
+			if ( function_exists( 'wi_resolve_participant_lead' ) ) {
+				$lead = wi_resolve_participant_lead( $lid_raw, $webinar_data, false );
+			} elseif ( function_exists( 'webinarignition_get_lead_info' ) ) {
+				$lead = webinarignition_get_lead_info( $lid_raw, $webinar_data, false );
+			} else {
+				return false;
+			}
 			return ( ! empty( $lead ) && is_object( $lead ) );
 		}
 		if ( function_exists( 'wi_webinar_cookie_get_participant' ) ) {

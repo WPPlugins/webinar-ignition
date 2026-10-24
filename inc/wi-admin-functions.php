@@ -19,6 +19,39 @@ function wi_arm_admin_webinar_dashboard_locale() {
 
 add_action( 'admin_enqueue_scripts', 'webinarignition_enqueue_admin_scripts', 5 );
 
+/*
+ * WP chrome ceiling (Tobias 2026-09-27) — ONE file, ONE place to enqueue it:
+ * css/wi-wp-chrome-ceiling.css holds the decision, the two chrome rules and the single allowed
+ * exit for the host room teleprompter. Kept here (and not in a WI-screen-only branch) because
+ * WI lifts page-level elements above WP's chrome in places that are NOT WI screens: the
+ * frontend builder panel (1000009) and the frontend edit pencil (#wi-fea-fab, 999910). Two
+ * rules, no assets of their own — they are safe on every screen.
+ */
+if ( ! function_exists( 'wi_wp_chrome_ceiling_style_url' ) ) {
+	function wi_wp_chrome_ceiling_style_url() {
+		return WEBINARIGNITION_URL . 'css/wi-wp-chrome-ceiling.css';
+	}
+}
+
+if ( ! function_exists( 'wi_enqueue_wp_chrome_ceiling_frontend' ) ) {
+	/**
+	 * Frontend: only where WordPress actually shows its bar (logged-in with the bar on).
+	 * Without a bar there is nothing to keep above WI content, so no CSS is shipped.
+	 */
+	function wi_enqueue_wp_chrome_ceiling_frontend() {
+		if ( ! function_exists( 'is_admin_bar_showing' ) || ! is_admin_bar_showing() ) {
+			return;
+		}
+		wp_enqueue_style(
+			'wi-wp-chrome-ceiling',
+			wi_wp_chrome_ceiling_style_url(),
+			array(),
+			wi_fingerprint_asset_version( 'css/wi-wp-chrome-ceiling.css' )
+		);
+	}
+	add_action( 'wp_enqueue_scripts', 'wi_enqueue_wp_chrome_ceiling_frontend', 1 );
+}
+
 /**
  * Strip comments + whitespace from a JS file for inline embedding.
  * The source file (inc/js/wi-luxon-locale-patch.js) is the canonical single
@@ -45,6 +78,65 @@ if ( ! function_exists( 'webinarignition_minify_js' ) ) {
 }
 
 function webinarignition_enqueue_admin_scripts( $hook ) {
+	// WP chrome ceiling FIRST, before every stand-down guard: wp-admin, all screens (Tobias
+	// 2026-09-27). Deliberately not inside the WI-screen branch below — see the note at the hook.
+	wp_enqueue_style(
+		'wi-wp-chrome-ceiling',
+		wi_wp_chrome_ceiling_style_url(),
+		array(),
+		wi_fingerprint_asset_version( 'css/wi-wp-chrome-ceiling.css' )
+	);
+
+	// Farbschema „WebinarIgnition" (Tobias 2026-10-05).
+	//
+	// Vorher lag hier ein globaler <style>-Block, der ALLE neun WP-Schemata
+	// (fresh/blue/midnight/ocean/…) per !important auf Orange zog: auf jedem Screen,
+	// unabhaengig davon, was der Nutzer im Profil gewaehlt hatte. Das war nicht
+	// abwaehlbar — und genau das war der Fehler.
+	//
+	// Jetzt zwei klar getrennte Wege:
+	//   INNEN (WI-Schirme)  -> Brand-Farben sofort, ueber body.wi-admin-screen
+	//                          (Body-Class aus inc/menu.php) + css/wi-admin-wp-modern.css
+	//   AUSSEN (fremde Screens) -> nur, wenn der Nutzer dieses Schema im Profil waehlt
+	//
+	// Das Schema wird als echtes WordPress-Farbschema registriert: es erscheint im
+	// Profil neben Default/Fresh/Midnight, mit Haekchen, und laesst sich jederzeit
+	// wieder abwaehlen. Dann greift wieder das WP-Schema des Nutzers.
+
+	// Kachel-Vorschau im Profil (die drei Farbbalken). Ohne diese Registrierung
+	// kennt der Profil-Waehler das Schema nicht und zeigt es gar nicht erst an.
+	wp_admin_css_color(
+		'webinarignition',
+		__( 'WebinarIgnition', 'webinar-ignition' ),
+		WEBINARIGNITION_URL . 'css/wi-admin-wp-modern.css',
+		array( '#e64f1d', '#1d2327', '#ba3f17' ),
+		array( 'base' => '#f0f0f0', 'focus' => '#ba3f17', 'current' => '#e64f1d' )
+	);
+
+	// Zusaetzlich auf UNSEREN Seiten laden (Tobias 2026-10-05): dort gelten die
+	// Brand-Farben sofort, ohne dass jemand das Profil-Schema waehlt. Der Stand-down
+	// unten sorgt dafuer, dass das NICHT in fremdes wp-admin leakt.
+	add_action(
+		'admin_enqueue_scripts',
+		static function () {
+			if ( function_exists( 'webinarignition_admin_should_stand_down' )
+				&& webinarignition_admin_should_stand_down() ) {
+				return;
+			}
+			$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+			if ( ! $screen instanceof WP_Screen || false === strpos( (string) $screen->id, 'webinarignition' ) ) {
+				return;
+			}
+			wp_enqueue_style(
+				'wi-admin-brand',
+				WEBINARIGNITION_URL . 'css/wi-admin-wp-modern.css',
+				array(),
+				wi_fingerprint_asset_version( 'css/wi-admin-wp-modern.css' )
+			);
+		},
+		99999
+	);
+
 	// Stand down on non-WI admin screens + third-party editors (Thrive Architect, Elementor, Divi…).
 	// Prevents WI notice CSS/JS from leaking into every wp-admin page.
 	if ( function_exists( 'webinarignition_admin_should_stand_down' )
@@ -256,7 +348,7 @@ if ( ! function_exists( 'webinarignition_inline_critical_dashboard_css' ) ) {
 		:root {
 			--box-radius: 4px; --box-radius-md: 6px; --box-radius-xl: 10px; --box-radius-2xl: 15px;
 			--wi-color-primary: #e64f1d; --wi-color-white: #fff; --wi-color-black: #000;
-			--wi-bg-color: #f6f5fa; --wi-color-border-basic: #edecf2; --wi-color-black-light: #333;
+			--wi-bg-color: #f9f6ee; --wi-color-border-basic: #edecf2; --wi-color-black-light: #3c2f26;
 			--wi-color-bone-white: #F9F6EE; --wi-color-off-white: #FAF9F6; --wi-color-light-black-bg: #363538;
 			--wi-color-link: #0F52BA; --wi-color-input-gray-bg: #f0f0f1; --wi-color-input-border: #dfdfdf;
 			--wi-input-shadow: 0 2px 3px rgba(0,0,0,0.05);
@@ -264,19 +356,19 @@ if ( ! function_exists( 'webinarignition_inline_critical_dashboard_css' ) ) {
 			--wi-admin-box-shadow: 0 1px 2px 0 rgba(190,190,215,0.2);
 			--wi-heading-font: "Roboto";
 		}
-		#mWrapper{font-family:"Source Sans Pro",sans-serif,"Helvectica Neue";max-width:1560px;width:99%;margin:20px 0 0;font-smooth:always;-webkit-font-smoothing:antialiased}
-		#mLogo{width:100%;background-color:#1e1e1e;background-image:url(<?php echo esc_url( WEBINARIGNITION_URL . 'images/noise.png' ); ?>),url(<?php echo esc_url( WEBINARIGNITION_URL . 'images/logobg.png' ); ?>);background-repeat:repeat,no-repeat;background-position:top top,left bottom;border-top-left-radius:5px;border-top-right-radius:5px;border-bottom:3px solid rgba(0,0,0,.2);position:relative;display:flex;align-items:center;justify-content:space-between}
+		#mWrapper{font-family:"Source Sans Pro",sans-serif,"Helvectica Neue";max-width:100%;width:100%;margin:0;font-smooth:always;-webkit-font-smoothing:antialiased}
+		#mLogo{width:100%;background-color:#f3ece0;background-image:none;border:0;border-bottom:1px solid rgba(230,79,29,.16);border-radius:0;position:relative;display:flex;align-items:center;justify-content:space-between;min-height:64px;padding:0 16px}
 		.webinar_logo_license_cont{display:flex;gap:10px;align-items:center}
-		.editTop{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;position:relative;padding:9px 0;color:#fff}
+		.editTop{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;position:relative;padding:9px 16px;color:#3c2f26;background-color:#f3ece0}
 		.editTop .appinfo{flex:0 0 auto}
 		.editTop .appactionz{margin-left:auto}
-		.editArea{background-color:var(--wi-bg-color);border-bottom-right-radius:5px;border-bottom-left-radius:5px;box-shadow:0 2px 4px rgba(0,0,0,.26)}
-		.editNav{background-color:#202020;text-decoration:none;font-size:14px;border-top-left-radius:5px;border-top-right-radius:5px;font-weight:700;background-image:url(<?php echo esc_url( WEBINARIGNITION_URL . 'images/noise.png' ); ?>);overflow:hidden}
+		.editArea{background-color:var(--wi-bg-color);border-radius:0;box-shadow:none;border-bottom-right-radius:5px;border-bottom-left-radius:5px;box-shadow:0 2px 4px rgba(0,0,0,.26)}
+		.editNav{background-color:#f3ece0;text-decoration:none;font-size:14px;border-radius:0;font-weight:700;background-image:none;overflow:hidden;border-bottom:1px solid #e4d7c0}
 		.editItem{float:left;cursor:pointer;padding:10px 19px;font-size:12px;margin:0;text-align:center;border-right:1px dashed #3a3938;color:var(--wi-color-white)}
 		.editItem:hover{background-color:#e94f1c;background-image:url(<?php echo esc_url( WEBINARIGNITION_URL . 'images/noise.png' ); ?>);color:#f3e4de;border-right:1px dashed #e94f1c}
 		.editSelected{background-color:#e94f1c;background-image:url(<?php echo esc_url( WEBINARIGNITION_URL . 'images/noise.png' ); ?>);color:#f3e4de}
 		.appactionz{display:flex;align-items:center;justify-content:flex-end;gap:10px}
-		.webinarStatus{background-color:#3a383c;color:#fff;font-size:16px;text-decoration:none;font-weight:700;padding:10px 20px;float:left;text-shadow:1px 1px 0 rgba(0,0,0,.2)}.webinarStatusSelected{background-color:#e44d1b;color:#fff}.webinarStatus:hover{background-color:#e44d1b;color:#fff}.webinarStatusFirst{border-top-left-radius:5px;border-bottom-left-radius:5px}.webinarStatusEnd{border-top-right-radius:5px;border-bottom-right-radius:5px}
+		.webinarStatus{background-color:#f3ede0;color:#3c2f26;font-size:16px;text-decoration:none;font-weight:700;padding:10px 20px;float:left;text-shadow:1px 1px 0 rgba(0,0,0,.2)}.webinarStatusSelected{background-color:#e64f1d;color:#fff}.webinarStatus:hover{background-color:#e64f1d;color:#fff}.webinarStatusFirst{border-top-left-radius:5px;border-bottom-left-radius:5px}.webinarStatusEnd{border-top-right-radius:5px;border-bottom-right-radius:5px}
 		.infoSection{margin-top:20px;background-color:#f6f6f6;border:1px dashed #ddd;border-bottom:3px solid #d3d3d3;padding:15px 20px 0;background-image:url(<?php echo esc_url( WEBINARIGNITION_URL . 'images/watermarklogo.png' ); ?>),url(<?php echo esc_url( WEBINARIGNITION_URL . 'images/noise.png' ); ?>);background-repeat:no-repeat,repeat;background-position:right -20px,top;border-radius:5px;text-shadow:1px 1px 0 #fff;flex-direction:column;gap:10px}
 		</style>
 		<?php

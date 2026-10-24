@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
  * Gated on the same staging flag as the rest of Phase 1 - live installs never render this.
  * @var $webinar_data
  */
-if ( ! function_exists( 'wi_interactive_webinar_enabled' ) || ! wi_interactive_webinar_enabled() ) {
+if ( ! function_exists( 'wi_host_teleprompter_enabled' ) || ! wi_host_teleprompter_enabled() ) {
 	return;
 }
 
@@ -36,27 +36,50 @@ $wi_tr                      = isset( $_wi_prompter_data['translations'] ) ? $_wi
 					<span class="wi-prompter-mode-icon" aria-hidden="true"></span>
 					<span class="wi-prompter-mode-label"><?php echo esc_html__( 'Edit', 'webinar-ignition' ); ?></span>
 				</button>
-				<label class="wi-prompter-speech" title="<?php echo esc_attr( $wi_tr['stt_on'] ?? __( 'Voice triggers', 'webinar-ignition' ) ); ?>">
+				<label class="wi-prompter-speech" title="<?php echo esc_attr__( 'Microphone: listens to you while you read. Switch on to mark what you said and to fire beats by speaking their name. Nothing is recorded or sent anywhere but the recognition service.', 'webinar-ignition' ); ?>">
 					<button type="button" id="wiPrompterMic" class="wi-prompter-mic" aria-label="<?php echo esc_attr( $wi_tr['stt_on'] ?? __( 'Voice triggers', 'webinar-ignition' ) ); ?>" aria-pressed="false">
 						<span class="wi-prompter-mic-icon" aria-hidden="true"></span>
 					</button>
-					<select id="wiPrompterLang" class="wi-prompter-lang" title="<?php echo esc_attr( $wi_tr['stt_lang'] ?? __( 'Language', 'webinar-ignition' ) ); ?>">
-						<option value=""><?php echo esc_html( $wi_tr['stt_auto'] ?? __( 'Auto', 'webinar-ignition' ) ); ?></option>
+					<select id="wiPrompterLang" class="wi-prompter-lang" title="<?php echo esc_attr__( 'Language the recognition listens in. "Auto" uses the language of this webinar. Change it and the recognition restarts with the new language straight away.', 'webinar-ignition' ); ?>">
+						<?php /* "Automatisch (<Webinar-Sprache>)" — der Host sieht die wirksame Sprache (Tobias 2026-10-07). */ ?>
+						<?php $wi_prompter_auto_tag = ( isset( $_wi_prompter_data['webinar_lang'] ) && '' !== $_wi_prompter_data['webinar_lang'] ) ? strtoupper( (string) $_wi_prompter_data['webinar_lang'] ) : ''; ?>
+						<option value=""><?php echo esc_html( ( $wi_tr['stt_auto'] ?? __( 'Auto', 'webinar-ignition' ) ) . ( '' !== $wi_prompter_auto_tag ? ' (' . $wi_prompter_auto_tag . ')' : '' ) ); ?></option>
 						<?php foreach ( wi_mic_speech_lang_choices() as $_wi_prompter_lang_code => $_wi_prompter_lang_label ) : ?>
 							<option value="<?php echo esc_attr( $_wi_prompter_lang_code ); ?>"><?php echo esc_html( strtoupper( $_wi_prompter_lang_code ) . ' — ' . $_wi_prompter_lang_label ); ?></option>
 						<?php endforeach; ?>
 					</select>
 				</label>
-				<label class="wi-prompter-fireline-toggle">
+				<?php /* Hover-Texte (Tobias 2026-10-07): jeder Schalter erklärt beim Überfahren in
+				        einfachen Worten, was er TUT. */ ?>
+				<label class="wi-prompter-fireline-toggle" title="<?php echo esc_attr__( 'Fire line: when you read past a trigger line (a poll, a slide, a call to action in your script), it fires by itself into the room. Off = you fire each one yourself with "Trigger".', 'webinar-ignition' ); ?>">
 					<input type="checkbox" id="wiPrompterAutoFire" checked>
 					<span><?php echo esc_html( $wi_tr['fire_line'] ?? __( 'Fire line', 'webinar-ignition' ) ); ?></span>
 				</label>
-				<label class="wi-prompter-follow-toggle" title="<?php echo esc_attr__( 'Auto-scroll follows your speech', 'webinar-ignition' ); ?>">
+				<label class="wi-prompter-follow-toggle" title="<?php echo esc_attr__( 'Follow: the script scrolls along as you speak, so your place stays at the top. Off = you scroll yourself.', 'webinar-ignition' ); ?>">
 					<input type="checkbox" id="wiPrompterFollow" checked>
 					<span><?php echo esc_html__( 'Follow', 'webinar-ignition' ); ?></span>
 				</label>
+				<?php /* Wort-Markierung (Tobias 2026-10-06): erkannte Worte grün mitlaufen lassen.
+				        Gleicher Knopf, gleiche id wie im Raum-Streifen — das geteilte JS treibt beide. */ ?>
+				<label class="wi-prompter-wordmark-toggle" title="<?php echo esc_attr__( 'Words: marks in green every word your voice recognition already heard — so you see how far along you are. Display only; it changes nothing.', 'webinar-ignition' ); ?>">
+					<input type="checkbox" id="wiPrompterWordMark" checked>
+					<span><?php echo esc_html( $wi_tr['word_mark'] ?? __( 'Words', 'webinar-ignition' ) ); ?></span>
+				</label>
+				<?php /* Schriftgröße (Tobias 2026-10-08): Schieber kleiner/größer — neben Breite und Höhe. */ ?>
+				<div class="wi-prompter-fontsize" title="<?php echo esc_attr__( 'Text size in the prompter — for good and for weak eyes. Remembered.', 'webinar-ignition' ); ?>">
+					<button type="button" id="wiPrompterFontMinus" class="wi-prompter-fontsize-btn" aria-label="<?php echo esc_attr__( 'Smaller text', 'webinar-ignition' ); ?>">&minus;</button>
+					<input type="range" id="wiPrompterFontRange" class="wi-prompter-fontsize-range" min="14" max="48" step="1" value="20" aria-label="<?php echo esc_attr__( 'Text size', 'webinar-ignition' ); ?>">
+					<button type="button" id="wiPrompterFontPlus" class="wi-prompter-fontsize-btn" aria-label="<?php echo esc_attr__( 'Larger text', 'webinar-ignition' ); ?>">+</button>
+				</div>
 			</div>
 			<div class="wi-prompter-stt-status" id="wiPrompterSttStatus"></div>
+			<?php /* Live-Erkennungsanzeige (Tobias 2026-10-07): wörtlich, was die Spracherkennung hört — zum Vergleich beim Testen. */ ?>
+			<div class="wi-prompter-heard" id="wiPrompterHeard">
+				<span class="wi-prompter-heard-label"><?php echo esc_html__( 'hears:', 'webinar-ignition' ); ?></span>
+				<span class="wi-prompter-heard-text" id="wiPrompterHeardText"></span>
+				<span class="wi-prompter-heard-meter" id="wiPrompterHeardMeter" title="<?php echo esc_attr__( 'Speak quality: green = recognized well', 'webinar-ignition' ); ?>"><span class="wi-prompter-heard-meter-fill" id="wiPrompterHeardMeterFill"></span></span>
+				<button type="button" class="wi-prompter-heard-hide" id="wiPrompterHeardHide" aria-label="<?php echo esc_attr__( 'Hide this line', 'webinar-ignition' ); ?>">&times;</button>
+			</div>
 			<div class="wi-prompter-browser-notice-wrap" id="wiPrompterBrowserNotice" style="display:none;">
 				<p class="wi-prompter-browser-notice"><?php echo esc_html( $wi_tr['browser_notice'] ?? __( 'Speech recognition not supported in this browser.', 'webinar-ignition' ) ); ?></p>
 			</div>
@@ -64,7 +87,13 @@ $wi_tr                      = isset( $_wi_prompter_data['translations'] ) ? $_wi
 			<p class="wi-prompter-hint"><?php echo esc_html( $_wi_prompter_data['paste_hint'] ?? $wi_tr['paste_hint'] ?? '' ); ?></p>
 			<div class="wi-prompter-editor-area">
 				<textarea id="wiPrompterSource" spellcheck="false" placeholder="<?php echo esc_attr( $wi_tr['script_label'] ?? __( 'Teleprompter script', 'webinar-ignition' ) ); ?>"><?php echo esc_textarea( $wi_prompter_initial_script ); ?></textarea>
-				<div id="wiPrompterView" class="wi-prompter-view"></div>
+				<div class="wi-prompter-readbox" id="wiPrompterReadBox">
+					<div id="wiPrompterView" class="wi-prompter-view"></div>
+					<?php /* Größe vom Host einstellbar (Tobias 2026-10-07): rechts und unten ziehen, wird gemerkt. */ ?>
+					<span class="wi-prompter-resize wi-prompter-resize-e" id="wiPrompterResizeE" title="<?php echo esc_attr__( 'Drag to set the width', 'webinar-ignition' ); ?>"></span>
+					<span class="wi-prompter-resize wi-prompter-resize-s" id="wiPrompterResizeS" title="<?php echo esc_attr__( 'Drag to set the height', 'webinar-ignition' ); ?>"></span>
+					<span class="wi-prompter-resize wi-prompter-resize-se" id="wiPrompterResizeSE" title="<?php echo esc_attr__( 'Drag to set width and height', 'webinar-ignition' ); ?>"></span>
+				</div>
 			</div>
 			<p class="wi-prompter-hint"><?php echo esc_html( $_wi_prompter_data['beats_hint'] ?? '' ); ?> <?php echo esc_html( $_wi_prompter_data['skip_hint'] ?? '' ); ?></p>
 			<div class="wi-prompter-rating">

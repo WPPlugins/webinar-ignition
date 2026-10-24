@@ -139,7 +139,11 @@ if ( ! function_exists( 'wi_mark_lead_confirmed_once' ) ) {
 		if ( ! function_exists( 'webinarignition_get_lead_info' ) ) {
 			return;
 		}
-		$lead_info = webinarignition_get_lead_info( $lid, $webinar_data, false );
+		// Hash-gate: $lid is the request ?lid — resolve through the ONE guarded resolver so a
+		// numeric id cannot mark/notify a stranger as confirmed (host preview exempt).
+		$lead_info = function_exists( 'wi_resolve_participant_lead' )
+			? wi_resolve_participant_lead( $lid, $webinar_data, false )
+			: webinarignition_get_lead_info( $lid, $webinar_data, false );
 		if ( empty( $lead_info ) || empty( $lead_info->ID ) ) {
 			return;
 		}

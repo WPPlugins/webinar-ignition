@@ -11,12 +11,24 @@ $wpdb->get_row(
 );
 
 $lid  = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : '';
-$lead = $lid ? webinarignition_get_lead_info( $lid, $webinar_data, false ) : (object) [];
+// Stufe B FUND 1 (2026-10-02): the ONE central host guard (preview exempt) — a host without
+// preview must not export a FOREIGN participant's calendar via a raw ?lid lookup.
+$lead = '';
+if ( '' !== $lid ) {
+	$lead = function_exists( 'wi_resolve_participant_lead' )
+		? wi_resolve_participant_lead( $lid, $webinar_data, false )
+		: webinarignition_get_lead_info( $lid, $webinar_data, false );
+}
+if ( ! is_object( $lead ) ) {
+	$lead = (object) [];
+}
 $lid  = WiCalendarExport::resolve_request_lid( $webinar_data, $lead, $webinar_id );
 if ( '' === $lid ) {
 	WiCalendarExport::calendar_export_abort_without_lid();
 }
-$lead = webinarignition_get_lead_info( $lid, $webinar_data, false );
+$lead = function_exists( 'wi_resolve_participant_lead' )
+	? wi_resolve_participant_lead( $lid, $webinar_data, false )
+	: webinarignition_get_lead_info( $lid, $webinar_data, false );
 $_GET['lid'] = $lid;
 
 [ $start_utc, $end_utc ] = WiCalendarExport::live_range_utc( $webinar_data, $lead );

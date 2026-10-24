@@ -48,6 +48,14 @@ final class WebinarIgnition {
     protected static $agent_stack_loaded = false;
 
     /**
+     * Whether the embedded WI prompter (inc/wi-prompter/wi-prompter.php) has been
+     * loaded on this request.
+     *
+     * @var bool
+     */
+    protected static $wi_prompter_loaded = false;
+
+    /**
      * Main WebinarIgnition Instance.
      *
      * Ensures only one instance of WebinarIgnition is loaded or can be loaded.
@@ -783,6 +791,11 @@ final class WebinarIgnition {
         // Webinar je Kanal fuer die abgesegneten Einladungstexte. Nach dem Launch-Kit geladen,
         // weil es dessen Schreibmuster (wi_launch_kit_write_campaign_field) mitbenutzt.
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-invite-texts.php' );
+        // THEMA-wi-approved-texts (Tobias 2026-10-05): der dauerhafte Besitz der FERTIGEN,
+        // ABGESEGNETEN Texte je Kampagne (`wi_approved_texts_json`) — Nachbar des
+        // Einladungs-Speichers, gleiches Schreibmuster. Nach wi-invite-texts geladen, weil es
+        // wi_invite_texts_get() fuer den Einladungs-Verweis mitliest.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-approved-texts.php' );
         // #A2170: die Mailtexte einer KI-Kampagne entstehen nach dem Anlegen im Hintergrund,
         // damit der Gastgeber seine Anmeldeseite sofort bekommt statt nach zehn Minuten einen
         // Abbruch. Nach dem Einladungs-Kit geladen, weil es dessen Schreibmuster mitbenutzt.
@@ -810,6 +823,106 @@ final class WebinarIgnition {
     }
 
     /**
+     * Lazy-load the embedded WI prompter (inc/wi-prompter/wi-prompter.php).
+     *
+     * The file registers the [wi_prompter] shortcode, the public wp_ajax_wi_prompter_*
+     * endpoints and the prompter REST routes. It is only meaningful where it is used:
+     *   - REST requests: the prompter's routes are registered on rest_api_init, so the
+     *     file must be in place before that hook runs (REST_REQUEST is defined only
+     *     after init, which is why includes() could not see it).
+     *   - a singular page/post whose content embeds [wi_prompter].
+     *   - the content actually rendered — via the lazy stub shortcode
+     *     (wi_prompter_lazy_shortcode()), which also catches reusable blocks / widgets /
+     *     builders / FSE template parts where the queried post_content has no shortcode.
+     * Anonymous participant pages (registration / room / replay / thank-you) never use
+     * it, so it stays out of their request entirely.
+     *
+     * Hooked on rest_api_init (priority 1) and template_redirect (priority 0); the
+     * render path is served by the stub shortcode. The function_exists() guard mirrors
+     * includes(): when the legacy standalone wi-prompter plugin is active, its functions
+     * already exist and nothing loads. The static flag makes the load once-per-request.
+     *
+     * @return void
+     */
+    public function wi_maybe_load_wi_prompter() {
+        if ( self::$wi_prompter_loaded || function_exists( 'wi_prompter_shortcode' ) ) {
+            return;
+        }
+        $needed = defined( 'REST_REQUEST' ) && REST_REQUEST;
+        // Main query is available on template_redirect (is_singular()/get_queried_object());
+        // it is NOT available in includes() (init, priority 1).
+        //
+        // Deliberately NOT has_shortcode(): that helper matches the content against the
+        // REGISTERED shortcodes (it returns false unless shortcode_exists( $tag )), so it
+        // is false exactly when the prompter is not loaded yet — the chicken-and-egg this
+        // lazy load is about. Measured on staging page 6263: the content holds
+        // "[wi_prompter]" and CLI has_shortcode() (file loaded) said true, while at
+        // template_redirect (file not loaded) it said false, so the shortcode rendered as
+        // literal text. A plain content match is the test that actually works here.
+        if ( !$needed && is_singular() ) {
+            $queried = get_queried_object();
+            if ( $queried instanceof WP_Post ) {
+                $needed = (bool) preg_match( '/\\[wi_prompter[\\s\\/\\]]/', (string) $queried->post_content );
+            }
+        }
+        if ( $needed ) {
+            $this->wi_load_wi_prompter();
+        }
+    }
+
+    /**
+     * Lazy [wi_prompter] placeholder handler (anonymous frontend requests).
+     *
+     * F1 fix: instead of the 809 KB file we register this tiny stub. It loads the real
+     * file only when the shortcode actually renders, then delegates to
+     * wi_prompter_shortcode() — the output is byte-for-byte the same.
+     *
+     * Why a stub and not a the_content filter (F1 was first built that way and measured):
+     * a the_content callback does NOT see the prompter in a reusable block. Core resolves
+     * `<!-- wp:block {"ref":N} /-->` inside do_blocks (priority 9), and the inner
+     * core/shortcode block calls do_shortcode() directly — that content never passes
+     * through the_content. The same is true for widget_block widgets and builder widgets.
+     * Measured on staging: with the the_content filter (even at -99999) a page embedding
+     * [wi_prompter] via a reusable block rendered the literal "[wi_prompter]"
+     * (wi-prompter-wrap = 0). EVERY storage form — direct post_content, reusable block,
+     * widget_block, builder meta, FSE template part — resolves through do_shortcode(),
+     * which only calls a tag that is registered; therefore the stub is the one place that
+     * covers all of them.
+     *
+     * @param array|string $atts Shortcode attributes (forwarded unchanged).
+     * @return string Rendered prompter, or '' if the file is unavailable.
+     */
+    public function wi_prompter_lazy_shortcode( $atts = array() ) {
+        if ( !function_exists( 'wi_prompter_shortcode' ) ) {
+            $this->wi_load_wi_prompter();
+        }
+        if ( function_exists( 'wi_prompter_shortcode' ) ) {
+            return wi_prompter_shortcode( ( is_array( $atts ) ? $atts : array() ) );
+        }
+        return '';
+    }
+
+    /**
+     * Require inc/wi-prompter/wi-prompter.php once, for real.
+     *
+     * Sets the static flag ONLY after a successful require (wi_safe_require_once()
+     * returns false for a missing/unreadable/failing file), so a later trigger can try
+     * again instead of leaving the prompter permanently unloaded.
+     *
+     * @return bool True when the prompter is loaded (or already available after this call).
+     */
+    protected function wi_load_wi_prompter() {
+        if ( self::$wi_prompter_loaded || function_exists( 'wi_prompter_shortcode' ) ) {
+            return true;
+        }
+        if ( wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-prompter/wi-prompter.php' ) ) {
+            self::$wi_prompter_loaded = true;
+            return true;
+        }
+        return false;
+    }
+
+    /**
      * Include required core files used in admin and on the frontend.
      */
     public function includes() {
@@ -828,6 +941,11 @@ final class WebinarIgnition {
         // Always-loaded: strips leftover AI landing-page tokens from the_content/the_excerpt
         // on anonymous participant pages. Lives outside the lazy AI/agent stack on purpose.
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-ai-lp-token-strip.php' );
+        // Always-loaded (#salutation, 2026-09-30): the documented salutation mapping
+        // (Herr/Frau · Mr/Ms) that fills {SALUTATION_CODE} in an offer URL. It is needed on
+        // ANONYMOUS participant requests (the live room delivers the offer), where the agent
+        // stack is deliberately not loaded — so it cannot live in there. Deliberately tiny.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-checkout-salutation.php' );
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/class-wi-asset-gate.php' );
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-save-dispatcher.php' );
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/class-wi-save-scanner.php' );
@@ -935,6 +1053,9 @@ final class WebinarIgnition {
         // callbacks so HTML body / preview fields survive hardened-host
         // nohtml_kses on the option->meta mirror.
         include_once WEBINARIGNITION_PATH . 'inc/wi-campaign-meta-registration.php';
+        // #wi_set_registration_fields (2026-10-08): the registration form-field type map +
+        // the hidden-slot truth, shared by the kernel tool and the renderer.
+        include_once WEBINARIGNITION_PATH . 'inc/wi-registration-fields.php';
         // Canonical schema registry (before legacy migrations).
         include_once WEBINARIGNITION_PATH . 'inc/wi-schema-registry.php';
         include_once WEBINARIGNITION_PATH . 'inc/wi-schema-apply.php';
@@ -1020,6 +1141,15 @@ final class WebinarIgnition {
         }
         // Preflight check (email rate, server capacity, readiness tacho).
         include_once wi_premium_path( 'inc/wi-preflight-check.php' );
+        // #link-check (2026-09-29): the offer links of the campaign as a pre-flight row (is the
+        // endpoint alive, may it be framed?). Registers itself on 'wi_preflight_extra_items'.
+        include_once wi_premium_path( 'inc/wi-cta-link-preflight.php' );
+        // #link-check, the rest of it: the per-domain record/list, the prefill preview plan and
+        // their AJAX handlers — the functions the console panel already asks for
+        // (UI: inc/lp/console/air.php, `wi_cta_link_checks_list()` / `wi_cta_link_prefill_plan()`,
+        // actions `wi_cta_link_check` + `wi_cta_link_salutation`). Nothing included this file, so
+        // that whole section answered "not available" behind its function_exists() guards.
+        include_once wi_premium_path( 'inc/wi-cta-link-checks.php' );
         $wi_reminder_health = WEBINARIGNITION_PATH . 'inc/wi-reminder-health.php';
         if ( is_readable( $wi_reminder_health ) ) {
             include_once $wi_reminder_health;
@@ -1088,6 +1218,12 @@ final class WebinarIgnition {
         }
         // FSE page template meta (stylesheet//slug), body class, landing cleanup — must load on every request (not only on activation).
         include_once WEBINARIGNITION_PATH . 'inc/wi-template-manager.php';
+        // Teilnehmer-Standardtexte (Labels) zur Laufzeit in der Kampagnen-Sprache: Shortcode
+        // [wi_label] für neue Seiten + the_content-Ersatz für bereits eingefrorene Bestandsseiten.
+        // Auf jedem Request geladen, damit der Shortcode auch im Editor-Vorschau-Kontext steht.
+        if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-participant-default-labels.php' ) ) {
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-participant-default-labels.php' );
+        }
         // Include Block Editor / builder override guards early for wp-admin and
         // frontend builder editor iframes (Oxygen/Breakdance are not is_admin()).
         $is_builder_editor_request = function_exists( 'webinarignition_is_builder_editor_request' ) && webinarignition_is_builder_editor_request() || isset( $_GET['oxygen'] ) && 'builder' === sanitize_text_field( wp_unslash( $_GET['oxygen'] ) ) && !empty( $_GET['id'] ) || isset( $_GET['breakdance_iframe'] ) && 'true' === sanitize_text_field( wp_unslash( $_GET['breakdance_iframe'] ) ) && !empty( $_GET['breakdance_open_document'] );
@@ -1122,19 +1258,51 @@ final class WebinarIgnition {
         }
         // THEMA-wi-chat-vereinheitlichung (Schritt 1, 2026-09-09): WI Prompter (Frontend-Chat,
         // frueher eigenstaendiges Plugin) ist jetzt hier eingebettet — inc/wi-prompter/.
-        // Always-loaded, damit der Shortcode [wi_prompter] auf jeder Seite registriert ist und
-        // alle wp_ajax-/REST-Hooks stehen (der Prompter braucht den lazy Agent-Stack zur
-        // Renderzeit nicht; seine wi_agent_*-Aufrufe laufen nur in AJAX/REST, wo der Stack eh
-        // geladen ist — should_load_agent_stack() siehe oben). Doppel-Definitions-Schutz: nur
-        // laden, wenn das alte eigenstaendige wi-prompter-Plugin NICHT aktiv ist. Dieser Guard
-        // laeuft auf init P1, das Standalone definiert seine Funktionen top-level beim
-        // Plugin-Load (vor init) — existieren sie, wird der require uebersprungen, existieren
-        // sie nicht, laedt das Premium. (Pruefer-Hinweis 2026-09-09: die eingebettete Datei hat
-        // bewusst KEINEN Top-of-file-Guard — ein function_exists-Check dort wuerde wegen PHP-
-        // Funktions-Hoisting immer die eigenen, bereits registrierten Funktionen sehen und
-        // define()/add_shortcode() nie ausfuehren. Der Schutz sitzt allein hier.)
+        // Lazy (2026-10-05): die Datei (809 KB / ~14.700 Zeilen) wird nur noch geladen, wenn
+        // der Prompter auf DIESER Anfrage gebraucht wird. Sie registriert den Shortcode
+        // [wi_prompter], die oeffentlichen wp_ajax_wi_prompter_*-Endpunkte und die REST-Routen;
+        // auf einer anonymen Registrierungs-/Danke-/Raumseite wird nichts davon benutzt — dort
+        // kostete sie bisher nur Ladezeit. Ladebedingung:
+        //   (a) Admin / AJAX / Cron / WP-CLI / eingeloggt / REST — dieselbe Denke wie
+        //       should_load_agent_stack(); der Prompter ist dort ein Werkzeug und wird sofort
+        //       geladen. (REST_REQUEST steht hier erst nach init zur Verfuegung; fuer den
+        //       REST-Fall greift der Nachlader auf rest_api_init.)
+        //   (b) sonst nur, wenn eine Einzel-Seite/-Beitrag den Shortcode [wi_prompter] im
+        //       post_content traegt (preg_match('/\[wi_prompter[\s\/\]]/', …) +
+        //       get_queried_object()). In includes() (init, Prioritaet 1) existiert die
+        //       Hauptabfrage noch nicht, deshalb haengt dieser Check an template_redirect
+        //       (nach dem Query, vor dem Rendern). BEWUSST kein has_shortcode(): das prueft
+        //       gegen die REGISTRIERTEN Shortcodes und ist damit false, solange der Prompter
+        //       nicht geladen ist (Henne-Ei) — siehe Begruendung an der Methode.
+        //   (c) fuer das RENDERN: ein winziger Stub-Shortcode (wi_prompter_lazy_shortcode())
+        //       wird registriert und laedt die Datei erst, wenn der Shortcode tatsaechlich
+        //       gerendert wird. Das faengt ALLE Ablageformen ab — direkter post_content,
+        //       Reusable Blocks, Widgets (widget_block), Builder-Inhalte, FSE-Templates —,
+        //       weil jede davon am Ende durch do_shortcode() geht und do_shortcode() nur
+        //       einen REGISTRIERTEN Tag aufruft. Gemessen: ein the_content-Filter (auch bei
+        //       -99999) sieht einen Reusable-Block-Inhalt NICHT (render_block_core_block()
+        //       ruft do_shortcode() direkt), die Seite zeigte "[wi_prompter]" als Klartext;
+        //       der Stub rendert sie. Genau einmal pro Request; der static bool wird erst
+        //       nach erfolgreichem require in wi_load_wi_prompter() gesetzt.
+        // Doppel-Definitions-Schutz: nur laden, wenn das alte eigenstaendige wi-prompter-Plugin
+        // NICHT aktiv ist. Der Guard laeuft auf init P1, das Standalone definiert seine
+        // Funktionen top-level beim Plugin-Load (vor init) — existieren sie, wird der require
+        // uebersprungen, existieren sie nicht, laedt das Premium. (Pruefer-Hinweis 2026-09-09:
+        // die eingebettete Datei hat bewusst KEINEN Top-of-file-Guard — ein function_exists-
+        // Check dort wuerde wegen PHP-Funktions-Hoisting immer die eigenen, bereits
+        // registrierten Funktionen sehen und define()/add_shortcode() nie ausfuehren. Der
+        // Schutz sitzt allein hier.)
         if ( !function_exists( 'wi_prompter_shortcode' ) ) {
-            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-prompter/wi-prompter.php' );
+            if ( self::should_load_agent_stack() ) {
+                $this->wi_load_wi_prompter();
+            } else {
+                add_action( 'rest_api_init', array($this, 'wi_maybe_load_wi_prompter'), 1 );
+                add_action( 'template_redirect', array($this, 'wi_maybe_load_wi_prompter'), 0 );
+                // Render path: tiny stub, loads the real file only when [wi_prompter] renders.
+                if ( !shortcode_exists( 'wi_prompter' ) ) {
+                    add_shortcode( 'wi_prompter', array($this, 'wi_prompter_lazy_shortcode') );
+                }
+            }
         }
     }
 
@@ -1158,6 +1326,11 @@ final class WebinarIgnition {
         }
         if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-participant-urls.php' ) ) {
             wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-participant-urls.php' );
+        }
+        // UTM → audience registration page (landing page routing). Additive: without the
+        // 'wi_reg_routing' option it does nothing at all. Data, not code — see the file header.
+        if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-reg-routing.php' ) ) {
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-reg-routing.php' );
         }
         if ( file_exists( WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-dispatch.php' ) ) {
             wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/lp/class-wi-router-dispatch.php' );

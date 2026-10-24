@@ -780,8 +780,12 @@ webinarignition_display_option(
     $webinar_data->lp_cta_type,
     esc_html__( 'CTA Type:', 'webinar-ignition' ),
     'lp_cta_type',
-    esc_html__( 'Choose what the registration CTA area shows: a video (best results), an image, or the built-in registration animation. "Show Animation" is what the AI builder sets when no real host video exists — the animated slide block is then the CTA, no video needed.', 'webinar-ignition' ),
-    esc_html__( 'Show Video', 'webinar-ignition' ) . ' [video],' . esc_html__( 'Show Image', 'webinar-ignition' ) . ' [image],' . esc_html__( 'Show Animation', 'webinar-ignition' ) . ' [hero_animation]'
+    esc_html__( 'Choose what the registration CTA area shows: a video (best results), an image, the built-in registration animation, or video AND animation together (video on top, animation below). "Show Animation" is what the AI builder sets when no real host video exists — the animated slide block is then the CTA, no video needed.', 'webinar-ignition' ),
+    // The four values are the four stored lp_cta_type values. 'video_and_animation' (Tobias
+    // 2026-09-30) is the third state; its ONE home is wi_cta_type_is_video_and_animation() in
+    // inc/wi-reg-hero.php, and this literal is pinned to it by
+    // tests/wi-cta-video-and-animation-check.php.
+    esc_html__( 'Show Video', 'webinar-ignition' ) . ' [video],' . esc_html__( 'Show Image', 'webinar-ignition' ) . ' [image],' . esc_html__( 'Show Animation', 'webinar-ignition' ) . ' [hero_animation],' . esc_html__( 'Show Video + Animation', 'webinar-ignition' ) . ' [video_and_animation]'
 );
 ?>
 		<div class="lp_cta_type" id="lp_cta_type_video">
@@ -852,6 +856,12 @@ webinarignition_display_info( esc_html__( 'Note: CTA Image', 'webinar-ignition' 
 		<div class="lp_cta_type" id="lp_cta_type_hero_animation" style="display: none;">
 			<?php 
 webinarignition_display_info( esc_html__( 'Registration animation', 'webinar-ignition' ), esc_html__( 'No video and no image: the animated slide block on the registration page is the CTA. The AI builder inserts it automatically and sets this type when no real host video exists. A host video or a CTA image always wins over the animation.', 'webinar-ignition' ) );
+?>
+		</div>
+
+		<div class="lp_cta_type" id="lp_cta_type_video_and_animation" style="display: none;">
+			<?php 
+webinarignition_display_info( esc_html__( 'Video + animation', 'webinar-ignition' ), esc_html__( 'Video on top, animation below — both on the registration page. The video comes from the fields under "Show Video" (a registration video is required; without one nothing plays on top). The animated slide block is placed on the registration page by the AI assistant.', 'webinar-ignition' ) );
 ?>
 		</div>
 

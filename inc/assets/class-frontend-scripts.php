@@ -135,6 +135,7 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 'translations' => array(
                     'verify_email'                         => esc_html__( 'Please enter a valid email address', 'webinar-ignition' ),
                     'email_required'                       => esc_html__( 'Email required', 'webinar-ignition' ),
+                    'payment_unavailable'                  => esc_html__( 'Payment is not ready yet. Please reload the page and try again.', 'webinar-ignition' ),
                     'email_real_access'                    => esc_html__( 'Please use a real email address for your webinar access.', 'webinar-ignition' ),
                     'disposable_email_message'             => esc_html__( 'Please use a real email address. Temporary email services are not allowed.', 'webinar-ignition' ),
                     'bot_submission'                       => esc_html__( 'This could be a bot registration, please open the link in the mail in a different browser.', 'webinar-ignition' ),
@@ -143,6 +144,7 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                     'text_saving'                          => esc_html__( 'Save', 'webinar-ignition' ),
                     'save_broadcast'                       => esc_html__( 'Saved Broadcast Message Settings', 'webinar-ignition' ),
                     'save_on_air'                          => esc_html__( 'Save', 'webinar-ignition' ),
+                    'cta_live_structure_deferred'          => esc_html__( 'An offer frame was added or removed. Participants who already have the offer open keep what they typed and see this change the next time they open it.', 'webinar-ignition' ),
                     'adv_iframe_activate'                  => esc_html__( 'Please install and activate the Advance Iframe plugin', 'webinar-ignition' ),
                     'adv_iframe_activate_link'             => esc_html__( 'Click Here', 'webinar-ignition' ),
                     'tabName_required'                     => esc_html__( 'Tab Name is required', 'webinar-ignition' ),
@@ -256,8 +258,15 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 $webinar_id = (int) wi_ty_resolve_campaign_id_for_post( (int) get_queried_object_id() );
             }
             $webinar = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
-            $applang = ( isset( $webinar->webinar_lang ) ? $webinar->webinar_lang : '' );
-            if ( $webinar ) {
+            // #A1450: get_webinar_data() can still hand back a non-object for a campaign that
+            // has no option at all (false) or was left as an array by an old writer. Guard on
+            // is_object() rather than a loose truthiness check — assigning a property on an
+            // array is a fatal in PHP 8, and this block only ever needs a real campaign object.
+            if ( is_array( $webinar ) && function_exists( 'webinarignition_array_to_object' ) ) {
+                $webinar = webinarignition_array_to_object( $webinar );
+            }
+            $applang = ( is_object( $webinar ) && isset( $webinar->webinar_lang ) ? $webinar->webinar_lang : '' );
+            if ( is_object( $webinar ) ) {
                 if ( empty( $webinar->ar_fields_order ) || !is_array( $webinar->ar_fields_order ) ) {
                     $webinar->ar_fields_order = array('ar_email', 'ar_name');
                 }
@@ -294,6 +303,13 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                         case 'ar_custom_5':
                         case 'ar_custom_6':
                         case 'ar_custom_7':
+                        case 'ar_custom_8':
+                        case 'ar_custom_9':
+                        case 'ar_custom_10':
+                        case 'ar_custom_11':
+                        case 'ar_custom_12':
+                        case 'ar_custom_13':
+                        case 'ar_custom_14':
                         case 'ar_custom_15':
                         case 'ar_custom_16':
                         case 'ar_custom_17':
@@ -305,7 +321,14 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                             break;
                         case 'ar_privacy_policy':
                             $field_name = 'optGDPR_PP';
-                            $label = ( !empty( $webinar->lp_optin_privacy_policy ) ? $webinar->lp_optin_privacy_policy : __( 'Have read and understood our Privacy Policy', 'webinar-ignition' ) );
+                            // Same normalization as the rendered label: a stored built-in English
+                            // default resolves to the translatable default, so the client-side
+                            // field label never freezes in English for a non-English campaign.
+                            if ( function_exists( 'wi_get_lp_optin_privacy_policy_label_html' ) ) {
+                                $label = wi_get_lp_optin_privacy_policy_label_html( $webinar );
+                            } else {
+                                $label = ( !empty( $webinar->lp_optin_privacy_policy ) ? $webinar->lp_optin_privacy_policy : __( 'Have read and understood our Privacy Policy', 'webinar-ignition' ) );
+                            }
                             break;
                         case 'ar_terms_and_conditions':
                             $field_name = 'optGDPR_TC';
@@ -361,7 +384,16 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 // #AS: this record goes into window.WEBINARIGNITION on every public page — the
                 // host's agent conversation and the provider secrets must not travel with it.
                 $localizeable_data['webinar_record'] = ( function_exists( 'wi_strip_private_campaign_fields' ) ? wi_strip_private_campaign_fields( $webinar_record ) : $webinar_record );
-                $localizeable_data['webinar'] = ( function_exists( 'wi_strip_private_campaign_fields' ) ? wi_strip_private_campaign_fields( $webinar ) : $webinar );
+                $wi_webinar_payload = ( function_exists( 'wi_strip_private_campaign_fields' ) ? wi_strip_private_campaign_fields( $webinar ) : $webinar );
+                // The built-in English default must not ride into the page source: it would keep
+                // "I have read and understood the …" in the HTML of a German webinar even though
+                // nothing renders it (the label is rendered from the translated default). A label
+                // the host wrote himself is left untouched. wi_strip_private_campaign_fields()
+                // returns a clone, so the caller's object is not changed.
+                if ( is_object( $wi_webinar_payload ) && isset( $wi_webinar_payload->lp_optin_privacy_policy ) && function_exists( 'wi_is_builtin_default_privacy_label' ) && wi_is_builtin_default_privacy_label( $wi_webinar_payload->lp_optin_privacy_policy ) ) {
+                    $wi_webinar_payload->lp_optin_privacy_policy = '';
+                }
+                $localizeable_data['webinar'] = $wi_webinar_payload;
                 $localizeable_data['webinar_type'] = ( webinarignition_is_auto( $webinar ) ? 'evergreen' : 'live' );
                 $localizeable_data['lid'] = webinarignition_getLid( $webinar_id );
                 // Leads to order id.
@@ -413,9 +445,12 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             }
             $lead_id = ( !empty( $_GET['lid'] ) ? sanitize_text_field( $_GET['lid'] ) : '' );
             if ( !empty( $lead_id ) ) {
-                $lead_info = webinarignition_get_lead_info( $lead_id, $webinar, false );
+                // Hash-gate: resolve through the ONE central resolver so a numeric ?lid never
+                // hands a stranger's name/e-mail to the page JS (lead_info). A real participant
+                // link carries a 40-hex hash; host preview is exempt inside the resolver.
+                $lead_info = ( function_exists( 'wi_resolve_participant_lead' ) ? wi_resolve_participant_lead( $lead_id, $webinar, false ) : webinarignition_get_lead_info( $lead_id, $webinar, false ) );
                 $localizeable_data['lead_id'] = $lead_id;
-                $localizeable_data['lead_info'] = $lead_info;
+                $localizeable_data['lead_info'] = ( is_object( $lead_info ) ? $lead_info : null );
             }
             $is_auto_login_enabled = get_option( 'webinarignition_registration_auto_login', 1 ) == 1;
             $is_user_registered = $webinar && Webinar_Ignition_Helper::webinarignition_is_user_registered_on_this_webinar( $webinar->id, $lead_id ) || is_user_logged_in();
@@ -626,7 +661,12 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             $wi_reg_campaign_id = ( isset( $webinar_data->id ) ? absint( $webinar_data->id ) : absint( get_query_var( 'webinar_id' ) ) );
             $wi_reg_page_mode = ( function_exists( 'wi_get_page_mode' ) ? (string) wi_get_page_mode( $wi_reg_campaign_id ) : '' );
             $wi_reg_is_gb_native = function_exists( 'wi_is_gb' ) && wi_is_gb( $wi_reg_campaign_id ) || function_exists( 'webinarignition_wi_page_use_native_theme_assets' ) && webinarignition_wi_page_use_native_theme_assets() || 'gutenberg' === $wi_reg_page_mode || 0 === strpos( $wi_reg_page_mode, 'gb_' );
-            if ( !$wi_reg_is_gb_native ) {
+            // The same one truth the body gate reads: the HC asset bundle belongs to the HC special
+            // path (HC-typed campaign, legacy pipeline on). This closes the earlier half state from
+            // the other side too: a page whose body is skipped can never leave Bootstrap/Foundation/
+            // Font Awesome behind, and a GB page never got them anyway (wi_is_gb above).
+            $wi_reg_hc_legacy = function_exists( 'wi_hc_legacy_should_render' ) && wi_hc_legacy_should_render( $wi_reg_campaign_id );
+            if ( !$wi_reg_is_gb_native && $wi_reg_hc_legacy ) {
                 wp_enqueue_style( 'webinarignition_bootstrap' );
                 wp_enqueue_style( 'webinarignition_foundation' );
                 // #FAFREE: Font Awesome stays with the HC/legacy registration stack; GB/native pages render inline SVG.
@@ -644,7 +684,12 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             if ( '02' === $template_number || '03' === $template_number ) {
                 wp_enqueue_style( 'webinarignition_ss' );
             }
-            if ( (empty( $webinar_data->lp_cta_type ) || 'video' === $webinar_data->lp_cta_type) && !empty( $webinar_data->lp_cta_video_url ) ) {
+            // `video_and_animation` (Tobias 2026-09-30) plays the SAME video player on top, so it
+            // needs the same player CSS/JS as the plain `video` type. The animation brings its own
+            // assets (wi_reg_hero_maybe_enqueue_assets). Name lives in
+            // wi_cta_type_is_video_and_animation() (inc/wi-reg-hero.php).
+            $wi_reg_cta_renders_video = empty( $webinar_data->lp_cta_type ) || 'video' === $webinar_data->lp_cta_type || function_exists( 'wi_cta_type_is_video_and_animation' ) && wi_cta_type_is_video_and_animation( $webinar_data->lp_cta_type );
+            if ( $wi_reg_cta_renders_video && !empty( $webinar_data->lp_cta_video_url ) ) {
                 wp_enqueue_style( 'webinarignition_video_css' );
             }
             // <head> js
@@ -653,8 +698,8 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             // note at wi-frontend-functions.php webinarignition_js_utils registration.
             wp_enqueue_script( 'webinarignition_js_utils' );
             wp_enqueue_script( 'webinarignition_cookie_js' );
-            // footer scripts
-            if ( (empty( $webinar_data->lp_cta_type ) || $webinar_data->lp_cta_type == 'video') && !empty( $webinar_data->lp_cta_video_url ) ) {
+            // footer scripts — same condition as the player CSS above, computed once there.
+            if ( $wi_reg_cta_renders_video && !empty( $webinar_data->lp_cta_video_url ) ) {
                 wp_enqueue_script( 'webinarignition_video_js' );
             }
             // #TEMPO-BEDINGT (2026-09-10): intl-tel-input / luxon only when this campaign

@@ -1,33 +1,236 @@
-= 4.20.01 — 21 September 2026 =
+= 4.24.0 =
 
-**Fixed: activating or updating the plugin stays light.** On sites with many pages, an activation or update could start a repeated background page scan and keep the server busy. The scan now runs once, quietly, in small steps. No settings changes required.
+* **Changing a date no longer re-writes your texts.** Telling the agent "move it to the 15th" used to run the full copy writer behind the scenes, so your approved wording could be overwritten even though you only touched the date. The date, the time and the time zone are now written on their own — your registration page, your e-mails and the room follow immediately, and every text stays exactly as you wrote it.
+* **You now see what a changed fact touches — and you decide what gets re-written.** The moment a fact changes, the agent names the places it shows up in and offers "Re-write the texts". Tapping it opens a short checklist (registration page texts, e-mails) — nothing is written until you pick and confirm. A full run in the background is over.
+* **A note you told the agent can be removed or reworded.** Notes used to be add-only, so a fact that had become wrong stayed in the list forever. The line you name can now be replaced or struck, one line at a time.
+* **The privacy line under the sign-up form can be changed.** It was a fixed piece of interface text with no way in. It is a normal participant line now, changeable per webinar, so the host can word it his own way.
+* **Invitation texts are shown as a proposal first.** The four texts are written in front of you and only stored once you approve them.
+* **The thank-you page's date is checked.** If it carries the date as fixed text and that text no longer matches the webinar's date, the agent says so and offers to repair the page.
+* **Editing text inside a WebinarIgnition block now works through the field behind it.** Those blocks render live out of your webinar's settings, so the agent names the field it changed instead of promising an edit that could not apply.
+* **Every change can be taken back — several steps, not just one.** Earlier versions of a page come from WordPress' own revisions (you can step back through the last several), settings like the title or the date from the agent's own history. The list is readable: time, who changed it, and the text that changed, with "Restore this version" per entry.
+* **Text inside a line can now be changed, not only a whole block.** Marking a phrase inside a sentence — or asking to put a dot or a line break after a word — used to rewrite the whole block and could swallow the sentence next to it. Only the marked part changes now, and the rest of the line is verified to stand unchanged.
 
-= 4.20.00 — 21 September 2026 =
+= 4.22.4 =
 
-**Since 4.19.560** — The assistant now writes your thank-you and closed-replay copy. Your colours follow onto the site and into mail, and every page stays readable. The package ships lean and updates cleanly.
+* **The teleprompter is now available on every install — no staging-only switch.** It reads your script out loud with you and scrolls along. It was built and tested behind a switch and only ran on the test server; that switch is gone. Every host now has it, in the Live Console tab and as the strip in the webinar room, with nothing to switch on. Only the host reading surface is affected — what participants see is unchanged.
+* **The script now follows your voice like a real teleprompter, not a jumping marker.** It moves in one continuous, smooth glide instead of hopping from word to word, keeps your current sentence at the top with the next lines below so you can read ahead, and stops when you pause. If you speak a little faster than the script, or a word comes back misheard, it catches up smoothly instead of getting stuck — and if a stretch comes back poorly recognised it still keeps flowing gently rather than halting, so you never have to reach for the mouse mid-sentence. It never jumps far ahead on a single stray word.
+* **The reading box shows what your voice recognition heard, and how well you are coming across.** A line under the script shows the words it picked up, with a small green meter that fills while you speak and rests when you pause — so you can see at a glance whether your reading is landing. It is on by default and can be hidden with one click; your choice is remembered.
+* **You set the size yourself — width, height and text size, all remembered.** Drag the right edge for the width, the bottom edge for the height, and use the − / slider / + for the text size. Made for good eyes and for weak ones, and kept per webinar.
+* **On a phone the teleprompter is reduced to what you actually need.** Just Start (microphone on/off) and Pause, with the rest tucked into two small menus — so it stays low and you keep seeing the people below. The text wraps instead of scrolling sideways, and no line is ever cut off with "…".
+* **The Live Console and the room now look the same.** Same layout, same controls, same reading box — one teleprompter behind both doors.
 
-**What's in it for you:** Fewer clicks while you prepare, an assistant that tells you the truth about what it changed, readable colours on every surface, and a free build that always works. Nothing to reconfigure.
+= 4.20.95 =
 
-= Copy you can write directly =
+* **The teleprompter marks the words it heard, and follows your voice far more reliably.** Two things were wrong when reading aloud. First, you could not see what the voice recognition had picked up — the prompter only lit the whole line. Now each word it recognizes is painted green, so you see at a glance how far you are and where it lost you; a new "Words" switch in the console tab and in the room turns that marking on and off, and the current line stays lightly highlighted. Second, the follow barely worked: it needed two exactly matching words in a row, so a misheard or slightly different word stopped the scroll for good. It now matches tolerantly (a small spelling distance counts), advances on a single confident word, and re-syncs after a slip — without ever jumping across half the talk. Typing in the script no longer lags either.
+* **The script no longer starts by repeating itself.** The generated script put the opening sentence again as the first sentence of section one, so you read your own hook twice before the talk began. The opening now stands once, and section one starts with the next thing you say.
 
-* **Write your thank-you copy, your closed-replay text, your webinar info block.** All directly writable, even behind "Show all settings".
-* **Plain names in the answers.** You read "Google Calendar button label". You never read "ty_calendar_google".
-* **Mail changes come as a real draft.** A claim without the draft is not accepted.
+= 4.20.94 =
 
-= Colours that follow you =
+* **Your assistant can now write the script you read out loud — and does it on every surface.** Until now the teleprompter in the Live Console and in the room could show a script and fire its live beats, but nothing could *write* one from the conversation: you had to paste a finished text yourself, and the agent had no tool for it (only "set an existing text"). Now the assistant can generate a fresh ten-minute script from what it already knows about your webinar (title, audience, goal, opening line, offer) and store it through the same place the prompter reads — the same result as the "Write my script now" button, just by asking. It refuses to overwrite a script that already stands unless you clearly ask for a new one, and it confirms only from a fresh database read-back. The capability lives in one shared place and is offered on the backend assistant, the in-page mini assistant and the MCP connector alike.
+* **You can ask the assistant to read, set or regenerate your teleprompter script.** The three actions — read the script that stands, set your own pasted wording, or write a new one — are now part of what the assistant knows it can do, and it is honest when the teleprompter is switched off on your install.
 
-* **Fixed colour roles.** Surface, ink, heading and CTA are derived from four host colours; existing webinars are migrated.
-* **The Site Editor follows.** Changing your brand colours also updates the active block theme's palette.
-* **Emails can differ from the site.** A new email target writes only the email colours.
-* **Contrast protection.** A WCAG check corrects only what is genuinely below AA, scoped to WebinarIgnition.
+= 4.20.86 =
 
-= Publishing, packaging, reliability =
+* **The lines on the thank-you and registration pages line up on the left again.** The rows with the session title, the date, the host and the join link showed their text centred inside the row while the little icon sat at the left edge, so every line started somewhere else. The text now starts directly next to its icon and every row begins at the same left edge — on the two-column layout as well as on pages that stack the blocks, and on phone widths too. Only the small icon rows are affected; the headline above them and the countdown boxes stay as they are.
 
-* **Publishing from the chat fixed.** Publishing while registration is running now goes through.
-* **The room switch is a real switch.** The assistant names the state it actually set, and every phase change is rate-limited because participants see it at once.
-* **Leaner at the provider.** The kernel is split so the Freemius preprocessor no longer runs out of memory.
-* **The free build packages fully again.** No more missing admin menu.
-* **Smaller package.** The bundled Stripe library is gone; language files are fetched once and stored locally.
+= 4.20.85 =
+
+* **Participant pages now really speak the webinar's language — also when WordPress has installed a language pack for the free plugin.** On a German webinar the thank-you and registration pages could still show English words ("Webinar Starts In:", "Host:", "Your join link:", "Please fill the required fields *", "Your details stay private. We only use them for your link and reminders."), although the campaign language was German and the German translation existed. Cause: WebinarIgnition and the free plugin from wordpress.org share the same text domain, so WordPress installs its language pack under the same name — an older, smaller catalogue (measured: 1318 entries against our 6236) that does not contain the newer participant wording. That package used to win the lookup and the page fell back to English. The plugin's own catalogue, which is fetched on demand for the campaign language, now takes precedence over such a language pack. A translation the host edited himself (Loco Translate) or one the plugin ships itself still wins, and English stays English. The privacy line under the registration form, which is stored as finished words when the page is built, is now also rendered in the webinar's language on pages that were created earlier. Nothing to change in the settings.
+* **A mail plugin that forces the sender for the whole site can no longer hand our text part to another plugin's mail.** WP Mail SMTP, SureMail, Post SMTP, FluentSMTP and similar can be set to overwrite the From address and name of every mail on the site. Then WebinarIgnition's own mail and any other plugin's mail carry exactly the same sender, and comparing the sender — the fix from 4.20.84 — can no longer tell them apart, so a foreign newsletter could get a text part filled with our link addresses. Every mail built by WebinarIgnition now carries its own small header (`X-WI-Mail`) that a delivery plugin does not touch, and the rule changes a mail without that marker only when the sender comparison truly tells two mails apart. A plugin that forces the sender for every mail on the site can erase that difference — Post SMTP forces the sender name together with the address — so there the marker is the only proof. Our own mails still get their readable link addresses, also when a delivery plugin rewrites the sender. (Post SMTP's mode that takes over the sending completely, replacing WordPress' mail function, stays outside this rule and is unchanged.)
+* **The sender shown in the Email tab now matches the sender that really goes out.** With Post SMTP set to force the sender address in its PHPMailer path, the plugin forces the sender name together with the address. The line "Currently sending as" and the note under the From fields kept showing the name typed into WebinarIgnition, so the host could not see what recipients really receive. Both now name the sender that path actually puts on the mail. The mode in which Post SMTP takes over WordPress' mail function forces address and name independently, so there the display stays as before. The rule that keeps another plugin's mail out of our text part is untouched.
+
+= 4.20.84 =
+
+* **The text part of a mail can no longer pick up another mail's content — and it appears even when the sender was rewritten.** Three fixes to the readable link addresses added in 4.20.83. First: after a Groundhogg mail was prepared, the rule asked Groundhogg for its "current email" — a request-wide value that is never cleared — so any other plugin's mail sent later in the same request could have its text part filled from the Groundhogg mail instead of its own. The rule now touches a mail only while that exact Groundhogg email is being sent. Second: our own mail was recognised by comparing the sender against the address stored in the settings, so a sender filter or an empty stored value made the text part silently disappear. The comparison now uses the sender that is really on the mail — address and name — so a rewritten sender no longer drops the text part and a foreign mail keeps its own name. (A mail plugin that forces address and name alike for every mail on the site is handled in 4.20.85.) Third: an address could land under the wrong line when a label was not unique (two buttons with the same word, or a sentence ending in the button's word). Each link is now placed under the line its own part of the HTML produced, and a link that sits inside a sentence is still collected at the end. The HTML version of every mail stays untouched.
+
+= 4.20.83 =
+
+* **A mail shown as text now carries its links as readable addresses.** Whoever reads a participant mail in a program that shows only text saw the button's words but not where it goes — "Save my free seat and see the time" stood there as a line without an address, and the same was true for the join button of a reminder mail. The text part of a mail now shows the address of every link it contains: a button's address stands directly under its label, links inside a sentence are collected at the end of the mail. Nothing is rewritten or removed, and the HTML version of the mail is untouched — whoever can see HTML still gets exactly the mail as before. A mail that had no text part at all now gets one, so a text-only program no longer has to work through raw HTML. Groundhogg's own click-tracking address (a block of letters and numbers hundreds of characters long) is never used — the text shows the real target. Can be switched off with the filter `wi_mail_plain_text_link_urls_enabled`.
+
+= 4.20.82 =
+
+* **The AI Agent's start screen stops repeating itself.** Two fixes to the "What should we shape?" screen in the backend agent. First, the "Short and done today / Start the short way" box is gone: it promised a shortcut that was not behind it, and the conversation only ever went the normal way. There is no shortcut button — the webinar gets fast when the facts are complete, not before. Second, the header, the "I take care of / stays with you" explainer and the two blue buttons ("Create a new webinar" / "Improve an existing one") now appear only on the first screen. As soon as the host has decided or written anything, they are hidden and what is new sits directly at the top — no re-reading of text already seen, no losing the thread while scrolling. Nothing else about the flow changed.
+
+= 4.20.81 =
+
+* **Participant pages no longer mix languages: a webinar stored with the language "en" now really switches to English.** A campaign's language was sometimes saved as the bare code `en`. WordPress has no locale by that name — only `en_US` — so the switch to the webinar's language quietly failed and the page fell back to the WordPress page language: the built-in template wording (the required-fields hint, "Session:", "Host:", "Looking Forward To Seeing You") came out English while the campaign's own texts stayed in their language. Every language value that is now stored or read is brought into its real locale form first (`en` becomes `en_US`, a bare `de` becomes `de_DE`) from the one existing list of regional variants, and the switch itself falls back to the regional variant when WordPress does not know the requested one. A locale that already carries its region (`de_DE`, `es_MX`) and a language the plugin deliberately ships as a bare code (`ja`, `el`, `hr`, `uk`, `ur`) are left untouched. Existing campaigns are corrected once, automatically — only their language field, never any title or button they contain.
+
+= 4.20.80 =
+
+* **Registration and thank-you labels now read in the webinar's language — also on pages that were created earlier.** The fixed labels on the participant pages (Session, Date, Host, the join-link hint, the bookmark hint, the calendar hint, the "You are registered" headline, "Everything you need…", the countdown headline and the required-fields hint) were written into the page as finished words when the page was built, so they kept whatever language was active back then. On a German webinar a German sentence could therefore carry an English "Session:" or "Please fill the required fields *". Those words are now produced at the moment the page is shown, in the webinar's language: a new page stores a small `[wi_label]` placeholder instead of a frozen word, and a page that already exists has its built-in English default labels recognised and replaced while it renders. Only the exact built-in wording is touched — a label the host wrote himself stays word for word — and an English webinar stays English.
+
+= 4.20.79 =
+
+* **The registration and thank-you pages now read entirely in the webinar's language.** On a German webinar the required-fields hint and the privacy-policy label could stand in English while everything around them was German. Two causes were fixed: the privacy-policy checkbox label was stored as the plugin's own English default by an early migration (or by a webinar import) and was then shown word for word no matter the language — it is now recognised as "not set" and rendered in the webinar's language, while a label the host wrote himself stays untouched. And the thank-you renderer now arms the webinar's language itself, so it holds whichever of its several callers reaches it. No setting to change.
+
+= 4.20.69 =
+
+* **A webinar now shows the money that really came in, with the open orders in brackets.** Until now only paid orders (processing/completed) counted. A prepayment or an unpaid PayPal order sat at "pending"/"on-hold" and showed nothing. The sale line now names two worths: the paid sum stands large and first, the open orders ("2 open · 398.00 €") follow in brackets. When an order is later paid, the running month checks in and moves it from the bracket into the paid sum — the order is never counted twice. A refund subtracts as before.
+* **The account coupling now requires the real mail click.** A purchase is only attached to an existing customer account when the lead actually opened the confirmation link from the mailed registration (the click that proves the address is reachable) — not merely by filling in the form. Nothing changes for a checkout that did not come from the webinar.
+
+= 4.20.68 =
+
+* **One call now switches an existing webinar to another language — labels included.** Asked to move a webinar to English, WebinarIgnition used to change only the stored language; the registration page then kept the German standard labels it was created with (the registration button, its short mobile label, the name and email field placeholders), so participants saw a mixed page. Setting `language` now also rewrites exactly those standard labels that still carry the old language's default text, taken from the plugin's own translations — no text is invented. A label the host typed himself is never overwritten; it is named back in the result (`labels_kept`) instead. The time zone is set on live webinars too. Content (title, description, emails) is never touched unless the host explicitly asks for it with `translate_content`.
+
+= 4.20.67 =
+
+* **The account protection now really runs in the Block checkout, and it also covers the shipping address.** When a returning customer's order is attached to their account, WebinarIgnition copies the stored address beforehand and restores it after WooCommerce's own customer sync, so a quick guest form cannot blank it. That copy is now taken on the hook WooCommerce actually calls — before, a changed hook argument meant the copy silently never happened — and it saves the billing and shipping address alike, so the stored shipping address is protected too.
+* **The checkout hint is honest about where it appears.** The small "you already have an account" hint above the checkout form is shown in the classic (shortcode) checkout. The earlier note that it also appears in the Block checkout was not correct (the hook it used does not exist in WooCommerce); that code was removed.
+
+= 4.20.66 =
+
+* **A returning customer's order now lands in their own account, not as a guest order.** If someone registered for your webinar and already has a shop account, their purchase used to arrive as a guest order under the same email, so it never showed up in their account. When the purchase carries a valid webinar token, the order is now attached to that existing account. Without the token nothing changes, so a checkout that did not come from your webinar behaves exactly as before.
+* **Checkout now tells a returning customer that they can log in.** A small hint appears above the checkout form when the visitor comes from your webinar and already has an account. It is our own text and stays visible; WooCommerce's own hint stays off unless you switch it on yourself.
+
+= 4.20.65 =
+
+* **This is the same feature set as 4.20.64; only the version number is new.** It exists so this beta build has a number of its own for the Freemius re-upload: 4.20.64 was already the live build on the server, and Freemius held that version as uploaded without publishing it. Nothing about your webinars changes.
+
+= 4.20.64 =
+
+* **The AI assistant no longer hides behind the WordPress admin menu in focus mode.** When focus mode took over the screen, the assistant panel sat at the very left and slipped under the admin menu — its close button with it. The panel now follows the admin menu, so it and its controls stay reachable instead of disappearing under the bar.
+
+= 4.20.61 =
+
+* **The "Checked addresses" list under the link check now names the real reason too.** 4.20.59 fixed the single sentence, but the list still read "answers, but refuses to be embedded" for a table-measured checkout such as elopage — the page does render there, only the purchase breaks on the provider's session cookie. The list now shows the same measured sentence whenever the provider table decided the "no"; a live "no" and every other state keep their text word for word. Rows saved before this version (without the source field) keep the previous text as well.
+
+= 4.20.59 =
+
+* **The link check in the console now reads the provider table too, so the host reads the real reason a checkout stays a button.** The live check can only read what the address itself answers; for elopage that answer carries no framing headers, so it said "embedding not confirmed" even though the table has held a measured "no" since 4.20.57. The check now asks the table whenever the live answer is "unknown": a table "no" is taken with its measured reason, a live "no" or "yes" still wins unchanged, and a table "yes" never becomes a recommendation (an unproven frame is not offered). The three existing sentences are unchanged; the measured case gets its own — "the provider's session cookie does not survive the frame".
+
+= 4.20.58 =
+
+* **The offer panel now names the real reason a checkout stays a button.** A checkout can end up as a button for two different reasons: the address itself refuses to be embedded, or it allows the frame while the purchase breaks on the provider's session cookie (measured for elopage). Both were described with the same sentence, "does not allow being embedded" — which is untrue for the second case. The line now says which of the two was actually found, and the live check always wins: when the address itself refuses the frame, that sentence stays exactly as it was.
+
+= 4.20.57 =
+
+* **An elopage checkout is a button, for a measured reason.** Three public elopage/ablefy checkouts were checked: none of them sends X-Frame-Options or a frame-ancestors directive, so the page itself would render — but the session cookie `p_user-session-id` is set without `SameSite=None; Secure`, so inside the webinar frame the browser does not send it and the purchase cannot be completed. Offering the frame would show the buyer a working order form and break at the moment he pays. The provider row therefore no longer reads "not proven" but a measured "no", and the host reads that measured reason instead of a generic line.
+
+= 4.20.56 =
+
+* **Texts now follow your language, with English as the fallback.** The AI Agent and the wizard answered in German while the source texts are English, because six places read the language from the request and fell back to German, and the language instruction sat far up in the prompt between German examples. The language now follows what the host sends, then the browser's own signal, and only then English; the instruction sits at the end of the prompt where it is read. Nothing to configure.
+
+= 4.20.55 =
+
+* **The host teleprompter now has its own switch and works on a live webinar without switching on the interactive overlay.** The reading surface for the host — the script, the beats, voice input and auto-scroll in the console tab and as a strip in the room — was only reachable together with the participant-facing interactive overlay. It now has its own gate, so a host can read his script while nothing about what participants see changes; the overlay keeps its own switch, exactly as before.
+* **Voice input no longer dies quietly after a pause.** When the browser ended a speech session on its own (a silence pause), the next start was called on the same recognition object — which the browser rejects, so the session stopped while the microphone button stayed green and nothing was transcribed. The recognizer is now rebuilt for every restart, and whatever was already transcribed is kept, so a pause costs nothing.
+
+= 4.20.54 =
+
+* **Your webinar switch no longer takes the offer out of a room that is already open.** Switching a live webinar off used to make the running room answer "this webinar is closed", so participants who were sitting in it lost the offer until they reloaded. The room is already protected where it matters — nobody gets in without a valid registration or the host preview, and a participant link is bound to its own lead — and a real switch change still reaches the page through the switch poll. Nothing to configure.
+* **Saving the offer while you are live simply saves it now.** The "You are live right now" question in front of the save button is retired, because it asked about a risk that was measured away: the change is in the room about two seconds later, the cart always stays (it lives in the shop session, not in the frame), and only a half-filled checkout form can start over if the offer really has to be reloaded. The old wording is kept in the code for reference, not deleted.
+* **A coupon that only the webinar window blocks now says so.** When a webinar coupon is refused purely because the offer window is closed, the checkout used to answer with the shop's generic "this coupon is not valid". It now names the real reason — the coupon is valid during the webinar window. A coupon refused for any other reason keeps the shop's own message; only the window is named, and only when nothing else has refused it first.
+
+= 4.20.53 =
+
+* **The currency of your webinar is a field of the offer now, not a hidden payment setting.** You set the currency your participants pay in right where the offers are built (the console's offer panel), and every offer and its checkout link is built with it. Until now the value lived only in the payment-provider settings under a vendor-specific name (`stripe_currency`), which is how a webinar that sells in dollars could quietly carry a euro setting. An existing webinar keeps the value it already had; nothing has to be re-entered.
+
+= 4.20.52 =
+
+* **Your registration page is centred again, on every template.** The outer block of registration templates 1 and 2 was full width, so on a wide screen the card sat against the left edge while the video stayed in the middle (measured at 2560 px: card 2520 px, video 1360 px, 20 px at each edge). Both templates now use the same centred frame template 3 always had (measured: card 1300 px, 630 px margin on each side), and on phone and tablet the card matches that reference exactly — no sideways scrolling.
+* **Your licence is active the moment the purchase goes through.** After a purchase the plugin could keep its own cached licence for up to five minutes and still report "free" while the buyer was already looking at the dashboard. The cache is now cleared with the licence actions of the payment provider and at the end of the checkout return, so the plan is there when the buyer lands back. Nothing to configure.
+* **Clicks are counted twice: everything that arrives, and what people really did.** The existing counter adds up every request that reaches the site — measured on a test campaign, 30 clicks against 131 impressions, a rate no real room reaches, because bots and scanners (mail testers, `curl`, old browser strings) land there too, and because one visitor can account for several buttons. A second, stricter counter now records only real people: automated requests are kept out, and one visitor counts once. Nothing about the old number changes; the honest one sits next to it.
+* **A dead offer link is now found by you, not by your participant.** An evergreen webinar is opened by nobody, so a broken or un-framable offer URL would be discovered by the person who wants to buy. The CTA links are now checked when the link is pasted into the console — once per domain, not once per link, and only when an admin adds or changes one — and a link that does not answer or cannot be framed inside the offer costs one readiness point, the same weight a failed core check carries.
+* **The salutation reaches your checkout.** "Herr" or "Frau" is now carried through to the offer URL as its own value, so a provider that documents a salutation parameter can prefill it — including the case where the value comes from the lead or the WordPress profile and the two disagree, which is asked instead of guessed.
+
+= 4.20.51 =
+
+* **The offer in your live room is one short card with three steps and two arrows.** The offer no longer carries the trailing "related" block, the card itself is compact, and two arrows step through the offers of the campaign within the same frame — the page behind them never reloads and the cart stays as it is. The console panel next to it folds into sections, so the offer settings are reachable without scrolling past everything else.
+
+= 4.20.50 =
+
+* **A registration page now uses the old hardcoded layout only when the webinar really is one of the old hardcoded (HC) webinars.** On a modern webinar whose page was still marked as an old-style page, the registration view was built by the old layout *without* the styles it depends on (Bootstrap, Foundation, Font Awesome), so the form came out unstyled. The decision now follows the webinar's type alone: a modern webinar renders its own page, an old hardcoded webinar keeps its layout exactly as before. Nothing to configure.
+
+= 4.20.48 =
+
+* **The "what's next" bar now appears for every host, not only on our test site.** The small host-only strip at the bottom — two tap rows, "On this page" and "Your next step", that open the assistant and prefill a sample request — was held back to our staging site while the call-to-action deep link was still wrong. That link has been fixed since, and you have seen the strip on your own staging page, so it is released for everyone now. It stays host-only: visitors and participants never see it, because it needs a logged-in admin with the webinar dashboard capability.
+
+= 4.20.45 =
+
+* **Your registration page can now show the video *and* the built-in animation — video on top, animation right below it.** Until now the page showed either your video or the animation. If the video already works well and you still want the animation under it, the assistant now offers the choice as a tap: "Video alone", "Animation only", "Both: video on top, animation below". Your video stays stored in every case, so you can switch between all three states without ever losing it. A webinar that has no video yet simply gets the animation, and the assistant says so in one line instead of building a half state. If you were showing the animation and still have your clip saved, "both" works straight away — no need to upload it again.
+
+= 4.20.44 =
+
+* **Your registration page can now show the video *and* the built-in animation — video on top, animation right below it.** Until now the page showed either your video or the animation. If the video already works well and you still want the animation under it, the assistant now offers the choice as a tap: "Video alone", "Animation only", "Both: video on top, animation below". Your video stays stored in every case, so you can switch between all three states without ever losing it. A webinar that has no video yet simply gets the animation, and the assistant says so in one line instead of building a half state.
+
+= 4.20.41 =
+
+* **Saving the offer while live asks first — and the offer form now really gets the participant's name.** Two things around the live moment:
+  - If the webinar is running and people are in the room, saving the CTA content asks "You are live right now" before it goes through: a change reloads the offer frame for every participant, and anything they have already typed in is gone. Cancel is the preselected answer; nothing is asked outside the live window or when nobody is in the room.
+  - The participant's last name now reaches the embedded checkout. The Advanced iFrame shortcode swallows the braces of a `{LASTNAME}` placeholder, and the form filler only knew the spellings `lastname=` / `user_lastname=` — not `last_name=`, which is exactly the spelling WebinarIgnition's own example shows. It now fills every `parameter=TOKEN` the host wrote, whatever it is called. A logged-in participant brings his WordPress first/last name and e-mail along too - the registration always wins, and nothing is taken over when the addresses differ.
+
+= 4.20.40 =
+
+* **Participant texts are always written in the webinar's language, not the host's chat language.** A webinar set to English could still get a German landing page, headline, description and button text, because the assistant followed the language it was chatting in. It now writes every participant-facing text — registration page, thank-you page, room texts, the registration animation and every mail — in the webinar's language, and checks each sentence against it before showing anything. The conversation's own language is untouched: a German host building an English webinar still chats in German.
+
+= 4.20.34 =
+
+* **Your own test calls are counted separately again — and the "Remove admin statistics" button works again.** A logged-in host is recognised again on his own pages, so his own visits and test sign-ups land in the separate self-test bucket instead of the real numbers. One click on "Remove admin statistics" clears that self-test activity and the tester seeds, so the chart shows only your real leads — exactly what is needed at the start, when ten test calls would otherwise sit next to three real sign-ups. The button had nothing to remove while the recognition was switched off; that switch is gone. Real visitor rows and lead rows are never touched.
+
+= 4.20.33 =
+
+* **The Create-Webinar page sends again, scrolls again and speaks one language.** Four fixes on the AI agent screen: a message typed while an earlier answer was still running is now really sent instead of silently waiting; the WordPress sidebar scrolls normally again, so entries at the bottom (like Settings) stay reachable; the chat no longer starts underneath the WordPress menu; and chips are written in the language of the conversation only, instead of German chips appearing in an English chat. The built-in room is now offered with Daily.co as the first choice next to 100ms, and every date question comes with tappable answers instead of an empty field.
+
+= 4.20.30 =
+
+* **Registration, thank-you and live-room pages now recognize their shortcode in every page builder.** If a builder such as Kubio saved the WebinarIgnition shortcode with escaped quotes, the page is read like a plain one again: participants see their own registration, thank-you and live-room pages, and the host's image-edit buttons appear only on the participant surfaces - never on plugin logos or other images. Nothing to configure; it works as soon as you update.
+
+= 4.20.22 =
+
+* **The registration animation never changes every page silently, and never overwrites the host's own edit.** A webinar can render on several registration pages; animation copy without a named page now writes nothing and lists the pages, so the assistant asks "only this page or all of them?" before anything changes. A page whose animation the host changed by hand is left exactly as it is and reported back separately, and is only replaced after an explicit confirmation. Every report names the pages by title instead of just their number. A new host photo keeps those lines too: on a hand-edited page only the portrait is swapped, and a page that was left alone is never reported as changed.
+
+= 4.20.14 =
+
+* **The registration animation's benefit lines are always complete.** The three outcome lines on slide 1 were cut at a fixed word count, so a sentence could end mid-thought ("… kein zusaetzliches"). The AI now writes short, complete one-line benefits (about six words each); the builder and the Mini-Agent keep whole sentences only, and a longer line wraps onto a second line instead of ending half-way. No stored bullet is ever a half sentence.
+
+= 4.20.13 =
+
+* **The host can be a WordPress user, and his own Gravatar is the photo.** `wi_wp_user_search` finds the person by name or e-mail; pointing a campaign at that user (`webinar_host_wp_user_id`) makes the registration animation, the registration host block and the room use that user's Gravatar whenever no photo is set. The dashboard and the campaign editor offer the picker and a compact host preview.
+* **Shortcode quotes survive every page builder.** A stored WI shortcode inside a builder's JSON attribute (`"`, `\"`, `\u0022`, `\u0027`) is normalized before matching, so the video/animation target is found no matter how Kubio or Gutenberg escaped it.
+* **The animation comes back when it was lost.** If a registration page's decoded content no longer carries the animation, it is re-applied from the campaign's own copy — never from invented content.
+
+= 4.20.10 =
+
+* **Translations arrive on their own and stay current.** The plugin ships no .mo any more; missing languages are fetched from the relay on demand (SHA-256-checked, cached under uploads/wi-l10n). A periodic, fail-safe revalidation now also picks up a language that was re-translated without a new plugin version.
+* **The animation's own labels can be changed, and survive a re-run.** Slide-1 kicker, slide-2 "Your host" and the button are translated into the participant language by default; every line is editable through the Mini-Agent (wi_reg_page_blocks / wi_reg_page_edit) or with explicit copy on wi_reg_use_animation. A re-run without new copy leaves the host's wording untouched.
+
+= 4.20.9 =
+
+* **The host task strip is now the way into the assistant.** On registration, thank-you and room pages (staging hosts only) the open setup tasks appear as two swipeable pill rows — "On this page" and "Your next step". Tapping a pill opens the Mini-Agent and pre-fills an example instruction; nothing is sent until the host presses send.
+* **Only what is really open, in priority order.** Items already done or confirmed drop out; a task local to the page the host is on outranks the general next step, and the email briefing leads the list. Collapsing the strip leaves a small icon by the Mini-Agent that brings it back.
+
+= 4.20.8 =
+
+* **The Daily chip speaks the host's language.** The click text of the "Daily.co" facts chip now comes from the server translations like the other video chips, instead of falling back to English on a non-English admin.
+* **Offline assistant copy matches the server.** The short offline/frontend fallback now says, like the relay prompt, that creating the Daily room also trips the 100ms→Daily confirm guard.
+
+= 4.20.7 =
+
+* **Creating the Daily room can no longer drop a 100ms room silently.** The 100ms→Daily confirm guard also fires when the room is created through create_room (which sets the video source itself): the first call is refused, and the switch happens only after the host confirms. Follow-up to 4.20.6.
+* **Readme changelog aligned with the plugin version**, and the new Daily strings are in the translation template.
+
+= 4.20.6 =
+
+* **Daily.co reaches every entry point of the assistant.** The Daily.co room is now offered in the page-level and dashboard assistant prompts too (not only the shared base): connect it with the API key + domain, switch a webinar onto it, and the assistant explains the two values and where they live. Daily stays a second built-in live room under the same paid gate as 100ms.
+* **Daily campaigns are reported truthfully.** An existing Daily webinar is now read back as its own video source (not as a generic embed), and the facts panel shows "Daily.co room" as its own option.
+* **No silent loss of a 100ms room.** Switching an active 100ms webinar onto Daily now hits the same confirm guard as switching it to an embed video — nothing is dropped silently.
+
+= 4.20.5 =
+
+* **Truth and culture rules on the registration page too.** The landing-page generator now applies the same TRUTH ABOUT THE READER and culture/region rules as the invitation and email copy, and its opening scene is limited to a true general observation or an honest possibility — no invented times, numbers or objects.
+
+= 4.20.4 =
+
+* **Generated copy stays truthful.** The AI text generator (registration page and the email journey) now follows the same truth and culture rules as the invitation prompt: every statement about the reader is true for that audience or honestly soft, and no detail about the reader's life (times, numbers, objects) is invented. Scenes stay, but only as a true general observation or an honest possibility. Culture/region from the facts drives tone, examples and references.
+
+= 4.20.3 =
+
+* **Daily.co as a third live-room option.** The AI assistant can now connect a Daily.co room the same way it connects 100ms: save the API key and domain install-wide, switch a webinar onto Daily, and create its room — read the state back with the new Daily status. The knowledge base answers Daily questions too.
+
+= 4.20.02 =
+
+* **Quieter logs on PHP 8.** Date and time values that can be empty no longer raise warnings. Registration, thank-you, live room and the reminder mails keep working exactly as before.
+* **Runs on PHP 8.4.** The plugin loads and renders clean on the current PHP version.
 
 = 4.06.07 → 4.19.556 — January to September 2026 =
 
@@ -37,8 +240,13 @@
 
 = The assistant becomes your co-host =
 
-**What's in it for you:** Every change the assistant makes is confirmed for real, and it tells you honestly what it changed.
+**What's in it for you:** Your live questions get handled while the webinar runs, and the assistant tells you honestly what it changed.
 
+* **Moderate live questions from the chat.** The assistant reads your Live Console questions, active and answered.
+* **Four actions.** Answer one, and the answer emails the attendee. Hold it, release it, or delete it.
+* **Your attendee data stays yours.** The assistant sees the question and the name. It never sees the email.
+* **Clear all questions at once.** One confirmation, because it is not reversible. Only the open ones, only the answered ones, or all.
+* **Drive the teleprompter.** Read the script, set it, and rate an output 1–10.
 * **Trust the confirmation.** Every write is read back from your database, not from memory.
 * **Plain names in the answers.** You read "Google Calendar button label". You never read "ty_calendar_google".
 * **Write your thank-you copy, your closed-replay text, your webinar info block.** All directly writable, even behind "Show all settings".
@@ -185,7 +393,7 @@ New dashboard with quickstart video playlist.
 * KlickTipp Webinar Integration -- only send built-in notification mails after double opt-in confirmed contact.
   Import to live webinar from LinkedIn events and transfer to KlickTipp.
 * Anything you can imagine -- hand it in during the webinars:
-  Join the <a href="https://webinarignition.com/the-webinar-driving-school/" target="_blank">live webinar next Thursday</a> at 11:30 a.m. Eastern Time (ET) in English.
+  Join the <a href="https://webinarignition.com/the-webinar-driving-school/" target="_blank">live webinar next Thursday</a> at 11:15 a.m. Panama time (UTC-5) in English.
   Or <a href="https://webinar.campfiremarketing.de/webinar-fahrschule/" target="_blank">Wednesday</a> at 6:30 p.m. Berlin Time (CET) in German.
 
 = 4.05.13 – 2025-10-07 =

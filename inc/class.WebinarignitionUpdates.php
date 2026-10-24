@@ -83,6 +83,13 @@ class WebinarignitionUpdates {
 		if ( empty( $webinarignition_4_10_17_update ) ) {
 			self::webinarignition_check_4_10_17_update();
 		}
+
+		// 4.20.81 — lift a bare language slug in a campaign's webinar_lang to its locale form
+		// (en → en_US, de → de_DE) so switch_to_locale() actually takes effect on participant pages.
+		$webinarignition_4_20_81_update = get_option( 'webinarignition_4_20_81_update' );
+		if ( empty( $webinarignition_4_20_81_update ) ) {
+			self::webinarignition_check_4_20_81_update();
+		}
 	}
 	private static function webinarignition_check_2_2_0_update() {
 	}
@@ -603,5 +610,65 @@ class WebinarignitionUpdates {
 		}
 
 		update_option( 'webinarignition_4_10_17_update', 1 );
+	}
+
+	/**
+	 * One-time, idempotent: lift a bare language slug in a campaign's webinar_lang to its locale
+	 * form (en → en_US, de → de_DE …).
+	 *
+	 * Root cause (measured live 2026-10-03): a campaign stored webinar_lang='en'. WordPress has no
+	 * locale 'en', so switch_to_locale('en') returned false and the participant page silently
+	 * mixed English template strings with German campaign text. New writes already go through
+	 * WebinarignitionManager::webinarignition_normalize_language_slug(); this migration repairs
+	 * campaigns created before that. Only the language field is touched, and only a bare slug — a
+	 * locale that already carries a region (de_DE, es_MX …) and a value the plugin ships as a bare
+	 * slug on purpose (ja, el, hr, uk, ur …) stay exactly as they are. Title, buttons and every
+	 * other content field are never read and never written.
+	 */
+	private static function webinarignition_check_4_20_81_update() {
+		global $wpdb;
+
+		if ( ! class_exists( 'WebinarignitionManager' )
+			|| ! is_callable( array( 'WebinarignitionManager', 'webinarignition_normalize_language_slug' ) ) ) {
+			update_option( 'webinarignition_4_20_81_update', 1 );
+			return;
+		}
+
+		$table  = $wpdb->prefix . 'webinarignition';
+		$exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) );
+		if ( $exists !== $table ) {
+			update_option( 'webinarignition_4_20_81_update', 1 );
+			return;
+		}
+
+		$ids = $wpdb->get_col( "SELECT ID FROM `{$table}`" );// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		if ( ! empty( $ids ) && is_array( $ids ) ) {
+			foreach ( $ids as $campaign_id ) {
+				$campaign_id = absint( $campaign_id );
+				if ( $campaign_id < 1 ) {
+					continue;
+				}
+				$w = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
+				if ( ! is_object( $w ) ) {
+					continue;
+				}
+				$stored = isset( $w->webinar_lang ) ? trim( (string) $w->webinar_lang ) : '';
+				if ( '' === $stored ) {
+					continue;
+				}
+				// Nur blosse Slugs anfassen: eine vorhandene Locale (mit '_') bleibt unverändert.
+				if ( false !== strpos( $stored, '_' ) ) {
+					continue;
+				}
+				$normalized = WebinarignitionManager::webinarignition_normalize_language_slug( $stored );
+				if ( '' === $normalized || $normalized === $stored ) {
+					continue; // z. B. 'ja' — WI liefert diesen Slug absichtlich so aus.
+				}
+				$w->webinar_lang = $normalized;
+				update_option( 'webinarignition_campaign_' . $campaign_id, $w );
+			}
+		}
+
+		update_option( 'webinarignition_4_20_81_update', 1 );
 	}
 }

@@ -403,6 +403,10 @@ final class WI_Save_Scanner {
 			$blobs[] = (string) get_post_field( 'post_content', $post_id );
 		}
 		$haystack = implode( "\n", array_map( 'strval', (array) $blobs ) );
+		// #Builder-Escape: decode builder-escaped quotes so tag/block/id matchers see plain quotes.
+		if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+			$haystack = wi_normalize_shortcode_quotes( $haystack );
+		}
 
 		$tags = array();
 		if ( preg_match( '/\[\s*wi_webinar_block\b/i', $haystack ) || strpos( $haystack, 'wi_webinar_block' ) !== false ) {
@@ -460,7 +464,7 @@ final class WI_Save_Scanner {
 			// Derive webinarignitionx_webinar_id from the shortcode's id="…" attribute when unset,
 			// so the router can resolve the campaign for the gb_sc_custom branch without a manual link.
 			if ( '' === (string) get_post_meta( $post_id, 'webinarignitionx_webinar_id', true )
-				&& preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bid=["\']?(\d+)["\']?/i', $haystack, $m )
+				&& preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bid=\\\\?["\']?(\d+)\\\\?["\']?/i', $haystack, $m )
 			) {
 				update_post_meta( $post_id, 'webinarignitionx_webinar_id', (int) $m[1] );
 			}

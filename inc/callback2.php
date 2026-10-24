@@ -112,116 +112,76 @@ if ( !function_exists( 'wi_stripe_rest_request' ) ) {
     }
 
 }
-add_action( 'wp_ajax_webinarignition_process_stripe_charge', 'webinarignition_process_stripe_charge' );
-add_action( 'wp_ajax_nopriv_webinarignition_process_stripe_charge', 'webinarignition_process_stripe_charge' );
-function webinarignition_process_stripe_charge() {
-    if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
-        wp_send_json_error( [
-            'message' => 'Invalid security token',
-        ], 403 );
-        exit;
-    }
-    $campaign_id = sanitize_text_field( filter_input( INPUT_POST, 'campaign_id' ) );
-    $token = sanitize_text_field( filter_input( INPUT_POST, 'token' ) );
-    $stripe_receipt_email = ( isset( $_POST['stripe_receipt_email'] ) ? sanitize_email( filter_input( INPUT_POST, 'stripe_receipt_email' ) ) : '' );
-    $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
-    $stripe_secret_key = $webinar_data->stripe_secret_key;
-    $stripe_charge = $webinar_data->stripe_charge;
-    $stripe_charge_description = $webinar_data->stripe_charge_description;
-    $stripe_currency = ( !empty( $webinar_data->stripe_currency ) ? $webinar_data->stripe_currency : 'usd' );
-    if ( empty( $webinar_data ) ) {
-        die;
-    }
-    // Stripe REST (thin client — no bundled SDK). Same flow as before:
-    // find/create the customer, attach the participant's card token, charge it.
-    $wi_customers = wi_stripe_rest_request(
-        $stripe_secret_key,
-        'GET',
-        '/v1/customers',
-        array(
-            'limit' => 1,
-            'email' => $stripe_receipt_email,
-        )
-    );
-    $is_returning_customer = false;
-    if ( empty( $wi_customers['data']['data'] ) ) {
-        // Create a Customer and attach the token as its source.
-        $customer = wi_stripe_rest_request(
-            $stripe_secret_key,
-            'POST',
-            '/v1/customers',
-            array(
-                'email'  => $stripe_receipt_email,
-                'source' => $token,
-            )
-        );
-        if ( empty( $customer['ok'] ) ) {
-            die( wp_json_encode( array(
-                'status' => 0,
-                'error'  => $customer['error']['message'],
-                'token'  => $token,
-            ) ) );
-        }
-        $customerID = ( isset( $customer['data']['id'] ) ? (string) $customer['data']['id'] : '' );
-    } else {
-        $customerID = (string) $wi_customers['data']['data'][0]['id'];
-        // Returning buyer (same email already has a Stripe customer) paying with a NEW card:
-        // that card is attached below and charged — a stored default card is never charged
-        // instead of the card the participant just entered.
-        $is_returning_customer = true;
-    }
-    $charge_args = array(
-        'amount'      => $stripe_charge,
-        'currency'    => $stripe_currency,
-        'description' => $stripe_charge_description,
-        'customer'    => $customerID,
-    );
-    if ( !empty( $is_returning_customer ) && !empty( $token ) ) {
-        // Attach the token to the existing customer (POST /v1/customers/{id}/sources) and charge
-        // that exact source. If the attach fails the charge is never attempted, so the stored
-        // default card cannot be charged by accident.
-        $new_card = wi_stripe_rest_request(
-            $stripe_secret_key,
-            'POST',
-            '/v1/customers/' . rawurlencode( $customerID ) . '/sources',
-            array(
-                'source' => $token,
-            )
-        );
-        if ( empty( $new_card['ok'] ) ) {
-            die( wp_json_encode( array(
-                'status' => 0,
-                'error'  => $new_card['error']['message'],
-                'token'  => $token,
-            ) ) );
-        }
-        $charge_args['source'] = ( isset( $new_card['data']['id'] ) ? (string) $new_card['data']['id'] : '' );
-    }
-    // Create the charge on Stripe's servers.
-    $charge = wi_stripe_rest_request(
-        $stripe_secret_key,
-        'POST',
-        '/v1/charges',
-        $charge_args
-    );
-    if ( empty( $charge['ok'] ) ) {
-        // Card decline (and every other Stripe error) keeps the legacy answer shape:
-        // status 0 + message + token. The front-end only reads status.
-        die( wp_json_encode( array(
-            'status' => 0,
-            'error'  => $charge['error']['message'],
-            'token'  => $token,
-        ) ) );
-    }
-    die( wp_json_encode( array(
-        'status' => 1,
-        'token'  => $token,
-        'charge' => $charge['data'],
-    ) ) );
-}
-
 add_action( 'wp_ajax_webinarignition_create_stripe_payment_intent', 'webinarignition_create_stripe_payment_intent' );
 add_action( 'wp_ajax_nopriv_webinarignition_create_stripe_payment_intent', 'webinarignition_create_stripe_payment_intent' );
+if ( !function_exists( 'wi_paid_reg_prefill_key' ) ) {
+    /**
+     * Transient key for the pre-payment registration data of one participant. Keyed by a random
+     * one-time token that only the paying participant's browser knows (it comes back on the return
+     * URL), never by the guessable campaign+email pair — no stranger can enumerate a prefill (#238).
+     *
+     * @param string $token Random token minted with the PaymentIntent.
+     * @return string
+     */
+    function wi_paid_reg_prefill_key(  $token  ) {
+        return 'wi_paid_reg_prefill_' . md5( (string) $token );
+    }
+
+}
+if ( !function_exists( 'wi_paid_reg_prefill_sanitize' ) ) {
+    /**
+     * Whitelist + sanitize the registration values carried from the pre-payment form. Anything not
+     * on the list is dropped; consent checkboxes normalise to 'yes' or ''.
+     *
+     * @param mixed $raw Decoded form data.
+     * @return array
+     */
+    function wi_paid_reg_prefill_sanitize(  $raw  ) {
+        $allowed = array(
+            'optName',
+            'optLName',
+            'optEmail',
+            'optPhone',
+            'optSalutation',
+            'optReason',
+            'optGDPR_PP',
+            'optGDPR_TC',
+            'optGDPR_ML'
+        );
+        // #wi_field (2026-10-08): slots 8-14 are the hidden assignment fields now (e.g. "who
+        // referred this person"); they must survive a paid prefill like every other field.
+        for ($i = 1; $i <= 18; $i++) {
+            $allowed[] = 'optCustom_' . $i;
+        }
+        $out = array();
+        if ( !is_array( $raw ) ) {
+            return $out;
+        }
+        foreach ( $raw as $key => $value ) {
+            if ( !in_array( $key, $allowed, true ) || is_array( $value ) || is_object( $value ) ) {
+                continue;
+            }
+            $value = (string) $value;
+            if ( 'optEmail' === $key ) {
+                $value = sanitize_email( $value );
+            } elseif ( in_array( $key, array('optGDPR_PP', 'optGDPR_TC', 'optGDPR_ML'), true ) ) {
+                $value = ( in_array( strtolower( $value ), array(
+                    'yes',
+                    'on',
+                    '1',
+                    'true'
+                ), true ) ? 'yes' : '' );
+            } else {
+                $value = sanitize_text_field( $value );
+            }
+            if ( '' !== $value ) {
+                $out[$key] = $value;
+            }
+        }
+        return $out;
+    }
+
+}
 /**
  * Start a Stripe PaymentIntent for the paid registration (Stripe.js v3, #Option b 2026-09-19).
  *
@@ -238,6 +198,23 @@ function webinarignition_create_stripe_payment_intent() {
     }
     $campaign_id = sanitize_text_field( filter_input( INPUT_POST, 'campaign_id' ) );
     $email = ( isset( $_POST['stripe_receipt_email'] ) ? sanitize_email( filter_input( INPUT_POST, 'stripe_receipt_email' ) ) : '' );
+    // Name the participant typed before paying; stored on the intent so the post-payment
+    // registration form can come back pre-filled (#238). No new form field — metadata only.
+    // Truncated to Stripe's 500-char metadata limit: a longer value would make the whole
+    // PaymentIntent creation fail and the participant could not pay at all.
+    $full_name = ( isset( $_POST['full_name'] ) ? mb_substr( sanitize_text_field( wp_unslash( $_POST['full_name'] ) ), 0, 500 ) : '' );
+    // Every registration value the participant filled BEFORE paying (incl. consent) is kept for a
+    // short while, behind a random one-time token that travels back on the return URL. The
+    // post-payment form reads it back, so the lead created after the charge still has phone,
+    // custom fields and the GDPR/TC/ML consent the participant already gave (#238).
+    $wi_prefill_token = wp_generate_password( 32, false, false );
+    $wi_prefill = array();
+    if ( isset( $_POST['form_data'] ) && is_string( $_POST['form_data'] ) && strlen( $_POST['form_data'] ) < 20000 ) {
+        $wi_prefill = wi_paid_reg_prefill_sanitize( json_decode( wp_unslash( $_POST['form_data'] ), true ) );
+    }
+    if ( !empty( $wi_prefill ) && '' !== $email ) {
+        set_transient( wi_paid_reg_prefill_key( $wi_prefill_token ), $wi_prefill, 2 * HOUR_IN_SECONDS );
+    }
     $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
     if ( empty( $webinar_data ) || empty( $webinar_data->stripe_secret_key ) ) {
         wp_send_json( array(
@@ -247,19 +224,23 @@ function webinarignition_create_stripe_payment_intent() {
     }
     $amount = (int) $webinar_data->stripe_charge;
     $currency = ( !empty( $webinar_data->stripe_currency ) ? (string) $webinar_data->stripe_currency : 'usd' );
+    $wi_pi_params = array(
+        'amount'                  => $amount,
+        'currency'                => $currency,
+        'description'             => (string) $webinar_data->stripe_charge_description,
+        'receipt_email'           => $email,
+        'payment_method_types[0]' => 'card',
+        'metadata[campaign_id]'   => (string) $campaign_id,
+        'metadata[source]'        => 'webinarignition-registration',
+    );
+    if ( '' !== $full_name ) {
+        $wi_pi_params['metadata[full_name]'] = $full_name;
+    }
     $pi = wi_stripe_rest_request(
         $webinar_data->stripe_secret_key,
         'POST',
         '/v1/payment_intents',
-        array(
-            'amount'                  => $amount,
-            'currency'                => $currency,
-            'description'             => (string) $webinar_data->stripe_charge_description,
-            'receipt_email'           => $email,
-            'payment_method_types[0]' => 'card',
-            'metadata[campaign_id]'   => (string) $campaign_id,
-            'metadata[source]'        => 'webinarignition-registration',
-        )
+        $wi_pi_params
     );
     if ( empty( $pi['ok'] ) || empty( $pi['data']['client_secret'] ) ) {
         wp_send_json( array(
@@ -271,6 +252,7 @@ function webinarignition_create_stripe_payment_intent() {
         'status'          => 1,
         'client_secret'   => (string) $pi['data']['client_secret'],
         'publishable_key' => (string) $webinar_data->stripe_publishable_key,
+        'prefill_token'   => ( empty( $wi_prefill ) ? '' : $wi_prefill_token ),
     ) );
 }
 
@@ -325,8 +307,10 @@ function webinarignition_send_test_sms(  $webinar_data, $phone_number  ) {
 
 if ( !function_exists( 'webinarignition_build_time' ) ) {
     function webinarignition_build_time(  $date, $time  ) {
+        $date = (string) $date;
+        $time = (string) $time;
         // ReArrange Date To Fit Format
-        if ( strpos( $date, '-' ) ) {
+        if ( false !== strpos( $date, '-' ) ) {
             $exDate = explode( '-', $date );
         } else {
             $exDate = explode( '/', $date );
@@ -412,7 +396,17 @@ if ( !function_exists( 'wi_webinarignition_default_auto_action_copy_freemius' ) 
      * @return string
      */
     function wi_webinarignition_default_auto_action_copy_freemius() {
-        return '<p>[advanced_iframe src="https://checkout.freemius.com/plugin/7606/plan/23433/?billing_cycle=monthly&amp;hide_coupon=true&amp;trial=paid&amp;affiliate_user_id=0&amp;currency=auto&amp;locale=auto&amp;user_email={EMAIL}&amp;user_firstname={FIRSTNAME}" width="100%" height="100%" transparency="true" use_shortcode_attributes_only="true" scrolling="auto"]</p>';
+        // §6 (2026-09-29): the checkout URL is deliberately shipped WITHOUT `install_data`. The
+        // site context is session-bound (nonce'd activation_url) and is attached at delivery time
+        // by wi_freemius_cta_attach_install_data() (called from
+        // webinarignition_cta_replace_placeholders(), inc/callback.php) — for the site owner only.
+        // Never bake it in here: a stored value would be stale, a shipped one wrong for other sites.
+        // #invoice (2026-09-30): `user_lastname={LASTNAME}` ergänzt — Freemius dokumentiert die
+        // drei Felder user_email/user_firstname/user_lastname (inc/wi-agent-checkout-links.php),
+        // und Tobias' eigene Vorlage vom 2026-07-28 trägt genau diese drei. Ohne den letzten
+        // Parameter blieb der Nachname auf der Rechnung des Zahlungsanbieters leer, obwohl die
+        // Registrierung ihn abfragt.
+        return '<p>[advanced_iframe src="https://checkout.freemius.com/plugin/7606/plan/23433/?billing_cycle=monthly&amp;hide_coupon=true&amp;trial=paid&amp;affiliate_user_id=0&amp;currency=auto&amp;locale=auto&amp;user_email={EMAIL}&amp;user_firstname={FIRSTNAME}&amp;user_lastname={LASTNAME}" width="100%" height="100%" transparency="true" use_shortcode_attributes_only="true" scrolling="auto"]</p>';
     }
 
 }
@@ -428,7 +422,7 @@ if ( !function_exists( 'wi_webinarignition_default_live_ctas_for_new_campaign' )
                 'air_toggle'           => 'on',
                 'isAdvaceIframeActive' => 'off',
                 'air_amelia_toggle'    => 'on',
-                'response'             => '[advanced_iframe src="https://checkout.freemius.com/plugin/7606/plan/23433/?billing_cycle=monthly&hide_coupon=true&trial=paid&affiliate_user_id=0&currency=auto&locale=auto&user_email={EMAIL}&user_firstname={FIRSTNAME}" width="100%" height="100%" transparency="true" use_shortcode_attributes_only="true" scrolling="auto"]',
+                'response'             => '[advanced_iframe src="https://checkout.freemius.com/plugin/7606/plan/23433/?billing_cycle=monthly&hide_coupon=true&trial=paid&affiliate_user_id=0&currency=auto&locale=auto&user_email={EMAIL}&user_firstname={FIRSTNAME}&user_lastname={LASTNAME}" width="100%" height="100%" transparency="true" use_shortcode_attributes_only="true" scrolling="auto"]',
                 'cta_position'         => 'outer',
                 'isTabNameAvailable'   => '',
                 'tab_text'             => 'Inside Webinar offer',
@@ -1656,6 +1650,7 @@ function webinarignition_create_callback() {
             'lp_webinar_host_block'                      => '',
             'lp_host_image'                              => '',
             'webinar_host_wp_user_id'                    => 0,
+            'webinar_created_by_user_id'                 => 0,
             'lp_host_info'                               => '',
             'lp_offer_description'                       => '',
             'paid_status'                                => '',
@@ -1840,7 +1835,7 @@ function webinarignition_create_callback() {
                     "air_toggle"           => "on",
                     "isAdvaceIframeActive" => "off",
                     "air_amelia_toggle"    => "on",
-                    "response"             => '[advanced_iframe src="https://checkout.freemius.com/plugin/7606/plan/23433/?billing_cycle=monthly&hide_coupon=true&trial=paid&affiliate_user_id=0&currency=auto&locale=auto&user_email={EMAIL}&user_firstname={FIRSTNAME}" width="100%" height="100%" transparency="true" use_shortcode_attributes_only="true" scrolling="auto"]',
+                    "response"             => '[advanced_iframe src="https://checkout.freemius.com/plugin/7606/plan/23433/?billing_cycle=monthly&hide_coupon=true&trial=paid&affiliate_user_id=0&currency=auto&locale=auto&user_email={EMAIL}&user_firstname={FIRSTNAME}&user_lastname={LASTNAME}" width="100%" height="100%" transparency="true" use_shortcode_attributes_only="true" scrolling="auto"]',
                     "cta_position"         => "outer",
                     "isTabNameAvailable"   => "",
                     "tab_text"             => "Inside Webinar offer",
@@ -2116,6 +2111,7 @@ function webinarignition_create_callback() {
         }
         $webinar->campaign_type = 'gb';
         $webinar->webinar_created_by = 'ai';
+        $webinar->webinar_created_by_user_id = get_current_user_id();
         $webinar->wi_page_output_path = $wi_ai_page_output_path;
         if ( 'page_builder' === $wi_ai_page_output_path ) {
             $webinar->custom_registration_page = array();
@@ -2155,7 +2151,7 @@ function webinarignition_create_callback() {
             $webinar = wi_mail_notif_force_live_offset_scheduling( $webinar, true );
         }
         if ( empty( $webinar->webinar_lang ) && !empty( $applang ) ) {
-            $webinar->webinar_lang = $applang;
+            $webinar->webinar_lang = ( class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_normalize_language_slug( $applang ) : $applang );
         }
         if ( class_exists( 'WebinarignitionManager' ) ) {
             $webinar->settings_language = WebinarignitionManager::webinarignition_resolve_settings_language_for_save( ( isset( $_POST['settings_language'] ) ? sanitize_text_field( wp_unslash( $_POST['settings_language'] ) ) : 'yes' ), ( isset( $webinar->webinar_lang ) ? (string) $webinar->webinar_lang : $applang ) );
@@ -2284,6 +2280,7 @@ function webinarignition_create_callback() {
             'lp_webinar_host_block'                      => '',
             'lp_host_image'                              => '',
             'webinar_host_wp_user_id'                    => 0,
+            'webinar_created_by_user_id'                 => 0,
             'lp_host_info'                               => '',
             'lp_offer_description'                       => '',
             'paid_status'                                => '',
@@ -2891,7 +2888,7 @@ function webinarignition_create_registration_pages(  $campaignID, $force_lang = 
         if ( !is_object( $webinar_data ) ) {
             $webinar_data = new stdClass();
         }
-        $webinar_data->webinar_lang = $force_lang;
+        $webinar_data->webinar_lang = WebinarignitionManager::webinarignition_normalize_language_slug( $force_lang );
     }
     if ( !empty( $webinar_data ) ) {
         WebinarignitionManager::webinarignition_set_locale( $webinar_data );
@@ -3007,7 +3004,7 @@ function webinarignition_create_thank_you_page(  $campaignID, $force_lang = null
         if ( !is_object( $webinar_data ) ) {
             $webinar_data = new stdClass();
         }
-        $webinar_data->webinar_lang = $force_lang;
+        $webinar_data->webinar_lang = WebinarignitionManager::webinarignition_normalize_language_slug( $force_lang );
     }
     if ( !empty( $webinar_data ) ) {
         WebinarignitionManager::webinarignition_set_locale( $webinar_data );
@@ -3220,12 +3217,38 @@ function wi_ai_create_webinar_from_json(  $json, $clone, $title = null  ) {
                     $wi_host_portrait_src = $wi_host_photo_applied['portrait_src'];
                 }
                 if ( !empty( $imported_content ) && false === strpos( $imported_content, '{HERO_HEADLINE}' ) ) {
-                    wp_update_post( array(
+                    // #Geltungsbereich (Tobias 2026-09-27, Prüfer FUND 1): the animation travels
+                    // marker-less out of the template (the campaign did not exist while it was
+                    // built). NOW page and campaign are both at hand — stamp THIS campaign's marker
+                    // onto it, so a later host edit stays detectable and the portrait swap finds its
+                    // block. This is the CREATE path (wi_ai_create_webinar_from_json); the improve/
+                    // rebuild path stamps in wi-ai-generator.php the same way.
+                    if ( $campaignID > 0 && function_exists( 'wi_reg_hero_stamp_campaign_marker' ) ) {
+                        $imported_content = wi_reg_hero_stamp_campaign_marker( $imported_content, $campaignID );
+                    }
+                    $wi_written = wp_update_post( array(
                         'ID'           => $page_id,
                         'post_content' => $imported_content,
-                    ) );
+                    ), true );
+                    if ( is_wp_error( $wi_written ) ) {
+                        // A page that could not be written is never remembered as done.
+                        $imported_custom_pages[$template_key]['page_id'] = $page_id;
+                        continue;
+                    }
                     if ( class_exists( 'WI_AI_Generator' ) ) {
                         WI_AI_Generator::get_instance()->remember_host_portrait_on_page( $page_id, $wi_host_portrait_src );
+                    }
+                    // Remember what THIS run placed — the same no-clobber memory
+                    // wi_reg_hero_apply_animation_to_page() keeps.
+                    if ( $campaignID > 0 && function_exists( 'wi_reg_hero_content_animation_hash' ) && function_exists( 'wi_reg_hero_hash_meta_key' ) ) {
+                        $wi_fresh = (string) get_post_field( 'post_content', $page_id, 'raw' );
+                        $wi_hash = wi_reg_hero_content_animation_hash( $wi_fresh, $campaignID );
+                        if ( '' === $wi_hash ) {
+                            $wi_hash = wi_reg_hero_content_animation_hash( $wi_fresh, 0 );
+                        }
+                        if ( '' !== $wi_hash ) {
+                            update_post_meta( $page_id, wi_reg_hero_hash_meta_key( $campaignID ), $wi_hash );
+                        }
                     }
                     $imported_custom_pages[$template_key]['content'] = json_encode( $imported_content );
                 }
@@ -3241,6 +3264,7 @@ function wi_ai_create_webinar_from_json(  $json, $clone, $title = null  ) {
     }
     $webinar->campaign_type = 'gb';
     $webinar->webinar_created_by = 'ai';
+    $webinar->webinar_created_by_user_id = get_current_user_id();
     $webinar->wi_page_output_path = $wi_ai_page_output_path;
     if ( 'page_builder' === $wi_ai_page_output_path ) {
         $webinar->custom_registration_page = array();
@@ -3307,7 +3331,7 @@ function wi_ai_create_webinar_from_json(  $json, $clone, $title = null  ) {
         }
     }
     if ( empty( $webinar->webinar_lang ) && '' !== $applang ) {
-        $webinar->webinar_lang = $applang;
+        $webinar->webinar_lang = ( class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_normalize_language_slug( $applang ) : $applang );
     }
     if ( class_exists( 'WebinarignitionManager' ) ) {
         $webinar->settings_language = WebinarignitionManager::webinarignition_resolve_settings_language_for_save( 'yes', ( isset( $webinar->webinar_lang ) ? (string) $webinar->webinar_lang : $applang ) );
@@ -4602,10 +4626,10 @@ function webinarignition_edit_callback() {
             }
         }
     }
-    if ( strpos( $object->webinar_date, '-' ) ) {
-        $fullDate = explode( '-', $object->webinar_date );
+    if ( false !== strpos( (string) $object->webinar_date, '-' ) ) {
+        $fullDate = explode( '-', (string) $object->webinar_date );
     } else {
-        $fullDate = explode( '/', $object->webinar_date );
+        $fullDate = explode( '/', (string) $object->webinar_date );
     }
     $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $id );
     // A066: Compare canonical UTC instants instead of strtotime(build_time()) which lacks explicit TZ context
@@ -5887,7 +5911,12 @@ function webinarignition_fix_existing_registration_pages() {
         if ( $webinar_id < 1 ) {
             continue;
         }
-        $needs_fix = false !== strpos( $page->post_content, '[WEBINAR_ID]' ) || false !== stripos( $page->post_content, 'WEBINARID' ) || false !== strpos( $page->post_content, 'id="0"' ) || false !== strpos( $page->post_content, "id='0'" );
+        // #Builder-Escape (2026-09-28): the literal id="0" / id='0' probes only saw plain quotes, so
+        // a page whose shortcode sits in escaped builder JSON (id=\"0\", id=\u0022 0 \u0022,
+        // id=&quot;0&quot;, …) was skipped here and kept its placeholder forever — the button said
+        // "nothing to fix". Same regex as wi_sc_fix_webinar_id_placeholders_on_save()
+        // (inc/wi-builder-context.php), so the fix path and the save guard agree.
+        $needs_fix = false !== strpos( $page->post_content, '[WEBINAR_ID]' ) || false !== stripos( $page->post_content, 'WEBINARID' ) || function_exists( 'wi_webinar_id_placeholder_attr_regex' ) && 1 === preg_match( wi_webinar_id_placeholder_attr_regex(), $page->post_content );
         if ( !$needs_fix ) {
             continue;
         }

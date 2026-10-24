@@ -18,6 +18,35 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+if ( ! function_exists( 'wi_leads_live_has_timezone_column' ) ) {
+	/**
+	 * Whether wp_*_webinarignition_leads has the lead_timezone column (cached per request).
+	 *
+	 * Same answer as the twin in inc/migrations.php, but defined HERE on purpose: migrations.php
+	 * returns early on a set 'wi_migrations_checkpoint' transient (line ~11), so its copy of this
+	 * helper is not defined on those requests — and every caller that guarded on it then silently
+	 * skipped writing lead_timezone (measured 2026-09-30 on Cloudways QA: all live leads had
+	 * lead_timezone = NULL). This file is loaded unconditionally, so the answer is always available.
+	 */
+	function wi_leads_live_has_timezone_column() {
+		static $has = null;
+		if ( null !== $has ) {
+			return $has;
+		}
+		global $wpdb;
+		$table = $wpdb->prefix . 'webinarignition_leads';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$col = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE table_schema = DATABASE() AND table_name = %s AND column_name = 'lead_timezone'",
+				$table
+			)
+		);
+		$has = ! empty( $col );
+		return $has;
+	}
+}
+
 if ( ! function_exists( 'wi_normalize_phone_e164' ) ) {
 	/**
 	 * Server-side phone fallback normalisation (CRM/WhatsApp-clean storage).

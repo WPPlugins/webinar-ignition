@@ -199,6 +199,13 @@ class WebinarignitionAjax {
                 $name = sanitize_text_field( (string) $wi_host_preview_lead->name );
             }
         }
+        // Stufe B FUND 3 (2026-10-02): a personal registration link ALWAYS carries a 40-hex hash
+        // (?lid=<sha1>); a raw numeric lead id is NEVER a valid participant link. Without this gate
+        // an anonymous guest could POST lead=<numeric id>, the raw lead lookup below returned that
+        // stranger's real e-mail, and the chat filter then handed the guest the stranger's chat
+        // rows. Identity resolution in this Q&A path therefore accepts ONLY a hash-valid lid.
+        // Host preview already arrived above via wi_live_room_host_identity().
+        $wi_lead_identity_lid = ( function_exists( 'wi_qa_lid_hash_is_valid' ) && wi_qa_lid_hash_is_valid( $lead ) ? strtolower( trim( (string) $lead ) ) : '' );
         if ( ('' === $email || !is_email( $email )) && function_exists( 'wi_qa_participant_lid_from_request' ) && function_exists( 'wi_qa_chat_storage_email_for_lead' ) && !is_object( $wi_host_preview_lead ) ) {
             $wi_submit_lid = wi_qa_participant_lid_from_request( $lead );
             if ( '' !== $wi_submit_lid ) {
@@ -219,8 +226,9 @@ class WebinarignitionAjax {
                 $name = sanitize_text_field( (string) $wi_host_user->display_name );
             }
         }
-        if ( ('' === $email || !is_email( $email )) && '' !== $lead && function_exists( 'webinarignition_get_lead_info' ) ) {
-            $wi_lead_for_email = webinarignition_get_lead_info( $lead, $webinar_data, false );
+        if ( ('' === $email || !is_email( $email )) && '' !== $wi_lead_identity_lid ) {
+            // FUND 3: resolve through the ONE guarded resolver; a numeric lead never reaches here.
+            $wi_lead_for_email = ( function_exists( 'wi_resolve_participant_lead' ) ? wi_resolve_participant_lead( $wi_lead_identity_lid, $webinar_data, false ) : (( function_exists( 'webinarignition_get_lead_info' ) ? webinarignition_get_lead_info( $wi_lead_identity_lid, $webinar_data, false ) : null )) );
             if ( is_object( $wi_lead_for_email ) && function_exists( 'wi_lead_resolve_email' ) ) {
                 $wi_resolved_email = wi_lead_resolve_email( $wi_lead_for_email, $webinar_data );
                 if ( '' !== $wi_resolved_email ) {
@@ -232,8 +240,8 @@ class WebinarignitionAjax {
             $wi_participant = null;
             if ( isset( $wi_lead_for_email ) && is_object( $wi_lead_for_email ) ) {
                 $wi_participant = wi_get_display_participant( $wi_lead_for_email, absint( $app_id ) );
-            } elseif ( '' !== $lead && function_exists( 'webinarignition_get_lead_info' ) ) {
-                $wi_lead_for_email = webinarignition_get_lead_info( $lead, $webinar_data, false );
+            } elseif ( '' !== $wi_lead_identity_lid ) {
+                $wi_lead_for_email = ( function_exists( 'wi_resolve_participant_lead' ) ? wi_resolve_participant_lead( $wi_lead_identity_lid, $webinar_data, false ) : (( function_exists( 'webinarignition_get_lead_info' ) ? webinarignition_get_lead_info( $wi_lead_identity_lid, $webinar_data, false ) : null )) );
                 if ( is_object( $wi_lead_for_email ) ) {
                     $wi_participant = wi_get_display_participant( $wi_lead_for_email, absint( $app_id ) );
                 }
@@ -247,8 +255,8 @@ class WebinarignitionAjax {
                 'message' => __( 'Error', 'webinar-ignition' ) . ': ' . __( 'Cheating, huh!!!.', 'webinar-ignition' ),
             ) );
         }
-        if ( (empty( $email ) || !is_email( $email ) && (!function_exists( 'wi_qa_is_synthetic_attendee_email' ) || !wi_qa_is_synthetic_attendee_email( $email ))) && '' !== $lead && function_exists( 'wi_resolve_participant_lead' ) ) {
-            $wi_qa_attendee = wi_resolve_participant_lead( $lead, $webinar_data, true );
+        if ( (empty( $email ) || !is_email( $email ) && (!function_exists( 'wi_qa_is_synthetic_attendee_email' ) || !wi_qa_is_synthetic_attendee_email( $email ))) && '' !== $wi_lead_identity_lid && function_exists( 'wi_resolve_participant_lead' ) ) {
+            $wi_qa_attendee = wi_resolve_participant_lead( $wi_lead_identity_lid, $webinar_data, true );
             if ( is_object( $wi_qa_attendee ) && !empty( $wi_qa_attendee->email ) ) {
                 $email = sanitize_email( (string) $wi_qa_attendee->email );
                 if ( function_exists( 'wi_qa_is_synthetic_attendee_email' ) && wi_qa_is_synthetic_attendee_email( $email ) ) {
@@ -278,8 +286,8 @@ class WebinarignitionAjax {
             $wi_actor_lead = null;
             if ( isset( $wi_submit_lead ) && is_object( $wi_submit_lead ) ) {
                 $wi_actor_lead = $wi_submit_lead;
-            } elseif ( '' !== $lead && function_exists( 'wi_resolve_participant_lead' ) ) {
-                $wi_actor_lead = wi_resolve_participant_lead( $lead, $webinar_data, true );
+            } elseif ( '' !== $wi_lead_identity_lid && function_exists( 'wi_resolve_participant_lead' ) ) {
+                $wi_actor_lead = wi_resolve_participant_lead( $wi_lead_identity_lid, $webinar_data, true );
             }
             $wi_actor_name = wi_get_live_room_actor_display_name( $webinar_data, $wi_actor_lead );
             if ( '' !== $wi_actor_name && __( 'Guest', 'webinar-ignition' ) !== $wi_actor_name ) {
@@ -289,10 +297,10 @@ class WebinarignitionAjax {
         if ( function_exists( 'wi_lead_regform_display_name' ) ) {
             $wi_submitter_name = '';
             $wi_lead_row = null;
-            if ( '' !== $lead && function_exists( 'wi_lead_lookup_canonical' ) ) {
-                $wi_lead_row = wi_lead_lookup_canonical( $lead, $webinar_data, true );
-            } elseif ( '' !== $lead && function_exists( 'wi_resolve_participant_lead' ) ) {
-                $wi_lead_row = wi_resolve_participant_lead( $lead, $webinar_data, true );
+            if ( '' !== $wi_lead_identity_lid && function_exists( 'wi_resolve_participant_lead' ) ) {
+                $wi_lead_row = wi_resolve_participant_lead( $wi_lead_identity_lid, $webinar_data, true );
+            } elseif ( '' !== $wi_lead_identity_lid && function_exists( 'wi_lead_lookup_canonical' ) ) {
+                $wi_lead_row = wi_lead_lookup_canonical( $wi_lead_identity_lid, $webinar_data, true );
             }
             if ( is_object( $wi_lead_row ) ) {
                 $wi_submitter_name = wi_lead_regform_display_name( $wi_lead_row, $webinar_data );

@@ -817,6 +817,56 @@ if ( !function_exists( 'webinarignition_print_cta_embed_html' ) ) {
     }
 
 }
+if ( !function_exists( 'webinarignition_cta_render_branch' ) ) {
+    /**
+     * Which of the three CTA branches does this campaign's `lp_cta_type` render?
+     *
+     * The decision table of the registration CTA area, extracted so it can be tested as a pure
+     * function (tests/wi-cta-video-and-animation-check.php runs THIS code, not a copy) and so the
+     * conditions live in exactly one place.
+     *
+     *   'wi-animation-only'   -> the invisible `.ctaArea.video.wi-cta-empty` marker: the animation
+     *                            block on the page is the CTA and the slot must take no space
+     *                            (no novideo.png, no empty frame);
+     *   'wi-video'            -> the video branch (MP4 player or YouTube/embed);
+     *   'wi-image-placeholder'-> the legacy `lp_cta_image` / noctaimage.png fallback.
+     *
+     * `video_and_animation` (Tobias 2026-09-30) is the third state: video on top, animation below.
+     * It takes the video branch when the campaign really has a video, and the invisible marker when
+     * it does not (an empty video half must not leave a placeholder above the animation). The name
+     * itself lives in wi_cta_type_is_video_and_animation() (inc/wi-reg-hero.php).
+     *
+     * Every legacy input keeps its exact former branch — see the frozen table in the harness.
+     *
+     * @param string $type               Stored lp_cta_type.
+     * @param bool   $has_shortcode_video The calling shortcode passed a non-empty custom_video_url.
+     * @param bool   $has_video_source    The campaign really has a CTA video (shortcode override,
+     *                                    lp_cta_video_url or lp_cta_video_code).
+     * @return string Branch token.
+     */
+    function webinarignition_cta_render_branch(  $type, $has_shortcode_video = false, $has_video_source = false  ) {
+        $type = (string) $type;
+        // Animation-only: the host's explicit choice, and no shortcode override steals the slot.
+        if ( 'hero_animation' === $type && !$has_shortcode_video ) {
+            return 'wi-animation-only';
+        }
+        if ( 'hero_animation' === $type ) {
+            return 'wi-video';
+        }
+        // Video + animation: both, so the video branch whenever a video exists — otherwise the
+        // invisible marker (the animation below is the only half that can stand there).
+        if ( function_exists( 'wi_cta_type_is_video_and_animation' ) && wi_cta_type_is_video_and_animation( $type ) ) {
+            return ( $has_video_source ? 'wi-video' : 'wi-animation-only' );
+        }
+        // Unchanged historic rule: empty type = video, `video` = video, and any shortcode
+        // override wins the slot even over an `image` type.
+        if ( '' === $type || 'video' === $type || $has_shortcode_video ) {
+            return 'wi-video';
+        }
+        return 'wi-image-placeholder';
+    }
+
+}
 if ( !function_exists( 'webinarignition_get_video_area' ) ) {
     function webinarignition_get_video_area(  $webinar_data, $display = false, $content_width = null  ) {
         global $webinarignition_shortcode_params;
@@ -846,13 +896,22 @@ if ( !function_exists( 'webinarignition_get_video_area' ) ) {
 
 			<?php 
         $wi_cta_type_legacy = ( isset( $webinar_data->lp_cta_type ) ? (string) $webinar_data->lp_cta_type : '' );
-        if ( 'hero_animation' === $wi_cta_type_legacy && empty( $shortcode_params['custom_video_url'] ) ) {
+        // The branch table lives in webinarignition_cta_render_branch() (right above this
+        // function) and is exercised by tests/wi-cta-video-and-animation-check.php. The three
+        // states it separates: `video`, `hero_animation` and — new, Tobias 2026-09-30 —
+        // `video_and_animation` (video on top, animation below), whose value name lives in
+        // wi_cta_type_is_video_and_animation() (inc/wi-reg-hero.php).
+        $wi_cta_has_video_source = ( function_exists( 'wi_reg_cta_has_video_source' ) ? wi_reg_cta_has_video_source( $webinar_data, $shortcode_params ) : false );
+        $wi_cta_branch = webinarignition_cta_render_branch( $wi_cta_type_legacy, !empty( $shortcode_params['custom_video_url'] ), $wi_cta_has_video_source );
+        if ( 'wi-animation-only' === $wi_cta_branch ) {
             // #Animation-only (Tobias 2026-09-18): the animation is the CTA. Legacy templates
             // carry no animation block, so the CTA takes no space instead of falling through to
             // the noctaimage.png placeholder. The invisible marker keeps the `.ctaArea.video`
             // layout selectors working — the same marker the Gutenberg block emits.
+            // Same marker for `video_and_animation` without a video yet (Tobias 2026-09-30): the
+            // animation below is then the only half that can stand here, so no placeholder.
             echo '<div class="ctaArea video wi-cta-empty no-player-border" style="display:none" aria-hidden="true"></div>';
-        } elseif ( empty( $webinar_data->lp_cta_type ) || 'video' === $webinar_data->lp_cta_type || !empty( $shortcode_params['custom_video_url'] ) ) {
+        } elseif ( 'wi-video' === $wi_cta_branch ) {
             // #A_youtube_autoplay: unmute button/class shared by the MP4 <video> branch and the
             // YouTube/iframe embed branch below, so both use one "Audio On" control.
             $btn_color = $webinar_data->lp_optin_btn_color;
@@ -1361,7 +1420,15 @@ if ( !function_exists( 'wi_draft_visitor_redirect_script' ) ) {
 }
 if ( !function_exists( 'webinarignition_get_lp_optin_section' ) ) {
     function webinarignition_get_lp_optin_section(  $webinar_data, $display = false  ) {
-        if ( isset( $_GET['register-now'] ) && !WebinarignitionManager::webinarignition_is_auto_webinar( $webinar_data ) ) {
+        // #PREFILL (2026-10-05, Tobias): only the *one-click* form (register-now + login=true) may
+        // replace the opt-in section with the auto-register surface. A prefill link
+        // (register-now WITHOUT login=true) must render the ordinary form with the fields filled:
+        // this surface's own JS otherwise bounces the visitor to the campaign's default page, and
+        // the bounce drops register-now, which closes the prefill gate again — the visitor ended up
+        // with the wrong page AND an empty form (measured 2026-10-05 on LIVE: both #optName and
+        // #optEmail value=""). Without the helper the old behaviour is kept.
+        $wi_lp_optin_is_one_click = ( function_exists( 'wi_reg_routing_is_one_click_request' ) ? wi_reg_routing_is_one_click_request() : isset( $_GET['register-now'] ) );
+        if ( $wi_lp_optin_is_one_click && !WebinarignitionManager::webinarignition_is_auto_webinar( $webinar_data ) ) {
             // Directly call these lines
             set_query_var( 'webinarignition_page', 'auto_register' );
             $html = webinarignition_display_auto_register_page( $webinar_data, $webinar_data->id );
@@ -2703,7 +2770,7 @@ if ( !function_exists( 'webinarignition_wi_ty_gb_right_col_modifier_class' ) ) {
         $webinarignition_shortcode_params = (array) $webinarignition_shortcode_params;
         $wi_sp = ( isset( $webinarignition_shortcode_params[absint( $webinar_data->id )] ) ? $webinarignition_shortcode_params[absint( $webinar_data->id )] : null );
         $wi_video_src = ( is_array( $wi_sp ) && !empty( $wi_sp['custom_video_url'] ) ? $wi_sp['custom_video_url'] : (( !empty( $webinar_data->ty_cta_video_url ) ? (string) $webinar_data->ty_cta_video_url : '' )) );
-        if ( '' === trim( (string) $wi_video_src ) && 'image' !== (string) ($webinar_data->ty_cta_type ?? '') && isset( $webinar_data->lp_cta_type, $webinar_data->lp_cta_video_url ) && 'video' === (string) $webinar_data->lp_cta_type && '' !== trim( (string) $webinar_data->lp_cta_video_url ) ) {
+        if ( '' === trim( (string) $wi_video_src ) && 'image' !== (string) ($webinar_data->ty_cta_type ?? '') && isset( $webinar_data->lp_cta_type, $webinar_data->lp_cta_video_url ) && ('video' === (string) $webinar_data->lp_cta_type || function_exists( 'wi_cta_type_is_video_and_animation' ) && wi_cta_type_is_video_and_animation( $webinar_data->lp_cta_type )) && '' !== trim( (string) $webinar_data->lp_cta_video_url ) ) {
             $wi_video_src = (string) $webinar_data->lp_cta_video_url;
         }
         // Must match ty_message_area.php: any non-empty TY (or LP fallback) video URL or explicit video type outputs #wi_ctaVideo.
@@ -3851,7 +3918,9 @@ if ( !function_exists( 'webinarignition_get_ty_templates_vars' ) ) {
         if ( !$wi_ty_is_preview && (empty( $lead ) || !is_object( $lead ) || isset( $lead->ID ) && '11111' === (string) $lead->ID) && function_exists( 'webinarignition_get_lead_info' ) && !empty( $input_get['lid'] ) ) {
             $wi_ty_req_lid = trim( rawurldecode( sanitize_text_field( wp_unslash( $input_get['lid'] ) ) ) );
             if ( '' !== $wi_ty_req_lid && 0 !== strcasecmp( $wi_ty_req_lid, '[lead_id]' ) ) {
-                $wi_ty_req_lead = webinarignition_get_lead_info( $wi_ty_req_lid, $webinar_data );
+                // Hash-gate: the TY lead comes from ?lid=; resolve through the ONE guarded resolver
+                // so a numeric id never renders a stranger's identity (host preview exempt).
+                $wi_ty_req_lead = ( function_exists( 'wi_resolve_participant_lead' ) ? wi_resolve_participant_lead( $wi_ty_req_lid, $webinar_data, false ) : webinarignition_get_lead_info( $wi_ty_req_lid, $webinar_data ) );
                 if ( is_object( $wi_ty_req_lead ) ) {
                     $lead = $wi_ty_req_lead;
                     $webinarignition_ty_templates_vars['lead'] = $lead;
@@ -5574,7 +5643,9 @@ if ( !function_exists( 'webinarignition_get_global_templates_vars' ) ) {
                 }
             }
             if ( !empty( $leadId ) ) {
-                if ( function_exists( 'wi_resolve_participant_lead' ) && function_exists( 'wi_qa_lid_hash_is_valid' ) && wi_qa_lid_hash_is_valid( trim( (string) $leadId ) ) ) {
+                // Stufe B FUND 2 (2026-10-02): the ONE guarded resolver covers hash AND numeric
+                // lids — a host without preview must not read a foreign lead via a numeric id.
+                if ( function_exists( 'wi_resolve_participant_lead' ) ) {
                     $lead = wi_resolve_participant_lead( $leadId, $webinar_data, true );
                 } else {
                     $lead = webinarignition_get_lead_info( $leadId, $webinar_data, false );

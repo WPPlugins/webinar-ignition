@@ -163,7 +163,7 @@ if ( ! function_exists( 'wi_theme_setup_notice_render' ) ) {
 		$nonce    = wp_create_nonce( 'wi_theme_setup_notice' );
 		$ajax_url = admin_url( 'admin-ajax.php' );
 		?>
-		<div id="wi-theme-setup-notice" style="position:fixed;top:0;left:0;right:0;z-index:2147483000;background:#1e3a2f;color:#fff;padding:12px 16px;font:14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);"
+		<div id="wi-theme-setup-notice" style="position:fixed;top:var(--wp-admin--admin-bar--height,0px);left:0;right:0;z-index:2147483000;background:#1e3a2f;color:#fff;padding:12px 16px;font:14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);"
 			data-ajax="<?php echo esc_url( $ajax_url ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>">
 			<div style="max-width:1100px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;">
 				<strong style="flex:0 0 auto;">WebinarIgnition</strong>

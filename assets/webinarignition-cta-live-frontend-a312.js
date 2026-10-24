@@ -1,3 +1,751 @@
+/* #A-STUFEN (2026-09-29, Tobias): one frame, one cart, several stages.
+ *
+ * The staged offer block (.wi-commerce-cta-stages, built in inc/wi-capability-kernel-part2.php,
+ * commerce_stages_html()) carries ONE [advanced_iframe] for every stage of the sales ladder. The
+ * stage chips are plain links whose target is that frame's name — so a chip click loads the next
+ * product INTO the frame the participant already has, WITHOUT replacing the element: the cart he
+ * filled stays filled. That part needs no JavaScript at all.
+ *
+ * What JavaScript does here:
+ *   1. keeps the block's own "Go to checkout" button in step with the stage on screen (the chip
+ *      carries that stage's buy URL in data-wi-stage-buy),
+ *   2. marks the active chip,
+ *   2b. gives the two arrows (#K3-pfeile) their neighbour — left/right of the stage on screen — and
+ *      disables the one that has none,
+ *   3. raises the loading veil over the block while the next stage loads, and takes it down again
+ *      when the frame reports the load — a bounded safety timer takes it down anyway, because a
+ *      veil that never lifts is a click trap, and a click trap is worse than no veil (Tobias
+ *      2026-09-29: "wenn es zu ist, darf nichts hängen bleiben").
+ *
+ * Self-contained on purpose: no jQuery, no dependency on the manager below, and idempotent — the
+ * room loads this file twice (two registered handles, measured on LIVE), so the second run must
+ * change nothing.
+ */
+(function () {
+    if (window.wiCommerceStages) {
+        return;
+    }
+
+    var BLOCK_SEL = '.wi-commerce-cta-stages';
+    var CHIP_SEL = '.wi-commerce-stage-btn';
+    var BUTTON_SEL = '.wi-commerce-cta-btn';
+    var PREV_SEL = '.wi-commerce-stage-prev';
+    var NEXT_SEL = '.wi-commerce-stage-next';
+    var LABEL_SEL = '.wi-commerce-stage-label';
+
+    /* #CTA-kaufschritt (2026-10-08, Tobias): "go to checkout zeigst du immer an, auch wenn die
+     * order schon received ist und wenn er schon auf der Kasse ist. […] Wenn er einmal auf Go to
+     * Checkout geklickt hat, dass er dann vielleicht nicht mehr anzeigt. Oder auf der Kasse dann
+     * Place Order anzeigt. […] und wenn es fertig ist […] dann vielleicht gar nicht mehr anzeigen."
+     *
+     * Der Checkout läuft in einem fremden Frame; der Raum kann nicht hineinsehen. Der Frame sagt
+     * selbst, wo der Käufer steht (inc/wi-checkout-clean.php: wi_checkout_report_state_to_room()).
+     * Drei Zustände, drei Antworten — und keine zeigt einen Knopf, der nicht mehr passt:
+     *
+     *   'checkout' → der Knopf heisst "Place order" (er führt ja schon zur Kasse).
+     *   'done'     → der Knopf verschwindet; ein abgeschlossener Kauf braucht keinen zweiten.
+     *   'cart'     → nichts ändert sich.
+     *
+     * Ein Wiederholungs-Webinar (#Recurring) bekommt damit denselben Schutz: der Zustand gilt pro
+     * Aufruf, nicht für immer — eine neue Runde stellt den Knopf von selbst wieder her, weil die
+     * Kasse dann wieder 'checkout' meldet. */
+    var STAGE_TEXT_GO = null;   // der Ausgangstext, aus dem DOM gelesen (nie fest verdrahtet)
+    var STAGE_DONE_MSG = '';
+
+    /* Nur Meldungen aus DEM Frame, das zu diesem Block gehört: der Absender prueft seine eigene
+     * Herkunft (wiCheckoutOrigin), und wir pruefen, dass sie zu diesem Block passt. Ein fremdes
+     * Fenster kann dem Raum nichts einreden. */
+    function applyCheckoutState(block, state, origin) {
+        if (!block || !state) { return; }
+        var btn = block.querySelector(BUTTON_SEL);
+        if (!btn) { return; }
+
+        /* Nur wenn der Ursprung zum Block passt: derselbe Host, der im Frame steht. Ohne diese
+         * Probe wuerde die Meldung EINES Frames auf ALLE Bloecke wirken. */
+        var frame = block.querySelector('iframe');
+        var frameSrc = frame ? String(frame.getAttribute('src') || '') : '';
+        if (origin && frameSrc && frameSrc.indexOf(origin) === -1) {
+            return;
+        }
+
+        if (STAGE_TEXT_GO === null) {
+            STAGE_TEXT_GO = String(btn.textContent || '');
+        }
+
+        var wrap = btn.parentNode;
+        if (state === 'done') {
+            /* Fertig: der Knopf geht ganz weg. Der Rahmen zeigt "Order received" — mehr braucht
+             * es nicht, und ein zweiter Kaufversuch waere nur verwirrend. */
+            btn.style.display = 'none';
+            btn.setAttribute('aria-hidden', 'true');
+            if (!STAGE_DONE_MSG) {
+                var note = block.querySelector('.wi-checkout-done-note');
+                if (!note && wrap) {
+                    note = document.createElement('p');
+                    note.className = 'wi-checkout-done-note';
+                    note.textContent = 'Purchase complete — thank you.';
+                    wrap.appendChild(note);
+                }
+            }
+            return;
+        }
+
+        if (state === 'checkout') {
+            /* Schon an der Kasse: derselbe Knopf, nur die richtige Beschriftung. Er fuehrt zur
+             * Kasse, also heisst er dort "Place order". */
+            btn.style.display = '';
+            btn.removeAttribute('aria-hidden');
+            btn.textContent = 'Place order';
+            return;
+        }
+
+        /* 'cart' und alles Unbekannte: der Ausgangszustand. */
+        btn.style.display = '';
+        btn.removeAttribute('aria-hidden');
+        if (STAGE_TEXT_GO !== null) { btn.textContent = STAGE_TEXT_GO; }
+    }
+
+    function bindCheckoutStateListener() {
+        if (window.wiCheckoutStateBound) { return; }
+        window.wiCheckoutStateBound = true;
+        window.addEventListener('message', function (event) {
+            var data = event && event.data;
+            if (!data || typeof data !== 'object' || !data.wiCheckoutState) { return; }
+            var origin = String(data.wiCheckoutOrigin || '');
+            var source = event.source;
+            var blocks = document.querySelectorAll(BLOCK_SEL);
+            for (var i = 0; i < blocks.length; i++) {
+                var block = blocks[i];
+                var frame = block.querySelector('iframe');
+                /* Nur der Frame, der wirklich gesendet hat, darf seinen Block schalten. */
+                if (source && frame && frame.contentWindow && frame.contentWindow !== source) {
+                    continue;
+                }
+                applyCheckoutState(block, String(data.wiCheckoutState), origin);
+            }
+        });
+    }
+    /* #CTA-zwei Teil 1b (2026-10-02): the marker every HOST tool carries (chip ring AND the two
+     * arrows) and the ordered stage chain the server writes into the block. */
+    var HOST_NAV_SEL = '[data-wi-host-nav]';
+    var STAGES_ATTR = 'data-wi-stages';
+    var ACTIVE_CLASS = 'is-active';
+    var LOADING_CLASS = 'wi-commerce-stage-loading';
+    var DISABLED_CLASS = 'is-disabled';
+    var VEIL_SAFETY_MS = 8000;
+
+    function armVeil(block) {
+        if (!block || !block.classList) {
+            return;
+        }
+        block.classList.add(LOADING_CLASS);
+        /* The listener is bound to the frame that exists RIGHT NOW, not to the one seen at bind
+         * time: the Advanced iFrame plugin builds its element itself and may swap it after the
+         * page has loaded. A stale reference would never report the load and the veil would only
+         * lift on the timer below — measured on the demo room, exactly that happened. */
+        var frame = block.querySelector('iframe');
+        if (frame) {
+            var done = function () {
+                frame.removeEventListener('load', done);
+                disarmVeil(block);
+            };
+            frame.addEventListener('load', done);
+        }
+        window.setTimeout(function () {
+            block.classList.remove(LOADING_CLASS);
+        }, VEIL_SAFETY_MS);
+    }
+
+    function disarmVeil(block) {
+        if (block && block.classList) {
+            block.classList.remove(LOADING_CLASS);
+        }
+    }
+
+    function setActiveChip(block, chip) {
+        var chips = block.querySelectorAll(CHIP_SEL);
+        for (var i = 0; i < chips.length; i++) {
+            var on = (chips[i] === chip);
+            if (on) {
+                chips[i].classList.add(ACTIVE_CLASS);
+            } else {
+                chips[i].classList.remove(ACTIVE_CLASS);
+            }
+            chips[i].setAttribute('aria-selected', on ? 'true' : 'false');
+        }
+    }
+
+    function syncBuyButton(block, chip) {
+        var buy = chip && chip.getAttribute ? (chip.getAttribute('data-wi-stage-buy') || '') : '';
+        if (!buy) {
+            /* The attribute is gone (a CTA saved through the console passes wp_kses, which drops
+             * data-* attributes). The frame is then the honest source of truth: it shows the stage
+             * the participant picked and carries its own add-to-cart. Nothing is invented here. */
+            return;
+        }
+        var button = block.querySelector(BUTTON_SEL);
+        if (button) {
+            button.setAttribute('href', buy);
+        }
+        block.setAttribute('data-wi-buy-src', buy);
+    }
+
+    /* #CTA-zwei (2026-10-02, Tobias): the participant's block has NO chips any more — the row is a
+     * plain label between the two arrows. Every read of "the stage on screen" therefore goes
+     * through the arrows first: each arrow carries data-wi-stage-buy / data-wi-stage-view of the
+     * stage it steps to. The chip path below is kept WORD FOR WORD as the fallback, so a CTA saved
+     * before this change (its markup still holds chips) and the host-only copy keep working. */
+
+    /* #K3-pfeile (2026-09-30, Tobias): "von einem Offer zum nächsten durchschalten, statt dem
+     * Neuladen … Zwei Pfeile, einer links, einer rechts."
+     *
+     * The two arrows are ordinary links whose `target` is the frame's name — the server writes them
+     * exactly like a stage chip, so a click loads the neighbour INTO the frame the participant
+     * already has and never reloads the room, never adds anything to the cart. What is left for
+     * this script is the NEIGHBOUR: which stage lies left and right of the one on screen. It reads
+     * that from the chips themselves (their `href` is the stage's own view address) — there is no
+     * second list of addresses anywhere that could drift away from the chips.
+     *
+     * Without a neighbour the arrow keeps its place but loses its `href` (`.is-disabled`): a dead
+     * arrow must never look clickable and must never jump somewhere unexpected. That is also the
+     * shape the server renders for the first stage, so the initial state is already right without
+     * this script — and after a chip click the arrow's `href` is corrected here, exactly like the
+     * green button. */
+    function applyArrow(arrow, chip, frameName, stage) {
+        if (!arrow || !arrow.className) {
+            return;
+        }
+        /* The frame the arrow has to load into. It is read from the block (the chips carry it),
+         * never written by hand: an arrow without a `target` opens in the ROOM itself — a "back"
+         * click would navigate the participant out of the webinar (measured on the demo room,
+         * 2026-09-30). Both arrows therefore keep their target, dead or alive. */
+        if (frameName) {
+            arrow.setAttribute('target', frameName);
+        }
+        /* #CTA-zwei (2026-10-02): the neighbour is handed in either as a chip (the old path, kept
+         * for the host copy and for CTAs saved before this change) or as a plain stage record
+         * {view, buy}. The chip wins when both are given, so the old behaviour is bit-identical. */
+        var view = chip && chip.getAttribute ? (chip.getAttribute('href') || '') : '';
+        var buy = chip && chip.getAttribute ? (chip.getAttribute('data-wi-stage-buy') || '') : '';
+        if (!view && stage) {
+            view = (stage.view || '');
+            buy = (stage.buy || '');
+        }
+        if (!view) {
+            arrow.classList.add(DISABLED_CLASS);
+            arrow.setAttribute('aria-disabled', 'true');
+            arrow.removeAttribute('href');
+            /* #CTA-zwei: a dead arrow keeps its two attributes — empty, exactly as the server wrote
+             * them — so "present but empty" stays the one shape of a dead arrow. */
+            arrow.setAttribute('data-wi-stage-view', '');
+            arrow.setAttribute('data-wi-stage-buy', '');
+            return;
+        }
+        arrow.classList.remove(DISABLED_CLASS);
+        arrow.removeAttribute('aria-disabled');
+        arrow.setAttribute('href', view);
+        /* #CTA-zwei (2026-10-02): the neighbour's two addresses are written onto the arrow itself —
+         * data-wi-stage-view is where it loads, data-wi-stage-buy is what the button has to point at
+         * once that stage is on screen. So the arrow is the single source for the click handler. */
+        arrow.setAttribute('data-wi-stage-view', view);
+        arrow.setAttribute('data-wi-stage-buy', buy);
+    }
+
+    function frameNameOf(block) {
+        /* #CTA-zwei: the frame name is a property of the block, not of the chips — the arrows carry
+         * the same `target` the chips do, so a participant block WITHOUT chips can still be read. */
+        var arrow = block.querySelector(PREV_SEL + ', ' + NEXT_SEL);
+        var name = arrow && arrow.getAttribute ? (arrow.getAttribute('target') || '') : '';
+        if (name) {
+            return name;
+        }
+        var chip = block.querySelector(CHIP_SEL);
+        return chip && chip.getAttribute ? (chip.getAttribute('target') || '') : '';
+    }
+
+    /* #CTA-zwei (2026-10-02): the label of the STAGE ON SCREEN. The server wrote the label for the
+     * first stage; every other stage's label travels in an inline data map (data-wi-stage-labels,
+     * one "view|label" pair per stage) so the participant never sees a bare number. Unknown
+     * addresses keep the label they already have — never blank, never invented. */
+    function labelForView(block, view) {
+        if (!view) {
+            return null;
+        }
+        var raw = block.getAttribute('data-wi-stage-labels') || '';
+        if (!raw) {
+            return null;
+        }
+        var pairs = raw.split('\n');
+        for (var i = 0; i < pairs.length; i++) {
+            var cut = pairs[i].indexOf('|');
+            if (cut < 0) {
+                continue;
+            }
+            if (pairs[i].slice(0, cut) === view) {
+                return pairs[i].slice(cut + 1);
+            }
+        }
+        return null;
+    }
+
+    function setStageLabelFromView(block, view) {
+        var label = block.querySelector(LABEL_SEL);
+        if (!label || !view) {
+            return;
+        }
+        var text = labelForView(block, view);
+        if (text !== null) {
+            label.textContent = text;
+        }
+    }
+
+    /* #CTA-zwei Teil 1b (2026-10-02, Tobias): the ordered stage chain the server wrote into
+     * data-wi-stages — one "view|buy" line per stage. The participant's block has neither chips nor
+     * arrows any more, so THIS is the only place the script can learn the addresses of a stage other
+     * than the one on screen: the host sets a stage INDEX over the live connection, the script reads
+     * the view (where the frame loads) and the buy URL (what the button points at) here. */
+    function readStages(block) {
+        var raw = block.getAttribute(STAGES_ATTR) || '';
+        if (!raw) {
+            return [];
+        }
+        var lines = raw.split('\n');
+        var out = [];
+        for (var i = 0; i < lines.length; i++) {
+            var cut = lines[i].indexOf('|');
+            if (cut < 0) {
+                continue;
+            }
+            out.push({ view: lines[i].slice(0, cut), buy: lines[i].slice(cut + 1) });
+        }
+        return out;
+    }
+
+    function stageIndexOfView(block, view) {
+        if (!view) {
+            return -1;
+        }
+        var stages = readStages(block);
+        for (var i = 0; i < stages.length; i++) {
+            if (stages[i].view === view) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /* #CTA-zwei Teil 1b (2026-10-02, Tobias): put ONE stage of the block's own chain on screen —
+     * label, frame address and the green button. This is exactly what a host stage change does to a
+     * PARTICIPANT's block (arriving over the socket/poll) and what a host chip does to his own. It is
+     * idempotent: the frame is only navigated when its address really differs, so a repeated poll
+     * never reloads an offer that is already there. Nothing happens for a block without a chain (old
+     * saved markup, a single offer) — `false` is returned and no address is invented. */
+    function applyStage(block, index) {
+        if (!block || !block.getAttribute) {
+            return false;
+        }
+        var stages = readStages(block);
+        index = parseInt(index, 10);
+        if (!stages.length || isNaN(index) || index < 0 || index >= stages.length) {
+            return false;
+        }
+        var stage = stages[index];
+        var moved = false;
+        /* §FUND4 (Prüfer, 2026-10-02): idempotence must not hang on the raw `src` attribute — the
+         * Advanced iFrame plugin may rewrite `src` to its own wrapped address, and then a raw
+         * comparison would never match → the 4s poll would reload the frame over and over. The
+         * authority is the stage INDEX we applied last (data-wi-active-stage): a repeated poll with
+         * the same index never navigates. */
+        var lastApplied = block.getAttribute('data-wi-active-stage');
+        var reapply = ( lastApplied === null || String(lastApplied) !== String(index) );
+        var frame = block.querySelector('iframe');
+        if (frame && stage.view) {
+            var srcAttr = frame.getAttribute('src') || '';
+            var lazyAttr = frame.getAttribute('data-wi-lazy-src');
+            if (srcAttr) {
+                /* Frame already carries a real address (loaded or visible): navigate it in place. */
+                if (reapply && srcAttr !== stage.view) {
+                    armVeil(block);
+                    frame.setAttribute('src', stage.view);
+                    moved = true;
+                }
+                if (lazyAttr !== null && lazyAttr !== stage.view) {
+                    frame.setAttribute('data-wi-lazy-src', stage.view);
+                }
+            } else if (lazyAttr !== null) {
+                /* Not hydrated yet (Advanced iFrame lazy path): only the deferred address changes. */
+                if (reapply && lazyAttr !== stage.view) {
+                    frame.setAttribute('data-wi-lazy-src', stage.view);
+                    moved = true;
+                }
+            } else {
+                armVeil(block);
+                frame.setAttribute('src', stage.view);
+                moved = true;
+            }
+        }
+        block.setAttribute('data-wi-view-src', stage.view || '');
+        block.setAttribute('data-wi-buy-src', stage.buy || '');
+        var button = block.querySelector(BUTTON_SEL);
+        if (button && stage.buy) {
+            button.setAttribute('href', stage.buy);
+        }
+        var label = block.querySelector(LABEL_SEL);
+        if (label) {
+            var text = labelForView(block, stage.view);
+            if (text !== null) {
+                label.textContent = text;
+            }
+        }
+        /* Host's own copy: move the chip ring too (active chip, button, arrows). A participant block
+         * has no chips, so this is a no-op there. */
+        var chips = block.querySelectorAll(CHIP_SEL);
+        if (chips.length) {
+            var chip = chips[index] || null;
+            if (chip) {
+                setActiveChip(block, chip);
+                syncBuyButton(block, chip);
+                syncArrows(block, chip);
+            }
+        }
+        block.setAttribute('data-wi-active-stage', String(index));
+        return moved;
+    }
+
+    /* #CTA-zwei Teil 1b (2026-10-02, Tobias): a host click on an arrow/chip is meant for the
+     * PARTICIPANTS too — the stage on screen has to change for them over the live connection. This
+     * script does not know the CTA slot, the nonce or ajaxurl; the room's manager does. The click is
+     * handed over, and the manager checks the ROLE once more before anything leaves the browser (a
+     * participant must never control the stage, not even from old markup whose chips are visible to
+     * everyone). A block without a stage chain hands over -1 and nothing is sent. */
+    function notifyHostStage(block, index) {
+        index = parseInt(index, 10);
+        if (isNaN(index) || index < 0) {
+            return;
+        }
+        var mgr = window.wiLiveCtaManager;
+        if (mgr && typeof mgr.emitCtaStageChange === 'function') {
+            mgr.emitCtaStageChange(block, index);
+        }
+    }
+
+    /* Chip-less participant block (#CTA-zwei): the server already wrote the stage on screen and the
+     * next stage into the arrows. This normalises them from their own attributes — a single, cheap,
+     * idempotent step, run once when a chip-less block is bound (bindBlock). It writes the same
+     * values the server already wrote, so it can never lose an address; it only guarantees the two
+     * arrow attributes stay a matched pair if a room ever hands over a half-written markup. */
+    function syncArrowsWithList(block) {
+        var prev = block.querySelector(PREV_SEL);
+        var next = block.querySelector(NEXT_SEL);
+        if (!prev || !next) {
+            return;
+        }
+        var frameName = frameNameOf(block);
+        var prevView = prev.getAttribute('href') || '';
+        var nextView = next.getAttribute('href') || '';
+        var prevBuy = prev.getAttribute('data-wi-stage-buy') || '';
+        var nextBuy = next.getAttribute('data-wi-stage-buy') || '';
+        if (prevView) {
+            applyArrow(prev, null, frameName, { view: prevView, buy: prevBuy });
+        }
+        if (nextView) {
+            applyArrow(next, null, frameName, { view: nextView, buy: nextBuy });
+        }
+    }
+
+    function syncArrows(block, chip) {
+        var chips = block.querySelectorAll(CHIP_SEL);
+        if (!chips.length) {
+            /* #CTA-zwei: chip-less participant block. Its arrows are updated from the two stage
+             * records the server put on them (see syncArrowsWithList). */
+            syncArrowsWithList(block);
+            return;
+        }
+        var index = -1;
+        for (var i = 0; i < chips.length; i++) {
+            if (chips[i] === chip) {
+                index = i;
+            }
+        }
+        if (index < 0) {
+            return;
+        }
+        var frameName = frameNameOf(block);
+        applyArrow(block.querySelector(PREV_SEL), index > 0 ? chips[index - 1] : null, frameName);
+        applyArrow(block.querySelector(NEXT_SEL), index + 1 < chips.length ? chips[index + 1] : null, frameName);
+    }
+
+    function activeChip(block) {
+        var chips = block.querySelectorAll(CHIP_SEL);
+        for (var i = 0; i < chips.length; i++) {
+            if (chips[i].classList && chips[i].classList.contains(ACTIVE_CLASS)) {
+                return chips[i];
+            }
+        }
+        return chips.length ? chips[0] : null;
+    }
+
+    /* #FUND1 (2026-10-02): the chip ring is built into the block for BOTH roles (the build runs on
+     * the write path and its result is SAVED — a server-side role test there would bake the host's
+     * chips into every participant's CTA). The role is therefore decided HERE, at render time, from
+     * the room's own signal: #is-user-admin is '1' for the host (inc/lp/webinar-modern.php:563).
+     *   • host          → the ring becomes visible;
+     *   • anyone else   → the ring is removed outright (not merely hidden: it never survives into
+     *                     the participant's DOM).
+     * Idempotent: re-running finds no [data-wi-host-nav] for a participant and leaves the host's
+     * node untouched. Without #is-user-admin (an offer box outside the room) the safe default is
+     * participant — the chips are host tooling and must never leak. */
+    function applyHostNavVisibility(block) {
+        /* #CTA-zwei Teil 1b (2026-10-02, Tobias): BOTH host tools carry the marker now — the chip
+         * ring AND the two arrows (each arrow is an <a data-wi-host-nav="1" hidden>). The role cut
+         * is read ONCE and applied to every marked node:
+         *   • host        → reveal (drop `hidden`);
+         *   • anyone else → REMOVE the node outright (it must never survive into the participant's
+         *                   DOM — a merely hidden arrow that a stray stylesheet could show is worse
+         *                   than no node at all).
+         * Idempotent: on the host a second run only re-drops an attribute that is already gone; for
+         * a participant the nodes are already removed, so the query finds nothing. Old saved markup
+         * carries no marker at all and is left exactly as it is — its visible chip ring keeps
+         * working (the chip fallback in syncArrows/bindBlock). */
+        var nodes = block.querySelectorAll(HOST_NAV_SEL);
+        if (!nodes.length) {
+            return;
+        }
+        var el = document.getElementById('is-user-admin');
+        var isHost = !!(el && String(el.value) === '1');
+        for (var i = nodes.length - 1; i >= 0; i--) {
+            var nav = nodes[i];
+            if (isHost) {
+                nav.removeAttribute('hidden');
+            } else if (nav.parentNode) {
+                nav.parentNode.removeChild(nav);
+            }
+        }
+    }
+
+    function bindBlock(block) {
+        if (!block || !block.getAttribute || block.getAttribute('data-wi-stages-bound') === '1') {
+            return;
+        }
+        /* #FUND1: the chip ring is stripped or revealed by the viewer's role BEFORE the block is
+         * read, so "which chips exist" is already the participant's truth (none) or the host's. */
+        applyHostNavVisibility(block);
+        /* #CTA-zwei (2026-10-02): the participant's block carries NO chips any more — only the label
+         * and the two arrows. #CTA-zwei Teil 1b (2026-10-02): those arrows are host-only too, so a
+         * PARTICIPANT block reaches this point with no chips and no arrows at all — but with the
+         * ordered stage chain (data-wi-stages). It is therefore bound when ANY of the three is
+         * present; a block with none (an old single-button offer) stays exactly as untouched as
+         * before. Binding is what lets a remote stage change reach the block's label/frame/button. */
+        var chips = block.querySelectorAll(CHIP_SEL);
+        var arrows = block.querySelectorAll(PREV_SEL + ', ' + NEXT_SEL);
+        var hasStages = !!block.getAttribute(STAGES_ATTR);
+        if (!chips.length && !arrows.length && !hasStages) {
+            return;
+        }
+        block.setAttribute('data-wi-stages-bound', '1');
+        if (hasStages && block.getAttribute('data-wi-active-stage') === null) {
+            /* The server rendered stage 0; the manager may overwrite this with the stored stage the
+             * moment it hands the CTA over (applyStageToBlocks). */
+            block.setAttribute('data-wi-active-stage', '0');
+        }
+
+        var frame = block.querySelector('iframe');
+        if (frame) {
+            frame.addEventListener('load', function () {
+                disarmVeil(block);
+            });
+        }
+
+        for (var i = 0; i < chips.length; i++) {
+            chips[i].addEventListener('click', function () {
+                /* The link's own target attribute already navigates the frame; we only follow
+                 * along. Never preventDefault() — a chip must keep working without this script. */
+                armVeil(block);
+                setActiveChip(block, this);
+                syncBuyButton(block, this);
+                syncArrows(block, this);
+                /* #CTA-zwei: keep the label in step with the chip the host jumped to. */
+                setStageLabelFromView(block, this.getAttribute('href') || '');
+                /* #CTA-zwei Teil 1b: the host's jump is the PARTICIPANT's new stage too — hand the
+                 * clicked stage to the manager, which broadcasts it over the live connection. */
+                var chipStage = stageIndexOfView(block, this.getAttribute('href') || '');
+                if (chipStage >= 0) {
+                    block.setAttribute('data-wi-active-stage', String(chipStage));
+                }
+                notifyHostStage(block, chipStage);
+            });
+        }
+
+        /* #K3-pfeile: the arrows are links into the same frame; this only follows along (veil +
+         * the stage they step to). The stage itself cannot be read from the frame (the shop's page
+         * is a document of its own) — but the DIRECTION is known, so the stage on screen is moved
+         * by exactly one chip: the same three things a chip click does happen here.
+         *
+         * #CTA-zwei (2026-10-02): the participant's block has no chips to move along, so the two
+         * data-wi-stage-* attributes the arrow itself carries are the bookkeeping. Where chips DO
+         * exist (the host copy, an old CTA) the chip is moved exactly as before — the old path is
+         * kept word for word.
+         *
+         * The bookkeeping is deferred by one tick ON PURPOSE: this handler runs BEFORE the link's
+         * own default action, and rewriting THIS arrow's `href` here would make the browser follow
+         * the NEW address and jump two stages at once (measured on the demo room, 2026-09-30). */
+        for (var a = 0; a < arrows.length; a++) {
+            arrows[a].addEventListener('click', function () {
+                if (!this.getAttribute('href')) {
+                    /* No neighbour (first/last stage): the arrow is dead on purpose — it must not
+                     * raise a veil over an offer that is not going anywhere. */
+                    return;
+                }
+                /* #CTA-zwei Teil 1b: a live host arrow names the stage it steps to (data-wi-stage-view)
+                 * — that is exactly the stage the participants must be switched to. Handed over
+                 * before the default navigation so the room and the offer move together. */
+                var arrowStage = stageIndexOfView(block, this.getAttribute('data-wi-stage-view') || '');
+                if (arrowStage >= 0) {
+                    block.setAttribute('data-wi-active-stage', String(arrowStage));
+                }
+                notifyHostStage(block, arrowStage);
+                var step = this.className.indexOf('wi-commerce-stage-prev') !== -1 ? -1 : 1;
+                var arrow = this;
+                armVeil(block);
+                window.setTimeout(function () {
+                    /* The stage this arrow offers is on screen now — the click just loaded it. */
+                    if (block.querySelectorAll(CHIP_SEL).length) {
+                        /* Chips exist (host copy, or a CTA saved before this change): move the whole
+                         * chip bookkeeping along exactly as before. */
+                        var stageChips = block.querySelectorAll(CHIP_SEL);
+                        var current = activeChip(block);
+                        var index = -1;
+                        for (var c = 0; c < stageChips.length; c++) {
+                            if (stageChips[c] === current) {
+                                index = c;
+                            }
+                        }
+                        var want = index + step;
+                        if (index < 0 || want < 0 || want >= stageChips.length) {
+                            return;
+                        }
+                        setActiveChip(block, stageChips[want]);
+                        syncBuyButton(block, stageChips[want]);
+                        syncArrows(block, stageChips[want]);
+                        setStageLabelFromView(block, stageChips[want].getAttribute('href') || '');
+                        return;
+                    }
+                    /* #CTA-zwei: chip-less participant block. It starts knowing the stage on screen
+                     * (the block's data-wi-view-src/data-wi-buy-src — the stage the server rendered)
+                     * and the ONE stage its live arrow names (decision B). A step therefore swaps
+                     * them:
+                     *   • the clicked arrow names the stage now on screen;
+                     *   • the other arrow becomes the way BACK to the stage just left (its address is
+                     *     the block's own data-wi-view-src/buy-src — the stage that WAS on screen);
+                     *   • the clicked arrow's former target is consumed and becomes dead, because the
+                     *     block holds no address beyond it — nothing is invented.
+                     * So the participant steps between the two stages the server wrote and no further;
+                     * a third stage this block never carried stays out of reach. */
+                    var shownView = arrow.getAttribute('data-wi-stage-view') || '';
+                    var shownBuy = arrow.getAttribute('data-wi-stage-buy') || '';
+                    var backView = block.getAttribute('data-wi-view-src') || '';
+                    var backBuy = block.getAttribute('data-wi-buy-src') || '';
+                    var other = block.querySelector(step < 0 ? NEXT_SEL : PREV_SEL);
+                    var frame = frameNameOf(block);
+                    /* The other arrow becomes the "back" arrow to the stage just left. */
+                    applyArrow(other, null, frame, { view: backView, buy: backBuy });
+                    /* The clicked arrow was the shown stage; the stage it used to open is now
+                     * consumed — render it as the dead arrow of the block (empty, present). */
+                    applyArrow(arrow, null, frame, { view: '', buy: '' });
+                    /* The block's own "on screen" addresses move to the stage just loaded, so the
+                     * next step's back target is correct too. */
+                    block.setAttribute('data-wi-view-src', shownView);
+                    if (shownBuy) {
+                        block.setAttribute('data-wi-buy-src', shownBuy);
+                    }
+                    var button = block.querySelector(BUTTON_SEL);
+                    if (button && shownBuy) {
+                        button.setAttribute('href', shownBuy);
+                    }
+                    setStageLabelFromView(block, shownView);
+                }, 0);
+            });
+        }
+
+        /* The state the server rendered is the truth for the stage on screen — but only if the
+         * active chip really is the one the arrows were written for. Re-syncing costs nothing and
+         * covers a CTA built by hand (the console's own preview, a saved slot). */
+        var chipNow = activeChip(block);
+        if (chipNow) {
+            syncArrows(block, chipNow);
+        } else {
+            /* #CTA-zwei: chip-less participant block — normalise its two arrows from what the
+             * server wrote (idempotent, see syncArrowsWithList). */
+            syncArrowsWithList(block);
+        }
+
+        var button = block.querySelector(BUTTON_SEL);
+        if (button) {
+            button.addEventListener('click', function () {
+                /* The buy click navigates the same frame to the checkout: the veil covers the
+                 * block while that load runs, so a second, impatient click cannot land on the
+                 * half-loaded shop page. */
+                armVeil(block);
+            });
+        }
+    }
+
+    function scan(root) {
+        var scope = root && root.querySelectorAll ? root : document;
+        var blocks = scope.querySelectorAll(BLOCK_SEL);
+        for (var i = 0; i < blocks.length; i++) {
+            bindBlock(blocks[i]);
+        }
+    }
+
+    /* #CTA-zwei Teil 1b: applyStage is the one public hook a remote stage change needs — the room
+     * manager finds the CTA's block and asks it to show stage N (label + frame + button). */
+    window.wiCommerceStages = { scan: scan, bindBlock: bindBlock, applyStage: applyStage };
+
+    /* #CTA-kaufschritt (2026-10-08): der Empfaenger fuer die Zustands-Meldung des Checkout-Frames
+     * steht von Anfang an — ein spaeterer Empfaenger verpasst die erste Meldung. */
+    bindCheckoutStateListener();
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () {
+            scan();
+        });
+    } else {
+        scan();
+    }
+    /* The room builds and swaps CTA panes after load (tabs, sidebar, additional CTAs). */
+    window.setTimeout(function () {
+        scan();
+    }, 600);
+    window.setTimeout(function () {
+        scan();
+    }, 1800);
+
+    if (window.MutationObserver) {
+        try {
+            var observer = new MutationObserver(function (records) {
+                for (var i = 0; i < records.length; i++) {
+                    var added = records[i].addedNodes || [];
+                    for (var j = 0; j < added.length; j++) {
+                        var node = added[j];
+                        if (!node || node.nodeType !== 1) {
+                            continue;
+                        }
+                        if (node.matches && node.matches(BLOCK_SEL)) {
+                            bindBlock(node);
+                        } else if (node.querySelectorAll) {
+                            scan(node);
+                        }
+                    }
+                }
+            });
+            observer.observe(document.documentElement, { childList: true, subtree: true });
+        } catch (e) {
+            /* A room without MutationObserver is a room without late CTA panes — nothing to do. */
+        }
+    }
+})();
+
 /* Modern room guard: ensure WEBINARIGNITION.webinar exists before class reads it at startup. */
 (function(){
   if(!window.WEBINARIGNITION)window.WEBINARIGNITION={};
@@ -192,6 +940,353 @@
             return;
         }
         markCtaIframeMounted($iframe);
+    }
+
+    /* #A-CTA-LIVE (2026-09-30, Tobias): "Das fuehlt sich bloed an, neuzuladen statt einfach nur den
+     * Parameter nicht zu nutzen. Unruhe, weniger Vertrauen."
+     *
+     * Eine Stelle in der Rahmen-Adresse, die dieser Client nicht fuellen kann ({FOO}), hielt den
+     * Rahmen bisher FUER IMMER "nicht fertig" (ctaIframeSrcNeedsPrefill unten) — und ein Rahmen, der
+     * nie fertig wird, wurde bei JEDER CTA-Aenderung neu aufgebaut: alles Eingetippte weg (gemessen
+     * auf der Demo am 30.09.2026: `&x={FOO}` → Neuaufbau nach 2 073 ms).
+     *
+     * Die ehrliche Antwort ist nicht ein Neuladen, sondern eine kuerzere Adresse: der Parameter,
+     * den niemand beliefern kann, wird einfach NICHT BENUTZT. Was bleibt, ist eine normale Adresse,
+     * der Rahmen gilt als fertig — und eine CTA-Aenderung laesst ihn in Ruhe.
+     */
+    function wiCtaUrlValueIsUnresolvedParam(value) {
+        if (value === null || value === undefined) {
+            return false;
+        }
+        var v = String(value);
+        if (!v) {
+            return false;
+        }
+        if (v.indexOf('{') !== -1 || v.indexOf('}') !== -1 || /%7[bd]/i.test(v)) {
+            return true;
+        }
+        /* Die klammerlose Form entsteht, wenn der Advanced-iFrame-Kurzcode die Klammern frisst
+         * (…&last_name=LASTNAME). Genau die Namen, auf die ctaIframeSrcNeedsPrefill() prueft. */
+        return /^(EMAIL|FIRSTNAME|LASTNAME|NAME|REASON|PHONENUM)(?![A-Za-z0-9_])/.test(v);
+    }
+
+    /**
+     * Drop every query parameter whose value nobody can supply (#A-CTA-LIVE).
+     *
+     * Only whole `name=value` pairs disappear, and only in the query — a path or fragment is never
+     * rewritten. The pair is dropped WITH its separator, so the address that is left is still a
+     * well-formed one (`?a=1&b=2` → `?a=1`, `?a={X}` → no query at all).
+     *
+     * @param {string} raw Address (may be an HTML-escaped `&amp;` form).
+     * @return {string} The same address without the unresolvable pairs.
+     */
+    function wiDropUnresolvableUrlParams(raw) {
+        var s = String(raw === null || raw === undefined ? '' : raw);
+        var q = s.indexOf('?');
+        if (q === -1) {
+            return s;
+        }
+        var base = s.slice(0, q);
+        var rest = s.slice(q + 1);
+        var frag = '';
+        var h = rest.indexOf('#');
+        if (h !== -1) {
+            frag = rest.slice(h);
+            rest = rest.slice(0, h);
+        }
+        var sep = rest.indexOf('&amp;') !== -1 ? '&amp;' : '&';
+        var pieces = rest.split(/&amp;|&/);
+        var kept = [];
+        var dropped = false;
+        for (var i = 0; i < pieces.length; i++) {
+            var pair = pieces[i];
+            if (!pair) {
+                continue;
+            }
+            var eq = pair.indexOf('=');
+            if (eq !== -1 && wiCtaUrlValueIsUnresolvedParam(pair.slice(eq + 1))) {
+                dropped = true;
+                continue;
+            }
+            kept.push(pair);
+        }
+        if (!dropped) {
+            return s;
+        }
+        return base + (kept.length ? '?' + kept.join(sep) : '') + frag;
+    }
+
+    /**
+     * Take ONE placeholder pair out of an address completely when there is no value for it
+     * (#EMPTY, 2026-09-30, Tobias: "Achtung: kein Wert → Feld leer! … niemals ein
+     * Platzhalter-Wort oder ein Rest"). A pair that goes out empty (`email=`, `first_name=`,
+     * `salutation=`) is the same rubbish in the buyer's order form as the bare token was: a
+     * field nobody filled, and not one of the vendor's documented shapes. The pair therefore
+     * goes WITH its separator; a leading `?` is promoted (`?email={EMAIL}&first_name=X` →
+     * `?first_name=X`) or dropped together with the pair (`?email={EMAIL}` → no query at all).
+     *
+     * Only the VALUE matters, never the host's own parameter: his `&salutation=Herr` is left
+     * untouched, and so is `{WI_AT}` (see fillBareIframeLeadParams — an empty `wi_at=` is the
+     * documented "normal checkout, no discount" form for the coupled shop).
+     *
+     * @param {string} raw  Address (may be an HTML-escaped `&amp;` form).
+     * @param {string} name Token name without braces, e.g. 'EMAIL'.
+     * @return {string} The same address without that pair.
+     */
+    function wiDropEmptyUrlPairs(raw, name) {
+        var s = String(raw === null || raw === undefined ? '' : raw);
+        if (!s || !name) {
+            return s;
+        }
+        var shape = '(?:\\{' + name + '\\}|' + name + ')';
+        var sep = '(?:&amp;|&#0*38;|&)';
+        // Der Parameter-NAME darf prozentkodiert oder mit Klammern geschrieben sein:
+        // ThriveCarts Doku-Name `passthrough[customer_email]` steht in der Adresse als
+        // `passthrough%5Bcustomer_email%5D`.
+        var pname = '[A-Za-z0-9_\\-%\\[\\]]+';
+        // 1) '&'-led: the pair goes together with the separator in front of it.
+        s = s.replace(new RegExp(sep + pname + '=' + shape + '(?=[&"\'<>\\s#]|$)', 'g'), '');
+        // 2) '?'-led and a second pair behind it: the '?' stays, the next pair takes its place.
+        s = s.replace(new RegExp('\\?' + pname + '=' + shape + sep, 'g'), '?');
+        // 3) '?'-led and the only pair: the '?' goes with it — no dangling question mark.
+        s = s.replace(new RegExp('\\?' + pname + '=' + shape + '(?=[#"\'<>\\s]|$)', 'g'), '');
+        return s;
+    }
+
+    /* ---- #A-CTA-LIVE: eine Inhalts-Aenderung erreicht den Raum, ohne den Rahmen anzufassen ----
+     *
+     * Tobias (2026-09-30): "Dann koennen wir ja alle Aenderungen bei den CTAs direkt an den
+     * Live-Raum weitergeben. Denn so funktioniert das bei allen anderen CTAs. Du schaust nur, dass
+     * die iframe-Huelle keine neue Sitzung, kein neues Token aufmacht."
+     *
+     * Die richtige Sperre war schon da (#A959: ein geladener Rahmen wird nicht neu gebaut) — sie
+     * warf mit dem Neuaufbau aber die Aenderung weg: der Teilnehmer sah den neuen Inhalt nie
+     * (gemessen am 30.09.2026 auf der Demo: geaenderter Hash, Entscheidung "no update needed").
+     * Text-CTAs kennen das Problem nicht, weil sie keinen Rahmen tragen.
+     *
+     * Hier ist die fehlende Mitte: das Markup der Kopie wird AN ORT UND STELLE nachgezogen, der
+     * geladene Rahmen bleibt dabei stehen, wo er ist — nicht verschoben, nicht neu erzeugt, nicht
+     * entfernt. Sitzung und Token des Shops bleiben damit dieselben, und was der Teilnehmer schon
+     * eingetippt hat, ueberlebt.
+     *
+     * Reihenfolge: erst pruefen (wiCtaCanMergeChildLevel, liest nur), dann mergen. So kann nie
+     * eine halb zusammengefuehrte Kopie zurueckbleiben. Passt die Form nicht zusammen (Rahmen
+     * hinzugefuegt/entfernt), gibt es ein ehrliches "nein" und der Aufrufer entscheidet.
+     */
+    function wiCtaIsFrame(node) {
+        return !!(node && node.nodeType === 1 && String(node.tagName || '').toLowerCase() === 'iframe');
+    }
+
+    /* Die Kinder, unter denen ein Rahmen haengt — direkt oder tiefer. Das sind die Haltepunkte:
+     * nur sie (und alles unter ihnen) darf der Merge nicht anfassen. */
+    function wiCtaChildAnchors(parent) {
+        var out = [];
+        var kids = parent && parent.childNodes ? parent.childNodes : [];
+        for (var i = 0; i < kids.length; i++) {
+            var k = kids[i];
+            if (k.nodeType !== 1) {
+                continue;
+            }
+            if (wiCtaIsFrame(k) || (k.querySelector && k.querySelector('iframe'))) {
+                out.push(i);
+            }
+        }
+        return out;
+    }
+
+    /* Knoten, die der RAUM selbst in die Kopie gelegt hat (Ladeschleier, Notfall-Link) — sie
+     * gehoeren nicht zur gelieferten Fassung und werden deshalb nie entfernt. */
+    function wiCtaIsKeepNode(node) {
+        return !!(node && node.nodeType === 1 && node.className
+            && (String(node.className).indexOf('wi-cta-iframe-loading') !== -1
+                || String(node.className).indexOf('wi-cta-native-iframe-open') !== -1));
+    }
+
+    function wiCtaKeyOf(node) {
+        if (!node) {
+            return '';
+        }
+        if (node.nodeType !== 1) {
+            return '#text';
+        }
+        return String(node.tagName || '').toLowerCase() + '#' + (node.id || '') + '.' + (node.className || '');
+    }
+
+    function wiCtaIndexOfKey(nodes, from, key) {
+        for (var i = from; i < nodes.length; i++) {
+            if (wiCtaKeyOf(nodes[i]) === key) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    function wiCtaCopyAttrs(live, next) {
+        var want = next.attributes || [];
+        var seen = {};
+        var i;
+        for (i = 0; i < want.length; i++) {
+            seen[want[i].name] = true;
+            if (live.getAttribute(want[i].name) !== want[i].value) {
+                live.setAttribute(want[i].name, want[i].value);
+            }
+        }
+        var have = live.attributes || [];
+        for (i = have.length - 1; i >= 0; i--) {
+            if (!seen[have[i].name]) {
+                live.removeAttribute(have[i].name);
+            }
+        }
+    }
+
+    /**
+     * Der geladene Rahmen bleibt das Element, das er ist — und er wird auch NICHT woandershin
+     * geschickt. Mitgewandert ist nur sein `name` (das Ziel der Stufen-Chips und Pfeile), und auch
+     * der nur, wenn die neue Fassung wirklich einen anderen nennt.
+     *
+     * Warum die Adresse NICHT uebernommen wird (gemessen, 2026-09-30): die Adresse im Markup ist die
+     * START-Adresse des Rahmens. Der Teilnehmer navigiert danach weiter (gruener Knopf → Kasse,
+     * Stufen-Chips → anderes Produkt). Ein Nachziehen wuerde ihn bei JEDER Inhalts-Aenderung auf
+     * die Startseite zuruecksetzen und die halb ausgefuellte Kasse wegwerfen — genau die Unruhe,
+     * die hier nicht entstehen soll. Die neue Adresse ist trotzdem erreichbar: die Chips/Pfeile
+     * kommen mit der neuen Fassung und laden sie in denselben Rahmen.
+     *
+     * @param {Element} liveFrame Der Rahmen im Raum (wird nie ersetzt).
+     * @param {Element} nextFrame Der Rahmen aus der neuen Fassung.
+     */
+    function wiCtaCarryFrameIdentity(liveFrame, nextFrame) {
+        if (!nextFrame) {
+            return;
+        }
+        var wantName = nextFrame.getAttribute('name') || '';
+        if (wantName && liveFrame.getAttribute('name') !== wantName) {
+            liveFrame.setAttribute('name', wantName);
+        }
+    }
+
+    /* Nur lesen: koennen die Rahmen beider Seiten 1:1 gepaart werden? */
+    function wiCtaCanMergeChildLevel(liveParent, nextParent) {
+        var liveAnchors = wiCtaChildAnchors(liveParent);
+        var nextAnchors = wiCtaChildAnchors(nextParent);
+        if (liveAnchors.length !== nextAnchors.length) {
+            return false;
+        }
+        var liveKids = liveParent.childNodes;
+        var nextKids = nextParent.childNodes;
+        for (var k = 0; k < liveAnchors.length; k++) {
+            var lSub = liveKids[liveAnchors[k]];
+            var nSub = nextKids[nextAnchors[k]];
+            if (wiCtaIsFrame(lSub) !== wiCtaIsFrame(nSub)) {
+                return false;
+            }
+            if (!wiCtaIsFrame(lSub) && !wiCtaCanMergeChildLevel(lSub, nSub)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * One segment (the nodes between two frame anchors) reconciled. Nodes that both sides name the
+     * same stay and are merged; nodes only the new side has are inserted; nodes only the live side
+     * has are removed — except the room's own keep-nodes.
+     *
+     * @param {Element}      liveParent Parent of the live nodes.
+     * @param {Array}        liveSide   Live nodes of this segment.
+     * @param {Array}        nextSide   New nodes of this segment.
+     * @param {Element|null} beforeLive Live node the new nodes must be inserted BEFORE (the anchor).
+     */
+    function wiCtaReplaceSegment(liveParent, liveSide, nextSide, beforeLive) {
+        var li = 0;
+        var k;
+        for (var ni = 0; ni < nextSide.length; ni++) {
+            var nextNode = nextSide[ni];
+            if (li < liveSide.length && wiCtaKeyOf(liveSide[li]) === wiCtaKeyOf(nextNode)) {
+                wiCtaMergeKeepingFrames(liveSide[li], nextNode);
+                li++;
+                continue;
+            }
+            var found = wiCtaIndexOfKey(liveSide, li, wiCtaKeyOf(nextNode));
+            if (found > -1) {
+                for (k = li; k < found; k++) {
+                    if (!wiCtaIsKeepNode(liveSide[k])) {
+                        liveParent.removeChild(liveSide[k]);
+                    }
+                }
+                li = found;
+                continue;
+            }
+            liveParent.insertBefore(nextNode.cloneNode(true), beforeLive || null);
+        }
+        for (k = li; k < liveSide.length; k++) {
+            if (!wiCtaIsKeepNode(liveSide[k])) {
+                liveParent.removeChild(liveSide[k]);
+            }
+        }
+    }
+
+    /* Eine Ebene: die Kinder der neuen Fassung in die lebende Kopie uebernehmen, um die Rahmen
+     * herum (die Rahmen selbst sind die Haltepunkte und werden hier nicht angefasst). */
+    function wiCtaMergeChildLevel(live, next) {
+        var liveKids = Array.prototype.slice.call(live.childNodes);
+        var nextKids = Array.prototype.slice.call(next.childNodes);
+        var liveAnchors = wiCtaChildAnchors(live);
+        var nextAnchors = wiCtaChildAnchors(next);
+        var lPrev = -1;
+        var nPrev = -1;
+        for (var k = 0; k < liveAnchors.length; k++) {
+            var lA = liveAnchors[k];
+            var nA = nextAnchors[k];
+            wiCtaReplaceSegment(live, liveKids.slice(lPrev + 1, lA), nextKids.slice(nPrev + 1, nA), liveKids[lA]);
+            var lSub = liveKids[lA];
+            var nSub = nextKids[nA];
+            if (wiCtaIsFrame(lSub)) {
+                wiCtaCarryFrameIdentity(lSub, nSub);
+            } else {
+                wiCtaMergeKeepingFrames(lSub, nSub);
+            }
+            lPrev = lA;
+            nPrev = nA;
+        }
+        wiCtaReplaceSegment(live, liveKids.slice(lPrev + 1), nextKids.slice(nPrev + 1), null);
+    }
+
+    /* Ein Knoten (kein Rahmen): Attribute uebernehmen, Kinder ebenenweise zusammenfuehren. */
+    function wiCtaMergeKeepingFrames(live, next) {
+        if (wiCtaIsFrame(live)) {
+            wiCtaCarryFrameIdentity(live, next);
+            return;
+        }
+        if (live.nodeType !== 1) {
+            if (next.nodeType !== 1 && live.nodeValue !== next.nodeValue) {
+                live.nodeValue = next.nodeValue;
+            }
+            return;
+        }
+        wiCtaCopyAttrs(live, next);
+        wiCtaMergeChildLevel(live, next);
+    }
+
+    /**
+     * The copy's children brought in line with a freshly delivered version, keeping every loaded
+     * frame element exactly where it is (#A-CTA-LIVE).
+     *
+     * @param {Element} liveRoot Container whose children are the live copy.
+     * @param {Element} nextRoot Container whose children are the new copy.
+     * @return {boolean} False when the two shapes carry their frames differently — then nothing was
+     *                   touched and the caller keeps its old behaviour.
+     */
+    function wiCtaPatchKeepingFrames(liveRoot, nextRoot) {
+        if (!liveRoot || !nextRoot) {
+            return false;
+        }
+        if (!wiCtaCanMergeChildLevel(liveRoot, nextRoot)) {
+            return false;
+        }
+        /* The container's own attributes belong to the room (id, class) — only its children are
+         * the delivered copy, so only they are reconciled. */
+        wiCtaMergeChildLevel(liveRoot, nextRoot);
+        return true;
     }
 
     function wiCtaLoadingHost($container) {
@@ -578,12 +1673,13 @@
             this.connectionState = 'disconnected';
             this.connectionTimeout = null;
             this.reconnectAttempts = 0;
-            this.maxReconnectAttempts = 5;
+            this.maxReconnectAttempts = Infinity;
             this.masterSwitchFallbackInterval = null;
             this.pendingCtaStates = {};
             this.pendingCtaGraceUntil = {};
             this.ctaClientId = 'wi-' + String(Date.now()) + '-' + Math.random().toString(36).slice(2, 9);
             this.recentLocalToggleAt = {};
+            this.recentLocalStageAt = {};
             this.ctaControlsSignature = '';
             this.ctaToggleGraceMs = 4000;
             this.localToggleRevision = {};
@@ -1412,7 +2508,7 @@
         }
 
         setupReloadIframeHandler() {
-            $(document).on('click.wiCtaHost', '.cta-reload-btn', (e) => {
+            $(document).on('click.wiCtaHost', '.cta-reload-btn', async (e) => {
                 e.preventDefault();
                 const button = $(e.target).closest('.cta-reload-btn');
                 const ctaToggle = button.closest('.cta-toggle');
@@ -1426,6 +2522,15 @@
                 }
 
                 if (!ctaId || this.reloadingCtas[reloadKey]) {
+                    return;
+                }
+
+                // Ja/Nein-Warnung VOR dem Reload (Tobias 2026-10-02): Ein Reload der Angebots-Anzeige
+                // leert bei allen Teilnehmern im Raum den Warenkorb. Abbrechen lässt alles unberührt —
+                // kein reloadingCtas, kein ctaTrace, kein AJAX/Socket, der Knopf bleibt im Normalzustand.
+                // Die Abfrage kommt immer, unabhängig von live/evergreen oder Teilnehmerzahl.
+                const reloadConfirmed = await this.confirmCtaReload();
+                if (!reloadConfirmed) {
                     return;
                 }
 
@@ -1501,6 +2606,92 @@
                     console.error('Error bumping CTA version:', err);
                     finishReload();
                 }
+            });
+        }
+
+        // Ja/Nein-Bestätigung vor dem CTA-Reload. Der Reload leert bei allen Teilnehmern im Raum den
+        // Warenkorb, deshalb fragt der Knopf immer nach — unabhängig davon, ob live oder nicht.
+        // "Cancel" ist vorausgewählt und löst nichts aus; erst "Reload" lässt den bestehenden
+        // Reload-Code ab dem ctaTrace laufen. Eigener Dialog im Stil der übrigen Host-Dialoge
+        // (showPremiumUpgradeMessage), weil window.confirm den Standard-Knopf nicht steuern kann.
+        // Labels über wiHostTranslations() wie die anderen Host-Texte, Englisch als Fallback.
+        confirmCtaReload() {
+            return new Promise((resolve) => {
+                if (document.getElementById('wi-cta-reload-confirm')) {
+                    resolve(false);
+                    return;
+                }
+
+                const t = wiHostTranslations();
+                const $wrap = $('<div>', { id: 'wi-cta-reload-confirm' });
+                const $overlay = $('<div>', { id: 'wi-cta-reload-confirm-overlay' }).css({
+                    position: 'fixed',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    height: '100%',
+                    background: 'rgba(0,0,0,0.5)',
+                    zIndex: 99999
+                });
+                const $dialog = $('<div>', {
+                    role: 'dialog',
+                    'aria-modal': 'true',
+                    'aria-labelledby': 'wi-cta-reload-confirm-title'
+                }).css({
+                    position: 'fixed',
+                    top: '50%',
+                    left: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    background: '#fff',
+                    padding: '24px',
+                    borderRadius: '10px',
+                    boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
+                    zIndex: 100000,
+                    maxWidth: '420px',
+                    width: 'calc(100% - 40px)',
+                    textAlign: 'center'
+                });
+                const $title = $('<h3>', { id: 'wi-cta-reload-confirm-title' })
+                    .text(t.cta_reload_confirm_title || 'Reload the offer display?')
+                    .css({ margin: '0 0 12px 0', color: '#333' });
+                const $body = $('<p>')
+                    .text(t.cta_reload_confirm_body || 'The cart contents of every participant in the room will be deleted. Anything they have already entered is lost as well.')
+                    .css({ margin: '0 0 20px 0', color: '#666', lineHeight: '1.5' });
+                const $actions = $('<div>').css({ display: 'flex', gap: '10px', justifyContent: 'center' });
+                const $cancel = $('<button>', { type: 'button', 'data-action': 'cancel' })
+                    .text(t.cta_reload_confirm_cancel || 'Cancel')
+                    .css({ background: '#f0f0f0', color: '#333', padding: '10px 20px', border: '1px solid rgba(0,0,0,0.2)', borderRadius: '5px', cursor: 'pointer' });
+                const $confirm = $('<button>', { type: 'button', 'data-action': 'confirm' })
+                    .text(t.cta_reload_confirm_ok || 'Reload')
+                    .css({ background: '#e64f1d', color: '#fff', padding: '10px 20px', border: 'none', borderRadius: '5px', cursor: 'pointer' });
+
+                let settled = false;
+                const close = (result) => {
+                    if (settled) {
+                        return;
+                    }
+                    settled = true;
+                    $(document).off('keydown.wiCtaReloadConfirm');
+                    $wrap.remove();
+                    resolve(result);
+                };
+
+                $cancel.on('click', () => close(false));
+                $confirm.on('click', () => close(true));
+                $overlay.on('click', () => close(false));
+                $(document).on('keydown.wiCtaReloadConfirm', (ev) => {
+                    if (ev.key === 'Escape' || ev.keyCode === 27) {
+                        close(false);
+                    }
+                });
+
+                $actions.append($cancel, $confirm);
+                $dialog.append($title, $body, $actions);
+                $wrap.append($overlay, $dialog);
+                $('body').append($wrap);
+
+                // Abbrechen ist der Standard: der Fokus liegt auf "Cancel", Enter bricht damit ab.
+                $cancel.trigger('focus');
             });
         }
 
@@ -2354,8 +3545,8 @@
                 '.wi-node-relay-info-btn.wi-node-relay-state-bad{background:rgba(244,67,54,0.5)!important;color:#fff!important;border-color:rgba(244,67,54,0.7)!important;' +
                 '}' +
                 '.wi-node-relay-down-label{display:inline-block;margin-left:8px;padding:3px 8px;border-radius:6px;' +
-                'background:rgba(255,152,0,0.22)!important;color:#ffc107!important;border:1px solid rgba(255,193,7,0.55)!important;' +
-                'font-size:11px!important;line-height:1.3!important;font-weight:600!important;vertical-align:middle;max-width:240px;}';
+                'background:#f3f3f3!important;color:#111!important;border:1px solid #666!important;' +
+                'font-size:11px!important;line-height:1.3!important;font-weight:700!important;vertical-align:middle;max-width:240px;}';
             let el = document.getElementById('wi-node-relay-tip-base-css');
             if (el) {
                 el.textContent = css;
@@ -3264,8 +4455,8 @@
                             </button>
                             <button class="toggle-btn ${isActive ? 'active' : ''} ${isNonPremiumCTA ? 'disabled-btn' : ''}"
                                     style="padding: 5px 10px; background: ${isNonPremiumCTA ? '#ccc' : (isActive ? 'rgba(76,175,80,0.5)' : 'rgba(244,67,54,0.5)')}; 
-                                        color: white; border: none; border-top-left-radius: 0px;border-bottom-left-radius: 0px;${hasIframe ? 'border-top-right-radius:0px;border-bottom-right-radius:0px;' : 'border-top-right-radius:8px; border-bottom-right-radius:8px;'} cursor: ${isNonPremiumCTA ? 'not-allowed' : 'pointer'};opacity:${isNonPremiumCTA ? '0.5' : '1'};" data-position="${positionText}" data-status="${isActive ? 'on' : 'off'}">
-                                        <span>${ctaId}. ${tab_text}</span>${positionIcon}
+                                        color: white; border: none; border-top-left-radius: 0px;border-bottom-left-radius: 0px;${hasIframe ? 'border-top-right-radius:0px;border-bottom-right-radius:0px;' : 'border-top-right-radius:8px; border-bottom-right-radius:8px;'} cursor: ${isNonPremiumCTA ? 'not-allowed' : 'pointer'};opacity:${isNonPremiumCTA ? '0.5' : '1'};" aria-label="${wiEscapeHtmlAttr(ctaId + '. ' + tab_text)}" data-cta-num="${ctaId}" data-position="${positionText}" data-status="${isActive ? 'on' : 'off'}">
+                                        <span aria-hidden="true">${ctaId}. ${tab_text}</span>${positionIcon}
                             </button>
                             ${hasIframe ? `
                                 <button class="cta-reload-btn ${isNonPremiumCTA ? 'disabled-btn' : ''}" type="button" title="Reload iframe" aria-label="Reload iframe" style="display:inline-flex;align-items:center;justify-content:center;padding:4px;width:26px;height:26px;border:1px solid rgba(0,0,0,0.2); border-top-right-radius: 8px;border-bottom-right-radius: 8px; border-top-left-radius: 0px; border-bottom-left-radius: 0px;background:#fff;color:#111;cursor:${isNonPremiumCTA ? 'not-allowed' : 'pointer'};opacity:${isNonPremiumCTA ? '0.5' : '1'};">
@@ -3284,6 +4475,132 @@
                 }
             }
             this.mountLiveQaAdminToggle();
+            this.ensureCtaScrollArrows();
+        }
+
+        /**
+         * Mobile-only (CSS: max-width 991.98px): two sticky arrow tiles at the ends of the host CTA
+         * bar scroll the CTA row sideways (Tobias 2026-10-03, "pfeil links 1,2,3 … pfeilkästchen
+         * rechts"). They are real buttons inside #cta-controls-bar, so the bar stays the single
+         * scroll container and the chevron handle (.toggle-icon-container) is untouched. On desktop
+         * the CSS hides them (display:none) — the desktop layout is byte-for-byte unchanged.
+         */
+        ensureCtaScrollArrows() {
+            const bar = document.getElementById('cta-controls-bar');
+            if (!bar) {
+                return;
+            }
+
+            // Host-scoped labels, same path as the reload dialog (cta_reload_confirm_*): the server
+            // localizes WEBINARIGNITION.hostTranslations; the English source string is the fallback,
+            // so a missing/newer key never yields an empty label. These two arrow keys
+            // (cta_scroll_left / cta_scroll_right) still have to be added server-side.
+            const t = wiHostTranslations();
+            const leftLabel = t.cta_scroll_left || 'Scroll CTA bar left';
+            const rightLabel = t.cta_scroll_right || 'Scroll CTA bar right';
+
+            const chevron = (dir) => dir === 'left'
+                ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>'
+                : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>';
+
+            let left = bar.querySelector('.wi-cta-scroll-left');
+            if (!left) {
+                left = document.createElement('button');
+                left.type = 'button';
+                left.className = 'wi-cta-scroll-arrow wi-cta-scroll-left';
+                left.setAttribute('aria-label', leftLabel);
+                left.setAttribute('title', leftLabel);
+                left.innerHTML = chevron('left');
+            }
+            let right = bar.querySelector('.wi-cta-scroll-right');
+            if (!right) {
+                right = document.createElement('button');
+                right.type = 'button';
+                right.className = 'wi-cta-scroll-arrow wi-cta-scroll-right';
+                right.setAttribute('aria-label', rightLabel);
+                right.setAttribute('title', rightLabel);
+                right.innerHTML = chevron('right');
+            }
+
+            // Keep the two tiles at the very ends of the scroller, whatever else mounts into the bar
+            // (the viewer count and the Q&A toggle slot are prepended elsewhere).
+            if (bar.firstElementChild !== left) {
+                bar.insertBefore(left, bar.firstChild);
+            }
+            if (bar.lastElementChild !== right) {
+                bar.appendChild(right);
+            }
+
+            const step = () => {
+                const firstTile = bar.querySelector('#cta-toggle-container .cta-toggle');
+                const tileWidth = firstTile ? firstTile.getBoundingClientRect().width : 0;
+                // One CTA tile per click; without a measurable tile a sensible portion of the bar.
+                return tileWidth > 0 ? Math.round(tileWidth) + 8 : Math.max(120, Math.round(bar.clientWidth * 0.8));
+            };
+
+            // Idempotent per ELEMENT, not per manager instance. The room loads this file twice
+            // (two registered handles, see the file header), and the second run calls
+            // window.wiLiveCtaManager.destroy() before building its own manager;
+            // removeEventHandlers() only drops jQuery-namespaced handlers, never these native
+            // listeners, and the old per-instance flag died with the old instance. So the SAME
+            // button node collected a second click listener and one tap scrolled two tiles. The
+            // marker lives on the DOM node, which outlives the instance — ensureCtaScrollArrows()
+            // reuses the two buttons (it never recreates them; toggleContainer.empty() clears only
+            // #cta-toggle-container, not the bar). A rebuilt button is a fresh, unmarked node and
+            // gets exactly one binding again.
+            const bindOnce = (el, flag, apply) => {
+                if (!el || el[flag]) {
+                    return;
+                }
+                el[flag] = true;
+                apply();
+            };
+            bindOnce(left, '__wiCtaArrowBound', () => {
+                left.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    bar.scrollBy({ left: -step(), behavior: 'smooth' });
+                });
+            });
+            bindOnce(right, '__wiCtaArrowBound', () => {
+                right.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    bar.scrollBy({ left: step(), behavior: 'smooth' });
+                });
+            });
+            bindOnce(bar, '__wiCtaScrollArrowsWired', () => {
+                bar.addEventListener('scroll', () => this.updateCtaScrollArrows(), { passive: true });
+                window.addEventListener('resize', () => this.updateCtaScrollArrows());
+            });
+
+            this.updateCtaScrollArrows();
+            // Widths settle after fonts/layout — recompute once more so the arrows are not stuck
+            // disabled on first paint.
+            setTimeout(() => this.updateCtaScrollArrows(), 350);
+        }
+
+        /**
+         * Arrow state from the scroll position: no left arrow at the start, no right arrow at the
+         * end, both disabled when the bar has nothing to scroll at all. Keeps the tiles in place
+         * (disabled, not removed) so the layout never jumps.
+         */
+        updateCtaScrollArrows() {
+            const bar = document.getElementById('cta-controls-bar');
+            if (!bar) {
+                return;
+            }
+            const left = bar.querySelector('.wi-cta-scroll-left');
+            const right = bar.querySelector('.wi-cta-scroll-right');
+            if (!left || !right) {
+                return;
+            }
+            const max = bar.scrollWidth - bar.clientWidth;
+            const scrollable = max > 4;
+            const atStart = bar.scrollLeft <= 2;
+            const atEnd = bar.scrollLeft >= max - 2;
+            left.classList.toggle('wi-cta-arrow-disabled', !scrollable || atStart);
+            right.classList.toggle('wi-cta-arrow-disabled', !scrollable || atEnd);
+            left.disabled = !scrollable || atStart;
+            right.disabled = !scrollable || atEnd;
         }
 
         getCtaPositionIconHtml(position) {
@@ -3499,8 +4816,15 @@
             if (this.settings.host_preview_key) {
                 return false;
             }
-            const wi = window.WEBINARIGNITION;
-            return !!(wi && wi.cta_lead_data && typeof wi.cta_lead_data === 'object');
+            // #FUND2: the shared payload is lead-neutral and keeps `wi_at={WI_AT}` so THIS client
+            // can fill it from its per-lead map. Ask for it only while that map can really fill
+            // something — `typeof [] === 'object'`, so an EMPTY `cta_lead_data` (a CTA whose stored
+            // text carries no {TOKEN} at all, e.g. the brace-less `wi_at=WI_AT` form
+            // wi_cta_wi_at_restore() exists for) used to take the shared route and then had
+            // nothing to fill: the participant's link read `wi_at={WI_AT}` and no discount applied.
+            // Without a map the lead-aware poll is the right one — it resolves the token
+            // server-side for this lead, or empties the parameter.
+            return this.hasClientLeadPlaceholderMap();
         }
 
         getCtaPollAction() {
@@ -3519,6 +4843,21 @@
                 return html;
             }
             let out = String(html);
+            // #salutation (2026-09-30): an EMPTY mapped salutation drops the whole pair instead of
+            // leaving `salutation=` in the buyer's order form — the same rule the server-side pass
+            // applies (wi_cta_replace_bare_url_placeholders(), inc/callback.php). Only the pair
+            // wi_agent_checkout_build_url() writes is touched: it must carry our token or be empty,
+            // so a value the HOST put into his own URL (`&salutation=Herr`) is never removed. The
+            // leading `?` form is not produced by the builder and is left alone on purpose.
+            // #EMPTY (2026-09-30): wiDropEmptyUrlPairs() in fillBareIframeLeadParams() already
+            // takes every valueless pair out — this stays as the net for an address that still
+            // carries an emptied `salutation=` from an older payload.
+            if (!map['{SALUTATION_CODE}']) {
+                out = out.replace(
+                    /(?:&amp;|&#0*38;|&)salutation=(?:\{SALUTATION_CODE\})?(?=[&"'<>\s]|$)/g,
+                    ''
+                );
+            }
             const keys = Object.keys(map).sort((a, b) => b.length - a.length);
             for (let i = 0; i < keys.length; i++) {
                 const token = keys[i];
@@ -3619,16 +4958,21 @@
             root.querySelectorAll('input[type="tel"]').forEach((el) => {
                 this.setPrefillFieldValue(el, profile.phone);
             });
-            root.querySelectorAll('input[autocomplete="email"]').forEach((el) => {
+            // autocomplete is a TOKEN LIST, never a single word: a real checkout writes
+            // "section-billing billing given-name" (measured on the demo, WooCommerce block
+            // checkout, 30.09.2026). `[autocomplete="given-name"]` is an exact match and therefore
+            // never hits — the first name stayed empty in the very checkout Tobias wants filled.
+            // `~=` compares ONE token, which is what the attribute really holds.
+            root.querySelectorAll('input[autocomplete~="email"]').forEach((el) => {
                 this.setPrefillFieldValue(el, profile.email);
             });
-            root.querySelectorAll('input[autocomplete="tel"]').forEach((el) => {
+            root.querySelectorAll('input[autocomplete~="tel"]').forEach((el) => {
                 this.setPrefillFieldValue(el, profile.phone);
             });
-            root.querySelectorAll('input[autocomplete="given-name"]').forEach((el) => {
+            root.querySelectorAll('input[autocomplete~="given-name"]').forEach((el) => {
                 this.setPrefillFieldValue(el, profile.firstName || profile.fullName);
             });
-            root.querySelectorAll('input[autocomplete="family-name"]').forEach((el) => {
+            root.querySelectorAll('input[autocomplete~="family-name"]').forEach((el) => {
                 this.setPrefillFieldValue(el, profile.lastName);
             });
             const stdIds = {
@@ -3661,13 +5005,18 @@
             });
             root.querySelectorAll('input[type="text"], input:not([type])').forEach((el) => {
                 const nn = this.wiNormPrefillFieldName(el.name || el.id || '');
+                // Teilnamen statt Gleichheit: "billing_first_name" wird zu "billingfirstname" und
+                // ist damit genauso ein Vornamensfeld wie "first_name". Ein Feld, in dem schon
+                // etwas steht, wird nie ueberschrieben (setPrefillFieldValue).
                 if (profile.email && (nn === 'email' || nn === 'eemail' || (nn.indexOf('email') !== -1 && nn.indexOf('confirm') === -1))) {
                     this.setPrefillFieldValue(el, profile.email);
                 }
-                if (profile.firstName && (nn === 'firstname' || nn === 'fname' || nn === 'first_name')) {
+                if (profile.firstName && nn !== 'fullname' && nn.indexOf('confirm') === -1
+                    && (nn === 'fname' || nn === 'firstname' || nn.indexOf('firstname') !== -1)) {
                     this.setPrefillFieldValue(el, profile.firstName);
                 }
-                if (profile.lastName && (nn === 'lastname' || nn === 'lname' || nn === 'last_name')) {
+                if (profile.lastName && nn !== 'fullname'
+                    && (nn === 'lname' || nn === 'lastname' || nn.indexOf('lastname') !== -1)) {
                     this.setPrefillFieldValue(el, profile.lastName);
                 }
             });
@@ -3818,6 +5167,159 @@
             return $(`#tab-new-tab-content${key} ${wiCtaCopySelector()}`).first();
         }
 
+        /* ── #CTA-zwei Teil 1b (2026-10-02, Tobias): host stage control ─────────────────────────
+         * The host's arrows/chips live inside the offer block (self-contained script
+         * window.wiCommerceStages). They know the STAGE INDEX they mean but not the CTA slot, the
+         * nonce or ajaxurl — those live here. This is the one bridge:
+         *   • a host click travels to WordPress (webinarignition_update_cta_stage),
+         *   • the server stores live_ctas[$slot]['active_stage'] and pushes `stage_changed`,
+         *   • every PARTICIPANT's block applies the stage over the socket or the next poll.
+         * Nothing is invented when the block carries no chain (old markup, single offer). */
+
+        isHostViewer() {
+            const el = document.getElementById('is-user-admin');
+            return !!(el && String(el.value) === '1');
+        }
+
+        ctaIdForStageBlock(block) {
+            let node = block;
+            while (node && node.getAttribute) {
+                const id = String(node.id || '');
+                if (/^(orderBTNCopy|overlayOrderBTNCopy|tab-new-tab-content|overlayCta|wi-cta-)\d+/.test(id)) {
+                    const m = id.match(/(\d+)/);
+                    if (m) {
+                        return m[1];
+                    }
+                }
+                node = node.parentElement;
+            }
+            return '';
+        }
+
+        ctaStageBlocks(ctaId) {
+            const key = String(ctaId);
+            const out = [];
+            const selectors = [
+                // §FUND2 (Prüfer, 2026-10-02): the server renders the CONTAINER ids with an
+                // underscore (`orderBTNCopy_1`, `overlayOrderBTNCopy_1`, `wi-cta-1-tab`), while the
+                // JS-built live room uses the plain form (`orderBTNCopy1`, `overlayCta1`). Cover
+                // both spellings, or a server-rendered staged block (evergreen/classic layout)
+                // would only ever be found by the "exactly one block" last resort.
+                `#orderBTNCopy${key} .wi-commerce-cta-stages`,
+                `#orderBTNCopy_${key} .wi-commerce-cta-stages`,
+                `#overlayOrderBTNCopy${key} .wi-commerce-cta-stages`,
+                `#overlayOrderBTNCopy_${key} .wi-commerce-cta-stages`,
+                `#tab-new-tab-content${key} .wi-commerce-cta-stages`,
+                `#tab-new-tab-content_${key} .wi-commerce-cta-stages`,
+                `#overlayCta${key} .wi-commerce-cta-stages`,
+                `#overlayCta_${key} .wi-commerce-cta-stages`,
+                `#wi-cta-${key} .wi-commerce-cta-stages`,
+                `#wi-cta-${key}-tab .wi-commerce-cta-stages`
+            ];
+            selectors.forEach((sel) => {
+                $(sel).each(function () {
+                    if (out.indexOf(this) === -1) {
+                        out.push(this);
+                    }
+                });
+            });
+            if (!out.length) {
+                /* Last resort: exactly ONE staged block on the page — it can only be this CTA's.
+                 * With several blocks nothing is touched: switching the WRONG offer would be worse
+                 * than not reacting at all. */
+                const $all = $('.wi-commerce-cta-stages');
+                if ($all.length === 1) {
+                    out.push($all[0]);
+                }
+            }
+            return out;
+        }
+
+        applyStageToBlocks(ctaId, stageIndex) {
+            if (!window.wiCommerceStages || typeof window.wiCommerceStages.applyStage !== 'function') {
+                return;
+            }
+            const blocks = this.ctaStageBlocks(ctaId);
+            for (let i = 0; i < blocks.length; i++) {
+                try {
+                    window.wiCommerceStages.applyStage(blocks[i], stageIndex);
+                } catch (e) {
+                    // A block that cannot show the stage (no chain, old markup) is left as it is.
+                }
+            }
+        }
+
+        applyStageFromPayload(ctaId, cta) {
+            if (!cta || cta.active_stage === undefined || cta.active_stage === null) {
+                return;
+            }
+            const index = parseInt(cta.active_stage, 10);
+            if (isNaN(index) || index < 0) {
+                return;
+            }
+            const key = String(ctaId);
+            if (window.liveCtas && window.liveCtas[key]) {
+                window.liveCtas[key].active_stage = index;
+            }
+            /* The host just set this stage himself: do not let the answer to his own request snap
+             * the offer back while that request is still travelling (a poll can land between the
+             * click and the AJAX response). Same grace the on/off toggle already uses. */
+            if (this.isHostViewer() && this.recentLocalStageAt[key] && (Date.now() - this.recentLocalStageAt[key]) < this.ctaToggleGraceMs) {
+                return;
+            }
+            this.applyStageToBlocks(key, index);
+        }
+
+        /* Called by window.wiCommerceStages when the host clicks an arrow or a chip. The role is
+         * checked again here — a participant (or old markup whose chips are visible to everyone)
+         * must never control another participant's stage. */
+        emitCtaStageChange(block, stageIndex) {
+            if (!this.isHostViewer()) {
+                return;
+            }
+            const ctaId = this.ctaIdForStageBlock(block);
+            if (ctaId === '') {
+                return;
+            }
+            this.updateCTAStage(ctaId, stageIndex);
+        }
+
+        updateCTAStage(ctaId, stageIndex) {
+            const key = String(ctaId);
+            const index = parseInt(stageIndex, 10);
+            if (isNaN(index) || index < 0) {
+                return;
+            }
+            this.recentLocalStageAt[key] = Date.now();
+            if (window.liveCtas && window.liveCtas[key]) {
+                window.liveCtas[key].active_stage = index;
+            }
+            $.ajax({
+                url: ajaxurl,
+                method: 'POST',
+                data: {
+                    action: 'webinarignition_update_cta_stage',
+                    id: this.settings.webinar.id,
+                    cta_id: key,
+                    active_stage: index,
+                    security: this.settings.nonce,
+                    client_id: this.ctaClientId
+                },
+                success: (response) => {
+                    if (response && response.success) {
+                        if (window.liveCtas && window.liveCtas[key]) {
+                            window.liveCtas[key].active_stage = index;
+                        }
+                    } else if (response && response.data && response.data.message) {
+                        console.error('Failed to update CTA stage:', response.data.message);
+                    }
+                },
+                error: (xhr, status, error) => {
+                    console.error('AJAX error updating CTA stage:', error);
+                }
+            });
+        }
+
         // #A959: loaded CTA iframes stay alive; only explicit reload may reset src/DOM.
         mayMutateCtaIframe($container, reason) {
             if (!$container || !$container.length) {
@@ -3842,6 +5344,138 @@
             return copyHtml !== html && copyHtml !== deferred;
         }
 
+        /**
+         * #A-CTA-LIVE (2026-09-30, Tobias): die Inhalts-Aenderung erreicht den Raum, OHNE den
+         * geladenen Angebots-Rahmen anzufassen (Helfer oben, wiCtaPatchKeepingFrames).
+         *
+         * Kein clearCtaIframeMounted/wiResetCtaIframeLoaded hier: die Marke "dieser Rahmen ist
+         * geladen" ist der Beweis, dass es der Rahmen des Teilnehmers ist — sie wird nicht
+         * weggeworfen. Nur die Buchhaltung des Raums (Ladeschleier, Ready-Bindung) laeuft nach.
+         *
+         * @return {boolean} True = die Kopie ist jetzt auf dem neuen Stand. False = die Formen
+         *                   passen nicht zusammen; dann wurde NICHTS angefasst.
+         */
+        patchCtaCopyHtmlKeepingFrames($container, html, meta) {
+            meta = meta || {};
+            if (!$container || !$container.length || !html) {
+                return false;
+            }
+            const liveRoot = $container[0];
+            const nextRoot = $('<div></div>').html(this.deferIframeSrcInHtml(html))[0];
+            if (!wiCtaPatchKeepingFrames(liveRoot, nextRoot)) {
+                this.ctaTrace($.extend({
+                    phase: 'apply',
+                    action: 'content-patch-refused',
+                    stable: true
+                }, meta));
+                /* Der Auftrag-3-Fall: die Form passt nicht zusammen (Rahmen dazu oder weg). Es wird
+                 * NICHTS neu gebaut und NICHTS geloescht — die Eingabe bleibt, die Aenderung kommt
+                 * bei diesem Teilnehmer nicht an. Der Host bekommt dazu EINEN ruhigen Satz. */
+                this.notifyHostCtaStructureDeferred();
+                return false;
+            }
+            this.ctaTrace($.extend({
+                phase: 'apply',
+                action: 'content-patch-keep-frame',
+                stable: true
+            }, meta));
+            wiSyncCtaIframeLoading($container);
+            wiBindCtaIframeLoadStack($container);
+            wiBindCtaCopyContentReady($container);
+            return true;
+        }
+
+        /**
+         * Ein ruhiger Satz an den HOST, wenn eine CTA-Aenderung die FORM des Angebots veraendert
+         * (Rahmen kommt dazu oder weg) und deshalb nicht nachgezogen werden kann
+         * (Tobias 2026-09-30).
+         *
+         * Warum kein Neuaufbau: neu laden hiesse, dem Teilnehmer die halb ausgefuellte Kasse
+         * wegzuwerfen — "das fuehlt sich bloed an, neuzuladen statt einfach nur den Parameter nicht
+         * zu nutzen". Also bleibt der Rahmen, wie er ist, und der Host erfaehrt in EINEM ruhigen
+         * Satz, dass seine Aenderung nur die erreicht, die das Angebot frisch oeffnen.
+         *
+         * Nur der Host sieht ihn (Teilnehmer nie). Kein Fenster, kein Ton, keine Farbe, kein
+         * Speichern-Knopf — die Zeile verschwindet von selbst und laesst sich wegklicken.
+         */
+        notifyHostCtaStructureDeferred() {
+            if (!this.isAdminLiveRoom()) {
+                return;
+            }
+            const T = (window.WEBINARIGNITION && window.WEBINARIGNITION.translations) ? window.WEBINARIGNITION.translations : {};
+            const text = T.cta_live_structure_deferred
+                || 'An offer frame was added or removed. Participants who already have the offer open keep what they typed and see this change the next time they open it.';
+            $('#wi-cta-structure-notice').remove();
+            const $notice = $('<div id="wi-cta-structure-notice"></div>').css({
+                position: 'fixed', left: '50%', bottom: '18px', transform: 'translateX(-50%)',
+                background: 'rgba(20,20,20,0.92)', color: '#fff', padding: '10px 14px',
+                borderRadius: '6px', fontSize: '13px', lineHeight: '1.45', maxWidth: '560px',
+                zIndex: 9998, display: 'flex', alignItems: 'flex-start', gap: '10px'
+            });
+            $('<div></div>').css({ flex: '1 1 auto' }).text(text).appendTo($notice);
+            $('<button type="button" aria-label="Close"></button>')
+                .text('×')
+                .css({
+                    flex: '0 0 auto', border: '0', background: 'transparent', color: '#fff',
+                    fontSize: '16px', lineHeight: '1', cursor: 'pointer', padding: '0 2px'
+                })
+                .on('click', () => $notice.remove())
+                .appendTo($notice);
+            $('body').append($notice);
+            window.setTimeout(() => {
+                $notice.fadeOut(300, () => $notice.remove());
+            }, 9000);
+        }
+
+        /**
+         * #A-CTA-LIVE (2026-09-30, Tobias): eine CTA-Aenderung an einen geladenen Rahmen
+         * weitergeben, ohne ihn neu zu bauen.
+         *
+         * Was hier absichtlich NICHT passiert: kein createOuterCTA/createOverlayCTA (die bauen die
+         * Huelle neu), kein applyIframeVersion, kein clearCtaIframeMounted.
+         *
+         * @param {string|number} ctaId CTA-Kennung.
+         * @param {Object}        cta   CTA-Zeile (Platzhalter bereits gefuellt).
+         * @return {boolean} True = die Aenderung steht im Raum.
+         */
+        applyCtaContentInPlace(ctaId, cta) {
+            if (!cta) {
+                return false;
+            }
+            const position = cta.cta_position === 'overlay' ? 'overlay' : 'outer';
+            const $copy = this.getCtaCopyContainer(ctaId, position);
+            if (!$copy.length) {
+                return false;
+            }
+            const html = cta.show_install_advanced_iframe ? this.getInstallAdvancedIframeMarkup() : (cta.showHTML || '');
+            if (!html) {
+                return false;
+            }
+            const applied = this.setCtaCopyHtmlIfChanged($copy, html, {
+                source: 'content-patch',
+                ctaId: String(ctaId)
+            });
+            if (position === 'outer') {
+                /* Der gruene Knopf liegt NEBEN der Kopie (nicht in ihr) — ihn nachzuziehen fasst
+                 * keinen Rahmen an und haelt ihn mit button_url/button_text im Schritt
+                 * (dieselbe Regel wie createOuterCTA). */
+                const $area = $(`#orderBTNAreaPanel${ctaId}`);
+                const buttonHtml = this.buildTimedCtaButtonHtml(cta);
+                if (buttonHtml) {
+                    if ($area.length) {
+                        if ($area.html() !== buttonHtml) {
+                            $area.html(buttonHtml);
+                        }
+                    } else {
+                        $(`#orderBTNSidebar${ctaId}`).append(`<div id="orderBTNAreaPanel${ctaId}">${buttonHtml}</div>`);
+                    }
+                } else {
+                    $area.remove();
+                }
+            }
+            return applied;
+        }
+
         setCtaCopyHtmlIfChanged($container, html, meta) {
             meta = meta || {};
             if (!$container || !$container.length || !html) {
@@ -3849,6 +5483,14 @@
             }
             const stable = this.isContainerLoadedStable($container);
             if (stable && (!meta.forceReplace)) {
+                /* #A-CTA-LIVE (2026-09-30, Tobias): "dann koennen wir ja alle Aenderungen bei den
+                 * CTAs direkt an den Live-Raum weitergeben … Du schaust nur, dass die iframe-Huelle
+                 * keine neue Sitzung, kein neues Token aufmacht." Ein geladener Rahmen wird weiter
+                 * NIE neu gebaut — aber die Aenderung wird auch nicht mehr mit ihm weggeworfen:
+                 * die Kopie wird an Ort und Stelle nachgezogen, der Rahmen bleibt stehen. */
+                if (this.patchCtaCopyHtmlKeepingFrames($container, html, meta)) {
+                    return true;
+                }
                 this.ctaTrace($.extend({
                     phase: 'apply',
                     action: 'content-replace-skip-stable',
@@ -3938,8 +5580,12 @@
                 if (!src || src === 'about:blank') {
                     return full;
                 }
+                /* #A-CTA-LIVE (2026-09-30): die Adresse geht durch dieselbe Regel wie jede andere —
+                 * was niemand fuellen kann, wird nicht benutzt. Sonst laedt der Rahmen eine Adresse
+                 * mit offener Stelle und gilt danach fuer immer als "nicht fertig". */
+                const cleaned = wiDropUnresolvableUrlParams(src);
                 let newAttrs = attrs.replace(/\ssrc\s=\s*(["'])([\s\S]*?)\1/i, '');
-                newAttrs += ' data-wi-lazy-src="' + String(src).replace(/"/g, '&quot;') + '"';
+                newAttrs += ' data-wi-lazy-src="' + String(cleaned).replace(/"/g, '&quot;') + '"';
                 return '<iframe' + newAttrs + '>';
             });
         }
@@ -4139,9 +5785,7 @@
             });
             const wi = window.WEBINARIGNITION;
             const map = wi && wi.cta_lead_data;
-            if (!map || typeof map !== 'object') {
-                return;
-            }
+            const hasLeadMap = !!(map && typeof map === 'object');
             if (this.shouldLazyDeferCtaContainer($container)) {
                 return;
             }
@@ -4161,13 +5805,21 @@
                 }
                 const hasTokens = src.indexOf('{') !== -1 || src.indexOf('%7B') !== -1 || src.indexOf('=EMAIL') !== -1 || src.indexOf('=FIRSTNAME') !== -1 || src.indexOf('=LASTNAME') !== -1;
                 if (hasTokens || this.isWiRegIframeSrc(src)) {
-                    src = this.ensureWiRegIframePrefillSrc(src);
-                    if (src && src !== $iframe.attr('src')) {
+                    /* Das Fuellen braucht die Teilnehmer-Daten; das WEGLASSEN nicht (#A-CTA-LIVE,
+                     * 2026-09-30): ein Rahmen ohne Lead-Map (anonymer Besucher, aeltere Fassung)
+                     * litt sonst genauso unter der "nie fertig"-Sperre. */
+                    if (hasLeadMap) {
+                        src = this.ensureWiRegIframePrefillSrc(src);
+                    }
+                    src = wiDropUnresolvableUrlParams(src);
+                    if (src && src !== $iframe.attr('src') && src !== $iframe.attr('data-wi-lazy-src')) {
                         $iframe.attr('src', src);
                     }
                 }
             });
-            this.bindParticipantPrefillOnContainer($container);
+            if (hasLeadMap) {
+                this.bindParticipantPrefillOnContainer($container);
+            }
             wiSyncCtaIframeLoading($container);
             const self = this;
             $container.find('iframe').each(function () {
@@ -4190,93 +5842,196 @@
             });
         }
 
+        /**
+         * Fill the BARE (brace-less) placeholders in an iframe src.
+         *
+         * Why this exists at all: the Advanced iFrame shortcode rewrites its own src attribute and
+         * swallows the braces of a {TOKEN} inside it. What reaches the room is therefore
+         * "…&last_name=LASTNAME" — the NAME is still there, the braces are gone, and a plain
+         * {TOKEN} replacement finds nothing.
+         *
+         * Was hier bis 2026-09-30 stand, war eine handgeschriebene Liste von Schreibweisen
+         * (email=, e=, name=, n=, lastname=, ln=, phone=, r=). Sie deckte genau die Namen ab, an
+         * die jemand gedacht hatte — und `last_name=` war NICHT dabei, obwohl WI's eigener
+         * Editor-Beispielcode (inc/lp/console/air.php) genau diese Schreibweise zeigt. Gemessen am
+         * 30.09.2026 im Live-Raum: die src des Angebots kam als
+         * "…&email=…&first_name=Testteilnehmer&last_name=LASTNAME" an — der Nachname des
+         * Teilnehmers wurde also nie uebergeben, und der offene Token hielt den Rahmen dauerhaft
+         * fuer "nicht fertig" (siehe ctaIframeSrcNeedsPrefill), weshalb er bei jeder CTA-Aenderung
+         * neu geladen wurde.
+         *
+         * Jetzt gilt EIN generelles Muster: jedes "<param>=<TOKEN>" in einer Query-Position wird
+         * mit dem Wert dieses Tokens gefuellt — anbieterneutral, ohne eine einzige erfundene
+         * Parameter-Schreibweise und ohne eine Liste, die man pflegen muss. Ein unbekannter
+         * (leerer) Wert nimmt das ganze Paar aus der Adresse (wiDropEmptyUrlPairs()), statt den
+         * nackten Tokennamen an ein Bestellformular zu schicken oder ein leeres `param=` zu
+         * hinterlassen — Tobias 2026-09-30: "Fehlt ein Wert, bleibt das Feld LEER … niemals ein
+         * Platzhalter-Wort oder ein Rest". Die {WI_AT}-Regel bleibt unveraendert: sie ist ein
+         * Wert wie jeder andere und wird von derselben Schleife ersetzt (der echte Token oder
+         * leer — nie der Name; die leere Form ist dort ausdruecklich der normale Checkout).
+         *
+         * @param {string} html HTML/URL string.
+         * @param {Object} map  Token => value (e.g. '{EMAIL}': 'a@b.com').
+         * @return {string}
+         */
         fillBareIframeLeadParams(html, map) {
             if (!html || !map || typeof map !== 'object') {
                 return html;
             }
             let out = String(html);
-            const email = map['{EMAIL}'];
-            const first = map['{FIRSTNAME}'];
-            const last = map['{LASTNAME}'];
-            const phone = map['{PHONENUM}'];
-            if (email) {
-                out = out.split('user_email=EMAIL').join('user_email=' + encodeURIComponent(email));
-                out = out.split('email=EMAIL').join('email=' + encodeURIComponent(email));
-                out = out.split('e=EMAIL').join('e=' + encodeURIComponent(email));
-                out = out.split('&email=EMAIL').join('&email=' + encodeURIComponent(email));
-                out = out.split('e={EMAIL}').join('e=' + encodeURIComponent(email));
-            } else {
-                // No e-mail known: empty the parameter instead of leaving the token in the
-                // embedded form (a raw EMAIL token is worse than an empty field).
-                out = out.split('user_email=EMAIL').join('user_email=');
-                out = out.split('email=EMAIL').join('email=');
-                out = out.split('e=EMAIL').join('e=');
-                out = out.split('e={EMAIL}').join('e=');
-            }
-            if (first) {
-                out = out.split('user_firstname=FIRSTNAME').join('user_firstname=' + encodeURIComponent(first));
-                out = out.split('name=FIRSTNAME').join('name=' + encodeURIComponent(first));
-                out = out.split('n=FIRSTNAME').join('n=' + encodeURIComponent(first));
-                out = out.split('n={FIRSTNAME}').join('n=' + encodeURIComponent(first));
-                out = out.split('&n=NAME').join('&n=' + encodeURIComponent(first));
-                out = out.split('first=NAME').join('first=' + encodeURIComponent(first));
-            } else {
-                out = out.split('user_firstname=FIRSTNAME').join('user_firstname=');
-                out = out.split('name=FIRSTNAME').join('name=');
-                out = out.split('n=FIRSTNAME').join('n=');
-                out = out.split('n={FIRSTNAME}').join('n=');
-            }
-            if (last) {
-                out = out.split('user_lastname=LASTNAME').join('user_lastname=' + encodeURIComponent(last));
-                out = out.split('lastname=LASTNAME').join('lastname=' + encodeURIComponent(last));
-                out = out.split('ln=LASTNAME').join('ln=' + encodeURIComponent(last));
-            } else {
-                out = out.split('user_lastname=LASTNAME').join('user_lastname=');
-                out = out.split('lastname=LASTNAME').join('lastname=');
-                out = out.split('ln=LASTNAME').join('ln=');
-            }
-            const reason = map['{REASON}'];
-            if (reason) {
-                out = out.split('r=REASON').join('r=' + encodeURIComponent(reason));
-                out = out.split('r={REASON}').join('r=' + encodeURIComponent(reason));
-            } else {
-                out = out.split('r=REASON').join('r=');
-                out = out.split('r={REASON}').join('r=');
-            }
-            if (phone) {
-                out = out.split('phone=PHONENUM').join('phone=' + encodeURIComponent(phone));
-            } else {
-                out = out.split('phone=PHONENUM').join('phone=');
-                out = out.split('phone={PHONENUM}').join('phone=');
+            const tokens = Object.keys(map).filter((key) => /^\{[A-Z][A-Z0-9_]*\}$/.test(key));
+            for (let i = 0; i < tokens.length; i++) {
+                const token = tokens[i];
+                const name = token.slice(1, -1);
+                const value = map[token];
+                const hasNoValue = (value === null || value === undefined || value === '');
+                const encoded = hasNoValue ? '' : encodeURIComponent(String(value));
+                // #EMPTY (2026-09-30, Tobias): kein Wert → KEIN Parameter. Vorher wurde der
+                // Parameter geleert (`last_name=`), was im Bestellformular wie ein Feld aussah,
+                // das niemand gefuellt hat. {WI_AT} ist ausgenommen — die leere Form ist dort
+                // ausdruecklich der normale Checkout (siehe emptyUnfilledWiAtPlaceholders()).
+                if (hasNoValue && name !== 'WI_AT') {
+                    out = wiDropEmptyUrlPairs(out, name);
+                    continue;
+                }
+                // Query-Position: nach ? oder & (auch als &amp;) und vor &, ", ', Leerzeichen oder Zeilenende.
+                // Der Parameter-NAME darf prozentkodiert/geklammert sein (ThriveCart:
+                // passthrough%5Bcustomer_email%5D) — sonst bliebe DIESES Paar für den späteren
+                // strtr()-Durchgang übrig, der den Wert ROH einsetzt (ein `+507…` würde im
+                // Bestellformular zu einem führenden Leerzeichen).
+                const pattern = new RegExp('([?&](?:amp;)?[A-Za-z0-9_\\-%\\[\\]]+=)' + name + '(?=[&"\'>\\s]|$)', 'g');
+                out = out.replace(pattern, '$1' + encoded);
+                // Und, falls der Kurzcode die Klammern doch durchgelassen hat, die {TOKEN}-Form.
+                out = out.split('=' + token).join('=' + encoded);
             }
             return out;
         }
 
-        applyLeadPlaceholdersToCta(cta) {
-            if (!cta || !this.shouldUseClientLeadPlaceholderFill()) {
+        /**
+         * #A-CTA-LIVE (2026-09-30, Tobias): was der Client nicht fuellen kann, darf den Rahmen
+         * nicht fuer immer "unfertig" halten. Der ganze Parameter faellt still weg — der Rahmen
+         * gilt als fertig und die naechste CTA-Aenderung laesst ihn in Ruhe.
+         *
+         * Nur ADRESSEN werden angefasst (die src/data-wi-lazy-src eines Rahmens, die button_url).
+         * Ein `{…}` im Text der Kopie geht uns nichts an — dort entscheidet nichts darueber, ob ein
+         * Rahmen fertig ist.
+         *
+         * @param {Object} cta CTA-Zeile (bereits durch die Platzhalter-Fuellung gelaufen).
+         * @return {Object} Dieselbe Zeile, nur mit gedroppten Parametern (sonst unveraendert).
+         */
+        dropUnresolvablePlaceholdersInCta(cta) {
+            if (!cta || typeof cta !== 'object') {
                 return cta;
             }
-            const filled = Object.assign({}, cta);
-            if (filled.showHTML) {
-                filled.showHTML = this.fillLeadPlaceholders(filled.showHTML);
+            let out = null;
+            if (typeof cta.showHTML === 'string' && cta.showHTML.indexOf('=') !== -1) {
+                const cleaned = cta.showHTML.replace(
+                    /(\s(?:src|data-wi-lazy-src|data-src)\s*=\s*)(["'])([\s\S]*?)\2/gi,
+                    function (full, pre, quote, url) {
+                        return pre + quote + wiDropUnresolvableUrlParams(url) + quote;
+                    }
+                );
+                if (cleaned !== cta.showHTML) {
+                    out = out || Object.assign({}, cta);
+                    out.showHTML = cleaned;
+                }
             }
-            if (filled.tab_text) {
-                filled.tab_text = this.fillLeadPlaceholders(filled.tab_text);
+            if (typeof cta.button_url === 'string' && cta.button_url) {
+                const cleaned = wiDropUnresolvableUrlParams(cta.button_url);
+                if (cleaned !== cta.button_url) {
+                    out = out || Object.assign({}, cta);
+                    out.button_url = cleaned;
+                }
             }
-            if (filled.button_url) {
-                filled.button_url = this.fillLeadPlaceholders(filled.button_url);
+            return out || cta;
+        }
+
+        applyLeadPlaceholdersToCta(cta) {
+            if (!cta) {
+                return cta;
             }
-            if (filled.button_text) {
-                filled.button_text = this.fillLeadPlaceholders(filled.button_text);
+            let filled = cta;
+            if (this.shouldUseClientLeadPlaceholderFill()) {
+                filled = Object.assign({}, cta);
+                if (filled.showHTML) {
+                    filled.showHTML = this.fillLeadPlaceholders(filled.showHTML);
+                }
+                if (filled.tab_text) {
+                    filled.tab_text = this.fillLeadPlaceholders(filled.tab_text);
+                }
+                if (filled.button_url) {
+                    filled.button_url = this.fillLeadPlaceholders(filled.button_url);
+                }
+                if (filled.button_text) {
+                    filled.button_text = this.fillLeadPlaceholders(filled.button_text);
+                }
             }
-            return filled;
+            // #FUND2: whatever route delivered this payload (shared poll, socket, seed), the
+            // {WI_AT} placeholder is a VALUE the participant must never read. This runs on every
+            // CTA, also when no map could fill it — see emptyUnfilledWiAtPlaceholders().
+            filled = this.emptyUnfilledWiAtPlaceholders(filled);
+            // #A-CTA-LIVE: alles, was danach noch offen ist, wird still weggelassen statt den
+            // Rahmen dauerhaft "unfertig" zu halten (feste Reihenfolge: erst fuellen, dann droppen).
+            return this.dropUnresolvablePlaceholdersInCta(filled);
+        }
+
+        // #FUND2 (2026-09-28): the placeholder may never reach the participant. The shared payload
+        // keeps `wi_at={WI_AT}` on purpose (it is built once per campaign, so it cannot carry one
+        // lead's token) and expects the client map to fill it; the brace-less `wi_at=WI_AT` form
+        // comes from the shortcode pass eating the braces. Both are emptied here when nothing
+        // filled them: an empty `wi_at` is a normal checkout (no discount, no false promise), the
+        // placeholder or the bare name is a broken link.
+        emptyUnfilledWiAtPlaceholders(cta) {
+            if (!cta) {
+                return cta;
+            }
+            const fields = ['showHTML', 'tab_text', 'button_url', 'button_text'];
+            let out = null;
+            for (let i = 0; i < fields.length; i++) {
+                const key = fields[i];
+                const value = cta[key];
+                if (typeof value !== 'string' || value.indexOf('wi_at=') === -1) {
+                    continue;
+                }
+                const cleaned = this.emptyUnfilledWiAtParam(value);
+                if (cleaned !== value) {
+                    if (!out) {
+                        out = Object.assign({}, cta);
+                    }
+                    out[key] = cleaned;
+                }
+            }
+            return out || cta;
+        }
+
+        emptyUnfilledWiAtParam(value) {
+            // A real token is base64url + '.' + hex and starts with 'eyJ': it can never be one of
+            // these three literals, and the lookahead keeps a longer value (a token that merely
+            // begins like one) untouched.
+            return String(value).replace(
+                /(\bwi_at=)(?:\{WI_AT\}|%7BWI_AT%7D|WI_AT|wiAtOneClickToken7c4f)(?![A-Za-z0-9_.\-%])/g,
+                '$1'
+            );
         }
 
         applyInitialLiveCtasSeed() {
             const wi = window.WEBINARIGNITION;
-            if (!wi || !wi.initial_live_ctas || !this.hasClientLeadPlaceholderMap()) {
+            if (!wi || !wi.initial_live_ctas || !wi.initial_live_ctas.live_ctas) {
                 return false;
             }
+            if (Object.keys(wi.initial_live_ctas.live_ctas).length === 0) {
+                return false;
+            }
+            // 2026-10-08: the old hard guard `hasClientLeadPlaceholderMap()` dropped the WHOLE seed
+            // whenever the per-lead map was empty. That map is empty for every campaign whose CTAs
+            // carry no {TOKEN} at all (wi_build_cta_lead_data_map() returns array() when it finds no
+            // token, inc/callback.php:6385), so the room showed NO CTA on load and waited for the
+            // next poll. A host preview polls slowly (the poll is the fallback path), which read
+            // as "the preview does nothing". The inline seed is already resolved server-side for
+            // this lead (wi_get_live_cta_inline_seed_for_lead()), and handlePollResponse() runs
+            // applyLeadPlaceholdersToCta() on every CTA: it fills from the map when present and
+            // EMPTIES any still-unfilled {WI_AT} when the map is absent (#FUND2). So the seed is
+            // safe to apply either way; the map is a filler, not a gate.
             this.handlePollResponse(wi.initial_live_ctas);
             return true;
         }
@@ -4570,17 +6325,22 @@
                     timeout: 20000,
                     forceNew: false,
                     reconnection: true,
-                    reconnectionAttempts: 5,
+                    // Always retry: a tab left open for hours used to burn the 5 attempts, hit
+                    // reconnect_failed and stay 'failed' forever — the admin saw a permanent
+                    // "Node server unavailable" even though the relay was healthy again. The
+                    // backoff cap stays at 5 s, so an idle retry costs the same socket.io
+                    // heartbeat the connection already ran; no extra traffic is introduced.
+                    reconnectionAttempts: Infinity,
                     reconnectionDelay: 1000,
                     reconnectionDelayMax: 5000,
-                    maxReconnectionAttempts: 5,
+                    maxReconnectionAttempts: Infinity,
                     auth: socketAuth
                 });
 
                 // Connection state management
                 this.connectionState = 'connecting';
                 this.reconnectAttempts = 0;
-                this.maxReconnectAttempts = 5;
+                this.maxReconnectAttempts = Infinity;
 
                 this.socket.on('connect', () => {
                     console.log('Socket.io connected for real-time CTA updates');
@@ -4640,6 +6400,22 @@
                     if (payload && payload.action === 'cta_toggle_changed' && payload.cta_id && wiToggleOn) {
                         this.wiCtaPendingFrontCtaId = String(payload.cta_id);
                     }
+                    /* #CTA-zwei Teil 1b (2026-10-02, Tobias): the host switched the offer STAGE. The
+                     * payload carries only the new index; the block's own chain (data-wi-stages)
+                     * supplies the addresses (label, frame, buy button). Nothing else in the payload
+                     * has to be re-fetched, so this branch answers and stops. */
+                    if (payload && payload.action === 'stage_changed' && payload.cta_id !== undefined && payload.cta_id !== '') {
+                        const stageCtaId = String(payload.cta_id);
+                        this.ctaTrace({ phase: 'inbound', source: 'socket-stage', ctaId: stageCtaId, action: 'stage_changed', state: String(payload.active_stage) });
+                        if (payload.toggle_revision) {
+                            this.lastKnownToggleRevision = Math.max(this.lastKnownToggleRevision || 0, parseInt(payload.toggle_revision, 10) || 0);
+                        }
+                        if (!(payload.origin_client_id && payload.origin_client_id === this.ctaClientId)) {
+                            this.applyStageFromPayload(stageCtaId, { active_stage: payload.active_stage });
+                        }
+                        this.recordInboundFromNode();
+                        return;
+                    }
                     if (payload && payload.action === 'iframe_version_bumped' && payload.cta_id) {
                         const reloadCtaId = String(payload.cta_id);
                         this.ctaTrace({ phase: 'inbound', source: 'socket-version-bump', ctaId: reloadCtaId, action: 'iframe_version_bumped' });
@@ -4676,7 +6452,12 @@
                         this.activateLatestVisibleSidebarCTA(payload.live_ctas);
                     } else if (!handledLiveQa && !handledMasterSwitch && !handledLanguageSwitch) {
                         // If no CTA data, fetch fresh data
-                        this.fetchLatestCTAs({ force: true, reason: 'socket-missing-cta-data' });
+                        // #CTA-sofort (2026-10-07): `action === 'updated'` kommt vom Speichern eines
+                        // CTA (inc/callback.php, save_air). Ein solcher Broadcast MUSS den Inhalt
+                        // nachziehen — auch bei gesundem Relay. Deshalb der eigene Grund, der die
+                        // Relay-Sperre in fetchLatestCTAs() umgeht.
+                        const wiContentChanged = payload && payload.action === 'updated';
+                        this.fetchLatestCTAs({ force: wiContentChanged, reason: wiContentChanged ? 'cta-content-changed' : 'socket-missing-cta-data' });
                     }
 
                     this.recordInboundFromNode();
@@ -4827,11 +6608,13 @@
 
                 if (!storedHash || storedHash !== currentHash) {
                     const $stableCopy = this.getCtaCopyContainer(ctaId, cta.cta_position);
+                    /* #A-CTA-LIVE (2026-09-30, Tobias): auch auf dem Socket-Weg ist ein
+                     * geaenderter Hash IMMER eine Aenderung — der geladene Rahmen wird dabei nicht
+                     * neu gebaut, sondern an Ort und Stelle nachgezogen (siehe der Poll-Weg oben). */
                     if ($stableCopy.length && this.isContainerLoadedStable($stableCopy)) {
-                        this.ctaTrace({ phase: 'apply', action: 'hash-sync-skip-rebuild', source: 'socket', ctaId: String(ctaId), stable: true });
-                    } else {
-                        ctaIdsToUpdate.add(ctaId);
+                        this.ctaTrace({ phase: 'apply', action: 'hash-changed-patch-stable', source: 'socket', ctaId: String(ctaId), stable: true });
                     }
+                    ctaIdsToUpdate.add(ctaId);
                     if (currentHash) {
                         this.setCTAHash(ctaId, currentHash);
                     }
@@ -4861,6 +6644,9 @@
                             } else if (cta.cta_position === 'outer') {
                                 this.handleOuterCTA(ctaId, cta, ctaIdsToUpdate);
                             }
+                            /* #CTA-zwei Teil 1b: the stored stage travels with the row — put it on
+                             * screen (idempotent; unchanged stages never reload the frame). */
+                            this.applyStageFromPayload(ctaId, cta);
                         }
                     }
                 } else {
@@ -5066,7 +6852,21 @@
         // Fetch latest CTAs from server when Socket.io doesn't provide complete data
         fetchLatestCTAs(options) {
             options = options || {};
-            if (this.isNodeRelayHealthy() && !options.force) {
+            // #CTA-sofort (2026-10-07, Tobias): "Das muss direkt kommen, wenn sich der Inhalt
+            // ändert vom CTA und gespeichert habe."
+            //
+            // Vorher: Bei „gesundem" Node-Relay brach diese Funktion ab, solange der Aufrufer
+            // nicht ausdrücklich `force` setzte. Der Speicher-Broadcast trug damals aber KEINEN
+            // CTA-Stand (siehe inc/callback.php, save_air) — die Teilnehmer-Seite erfuhr also nie
+            // vom neuen Inhalt und brauchte einen vollständigen Seiten-Reload.
+            //
+            // Jetzt tragen zwei Wege den neuen Stand:
+            //   1. der Broadcast selbst (`ctas`) — das Frontend wendet ihn direkt an, und
+            //   2. dieser Nachlade-Weg, der bei einem INHALTS-Grund (nicht bei einem bloßen
+            //      Routine-Poll) nicht mehr blockiert. `reason: 'cta-content-changed'` umgeht die
+            //      Relay-Sperre, damit auch ein ausgefallener Broadcast den Inhalt nachzieht.
+            const isContentChange = options.reason === 'cta-content-changed';
+            if (this.isNodeRelayHealthy() && !options.force && !isContentChange) {
                 return;
             }
             console.log('Fetching latest CTAs from server...', options.reason || 'manual');
@@ -5216,6 +7016,12 @@
                     }, 150);
                 }
                 this.scheduleOverlayCtaFocus(ctaId);
+                /* #CTA-zwei Teil 1b: a CTA switched on elsewhere arrives carrying the stage the host
+                 * left it at — the freshly built block starts at 0 and has to move to it. */
+                const stageCta = window.liveCtas && window.liveCtas[key];
+                if (stageCta) {
+                    this.applyStageFromPayload(ctaId, stageCta);
+                }
             }
         }
 
@@ -5239,11 +7045,16 @@
 
             console.log("jsonobj: ", jsonobj)
 
-            if (jsonobj.webinar_closed === 'YES') {
-                // "Not live" is the steady state on replay/countdown/closed surfaces; the
-                // server answers every CTA poll with webinar_closed=YES there, so reloading
-                // unconditionally blinks the page on every tick. Only the live room reloads;
-                // master-switch payloads handle real surface changes.
+            // 2026-10-08 (Tobias): the master-switch CTA lock is gone, so `webinar_closed=YES` no
+            // longer means "no CTAs". When the payload carries CTAs, they are applied below. Only a
+            // payload WITHOUT CTAs keeps the old behaviour.
+            const wiPayloadHasCtas = !!(jsonobj.live_ctas && typeof jsonobj.live_ctas === 'object'
+                && Object.keys(jsonobj.live_ctas).length > 0);
+            if (jsonobj.webinar_closed === 'YES' && !wiPayloadHasCtas) {
+                // "Not live" is the steady state on replay/countdown/closed surfaces; a payload
+                // without CTAs there must not reload unconditionally (it would blink the page on
+                // every tick). Only the live room reloads; master-switch payloads handle real
+                // surface changes.
                 if (this.currentMasterSwitchSurface() === 'live' && !this.isPreviewSurface()) {
                     window.location.reload();
                 }
@@ -5294,12 +7105,17 @@
                     // CTA is ON (has a hash)
                     const $stableCopy = this.getCtaCopyContainer(ctaId, cta.cta_position);
                     if (!storedHash || storedHash !== currentHash) {
+                        /* #A-CTA-LIVE (2026-09-30, Tobias): "alle Aenderungen bei den CTAs direkt an
+                         * den Live-Raum weitergeben. Denn so funktioniert das bei allen anderen
+                         * CTAs." Ein geaenderter Hash ist deshalb IMMER eine Aenderung — auch bei
+                         * geladenem Rahmen. Der Rahmen wird dabei nicht neu gebaut, sondern an Ort
+                         * und Stelle nachgezogen (setCtaCopyHtmlIfChanged →
+                         * patchCtaCopyHtmlKeepingFrames). Vorher fiel die Aenderung hier still aus. */
                         if ($stableCopy.length && this.isContainerLoadedStable($stableCopy)) {
-                            this.ctaTrace({ phase: 'apply', action: 'hash-sync-skip-rebuild', source: 'poll', ctaId: String(ctaId), stable: true });
-                        } else {
-                            needsUpdate = true;
-                            reason = 'CTA is ON and hash changed or first load';
+                            this.ctaTrace({ phase: 'apply', action: 'hash-changed-patch-stable', source: 'poll', ctaId: String(ctaId), stable: true });
                         }
+                        needsUpdate = true;
+                        reason = 'CTA is ON and hash changed or first load';
                     }
                     // Always update stored hash when CTA is ON
                     this.setCTAHash(ctaId, currentHash);
@@ -5314,7 +7130,7 @@
                     console.log(`  → Adding CTA ${ctaId} to update set (${reason})`);
                     ctaIdsToUpdate.add(ctaId);
                 } else {
-                    console.log(`  → CTA ${ctaId} no update needed (hash unchanged or always OFF)`);
+                    console.log(`  → CTA ${ctaId} no rebuild needed (hash unchanged or always OFF)`);
                 }
             }
 
@@ -5344,6 +7160,9 @@
                             } else if (cta.cta_position === 'outer') {
                                 this.handleOuterCTA(ctaId, cta, ctaIdsToUpdate);
                             }
+                            /* #CTA-zwei Teil 1b: the stored stage travels with the row (this is the
+                             * path the inline seed and every poll take) — put it on screen. */
+                            this.applyStageFromPayload(ctaId, cta);
                         }
                     }
                 } else {
@@ -5387,7 +7206,9 @@
             if (ctaIdsToUpdate.has(ctaId)) {
                 const $sidebarCopyStable = $(`#tab-new-tab-content${ctaId} .orderBTNCopy`).first();
                 if (existingTab.length && $sidebarCopyStable.length && this.isContainerLoadedStable($sidebarCopyStable)) {
-                    this.ctaTrace({ phase: 'apply', source: 'handleOuterCTA', ctaId: ctaId, action: 'skip-rebuild-stable', stable: true });
+                    // #A-CTA-LIVE (2026-09-30, Tobias): der Rahmen bleibt, die Aenderung geht rein.
+                    this.applyCtaContentInPlace(ctaId, cta);
+                    this.ctaTrace({ phase: 'apply', source: 'handleOuterCTA', ctaId: ctaId, action: 'patch-stable', stable: true });
                     if (cta.air_toggle === "on") {
                         this.showOuterCTA(ctaId);
                     } else if (cta.air_toggle === "off") {
@@ -5849,7 +7670,9 @@
             if (existingTab.length && existingContent.length) {
                 const $sidebarCopyEarly = $(`#tab-new-tab-content${ctaId} .orderBTNCopy`).first();
                 if ($sidebarCopyEarly.length && this.isContainerLoadedStable($sidebarCopyEarly)) {
-                    this.ctaTrace({ phase: 'apply', source: 'createOuterCTA', ctaId: ctaId, action: 'skip-rebuild-stable', stable: true });
+                    // #A-CTA-LIVE (2026-09-30, Tobias): nicht nur stehen lassen — nachziehen.
+                    this.applyCtaContentInPlace(ctaId, cta);
+                    this.ctaTrace({ phase: 'apply', source: 'createOuterCTA', ctaId: ctaId, action: 'patch-stable', stable: true });
                     existingTab.closest('.wi-nav-item').css('display', 'block');
                     if (existingTab.text() !== tabText) {
                         existingTab.text(tabText);
@@ -6072,7 +7895,9 @@
                 const overlayContent = cta.show_install_advanced_iframe ? this.getInstallAdvancedIframeMarkup() : (cta.showHTML || '');
                 const $copy = $(`#orderBTNCopy${ctaId}`);
                 if ($copy.length && this.isContainerLoadedStable($copy)) {
-                    this.ctaTrace({ phase: 'apply', source: 'createOverlayCTA', ctaId: String(ctaId), action: 'skip-rebuild-stable', stable: true });
+                    // #A-CTA-LIVE (2026-09-30, Tobias): der Rahmen bleibt, die Aenderung geht rein.
+                    this.applyCtaContentInPlace(ctaId, cta);
+                    this.ctaTrace({ phase: 'apply', source: 'createOverlayCTA', ctaId: String(ctaId), action: 'patch-stable', stable: true });
                 } else if ($copy.length && overlayContent) {
                     this.setCtaCopyHtmlIfChanged($copy, overlayContent, { source: 'createOverlayCTA', ctaId: String(ctaId) });
                     if (cta.iframe_ver) {
@@ -6781,7 +8606,9 @@ if (!this.isOverlayManuallyHidden(ctaId, cta)) {
                 if (cta.air_toggle === "on") {
                     const $overlayCopyStable = $(`#orderBTNCopy${ctaId}`);
                     if ($overlayCopyStable.length && this.isContainerLoadedStable($overlayCopyStable)) {
-                        this.ctaTrace({ phase: 'apply', source: 'handleOverlayCTA', ctaId: String(ctaId), action: 'skip-rebuild-stable', stable: true });
+                        // #A-CTA-LIVE (2026-09-30, Tobias): der Rahmen bleibt, die Aenderung geht rein.
+                        this.applyCtaContentInPlace(ctaId, cta);
+                        this.ctaTrace({ phase: 'apply', source: 'handleOverlayCTA', ctaId: String(ctaId), action: 'patch-stable', stable: true });
                         this.showOverlayCTA(ctaId);
                     } else {
                         console.log("handle overlay cta overlay CTA on!!");

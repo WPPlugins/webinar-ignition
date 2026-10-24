@@ -1338,7 +1338,20 @@ function wi_get_campaign_registration_page_posts( $webinar_id ) {
 	if ( function_exists( 'wi_gb_main_page_without_wi_surface' ) ) {
 		$pages_without_main = array();
 		foreach ( $pages as $page ) {
-			if ( $page instanceof WP_Post && wi_gb_main_page_without_wi_surface( (int) $page->ID, $webinar_id ) ) {
+			if ( ! $page instanceof WP_Post ) {
+				$pages_without_main[] = $page;
+				continue;
+			}
+			$pid = (int) $page->ID;
+			// A page the host explicitly picked as this campaign's registration page
+			// (custom_registration_page / $custom_ids) keeps its row even without a shortcode:
+			// the page-builder path ships a title-only page the host fills in afterwards.
+			// Only unselected GB main containers with no WI surface are filtered.
+			if ( in_array( $pid, $custom_ids, true ) ) {
+				$pages_without_main[] = $page;
+				continue;
+			}
+			if ( wi_gb_main_page_without_wi_surface( $pid, $webinar_id ) ) {
 				continue;
 			}
 			$pages_without_main[] = $page;
@@ -1399,9 +1412,18 @@ function wi_get_registration_template_page_ids( $webinar_id, $webinar_data = nul
 	$pages = wi_get_campaign_registration_page_posts( $webinar_id );
 	$ids   = array();
 	foreach ( $pages as $page ) {
-		if ( $page instanceof WP_Post ) {
-			$ids[] = (int) $page->ID;
+		if ( ! $page instanceof WP_Post ) {
+			continue;
 		}
+		$pid = (int) $page->ID;
+		// wi_get_campaign_registration_page_posts() now also lists a chosen custom page that
+		// WI does not render (so the host can repair it). Such a page is NOT a functional
+		// registration template: it must not take over active/default/participant-URL
+		// resolution, so it is filtered back out here. This restores the prior behavior.
+		if ( function_exists( 'wi_gb_main_page_without_wi_surface' ) && wi_gb_main_page_without_wi_surface( $pid, $webinar_id ) ) {
+			continue;
+		}
+		$ids[] = $pid;
 	}
 	return array_values( array_filter( array_unique( $ids ) ) );
 }
@@ -1467,11 +1489,15 @@ function wi_page_has_reg_shortcode_for_campaign( $page_id, $campaign_id ) {
 	if ( '' === $content ) {
 		return false;
 	}
+	// #Builder-Escape: decode builder-escaped quotes before the id=/block= lookaheads.
+	if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+		$content = wi_normalize_shortcode_quotes( $content );
+	}
 	$cid = preg_quote( (string) $campaign_id, '/' );
-	if ( preg_match( '/\[\s*wi_webinar_block\b(?=[^\]]*id=["\']' . $cid . '["\'])(?=[^\]]*block=["\']reg_)/is', $content ) ) {
+	if ( preg_match( '/\[\s*wi_webinar_block\b(?=[^\]]*id=\\\\?["\']' . $cid . '\\\\?["\'])(?=[^\]]*block=\\\\?["\']reg_)/is', $content ) ) {
 		return true;
 	}
-	if ( preg_match( '/\[\s*wi_webinar_block\b(?=[^\]]*block=["\']reg_)(?=[^\]]*id=["\']' . $cid . '["\'])/is', $content ) ) {
+	if ( preg_match( '/\[\s*wi_webinar_block\b(?=[^\]]*block=\\\\?["\']reg_)(?=[^\]]*id=\\\\?["\']' . $cid . '\\\\?["\'])/is', $content ) ) {
 		return true;
 	}
 	return false;
@@ -1493,8 +1519,11 @@ function wi_page_content_is_mixed_reg_ty( $page_id ) {
 			&& wi_builder_panel_content_has_surface_shortcodes( $page_id, 'ty' );
 	}
 	$content = (string) get_post_field( 'post_content', $page_id, 'raw' );
-	$has_reg = (bool) preg_match( '/\[\s*wi_webinar_block\b[^\]]*block=["\']reg_/is', $content );
-	$has_ty  = (bool) preg_match( '/\[\s*(?:webinarignition_ty_|wi_webinar_block\b[^\]]*block=["\']ty_)/is', $content );
+	if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+		$content = wi_normalize_shortcode_quotes( $content ); // #Builder-Escape.
+	}
+	$has_reg = (bool) preg_match( '/\[\s*wi_webinar_block\b[^\]]*block=\\\\?["\']reg_/is', $content );
+	$has_ty  = (bool) preg_match( '/\[\s*(?:webinarignition_ty_|wi_webinar_block\b[^\]]*block=\\\\?["\']ty_)/is', $content );
 	return $has_reg && $has_ty;
 }
 
@@ -1836,11 +1865,130 @@ function wi_registration_pages_missing_block_html( $is_missing ) {
 	ob_start();
 	?>
 				<div class="wi-reg-pages-panel__notreg wi-reg-pages-panel__notreg--missing">
-					<p class="wi-reg-pages-panel__notreg-title"><?php echo esc_html( _x( 'No registration page yet', 'admin_ui', 'webinar-ignition' ) ); ?></p>
+					<p class="wi-reg-pages-panel__notreg-title"><?php echo esc_html( _x( 'Your registration page is missing', 'admin_ui', 'webinar-ignition' ) ); ?></p>
 					<p class="wi-reg-pages-panel__notreg-lead"><?php echo esc_html( _x( 'This webinar has no registration page, so its registration link opens your site home page and visitors cannot sign up. Attach an existing page below, or create a new one.', 'admin_ui', 'webinar-ignition' ) ); ?></p>
 				</div>
 	<?php
 	return (string) ob_get_clean();
+}
+
+/**
+ * Panel block for the "HC artifact": a GB main page that is an empty container and a campaign that
+ * has no registration page at all.
+ *
+ * Same place and shape as the other notreg blocks. The renderer no longer falls back to the legacy
+ * HC registration template on this page (it would be the wrong engine), so without a registration
+ * page the webinar link opens a page with no sign-up form. Two ways out, both one click: create the
+ * WebinarIgnition default pages, or open the page-builder wizard for a custom page.
+ *
+ * @param int $campaign_id Campaign id.
+ * @return string
+ */
+function wi_registration_pages_reg_artifact_block_html( $campaign_id ) {
+	$campaign_id = absint( $campaign_id );
+	if ( $campaign_id < 1 ) {
+		return '';
+	}
+	$wizard_url = function_exists( 'wi_page_builder_wizard_entry_url' )
+		? wi_page_builder_wizard_entry_url( $campaign_id, 'reg' )
+		: admin_url( 'post-new.php?post_type=page&wi_campaign_id=' . $campaign_id );
+	ob_start();
+	?>
+				<div class="wi-reg-pages-panel__notreg wi-reg-pages-panel__notreg--artifact">
+					<p class="wi-reg-pages-panel__notreg-title"><?php echo esc_html( _x( 'Your webinar page has no sign-up form', 'admin_ui', 'webinar-ignition' ) ); ?></p>
+					<p class="wi-reg-pages-panel__notreg-lead"><?php echo esc_html( _x( 'This webinar has no registration page yet, and its main page is an empty container, so visitors who open the webinar link cannot sign up. Create the standard pages now, or build your own page.', 'admin_ui', 'webinar-ignition' ) ); ?></p>
+					<p class="wi-reg-pages-panel__notreg-actions">
+						<button type="button" class="button button-primary button-small wi-reg-pages-panel__provision-defaults" data-webinar-id="<?php echo esc_attr( (string) $campaign_id ); ?>"><?php echo esc_html( _x( 'Create default pages', 'admin_ui', 'webinar-ignition' ) ); ?></button>
+						<a class="button button-small" href="<?php echo esc_url( $wizard_url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( _x( 'Create your own page', 'admin_ui', 'webinar-ignition' ) ); ?></a>
+					</p>
+				</div>
+	<?php
+	return (string) ob_get_clean();
+}
+
+/**
+ * Panel block for a custom registration page that is linked but has no WI shortcodes yet.
+ *
+ * The page-builder path deliberately links a title-only page the host finishes later. Until the
+ * basic [wi_webinar_block] shortcodes are in it the registration form does not render, so the host
+ * is told and sent straight to the block editor, where the WI shortcode wizard adds them.
+ *
+ * @param int $page_id     Linked registration page id.
+ * @param int $campaign_id Campaign id (added to the editor URL so the wizard knows the webinar).
+ * @return string
+ */
+function wi_registration_pages_shortcodes_missing_block_html( $page_id, $campaign_id = 0 ) {
+	$page_id     = absint( $page_id );
+	$campaign_id = absint( $campaign_id );
+	if ( $page_id < 1 ) {
+		return '';
+	}
+	$edit = get_edit_post_link( $page_id, 'raw' );
+	if ( ! is_string( $edit ) || '' === $edit ) {
+		return '';
+	}
+	if ( $campaign_id > 0 ) {
+		$edit = add_query_arg( 'wi_campaign_id', $campaign_id, $edit );
+	}
+	ob_start();
+	?>
+				<div class="wi-reg-pages-panel__notreg wi-reg-pages-panel__notreg--shortcodes">
+					<p class="wi-reg-pages-panel__notreg-title"><?php echo esc_html( _x( 'Your custom page is missing the basic shortcodes', 'admin_ui', 'webinar-ignition' ) ); ?></p>
+					<p class="wi-reg-pages-panel__notreg-lead">
+						<?php echo esc_html( _x( 'This page is linked as your registration page, but the WebinarIgnition shortcodes are not in it yet, so the registration form does not appear.', 'admin_ui', 'webinar-ignition' ) ); ?>
+						<a class="button button-small" href="<?php echo esc_url( $edit ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( _x( 'Open the page and add the shortcodes', 'admin_ui', 'webinar-ignition' ) ); ?></a>
+					</p>
+				</div>
+	<?php
+	return (string) ob_get_clean();
+}
+
+if ( ! function_exists( 'wi_campaign_custom_page_missing_shortcodes' ) ) {
+	/**
+	 * First custom registration page of a campaign whose content has no [wi_webinar_block].
+	 *
+	 * @param int         $webinar_id   Campaign id.
+	 * @param object|null $webinar_data Optional pre-loaded data.
+	 * @return int Page id, 0 when every chosen page already carries the shortcode.
+	 */
+	function wi_campaign_custom_page_missing_shortcodes( $webinar_id, $webinar_data = null ) {
+		$webinar_id = absint( $webinar_id );
+		if ( $webinar_id < 1 ) {
+			return 0;
+		}
+		if ( ! is_object( $webinar_data ) && class_exists( 'WebinarignitionManager' ) ) {
+			$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+		}
+		if ( ! is_object( $webinar_data ) || empty( $webinar_data->custom_registration_page ) ) {
+			return 0;
+		}
+		$custom_ids = array_values( array_filter( array_map( 'absint', (array) $webinar_data->custom_registration_page ) ) );
+		foreach ( $custom_ids as $pid ) {
+			if ( $pid < 1 || 'page' !== get_post_type( $pid ) ) {
+				continue;
+			}
+			// WI template pages always ship the shortcodes; only host-built pages can lack them.
+			if ( (int) get_post_meta( $pid, 'webinarignition_registration_page_number', true ) > 0 ) {
+				continue;
+			}
+			// A thank-you or ended page is not a registration page; it is shown in the
+			// "Not a registration page" block, so it must not raise the shortcode warning.
+			if ( function_exists( 'wi_page_role' ) && in_array( (string) wi_page_role( $pid ), array( 'thankyou', 'closed' ), true ) ) {
+				continue;
+			}
+			// A third-party builder stores the shortcode in its own data, not post_content —
+			// the block editor is not the place to fix that (and the wizard does not run there).
+			if ( function_exists( 'webinarignition_post_built_with_layout_builder' ) && webinarignition_post_built_with_layout_builder( $pid ) ) {
+				continue;
+			}
+			$raw = (string) get_post_field( 'post_content', $pid, 'raw' );
+			if ( preg_match( '/\\[\\s*wi_webinar_block\\b/i', $raw ) ) {
+				continue;
+			}
+			return $pid;
+		}
+		return 0;
+	}
 }
 
 /**
@@ -2032,6 +2180,49 @@ function wi_setup_checklist_registration_page_id( $webinar_id, $webinar_data, $d
 }
 
 /**
+ * The "HC artifact" alarm: a GB campaign whose main page is an empty container AND that has no
+ * registration page at all.
+ *
+ * On such a campaign the renderer no longer falls back to the legacy HC registration template
+ * (registration-tpl-01), because that page is an empty modern container, not a registration
+ * surface. But with no registration page to send visitors to, the webinar link then opens a page
+ * with no sign-up form. The dashboard must say so and offer the one-click repair.
+ *
+ * "No registration page at all" is wi_ai_campaign_lacks_registration_pages() — the same question
+ * the repair (wi_ai_provision_standard_registration_pages) answers. Note that
+ * wi_setup_checklist_registration_page_id() is NOT used here: it falls back to the campaign's own
+ * main page (postID), so it would report a page for exactly this broken shape (staging 113 today;
+ * 157 and 158 had the same shape before their repair) and the alarm would never show.
+ *
+ * Read-only.
+ *
+ * @param int         $webinar_id   Campaign id.
+ * @param object|null $webinar_data Campaign object.
+ * @param object|null $data         Dashboard row object (postID).
+ * @return bool
+ */
+function wi_setup_checklist_registration_artifact( $webinar_id, $webinar_data, $data = null ) {
+	$webinar_id = absint( $webinar_id );
+	if ( $webinar_id < 1 || ! function_exists( 'wi_router_gb_main_page_without_wi_surface' ) ) {
+		return false;
+	}
+	$main_id = ( is_object( $data ) && ! empty( $data->postID ) ) ? (int) $data->postID : 0;
+	if ( $main_id < 1 && class_exists( 'WebinarignitionManager' ) ) {
+		$main_id = (int) WebinarignitionManager::webinarignition_get_webinar_post_id( $webinar_id );
+	}
+	if ( $main_id < 1 || ! wi_router_gb_main_page_without_wi_surface( $main_id, $webinar_id ) ) {
+		return false;
+	}
+	if ( function_exists( 'wi_ai_campaign_lacks_registration_pages' ) ) {
+		return (bool) wi_ai_campaign_lacks_registration_pages( $webinar_id, $webinar_data );
+	}
+	if ( is_object( $webinar_data ) && ! empty( $webinar_data->custom_registration_page ) ) {
+		return false;
+	}
+	return true;
+}
+
+/**
  * @param object|null $webinar_data Webinar row object.
  * @param object|null $data         Dashboard row object.
  * @return int Thank-you page post ID (0 if legacy-only).
@@ -2078,6 +2269,14 @@ function wi_setup_checklist_get_items( $webinar_id, $webinar_data, $data = null,
 	// campaign post fallback. Only when that fallback is empty too does the registration link end up on
 	// the site home page, so the resolver used by the share box is what decides here.
 	$reg_missing = wi_setup_checklist_registration_page_id( $webinar_id, $webinar_data, $data ) < 1;
+	// The "HC artifact": GB main page is an empty container and the campaign has no registration
+	// page at all. Distinct from $reg_missing, which the postID fallback above reports as "found".
+	$reg_artifact = function_exists( 'wi_setup_checklist_registration_artifact' )
+		? wi_setup_checklist_registration_artifact( $webinar_id, $webinar_data, $data )
+		: false;
+	$reg_shortcodes_page = ( ! $reg_missing && function_exists( 'wi_campaign_custom_page_missing_shortcodes' ) )
+		? (int) wi_campaign_custom_page_missing_shortcodes( $webinar_id, $webinar_data )
+		: 0;
 	$reg_edit    = $reg_page_id > 0 ? get_edit_post_link( $reg_page_id, 'raw' ) : '';
 	$reg_view    = $reg_page_id > 0 ? get_permalink( $reg_page_id ) : '';
 
@@ -2163,6 +2362,8 @@ function wi_setup_checklist_get_items( $webinar_id, $webinar_data, $data = null,
 			'reg_attachable' => $reg_attachable,
 			'reg_not_reg'    => $reg_not_reg,
 			'reg_missing'    => $reg_missing,
+			'reg_artifact'   => $reg_artifact,
+			'reg_shortcodes_missing' => $reg_shortcodes_page,
 		),
 		array(
 			'id'      => 'thankyou',
@@ -2423,6 +2624,11 @@ function wi_render_setup_checklist_item( $item, $webinar_id, $manual_done ) {
 				$wi_reg_not_reg = ! empty( $item['reg_not_reg'] ) && is_array( $item['reg_not_reg'] ) ? $item['reg_not_reg'] : array();
 				echo wi_registration_pages_notreg_block_html( $wi_reg_not_reg ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the renderer.
 				echo wi_registration_pages_missing_block_html( ! empty( $item['reg_missing'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the renderer.
+				echo wi_registration_pages_reg_artifact_block_html( ! empty( $item['reg_artifact'] ) ? (int) $webinar_id : 0 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the renderer.
+				echo wi_registration_pages_shortcodes_missing_block_html( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the renderer.
+					! empty( $item['reg_shortcodes_missing'] ) ? (int) $item['reg_shortcodes_missing'] : 0,
+					$webinar_id
+				);
 				?>
 				<?php
 				$wi_reg_attachable = ! empty( $item['reg_attachable'] ) && is_array( $item['reg_attachable'] ) ? $item['reg_attachable'] : array();
@@ -2917,6 +3123,65 @@ function wi_registration_pages_usage_ajax_save() {
 	);
 }
 add_action( 'wp_ajax_wi_registration_pages_usage_save', 'wi_registration_pages_usage_ajax_save' );
+
+/**
+ * AJAX: create the standard registration pages for a campaign — the host's explicit click.
+ *
+ * Repairs the "HC artifact" (wi_setup_checklist_registration_artifact): a GB main page that is an
+ * empty container and a campaign with no registration page at all. This is a host action, not the
+ * AI auto-path, so it opens the AI gate in wi_ai_provision_standard_registration_pages() with
+ * $force_standard = true — otherwise a non-AI campaign (staging 113, 157) would get 0 pages and the
+ * button would look broken (#113).
+ */
+function wi_registration_pages_provision_defaults_ajax() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_send_json_error( array( 'message' => __( 'Permission denied.', 'webinar-ignition' ) ), 403 );
+	}
+
+	$webinar_id = isset( $_POST['webinar_id'] ) ? absint( $_POST['webinar_id'] ) : 0;
+	$nonce      = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
+	if ( $webinar_id <= 0 || ! wp_verify_nonce( $nonce, 'wi_registration_pages_mode_' . $webinar_id ) ) {
+		wp_send_json_error( array( 'message' => __( 'Invalid request.', 'webinar-ignition' ) ), 400 );
+	}
+	if ( ! class_exists( 'WebinarignitionManager' ) || ! function_exists( 'wi_ai_provision_standard_registration_pages' ) ) {
+		// The host HAS the capability — say what is actually missing, not "Permission denied".
+		wp_send_json_error( array( 'message' => __( 'The page creator is not available on this site.', 'webinar-ignition' ) ), 400 );
+	}
+
+	$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+	if ( ! is_object( $webinar_data ) ) {
+		wp_send_json_error( array( 'message' => __( 'Invalid request.', 'webinar-ignition' ) ), 400 );
+	}
+
+	$created = (int) wi_ai_provision_standard_registration_pages( $webinar_id, true );
+	if ( function_exists( 'wi_campaign_touch_admin_saved_at' ) ) {
+		wi_campaign_touch_admin_saved_at( $webinar_id );
+	}
+
+	$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+	$payload      = wi_registration_pages_panel_payload( $webinar_id, $webinar_data );
+	$share_url    = $payload['default'] > 0 ? get_permalink( $payload['default'] ) : '';
+	$preview_url  = ( $payload['default'] > 0 && function_exists( 'wi_admin_safe_preview_url' ) )
+		? wi_admin_safe_preview_url( $payload['default'], array( 'preview' => 'true' ) )
+		: '';
+
+	wp_send_json_success(
+		array(
+			'created'      => $created,
+			'default'      => $payload['default'],
+			'share_url'    => $share_url ? $share_url : '',
+			'preview_url'  => $preview_url ? $preview_url : '',
+			'active'       => $payload['active'],
+			'pages'        => $payload['rows'],
+			'attachable'   => $payload['attachable'],
+			'not_reg_html' => wi_registration_pages_notreg_block_html( $payload['not_reg'] ),
+			'message'      => $created > 0
+				? _x( 'Standard pages created. The registration page is live.', 'admin_ui', 'webinar-ignition' )
+				: _x( 'No page was created. Please build your page with the wizard instead.', 'admin_ui', 'webinar-ignition' ),
+		)
+	);
+}
+add_action( 'wp_ajax_wi_registration_pages_provision_defaults', 'wi_registration_pages_provision_defaults_ajax' );
 
 /**
  * AJAX: lazy search for registration-page candidates (typed in the Add-page box).

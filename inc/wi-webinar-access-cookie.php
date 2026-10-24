@@ -136,14 +136,22 @@ if ( ! function_exists( 'wi_webinar_cookie_set' ) ) {
 	 * created and no WP auth cookie is set, so this will not overwrite an existing
 	 * admin session in the same browser.
 	 *
-	 * @param int $webinar_id Webinar id.
-	 * @param int $lead_id    Lead id from the webinar's leads table.
+	 * @param int    $webinar_id Webinar id.
+	 * @param int    $lead_id    Lead id from the webinar's leads table.
+	 * @param string $email      E-mail the session belongs to (optional, Stufe A host guard).
 	 * @return bool True if the cookie header was queued (headers not yet sent).
 	 */
-	function wi_webinar_cookie_set( $webinar_id, $lead_id ) {
+	function wi_webinar_cookie_set( $webinar_id, $lead_id, $email = '' ) {
 		$webinar_id = (int) $webinar_id;
 		$lead_id    = (int) $lead_id;
 		if ( $webinar_id <= 0 || $lead_id <= 0 ) {
+			return false;
+		}
+		// Stufe A: a logged-in host/admin never gets a foreign participant session. The e-mail
+		// comes from the caller (issue_from_lead); when it is unknown we cannot prove it foreign,
+		// so we do not block — the anonymous participant path stays untouched.
+		// The campaign id is passed along so a Tab 8 additional host is caught here as well.
+		if ( function_exists( 'wi_participant_cookie_block_foreign_host' ) && wi_participant_cookie_block_foreign_host( $email, $webinar_id ) ) {
 			return false;
 		}
 		if ( headers_sent() ) {
@@ -273,6 +281,20 @@ if ( ! function_exists( 'wi_webinar_cookie_get_participant' ) ) {
 		$first     = isset( $parts[0] ) ? $parts[0] : '';
 		$last      = isset( $parts[1] ) ? $parts[1] : '';
 
+		// Stufe B FUND 1 (2026-10-02) — READ side of the Stufe-A guard. A logged-in host/admin
+		// must not get a FOREIGN identity out of a (stale) campaign cookie either. Host preview is
+		// exempt (there the host is meant to see the lead); the host's own address is exempt too
+		// (self-test). Anonymous readers are untouched — the guard returns false for them.
+		$wi_cookie_email = isset( $lead->email ) ? sanitize_email( (string) $lead->email ) : '';
+		if ( '' !== $wi_cookie_email && function_exists( 'wi_participant_identity_is_foreign_for_current_host' ) ) {
+			$wi_cookie_preview = ( function_exists( 'wi_is_host_preview_request' ) && wi_is_host_preview_request( $webinar_data ) )
+				|| ( function_exists( 'wi_live_room_host_preview_identity_active' ) && wi_live_room_host_preview_identity_active( $webinar_data ) );
+			if ( ! $wi_cookie_preview
+				&& wi_participant_identity_is_foreign_for_current_host( array( 'email' => $wi_cookie_email ), absint( $payload['webinar_id'] ) ) ) {
+				return null;
+			}
+		}
+
 		$participant               = new stdClass();
 		$participant->ID           = (int) ( isset( $lead->ID ) ? $lead->ID : $payload['lead_id'] );
 		$participant->display_name = $full_name;
@@ -284,6 +306,59 @@ if ( ! function_exists( 'wi_webinar_cookie_get_participant' ) ) {
 		$participant->is_wi_cookie = true;
 
 		return $participant;
+	}
+}
+
+if ( ! function_exists( 'wi_participant_lid_foreign_for_current_host' ) ) {
+	/**
+	 * Stufe B FUND 1 (2026-10-02): is the ?lid lead a FOREIGN identity for the current host?
+	 *
+	 * A logged-in host/admin who opens a participant's lid link must not read that lead's
+	 * name + address (Stufe A only blocked the write). Resolves the lead exactly like the
+	 * prefill paths and runs the same guard with the RESOLVED address. Anonymous visitors,
+	 * real participants and the host's own lid always return false.
+	 *
+	 * @param string      $lid          Lead id or protected hash from the address.
+	 * @param object|null $webinar_data Campaign row (needed to resolve the lead).
+	 * @return bool
+	 */
+	function wi_participant_lid_foreign_for_current_host( $lid, $webinar_data ) {
+		if ( ! function_exists( 'is_user_logged_in' ) || ! is_user_logged_in() ) {
+			return false;
+		}
+		if ( ! is_object( $webinar_data ) || empty( $webinar_data->id ) ) {
+			return false;
+		}
+		if ( ! function_exists( 'wi_participant_cookie_block_foreign_host' ) ) {
+			return false;
+		}
+		if ( function_exists( 'wi_resolve_participant_lead_raw' ) ) {
+			// RAW on purpose: this function must SEE the foreign lead in order to classify it.
+			// wi_resolve_participant_lead() now already applies the host guard and would return
+			// null here, which would make the detector blind (and flip wi_has_real_participant_session).
+			$lead = wi_resolve_participant_lead_raw( $lid, $webinar_data, true );
+		} elseif ( function_exists( 'wi_resolve_participant_lead' ) ) {
+			$lead = wi_resolve_participant_lead( $lid, $webinar_data, true );
+		} elseif ( function_exists( 'webinarignition_get_lead_info' ) ) {
+			$lead = webinarignition_get_lead_info( $lid, $webinar_data, false );
+		} else {
+			$lead = null;
+		}
+		if ( ! is_object( $lead ) ) {
+			// Unknown lid: nothing resolves, so nothing foreign can be delivered.
+			return false;
+		}
+		$email = isset( $lead->email ) ? sanitize_email( (string) $lead->email ) : '';
+		if ( function_exists( 'wi_lead_resolve_email' ) ) {
+			$resolved = wi_lead_resolve_email( $lead, $webinar_data );
+			if ( '' !== $resolved ) {
+				$email = sanitize_email( (string) $resolved );
+			}
+		}
+		if ( '' === $email || ! is_email( $email ) ) {
+			return false;
+		}
+		return (bool) wi_participant_cookie_block_foreign_host( $email, absint( $webinar_data->id ) );
 	}
 }
 
@@ -301,7 +376,19 @@ if ( ! function_exists( 'wi_has_real_participant_session' ) ) {
 		$webinar_id = is_object( $webinar_data ) && ! empty( $webinar_data->id ) ? absint( $webinar_data->id ) : 0;
 		$lid        = isset( $_GET['lid'] ) ? trim( sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) ) : '';
 		if ( function_exists( 'wi_qa_lid_hash_is_valid' ) && wi_qa_lid_hash_is_valid( $lid ) && '11111' !== $lid ) {
+			// Stufe B FUND 1: a host opening a FOREIGN lid link does not count as "his" session.
+			if ( function_exists( 'wi_participant_lid_foreign_for_current_host' ) && wi_participant_lid_foreign_for_current_host( $lid, $webinar_data ) ) {
+				return false;
+			}
 			return true;
+		}
+		// Stufe B: the tab-bound handle (?wi_ptab) is a real registrant session in THIS tab. It is
+		// read here (never set) so the session check, prefill and the host preview agree.
+		if ( function_exists( 'wi_participant_tab_identity' ) ) {
+			$wi_tab_identity = wi_participant_tab_identity( $webinar_data );
+			if ( is_array( $wi_tab_identity ) && ! empty( $wi_tab_identity['email'] ) ) {
+				return true;
+			}
 		}
 		if ( $webinar_id > 0 ) {
 			$cookie_participant = wi_webinar_cookie_get_participant( $webinar_id );
@@ -340,11 +427,49 @@ if ( ! function_exists( 'wi_lead_row_from_participant_session' ) ) {
 				$lead = wi_hydrate_lead_row_for_display( $lead, $webinar_data );
 			}
 			if ( is_object( $lead ) && ( ! empty( $lead->email ) || ! empty( $lead->name ) ) ) {
-				return $lead;
+				// Stufe B FUND 1: a logged-in host must not read a FOREIGN lid's identity.
+				if ( function_exists( 'wi_participant_lid_foreign_for_current_host' ) && wi_participant_lid_foreign_for_current_host( $lid, $webinar_data ) ) {
+					// Fall through — the guarded tab / own-identity paths below decide.
+				} else {
+					return $lead;
+				}
 			}
 		}
+		// Stufe B: identity from the tab-bound handle, before the campaign cookie. Registration
+		// writes this handle; reading it keeps prefill / hydration identical to the cookie path.
+		$wi_tab_identity = function_exists( 'wi_participant_tab_identity' ) ? wi_participant_tab_identity( $webinar_data ) : null;
+		if ( is_array( $wi_tab_identity ) && ! empty( $wi_tab_identity['email'] ) ) {
+			$lead          = new stdClass();
+			$lead->ID      = isset( $wi_tab_identity['lead_id'] ) ? absint( $wi_tab_identity['lead_id'] ) : 0;
+			$lead->hash_ID = '';
+			$lead->name    = isset( $wi_tab_identity['display_name'] ) ? trim( (string) $wi_tab_identity['display_name'] ) : '';
+			$lead->email   = sanitize_email( (string) $wi_tab_identity['email'] );
+			if ( $lead->ID > 0 && function_exists( 'wi_lead_lookup_canonical' ) ) {
+				$row = wi_lead_lookup_canonical( (string) $lead->ID, $webinar_data, true );
+				if ( is_object( $row ) ) {
+					if ( ! empty( $row->hash_ID ) ) {
+						$lead->hash_ID = (string) $row->hash_ID;
+					}
+					if ( '' === $lead->name && ! empty( $row->name ) ) {
+						$lead->name = trim( (string) $row->name );
+					}
+					if ( function_exists( 'wi_lead_resolve_email' ) ) {
+						$resolved = wi_lead_resolve_email( $row, $webinar_data );
+						if ( '' !== $resolved ) {
+							$lead->email = $resolved;
+						}
+					}
+				}
+			}
+			return $lead;
+		}
 		$cookie_participant = wi_webinar_cookie_get_participant( absint( $webinar_data->id ) );
-		if ( is_object( $cookie_participant ) && ! empty( $cookie_participant->user_email ) && is_email( $cookie_participant->user_email ) ) {
+		// Stufe B FUND 1: a (stale) foreign campaign cookie must not surface a foreign identity
+		// for a logged-in host either — same guard, resolved address.
+		$wi_cookie_foreign  = is_object( $cookie_participant ) && ! empty( $cookie_participant->user_email )
+			&& function_exists( 'wi_participant_cookie_block_foreign_host' )
+			&& wi_participant_cookie_block_foreign_host( (string) $cookie_participant->user_email, absint( $webinar_data->id ) );
+		if ( ! $wi_cookie_foreign && is_object( $cookie_participant ) && ! empty( $cookie_participant->user_email ) && is_email( $cookie_participant->user_email ) ) {
 			$lead          = new stdClass();
 			$lead->ID      = isset( $cookie_participant->ID ) ? absint( $cookie_participant->ID ) : 0;
 			$lead->hash_ID = '';

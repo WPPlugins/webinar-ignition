@@ -177,6 +177,54 @@
 		return !s;
 	}
 
+	/**
+	 * Ehrliche Nachsicht nach wp.editor.initialize(): "kein Editor da" ist der BEWEIS, dass der
+	 * Aufbau still abgebrochen ist — z. B. wenn ein Buendel-/Cache-Plugin (Autoptimize `_jb_static`,
+	 * WP-Optimize `wpo-minify`) TinyMCE unter einen Cache-Pfad legt und der Editor Theme/Skin/
+	 * Plugins nicht laden kann. Dann uebernimmt der bewaehrte Lite-Editor (window.wiRichTextLite).
+	 *
+	 * Zwei Ausfall-Formen (gemessen 2026-10-06): (a) tinymce.get(id) ist null, oder (b) es gibt
+	 * ein Editor-Objekt, aber das Eingabe-iframe (id + '_ifr') wird nie gebaut. Beide sind tot.
+	 *
+	 * Zwei Blicke (600 ms + 600 ms) statt sofort: ein langsam nachladender TinyMCE (defer) darf
+	 * fertig werden, damit ein gesunder Host seinen echten Editor behaelt. Die Funktion tut nichts,
+	 * solange ein TinyMCE-Editor mit Eingabefeld existiert oder Lite bereits laeuft.
+	 */
+	function wiVerifyEditorOrFallbackLite(ta, profile, options, looksLeft) {
+		window.setTimeout(function () {
+			if (!ta || !ta.parentNode) {
+				return;
+			}
+			if (ta.getAttribute('data-wi-rtl-inited') === '1') {
+				return; // Lite laeuft schon.
+			}
+			if (typeof tinymce !== 'undefined' && tinymce.get(ta.id) && document.getElementById(ta.id + '_ifr')) {
+				return; // Der echte Editor steht und hat ein Eingabefeld.
+			}
+			if (looksLeft > 1) {
+				wiVerifyEditorOrFallbackLite(ta, profile, options, looksLeft - 1);
+				return;
+			}
+			if (!window.wiRichTextLite || typeof window.wiRichTextLite.init !== 'function') {
+				return;
+			}
+			try { wp.editor.remove(ta.id); } catch (removeErr) {}
+			var wrapEl = document.getElementById('wp-' + ta.id + '-wrap');
+			if (wrapEl && wrapEl.parentNode) {
+				wrapEl.parentNode.removeChild(wrapEl);
+			}
+			var value = ta.value;
+			ta.removeAttribute('data-wi-editor-inited');
+			window.wiRichTextLite.init(ta.id, {
+				profile: profile,
+				placeholderItems: options && options.placeholderItems,
+				placeholders: !(options && options.placeholders === false)
+			});
+			ta.value = value;
+			ta.setAttribute('data-wi-editor-inited', '1');
+		}, 600);
+	}
+
 	function applyWpcomTinyMceCorePaths(tinymceCfg, pluginsCsv) {
 		if (!window.wiTinymceCorePaths || !window.wiTinymceCorePaths.base_url) {
 			return;
@@ -258,6 +306,7 @@
 			mediaButtons: cfg.mediaButtons
 		});
 		ta.setAttribute('data-wi-editor-inited', '1');
+		wiVerifyEditorOrFallbackLite(ta, profile, options, 2);
 		if (snapshot && !isEmptyEditorHtml(snapshot)) {
 			window.setTimeout(function () {
 				if (isEmptyEditorHtml(ta.value)) {

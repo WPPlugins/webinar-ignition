@@ -116,6 +116,32 @@ add_action( 'updated_option', 'wi_live_over_flush_closed_page_memo' );
 add_action( 'added_option', 'wi_live_over_flush_closed_page_memo' );
 add_action( 'deleted_option', 'wi_live_over_flush_closed_page_memo' );
 
+if ( ! function_exists( 'wi_invalidate_custom_thankyou_reverse_map_cache' ) ) {
+	/**
+	 * Drop the custom-thankyou reverse-map cache when a campaign option changes.
+	 *
+	 * Lives here (an always-loaded file), NOT in wi-ty-bootstrap.php: that file is only
+	 * included on the frontend, but campaign options are saved in wp-admin / admin-ajax /
+	 * cron. Without this, a freshly linked custom_thankyou_page would still look like a
+	 * normal page for up to an hour, which could let participant PII into a shared cache.
+	 *
+	 * @param string $option_name Option name from the triggering hook.
+	 * @return void
+	 */
+	function wi_invalidate_custom_thankyou_reverse_map_cache( $option_name ) {
+		if ( ! is_string( $option_name ) || 0 !== strpos( $option_name, 'webinarignition_campaign_' ) ) {
+			return;
+		}
+		wp_cache_delete( 'wi_custom_thankyou_reverse_map', 'wi_ty_map' );
+		// Bump the per-request version so a map already built in this same request
+		// (static $map in wi_get_custom_thankyou_reverse_map) is rebuilt, not served stale.
+		$GLOBALS['wi_ty_reverse_map_version'] = ( isset( $GLOBALS['wi_ty_reverse_map_version'] ) ? (int) $GLOBALS['wi_ty_reverse_map_version'] : 0 ) + 1;
+	}
+}
+add_action( 'updated_option', 'wi_invalidate_custom_thankyou_reverse_map_cache' );
+add_action( 'added_option', 'wi_invalidate_custom_thankyou_reverse_map_cache' );
+add_action( 'deleted_option', 'wi_invalidate_custom_thankyou_reverse_map_cache' );
+
 if ( ! function_exists( 'wi_live_over_post_has_content' ) ) {
 	/**
 	 * @param int $post_id Page id.

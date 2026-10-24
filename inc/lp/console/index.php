@@ -118,14 +118,44 @@ if ( function_exists( 'wi_admin_presence_maybe_enqueue' ) ) {
 	<div class="topArea">
 		<div class="consoleLogo">
 			<?php 
-$logo = $assets . 'images/wi-logo.png';
+// Cremiger Kopf (Tobias 2026-10-05): wi-logo.png hat WEISSEN Text und wird
+// auf hellem Grund unsichtbar. Darum — wie im Admin-Kopf — die Flamme als
+// Bild plus dunkler Schriftzug; ein eigenes Console-Logo (live_console_logo)
+// hat weiter Vorrang und bleibt unangetastet.
 if ( !empty( $webinar_data->live_console_logo ) ) {
-    $logo = $webinar_data->live_console_logo;
+    ?>
+				<img src="<?php 
+    echo esc_url( $webinar_data->live_console_logo );
+    ?>">
+				<?php 
+} else {
+    ?>
+				<span class="wi-console-brand">
+					<img class="wi-console-flame" src="<?php 
+    echo esc_url( WEBINARIGNITION_URL . 'images/wi-flame-icon.png' );
+    ?>" alt="" border="0">
+					<span class="wi-console-word">Webinar<em>Ignition</em></span>
+				</span>
+				<?php 
 }
 ?>
-			<img src="<?php 
-echo esc_url( $logo );
+		</div>
+		<?php 
+// Tobias 2026-10-07: Der Webinar-Titel gehoert in den Kopf, direkt neben das
+// Logo — vorher stand er nur als Chip im Dashboard-Bereich, sodass man auf
+// anderen Reitern (Prompter, Fragen, Registrants) nicht wusste, in welchem
+// Webinar man gerade ist. Er begleitet jetzt den ganzen Aufenthalt.
+$wi_console_title = ( !empty( $webinar_data->webinarURLName2 ) ? $webinar_data->webinarURLName2 : $data->appname );
+?>
+		<div class="wi-console-topbar-title" title="<?php 
+echo esc_attr( $wi_console_title );
 ?>">
+			<span class="wi-console-topbar-label"><?php 
+esc_html_e( 'Webinar', 'webinar-ignition' );
+?></span>
+			<span class="wi-console-topbar-name"><?php 
+echo esc_html( $wi_console_title );
+?></span>
 		</div>
 	</div>
 
@@ -141,10 +171,11 @@ echo esc_url( $logo );
 				<a href="#" class="dashTopBTN button lc-btn small" tabID="dashboardTab">
 					<?php 
 echo wi_fa3_icon( 'cogs' );
-?>
-					<?php 
+?><span class="wi-lbl-long"><?php 
 esc_html_e( 'Console Dashboard', 'webinar-ignition' );
-?>
+?></span><span class="wi-lbl-short"><?php 
+esc_html_e( 'Dashboard', 'webinar-ignition' );
+?></span>
 				</a>
 				<?php 
 if ( !$is_host ) {
@@ -157,36 +188,44 @@ if ( !$is_host ) {
 						class="dashTopBTN button secondary small lc-btn" tabID="onairTab">
 						<?php 
     echo wi_fa3_icon( 'microphone' );
-    ?> <?php 
+    ?><span class="wi-lbl-long"><?php 
     esc_html_e( 'Live CTAs', 'webinar-ignition' );
-    ?>
+    ?></span><span class="wi-lbl-short"><?php 
+    esc_html_e( 'CTAs', 'webinar-ignition' );
+    ?></span>
 					</a>
 				<?php 
 }
 ?>
 				<?php 
-if ( function_exists( 'wi_interactive_webinar_enabled' ) && wi_interactive_webinar_enabled() ) {
+if ( function_exists( 'wi_host_teleprompter_enabled' ) && wi_host_teleprompter_enabled() ) {
     ?>
 					<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="prompterTab" id="prompterTabBTN">
 						<?php 
     echo wi_fa3_icon( 'play' );
-    ?> <?php 
+    ?><span class="wi-lbl-long"><?php 
     esc_html_e( 'Prompter', 'webinar-ignition' );
-    ?>
+    ?></span><span class="wi-lbl-short"><?php 
+    esc_html_e( 'Prompter', 'webinar-ignition' );
+    ?></span>
 					</a>
 				<?php 
 }
 ?>
 				<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="questionTab" id="questionTabBTN"><?php 
 echo wi_fa3_icon( 'question-sign' );
-?> <?php 
+?><span class="wi-lbl-long"><?php 
 esc_html_e( 'Manage Questions', 'webinar-ignition' );
-?></a>
+?></span><span class="wi-lbl-short"><?php 
+esc_html_e( 'Questions', 'webinar-ignition' );
+?></span></a>
 				<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="leadTab" id="leadTabBTN"><?php 
 echo wi_fa3_icon( 'group' );
-?> <?php 
+?><span class="wi-lbl-long"><?php 
 esc_html_e( 'Manage Registrants', 'webinar-ignition' );
-?> </a>
+?></span><span class="wi-lbl-short"><?php 
+esc_html_e( 'Registrants', 'webinar-ignition' );
+?></span></a>
 			</div>
 			<?php 
 if ( !$is_support && !$is_host ) {
@@ -200,8 +239,11 @@ if ( !$is_support && !$is_host ) {
 						target="_blank">
 						<?php 
     echo wi_fa3_icon( 'cog' );
+    ?><span class="wi-lbl-long"><?php 
     esc_html_e( 'Settings', 'webinar-ignition' );
-    ?>
+    ?></span><span class="wi-lbl-short"><?php 
+    esc_html_e( 'Settings', 'webinar-ignition' );
+    ?></span>
 					</a>
 					<?php 
     $webinar_preview_url = ( function_exists( 'wi_webinar_admin_dashboard_preview_url' ) ? wi_webinar_admin_dashboard_preview_url( $webinar_data ) : '' );
@@ -218,8 +260,11 @@ if ( !$is_support && !$is_host ) {
 							target="_blank">
 							<?php 
         echo wi_fa3_icon( 'desktop' );
+        ?><span class="wi-lbl-long"><?php 
         esc_html_e( 'Webinar', 'webinar-ignition' );
-        ?>
+        ?></span><span class="wi-lbl-short"><?php 
+        esc_html_e( 'Webinar', 'webinar-ignition' );
+        ?></span>
 						</a>
 					<?php 
     }
@@ -236,7 +281,7 @@ include wi_premium_path( 'inc/lp/console/dash.php' );
 if ( !$is_host ) {
     include 'air.php';
 }
-if ( function_exists( 'wi_interactive_webinar_enabled' ) && wi_interactive_webinar_enabled() ) {
+if ( function_exists( 'wi_host_teleprompter_enabled' ) && wi_host_teleprompter_enabled() ) {
     include wi_premium_path( 'inc/lp/console/prompter.php' );
 }
 require wi_premium_path( 'inc/lp/console/question.php' );

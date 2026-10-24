@@ -78,6 +78,11 @@
 
 		// on load submit information & submit AR Form...
 
+		// Safety net coordination (auto-register.php arms it on the page): this flag says "the
+		// script really started". The page's timer only steps in when the script never ran —
+		// never while a normal AJAX registration is in flight. A successful run navigates away.
+		window.__wiArScriptRan = true;
+
 		// AJAX FOR WP
 		var ajaxurl = ajax_url;
 		var data = {
@@ -254,6 +259,19 @@
 		 * The reason this function is created i was required to use this code twice in this file 
 		 * based on email settings
 		 */
+		// A registration that did not come back with success must never leave the visitor on the
+		// spinner: the page's server route registers without JS/Nonce/AJAX, so it is the safe way
+		// out (then with the site timezone — best effort). __wiArNow is defined by that safety net.
+		function wiArFailToServerRoute( message ) {
+			window.__wiArFailed = true;
+			if (typeof window.__wiArNow === 'function') {
+				window.__wiArNow();
+				return;
+			}
+			// No safety net on the page (evergreen / no marker): keep the old, visible behaviour.
+			if (message) { alert(message); }
+		}
+
 		function wi_add_lead_auto_reg(ajaxurl,data,code = null){
 			jQuery.post(ajaxurl, data, function ( response ) {
 				var result;
@@ -264,17 +282,24 @@
 				catch(err) {
 					decoded = false;
 				}
-				if( result['success'] == 0 ){
-					alert(result['message']);
+				if( !decoded || !result || result['success'] == 0 ){
+					wiArFailToServerRoute( (result && result['message']) ? result['message'] : '' );
 					return;
-				} else{
-					thank_you_url = thank_you_url+'&lid='+result['lid']+'&code='+code;   
+				}
+				window.__wiArDone = true;
+				// Stufe B (2026-10-02): the registration is tab-bound. Carry the random handle into
+				// the TY address (?wi_ptab=) — the transport is the URL, never a cookie.
+				if (result['wi_ptab']) {
+					thank_you_url += (thank_you_url.indexOf('?') === -1 ? '?' : '&') + 'wi_ptab=' + encodeURIComponent(result['wi_ptab']);
+				}
+				thank_you_url = thank_you_url+'&lid='+result['lid']+'&code='+code;   
 				if( webinar_auto_login_enabeled ){
 					window.location.href = thank_you_url;
 				}else{
 					window.location.href = webinar_reg_login_url;
 				}
-				}
+			}).fail(function () {
+				wiArFailToServerRoute('');
 			});
 		}
 	

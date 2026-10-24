@@ -35,6 +35,20 @@ if ( ! function_exists( 'wi_is_participant_cache_bypass_request' ) ) {
 	 * @return bool
 	 */
 	function wi_is_participant_cache_bypass_request() {
+		// Stufe B (2026-10-02): ?wi_ptab makes the page render the tab-bound participant identity
+		// (name/e-mail) into the HTML. Never let that HTML enter a shared page cache.
+		// FUND 4 (2026-10-02): only a WELL-FORMED handle renders that identity — a plain
+		// `?wi_ptab=garbage` is ignored by every reader and must not disable the cache. Same
+		// /^[A-Za-z0-9]{10,32}$/ check the read path uses (wi_participant_tab_token_is_well_formed).
+		if ( isset( $_GET['wi_ptab'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$wi_ptab_raw = trim( sanitize_text_field( wp_unslash( (string) $_GET['wi_ptab'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$wi_ptab_ok  = function_exists( 'wi_participant_tab_token_is_well_formed' )
+				? wi_participant_tab_token_is_well_formed( $wi_ptab_raw )
+				: (bool) preg_match( '/^[A-Za-z0-9]{10,32}$/', $wi_ptab_raw );
+			if ( $wi_ptab_ok ) {
+				return true;
+			}
+		}
 		// TY / live / replay / lid — never share a cache entry with clean REG.
 		$bypass_params = array( 'confirmed', 'live', 'webinar', 'lid', 'thankyou', 'replay' );
 		foreach ( $bypass_params as $param ) {
@@ -45,6 +59,25 @@ if ( ! function_exists( 'wi_is_participant_cache_bypass_request' ) ) {
 
 		// Grid / admin prefill queries render PII into HTML (optin-form-generate).
 		if ( isset( $_GET['register-now'] ) || isset( $_GET['artest'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return true;
+		}
+
+		// Addressee-bearing landing URL (registration routing / saved email link). The confirm
+		// block renders the recipient's ADDRESS into the HTML and needs nothing but `e`
+		// (wi_reg_routing_request_address(): the name is optional) — so `e` alone is the test,
+		// exactly like the house's own "address is in the URL" check
+		// (wi-frontend-functions.php). `n` alone renders nothing and stays cacheable.
+		// The constant/function path must cover this too: response headers alone
+		// (wi-reg-routing.php) do not reach caches that decide via DONOTCACHEPAGE /
+		// wpfc_exclude_current_page().
+		if ( isset( $_GET['e'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return true;
+		}
+
+		// Stripe post-payment return renders the participant's pre-payment data into the form
+		// (data-wi-prefill). Never let that HTML enter a shared page cache — the one-time
+		// prefill_token alone would leak the matching participant's name/phone/consent.
+		if ( isset( $_GET['payment'] ) || isset( $_GET['sremail'] ) || isset( $_GET['prefill_token'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			return true;
 		}
 
@@ -783,9 +816,14 @@ if ( ! function_exists( 'wi_cache_compat_extra_purge' ) ) {
 	 * Breeze, NitroPack, Hummingbird, WP Fastest Cache, Cache Enabler.
 	 */
 	function wi_cache_compat_extra_purge() {
-		// Breeze (Cloudways).
+		// Breeze (Cloudways). The third argument must be true: with Breeze's default
+		// ( $purge_all_html_folder = false ) the call deletes only the object cache and leaves
+		// wp-content/cache/breeze/ on disk, so an anonymous visitor keeps the stale HTML for the
+		// whole TTL (measured 2026-10-05 on staging, TTL 1440 min: page written in the DB, anonymous
+		// URL still served the old markup after this purge; only breeze_cache_flush( true, true, true )
+		// — the same call Breeze's own "purge all" and `wp breeze purge --all` use — cleared it).
 		if ( class_exists( 'Breeze_PurgeCache' ) && is_callable( array( 'Breeze_PurgeCache', 'breeze_cache_flush' ) ) ) {
-			Breeze_PurgeCache::breeze_cache_flush();
+			Breeze_PurgeCache::breeze_cache_flush( true, true, true );
 		}
 
 		// NitroPack.

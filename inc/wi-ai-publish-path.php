@@ -210,7 +210,9 @@ if ( ! function_exists( 'wi_ai_provision_standard_registration_pages' ) ) {
 			return 0;
 		}
 		$created_by = isset( $webinar_data->webinar_created_by ) ? strtolower( (string) $webinar_data->webinar_created_by ) : '';
-		if ( 'ai' !== $created_by ) {
+		// #113: a host's explicit "Create default pages" click is a repair, not the AI auto-path.
+		// $force_standard opens this gate for non-AI campaigns too; the AI auto-path stays unchanged.
+		if ( 'ai' !== $created_by && ! $force_standard ) {
 			return 0;
 		}
 		$output_path = isset( $webinar_data->wi_page_output_path ) ? wi_sanitize_ai_page_output_path( $webinar_data->wi_page_output_path ) : 'standard';

@@ -15,9 +15,13 @@ $wi_tpl_host_img = ( isset( $webinar_data ) && function_exists( 'webinarignition
 $wi_tpl_host_info = ( isset( $webinar_data ) && ! empty( $webinar_data->lp_host_info ) )
 	? (string) $webinar_data->lp_host_info
 	: '';
+// #ZENTRIERT (2026-09-30, Grossplan §5): derselbe Grund wie in template-1.php — der äußere Block war
+// `alignfull` mit layout "default" und fiel damit aus dem zentrierten Rahmen des Page-Templates
+// heraus (gemessen bei 2560 px Fenster: Karte 2520 px, Video 1360 px, Kanten 20/20). `alignwide`
+// legt den Inhalt in den zentrierten 1340-px-Rahmen (gemessen: Karte 1300 px, je 630 px Rand).
 ?>
-<!-- wp:group {"align":"full","style":{"border":{"radius":"0px","width":"0px","style":"none"},"dimensions":{"minHeight":"100vh"},"spacing":{"padding":{"right":"var:preset|spacing|30","left":"var:preset|spacing|30","top":"var:preset|spacing|30","bottom":"var:preset|spacing|30"}}},"layout":{"type":"default"}} -->
-<div class="wp-block-group alignfull" style="border-style:none;border-width:0px;border-radius:0px;min-height:100vh;padding-top:var(--wp--preset--spacing--30);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)"><!-- wp:paragraph {"align":"center","className":"is-style-text-display","style":{"typography":{"fontSize":"3.5rem"}}} -->
+<!-- wp:group {"align":"wide","style":{"border":{"radius":"0px","width":"0px","style":"none"},"dimensions":{"minHeight":"100vh"},"spacing":{"padding":{"right":"var:preset|spacing|30","left":"var:preset|spacing|30","top":"var:preset|spacing|30","bottom":"var:preset|spacing|30"}}},"layout":{"type":"default"}} -->
+<div class="wp-block-group alignwide" style="border-style:none;border-width:0px;border-radius:0px;min-height:100vh;padding-top:var(--wp--preset--spacing--30);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)"><!-- wp:paragraph {"align":"center","className":"is-style-text-display","style":{"typography":{"fontSize":"3.5rem"}}} -->
 <p class="has-text-align-center is-style-text-display" style="font-size:3.5rem"><strong><?php echo esc_html_x( 'Your live session starts here', 'user_journey', 'webinar-ignition' ); ?></strong></p>
 <!-- /wp:paragraph -->
 

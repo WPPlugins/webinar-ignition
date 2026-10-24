@@ -43,10 +43,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<p><?php esc_html_e( 'Overview of your webinar campaign...', 'webinar-ignition' ); ?></p>
 			</div>
 
-			<div class="statsTitleEvent">
-				<span class="infoLabel"><?php esc_html_e( 'Webinar Title', 'webinar-ignition' ); ?>:</span>
-				<span class="infoLabelInner"><?php echo esc_attr( ! empty( $webinar_data->webinarURLName2 ) ? $webinar_data->webinarURLName2 : $data->appname ); ?></span>
-			</div>
+			<?php
+			// Der Webinar-Titel-Chip (frueher .statsTitleEvent) sitzt jetzt im
+			// Console-Kopf neben dem Logo (index.php) — siehe Tobias 2026-10-07,
+			// damit er auf JEDEM Reiter sichtbar ist, nicht nur im Dashboard.
+			?>
 
 			<br clear="all"/>
 

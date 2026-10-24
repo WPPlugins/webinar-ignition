@@ -1394,10 +1394,13 @@ if ( ! function_exists( 'wi_ty_redirect_instant_lead_to_live_room_if_needed' ) )
 		if ( empty( $webinar_data ) || ! is_object( $webinar_data ) || ! function_exists( 'webinarignition_is_auto' ) || ! webinarignition_is_auto( $webinar_data ) ) {
 			return;
 		}
-		if ( ! function_exists( 'webinarignition_get_lead_info' ) ) {
+		if ( ! function_exists( 'webinarignition_get_lead_info' ) && ! function_exists( 'wi_resolve_participant_lead' ) ) {
 			return;
 		}
-		$lead = webinarignition_get_lead_info( $lid, $webinar_data, false );
+		// Hash-gate: $lid is the request ?lid; the guarded resolver blocks numeric ids (host preview exempt).
+		$lead = function_exists( 'wi_resolve_participant_lead' )
+			? wi_resolve_participant_lead( $lid, $webinar_data, false )
+			: webinarignition_get_lead_info( $lid, $webinar_data, false );
 		if ( ( ! is_object( $lead ) || ! isset( $lead->trk8 ) || 'yes' !== (string) $lead->trk8 ) && function_exists( 'wi_lead_lookup_campaign_by_lid' ) ) {
 			$wi_lid_campaign = wi_lead_lookup_campaign_by_lid( $lid );
 			if ( is_object( $wi_lid_campaign ) && ! empty( $wi_lid_campaign->is_auto ) && is_object( $wi_lid_campaign->lead ) && isset( $wi_lid_campaign->lead->trk8 ) && 'yes' === (string) $wi_lid_campaign->lead->trk8 && is_object( $wi_lid_campaign->webinar_data ) ) {
@@ -1778,6 +1781,10 @@ if ( ! function_exists( 'wi_ty_resolve_campaign_ids_from_page' ) ) {
 			if ( ! is_string( $blob ) || '' === $blob ) {
 				continue;
 			}
+			// #Builder-Escape: decode builder-escaped quotes once for this chunk.
+			if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+				$blob = wi_normalize_shortcode_quotes( $blob );
+			}
 			if ( preg_match( '/\[\s*webinarignition_ty_[a-z0-9_]+\b/i', $blob ) || preg_match( '/\[\s*webinarignition_ty_all\b/i', $blob ) ) {
 				$has_ty_markup = true;
 			}
@@ -1785,11 +1792,11 @@ if ( ! function_exists( 'wi_ty_resolve_campaign_ids_from_page' ) ) {
 				continue;
 			}
 			foreach ( $all_m[1] as $attr_str ) {
-				if ( ! preg_match( '/\bblock=["\'](?:ty_)/i', $attr_str ) ) {
+				if ( ! preg_match( '/\bblock=\\\\?["\'](?:ty_)/i', $attr_str ) ) {
 					continue;
 				}
 				$has_ty_markup = true;
-				if ( preg_match( '/\bid=["\'](\d+)["\']/i', $attr_str, $id_m ) ) {
+				if ( preg_match( '/\bid=\\\\?["\'](\d+)\\\\?["\']/i', $attr_str, $id_m ) ) {
 					$cid = (int) $id_m[1];
 					if ( $cid > 0 ) {
 						$found[] = $cid;
@@ -1920,8 +1927,11 @@ if ( ! function_exists( 'wi_ty_maybe_redirect_guest_without_lead' ) ) {
 		} else {
 			$lid_raw  = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			$lid_norm = trim( rawurldecode( $lid_raw ) );
-			if ( '' !== $lid_norm && 0 !== strcasecmp( $lid_norm, '[lead_id]' ) && function_exists( 'webinarignition_get_lead_info' ) ) {
-				$lead = webinarignition_get_lead_info( $lid_raw, $webinar_data, false );
+			if ( '' !== $lid_norm && 0 !== strcasecmp( $lid_norm, '[lead_id]' ) ) {
+				// Hash-gate: the guarded resolver blocks a numeric ?lid here too.
+				$lead = function_exists( 'wi_resolve_participant_lead' )
+					? wi_resolve_participant_lead( $lid_raw, $webinar_data, false )
+					: ( function_exists( 'webinarignition_get_lead_info' ) ? webinarignition_get_lead_info( $lid_raw, $webinar_data, false ) : null );
 				if ( ! empty( $lead ) && is_object( $lead ) ) {
 					$lead_ready = true;
 				}
@@ -1962,7 +1972,18 @@ if ( ! function_exists( 'wi_ty_maybe_redirect_guest_without_lead' ) ) {
 		if ( empty( $reg_url ) ) {
 			return;
 		}
-		nocache_headers();
+		// The UTM values of this funnel must not be lost on the way to registration: without
+		// them the registration page cannot be routed to the visitor's audience, and the lead
+		// that follows carries no attribution (see wi_participant_utm_forward_args()).
+		$wi_utm_forward = function_exists( 'wi_participant_utm_forward_args' ) ? wi_participant_utm_forward_args() : array();
+		if ( ! empty( $wi_utm_forward ) ) {
+			$reg_url = add_query_arg( $wi_utm_forward, $reg_url );
+		}
+		if ( function_exists( 'wi_send_participant_nocache_headers' ) ) {
+			wi_send_participant_nocache_headers();
+		} elseif ( function_exists( 'nocache_headers' ) ) {
+			nocache_headers();
+		}
 		wp_safe_redirect( esc_url_raw( $reg_url ) );
 		exit;
 	}

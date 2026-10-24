@@ -68,7 +68,10 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 <!-- TOP AREA -->
 <?php 
-	$leadInfo = webinarignition_get_lead_info( $_GET['lid'], $webinar_data, false );
+	// Hash-gate: a numeric ?lid must not resolve a stranger's identity (nor fire wp2leads for them).
+	$leadInfo = function_exists( 'wi_resolve_participant_lead' )
+		? wi_resolve_participant_lead( isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) : '', $webinar_data, false )
+		: webinarignition_get_lead_info( isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) : '', $webinar_data, false );
 if(!empty($leadInfo) && ! get_option('webinarignition_lead_confirmed_'.$leadInfo->ID)){
 	do_action('webinarignition_wp2leads_lead_confirmed', $leadInfo->ID, $webinar_data->id);
 	

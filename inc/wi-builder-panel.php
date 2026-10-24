@@ -437,6 +437,41 @@ if ( ! function_exists( 'wi_builder_panel_get_campaign_choices' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_builder_panel_get_single_campaign_choice' ) ) {
+	/**
+	 * One campaign choice in the exact format of wi_builder_panel_get_campaign_choices().
+	 *
+	 * The shortcodes picker keeps its full list lazy (#A1094), so at editor boot the visible
+	 * search input had nothing to render the already-bound campaign from and stayed empty even
+	 * though the hidden field and the shortcode carried the right ID. This lets the panel seed
+	 * just that one bound campaign for display, without pretending the lazy list is loaded.
+	 *
+	 * @param int $campaign_id Campaign ID.
+	 * @return array<string,mixed>|null id/label/title_full or null when the campaign does not exist.
+	 */
+	function wi_builder_panel_get_single_campaign_choice( $campaign_id ) {
+		global $wpdb;
+		$campaign_id = absint( $campaign_id );
+		if ( $campaign_id < 1 || ! class_exists( 'WebinarignitionManager' ) ) {
+			return null;
+		}
+		$table = $wpdb->prefix . 'webinarignition';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT ID, appname FROM {$table} WHERE ID = %d", $campaign_id ), OBJECT );
+		if ( empty( $row ) || ! isset( $row->ID ) ) {
+			return null;
+		}
+		$data       = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
+		$appname    = isset( $row->appname ) ? (string) $row->appname : '';
+		$title_full = wi_builder_panel_resolve_campaign_title( $data, $appname );
+		return array(
+			'id'         => $campaign_id,
+			'label'      => wi_builder_panel_format_campaign_label( $campaign_id, $title_full ),
+			'title_full' => $title_full,
+		);
+	}
+}
+
 if ( ! function_exists( 'wi_builder_panel_guess_campaign_from_post' ) ) {
 	/**
 	 * @param int $post_id Page ID.
@@ -699,6 +734,9 @@ if ( ! function_exists( 'wi_builder_panel_is_allowed_shortcode_line' ) ) {
 		if ( preg_match( '/^\[wi_webinar_block\s+/i', $line ) ) {
 			return true;
 		}
+		if ( preg_match( '/^\[wi_grid\b/i', $line ) ) {
+			return true;
+		}
 		if ( preg_match( '/^\[webinarignition_ty_[a-z0-9_]+\b/i', $line ) ) {
 			return true;
 		}
@@ -730,6 +768,26 @@ if ( ! function_exists( 'wi_builder_panel_collect_content_chunks' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_builder_panel_normalize_shortcode_quotes' ) ) {
+	/**
+	 * Normalize the quote escaping a page builder stores around a WI shortcode.
+	 *
+	 * Thin, name-preserving wrapper around the ONE shared source
+	 * {@see wi_normalize_shortcode_quotes()} (inc/wi-builder-context.php, loaded on every
+	 * request before this file). Kept so the existing caller keeps working unchanged; the
+	 * escape knowledge lives in exactly one place.
+	 *
+	 * @param string $content Raw post_content, block markup or builder meta.
+	 * @return string
+	 */
+	function wi_builder_panel_normalize_shortcode_quotes( $content ) {
+		if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+			return wi_normalize_shortcode_quotes( $content );
+		}
+		return is_string( $content ) ? $content : '';
+	}
+}
+
 if ( ! function_exists( 'wi_builder_panel_content_has_surface_shortcodes' ) ) {
 	/**
 	 * Whether post content still contains shortcodes that justify a surface lock.
@@ -744,7 +802,7 @@ if ( ! function_exists( 'wi_builder_panel_content_has_surface_shortcodes' ) ) {
 			return false;
 		}
 		foreach ( wi_builder_panel_collect_content_chunks( $post_id ) as $blob ) {
-			$blob = (string) $blob;
+			$blob = wi_builder_panel_normalize_shortcode_quotes( (string) $blob );
 			if ( '' === $blob ) {
 				continue;
 			}
@@ -797,6 +855,20 @@ if ( ! function_exists( 'wi_builder_panel_bootstrap_preview_shortcodes' ) ) {
 	 * @param string $surface reg|ty.
 	 */
 	function wi_builder_panel_bootstrap_preview_shortcodes( $surface ) {
+		// Admin AJAX skips frontend_includes(), but the participant shortcodes and the
+		// partials they render call frontend helpers (wi_fa3_icon, wi_fa3_context_is_legacy_hc,
+		// …). Load the frontend functions so the preview renders like the live page instead
+		// of fataling with an undefined function.
+		if ( ! function_exists( 'wi_fa3_context_is_legacy_hc' ) || ! function_exists( 'wi_fa3_icon' ) ) {
+			$wi_frontend_functions = function_exists( 'wi_premium_path' )
+				? wi_premium_path( 'inc/wi-frontend-functions.php' )
+				: WEBINARIGNITION_PATH . 'inc/wi-frontend-functions.php';
+			if ( function_exists( 'wi_safe_require_once' ) ) {
+				wi_safe_require_once( $wi_frontend_functions );
+			} elseif ( is_readable( $wi_frontend_functions ) ) {
+				require_once $wi_frontend_functions;
+			}
+		}
 		if ( 'ty' === $surface && ! shortcode_exists( 'webinarignition_ty_headline' ) ) {
 			if ( file_exists( WEBINARIGNITION_PATH . 'inc/wi-thankyou-native.php' ) ) {
 				require_once WEBINARIGNITION_PATH . 'inc/wi-thankyou-native.php';
@@ -1454,39 +1526,6 @@ if ( ! function_exists( 'wi_builder_panel_needs_editor_choice' ) ) {
 	}
 }
 
-if ( ! function_exists( 'wi_builder_panel_external_editor_url' ) ) {
-	/**
-	 * @param int $post_id Page post id.
-	 * @return string
-	 */
-	function wi_builder_panel_external_editor_url( $post_id ) {
-		$post_id = absint( $post_id );
-		if ( $post_id < 1 ) {
-			return '';
-		}
-		$url = '';
-		if ( defined( 'TVE_PLUGIN_FILE' ) || defined( 'TVE_IN_ARCHITECT' ) || class_exists( 'TCB_Editor', false ) ) {
-			$url = admin_url( 'post.php?post=' . $post_id . '&action=architect&tve=true' );
-		} elseif ( defined( 'ELEMENTOR_VERSION' ) ) {
-			$url = admin_url( 'post.php?post=' . $post_id . '&action=elementor' );
-		} else {
-			$edit = get_edit_post_link( $post_id, 'raw' );
-			$url  = $edit ? $edit : '';
-		}
-		if ( '' === $url ) {
-			return '';
-		}
-		$campaign_id = (int) get_post_meta( $post_id, '_wi_page_builder_wizard_campaign', true );
-		if ( $campaign_id < 1 ) {
-			$campaign_id = (int) get_post_meta( $post_id, '_wi_pending_page_builder_campaign', true );
-		}
-		if ( $campaign_id > 0 ) {
-			$url = add_query_arg( 'wi_campaign_id', $campaign_id, $url );
-		}
-		return $url;
-	}
-}
-
 if ( ! function_exists( 'wi_builder_panel_uses_gutenberg_build_path' ) ) {
 	/**
 	 * @param int $campaign_id Campaign id.
@@ -1783,14 +1822,11 @@ if ( ! function_exists( 'wi_builder_panel_resolve_campaign_id_from_request' ) ) 
 			}
 		}
 		if ( $post_id > 0 ) {
-			$wizard_cid = (int) get_post_meta( $post_id, '_wi_page_builder_wizard_campaign', true );
-			if ( $wizard_cid > 0 ) {
-				return $wizard_cid;
-			}
-			$pending = (int) get_post_meta( $post_id, '_wi_pending_page_builder_campaign', true );
-			if ( $pending > 0 ) {
-				return $pending;
-			}
+			// Seiteninhalt gewinnt gegen eine veraltete, gemerkte Wizard-Kampagne: eine
+			// duplizierte Seite traegt in _wi_page_builder_wizard_campaign noch die Kampagne
+			// der Quellseite, waehrend ihre Kurzcodes (und webinarignitionx_webinar_id) die
+			// echte Kampagne nennen. Ohne das loest Panel/Linker die falsche Webinar-ID auf
+			// und verweigert das Verknuepfen ("no registration shortcode for this webinar").
 			$sc_ids = wi_builder_panel_collect_post_campaign_ids( $post_id );
 			if ( 1 === count( $sc_ids ) ) {
 				return (int) $sc_ids[0];
@@ -1803,6 +1839,14 @@ if ( ! function_exists( 'wi_builder_panel_resolve_campaign_id_from_request' ) ) 
 					return $user_pick;
 				}
 				return (int) $sc_ids[0];
+			}
+			$wizard_cid = (int) get_post_meta( $post_id, '_wi_page_builder_wizard_campaign', true );
+			if ( $wizard_cid > 0 ) {
+				return $wizard_cid;
+			}
+			$pending = (int) get_post_meta( $post_id, '_wi_pending_page_builder_campaign', true );
+			if ( $pending > 0 ) {
+				return $pending;
 			}
 		}
 		if ( wi_builder_panel_is_standalone_registration_wizard_request( $post_id ) ) {
@@ -2122,7 +2166,6 @@ if ( ! function_exists( 'wi_builder_panel_build_setup_refresh_payload' ) ) {
 			'webinarPublished' => wi_builder_panel_webinar_is_published( $campaign_id ) ? 1 : 0,
 			'editorChoice'   => wi_builder_panel_get_editor_choice( $post_id ),
 			'needsEditorChoice' => wi_builder_panel_needs_editor_choice( $campaign_id, $post_id ) ? 1 : 0,
-			'externalEditorUrl' => wi_builder_panel_external_editor_url( $post_id > 0 ? $post_id : $linked_id ),
 			'usesGutenbergBuild' => wi_builder_panel_uses_gutenberg_build_path( $campaign_id, $post_id ) ? 1 : 0,
 			'campaignId'     => $campaign_id,
 			'dashboardUrl'   => function_exists( 'wi_dashboard_setup_checklist_url' )
@@ -2439,13 +2482,13 @@ if ( ! function_exists( 'wi_builder_panel_enqueue_assets' ) ) {
 			'wi-builder-panel',
 			WEBINARIGNITION_URL . 'css/wi-builder-panel.css',
 			array(),
-			defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1.0'
+			function_exists( 'wi_fingerprint_asset_version' ) ? wi_fingerprint_asset_version( 'css/wi-builder-panel.css' ) : ( defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1.0' )
 		);
 		wp_enqueue_script(
 			'wi-builder-panel',
 			WEBINARIGNITION_URL . 'assets/wi-builder-panel.js',
 			array(),
-			defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1.0',
+			function_exists( 'wi_fingerprint_asset_version' ) ? wi_fingerprint_asset_version( 'assets/wi-builder-panel.js' ) : ( defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1.0' ),
 			true
 		);
 		$rescue_ui = function_exists( 'wi_gb_get_rescue_ui_state' ) ? wi_gb_get_rescue_ui_state( $post_id ) : array();
@@ -2484,7 +2527,6 @@ if ( ! function_exists( 'wi_builder_panel_enqueue_assets' ) ) {
 				'webinarPublished' => wi_builder_panel_webinar_is_published( $campaign_id ) ? 1 : 0,
 				'editorChoice'     => wi_builder_panel_get_editor_choice( $post_id ),
 				'needsEditorChoice' => wi_builder_panel_needs_editor_choice( $campaign_id, $post_id ) ? 1 : 0,
-				'externalEditorUrl' => wi_builder_panel_external_editor_url( $post_id > 0 ? $post_id : $linked_page_id ),
 				'usesGutenbergBuild' => wi_builder_panel_uses_gutenberg_build_path( $campaign_id, $post_id ) ? 1 : 0,
 				'needsLandingTemplate' => ( 'landing' === $setup_phase ) ? 1 : 0,
 				'hasWiLandingTemplate' => wi_builder_panel_post_has_wi_landing_template( $attach_page_id ) ? 1 : 0,
@@ -2500,6 +2542,7 @@ if ( ! function_exists( 'wi_builder_panel_enqueue_assets' ) ) {
 				'needsWebinarPick' => $needs_webinar_pick ? 1 : 0,
 				'pageBuilderCampaigns' => $page_builder_campaigns,
 				'createWebinarUrl' => admin_url( 'admin.php?page=webinarignition-dashboard&create' ),
+				'boundCampaign'  => $campaign_id > 0 ? wi_builder_panel_get_single_campaign_choice( $campaign_id ) : null,
 				'campaigns'      => $campaigns,
 				'regPackages'    => $panel_needs_packages ? wi_builder_panel_bulk_packages( 'registration', $campaign_id ) : array(),
 				'tyPackages'     => $panel_needs_packages ? wi_builder_panel_bulk_packages( 'thankyou', $campaign_id ) : array(),
@@ -2718,18 +2761,27 @@ if ( ! function_exists( 'wi_builder_panel_strip_opposite_surface_shortcodes' ) )
 		if ( ! in_array( $keep, array( 'reg', 'ty' ), true ) || ! is_string( $content ) || '' === $content ) {
 			return $content;
 		}
+		// #Builder-Escape: same quote vocabulary the reader normalizer decodes — but here it must
+		// live INSIDE the pattern, on the RAW content, because this function DELETES whole tags and
+		// must never rewrite (normalize) the rest of a builder's escaped JSON. Matches a plain
+		// quote, a backslash-escaped quote, JSON-unicode (\u0022 \u0027) or an HTML entity.
+		$q = '(?:\\\\*(?:u0022|u0027|["\'])|&(?:quot|apos|#0*34|#0*39|#x0*22|#x0*27);)';
+		// Between the block name and its closing quote: anything except a quote, a backslash
+		// (both handled by $q) or a `]` — the `]` exclusion is what stops the match from bridging
+		// into the NEXT shortcode on the same line.
+		$n = "[^\"'\\]\\\\]*";
 		if ( 'reg' === $keep ) {
 			$content = preg_replace( '/\[webinarignition_ty_[a-z0-9_]+[^\]]*\]/i', '', $content );
-			$content = preg_replace( '/\[wi_webinar_block\b[^\]]*block=["\']ty_[^"\']*["\'][^\]]*\]/is', '', $content );
+			$content = preg_replace( '/\[wi_webinar_block\b[^\]]*?\bblock\s*=\s*' . $q . 'ty_' . $n . $q . '[^\]]*\]/is', '', $content );
 			$content = preg_replace(
-				'/<!--\s*wp:shortcode\s*-->\s*\[(?:webinarignition_ty_[a-z0-9_]+|wi_webinar_block\b[^\]]*block=["\']ty_)[^\]]*\]\s*<!--\s*\/wp:shortcode\s*-->/is',
+				'/<!--\s*wp:shortcode\s*-->\s*\[(?:webinarignition_ty_[a-z0-9_]+|wi_webinar_block\b[^\]]*?\bblock\s*=\s*' . $q . 'ty_)[^\]]*\]\s*<!--\s*\/wp:shortcode\s*-->/is',
 				'',
 				$content
 			);
 		} else {
-			$content = preg_replace( '/\[wi_webinar_block\b[^\]]*block=["\']reg_[^"\']*["\'][^\]]*\]/is', '', $content );
+			$content = preg_replace( '/\[wi_webinar_block\b[^\]]*?\bblock\s*=\s*' . $q . 'reg_' . $n . $q . '[^\]]*\]/is', '', $content );
 			$content = preg_replace(
-				'/<!--\s*wp:shortcode\s*-->\s*\[wi_webinar_block\b[^\]]*block=["\']reg_[^\]]*\]\s*<!--\s*\/wp:shortcode\s*-->/is',
+				'/<!--\s*wp:shortcode\s*-->\s*\[wi_webinar_block\b[^\]]*?\bblock\s*=\s*' . $q . 'reg_[^\]]*\]\s*<!--\s*\/wp:shortcode\s*-->/is',
 				'',
 				$content
 			);
@@ -3177,7 +3229,7 @@ if ( ! function_exists( 'wi_ajax_panel_page_builder_continue' ) ) {
 			wp_send_json_error( array( 'message' => wi_builder_panel_permission_error_message() ), 403 );
 		}
 		$phase = wi_builder_panel_resolve_setup_phase( $campaign_id, $post_id );
-		if ( 'builder' !== $phase && ! ( 'build' === $phase && $post_id > 0 && ! wi_builder_panel_page_shortcodes_unlocked( $campaign_id, $post_id ) ) ) {
+		if ( 'builder' !== $phase && 'build' !== $phase ) {
 			wp_send_json_error( array( 'message' => __( 'This step is not ready yet. Please finish the previous step first.', 'webinar-ignition' ), 'setupPhase' => $phase ), 409 );
 		}
 		if ( $post_id > 0 ) {
@@ -3232,10 +3284,11 @@ if ( ! function_exists( 'wi_ajax_panel_page_builder_build_done' ) ) {
 		if ( $post_id > 0 && ! current_user_can( 'edit_post', $post_id ) ) {
 			wp_send_json_error( array( 'message' => wi_builder_panel_permission_error_message() ), 403 );
 		}
-		if ( ! wi_builder_panel_page_shortcodes_unlocked( $campaign_id, $post_id ) ) {
-			wp_send_json_error( array( 'message' => __( 'Shortcodes have not been unlocked for this step yet.', 'webinar-ignition' ) ), 409 );
-		}
-		if ( $post_id > 0 && ! wi_builder_panel_page_has_wizard_surface_shortcodes( $post_id, $campaign_id ) ) {
+		// The real gate is the page content, not a wizard-progression flag. A page that
+		// already carries the WI shortcodes is ready; if the unlock marker was lost
+		// (page rebuilt, transient reset, reopened editor) we self-heal instead of blocking.
+		$has_surface_sc = ( $post_id > 0 ) && wi_builder_panel_page_has_wizard_surface_shortcodes( $post_id, $campaign_id );
+		if ( $post_id > 0 && ! $has_surface_sc ) {
 			wp_send_json_error(
 				array(
 					'message'    => __( 'Add at least one WebinarIgnition shortcode to this page, save, then continue.', 'webinar-ignition' ),
@@ -3243,6 +3296,14 @@ if ( ! function_exists( 'wi_ajax_panel_page_builder_build_done' ) ) {
 				),
 				409
 			);
+		}
+		if ( ! wi_builder_panel_page_shortcodes_unlocked( $campaign_id, $post_id ) && $has_surface_sc ) {
+			if ( $post_id > 0 ) {
+				wi_builder_panel_mark_page_shortcodes_unlocked( $post_id );
+			}
+			if ( $campaign_id > 0 && function_exists( 'wi_mark_page_builder_shortcodes_unlocked' ) ) {
+				wi_mark_page_builder_shortcodes_unlocked( $campaign_id );
+			}
 		}
 		if ( $post_id > 0 ) {
 			wi_builder_panel_mark_page_build_done( $post_id );

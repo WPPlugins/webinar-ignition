@@ -482,6 +482,57 @@ function webinarignition_usingPaypalPaymentOption( $results ) {
 	return isset( $results->paid_button_type ) && ( $results->paid_button_type === 'paypal' || $results->paid_button_type === 'default' );
 }
 
+if ( ! function_exists( 'wi_stripe_zero_decimal_currencies' ) ) {
+	/**
+	 * Currencies Stripe charges without a minor unit (amount is the whole unit).
+	 *
+	 * Kept as one list so the price shown to the participant matches the amount the
+	 * PaymentIntent actually charges. Source: Stripe supported currencies.
+	 *
+	 * @return string[] Lowercase ISO currency codes.
+	 */
+	function wi_stripe_zero_decimal_currencies() {
+		return array(
+			'bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga',
+			'pyg', 'rwf', 'ugx', 'vnd', 'vuv', 'xaf', 'xof', 'xpf',
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_format_price' ) ) {
+	/**
+	 * Human-readable price for the paid registration page.
+	 *
+	 * The host enters the charge in the smallest currency unit (cents) exactly as the
+	 * PaymentIntent charges it, so the participant is shown the same amount. Zero-decimal
+	 * currencies (JPY, KRW, …) are printed without decimals; every other currency with two.
+	 *
+	 * @param int|string $charge_cents Charge as stored on the campaign.
+	 * @param string     $currency     ISO currency code, e.g. 'usd'.
+	 * @return string Formatted amount including the currency code, e.g. '1,00 USD'.
+	 */
+	function wi_format_price( $charge_cents, $currency ) {
+		$currency   = strtolower( trim( (string) $currency ) );
+		if ( '' === $currency ) {
+			$currency = 'usd';
+		}
+		$zero_decimal = in_array( $currency, wi_stripe_zero_decimal_currencies(), true );
+
+		$raw  = is_string( $charge_cents ) ? trim( $charge_cents ) : $charge_cents;
+		$cents = is_numeric( $raw ) ? (float) $raw : 0;
+		if ( ! $zero_decimal ) {
+			$cents = $cents / 100;
+		}
+
+		$decimals = $zero_decimal ? 0 : 2;
+		$formatted = function_exists( 'number_format_i18n' )
+			? number_format_i18n( $cents, $decimals )
+			: number_format( $cents, $decimals );
+
+		return $formatted . ' ' . strtoupper( $currency );
+	}
+}
+
 
 function webinarignition_should_use_videojs( $results ) {
 	// don't use Videojs if it is a live webinar
@@ -628,6 +679,81 @@ if ( ! function_exists( 'wi_thankyou_requires_phone_field' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_build_consent_label_html' ) ) {
+	/**
+	 * Build a consent-checkbox label ("… <a>phrase</a>.") from the translated sentence.
+	 *
+	 * The sentence is translated as ONE msgid; the link phrase is translated separately. When
+	 * the translated sentence contains the translated phrase, that occurrence is wrapped in the
+	 * anchor — so a catalog that only holds the joined sentence still gets a real link (this is
+	 * the fix for the half-translated label: German sentence + English "I have read and
+	 * understood the" prefix). When it does not contain it (translations can word the phrase
+	 * differently), we fall back to the two historical split msgids, so no language loses a
+	 * translation that only exists in the split form.
+	 *
+	 * @param string $joined_msgid Full sentence msgid, e.g. "I have read and understood the Privacy Policy".
+	 * @param string $link_msgid   Link phrase msgid, e.g. "Privacy Policy".
+	 * @param string $url          Target href.
+	 * @param string $class_attr   Optional attribute string for the anchor (already escaped).
+	 * @return string HTML fragment.
+	 */
+	function wi_build_consent_label_html( $joined_msgid, $link_msgid, $url, $class_attr = '' ) {
+		$link_text = (string) __( $link_msgid, 'webinar-ignition' );
+		$sentence  = (string) __( $joined_msgid, 'webinar-ignition' );
+		$anchor    = sprintf(
+			'<a href="%s" target="_blank" rel="noopener noreferrer"%s>%s</a>',
+			esc_url( $url ),
+			$class_attr,
+			esc_html( $link_text )
+		);
+
+		if ( '' !== $link_text && function_exists( 'mb_strrpos' ) ) {
+			$pos = mb_strrpos( $sentence, $link_text );
+			if ( false !== $pos ) {
+				$prefix = mb_substr( $sentence, 0, $pos );
+				$suffix = mb_substr( $sentence, $pos + mb_strlen( $link_text ) );
+				// Never run the sentence through sprintf(): a translated sentence may contain a
+				// literal percent sign, and the anchor is inserted by plain concatenation.
+				$label = $prefix . $anchor . $suffix;
+				$label = rtrim( $label, ". \t\n\r" );
+				return $label . '.';
+			}
+		}
+
+		// Fallback: the historical split msgids (source: "I have read and understood the").
+		$before = (string) __( 'I have read and understood the', 'webinar-ignition' );
+		return sprintf( '%s %s.', $before, $anchor );
+	}
+}
+
+if ( ! function_exists( 'wi_is_builtin_default_privacy_label' ) ) {
+	/**
+	 * Is this stored label the plugin's own built-in English default?
+	 *
+	 * The 4.10.16/4.10.17 migrations (inc/class.WebinarignitionUpdates.php) and the HC import
+	 * wrote the default label INTO the campaign option while the site language was English, so
+	 * every later save kept the English wording frozen for a German (or any) campaign. Compare
+	 * the plain text only: a host's own wording keeps its text and is never touched, even when
+	 * it carries a link, and only the exact built-in wording is treated as "not set".
+	 *
+	 * @param string $html Stored label HTML.
+	 * @return bool
+	 */
+	function wi_is_builtin_default_privacy_label( $html ) {
+		$text = wp_strip_all_tags( (string) $html );
+		$text = trim( preg_replace( '/\s+/', ' ', $text ) );
+		if ( '' === $text ) {
+			return false;
+		}
+		$builtins = array(
+			'I have read and understood the Privacy Policy.',
+			'I have read and understood the Privacy Policy',
+			'Have read and understood our Privacy Policy',
+		);
+		return in_array( $text, $builtins, true );
+	}
+}
+
 if ( ! function_exists( 'wi_get_default_lp_optin_privacy_policy_html' ) ) {
 	/**
 	 * Default Privacy Policy checkbox label HTML with a link.
@@ -641,9 +767,6 @@ if ( ! function_exists( 'wi_get_default_lp_optin_privacy_policy_html' ) ) {
 	 * @return string HTML fragment.
 	 */
 	function wi_get_default_lp_optin_privacy_policy_html() {
-		$before = esc_html__( 'I have read and understood the', 'webinar-ignition' );
-		$link   = esc_html__( 'Privacy Policy', 'webinar-ignition' );
-
 		$url = '';
 		if ( function_exists( 'get_privacy_policy_url' ) ) {
 			$candidate = get_privacy_policy_url();
@@ -677,12 +800,11 @@ if ( ! function_exists( 'wi_get_default_lp_optin_privacy_policy_html' ) ) {
 
 		$class_attr = $used_placeholder ? ' class="wi-privacy-policy-url-placeholder"' : '';
 
-		return sprintf(
-			'%s <a href="%s" target="_blank" rel="noopener noreferrer"%s>%s</a>.',
-			$before,
-			esc_url( $url ),
-			$class_attr,
-			$link
+		return wi_build_consent_label_html(
+			'I have read and understood the Privacy Policy',
+			'Privacy Policy',
+			$url,
+			$class_attr
 		);
 	}
 }
@@ -700,6 +822,13 @@ if ( ! function_exists( 'wi_get_lp_optin_privacy_policy_label_html' ) ) {
 			$raw = trim( (string) $webinar_data->lp_optin_privacy_policy );
 		}
 		if ( '' !== $raw ) {
+			// A stored value that is only the plugin's own built-in English default (written by
+			// the 4.10.16/4.10.17 backfill or by a campaign import) must not freeze the label in
+			// English for a German campaign — render the translatable default instead. A host's
+			// own wording (even with a link) keeps its text and is returned unchanged.
+			if ( function_exists( 'wi_is_builtin_default_privacy_label' ) && wi_is_builtin_default_privacy_label( $raw ) ) {
+				return wp_kses_post( wi_get_default_lp_optin_privacy_policy_html() );
+			}
 			return wp_kses_post( $raw );
 		}
 
@@ -825,6 +954,14 @@ if ( ! function_exists( 'wi_strip_private_campaign_fields' ) ) {
 			if ( isset( $clone->wi_100ms_language_streams ) ) {
 				$clone->wi_100ms_language_streams = wi_strip_private_stream_codes( $clone->wi_100ms_language_streams );
 			}
+			// #FUND-HANDTEST (2026-09-29): this is the ONE place every campaign record passes
+			// before it is handed to a browser (all `'webinar' => …` localizes call it), so the
+			// one-click token in its CTA markup is made safe HERE — resolved for this request's
+			// participant or emptied, never left as the `{WI_AT}` template. See
+			// wi_cta_localized_record_secure_wi_at() (inc/callback.php).
+			if ( function_exists( 'wi_cta_localized_record_secure_wi_at' ) ) {
+				$clone = wi_cta_localized_record_secure_wi_at( $clone );
+			}
 			return $clone;
 		}
 		if ( is_array( $record ) ) {
@@ -833,6 +970,9 @@ if ( ! function_exists( 'wi_strip_private_campaign_fields' ) ) {
 			}
 			if ( isset( $record['wi_100ms_language_streams'] ) ) {
 				$record['wi_100ms_language_streams'] = wi_strip_private_stream_codes( $record['wi_100ms_language_streams'] );
+			}
+			if ( function_exists( 'wi_cta_localized_record_secure_wi_at' ) ) {
+				$record = wi_cta_localized_record_secure_wi_at( $record );
 			}
 			return $record;
 		}
@@ -1068,6 +1208,7 @@ function webinarignition_parse_registration_page_data( $webinarId, $rawWebinarDa
 			'wrong_code_text'       => __( 'The entered code is incorrect.', 'webinar-ignition' ),
 			'verify_email'          => esc_html__( 'Please enter a valid email address', 'webinar-ignition' ),
 			'email_required'        => esc_html__( 'Email required', 'webinar-ignition' ),
+			'payment_unavailable'   => esc_html__( 'Payment is not ready yet. Please reload the page and try again.', 'webinar-ignition' ),
 			'email_real_access'     => esc_html__( 'Please use a real email address for your webinar access.', 'webinar-ignition' ),
 			'disposable_email_message' => esc_html__( 'Please use a real email address. Temporary email services are not allowed.', 'webinar-ignition' ),
 			'bot_submission'        => esc_html__( 'This could be a bot registration, please open the link in the mail in a different browser.', 'webinar-ignition' ),
@@ -1568,7 +1709,10 @@ if ( ! defined( 'WEBINAR_IGNITION_DISABLE_LOGIN_ON_REGISTER' ) || WEBINAR_IGNITI
 
 		// Cookie-only participant session (no WP subscriber creation).
 		if ( function_exists( 'wi_participant_session_issue_from_lead' ) ) {
-			wi_participant_session_issue_from_lead( $webinar_id, $lead_id, $user_email, $user_display_name );
+			// Stufe B ('auto', Gabelung 2): the TY render path. When the request still carries a
+			// valid ?wi_ptab it is the registration's own hop in the same tab — tab-bound, nothing
+			// browser-wide. Without the handle (the mail-link click) it settles browser-wide.
+			wi_participant_session_issue_from_lead( $webinar_id, $lead_id, $user_email, $user_display_name, 'auto' );
 		} elseif ( function_exists( 'wi_webinar_cookie_set' ) ) {
 			wi_webinar_cookie_set( $webinar_id, $lead_id );
 		}
@@ -3029,14 +3173,18 @@ function wi_hydrate_lead_row_for_display( $lead_row, $webinar_data = null ) {
 }
 
 /**
- * Canonical participant lead for live room, CTA, Q&A (DB, legacy hash, optional synthetic stub).
+ * RAW resolution of a participant lead — no host guard. Internal.
+ *
+ * Only for callers that must SEE the foreign lead in order to CLASSIFY it (the
+ * wi_participant_lid_foreign_for_current_host() detector). Every READER must use
+ * wi_resolve_participant_lead() so the central Stufe-B host guard applies.
  *
  * @param string      $lid              Lead hash or numeric id.
  * @param object|null $webinar_data     Campaign.
  * @param bool        $allow_synthetic  Allow orphan valid hash stub.
  * @return object|null
  */
-function wi_resolve_participant_lead( $lid, $webinar_data = null, $allow_synthetic = true ) {
+function wi_resolve_participant_lead_raw( $lid, $webinar_data = null, $allow_synthetic = true ) {
 	$lid = trim( (string) $lid );
 	if ( '' === $lid ) {
 		return null;
@@ -3055,6 +3203,55 @@ function wi_resolve_participant_lead( $lid, $webinar_data = null, $allow_synthet
 		$row = wi_hydrate_lead_row_for_display( $row, $webinar_data );
 	}
 	return is_object( $row ) ? $row : null;
+}
+
+/**
+ * Canonical participant lead for live room, CTA, Q&A (DB, legacy hash, optional synthetic stub).
+ *
+ * Stufe B FUND 1 (2026-10-02) — CENTRAL host guard. This is the ONE resolver every reader
+ * (thank-you, room, Q&A, chat, calendar, grid, Ajax) goes through, so the guard lives here
+ * once: a logged-in host/admin who opens a FOREIGN ?lid must not receive that lead's
+ * name/address. Anonymous participants are untouched (guard returns false), a real logged-in
+ * participant without a host signal is untouched, and the host's own address always resolves
+ * (self-test). Host PREVIEW is deliberately exempt — there the host is meant to see the lead
+ * (wi_participant_lead_is_foreign_for_current_host() knows wi_is_host_preview_request()).
+ *
+ * Known boundary: a lead that carries only a name and no e-mail cannot be compared, so the
+ * guard cannot classify it as foreign and lets it through. That case is not silently guessed.
+ *
+ * Stufe B FUND C (2026-10-02) — NUMERIC LID GATE. A personal participant link always carries a
+ * 40-hex hash (wi_qa_lid_hash_is_valid); a raw numeric lead id is NEVER proof of identity. Without
+ * this gate an anonymous guest could send ?lid=<numeric id> (or POST lead=<numeric id>) and the raw
+ * lookup would hand back a STRANGER's name/e-mail — the same class as FUND 3 in the chat path.
+ * Numeric lids therefore only resolve inside a host preview (wi_is_host_preview_request() /
+ * wi_live_room_host_preview_identity_active()); everywhere else identity IS the hash. Trusted
+ * server-side callers that resolve a numeric id from their own signed cookie/tab identity do not go
+ * through this resolver (see wi_lead_row_from_participant_session / wi_webinar_cookie_get_participant),
+ * so cookie-mode participants are untouched.
+ *
+ * @param string      $lid              Lead hash or numeric id.
+ * @param object|null $webinar_data     Campaign.
+ * @param bool        $allow_synthetic  Allow orphan valid hash stub.
+ * @return object|null
+ */
+function wi_resolve_participant_lead( $lid, $webinar_data = null, $allow_synthetic = true ) {
+	$wi_lid_trim = trim( (string) $lid );
+	if ( '' !== $wi_lid_trim && ! wi_qa_lid_hash_is_valid( $wi_lid_trim ) ) {
+		$wi_numeric_preview = ( function_exists( 'wi_is_host_preview_request' ) && wi_is_host_preview_request( $webinar_data ) )
+			|| ( function_exists( 'wi_live_room_host_preview_identity_active' ) && wi_live_room_host_preview_identity_active( $webinar_data ) );
+		if ( ! $wi_numeric_preview ) {
+			return null;
+		}
+	}
+	$row = wi_resolve_participant_lead_raw( $lid, $webinar_data, $allow_synthetic );
+	if ( ! is_object( $row ) ) {
+		return null;
+	}
+	if ( function_exists( 'wi_participant_lead_is_foreign_for_current_host' )
+		&& wi_participant_lead_is_foreign_for_current_host( $row, $webinar_data ) ) {
+		return null;
+	}
+	return $row;
 }
 
 function wi_qa_resolve_attendee_from_lid( $lid, $webinar_data = null ) {
@@ -3325,19 +3522,70 @@ function wi_resolve_host_preview_lead_from_poll_key( $key, $webinar_data = null 
 	return is_object( $lead ) ? $lead : null;
 }
 
-function wi_live_room_host_preview_identity_active( $webinar_data = null ) {
+/**
+ * ONE truth for "this request is a host/admin preview of the live room".
+ *
+ * Before this, a preview was recognised in three different spellings in three different places
+ * (the plugin's own preview page URL, `?preview=1` and POST `host_view=1`, `lid=11111` here; a
+ * raw `isset($_GET['preview'])` in the CTA seed; a raw `$_GET['isPreview']` in the two poll
+ * endpoints in inc/callback.php). The CTA locks on the wait/closed/replay surfaces and the
+ * identity helpers must all give the SAME answer, so the check lives here once and everyone calls
+ * it — wi_live_room_host_preview_identity_active() and wi_woo_cta_example_is_host_preview()
+ * included. Accepted spellings:
+ *   - the plugin's own preview page URL (WebinarignitionManager::webinarignition_url_is_preview_page())
+ *   - `?wi_preview=1` (the marker inc/wi-bot-defense.php:65 already knows)
+ *   - `?preview=1` / `?preview=true`
+ *   - `?isPreview=true` (the spelling the old poll locks carried, and the one the room's own poll
+ *     sends for a preview: assets/webinarignition-cta-live-frontend-a312.js:7853/6006)
+ *   - `host_view=1` in the POST body (the room's own form) or in the URL
+ *   - `?lid=11111` / `?lead_id=11111` (the preview sentinel lead)
+ *
+ * A GUEST NEVER PASSES. For everything above the capability gate runs FIRST
+ * (wi_current_user_can_live_host_controls(), inc/wi-frontend-functions.php:707: `manage_options`
+ * or `edit_published_pages` on a logged-in user). Without it every spelling above is worth
+ * nothing — that is exactly what keeps a visitor on the countdown/replay page from pulling CTAs
+ * with a hand-typed `?wi_preview=1` or `?isPreview=true`.
+ *
+ * The two CTA poll endpoints in inc/callback.php add ONE further, cookie-independent proof on top
+ * (see wi_cta_ajax_request_is_host_preview() right below): inc/wi-frontend-functions.php is not
+ * loaded inside admin-ajax at all (Webinarignition::frontend_includes() runs only when
+ * `! is_admin()`; measured 2026-09-29 on the demo, see the note in inc/wi-woo-cta-example.php:334),
+ * so without a second proof a host preview would lose its CTAs on a non-live surface. That second
+ * proof is a server-issued token, never a query spelling, and it deliberately does NOT live in this
+ * function: this one stays exactly "spelling AND capability" so a guest can never talk it into a
+ * `true`.
+ *
+ * @param object|null $webinar_data Campaign row (unused, kept for signature parity).
+ * @return bool
+ */
+function wi_is_host_preview_request( $webinar_data = null ) {
+	unset( $webinar_data );
+	// Guests and ordinary participants never qualify — the capability check comes first.
 	if ( ! function_exists( 'wi_current_user_can_live_host_controls' ) || ! wi_current_user_can_live_host_controls() ) {
 		return false;
 	}
+	// 1) The plugin's own preview page.
 	if ( class_exists( 'WebinarignitionManager' ) && WebinarignitionManager::webinarignition_url_is_preview_page() ) {
+		return true;
+	}
+	// 2) Explicit preview flags — every spelling that is in use.
+	if ( isset( $_GET['wi_preview'] ) && wp_validate_boolean( wp_unslash( $_GET['wi_preview'] ) ) ) {
 		return true;
 	}
 	if ( isset( $_GET['preview'] ) && wp_validate_boolean( wp_unslash( $_GET['preview'] ) ) ) {
 		return true;
 	}
+	if ( isset( $_GET['isPreview'] ) && 'true' === strtolower( trim( (string) wp_unslash( $_GET['isPreview'] ) ) ) ) {
+		return true;
+	}
+	// 3) host_view — POST (the room's own form) and GET (a hand-built preview link).
 	if ( ! empty( $_POST['host_view'] ) && '1' === (string) wp_unslash( $_POST['host_view'] ) ) {
 		return true;
 	}
+	if ( ! empty( $_GET['host_view'] ) && '1' === (string) wp_unslash( $_GET['host_view'] ) ) {
+		return true;
+	}
+	// 4) The preview sentinel lead id.
 	$wi_preview_lid = '';
 	if ( isset( $_GET['lid'] ) ) {
 		$wi_preview_lid = trim( (string) wp_unslash( $_GET['lid'] ) );
@@ -3351,7 +3599,58 @@ function wi_live_room_host_preview_identity_active( $webinar_data = null ) {
 }
 
 /**
+ * CTA payload request: host preview — the answer the two AJAX poll endpoints need.
+ *
+ * It is wi_is_host_preview_request() OR the server-issued preview POLL KEY. The key is a 20-char
+ * random token handed out only while a preview page is rendered (wi_store_host_preview_lead_for_poll(),
+ * 15-minute transient) and sent back by the preview's own poll
+ * (assets/webinarignition-cta-live-frontend-a312.js: settings.host_preview_key). It is needed
+ * because admin-ajax never loads inc/wi-frontend-functions.php — measured 2026-09-29 on the demo:
+ * `function_exists('wi_current_user_can_live_host_controls')` is false inside the CTA poll, so the
+ * capability gate above can never answer there. The same reason
+ * wi_woo_cta_example_is_host_preview() uses this key (see its note). Nothing a caller can GUESS,
+ * and no participant's page ever carries it (the key is created only while
+ * wi_live_room_host_preview_identity_active() held true at render).
+ *
+ * @param object|null $webinar_data     Campaign row.
+ * @param string      $preview_poll_key Preview key from the request, or ''.
+ * @return bool
+ */
+function wi_cta_ajax_request_is_host_preview( $webinar_data = null, $preview_poll_key = '' ) {
+	if ( function_exists( 'wi_is_host_preview_request' ) && wi_is_host_preview_request( $webinar_data ) ) {
+		return true;
+	}
+	$preview_poll_key = trim( (string) $preview_poll_key );
+	if ( '' === $preview_poll_key || ! function_exists( 'wi_resolve_host_preview_lead_from_poll_key' ) ) {
+		return false;
+	}
+	return is_object( wi_resolve_host_preview_lead_from_poll_key( $preview_poll_key, $webinar_data ) );
+}
+
+/**
+ * Host live-room preview: is the CURRENT request such a preview?
+ *
+ * 2026-10-01 (Tobias): the raw checks that used to live here (URL preview page, `?preview`,
+ * POST `host_view`, `lid=11111`) moved into wi_is_host_preview_request() without a loss — that
+ * function knows those four and additionally `wi_preview` and `isPreview=true`, and it carries
+ * the same capability gate (guests out). ONE truth instead of two that could drift apart.
+ *
+ * @param object|null $webinar_data Campaign row (unused, kept for existing callers).
+ * @return bool
+ */
+function wi_live_room_host_preview_identity_active( $webinar_data = null ) {
+	return function_exists( 'wi_is_host_preview_request' ) && wi_is_host_preview_request( $webinar_data );
+}
+
+/**
  * True when a registration/CTA value is still an unreplaced editor placeholder token.
+ *
+ * TITLE, SALUTATION and SALUTATION_CODE joined the list on 2026-09-30 (Tobias: "niemals ein
+ * Platzhalter-Wort oder ein Rest ({EMAIL}, EMAIL, TITLE, 0)"): the one-click link the console
+ * hands the host carries `sal=SALUTATION` (and before that a `sal=TITLE` that put the WEBINAR
+ * title into the registrant's salutation box — see inc/assets/class-admin-scripts.php), and a
+ * participant who opens such a link before anything filled it must get an EMPTY field, never
+ * the word.
  *
  * @param string $value Raw value.
  * @return bool
@@ -3368,7 +3667,7 @@ function wi_is_cta_placeholder_literal( $value ) {
 	if ( $decoded !== $value && preg_match( '/^\{[A-Z0-9_:]+\}$/', $decoded ) ) {
 		return true;
 	}
-	return in_array( strtoupper( $value ), array( 'FIRSTNAME', 'EMAIL', 'REASON', 'LASTNAME', 'FULLNAME', 'PHONENUM', 'NAME' ), true );
+	return in_array( strtoupper( $value ), array( 'FIRSTNAME', 'EMAIL', 'REASON', 'LASTNAME', 'FULLNAME', 'PHONENUM', 'NAME', 'TITLE', 'SALUTATION', 'SALUTATION_CODE' ), true );
 }
 
 /**

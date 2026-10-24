@@ -229,7 +229,7 @@ echo esc_html( $wi_header_title );
 						name="webinarURLName2"
 						id="webinarURLName2_title"
 						value="<?php $wi_edit_title = ( is_object( $webinar_data ) && ! empty( $webinar_data->webinarURLName2 ) ) ? $webinar_data->webinarURLName2 : get_the_title( $data->postID ); if ( empty( $wi_edit_title ) ) { $wi_edit_title = $data->appname; } echo esc_attr( $wi_edit_title ); ?>"
-						style="background: transparent;color: white;font-size: 22px;border: unset;font-weight: 700;"
+						style="background: transparent;color: #3c2f26;font-size: 22px;border: unset;font-weight: 700;"
 					>
 				</span>
 
@@ -283,6 +283,23 @@ echo esc_html( $wi_header_title );
 		</span>
 	</div>
 
+	<?php
+	// M4 (Tobias 2026-10-02, Handy-Screenshot): Die Sticky-Leiste .appactionz (mit #saveIt)
+	// gehört dem klassischen WI-Editor — sie wird oben in dieser Datei gerendert und von
+	// assets/webinarignition-admin.js (Zeile ~102) beim Scrollen auf position: fixed gezogen.
+	// Im KI-Agenten (Tab "AI Assistant" = eingebettetes Agent-iframe, wi_embed=1) wird sie
+	// nicht gebraucht: der Agent speichert Fakten und Chat selbst im Browser-Cache, es gibt
+	// dort keine Settings. Deshalb ausblenden — aber NUR solange der Agent-Tab gewählt ist
+	// (wiEarlyMarkNav setzt .editSelected auf .editNav .editItem). Andere Tabs/Seiten bleiben
+	// unberührt, die Speichern-Funktion wird nirgends abgeschaltet. :has reagiert live auf den
+	// Tabwechsel. Der Fokusmodus läuft IM iframe, also zwangsläufig bei gewähltem Agent-Tab —
+	// die Leiste ist dort bereits weg.
+	?>
+	<style id="wi-agent-hide-savebar">
+		body:has(.editNav .editItem[tab="tabAgent"].editSelected) .editTop .appactionz {
+			display: none !important;
+		}
+	</style>
 
 	<br clear="all">
 

@@ -155,23 +155,68 @@ function webinarignition_dashboard() {
     $statusCheck->account_url = $site_url . '/wp-admin/admin.php?page=webinarignition-dashboard-account';
     $statusCheck->name = '';
     $webinarignition_dashboard_link = admin_url( '?page=webinarignition-dashboard' );
+    // "Freemius Account"-Knopf entfernt (Tobias 2026-10-06): Der Knopf sass
+    // oben rechts im WI-Kopf und wirkte dort wie ein Fremdkoerper ("wie ein Abi").
+    // Der Lizenz-/Konto-Weg bleibt ueber das WI-Menue "Account" erreichbar
+    // (dashboard-account), es geht also keine Funktion verloren. Der Merker
+    // bleibt definiert, damit spaeterer Code ihn gefahrlos lesen kann.
     $wi_show_freemius_account = false;
-    if ( webinarignition_fs()->is__premium_only() && function_exists( 'webinarignition_fs' ) && !webinarignition_fs()->is_pending_activation() && webinarignition_fs()->is_registered() ) {
-        $wi_show_freemius_account = $statusCheck && !empty( $statusCheck->account_url );
-    }
     $wi_show_manage_license = $statusCheck && !(empty( $statusCheck ) || '' === $statusCheck->switch || !empty( $statusCheck->is_fs ) || empty( $statusCheck->keyused ));
     ?>
 	<div id="mWrapper">
-		<div id="mHeader" style="background-color: #353337;">
+		<?php 
+    // Graue Marke NUR ohne Lizenz (Tobias 2026-10-06).
+    //
+    // Frueher stand hier !empty($statusCheck->is_free) — das war FALSCH: der
+    // Premium-Zweig setzt is_free ebenfalls auf 1 (Zeile ~172 in dieser Datei),
+    // dadurch wurde auch die bezahlte Version grau.
+    //
+    // Wahrheit ist wi_plan_is_paid() (inc/wi-plan-matrix.php): Trial zaehlt als
+    // bezahlt, eine abgelaufene Lizenz nicht. Freigeschaltet in beiden Zweigen:
+    //  - Premium:   $wi_has_paid_plan (oben gesetzt, VOR dem Ueberschreiben)
+    //  - Free-Build: gibt es kein wi_plan_is_paid(), dann greift $statusCheck->is_free
+    $wi_head_is_free = ( function_exists( 'wi_plan_is_paid' ) ? !wi_plan_is_paid() : !empty( $statusCheck->is_free ) || !empty( $is_free ) );
+    ?>
+		<div id="mHeader" class="<?php 
+    echo ( $wi_head_is_free ? 'wi-head--free' : 'wi-head--paid' );
+    ?>" style="background-color: #f9f6ee;">
 			<div id="mLogo">
 				<div class="webinar_logo_license_cont">
 					<div class="mLogoIMG">
 					<?php 
+    // Cremefarbener Kopf (Tobias 2026-10-05): die weisse Bild-Wortmarke waere auf
+    // Creme unsichtbar ("Webinar" ist weiss im PNG). Darum Flamme als Bild +
+    // dunkler Schriftzug als Text — lesbar auf hellem Grund, gleiche Marke.
+    $wi_flame_src = esc_url( WEBINARIGNITION_URL . 'images/wi-flame-icon.png' );
+    $wi_home_link = $webinarignition_dashboard_link ?? '';
     ?>
-								<img class="welogo" style="padding-top: 10px;" src="<?php 
-    echo esc_url( WEBINARIGNITION_URL );
-    ?>images/webinarignition-white-grey.png" width="284" alt="" border="0">		
-							<?php 
+						<?php 
+    if ( !empty( $wi_home_link ) ) {
+        ?>
+							<a class="wi-brand-mark" href="<?php 
+        echo esc_url( $wi_home_link );
+        ?>">
+						<?php 
+    } else {
+        ?>
+							<span class="wi-brand-mark">
+						<?php 
+    }
+    ?>
+							<img class="wi-brand-flame" src="<?php 
+    echo $wi_flame_src;
+    ?>" alt="" border="0">
+							<span class="wi-brand-word">Webinar<em>Ignition</em></span>
+						<?php 
+    if ( !empty( $wi_home_link ) ) {
+        ?>
+							</a>
+						<?php 
+    } else {
+        ?>
+							</span>
+						<?php 
+    }
     ?>
 					</div>
 
@@ -225,20 +270,10 @@ function webinarignition_dashboard() {
     ?>
 				<div class="wi-head-btns-wrap">
 				<?php 
-    if ( $wi_show_freemius_account ) {
-        ?>
-						<a href="<?php 
-        echo esc_url( $statusCheck->account_url );
-        ?>" class="btn btn-primary mSupport" title="<?php 
-        esc_html_e( 'License bought after 01/2021', 'webinar-ignition' );
-        ?>">
-							<i class="icon-user" style="margin-right: 5px;"></i>
-							Freemius <?php 
-        esc_html_e( 'Account', 'webinar-ignition' );
-        ?>
-						</a>
-				<?php 
-    }
+    // "Freemius Account"-Knopf entfernt (Tobias 2026-10-06): Der Knopf
+    // sass oben rechts im WI-Kopf und wirkte dort wie ein Fremdkoerper.
+    // Der Lizenz-/Konto-Weg bleibt ueber das WI-Menue "Account"
+    // (dashboard-account) erreichbar — es geht keine Funktion verloren.
     ?>
 				</div>
 				<?php 

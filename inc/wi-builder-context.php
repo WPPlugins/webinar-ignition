@@ -10,6 +10,35 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+if ( ! function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+	/**
+	 * Normalize the quote escaping a page builder stores around a WI shortcode, so ONE matcher
+	 * works for every form. Builders keep the shortcode inside a JSON attribute
+	 * (Kubio/Gutenberg/WPBakery/Elementor), which turns a quote into one of:
+	 *   - JSON-unicode:      \u0022  -> "   and   \u0027 -> '   (one or more leading backslashes)
+	 *   - backslash-escaped: \"     -> "   and   \'     -> '
+	 *   - HTML entities:     &quot; &apos; &#34; &#39; &#x22; &#x27; (also &#034; / &#x022; / &apos;)
+	 * Plain quotes stay untouched; only quotes are decoded, nothing else about the string.
+	 * This is the ONE shared source (#Builder-Escape, Fremd-Fund 2026-09-27) and it lives here
+	 * because this file is loaded on every request — admin AND anonymous frontend — unlike
+	 * wi-builder-panel.php (admin/builder only) and wi-host-task-bar.php (agent stack only).
+	 *
+	 * @param string $content Raw post_content, block markup or builder meta.
+	 * @return string
+	 */
+	function wi_normalize_shortcode_quotes( $content ) {
+		if ( ! is_string( $content ) || '' === $content ) {
+			return '';
+		}
+		$out = preg_replace( '/\\\\+u0022/i', '"', $content );
+		$out = preg_replace( '/\\\\+u0027/i', "'", $out );
+		$out = preg_replace( '/\\\\+"/', '"', $out );
+		$out = preg_replace( '/\\\\+\'/', "'", $out );
+		$out = preg_replace( '/&(?:quot|#0*34|#x0*22);/i', '"', $out );
+		$out = preg_replace( '/&(?:apos|#0*39|#x0*27);/i', "'", $out );
+		return is_string( $out ) ? $out : $content;
+	}
+}
 
 /**
  * Repair WordPress's `stylesheet_root` / `template_root` options when a builder
@@ -1111,6 +1140,61 @@ if ( ! function_exists( 'wi_filter_sample_permalink_for_gb_modern_room_edit_page
 	add_filter( 'get_sample_permalink', 'wi_filter_sample_permalink_for_gb_modern_room_edit_page', 10, 5 );
 }
 
+if ( ! function_exists( 'wi_webinar_id_placeholder_quote_patterns' ) ) {
+	/**
+	 * Quote patterns (plain + every builder escape form) that may wrap a WI webinar id attribute.
+	 *
+	 * #Builder-Escape (2026-09-28): Kubio/Gutenberg/WPBakery/Elementor keep the shortcode inside a
+	 * JSON attribute, so the quotes around the value arrive escaped as `\"` / `\'`, JSON-unicode
+	 * `\u0022` / `\u0027` (one or more leading backslashes) or as HTML entities (`&quot;` `&apos;`
+	 * `&#34;` `&#39;` `&#x22;` `&#x27;`, incl. zero-padded forms). Kept in sync with
+	 * {@see wi_normalize_shortcode_quotes()} — but here they are only *recognized*, never rewritten.
+	 *
+	 * @return array{double:string,single:string}
+	 */
+	function wi_webinar_id_placeholder_quote_patterns() {
+		return array(
+			'double' => '(?:\\\\+u0022|\\\\+"|&(?i:quot|#0*34|#x0*22);|")',
+			'single' => '(?:\\\\+u0027|\\\\+\'|&(?i:apos|#0*39|#x0*27);|\')',
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_webinar_id_placeholder_attr_regex' ) ) {
+	/**
+	 * Regex for `id=<quote><placeholder><quote>` across every builder escape form.
+	 *
+	 * The literal str_replace() pairs in
+	 * {@see webinarignition_replace_wi_webinar_id_placeholders_in_content()} never match an escaped
+	 * attribute, so an escaped `id=\"0\"` stayed `0` forever and the page lost its campaign. Groups:
+	 * 1 = opening quote string, 2 = placeholder, 3 = closing quote string — both quotes captured
+	 * verbatim so a caller can write them back byte-for-byte.
+	 *
+	 * @return string PCRE pattern.
+	 */
+	function wi_webinar_id_placeholder_attr_regex() {
+		$quotes = wi_webinar_id_placeholder_quote_patterns();
+		$either = $quotes['double'] . '|' . $quotes['single'];
+		return '/id=(' . $either . ')(0|\[WEBINAR_ID\]|WEBINARID)(' . $either . ')/';
+	}
+}
+
+if ( ! function_exists( 'wi_webinar_id_placeholder_quote_is_double' ) ) {
+	/**
+	 * True when a captured quote string resolves to a double quote (any escape form).
+	 *
+	 * Keeps opening/closing quotes in the same class while leaving the captured bytes untouched, so
+	 * a builder's own escaping survives (write-preserving — no normalization of the content).
+	 *
+	 * @param string $quote Captured opening/closing quote string.
+	 * @return bool
+	 */
+	function wi_webinar_id_placeholder_quote_is_double( $quote ) {
+		$quotes = wi_webinar_id_placeholder_quote_patterns();
+		return 1 === preg_match( '/^(?:' . $quotes['double'] . ')$/', (string) $quote );
+	}
+}
+
 if ( ! function_exists( 'webinarignition_replace_wi_webinar_id_placeholders_in_content' ) ) {
 	/**
 	 * Replace unreplaced webinar ID tokens inside page content / shortcodes.
@@ -1133,6 +1217,26 @@ if ( ! function_exists( 'webinarignition_replace_wi_webinar_id_placeholders_in_c
 		$content = str_replace( "id='WEBINARID'", "id='" . $cid . "'", $content );
 		$content = str_replace( 'id="[WEBINAR_ID]"', 'id="' . $cid . '"', $content );
 		$content = str_replace( "id='[WEBINAR_ID]'", "id='" . $cid . "'", $content );
+
+		// #Builder-Escape (write-preserving): also catch the escaped attribute forms above. Only the
+		// placeholder text is swapped; the captured opening/closing quote strings (escape kind,
+		// backslash count, HTML entity) are written back exactly as found, and the rest of the post
+		// content is never touched — so a builder's own format (e.g. escaped JSON) survives.
+		$replaced = preg_replace_callback(
+			wi_webinar_id_placeholder_attr_regex(),
+			static function ( $matches ) use ( $cid ) {
+				$open  = (string) $matches[1];
+				$close = (string) $matches[3];
+				if ( wi_webinar_id_placeholder_quote_is_double( $open ) !== wi_webinar_id_placeholder_quote_is_double( $close ) ) {
+					return $matches[0];
+				}
+				return 'id=' . $open . $cid . $close;
+			},
+			$content
+		);
+		if ( is_string( $replaced ) ) {
+			$content = $replaced;
+		}
 		return $content;
 	}
 }
@@ -1803,8 +1907,8 @@ if ( ! function_exists( 'wi_sc_fix_webinar_id_placeholders_on_save' ) ) {
 		}
 		$needs_fix = false !== strpos( $content, '[WEBINAR_ID]' )
 			|| false !== stripos( $content, 'WEBINARID' )
-			|| false !== strpos( $content, 'id="0"' )
-			|| false !== strpos( $content, "id='0'" );
+			|| ( function_exists( 'wi_webinar_id_placeholder_attr_regex' )
+				&& 1 === preg_match( wi_webinar_id_placeholder_attr_regex(), $content ) );
 		if ( ! $needs_fix ) {
 			return;
 		}
@@ -1845,6 +1949,9 @@ if ( ! function_exists( 'wi_render_wi_shortcode_block_editor_placeholder' ) ) {
 		}
 		$id_attr = '';
 		$block_attr = '';
+		if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+			$shortcode = wi_normalize_shortcode_quotes( $shortcode ); // #Builder-Escape.
+		}
 		if ( preg_match( '/\[wi_webinar_block\s+(.*)\]/i', $shortcode, $m_sc ) ) {
 			$_parsed = shortcode_parse_atts( $m_sc[1] );
 			if ( is_array( $_parsed ) ) {

@@ -66,6 +66,31 @@
 		} );
 	}
 
+	/* A relay overload answers 502/503 — the upstream model was not reached, so NOTHING was
+	   applied; retry that ONCE. 504 (gateway TIMEOUT) is deliberately NOT retried: the upstream
+	   may have received and processed the request, and /chat has write paths, so a retry could
+	   apply twice. Any other error is never retried. */
+	function chatPost( body, attempt ) {
+		attempt = attempt || 0;
+		return api( '/chat', 'POST', body ).catch( function ( err ) {
+			var s = err && err.status;
+			var busy = ( s === 502 || s === 503 );
+			if ( busy && attempt < 1 ) {
+				if ( typeof showThinking === 'function' && cfg.i18n.retrying ) { showThinking( cfg.i18n.retrying ); }
+				return new Promise( function ( res ) { setTimeout( res, 1200 ); } ).then( function () {
+					return chatPost( body, attempt + 1 );
+				} );
+			}
+			if ( busy ) {
+				var e = new Error( cfg.i18n.busy || cfg.i18n.error );
+				e.status = s;
+				e.code = 'relay_busy';
+				throw e;
+			}
+			throw err;
+		} );
+	}
+
 	// The footer script is printed BEFORE the markup (footer scripts fire at wp_footer 20,
 	// the edit-agent markup at wp_footer 99), so every element lookup and every listener
 	// must run after the DOM is ready — same ready() guard as wi-host-task-bar.js. Running
@@ -107,6 +132,40 @@
 	// engine accepts as `recent`). Loaded from /agent/sessions and written back on every turn.
 	var thread = [];
 	var sending = false;
+	// DER FLUSS (Tobias 2026-10-06): der zuletzt offene Register-Schritt. Ein Chip-Klick
+	// meldet ihn zusammen mit dem Chip als flow_step/flow_choice — dann rechnet der Relay
+	// exakt, statt den Weg aus dem Chip-Text zu erraten.
+	var feaFlowStep = '';
+	// DIE STRECKE (Tobias 2026-10-08): welche Route (standard/evergreen) laeuft — aus
+	// res.flow.strecke der letzten Antwort, genau wie feaFlowStep. Reist als flow_strecke;
+	// ohne Strecke in der Antwort wird der alte Stand GELOESCHT.
+	var feaFlowStrecke = '';
+	// DIE SITZUNGS-KENNUNG (Tobias 2026-10-08): dasselbe Muster wie im Prompter
+	// (inc/wi-prompter/wi-prompter.js wipFlowSessionId): 16 Byte aus crypto, Hex, einmal
+	// erzeugt und in localStorage gemerkt. Eigener Schlüssel je Tuer (der Relay erinnert die
+	// Position unter EINER Kennung). Ohne localStorage: keine Kennung.
+	function feaFlowSessionId() {
+		try {
+			var k = 'wiMiniFlowSid_v1';
+			var v = window.localStorage.getItem( k );
+			if ( v && /^[a-f0-9]{8,32}$/i.test( v ) ) { return v; }
+			var neu = '';
+			try {
+				if ( window.crypto && window.crypto.getRandomValues ) {
+					var buf = new Uint8Array( 16 );
+					window.crypto.getRandomValues( buf );
+					for ( var i = 0; i < buf.length; i++ ) { neu += ( '0' + buf[ i ].toString( 16 ) ).slice( -2 ); }
+				}
+			} catch ( e ) { /* Rueckfall unten */ }
+			if ( ! neu ) {
+				neu = ( Date.now().toString( 16 ) + Math.random().toString( 16 ).slice( 2 ) ).slice( 0, 32 );
+			}
+			window.localStorage.setItem( k, neu );
+			return neu;
+		} catch ( e ) {
+			return '';
+		}
+	}
 	// #sichtbar (2026-09-15): meldet einen fehlgeschlagenen History-POST genau einmal pro
 	// Fehlerserie (der naechste erfolgreiche POST setzt es zurueck) — kein Spam im Chat.
 	var feaSaveFailReported = false;
@@ -118,6 +177,9 @@
 	// W4: the exact text the host selected on the page, quoted into the next message so the
 	// brain changes precisely that spot. null when nothing is quoted.
 	var pendingQuote = null;
+	// #BildPrompt (Tobias 2026-09-26): das im Mini-Agent angeklickte Bild der Seite. Reist als
+	// verdeckter `image_ctx` mit dem naechsten Turn (nie sichtbar im Chat). null = kein Bild.
+	var pendingImage = null;
 	// Session id under which this admin's history lives. Starts as the per-admin deterministic
 	// `fea<campaign_id>u<uid>` the enqueue passes in (never the Studio's shared `fe<campaign_id>`
 	// row — the two must not overwrite each other). When the server forks a session another admin
@@ -193,24 +255,47 @@
 	// Läufe werden als echte <ul>/<li> dargestellt statt als rohe Spiegelstriche. Es ist
 	// reine Darstellung — der gespeicherte/gesendete Text bleibt unangetastet. feaAppendText
 	// bleibt der Inline-Renderer (fett + Hex); diese Funktion steuert nur die Blockstruktur.
+	// #Steps (2026-09-27): nummerierte Schritt-Zeilen ("1)", "2)", "1.") werden als <ol>
+	// dargestellt, eine allein stehende "**…**"-Zeile als Ueberschrift-Block, und eine leere
+	// Zeile trennt echte Absaetze (statt sie in den Fließtext zu schleifen). Ebenfalls reine
+	// Darstellung — der gespeicherte und gesendete Text bleibt unveraendert.
+	// Gepufferten Fließtext als echte Absaetze absetzen: eine leere Zeile trennt zwei Absaetze.
+	function feaFlushParagraphs( entry, buf ) {
+		var blocks = String( buf ).replace( /\n+$/, '' ).split( /\n[ \t]*\n/ );
+		for ( var b = 0; b < blocks.length; b++ ) {
+			var chunk = blocks[ b ].replace( /^\n+|\n+$/g, '' );
+			if ( chunk === '' ) {
+				continue;
+			}
+			var p = document.createElement( 'p' );
+			p.className = 'wi-fea-p';
+			feaAppendText( p, chunk );
+			entry.appendChild( p );
+		}
+	}
 	function feaAppendMessage( entry, text ) {
 		var norm = String( text == null ? '' : text ).replace( /\r\n?/g, '\n' );
 		var lines = norm.split( '\n' );
 		var bulletRe = /^ {0,3}(?:-|\*|•) (?!\s*$)(.*)$/;
+		// Schritt-Zeile: "1) …"/"2) …" oder "1. …" — reine Nummerierung am Zeilenanfang.
+		var stepRe = /^ {0,3}(\d{1,3})[.)]\s+(?!\s*$)(.*)$/;
+		// Allein stehende Fett-Zeile ("**Titel**") = Ueberschrift-Block, nicht Inline-Fett.
+		var headRe = /^ {0,3}\*\*([^*]+)\*\*[ \t]*$/;
 		var buf = '';
 		var list = null;   // offener <ul>, null wenn kein Bullet-Lauf läuft
+		var steps = null;  // offene <ol>, null wenn kein Schritt-Lauf läuft
 		var i, line, m;
 		for ( i = 0; i < lines.length; i++ ) {
 			line = lines[ i ];
-			m = bulletRe.exec( line );
-			if ( m ) {
+			if ( ( m = bulletRe.exec( line ) ) ) {
 				// Bullet-Zeile: zuerst den gepufferten Fließtext absetzen. Abschließende
 				// Newlines trimmen — die Blockgrenze zur Liste stellt den Umbruch ohnehin her,
 				// sonst entstünde (pre-wrap) eine leere Extra-Zeile zwischen Überschrift/Liste.
 				if ( buf !== '' ) {
-					feaAppendText( entry, buf.replace( /\n+$/, '' ) );
+					feaFlushParagraphs( entry, buf );
 					buf = '';
 				}
+				steps = null;
 				if ( ! list ) {
 					list = document.createElement( 'ul' );
 					list.className = 'wi-fea-bullets';
@@ -219,18 +304,54 @@
 				var li = document.createElement( 'li' );
 				feaAppendText( li, m[ 1 ] );
 				list.appendChild( li );
-			} else if ( list && line.replace( /\s/g, '' ) === '' ) {
-				// Leere Zeile im laufenden Bullet-Lauf: ignorieren, die Liste läuft weiter.
+			} else if ( ( m = stepRe.exec( line ) ) ) {
+				// Nummerierte Schritt-Zeile: eigener <ol>-Lauf. Die Ziffern liefert das <ol>
+				// selbst; startet die Nummerierung nicht bei 1, wird sie uebernommen.
+				if ( buf !== '' ) {
+					feaFlushParagraphs( entry, buf );
+					buf = '';
+				}
+				list = null;
+				if ( ! steps ) {
+					steps = document.createElement( 'ol' );
+					steps.className = 'wi-fea-steps';
+					var startAt = parseInt( m[ 1 ], 10 );
+					if ( startAt > 1 ) {
+						steps.start = startAt;
+					}
+					entry.appendChild( steps );
+				}
+				var sli = document.createElement( 'li' );
+				feaAppendText( sli, m[ 2 ] );
+				steps.appendChild( sli );
+			} else if ( ( m = headRe.exec( line ) ) ) {
+				// Allein stehende **…**-Zeile: Ueberschrift-Block statt Inline-Fett.
+				if ( buf !== '' ) {
+					feaFlushParagraphs( entry, buf );
+					buf = '';
+				}
+				list = null;
+				steps = null;
+				var head = document.createElement( 'p' );
+				head.className = 'wi-fea-heading';
+				var hstrong = document.createElement( 'strong' );
+				// feaAppendText statt reinem Textknoten: ein Hex-Code in der Ueberschrift
+				// behaelt seinen Farbbalken (wie im Fließtext).
+				feaAppendText( hstrong, m[ 1 ] );
+				head.appendChild( hstrong );
+				entry.appendChild( head );
+			} else if ( ( list || steps ) && line.replace( /\s/g, '' ) === '' ) {
+				// Leere Zeile im laufenden Listen-Lauf: ignorieren, die Liste läuft weiter.
 			} else {
 				// Normale Textzeile: eine offene Liste beenden und die Zeile puffern.
 				list = null;
+				steps = null;
 				buf += line + '\n';
 			}
 		}
-		// Restlicher Fließtext: Trailing-Newlines trimmen, damit keine leere Endzeile entsteht.
-		buf = buf.replace( /\n+$/, '' );
+		// Restlicher Fließtext: als Absaetze absetzen (leere Zeile trennt).
 		if ( buf !== '' ) {
-			feaAppendText( entry, buf );
+			feaFlushParagraphs( entry, buf );
 		}
 	}
 
@@ -276,7 +397,43 @@
 		if ( threadEl.querySelector( '.wi-fea-msg--support-intro' ) ) {
 			return;
 		}
-		appendMsg( 'agent', cfg.supportIntro, 'wi-fea-msg--ok wi-fea-msg--support-intro' );
+		appendMsg( 'agent', cfg.supportIntro, 'wi-fea-msg--support-intro' );
+	}
+
+	// #HC-Migration-Usability (Tobias 2026-09-29): proactive HC opening. On a legacy HardCoded
+	// campaign the Mini cannot edit anything, so it says so the moment it opens and offers the
+	// migration as tappable chips right away — the host does not have to type into a dead end
+	// first. Text + chips come from the server (cfg.hcIntro / cfg.hcChips, one helper); a chip
+	// sends its label as a normal message, and the server turns a migration chip into the Studio
+	// hand-over (wi_agent_chat_hc_choice). Shown ONLY when the thread is empty (first open), never
+	// saved to the history — same pattern as the support greeting.
+	function feaMaybeHcGreeting() {
+		if ( ! cfg || ! cfg.hcIntro || ! cfg.hcChips || ! cfg.hcChips.length ) {
+			return;
+		}
+		// #debug/UI: mark the panel so the HC state is visible in the DOM (styling + tests).
+		try { if ( panel ) { panel.classList.add( 'wi-fea-hc-campaign' ); } } catch ( e ) { /* ignore */ }
+		// Tobias 2026-09-29: SHOW IT EVEN WITH A HISTORY. The Mini cannot edit an HC campaign, so the
+		// way forward must be visible the moment the panel opens — not only in a brand-new chat. A
+		// host who already has a chat here (like the one that produced the dead-end answer) would
+		// otherwise never see the chips. Guard only against showing it twice in one open panel.
+		if ( threadEl.querySelector( '.wi-fea-msg--hc-intro' ) ) {
+			return;
+		}
+		// Put it ON TOP of the thread, above any existing history, so it is the first thing the host
+		// sees — the migration question belongs at the start, not buried under old turns.
+		var hcMsg = appendMsg( 'agent', cfg.hcIntro, 'wi-fea-msg--hc-intro' );
+		renderOptions( cfg.hcChips.slice(), '' );
+		var hcOpts = threadEl.lastChild;
+		try {
+			if ( threadEl.firstChild !== hcMsg ) {
+				threadEl.insertBefore( hcMsg, threadEl.firstChild );
+			}
+			if ( hcOpts && threadEl.firstChild !== hcOpts ) {
+				threadEl.insertBefore( hcOpts, hcMsg.nextSibling );
+			}
+		} catch ( e ) { /* ignore */ }
+		feaScrollToLatest();
 	}
 
 	function lastRecent( limit ) {
@@ -285,6 +442,71 @@
 			out.push( { role: thread[ i ].role, content: thread[ i ].content } );
 		}
 		return out;
+	}
+
+	// #Verlauf (Tobias 2026-09-26): H2/H3 — Aufgabengrenze + Ein-Zeilen-Kontext.
+	// Konservative, deterministische Heuristik (identisch zur Server-Seite
+	// wi_agent_chat_message_is_follow_up / wi_agent_chat_assistant_text_is_finished_action):
+	// - "Folgebezug": die Host-Nachricht ist nur ein Zitat ("> …", markierter Text) ODER eine
+	//   reine Bestaetigung ("ja/passt/ok/weiter/genau/…", hoechstens drei solche Woerter).
+	// - "abgeschlossene Aktion": die letzte Agenten-Antwort markiert selbst ein fertiges
+	//   Ergebnis ("Done:" / "now reads" / "now saved").
+	// Nur wenn BEIDES sicher zutrifft, faellt der Verlauf vor dieser Grenze in die
+	// Ein-Zeilen-Zusammenfassung (H3) statt wortwoertlich mitzureisen. Sonst: unveraendert.
+	function feaIsFollowUpMessage( msg ) {
+		var t = String( msg || '' );
+		// Zitat-Prefix (markierter Text) => Bezug auf den vorhandenen Anker, kein neues Ziel.
+		if ( /^\s*>/.test( t ) ) { return true; }
+		var norm = t.toLowerCase().replace( /[.,!?;:„“"'’()\[\]]/g, ' ' ).replace( /\s+/g, ' ' ).trim();
+		if ( ! norm ) { return true; }
+		var confirm = { ja: 1, yes: 1, ok: 1, okay: 1, passt: 1, pass: 1, weiter: 1, genau: 1, gerne: 1, super: 1, danke: 1, gut: 1, richtig: 1, korrekt: 1, perfekt: 1, stimmt: 1, nein: 1, no: 1, nope: 1, yep: 1, sure: 1, continue: 1, perfect: 1, great: 1, right: 1, thanks: 1, thx: 1 };
+		if ( confirm[ norm ] ) { return true; }
+		var parts = norm.split( ' ' );
+		if ( parts.length <= 3 ) {
+			var all = true;
+			for ( var i = 0; i < parts.length; i++ ) {
+				if ( ! confirm[ parts[ i ] ] ) { all = false; break; }
+			}
+			if ( all ) { return true; }
+		}
+		return false;
+	}
+	function feaAgentTextIsFinishedAction( text ) {
+		var t = String( text || '' );
+		return /\bdone\s*:/i.test( t ) || /\bnow reads\b/i.test( t ) || /\bnow saved\b/i.test( t );
+	}
+	function feaLastAgentIndex() {
+		for ( var i = thread.length - 1; i >= 0; i-- ) {
+			var r = String( ( thread[ i ] && thread[ i ].role ) || '' );
+			if ( r === 'agent' || r === 'assistant' ) { return i; }
+		}
+		return -1;
+	}
+	// Alles, was vor dem Fenster (H1, letzte <limit> Turns) UND vor der Aufgabengrenze (H2)
+	// liegt, zu EINEM Satz; die letzten <limit> Turns bleiben wortwoertlich. Leer => kein Feld.
+	function feaSessionSummaryText( limit, message ) {
+		var start = Math.max( 0, thread.length - limit );
+		var boundary = -1;
+		if ( ! feaIsFollowUpMessage( message ) ) {
+			var last = feaLastAgentIndex();
+			if ( last >= 0 && feaAgentTextIsFinishedAction( thread[ last ].content ) ) { boundary = last; }
+		}
+		// Der Server schneidet bis einschliesslich des fertigen Assistant-Turns; dieselbe Grenze
+		// gilt fuer die Zusammenfassung, damit der wegfallende "Done"-Turn nicht verloren geht.
+		var end = start;
+		if ( boundary >= 0 && ( boundary + 1 ) > end ) { end = boundary + 1; }
+		if ( end <= 0 ) { return ''; }
+		var dropped = thread.slice( 0, end );
+		var lastFinished = '';
+		for ( var k = dropped.length - 1; k >= 0; k-- ) {
+			var rr = String( ( dropped[ k ] && dropped[ k ].role ) || '' );
+			if ( rr === 'agent' || rr === 'assistant' ) {
+				lastFinished = String( dropped[ k ].content || '' ).replace( /\s+/g, ' ' ).trim().slice( 0, 120 );
+				break;
+			}
+		}
+		if ( ! lastFinished ) { return 'Earlier in this chat: ' + dropped.length + ' turns.'; }
+		return 'Earlier in this chat: ' + dropped.length + ' turns; last finished: ' + lastFinished;
 	}
 
 	function saveHistory() {
@@ -414,6 +636,9 @@
 			// Support (Tobias 2026-09-12): nach dem Laden — und nur wenn wirklich kein Verlauf
 			// existiert — die freundliche Begrüßung zeigen (nie in den Server-Verlauf geschrieben).
 			feaMaybeSupportGreeting();
+			// #HC-Migration-Usability (2026-09-29): dieselbe Stelle, für die proaktive
+			// HC-Migrations-Anzeige — nur wenn diese Kampagne eine Legacy-HC ist (cfg.hcIntro leer sonst).
+			feaMaybeHcGreeting();
 		} );
 	}
 
@@ -478,7 +703,7 @@
 			ns.textContent = step;
 			ns.disabled = sending;
 			ns.addEventListener( 'click', function () {
-				send( step );
+				send( step, { flowChoice: step } );
 			} );
 			row.appendChild( ns );
 		}
@@ -492,12 +717,342 @@
 			// the double-send; this makes the state visible on freshly rendered buttons.
 			b.disabled = sending;
 			b.addEventListener( 'click', function () {
-				send( opt );
+				// DER FLUSS-RUECKWEG (Tobias 2026-10-06): der Chip meldet sich als Wahl —
+				// welcher Schritt war offen (feaFlowStep aus der letzten Antwort), welcher
+				// Chip wurde gedrueckt. Der Relay rechnet damit exakt, statt zu raten.
+				send( opt, { flowChoice: opt } );
 			} );
 				row.appendChild( b );
 			} )( options[ i ] );
 		}
 		threadEl.appendChild( row );
+	}
+
+	// S9 (Tobias 2026-10-08): dieselbe dezente Positions-Zeile wie im Studio/Prompter, hier fuer
+	// den Mini. Reine Funktion (kein DOM/Netz) — pruefbar aus dem Datei-Text. '' = nichts zeigen.
+	function feaFlowHintText( flow, stepLabel, doneLabel, namen ) {
+		if ( ! flow ) { return ''; }
+		var stepWord = stepLabel ? String( stepLabel ) : 'Schritt';
+		var doneWord = doneLabel ? String( doneLabel ) : 'fertig';
+		var tabelle = ( namen && typeof namen === 'object' ) ? namen : {};
+		var nameOf = function ( id ) {
+			var s = String( id || '' );
+			return ( tabelle[ s ] && String( tabelle[ s ] ) ) ? String( tabelle[ s ] ) : s;
+		};
+		var parts = [];
+		if ( flow.jetzt ) { parts.push( stepWord + ': ' + nameOf( flow.jetzt ) ); }
+		if ( flow.fertig && flow.fertig.length && typeof flow.fertig.join === 'function' ) {
+			parts.push( doneWord + ': ' + flow.fertig.map( nameOf ).join( ', ' ) );
+		}
+		return parts.join( ' \u00b7 ' );
+	}
+	// Setzt die Positions-Zeile unter die letzte Antwort (nach den Chips). Leer = keine Zeile,
+	// eine alte wird vorher entfernt (kein Stapeln). Datenquelle: res.flow + res.oberflaeche.
+	function feaRenderFlowHint( flow, oberflaeche ) {
+		if ( ! threadEl ) { return; }
+		var old = threadEl.querySelector( '.wi-fea-flow-hint' );
+		if ( old && old.parentNode ) { old.parentNode.removeChild( old ); }
+		var o = ( oberflaeche && typeof oberflaeche === 'object' ) ? oberflaeche : {};
+		var texte = ( o.texte && typeof o.texte === 'object' ) ? o.texte : {};
+		var schritte = ( o.schritte && typeof o.schritte === 'object' ) ? o.schritte : {};
+		var text = feaFlowHintText( flow, texte.step, texte.done, schritte );
+		if ( ! text ) { return; }
+		var hint = document.createElement( 'div' );
+		hint.className = 'wi-fea-flow-hint';
+		// Dieselbe dezente Optik wie .wip-flow-hint (Prompter), inline — das Mini traegt dieses
+		// Stylesheet nicht, so bleibt die Zeile unabhaengig vom Theme ruhig.
+		hint.style.cssText = 'font-size:11px;line-height:1.4;color:#8a8f98;margin:-8px 0 12px;';
+		hint.textContent = text;
+		threadEl.appendChild( hint );
+		threadEl.scrollTop = threadEl.scrollHeight;
+	}
+
+	// #Ask (2026-09-27): gebuendelte Rueckfragen (res.ask.groups) im Mini rendern — dieselbe
+	// Form wie im Studio (wi-agent-admin.js, wiRenderChatAsk): Radio-/Checkbox-Gruppen plus EIN
+	// gemeinsames, gesperrtes "Weiter". Die Antwort geht als EINE normale Chat-Nachricht raus
+	// (send()), genau wie ein flacher Options-Chip; flache options + next_step bleiben
+	// unveraendert (renderOptions). Reine Darstellung — die Wahl trifft allein der Host.
+	var feaAskSeq = 0;
+	function feaSanitizeAskGroups( groups ) {
+		var out = [];
+		var textUsed = false;
+		// Defensiv: nur echte Arrays verarbeiten — ein kaputter/aelterer Relay-Wert darf den
+		// ganzen Turn nicht in den Fehlerzweig kippen (dann waeren History-Save/Links weg).
+		if ( Object.prototype.toString.call( groups ) !== '[object Array]' ) { return out; }
+		groups.forEach( function ( g ) {
+			if ( ! g || ! ( g.options && g.options.length ) ) { return; }
+			var multi = !! ( g.multi || 'checkbox' === g.type );
+			var opts = [];
+			g.options.forEach( function ( o ) {
+				var label = ( typeof o === 'string' ) ? o : ( o && ( o.label || o.id ) );
+				if ( ! label ) { return; }
+				// Hoechstens EIN Freitext-Feld ueber die ganze Frage hinweg.
+				var isText = ! textUsed && o && 'text' === o.input;
+				if ( isText ) { textUsed = true; }
+				opts.push( {
+					id: String( o && o.id ? o.id : label ),
+					label: String( label ),
+					input: isText ? 'text' : null,
+					placeholder: ( o && o.placeholder ) ? String( o.placeholder ) : ''
+				} );
+			} );
+			if ( ! opts.length ) { return; }
+			out.push( {
+				id: String( g.id || g.label || out.length ),
+				label: String( g.label || g.id || '' ),
+				multi: multi,
+				options: opts
+			} );
+		} );
+		return out;
+	}
+	// Bindet die Gruppen im DOM: zeigt das Freitext-Feld des gewaehlten Eintrags, haelt "Weiter"
+	// gesperrt, solange eine Frage offen ist, und sendet erst beim Klick auf "Weiter" — nie pro
+	// Auswahl/Tastendruck.
+	function feaBindAskGroups( container, groups, onSubmit ) {
+		var submitBtn = container.querySelector( '.wi-fea-ask-submit' );
+		var openHint = container.querySelector( '.wi-fea-ask-open-hint' );
+		var groupEls = container.querySelectorAll( '.wi-fea-ask-group' );
+
+		function textInputFor( optInput ) {
+			return container.querySelector( '.wi-fea-ask-option-input[data-for="' + optInput.id + '"]' );
+		}
+		function optionFor( g, id ) {
+			var found = null;
+			g.options.forEach( function ( o ) { if ( o.id === id ) { found = o; } } );
+			return found;
+		}
+		function syncCheckedStyle() {
+			container.querySelectorAll( '.wi-fea-ask-option' ).forEach( function ( lab ) {
+				var inp = lab.querySelector( 'input' );
+				if ( inp ) { lab.classList.toggle( 'is-checked', !! inp.checked ); }
+			} );
+		}
+		function syncTextVisibility() {
+			container.querySelectorAll( '.wi-fea-ask-option-input' ).forEach( function ( ta ) {
+				var forId = ta.getAttribute( 'data-for' );
+				var optInput = forId ? container.querySelector( '#' + forId ) : null;
+				var show = !! ( optInput && optInput.checked );
+				ta.style.display = show ? 'block' : 'none';
+				ta.disabled = ! show;
+			} );
+		}
+		function optionsAnswered( gEl, g ) {
+			var checked = gEl.querySelectorAll( 'input:checked' );
+			if ( ! checked.length ) { return false; }
+			var ok = true;
+			checked.forEach( function ( inp ) {
+				var opt = optionFor( g, inp.value );
+				if ( opt && opt.input ) {
+					var ta = textInputFor( inp );
+					if ( ! ta || ! ( ta.value || '' ).replace( /^\s+|\s+$/g, '' ) ) { ok = false; }
+				}
+			} );
+			return ok;
+		}
+		function groupComplete( gEl, g ) {
+			// Mehrfachauswahl zaehlt erst nach dem eigenen Bestaetigungs-Klick als beantwortet.
+			if ( g.multi ) { return 'confirmed' === gEl.getAttribute( 'data-ask-state' ); }
+			return optionsAnswered( gEl, g );
+		}
+		function syncSubmit() {
+			var open = [];
+			groupEls.forEach( function ( gEl, gi ) {
+				if ( ! groupComplete( gEl, groups[ gi ] ) ) { open.push( groups[ gi ].label ); }
+			} );
+			if ( submitBtn ) { submitBtn.disabled = !! open.length; }
+			if ( openHint ) {
+				openHint.textContent = open.length
+					? ( ( cfg.i18n.askStillOpen || 'Still open: %s' ).replace( '%s', open.join( ', ' ) ) )
+					: '';
+			}
+		}
+
+		container.querySelectorAll( 'input[type="radio"], input[type="checkbox"]' ).forEach( function ( inp ) {
+			inp.addEventListener( 'change', function () {
+				syncCheckedStyle();
+				syncTextVisibility();
+				if ( inp.checked ) {
+					var ta = textInputFor( inp );
+					if ( ta ) { ta.disabled = false; ta.style.display = 'block'; ta.focus(); }
+				}
+				syncSubmit();
+			} );
+		} );
+		container.querySelectorAll( '.wi-fea-ask-option-input' ).forEach( function ( ta ) {
+			// Kein Send-Hook beim Tippen — erst "Weiter" schickt die gebuendelte Antwort.
+			ta.addEventListener( 'input', syncSubmit );
+		} );
+		syncCheckedStyle();
+		syncTextVisibility();
+		syncSubmit();
+
+		// Mehrfachauswahl (Checkbox): eigener Bestaetigungs-Knopf sperrt die Gruppe (Auswahl
+		// bleibt sichtbar) und zaehlt sie fuer das gemeinsame "Weiter" als beantwortet.
+		groupEls.forEach( function ( gEl, gi ) {
+			var g = groups[ gi ];
+			if ( ! g.multi ) { return; }
+			var confirmBtn = gEl.querySelector( '.wi-fea-ask-group-confirm' );
+			if ( ! confirmBtn ) { return; }
+			function syncGroupConfirm() {
+				if ( 'confirmed' === gEl.getAttribute( 'data-ask-state' ) ) { return; }
+				confirmBtn.disabled = ! optionsAnswered( gEl, g );
+			}
+			gEl.querySelectorAll( 'input[type="checkbox"]' ).forEach( function ( inp ) {
+				inp.addEventListener( 'change', syncGroupConfirm );
+			} );
+			gEl.querySelectorAll( '.wi-fea-ask-option-input' ).forEach( function ( ta ) {
+				ta.addEventListener( 'input', syncGroupConfirm );
+			} );
+			syncGroupConfirm();
+			confirmBtn.addEventListener( 'click', function () {
+				if ( confirmBtn.disabled ) { return; }
+				gEl.setAttribute( 'data-ask-state', 'confirmed' );
+				gEl.querySelectorAll( 'input' ).forEach( function ( inp ) { inp.disabled = true; } );
+				confirmBtn.disabled = true;
+				syncSubmit();
+			} );
+		} );
+
+		if ( submitBtn ) {
+			submitBtn.addEventListener( 'click', function () {
+				if ( submitBtn.disabled ) { return; }
+				var lines = [];
+				groupEls.forEach( function ( gEl, gi ) {
+					var g = groups[ gi ];
+					var checked = gEl.querySelectorAll( 'input:checked' );
+					var labels = [];
+					checked.forEach( function ( inp ) {
+						var opt = optionFor( g, inp.value );
+						if ( ! opt ) { return; }
+						if ( opt.input ) {
+							var ta = textInputFor( inp );
+							var val = ta ? ( ta.value || '' ).replace( /^\s+|\s+$/g, '' ) : '';
+							if ( val ) { labels.push( val ); }
+						} else {
+							labels.push( opt.label );
+						}
+					} );
+					if ( labels.length ) { lines.push( g.label + ': ' + labels.join( ', ' ) ); }
+				} );
+				onSubmit( lines.join( '\n' ) );
+			} );
+		}
+	}
+	// Baut EIN abgesetztes <div class="wi-fea-ask"> fuer { groups, submit }. Gibt null zurueck,
+	// wenn nichts darstellbar ist. Kein Modell-HTML: jede Beschriftung geht als Textknoten ins DOM.
+	function feaCreateAskElement( ask, onSubmit ) {
+		var groups = feaSanitizeAskGroups( ask && ask.groups );
+		if ( ! groups.length ) { return null; }
+		feaAskSeq += 1;
+		var prefix = 'wi-fea-ask-' + feaAskSeq;
+		var wrap = document.createElement( 'div' );
+		wrap.className = 'wi-fea-ask';
+		groups.forEach( function ( g, gi ) {
+			var name = prefix + '-g' + gi;
+			var gWrap = document.createElement( 'div' );
+			gWrap.className = 'wi-fea-ask-group';
+			gWrap.setAttribute( 'data-group', String( gi ) );
+			var gLabel = document.createElement( 'p' );
+			gLabel.className = 'wi-fea-ask-group-label';
+			gLabel.id = name + '-label';
+			gLabel.textContent = g.label;
+			gWrap.appendChild( gLabel );
+			var optsWrap = document.createElement( 'div' );
+			optsWrap.className = 'wi-fea-ask-options';
+			optsWrap.setAttribute( 'role', g.multi ? 'group' : 'radiogroup' );
+			optsWrap.setAttribute( 'aria-labelledby', name + '-label' );
+			g.options.forEach( function ( o, oi ) {
+				var inputId = name + '-o' + oi;
+				var lab = document.createElement( 'label' );
+				lab.className = 'wi-fea-ask-option';
+				lab.setAttribute( 'for', inputId );
+				var inp = document.createElement( 'input' );
+				inp.type = g.multi ? 'checkbox' : 'radio';
+				inp.id = inputId;
+				inp.name = name;
+				inp.value = o.id;
+				lab.appendChild( inp );
+				var span = document.createElement( 'span' );
+				span.className = 'wi-fea-ask-option-label';
+				span.textContent = o.label;
+				lab.appendChild( span );
+				optsWrap.appendChild( lab );
+				if ( o.input ) {
+					var ta = document.createElement( 'input' );
+					ta.type = 'text';
+					ta.className = 'wi-fea-ask-option-input';
+					ta.setAttribute( 'data-for', inputId );
+					ta.placeholder = o.placeholder || '';
+					ta.disabled = true;
+					optsWrap.appendChild( ta );
+				}
+			} );
+			gWrap.appendChild( optsWrap );
+			if ( g.multi ) {
+				var gFoot = document.createElement( 'p' );
+				gFoot.className = 'wi-fea-ask-group-footer';
+				var cBtn = document.createElement( 'button' );
+				cBtn.type = 'button';
+				cBtn.className = 'wi-fea-ask-group-confirm';
+				cBtn.setAttribute( 'data-group', String( gi ) );
+				cBtn.disabled = true;
+				cBtn.textContent = cfg.i18n.askConfirmSelection || 'Confirm selection';
+				gFoot.appendChild( cBtn );
+				gWrap.appendChild( gFoot );
+			}
+			wrap.appendChild( gWrap );
+		} );
+		var foot = document.createElement( 'p' );
+		foot.className = 'wi-fea-ask-footer';
+		var submit = document.createElement( 'button' );
+		submit.type = 'button';
+		submit.className = 'wi-fea-ask-submit';
+		submit.disabled = true;
+		submit.textContent = ( ask && ask.submit ) || cfg.i18n.askContinue || 'Continue';
+		foot.appendChild( submit );
+		var hint = document.createElement( 'span' );
+		hint.className = 'wi-fea-ask-open-hint';
+		hint.setAttribute( 'role', 'status' );
+		foot.appendChild( hint );
+		wrap.appendChild( foot );
+		feaBindAskGroups( wrap, groups, onSubmit );
+		return wrap;
+	}
+	function feaClearAsk() {
+		var old = threadEl.querySelector( '.wi-fea-ask' );
+		if ( old && old.parentNode ) { old.parentNode.removeChild( old ); }
+	}
+	function feaRenderAsk( ask ) {
+		feaClearAsk();
+		var askEl = feaCreateAskElement( ask, function ( message ) {
+			if ( askEl && askEl.parentNode ) { askEl.parentNode.removeChild( askEl ); }
+			send( message );
+		} );
+		if ( ! askEl ) { return; }
+		threadEl.appendChild( askEl );
+		threadEl.scrollTop = threadEl.scrollHeight;
+	}
+	// Antwort-Zeile eines Turns: gebuendelte Frage (ask) hat Vorrang, sonst die flachen
+	// Options-Chips + next_step — exakt wie im Studio. Turns ohne ask bleiben unveraendert.
+	function feaRenderReplyActions( res ) {
+		// DER FLUSS (Tobias 2026-10-06): den offenen Schritt der letzten Antwort merken —
+		// der naechste Chip-Klick meldet ihn als flow_step zurueck. KEIN flow heisst
+		// "kein Register-Schritt": dann wird der alte Stand GELOESCHT, sonst reiste er bei
+		// einem spaeteren Chip faelschlich mit (Pruefer-Fund 6).
+		feaFlowStep = ( res && res.flow && res.flow.jetzt ) ? String( res.flow.jetzt ) : '';
+		// DIE STRECKE aus derselben Antwort merken (Tobias 2026-10-08) — der naechste Zug
+		// meldet sie als flow_strecke zurueck. Kein flow => alter Stand wird geleert.
+		feaFlowStrecke = ( res && res.flow && res.flow.strecke ) ? String( res.flow.strecke ) : '';
+		if ( res && res.ask && Object.prototype.toString.call( res.ask.groups ) === '[object Array]' && res.ask.groups.length ) {
+			feaRenderAsk( res.ask );
+			// S9 (Tobias 2026-10-08): die Positions-Zeile aus DIESER Antwort — unter der
+			// Frage/den Chips. Kein res.flow.jetzt => keine Zeile (ehrlich, nie geraten).
+			feaRenderFlowHint( res.flow, res.oberflaeche );
+			return;
+		}
+		renderOptions( res && res.options ? res.options : [], res && res.next_step );
+		feaRenderFlowHint( res && res.flow, res && res.oberflaeche );
 	}
 
 	// ---- WP-3 (2026-09-05): persistenter Datenschutz-Banner ----
@@ -1048,7 +1603,7 @@
 		// der Mini startet mit leerem Kontext, damit die NAECHSTE Anweisung frisch beginnt. Die
 		// Phrase ist kein Webinar-Inhalt und landet nie als Nachricht am Modell. Nur als eigenstaendige
 		// Eingabe; mit markiertem Zitat ist es kein Schnitt.
-		if ( ! hidden && ! pendingQuote && /^(?:reset|was\s+(?:machen\s+wir\s+)?als\s+nächstes|was\s+kommt\s+als\s+nächstes|noch\s+(?:was|etwas)\s+anderes|jetzt\s+was\s+anderes|nächste\s+anweisung|neue\s+anweisung|what\x27?s?\s+next|what\s+is\s+next|what\s+should\s+we\s+do\s+next|something\s+else|next\s+instruction|new\s+instruction)\b[.!?]?$/iu.test( message ) ) {
+		if ( ! hidden && ! pendingQuote && ! pendingImage && /^(?:reset|was\s+(?:machen\s+wir\s+)?als\s+nächstes|was\s+kommt\s+als\s+nächstes|noch\s+(?:was|etwas)\s+anderes|jetzt\s+was\s+anderes|nächste\s+anweisung|neue\s+anweisung|what\x27?s?\s+next|what\s+is\s+next|what\s+should\s+we\s+do\s+next|something\s+else|next\s+instruction|new\s+instruction)\b[.!?]?$/iu.test( message ) ) {
 			if ( typeof textOverride !== 'string' ) {
 				inputEl.value = '';
 			}
@@ -1060,6 +1615,9 @@
 		// Text; der umgebende HTML-Block (Anfang/Ende des Inhalts) reist verdeckt als
 		// `quote_ctx` mit, damit der Server die Stelle im Seiteninhalt findet.
 		var quoteCtx = ( pendingQuote && pendingQuote.ctx ) ? pendingQuote.ctx : null;
+		// #BildPrompt (Tobias 2026-09-26): dasselbe fuer ein angeklicktes Bild — der verdeckte
+		// image_ctx reist mit dem Turn; sichtbarer Chat-Text bleibt rein (kein HTML).
+		var imageCtx = ( ! hidden && pendingImage && pendingImage.ctx ) ? pendingImage.ctx : null;
 		if ( ! hidden && pendingQuote ) {
 			message = '> "' + pendingQuote.text + '"\n\n' + message;
 		}
@@ -1080,13 +1638,31 @@
 		}
 		if ( ! hidden ) {
 			clearQuote();
+			// #VideoWahl (Tobias 2026-09-26): eine neue Nachricht raeumt die Auswahl-Chips weg.
+			hideVideoChoiceChips();
+			// #Ask (2026-09-27): eine neue Nachricht raeumt auch eine offene gebuendelte
+			// Rueckfrage weg — sie ist mit dieser Nachricht beantwortet (wie im Studio).
+			feaClearAsk();
 		}
 
 		var feaUiPage = feaIsEditor() ? feaActivePageSurface() : ( cfg.surface || '' );
 		var chatBody = {
 			message: message,
 			facts: feaTurnFacts(),
-			recent: lastRecent( 12 ),
+			// DER FLUSS-RUECKWEG (Tobias 2026-10-06): ein Chip-Klick meldet den offenen
+			// Schritt und den gedrueckten Chip. Getippter Text bleibt unveraendert (der
+			// Relay liest ihn ohnehin selbst).
+			...( opts && opts.flowChoice && feaFlowStep ? { flow_step: feaFlowStep, flow_choice: String( opts.flowChoice ) } : {} ),
+			// DIE STRECKE + SITZUNG (Tobias 2026-10-08): wie flow_step/flow_choice, aber auf
+			// JEDEM Zug — die Strecke aus der letzten Antwort, die Sitzung stabil je Browser.
+			// Leere Werte ignoriert der Server (additiv).
+			flow_strecke: feaFlowStrecke || '',
+			flow_session: feaFlowSessionId(),
+			// #Verlauf (Tobias 2026-09-26, Weg C): der Client schickt den GANZEN verfuegbaren
+			// Verlauf (thread haelt bis zu 40 Zuege). Der Server waehlt daraus die zum Thema
+			// passenden Turns aus (wi_agent_chat_select_context); geschnitten wird nichts mehr,
+			// nur bei Budget-Ueberschreitung werden aeltere Themen-fremde Turns zusammengefasst.
+			recent: lastRecent( 40 ),
 			target_id: ( cfg.webinarId || 0 ),
 			// WP-1 (2026-09-05): Oberflaechen-Kennung. 'fea' => Server komponiert den schlanken
 			// Seiten-Editor-Prompt (kein DASHBOARD-Block, reduzierter Tool-Katalog).
@@ -1096,11 +1672,22 @@
 			// Der Server verwirft unbekannte Slugs (Whitelist gegen die Modul-Map des Packs).
 			module: feaActiveModule() || ''
 		};
+		// #Verlauf (Tobias 2026-09-26, Weg C): Auswahl UND Zusammenfassung aelterer Turns
+		// macht jetzt der Server aus dem ganzen Verlauf (wi_agent_chat_select_context). Der
+		// Client schickt darum kein session_summary mehr. Die frueheren H1/H2/H3-Helfer oben
+		// (feaIsFollowUpMessage/feaSessionSummaryText) bleiben als Referenz stehen, sind aber
+		// nicht mehr im Sendeweg.
 		// W4-Kontext (2026-09-08): der HTML-Block, der den zitierten Text traegt, als verdeckte
 		// Zusatz-Info fuer den Server. Er steht NIE im sichtbaren Chat (message bleibt reiner
 		// Text + Blockquote) und NIE im Verlauf (thread/history tragen nur message).
 		if ( quoteCtx ) {
 			chatBody.quote_ctx = quoteCtx;
+		}
+		// #BildPrompt (Tobias 2026-09-26): dasselbe fuer ein angeklicktes Bild. Er steht NIE im
+		// sichtbaren Chat und NIE im Verlauf; der Server bereinigt ihn (src/alt/class) und loest
+		// den core/image-Blockpfad auf.
+		if ( imageCtx ) {
+			chatBody.image_ctx = imageCtx;
 		}
 		// WP-Fix (2026-09-05): welche der drei Kampagnen-Seiten editiert wird. Auf Teilnehmer-
 		// Seiten ist es cfg.surface (registration|thankyou|webinar); im Backend-Editor die Seite
@@ -1142,7 +1729,7 @@
 		if ( feaScreen.record_label ) {
 			chatBody.ui_record_label = feaScreen.record_label;
 		}
-		api( '/chat', 'POST', chatBody ).then( function ( res ) {
+		chatPost( chatBody ).then( function ( res ) {
 			// #build-ohne-say (Tobias 2026-09-12): meldet der Turn einen Build (create/improve), ist
 			// der Build der eigentliche Inhalt. Fehlt dann "say", darf daraus NICHT die Fehlerzeile
 			// "Etwas ist schiefgelaufen" werden — applyBuild zeigt gleich selbst das Ergebnis. Der
@@ -1203,7 +1790,21 @@
 				feaRenderMailDraft( sayEl, res.mail_draft );
 				sending = false;
 				sendBtn.disabled = false;
-				renderOptions( res && res.options ? res.options : [], res && res.next_step );
+				feaRenderReplyActions( res );
+				saveHistory();
+				return;
+			}
+			// #MailAnsicht (Tobias 2026-09-30): note=mail_read — der Server hat die gespeicherten
+			// Mails nur GELESEN (kein Write), weil der Host sie sehen wollte. Dieselben Karten wie
+			// der Entwurf, aber OHNE [Uebernehmen]/Undo: es gibt nichts zu speichern.
+			// Praefix-Vergleich wie bei text_draft/mail_draft: der Server darf an die note einen
+			// Vermerk anhaengen (z. B. "mail_read hc_migration_offer") — der Zweig muss trotzdem treffen.
+			if ( res && String( res.note || '' ).indexOf( 'mail_read' ) === 0 && res.mail_read
+				&& res.mail_read.mails && res.mail_read.mails.length ) {
+				feaRenderMailRead( sayEl, res.mail_read );
+				sending = false;
+				sendBtn.disabled = false;
+				feaRenderReplyActions( res );
 				saveHistory();
 				return;
 			}
@@ -1226,7 +1827,7 @@
 				feaRenderTextDraft( sayEl, res.text_draft );
 				sending = false;
 				sendBtn.disabled = false;
-				renderOptions( res && res.options ? res.options : [], res && res.next_step );
+				feaRenderReplyActions( res );
 				saveHistory();
 				return;
 			}
@@ -1252,12 +1853,37 @@
 					sayEl.appendChild( undoRow );
 				}
 			}
+			// #BildPrompt (Tobias 2026-09-26): der Server kann deterministische Links mitgeben
+			// (res.links = [{label,url}]), z. B. "Open in dashboard" nach einem Bild-im-Prompt-Turn.
+			// Sie erscheinen als Resultbar-Zeile unter der Agent-Bubble — auch dann, wenn es keine
+			// Editor-Aktionszeile gibt (Teilnehmer-Seiten). Nie HTML aus dem Modell, nur label/url.
+			if ( sayEl && res && Object.prototype.toString.call( res.links ) === '[object Array]' && res.links.length ) {
+				var linkBar = sayEl.querySelector( '.wi-fea-resultbar' );
+				if ( ! linkBar ) {
+					linkBar = document.createElement( 'div' );
+					linkBar.className = 'wi-fea-resultbar';
+					sayEl.appendChild( linkBar );
+				}
+				for ( var li = 0; li < res.links.length; li++ ) {
+					var linkItem = res.links[ li ];
+					if ( ! linkItem || ! linkItem.url || ! linkItem.label ) {
+						continue;
+					}
+					var linkA = document.createElement( 'a' );
+					linkA.className = 'wi-fea-result wi-fea-result--link';
+					linkA.href = String( linkItem.url );
+					linkA.target = '_blank';
+					linkA.rel = 'noopener';
+					linkA.textContent = String( linkItem.label );
+					linkBar.appendChild( linkA );
+				}
+			}
 			// #hardreload (Prüfer-Auflage 2026-09-05): der deterministische Kleinedit schreibt die
 			// DB, aber auf Teilnehmer-Seiten (Reg/TY/Raum, nicht der Backend-Editor) zeigt die Seite
 			// hinter dem Chat noch den ALTEN Text — feaEditorActions kehrt bei !feaIsEditor() um.
 			// changed:true + kein Editor => den vorhandenen Hard-Reload-Knopf (derselbe Pfad wie
 			// applyBuild auf Teilnehmer-Seiten, feaHardReloadButton) an die Agent-Bubble haengen.
-			if ( ! feaIsEditor() && res && ( res.changed === true || res.note === 'klein_edit' ) ) {
+			if ( ! feaIsEditor() && res && ( res.changed || res.note === 'klein_edit' ) ) {
 				// C (2026-09-06): geänderten Text vormerken, damit nach dem Reload die Stelle auf
 				// der Seite geringt und in den Viewport geholt werden kann.
 				feaRememberChange( res && res.changed_text );
@@ -1267,7 +1893,9 @@
 			// are active again — otherwise renderOptions would mark them disabled.
 			sending = false;
 			sendBtn.disabled = false;
-			renderOptions( res && res.options ? res.options : [], res && res.next_step );
+			// #Ask (2026-09-27): gebuendelte Frage (res.ask) hat Vorrang, sonst flache options
+			// + next_step wie bisher (feaRenderReplyActions).
+			feaRenderReplyActions( res );
 			saveHistory();
 			// Task-Loop (Tobias 2026-09-15): der Server meldet mit res.task_continue, dass die
 			// laufende Aufgabe noch Schritte hat. Sie wird in einem verdeckten Turn fortgesetzt
@@ -1552,6 +2180,7 @@
 					: ( cfg.i18n.appliedDone || 'Done — the change is saved. Reload to show it.' );
 				thread.push( { role: 'agent', content: say } );
 				var doneEl = appendMsg( 'agent', say, 'wi-fea-msg--ok' );
+				window.wiFeaLastChange = say;
 				// Rueckgaengig (Prüfer-Fixrunde MITTEL-3, Tobias 2026-09-05): nur wenn der Server
 				// gerade einen Undo-Stand gesichert hat (undo_available). Im Backend-Editor wandert
 				// der Knopf in die Aktionszeile von feaEditorActions; auf Teilnehmer-Seiten in die
@@ -1639,6 +2268,7 @@
 					? res.say
 					: 'Undone. Reload the page to see the previous text.';
 				thread.push( { role: 'agent', content: say } );
+				window.wiFeaLastChange = say;
 				var msgEl = appendMsg( 'agent', say, 'wi-fea-msg--ok' );
 				if ( feaIsEditor() ) {
 					feaEditorActions( msgEl, { changed: true } );
@@ -1677,17 +2307,9 @@
 		var tpl = cfg.i18n.mailDraftSlotReminder || 'Reminder %d';
 		return tpl.replace( '%d', String( slot ) );
 	}
-	function feaRenderMailDraft( entry, draft ) {
-		var mails = ( draft && draft.mails && draft.mails.length ) ? draft.mails : null;
-		if ( ! mails ) {
-			return;
-		}
-		var box = document.createElement( 'div' );
-		box.className = 'wi-fea-maildraft';
-		var head = document.createElement( 'div' );
-		head.className = 'wi-fea-maildraft-head';
-		head.textContent = cfg.i18n.mailDraftTitle || 'Email draft — nothing is saved yet';
-		box.appendChild( head );
+	// Baut die Mail-Karten (Slot, Betreff, Ueberschrift, Preview, Body als HTML) in EINE Box.
+	// Von Entwurf UND reiner Ansicht geteilt, damit beide identisch lesen (Tobias 2026-09-30).
+	function feaMailDraftCards( box, mails ) {
 		var addLine = function ( card, label, value, cls, asHtml ) {
 			if ( ! value ) {
 				return;
@@ -1727,6 +2349,19 @@
 			addLine( card, cfg.i18n.mailDraftBody || 'Text', mail.body, 'wi-fea-maildraft-body', true );
 			box.appendChild( card );
 		}
+	}
+	function feaRenderMailDraft( entry, draft ) {
+		var mails = ( draft && draft.mails && draft.mails.length ) ? draft.mails : null;
+		if ( ! mails ) {
+			return;
+		}
+		var box = document.createElement( 'div' );
+		box.className = 'wi-fea-maildraft';
+		var head = document.createElement( 'div' );
+		head.className = 'wi-fea-maildraft-head';
+		head.textContent = cfg.i18n.mailDraftTitle || 'Email draft — nothing is saved yet';
+		box.appendChild( head );
+		feaMailDraftCards( box, mails );
 		var bar = document.createElement( 'div' );
 		bar.className = 'wi-fea-resultbar';
 		var apply = document.createElement( 'button' );
@@ -1738,6 +2373,22 @@
 		} );
 		bar.appendChild( apply );
 		box.appendChild( bar );
+		entry.appendChild( box );
+	}
+	// #MailAnsicht (Tobias 2026-09-30): reine Lese-Ansicht der gespeicherten Mails
+	// (note=mail_read). Dieselben Karten, aber OHNE [Uebernehmen]/Undo — es wird nichts gespeichert.
+	function feaRenderMailRead( entry, read ) {
+		var mails = ( read && read.mails && read.mails.length ) ? read.mails : null;
+		if ( ! mails ) {
+			return;
+		}
+		var box = document.createElement( 'div' );
+		box.className = 'wi-fea-maildraft wi-fea-mailread';
+		var head = document.createElement( 'div' );
+		head.className = 'wi-fea-maildraft-head';
+		head.textContent = cfg.i18n.mailReadTitle || 'Your stored emails — nothing is changed here';
+		box.appendChild( head );
+		feaMailDraftCards( box, mails );
 		entry.appendChild( box );
 	}
 	function feaApplyMailDraft( draft, applyBtn, box ) {
@@ -1888,6 +2539,163 @@
 		entry.appendChild( bar );
 	}
 
+	// ---- VERLAUF (Tobias 2026-10-14) ----
+	// Mehrstufiges Rueckgaengig: die letzten Staende der Seite (aus den WordPress-Revisionen) und
+	// der Kampagnen-Felder (eigener Server-Stapel) in EINER lesbaren Liste. Bewusst NICHT der
+	// rohe wp-admin-Markup-Vergleich — je Schritt eine Zeile mit Zeit, Autor und dem SICHTBAREN
+	// Text, plus [Wiederherstellen]. Der Verlauf liegt serverseitig, damit er geraeteunabhaengig
+	// bleibt (Tobias: "vielleicht reicht es auch das im browser zu speichern" — reicht nicht:
+	// ein zweites Geraet oder ein geleerter Cache haette den Stand nicht).
+	function feaHistoryTimeLabel( entry ) {
+		var raw = entry && entry.time ? Number( entry.time ) * 1000 : 0;
+		if ( ! raw ) {
+			return '';
+		}
+		try {
+			return new Date( raw ).toLocaleString();
+		} catch ( e ) {
+			return ( entry.time_human || '' );
+		}
+	}
+	function feaOpenHistory() {
+		if ( sending ) {
+			return;
+		}
+		// Prüfer-Fund MITTEL (2026-10-14): NUR eine echte Teilnehmer-Seite anfragen. Auf einem
+		// Editor-Reiter ohne Seite oder auf einem Modul (console/settings/overview) liefert der
+		// Client keinen gültigen Wert — der Server böge ihn still auf 'registration' und der Host
+		// würde auf einem anderen Reiter stehend die REGISTRIERUNGS-Seite zurückrollen. Lieber
+		// ehrlich sagen, dass es hier keine Seiten-Versionen gibt.
+		var surface = feaIsEditor() ? feaActivePageSurface() : ( cfg.surface || '' );
+		if ( surface !== 'registration' && surface !== 'thankyou' && surface !== 'webinar' ) {
+			appendMsg( 'agent', ( cfg.i18n.versionsNoPage || 'There are no page versions here — the versions belong to a registration, thank-you or room page.' ), 'wi-fea-msg--error' );
+			return;
+		}
+		var existing = document.querySelector( '.wi-fea-history' );
+		if ( existing && existing.parentNode ) {
+			existing.parentNode.removeChild( existing );
+			return;
+		}
+		var btn = el( 'wi-fea-history' );
+		if ( btn ) {
+			btn.disabled = true;
+		}
+		showThinking( cfg.i18n.versionsLoading || 'Loading the versions…' );
+		var qs = '?campaign_id=' + encodeURIComponent( cfg.webinarId || 0 ) +
+			'&page=' + encodeURIComponent( surface ) +
+			'&limit=10';
+		api( '/history' + qs, 'GET', null ).then( function ( res ) {
+			hideThinking();
+			if ( btn ) { btn.disabled = false; }
+			var entries = ( res && res.entries ) ? res.entries : [];
+			var box = document.createElement( 'div' );
+			box.className = 'wi-fea-history';
+			var title = document.createElement( 'div' );
+			title.className = 'wi-fea-history-title';
+			title.textContent = cfg.i18n.versionsTitle || 'Earlier versions';
+			box.appendChild( title );
+			if ( ! entries.length ) {
+				var empty = document.createElement( 'div' );
+				empty.className = 'wi-fea-history-empty';
+				empty.textContent = cfg.i18n.versionsEmpty || 'No earlier versions yet.';
+				box.appendChild( empty );
+			} else {
+				entries.forEach( function ( entry ) {
+					var row = document.createElement( 'div' );
+					row.className = 'wi-fea-history-row';
+					var meta = document.createElement( 'div' );
+					meta.className = 'wi-fea-history-meta';
+					var when = feaHistoryTimeLabel( entry );
+					var who = entry.author ? ( ' · ' + entry.author ) : '';
+					var kind = ( entry.kind === 'field' )
+						? ( cfg.i18n.versionsFieldTag || 'Setting' )
+						: ( cfg.i18n.versionsTextTag || 'Text' );
+					meta.textContent = kind + ' · ' + when + who;
+					row.appendChild( meta );
+					if ( entry.label ) {
+						var lab = document.createElement( 'div' );
+						lab.className = 'wi-fea-history-label';
+						lab.textContent = entry.label;
+						row.appendChild( lab );
+					}
+					var rest = document.createElement( 'button' );
+					rest.type = 'button';
+					rest.className = 'wi-fea-result wi-fea-result--undo';
+					rest.textContent = cfg.i18n.versionsRestore || 'Restore this version';
+					rest.addEventListener( 'click', function () {
+						feaRestoreHistory( rest, entry );
+					} );
+					var bar = document.createElement( 'div' );
+					bar.className = 'wi-fea-resultbar';
+					bar.appendChild( rest );
+					row.appendChild( bar );
+					box.appendChild( row );
+				} );
+			}
+			var say = appendMsg( 'agent', '', '' );
+			say.appendChild( box );
+			try { saveHistory(); } catch ( e ) { /* ignore */ }
+		}, function ( err ) {
+			hideThinking();
+			if ( btn ) { btn.disabled = false; }
+			// Ehrliche Diagnose-Zeile: der Code/Status aus der Antwort, nicht nur "etwas ging schief".
+			var detail = ( err && err.code ) ? err.code : ( ( err && err.status ) ? ( 'http_' + err.status ) : '' );
+			appendMsg( 'agent', ( cfg.i18n.error || 'Something went wrong.' ) + ( detail ? ( ' (' + detail + ')' ) : '' ), 'wi-fea-msg--error' );
+		} );
+	}
+	function feaRestoreHistory( btn, entry ) {
+		if ( sending ) {
+			return;
+		}
+		// Dieselbe Einschränkung wie beim Öffnen: nur eine echte Teilnehmer-Seite.
+		var surface = feaIsEditor() ? feaActivePageSurface() : ( cfg.surface || '' );
+		if ( surface !== 'registration' && surface !== 'thankyou' && surface !== 'webinar' ) {
+			return;
+		}
+		sending = true;
+		sendBtn.disabled = true;
+		if ( btn ) { btn.disabled = true; }
+		showThinking( cfg.i18n.applying || cfg.i18n.thinking );
+		api( '/history-restore', 'POST', {
+			campaign_id: ( cfg.webinarId || 0 ),
+			page: surface,
+			kind: ( entry && entry.kind ) ? entry.kind : 'revision',
+			id: ( entry && entry.id ) ? entry.id : 0
+		} ).then( function ( res ) {
+			hideThinking();
+			sending = false;
+			sendBtn.disabled = false;
+			if ( res && res.ok && res.changed ) {
+				var say = ( res.say && typeof res.say === 'string' && res.say !== '' )
+					? res.say
+					: ( cfg.i18n.versionsRestored || 'Restored. Reload the page to see that earlier version.' );
+				thread.push( { role: 'agent', content: say } );
+				var msgEl = appendMsg( 'agent', say, 'wi-fea-msg--ok' );
+				window.wiFeaLastChange = say;
+				if ( feaIsEditor() ) {
+					feaEditorActions( msgEl, { changed: true } );
+				} else {
+					msgEl.appendChild( feaHardReloadButton() );
+				}
+				var box = document.querySelector( '.wi-fea-history' );
+				if ( box && box.parentNode ) {
+					box.parentNode.removeChild( box );
+				}
+				try { saveHistory(); } catch ( e ) { /* ignore */ }
+			} else {
+				appendMsg( 'agent', ( res && res.message ) ? res.message : cfg.i18n.error, 'wi-fea-msg--error' );
+				if ( btn ) { btn.disabled = false; }
+				try { saveHistory(); } catch ( e ) { /* ignore */ }
+			}
+		}, function ( err ) {
+			hideThinking();
+			sending = false;
+			sendBtn.disabled = false;
+			if ( btn ) { btn.disabled = false; }
+			appendMsg( 'agent', ( err && err.message ) ? err.message : cfg.i18n.error, 'wi-fea-msg--error' );
+		} );
+	}
+
 	// ---- W4: select text on the page -> "Quote in prompt" -> anchor the next change ----
 	// #all-devices (T3 2026-09-05): quoting now works on touch and in Brave, not only with the
 	// mouse. The last VALID selection is remembered on every trigger (mouseup / touchend /
@@ -1903,6 +2711,8 @@
 
 	function clearQuote() {
 		pendingQuote = null;
+		// #BildPrompt: der Streifen zeigt entweder ein Zitat ODER ein Bild — beides faellt hier.
+		pendingImage = null;
 		lastQuoteInfo = null;
 		quoteDismissed = true;
 		if ( quoteWrap ) {
@@ -1960,10 +2770,31 @@
 			if ( '' === text ) {
 				return null;
 			}
+			// #Animation-Zitat (Tobias 2026-09-25): die CSS-Klasse(n) des Blocks + der naechsten
+			// Vorfahren mitverorten (wi-* / wp-block-*). So weiss der Agent, WOHER der zitierte
+			// Text kommt (z. B. "wi-reg-hero__slide" -> Animation) und aendert die richtige Stelle.
+			var cls = [];
+			var node = host;
+			while ( node && 1 === node.nodeType && node !== document.body ) {
+				var cn = String( node.className || '' );
+				if ( cn ) {
+					var parts = cn.split( /\s+/ );
+					for ( var ci = 0; ci < parts.length; ci++ ) {
+						if ( parts[ ci ] && /^(?:wi-|wp-block-)/.test( parts[ ci ] ) && cls.indexOf( parts[ ci ] ) === -1 ) {
+							cls.push( parts[ ci ] );
+						}
+					}
+				}
+				if ( cls.length >= 6 ) {
+					break;
+				}
+				node = node.parentElement;
+			}
 			return {
 				tag: String( host.tagName || '' ).toLowerCase(),
 				text: text,
-				html: html
+				html: html,
+				class: cls.join( ' ' )
 			};
 		} catch ( e ) {
 			return null;
@@ -1977,6 +2808,10 @@
 		var MAX = 280;
 		var snip = text.length > MAX ? text.slice( 0, MAX ) + '…' : text;
 		pendingQuote = { text: snip, ctx: ctx || null };
+		// #BildPrompt (Prüfer 2026-09-26): Zitat und Bild schliessen sich aus — ein danach
+		// gesetztes Zitat muss ein noch vorgemerktes Bild loeschen (Gegenrichtung macht
+		// setImagePrompt schon). Sonst reisten quote_ctx UND image_ctx in denselben Turn.
+		pendingImage = null;
 		// #all-devices (T3 2026-09-05): wenn das FEA-Panel geschlossen ist, wird es beim Zitieren
 		// geoeffnet (derselbe Pfad wie der FAB-Klick), damit der Host das Zitat sieht und direkt
 		// den Ersatztext tippen kann — der deterministische W4-Flow braucht kein offenes Panel.
@@ -1988,6 +2823,70 @@
 		}
 		if ( quoteTextEl ) {
 			quoteTextEl.textContent = snip;
+		}
+		if ( inputEl ) {
+			inputEl.focus();
+		}
+	}
+
+	// #BildPrompt (Tobias 2026-09-26): zu einem angeklickten Bild gehoert nur {src, alt, class} —
+	// KEIN HTML/Text. class sammelt die eigenen + naechsten Vorfahren-Klassen mit Praefix
+	// wi-/wp-block- (wie feaQuoteBlockContext, max 6), damit der Server/das Modell den Ort kennt
+	// (z. B. die Animation wi-reg-hero). Der Chat selbst (root) ist nie Quelle.
+	function feaImageBlockContext( imgEl ) {
+		try {
+			if ( ! imgEl || 1 !== imgEl.nodeType || 'IMG' !== String( imgEl.tagName || '' ).toUpperCase() ) {
+				return null;
+			}
+			if ( root && root.contains( imgEl ) ) {
+				return null;
+			}
+			var src = String( imgEl.getAttribute( 'src' ) || '' ).replace( /^\s+|\s+$/g, '' );
+			if ( ! src ) {
+				return null;
+			}
+			var alt = String( imgEl.getAttribute( 'alt' ) || '' ).replace( /\s+/g, ' ' ).replace( /^\s+|\s+$/g, '' );
+			var cls = [];
+			var node = imgEl;
+			while ( node && 1 === node.nodeType && node !== document.body ) {
+				var cn = String( node.className || '' );
+				if ( cn ) {
+					var parts = cn.split( /\s+/ );
+					for ( var ci = 0; ci < parts.length; ci++ ) {
+						if ( parts[ ci ] && /^(?:wi-|wp-block-)/.test( parts[ ci ] ) && cls.indexOf( parts[ ci ] ) === -1 ) {
+							cls.push( parts[ ci ] );
+						}
+					}
+				}
+				if ( cls.length >= 6 ) {
+					break;
+				}
+				node = node.parentElement;
+			}
+			return { src: src, alt: alt, class: cls.join( ' ' ) };
+		} catch ( e ) {
+			return null;
+		}
+	}
+
+	// Das Bild als Kontext vormerken (Analogon zu setQuote): der Streifen ueber dem Eingabefeld
+	// zeigt einen kurzen Text (nie HTML), das Panel oeffnet sich. Zitat und Bild schliessen sich
+	// aus — es gilt immer nur das zuletzt Gewaehlte.
+	function setImagePrompt( ctx ) {
+		if ( ! ctx || ! ctx.src ) {
+			return;
+		}
+		pendingImage = { ctx: ctx };
+		pendingQuote = null;
+		if ( panel.hidden ) {
+			openPanel();
+		}
+		if ( quoteWrap ) {
+			quoteWrap.hidden = false;
+		}
+		if ( quoteTextEl ) {
+			var label = cfg.i18n.imageAction || 'Image in prompt';
+			quoteTextEl.textContent = ctx.alt ? ( label + ': ' + ctx.alt ) : label;
 		}
 		if ( inputEl ) {
 			inputEl.focus();
@@ -2242,11 +3141,108 @@
 			} catch ( err ) { /* ignore */ }
 		}, true );
 	}
+	// #BildPrompt (Tobias 2026-09-26): Klick auf ein Bild der Seite zeigt einen sichtbaren Knopf
+	// "Bild im Prompt". Er merkt genau dieses Bild als Kontext vor (setImagePrompt) und oeffnet das
+	// Panel. Eigene id (wi-fea-image-btn) und eigener Zustand — nie mit dem Zitat-Knopf vermischt.
+	// Inline-Styles, weil der Knopf ausserhalb von #wi-fea-root sitzt (dort fehlen die Variablen).
+	var imageBtn = null;
+	var lastImageEl = null;
+	function ensureImageBtn() {
+		if ( imageBtn ) {
+			return imageBtn;
+		}
+		var b = document.createElement( 'button' );
+		b.type = 'button';
+		b.id = 'wi-fea-image-btn';
+		b.hidden = true;
+		b.textContent = cfg.i18n.imageAction || 'Image in prompt';
+		b.style.position = 'fixed';
+		b.style.zIndex = '999931';
+		b.style.border = '1px solid #dcdcde';
+		b.style.background = '#ffffff';
+		b.style.color = '#1d2327';
+		b.style.borderRadius = '8px';
+		b.style.padding = '6px 12px';
+		b.style.fontWeight = '600';
+		b.style.fontSize = '13px';
+		b.style.cursor = 'pointer';
+		b.style.boxShadow = '0 2px 10px rgba( 0, 0, 0, 0.18 )';
+		b.addEventListener( 'mousedown', function ( ev ) {
+			ev.preventDefault();
+		} );
+		b.addEventListener( 'click', function ( ev ) {
+			ev.preventDefault();
+			ev.stopPropagation();
+			if ( lastImageEl ) {
+				setImagePrompt( feaImageBlockContext( lastImageEl ) );
+			}
+			hideImageBtn();
+		} );
+		document.body.appendChild( b );
+		imageBtn = b;
+		return b;
+	}
+	function hideImageBtn() {
+		if ( imageBtn ) {
+			imageBtn.hidden = true;
+		}
+	}
+	function showImageBtn( imgEl ) {
+		var b = ensureImageBtn();
+		b.hidden = false;
+		var GAP = 10;
+		var left = Math.round( window.innerWidth / 2 );
+		var top = 12;
+		try {
+			var rect = imgEl.getBoundingClientRect();
+			if ( rect && isFinite( rect.left ) && isFinite( rect.top ) && ( rect.width > 0 || rect.height > 0 ) ) {
+				left = rect.left;
+				top = rect.top - 40;
+				if ( top < 0 ) {
+					top = rect.top + rect.height + 4;
+				}
+			}
+		} catch ( e ) { /* ignore */ }
+		if ( ! isFinite( left ) || ! isFinite( top ) ) {
+			left = Math.round( window.innerWidth / 2 );
+			top = 12;
+		}
+		b.style.left = Math.max( GAP, Math.round( left ) ) + 'px';
+		b.style.top = Math.max( GAP, Math.round( top ) ) + 'px';
+	}
+	function bindImagePick() {
+		document.addEventListener( 'click', function ( e ) {
+			var t = e.target;
+			if ( ! t || 1 !== t.nodeType ) {
+				return;
+			}
+			if ( root && root.contains( t ) ) {
+				return;
+			}
+			if ( imageBtn && ( t === imageBtn || imageBtn.contains( t ) ) ) {
+				return;
+			}
+			if ( 'IMG' === String( t.tagName || '' ).toUpperCase() ) {
+				lastImageEl = t;
+				showImageBtn( t );
+				// Ein verlinktes Bild wuerde sonst navigieren, bevor der Knopf nutzbar ist.
+				if ( t.closest && t.closest( 'a[href]' ) ) {
+					e.preventDefault();
+				}
+				return;
+			}
+			hideImageBtn();
+		}, true );
+		window.addEventListener( 'scroll', function () {
+			hideImageBtn();
+		}, true );
+	}
 
 	if ( quoteClearBtn ) {
 		quoteClearBtn.addEventListener( 'click', clearQuote );
 	}
 	bindQuoteSelection();
+	bindImagePick();
 
 	// #zustand (2026-09-04): der Mini-Agent merkt sich pro Kampagne, ob er offen oder zu war.
 	// War er offen, bleibt er nach einem Page-Reload offen; war er zu, bleibt er zu. Derselbe
@@ -2284,13 +3280,40 @@
 		root.hidden = false;
 		fab.hidden = true;
 		panel.hidden = false;
+		// #Prüfer-NIEDRIG: eine offene Video-Auswahl-Zeile beim Oeffnen des Panels immer raeumen,
+		// damit sie nicht als Waise stehen bleibt (showVideoChoiceChips zeigt sie gleich danach).
+		if ( typeof hideVideoChoiceChips === 'function' ) { hideVideoChoiceChips(); }
 		feaApplyHeadline();
 		feaRememberOpenState( true );
 		feaSyncDirtyChip();
+		// #HC-Migration-Usability (Tobias 2026-09-29): on an HC campaign show the migration offer +
+		// chips the moment the panel opens — even when a history already exists (the host then sees
+		// it ON TOP, above the old turns). Idempotent: it never shows twice in one open panel.
+		feaMaybeHcGreeting();
 		feaScrollToLatest();
 		if ( focusInput !== false ) {
 			inputEl.focus();
 		}
+	}
+
+	// Public entry for other host widgets (Tobias 2026-09-24: the host task bar's pills). Opens the
+	// Mini and pre-fills the input with an example instruction - it NEVER sends: the host still
+	// presses send, and may edit the wording first. Returns false only when there is nothing to
+	// pre-fill, so a caller can fall back to its own deep-link.
+	function feaOpenWithText( text ) {
+		if ( typeof text !== 'string' || '' === text ) {
+			return false;
+		}
+		openPanel( false );
+		try {
+			inputEl.value = text;
+			inputEl.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+			inputEl.focus();
+			try {
+				inputEl.setSelectionRange( text.length, text.length );
+			} catch ( e ) { /* not supported for all input types */ }
+		} catch ( e ) { /* ignore */ }
+		return true;
 	}
 
 	// Stufe 2 (2026-09-06): surface-abhaengige Panel-Beschriftung — Titel/Hilfetext zeigen, auf
@@ -2418,6 +3441,70 @@
 		}
 	}
 
+	// #hostfeedback (Tobias 2026-10-03, Michael Blömeke): der Host meldet direkt auf seiner Seite
+	// eine schwache Agent-Antwort ("Das war nicht gut"), damit die Agent-Schwächen strukturiert bei
+	// uns ankommen — ohne den Chat von Hand zu kopieren. Es reisen die LETZTE Agent-Antwort, die
+	// letzte Host-Nachricht, die Kampagnen-ID und die Seite mit (POST /feedback). Der Server legt
+	// den Fall in den bestehenden Feedback-Store UND mailt ihn intern an den Betreiber. Der Chat
+	// laeuft nach dem Klick unveraendert weiter (der Knopf blockiert keinen Zug); das Label
+	// bestaetigt kurz und kommt danach zurueck.
+	function feaSendBad() {
+		var badBtn = el( 'wi-fea-bad' );
+		if ( ! badBtn || badBtn.disabled ) {
+			return;
+		}
+		var lastUser  = '';
+		var lastAgent = '';
+		for ( var i = thread.length - 1; i >= 0; i-- ) {
+			var item = thread[ i ] || {};
+			if ( ! lastAgent && 'agent' === item.role && item.content ) {
+				lastAgent = String( item.content );
+			}
+			if ( ! lastUser && 'user' === item.role && item.content ) {
+				lastUser = String( item.content );
+			}
+			if ( lastAgent && lastUser ) {
+				break;
+			}
+		}
+		if ( '' === lastAgent && '' === lastUser ) {
+			return; // Es gibt noch nichts zu melden.
+		}
+		var labelEl = badBtn.querySelector( '.wi-fea-bad-label' );
+		var label   = ( cfg.i18n && cfg.i18n.badLabel ) ? cfg.i18n.badLabel : 'This was not good';
+		var sending = ( cfg.i18n && cfg.i18n.badSending ) ? cfg.i18n.badSending : 'Sending…';
+		var thanks  = ( cfg.i18n && cfg.i18n.badThanks ) ? cfg.i18n.badThanks : 'Thank you, it arrived.';
+		var failed  = ( cfg.i18n && cfg.i18n.badFailed ) ? cfg.i18n.badFailed : 'Could not send. Please try again.';
+		badBtn.disabled = true;
+		if ( labelEl ) { labelEl.textContent = sending; }
+		// #Verlauf (Tobias 2026-10-14): die Meldung reist mit dem ZULETZT GEAENDERTEN Stand mit —
+		// der Server legt ihn neben die schlechte Antwort in den Feedback-Store und in die interne
+		// Mail. So laesst sich der Fall rekonstruieren, ohne beim Host nachzufragen, was er
+		// geaendert hatte.
+		var lastChange = null;
+		try {
+			lastChange = window.wiFeaLastChange || null;
+		} catch ( e ) { lastChange = null; }
+		api( '/feedback', 'POST', {
+			last_user: lastUser,
+			last_agent: lastAgent,
+			campaign_id: ( cfg.webinarId || 0 ),
+			page: ( cfg.surface || '' ),
+			page_url: ( window.location.href || '' ),
+			last_change: lastChange
+		} ).then( function () {
+			if ( labelEl ) { labelEl.textContent = thanks; }
+		}, function () {
+			if ( labelEl ) { labelEl.textContent = failed; }
+		} ).then( function () {
+			// Nur der Knopf kommt nach der Bestaetigung zurueck — der Chat ist davon unberuehrt.
+			window.setTimeout( function () {
+				if ( labelEl ) { labelEl.textContent = label; }
+				badBtn.disabled = false;
+			}, 2500 );
+		} );
+	}
+
 	function feaResetThread() {
 		if ( sending ) {
 			return;
@@ -2446,6 +3533,9 @@
 			threadEl.innerHTML = '';
 			var note = appendMsg( 'agent', cfg.i18n.resetDone || 'Okay. What should we do next?', 'wi-fea-msg--ok' );
 			feaEditorActions( note, {} );
+			// #HC-Migration-Usability (2026-09-29): nach einem Reset sind wieder die proaktiven
+			// HC-Chips sichtbar (leerer Verlauf) — sonst müsste der Host erneut ins Leere tippen.
+			feaMaybeHcGreeting();
 			sending = false;
 			sendBtn.disabled = false;
 			if ( resetBtn ) {
@@ -2495,6 +3585,9 @@
 		} );
 	}
 	window.wiFeaOpen = feaOpenSupport;
+	// Host task bar (Tobias 2026-09-24): the bar's pills call this to open the Mini with an example
+	// instruction in the box. Same contract as feaOpenSupport: DOM-only, no send.
+	window.wiFeaOpenWithText = feaOpenWithText;
 	if ( window.location.hash === '#wi-support' ) {
 		feaOpenSupport();
 	}
@@ -2507,6 +3600,16 @@
 	var resetBtnBind = el( 'wi-fea-reset' );
 	if ( resetBtnBind ) {
 		resetBtnBind.addEventListener( 'click', feaResetThread );
+	}
+	// #hostfeedback (Tobias 2026-10-03): Daumen-runter neben [Copy chat]/[Reset].
+	var badBtnBind = el( 'wi-fea-bad' );
+	if ( badBtnBind ) {
+		badBtnBind.addEventListener( 'click', feaSendBad );
+	}
+	// #Verlauf (Tobias 2026-10-14): die mehrstufige Versionsliste.
+	var histBtnBind = el( 'wi-fea-history' );
+	if ( histBtnBind ) {
+		histBtnBind.addEventListener( 'click', feaOpenHistory );
 	}
 	sendBtn.addEventListener( 'click', function () {
 		send();
@@ -2596,7 +3699,7 @@
 		inputEl.focus();
 	}
 
-	function addPencil( target, promptText, label ) {
+	function addPencil( target, promptText, label, onClick ) {
 		if ( ! target || target.querySelector( '.wi-fea-pencil' ) ) {
 			return;
 		}
@@ -2613,9 +3716,214 @@
 		b.addEventListener( 'click', function ( ev ) {
 			ev.preventDefault();
 			ev.stopPropagation();
+			// #VideoWahl (Tobias 2026-09-26): ein optionaler eigener Klick-Pfad — der Video-Stift
+			// zeigt dann eine Auswahl-Chips statt des generischen Satzes. Ohne onClick bleibt
+			// alles exakt wie bisher.
+			if ( typeof onClick === 'function' ) {
+				onClick( ev );
+				return;
+			}
 			openWithPrompt( promptText || '' );
 		} );
 		target.appendChild( b );
+	}
+
+	// #VideoWahl (Tobias 2026-09-26): der Stift am Video (.ctaArea) oeffnet nicht mehr den
+	// generischen Satz, sondern eine Auswahl mit drei Chips — Animation / Video / Bild. Der Klick
+	// schickt die passende Anweisung als Chat-Nachricht (send()); danach verschwinden die Chips
+	// wieder. Muster wie renderOptions()/der Zitat-Streifen: eine Chip-Zeile ueber dem Eingabefeld.
+	function hideVideoChoiceChips() {
+		var row = el( 'wi-fea-video-choice' );
+		if ( row && row.parentNode ) {
+			row.parentNode.removeChild( row );
+		}
+	}
+	// #VideoWahl (Tobias 2026-09-27): die Video-/Bild-Auswahl ist eine EINFACH-Auswahl
+	// (Animation ODER Video ODER Bild) -> Radio-Gruppe mit EINEM "Weiter", gleiche Form wie die
+	// gebuendelten Rueckfragen (feaRenderAsk), nur oberhalb des Eingabefelds. Erst "Weiter"
+	// sendet; ein einzelner Klick sendet nie (vorher Sofort-Klick-Chips).
+	function showVideoChoiceChips() {
+		openPanel();
+		hideVideoChoiceChips();
+		var choices = [
+			{ label: cfg.i18n.videoChoiceAnimation || 'Animation', text: cfg.i18n.videoChoiceAskAnimation || 'Animation' },
+			{ label: cfg.i18n.videoChoiceVideo || 'Video', text: cfg.i18n.videoChoiceAskVideo || 'Video' },
+			{ label: cfg.i18n.videoChoiceImage || 'Image', text: cfg.i18n.videoChoiceAskImage || 'Image' }
+		];
+		var name = 'wi-fea-video-choice-radio';
+		var wrap = document.createElement( 'div' );
+		wrap.id = 'wi-fea-video-choice';
+		wrap.className = 'wi-fea-ask wi-fea-video-choice';
+		var opts = document.createElement( 'div' );
+		opts.className = 'wi-fea-ask-options';
+		opts.setAttribute( 'role', 'radiogroup' );
+		opts.setAttribute( 'aria-label', cfg.i18n.videoChoiceLabel || 'Video' );
+		for ( var i = 0; i < choices.length; i++ ) {
+			( function ( c, idx ) {
+				var inputId = name + '-' + idx;
+				var lab = document.createElement( 'label' );
+				lab.className = 'wi-fea-ask-option';
+				lab.setAttribute( 'for', inputId );
+				var inp = document.createElement( 'input' );
+				inp.type = 'radio';
+				inp.id = inputId;
+				inp.name = name;
+				inp.value = String( idx );
+				lab.appendChild( inp );
+				var span = document.createElement( 'span' );
+				span.className = 'wi-fea-ask-option-label';
+				span.textContent = c.label;
+				lab.appendChild( span );
+				opts.appendChild( lab );
+			} )( choices[ i ], i );
+		}
+		wrap.appendChild( opts );
+		var foot = document.createElement( 'p' );
+		foot.className = 'wi-fea-ask-footer';
+		var submit = document.createElement( 'button' );
+		submit.type = 'button';
+		submit.className = 'wi-fea-ask-submit';
+		submit.disabled = true;
+		submit.textContent = cfg.i18n.askContinue || 'Weiter';
+		foot.appendChild( submit );
+		wrap.appendChild( foot );
+		var inputs = opts.querySelectorAll( 'input[type="radio"]' );
+		for ( var k = 0; k < inputs.length; k++ ) {
+			inputs[ k ].addEventListener( 'change', function () {
+				for ( var n = 0; n < inputs.length; n++ ) {
+					var lab2 = inputs[ n ].parentNode;
+					if ( lab2 ) { lab2.classList.toggle( 'is-checked', !! inputs[ n ].checked ); }
+				}
+				submit.disabled = false;
+			} );
+		}
+		submit.addEventListener( 'click', function () {
+			if ( submit.disabled ) { return; }
+			var picked = null;
+			for ( var n = 0; n < inputs.length; n++ ) {
+				if ( inputs[ n ].checked ) { picked = choices[ parseInt( inputs[ n ].value, 10 ) ]; }
+			}
+			if ( ! picked ) { return; }
+			hideVideoChoiceChips();
+			send( picked.text );
+		} );
+		var anchor = document.querySelector( '.wi-fea-composer' );
+		if ( anchor && anchor.parentNode ) {
+			anchor.parentNode.insertBefore( wrap, anchor );
+		} else if ( quoteWrap && quoteWrap.parentNode ) {
+			quoteWrap.parentNode.insertBefore( wrap, quoteWrap.nextSibling );
+		} else {
+			panel.appendChild( wrap );
+		}
+		try {
+			wrap.scrollIntoView( { block: 'nearest' } );
+		} catch ( e ) { /* ignore */ }
+	}
+
+	// #BildPrompt (Tobias 2026-09-26): ein Bleistift an JEDEM Bild der Registrierungsseite
+	// (nicht der Chat-UI). Klick oeffnet denselben Bild-im-Prompt-Fluss wie der Klick-Knopf.
+	// Das Bild selbst kann keine Kinder tragen -> der Stift sitzt am <body> und wird ueber die
+	// Bild-Position (Dokument-Koordinaten) gesetzt; Inline-Farben, weil --wi-fea-brand nur
+	// innerhalb von #wi-fea-root definiert ist.
+	var imagePencils = [];
+	function positionImagePencil( b, imgEl ) {
+		try {
+			var rect = imgEl.getBoundingClientRect();
+			var sx = window.pageXOffset || document.documentElement.scrollLeft || 0;
+			var sy = window.pageYOffset || document.documentElement.scrollTop || 0;
+			if ( ! rect || ! isFinite( rect.left ) || ! isFinite( rect.top ) || ( rect.width <= 0 && rect.height <= 0 ) ) {
+				b.style.display = 'none';
+				return;
+			}
+			b.style.display = 'flex';
+			b.style.top = Math.round( rect.top + sy + 4 ) + 'px';
+			b.style.left = Math.round( rect.left + sx + rect.width - 30 ) + 'px';
+		} catch ( e ) { /* ignore */ }
+	}
+	// #BildPrompt (Tobias 2026-09-27): der gruene Bild-Stift gehoert NUR auf die Teilnehmer-Flaechen
+	// (registration/thankyou/webinar). Admin-Flaechen (overview/editor/settings/console) haben keine
+	// Teilnehmer-Bilder — dort wurde der Stift bisher an jedes <img> gehaengt (u. a. ans Plugin-Logo).
+	function imagePencilSurfaceOk() {
+		var s = String( ( window.wiFea && window.wiFea.surface ) || '' );
+		return s === 'registration' || s === 'thankyou' || s === 'webinar';
+	}
+	// #BildPrompt-Filter (Tobias 2026-09-26): der gruene Bild-Stift gehoert nur an ECHTE
+	// Inhalts-Bilder — nicht an 60-px-Icons, wp-image-Badges oder die Info-Pills der Animation.
+	// Konservativ: nur ein SICHERES Klein-/Deko-Signal ueberspringt das Bild; unbekannte Masse
+	// (0, z. B. noch nicht geladen) fuehren NICHT zum Ueberspringen. Der Video-Stift (.ctaArea),
+	// der Datum-/Banner-Stift und das Host-Foto der Animation bleiben unveraendert.
+	function isDecorativeImageClass( el ) {
+		var cls = String( ( el && el.className ) || '' );
+		return /(^|[^a-z0-9])(icon|badge|avatar|logo|emoji|flag)([^a-z0-9]|$)/i.test( cls );
+	}
+	function isInsideAnimationBadgeArea( el ) {
+		var node = el ? el.parentNode : null;
+		for ( var depth = 0; node && node.nodeType === 1 && depth < 8; depth++, node = node.parentNode ) {
+			var cls = String( node.className || '' );
+			if ( /(^|\s)wi-rh-benefits(\s|$)/i.test( cls ) ) { return true; }
+			if ( /(^|\s)wi-rh-b[a-z0-9_-]*/i.test( cls ) ) { return true; }
+			// "is-active"-Pill: nur wenn der Vorfahre zusaetzlich Pill/Badge ist — nie die
+			// is-active Slide (die traegt das Host-Foto, das seinen Stift behaelt).
+			if ( /(^|\s)is-active(\s|$)/i.test( cls ) && /pill|badge/i.test( cls ) ) { return true; }
+		}
+		return false;
+	}
+	function isContentImagePencilCandidate( imgEl ) {
+		if ( ! imgEl ) { return false; }
+		if ( isDecorativeImageClass( imgEl ) ) { return false; }
+		if ( isInsideAnimationBadgeArea( imgEl ) ) { return false; }
+		// #BildPrompt (Tobias 2026-09-27): Plugin-/Asset-Logos NIE — zweiter Gurt neben der
+		// Wortgrenzen-Klasse, weil das Plugin-Header-Logo nur `class="welogo"` traegt ('e' vor
+		// 'logo', kein Wortgrenzen-Treffer) und im Frontend-Branding/Footer auftauchen kann.
+		if ( /(^|[^a-z0-9])welogo([^a-z0-9]|$)/i.test( String( ( imgEl.className ) || '' ) ) ) { return false; }
+		// #BildPrompt (Prüfer-Fix MITTEL, 2026-09-27): NUR der ECHTE Plugin-Logo-DATEINAME wird
+		// ausgeschlossen — dateinamen-genau (Anfang/Ende), nicht als Teilstring. Sonst verliert ein
+		// Kundenbild wie "kiwi-logo-kampagne.png"/"swi-logo.png" faelschlich seinen Stift.
+		var wiSrc  = String( ( imgEl.getAttribute && imgEl.getAttribute( 'src' ) ) || '' );
+		var wiPath = wiSrc.split( /[?#]/ )[0];
+		var wiFile = ( wiPath.split( '/' ).pop() || '' ).toLowerCase();
+		if ( /^(?:wi-logo|webinarignition|webinarignition-white-grey)\.(?:png|jpe?g|svg|webp|gif)$/i.test( wiFile ) ) { return false; }
+		var cw = imgEl.clientWidth || 0, ch = imgEl.clientHeight || 0;
+		if ( cw > 0 && ch > 0 && cw < 80 && ch < 80 ) { return false; }
+		var nw = imgEl.naturalWidth || 0, nh = imgEl.naturalHeight || 0;
+		if ( nw > 0 && nh > 0 && nw < 80 && nh < 80 ) { return false; }
+		return true;
+	}
+	function addImagePencil( imgEl ) {
+		if ( ! imgEl || imgEl.getAttribute( 'data-wi-fea-image-pencil' ) === '1' ) {
+			return;
+		}
+		// #BildPrompt-Filter: nur echte Inhalts-Bilder bekommen den Stift (siehe oben).
+		if ( ! isContentImagePencilCandidate( imgEl ) ) {
+			return;
+		}
+		imgEl.setAttribute( 'data-wi-fea-image-pencil', '1' );
+		var b = document.createElement( 'button' );
+		b.type = 'button';
+		b.className = 'wi-fea-pencil';
+		b.setAttribute( 'aria-label', cfg.i18n.imageAction || 'Image in prompt' );
+		b.title = cfg.i18n.imageAction || 'Image in prompt';
+		b.innerHTML = '<span aria-hidden="true">&#9998;</span>';
+		b.style.position = 'absolute';
+		b.style.right = 'auto';
+		b.style.backgroundColor = '#1a7f37';
+		b.style.color = '#ffffff';
+		b.addEventListener( 'mousedown', function ( ev ) {
+			ev.stopPropagation();
+		} );
+		b.addEventListener( 'click', function ( ev ) {
+			ev.preventDefault();
+			ev.stopPropagation();
+			setImagePrompt( feaImageBlockContext( imgEl ) );
+		} );
+		document.body.appendChild( b );
+		positionImagePencil( b, imgEl );
+		imagePencils.push( { b: b, img: imgEl } );
+	}
+	function repositionImagePencils() {
+		for ( var k = 0; k < imagePencils.length; k++ ) {
+			positionImagePencil( imagePencils[ k ].b, imagePencils[ k ].img );
+		}
 	}
 
 	function installPencils() {
@@ -2630,7 +3938,42 @@
 		}
 		var videos = document.querySelectorAll( '.ctaArea' );
 		for ( i = 0; i < videos.length; i++ ) {
-			addPencil( videos[ i ], cfg.i18n.pencilVideo, cfg.i18n.pencilVideo );
+			// #VideoWahl (Tobias 2026-09-26): der Stift am Video zeigt die Auswahl-Chips
+			// (Animation / Video / Bild) statt des generischen Satzes.
+			addPencil( videos[ i ], cfg.i18n.pencilVideo, cfg.i18n.pencilVideo, showVideoChoiceChips );
+		}
+		installImagePencils();
+		// #BildPrompt-Filter (Prüfer-NIEDRIG): zum DOMContentLoaded-Zeitpunkt sind Bild-Maße oft
+		// noch 0 (ungeladen) — nach window.load den Lauf wiederholen und zuvor faelschlich
+		// angehaengte Stifte an jetzt erkennbar dekorativen Bildern wieder entfernen.
+		window.addEventListener( 'load', function () {
+			installImagePencils();
+			for ( var k = 0; k < imagePencils.length; k++ ) {
+				var rec = imagePencils[ k ];
+				if ( rec && rec.img && ! isContentImagePencilCandidate( rec.img ) ) {
+					if ( rec.b && rec.b.parentNode ) { rec.b.parentNode.removeChild( rec.b ); }
+					try { rec.img.removeAttribute( 'data-wi-fea-image-pencil' ); } catch ( e ) { /* ignore */ }
+				}
+			}
+			repositionImagePencils();
+		} );
+		window.addEventListener( 'resize', repositionImagePencils );
+	}
+
+	// #BildPrompt: alle ECHTEN Inhalts-Bilder der Seite (der Chat selbst ausgenommen); kleine
+	// Icons / Badges / Animations-Pills filtert addImagePencil() aus (#BildPrompt-Filter).
+	// #BildPrompt (Tobias 2026-09-27): NUR auf Teilnehmer-Flaechen — auf Admin-Flaechen
+	// (overview/editor/settings/console) gar nicht erst sammeln (kein Logo-Stift im Header).
+	function installImagePencils() {
+		if ( ! imagePencilSurfaceOk() ) {
+			return;
+		}
+		var imgs = document.querySelectorAll( 'img' );
+		for ( var j = 0; j < imgs.length; j++ ) {
+			if ( root && root.contains( imgs[ j ] ) ) {
+				continue;
+			}
+			addImagePencil( imgs[ j ] );
 		}
 	}
 

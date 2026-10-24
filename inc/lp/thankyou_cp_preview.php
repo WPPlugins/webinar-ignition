@@ -62,7 +62,12 @@ WebinarignitionManager::webinarignition_load_participant_textdomain( $webinar_da
 
 <?php
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- public thank-you / preview URL.
-$lead_info = webinarignition_get_lead_info( isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : '', $webinar_data, false );
+// Hash-gate: resolve through the ONE guarded resolver so a numeric ?lid never resolves a
+// stranger's identity here (host preview exempt).
+$wi_ty_prev_lid = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) : '';
+$lead_info      = function_exists( 'wi_resolve_participant_lead' )
+	? wi_resolve_participant_lead( $wi_ty_prev_lid, $webinar_data, false )
+	: webinarignition_get_lead_info( $wi_ty_prev_lid, $webinar_data, false );
 if ( ! empty( $lead_info ) && ! get_option( 'webinarignition_lead_confirmed_' . $lead_info->ID ) ) {
 	do_action( 'webinarignition_wp2leads_lead_confirmed', $lead_info->ID, $webinar_data->id );
 }

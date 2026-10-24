@@ -744,6 +744,23 @@
 		return cfg.campaigns || [];
 	}
 
+	// #A1094 keeps the picker list lazy, so at editor boot it is empty and the visible search
+	// input could not render the already-bound campaign — it stayed blank while the hidden value
+	// and the shortcode carried the right ID. If the bound campaign is not in the loaded list yet,
+	// fall back to the single choice PHP localized. This never fills cfg.campaigns /
+	// cfg.pageBuilderCampaigns, so the full lazy list still loads on focus/expand.
+	function boundCampaignChoice(campaignId) {
+		if (!(campaignId > 0) || !cfg.boundCampaign) {
+			return null;
+		}
+		return parseInt(cfg.boundCampaign.id, 10) === parseInt(campaignId, 10) ? cfg.boundCampaign : null;
+	}
+
+	function findCampaignChoice(campaignId, list) {
+		list = list || campaignChoicesList();
+		return list.find(function (c) { return parseInt(c.id, 10) === parseInt(campaignId, 10); }) || boundCampaignChoice(campaignId);
+	}
+
 	var campaignChoicesLoadPromise = null;
 
 	// #AK (2026-07-28): the standalone registration wizard boots with an empty campaign list on
@@ -809,8 +826,7 @@
 	}
 
 	function campaignSearchHtml(extraClass, selectedId, includeEmpty) {
-		var list = campaignChoicesList();
-		var selected = list.find(function (c) { return parseInt(c.id, 10) === parseInt(selectedId, 10); });
+		var selected = findCampaignChoice(selectedId);
 		var inputVal = selected ? campaignChoiceLabel(selected) : '';
 		var emptyAttr = includeEmpty ? ' data-include-empty="1"' : '';
 		return '<div class="wi-builder-panel__campaign-search' + (extraClass ? ' ' + extraClass : '') + '"' + emptyAttr + '>' +
@@ -825,7 +841,7 @@
 			return;
 		}
 		var list = campaignChoicesList();
-		var selected = list.find(function (c) { return parseInt(c.id, 10) === parseInt(campaignId, 10); });
+		var selected = findCampaignChoice(campaignId, list);
 		var input = wrap.querySelector('.wi-builder-panel__campaign-search-input');
 		var hidden = wrap.querySelector('.wi-builder-panel__campaign-search-value');
 		if (hidden) {
@@ -1260,9 +1276,6 @@
 		}
 		if (data.needsEditorChoice !== undefined) {
 			cfg.needsEditorChoice = data.needsEditorChoice ? 1 : 0;
-		}
-		if (data.externalEditorUrl) {
-			cfg.externalEditorUrl = data.externalEditorUrl;
 		}
 		if (data.usesGutenbergBuild !== undefined) {
 			cfg.usesGutenbergBuild = data.usesGutenbergBuild ? 1 : 0;
@@ -2047,6 +2060,20 @@
 		syncEditorPageTemplate(s);
 	}
 
+	function wiNormalizeShortcodeQuotes(content) {
+		if (!content) {
+			return '';
+		}
+		// Block serializers may store the shortcode inside JSON attributes with escaped quotes:
+		// \" , \\u0022 (double) or \u0027 (single). Normalize them so the same matcher works
+		// for plain, escaped and JSON-unicode markup.
+		return String(content)
+			.replace(/\\+u0022/gi, '"')
+			.replace(/\\+u0027/gi, "'")
+			.replace(/\\+"/g, '"')
+			.replace(/\\+'/g, "'");
+	}
+
 	function editorContentHasWiSurfaceShortcodes() {
 		var content = '';
 		try {
@@ -2057,6 +2084,7 @@
 		if (!content) {
 			return false;
 		}
+		content = wiNormalizeShortcodeQuotes(content);
 		var surface = cfg.wizardSurface || 'reg';
 		if (surface === 'ty') {
 			return /\[\s*webinarignition_ty_[a-z0-9_]+\b/i.test(content)

@@ -241,13 +241,13 @@ function webinarignition_send_email( $ID, $num, $webinar_data, $wi_batch_last_id
 
 		$body = '';
 
-	$Subject  = $webinar_data->{'email_notiff_sbj_' . $num};
+	$Subject  = isset( $webinar_data->{'email_notiff_sbj_' . $num} ) ? $webinar_data->{'email_notiff_sbj_' . $num} : '';
 	if ( ! empty( $webinar_data->templates_version ) || ( ! empty( $webinar_data->use_new_email_signup_template ) && ( $webinar_data->use_new_email_signup_template == 'yes' ) ) ) {
 
 		// use new templates
-		$webinar_data->emailheading     = $webinar_data->{'email_notiff_' . $num . '_heading'};
-		$webinar_data->emailpreview     = $webinar_data->{'email_notiff_' . $num . '_preview'};
-		$webinar_data->bodyContent      = $webinar_data->{'email_notiff_body_' . $num};
+		$webinar_data->emailheading     = isset( $webinar_data->{'email_notiff_' . $num . '_heading'} ) ? $webinar_data->{'email_notiff_' . $num . '_heading'} : '';
+		$webinar_data->emailpreview     = isset( $webinar_data->{'email_notiff_' . $num . '_preview'} ) ? $webinar_data->{'email_notiff_' . $num . '_preview'} : '';
+		$webinar_data->bodyContent      = isset( $webinar_data->{'email_notiff_body_' . $num} ) ? $webinar_data->{'email_notiff_body_' . $num} : '';
 		$webinar_data->footerContent    = ( property_exists( $webinar_data, 'show_or_hide_local_notiff_' . $num . '_footer' ) && $webinar_data->{'show_or_hide_local_notiff_' . $num . '_footer'} == 'show' ) ? $webinar_data->{'local_notiff_' . $num . '_footer'} : '';
 
 		$email                     = new WI_Emails();
@@ -715,9 +715,9 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 	if ( ! empty( $webinar_data->templates_version ) || ( ! empty( $webinar_data->use_new_email_signup_template ) && ( $webinar_data->use_new_email_signup_template == 'yes' ) ) ) {
 
 			// use new templates
-			$webinar_data->emailheading     = $webinar_data->{'email_notiff_' . $num . '_heading'};
-			$webinar_data->emailpreview     = $webinar_data->{'email_notiff_' . $num . '_preview'};
-			$webinar_data->bodyContent      = $webinar_data->{'email_notiff_body_' . $num};
+			$webinar_data->emailheading     = isset( $webinar_data->{'email_notiff_' . $num . '_heading'} ) ? $webinar_data->{'email_notiff_' . $num . '_heading'} : '';
+			$webinar_data->emailpreview     = isset( $webinar_data->{'email_notiff_' . $num . '_preview'} ) ? $webinar_data->{'email_notiff_' . $num . '_preview'} : '';
+			$webinar_data->bodyContent      = isset( $webinar_data->{'email_notiff_body_' . $num} ) ? $webinar_data->{'email_notiff_body_' . $num} : '';
 			$webinar_data->footerContent    = ( property_exists( $webinar_data, 'show_or_hide_local_notiff_' . $num . '_footer' ) && $webinar_data->{'show_or_hide_local_notiff_' . $num . '_footer'} == 'show' ) ? $webinar_data->{'local_notiff_' . $num . '_footer'} : '';
 
 			$email                      = new WI_Emails();

@@ -87,68 +87,6 @@
 	font-size: 13px;
 }
 
-.wi-fd-kpis {
-	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 8px;
-	margin: 12px 0 14px;
-}
-
-.wi-fd-kpi {
-	background: #fff;
-	border: 1px solid #e6e9ee;
-	border-radius: 10px;
-	padding: 10px 12px;
-	min-width: 0;
-}
-
-.wi-fd-kpi__label {
-	display: block;
-	font-size: 11px;
-	font-weight: 600;
-	letter-spacing: 0.02em;
-	text-transform: uppercase;
-	color: #667085;
-	margin-bottom: 4px;
-}
-
-.wi-fd-kpi__value {
-	display: block;
-	font-size: 22px;
-	font-weight: 700;
-	line-height: 1.15;
-	color: #101828;
-	font-variant-numeric: tabular-nums;
-}
-
-.wi-fd-kpi--registered .wi-fd-kpi__value {
-	color: #0f766e;
-}
-
-.wi-fd-kpi--attended .wi-fd-kpi__value {
-	color: #0369a1;
-}
-
-.wi-fd-kpi--sold .wi-fd-kpi__value {
-	color: #15803d;
-}
-
-.wi-fd-kpi__delta {
-	display: block;
-	margin-top: 4px;
-	font-size: 11px;
-	font-weight: 600;
-	color: #667085;
-}
-
-.wi-fd-kpi__delta.is-up {
-	color: #15803d;
-}
-
-.wi-fd-kpi__delta.is-down {
-	color: #b42318;
-}
-
 .wi-fd-legend {
 	display: flex;
 	flex-wrap: wrap;
@@ -163,7 +101,9 @@
 	appearance: none;
 	display: inline-flex;
 	align-items: center;
+	flex-wrap: wrap;
 	gap: 0;
+	max-width: 100%;
 	margin: 0;
 	padding: 4px 8px;
 	border: 1px solid #e4e7ec;
@@ -204,22 +144,122 @@
 }
 
 .wi-fd-legend__swatch--optins {
-	background: linear-gradient(90deg, #0ea5a4 0%, #22c55e 100%);
+	background: #2271b1;
 }
 
 .wi-fd-legend__swatch--attended {
-	background: #0369a1;
+	background: #d9822b;
 }
 
 .wi-fd-legend__swatch--sold {
-	background: #15803d;
+	background: #1f8f45;
+}
+
+.wi-fd-legend__swatch--unique {
+	background: #7c3aed;
 }
 
 .wi-fd-legend__swatch--admin {
 	background: #f59e0b;
 }
 
+/* #A1FDKPI: the KPI numbers live inside the legend buttons now — no separate tile row. */
+.wi-fd-legend__value {
+	font-weight: 600;
+	color: #101828;
+	margin-left: 6px;
+	font-variant-numeric: tabular-nums;
+}
+
+.wi-fd-legend__btn[data-series="unique"] .wi-fd-legend__value {
+	color: #7c3aed;
+}
+
+.wi-fd-legend__btn[data-series="registered"] .wi-fd-legend__value {
+	color: #2271b1;
+}
+
+.wi-fd-legend__btn[data-series="attended"] .wi-fd-legend__value {
+	color: #d9822b;
+}
+
+.wi-fd-legend__btn[data-series="sold"] .wi-fd-legend__value {
+	color: #1f8f45;
+}
+
+.wi-fd-legend__delta {
+	margin-left: 6px;
+	font-size: 11px;
+	font-weight: 600;
+	color: #667085;
+	font-variant-numeric: tabular-nums;
+}
+
+.wi-fd-legend__delta[hidden] {
+	display: none;
+}
+
+.wi-fd-legend__delta.is-up {
+	color: #15803d;
+}
+
+.wi-fd-legend__delta.is-down {
+	color: #b42318;
+}
+
+/* #A1FDCOMPACT: compact/expanded switch (Pattern: WI Overview). */
+.wi-fd-peek {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	width: 100%;
+	margin: 0;
+	padding: 8px 0 4px;
+	border: 0;
+	border-top: 1px solid #f0f0f1;
+	background: transparent;
+	color: #50575e;
+	font-size: 12px;
+	text-align: left;
+	cursor: pointer;
+}
+
+.wi-fd-peek:hover,
+.wi-fd-peek:focus {
+	color: #1d2327;
+}
+
+.wi-fd-peek-text {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.wi-fd-peek-label {
+	flex: 0 0 auto;
+	color: #2271b1;
+	font-weight: 600;
+}
+
+/* Mirrors the inline <style> in the render; the inline copy survives a stale stylesheet. */
+.wi-fd-more {
+	display: none;
+}
+
+.wi-fd-root.is-expanded .wi-fd-more {
+	display: block;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.wi-fd-root.is-hover-open .wi-fd-more {
+		display: block;
+	}
+}
+
 .wi-fd-svg.is-off-registered .wi-fd-series--registered,
+.wi-fd-svg.is-off-unique .wi-fd-series--unique,
 .wi-fd-svg.is-off-attended .wi-fd-series--attended,
 .wi-fd-svg.is-off-sold .wi-fd-series--sold,
 .wi-fd-svg.is-off-overlay .wi-fd-series--overlay {
@@ -459,16 +499,6 @@
 	pointer-events: none;
 }
 
-@media screen and (max-width: 782px) {
-	.wi-fd-kpis {
-		grid-template-columns: 1fr;
-	}
-
-	.wi-fd-kpi__value {
-		font-size: 20px;
-	}
-}
-
 .wi-fd-utm {
 	display: flex;
 	flex-wrap: wrap;
@@ -579,6 +609,17 @@
 	background: #1d4ed8;
 	border-color: #1d4ed8;
 	color: #fff;
+}
+
+/* #A1FDUTMNUM: per-channel numbers on the chip (visitors · registrations). */
+.wi-fd-utm__chip-nums {
+	margin-left: 4px;
+	color: #667085;
+	font-variant-numeric: tabular-nums;
+}
+
+.wi-fd-utm__chip.is-active .wi-fd-utm__chip-nums {
+	color: #dbeafe;
 }
 
 /* #funnel-stats (2026-09-14): KI-Hinweis im Dashboard-Widget. */

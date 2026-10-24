@@ -550,6 +550,14 @@ function webinarignition_add_lead_callback() {
         // Class doesn't exist, handle gracefully
         do_action( 'webinarignition_live_lead_added_email', $out, $post_input['id'] );
     }
+    // Stufe B FUND 2: make sure the response carries a tab handle even if the hook above did not
+    // open one (e.g. WP2Leads defers the signup hook). Additive — a hook-opened handle wins.
+    wi_participant_registration_ensure_tab_token(
+        $post_input['id'],
+        $out,
+        $post_input['email'],
+        $post_input['name']
+    );
     // Build lead details string once (used by email_signup=off branch + normal registration logs).
     $lead_details_string = "Name: {$post_input['name']}\nEmail: {$post_input['email']}\n";
     if ( isset( $post_input['phone'] ) && 'undefined' !== $post_input['phone'] ) {
@@ -559,9 +567,9 @@ function webinarignition_add_lead_callback() {
     if ( 'off' === $webinar_data->email_signup ) {
         WebinarIgnition_Logs::add( __( 'New Lead Added', 'webinar-ignition' ) . "\n{$lead_details_string}\n\n" . __( 'Not sending registration email (DISABLED)', 'webinar-ignition' ), $post_input['id'], WebinarIgnition_Logs::LIVE_EMAIL );
         if ( $is_lead_protected ) {
-            echo esc_html( $hash_ID );
+            wi_participant_registration_emit_lead( $hash_ID, true );
         } else {
-            echo esc_attr( $out );
+            wi_participant_registration_emit_lead( $out, false );
         }
         die;
     }
@@ -576,9 +584,9 @@ function webinarignition_add_lead_callback() {
     }
     if ( false !== $is_ajax ) {
         if ( $is_lead_protected ) {
-            echo esc_html( $hash_ID );
+            wi_participant_registration_emit_lead( $hash_ID, true );
         } else {
-            echo esc_attr( $out );
+            wi_participant_registration_emit_lead( $out, false );
         }
         die;
     }
@@ -641,6 +649,10 @@ function webinarignition_register_fallback_callback() {
         'lid'  => $lead_id,
         'code' => '',
     ), $ty_url );
+    // Stufe B: no-JS server route — keep the TY tab-bound with the handle (Satz 1).
+    if ( !empty( $result['wi_ptab'] ) ) {
+        $target = add_query_arg( 'wi_ptab', $result['wi_ptab'], $target );
+    }
     wp_safe_redirect( wp_validate_redirect( $target, home_url( '/' ) ) );
     exit;
 }
@@ -695,6 +707,16 @@ function webinarignition_get_lead_auto_callback() {
     }
     // Only get the required input values
     $lead_id = absint( filter_input( INPUT_GET, 'lid', FILTER_SANITIZE_NUMBER_INT ) );
+    // Hash-gate (FUND C follow-up, 2026-10-02): this endpoint used to resolve a bare numeric
+    // ?lid straight from the leads table and echo name/e-mail/phone as JSON — the reported
+    // privacy hole. A personal link always carries a 40-hex hash; anything else is refused.
+    $wi_lead_auto_lid_raw = ( isset( $_GET['lid'] ) && is_scalar( $_GET['lid'] ) ? trim( rawurldecode( sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) ) ) : '' );
+    if ( function_exists( 'wi_external_lid_lookup_is_denied' ) && wi_external_lid_lookup_is_denied( $wi_lead_auto_lid_raw ) ) {
+        echo wp_json_encode( (object) array(
+            'message' => 'lead not found',
+        ) );
+        exit;
+    }
     global $wpdb;
     $table_db_name = $wpdb->prefix . 'webinarignition_leads_evergreen';
     $table_db_name = esc_sql( $table_db_name );
@@ -709,8 +731,9 @@ function webinarignition_get_lead_auto_callback() {
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
     }
     if ( is_object( $lead ) ) {
-        if ( !isset( $lead->lname ) && strrpos( $lead->name, ' ' ) ) {
-            $lead->lname = explode( ' ', $lead->name, 2 );
+        $lead_name_for_split = ( isset( $lead->name ) ? (string) $lead->name : '' );
+        if ( !isset( $lead->lname ) && false !== strrpos( $lead_name_for_split, ' ' ) ) {
+            $lead->lname = explode( ' ', $lead_name_for_split, 2 );
             $lead->name = $lead->lname[0];
             $lead->lname = $lead->lname[1];
         }
@@ -1139,6 +1162,13 @@ function webinarignition_add_lead_auto_callback() {
     if ( !empty( $webinar_data->webinar_lang ) ) {
         restore_previous_locale();
     }
+    // Stufe B FUND 2: guarantee a tab handle even if the signup hook above did not open one.
+    wi_participant_registration_ensure_tab_token(
+        $post_input['id'],
+        $out,
+        $post_input['email'],
+        $post_input['name']
+    );
     $send_signup_user_notification = isset( $webinar_data->email_signup ) && 'off' !== $webinar_data->email_signup;
     $send_signup_admin_notification = isset( $webinar_data->get_registration_notices_state ) && 'show' === $webinar_data->get_registration_notices_state;
     // Send new user sign-up notification email to admin
@@ -1150,7 +1180,7 @@ function webinarignition_add_lead_auto_callback() {
     }
     //end if
     ob_end_clean();
-    echo esc_attr( $lead_id );
+    wi_participant_registration_emit_lead( $lead_id, $is_lead_protected );
     die;
 }
 
@@ -1404,7 +1434,24 @@ function webinarignition_participant_grid_status_callback() {
             'webinars' => array(),
         ) );
     }
-    $identity = ( function_exists( 'wi_participant_identity_get' ) ? wi_participant_identity_get( null ) : null );
+    // Stufe B FUND 1c (2026-10-02): wi_participant_identity_get(null) could only run the host
+    // guard with webinar_id = 0, so a Tab 8 additional host of a displayed campaign (subscriber,
+    // no WI role/cap) was not recognised and read a foreign wi_psn. Pass a campaign he is listed
+    // in, so the guard's Tab-8 list check fires. Not listed anywhere -> unchanged (null context).
+    $wi_grid_guard_ctx = null;
+    if ( function_exists( 'wi_participant_host_listed_in_campaign' ) && function_exists( 'is_user_logged_in' ) && is_user_logged_in() ) {
+        $wi_grid_user = ( function_exists( 'wp_get_current_user' ) ? wp_get_current_user() : null );
+        $wi_grid_own = ( is_object( $wi_grid_user ) && !empty( $wi_grid_user->user_email ) ? sanitize_email( (string) $wi_grid_user->user_email ) : '' );
+        if ( '' !== $wi_grid_own ) {
+            foreach ( $webinar_ids as $wi_grid_wid ) {
+                if ( wi_participant_host_listed_in_campaign( $wi_grid_wid, $wi_grid_own ) ) {
+                    $wi_grid_guard_ctx = WebinarignitionManager::webinarignition_get_webinar_data( $wi_grid_wid );
+                    break;
+                }
+            }
+        }
+    }
+    $identity = ( function_exists( 'wi_participant_identity_get' ) ? wi_participant_identity_get( ( is_object( $wi_grid_guard_ctx ) ? $wi_grid_guard_ctx : null ) ) : null );
     $webinars = array();
     foreach ( $webinar_ids as $webinar_id ) {
         $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
@@ -1604,6 +1651,20 @@ if ( !function_exists( 'wi_add_lead_auto_reg_core' ) ) {
         // Check if lead with such email exists in database
         $email = sanitize_email( $post_input['email'] );
         $app_id = intval( $post_input['id'] );
+        // Two zones, two columns (Tobias 2026-09-30, mirrors the normal form path):
+        //   - lead_browser_and_os = the DEVICE/contact zone from the browser (Intl) — per person.
+        //   - lead_timezone       = the EVENT wall clock a TY/mail must show (campaign zone for live).
+        // The 1-click path used to store the campaign zone in lead_browser_and_os and never set
+        // lead_timezone, so every 1-click lead of a live webinar showed the SAME zone (measured
+        // 2026-09-30, campaign 10: four AutoReg leads all "America/Panama" while the normal form
+        // lead carried the real "Europe/Warsaw"). Keeping the event zone in lead_timezone preserves
+        // exactly what TY/mails read (wi-lead-mail-async.php prefers lead_timezone, then
+        // lead_browser_and_os, then the campaign zone), while the device zone becomes the truth.
+        $wi_auto_reg_lead_tz = ( isset( $post_input['usertimezone'] ) ? (string) $post_input['usertimezone'] : '' );
+        $wi_auto_reg_device_tz = ( class_exists( 'WiEventSchedule' ) && '' !== trim( $wi_auto_reg_lead_tz ) ? WiEventSchedule::normalize_tz( $wi_auto_reg_lead_tz ) : '' );
+        if ( !WebinarignitionManager::webinarignition_is_auto_webinar( $webinar_data ) && !empty( $webinar_data->webinar_timezone ) && class_exists( 'WiEventSchedule' ) ) {
+            $wi_auto_reg_lead_tz = WiEventSchedule::normalize_tz( $webinar_data->webinar_timezone );
+        }
         // P0b Single-Lead: fetch full row (ID + hash_ID + trk2 + utm_source) for reuse-vs-delete decision.
         $lead = $wpdb->get_row( $wpdb->prepare( "SELECT ID, hash_ID, trk2, utm_source FROM {$table_db_name} WHERE email = %s AND app_id = %d", $email, $app_id ) );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
@@ -1624,8 +1685,11 @@ if ( !function_exists( 'wi_add_lead_auto_reg_core' ) ) {
                 // notify) instead of returning early. Insert is skipped below via $wi_reuse_lead.
                 $wi_reuse_update = array(
                     'name'                => sanitize_text_field( $post_input['name'] ),
-                    'lead_browser_and_os' => $post_input['usertimezone'],
+                    'lead_browser_and_os' => ( '' !== $wi_auto_reg_device_tz ? $wi_auto_reg_device_tz : $wi_auto_reg_lead_tz ),
                 );
+                if ( !WebinarignitionManager::webinarignition_is_auto_webinar( $webinar_data ) && function_exists( 'wi_leads_live_has_timezone_column' ) && wi_leads_live_has_timezone_column() ) {
+                    $wi_reuse_update['lead_timezone'] = $wi_auto_reg_lead_tz;
+                }
                 if ( isset( $post_input['phone'] ) && '' !== (string) $post_input['phone'] ) {
                     $wi_reuse_update['phone'] = sanitize_text_field( $post_input['phone'] );
                 }
@@ -1672,22 +1736,23 @@ if ( !function_exists( 'wi_add_lead_auto_reg_core' ) ) {
         $ip = sanitize_text_field( $post_input['ip'] );
         // Convert date to MySQL datetime format
         $created = gmdate( 'Y-m-d H:i:s' );
-        // Live auto/1-click: use campaign webinar timezone for TY/mails (browser Intl zone is not the event wall clock).
-        $wi_auto_reg_lead_tz = $post_input['usertimezone'];
-        if ( !WebinarignitionManager::webinarignition_is_auto_webinar( $webinar_data ) && !empty( $webinar_data->webinar_timezone ) && class_exists( 'WiEventSchedule' ) ) {
-            $wi_auto_reg_lead_tz = WiEventSchedule::normalize_tz( $webinar_data->webinar_timezone );
-        }
         $data = array(
             'app_id'              => $app_id,
             'name'                => $name,
             'email'               => $email,
             'trk1'                => $source,
             'trk3'                => $ip,
-            'lead_browser_and_os' => $wi_auto_reg_lead_tz,
+            'lead_browser_and_os' => ( '' !== $wi_auto_reg_device_tz ? $wi_auto_reg_device_tz : $wi_auto_reg_lead_tz ),
             'event'               => 'No',
             'replay'              => 'No',
             'created'             => $created,
         );
+        // Live leads table carries lead_timezone (migration 18). Fill it with the event zone so
+        // TY/mails keep the wall clock they had before. Evergreen is left untouched: its event
+        // moment is per lead and its own flow already owns that column.
+        if ( !WebinarignitionManager::webinarignition_is_auto_webinar( $webinar_data ) && function_exists( 'wi_leads_live_has_timezone_column' ) && wi_leads_live_has_timezone_column() ) {
+            $data['lead_timezone'] = $wi_auto_reg_lead_tz;
+        }
         // #A1UTM: automatic UTM tracking — present utm_* values ride along on the new lead row.
         $data = array_merge( $data, wi_lead_utm_columns_from_request( $post_input ) );
         $format = array_merge( array('%d'), array_fill( 0, count( $data ) - 1, '%s' ) );
@@ -1825,12 +1890,17 @@ if ( !function_exists( 'wi_add_lead_auto_reg_core' ) ) {
         if ( !empty( $webinar_data->webinar_lang ) ) {
             restore_previous_locale();
         }
-        if ( function_exists( 'wi_participant_session_issue_from_lead' ) ) {
-            wi_participant_session_issue_from_lead(
+        // Stufe B (2026-10-02): registration opens ONLY a tab-bound handle; the handle travels back in
+        // the response (Gabelung 1+3) and the client appends it to the TY redirect. The lead_added hook
+        // above already opened it for this request — reuse that handle, else open one here.
+        $wi_ptab_token = ( function_exists( 'wi_participant_tab_token_current' ) ? wi_participant_tab_token_current() : '' );
+        if ( '' === $wi_ptab_token && function_exists( 'wi_participant_session_issue_from_lead' ) ) {
+            $wi_ptab_token = wi_participant_session_issue_from_lead(
                 $app_id,
                 $out,
                 $email,
-                $name
+                $name,
+                'tab'
             );
         }
         if ( $is_lead_protected ) {
@@ -1843,6 +1913,10 @@ if ( !function_exists( 'wi_add_lead_auto_reg_core' ) ) {
                 'success' => 1,
                 'lid'     => $out,
             );
+        }
+        if ( '' !== (string) $wi_ptab_token ) {
+            // Random handle only — no PII. Absent key = old clients are unaffected.
+            $response['wi_ptab'] = $wi_ptab_token;
         }
         return $response;
     }
@@ -2087,14 +2161,14 @@ function webinarignition_submit_question_callback() {
         exit;
     }
     $post_input = array(
-        'name'              => sanitize_text_field( filter_input( INPUT_POST, 'name' ) ),
-        'email'             => ( isset( $_POST['email'] ) ? sanitize_email( filter_input( INPUT_POST, 'email', FILTER_SANITIZE_EMAIL ) ) : '' ),
-        'id'                => absint( filter_input( INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT ) ),
-        'question'          => sanitize_text_field( filter_input( INPUT_POST, 'question' ) ),
-        'lead'              => sanitize_text_field( filter_input( INPUT_POST, 'lead' ) ),
-        'webinar_type'      => sanitize_text_field( filter_input( INPUT_POST, 'webinar_type' ) ),
-        'webinarTime'       => sanitize_text_field( filter_input( INPUT_POST, 'webinarTime' ) ),
-        'is_first_question' => wp_validate_boolean( filter_input( INPUT_POST, 'is_first_question' ) ),
+        'name'              => ( isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '' ),
+        'email'             => ( isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '' ),
+        'id'                => ( isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0 ),
+        'question'          => ( isset( $_POST['question'] ) ? sanitize_text_field( wp_unslash( $_POST['question'] ) ) : '' ),
+        'lead'              => ( isset( $_POST['lead'] ) ? sanitize_text_field( wp_unslash( $_POST['lead'] ) ) : '' ),
+        'webinar_type'      => ( isset( $_POST['webinar_type'] ) ? sanitize_text_field( wp_unslash( $_POST['webinar_type'] ) ) : '' ),
+        'webinarTime'       => ( isset( $_POST['webinarTime'] ) ? sanitize_text_field( wp_unslash( $_POST['webinarTime'] ) ) : '' ),
+        'is_first_question' => wp_validate_boolean( wp_unslash( $_POST['is_first_question'] ?? false ) ),
     );
     $timezone_string = get_option( 'timezone_string' );
     $created = gmdate( 'Y-m-d h:i:sa' );
@@ -2111,9 +2185,14 @@ function webinarignition_submit_question_callback() {
         $wi_submitter_name = '';
         $wi_lead_row = null;
         $wi_post_lead = ( !empty( $post_input['lead'] ) ? (string) $post_input['lead'] : '' );
-        if ( '' !== $wi_post_lead && function_exists( 'wi_resolve_participant_lead' ) ) {
+        // Stufe B FUND C (2026-10-02): same hash gate as the chat path — a personal link ALWAYS
+        // carries a 40-hex hash; a raw numeric id (POST lead=<id>) must never resolve a stranger's
+        // display name into the question. Host preview keeps its legacy numeric sentinel.
+        $wi_post_lead_preview = function_exists( 'wi_is_host_preview_request' ) && wi_is_host_preview_request() || function_exists( 'wi_live_room_host_preview_identity_active' ) && wi_live_room_host_preview_identity_active( $webinar_data_for_name );
+        $wi_post_lead_trusted = function_exists( 'wi_qa_lid_hash_is_valid' ) && wi_qa_lid_hash_is_valid( $wi_post_lead ) || '' !== $wi_post_lead && $wi_post_lead_preview;
+        if ( '' !== $wi_post_lead && $wi_post_lead_trusted && function_exists( 'wi_resolve_participant_lead' ) ) {
             $wi_lead_row = wi_resolve_participant_lead( $wi_post_lead, $webinar_data_for_name, true );
-        } elseif ( '' !== $wi_post_lead && function_exists( 'webinarignition_get_lead_info' ) ) {
+        } elseif ( '' !== $wi_post_lead && $wi_post_lead_trusted && function_exists( 'webinarignition_get_lead_info' ) ) {
             $wi_lead_row = webinarignition_get_lead_info( $wi_post_lead, $webinar_data_for_name, false );
         }
         if ( is_object( $wi_lead_row ) ) {
@@ -3249,31 +3328,32 @@ function webinarignition_get_qa_name_email_callback() {
     // Get Variables
     global $wpdb;
     $table_db_name = $wpdb->prefix . 'webinarignition_leads';
-    $cookieStatus = sanitize_text_field( filter_input( INPUT_POST, 'cookie', FILTER_UNSAFE_RAW ) );
-    $IP = sanitize_text_field( filter_input( INPUT_POST, 'ip', FILTER_UNSAFE_RAW ) );
-    if ( empty( $cookieStatus ) ) {
-        // No Cookie Found -- Try IP
-        // Prepare the query
-        $data = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table_db_name} WHERE trk3 = %s", $IP ), OBJECT );
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        if ( empty( $data ) ) {
-            // TODO: Improve the codes.
-            // No IP Found - Do Nothing...
-        } else {
-            // IP Found - GET NAME / EMAIL
-            echo esc_attr( $data->name . '//' . $data->email . '//' . $data->ID );
+    $cookieStatus = ( isset( $_POST['cookie'] ) ? sanitize_text_field( wp_unslash( $_POST['cookie'] ) ) : '' );
+    $IP = ( isset( $_POST['ip'] ) ? sanitize_text_field( wp_unslash( $_POST['ip'] ) ) : '' );
+    $wi_lid_trim = trim( (string) $cookieStatus );
+    $wi_is_hash = function_exists( 'wi_qa_lid_hash_is_valid' ) && wi_qa_lid_hash_is_valid( $wi_lid_trim );
+    // Stufe B FUND A (2026-10-02): this endpoint used to echo ANY lead's name//email//ID for a
+    // client-supplied numeric id or a client-supplied IP — a guest could read a stranger's address.
+    // Identity is ONLY the 40-hex hash that a real participant link/cookie carries. Host preview
+    // keeps its legacy behavior (it may still resolve by numeric id / request IP).
+    $wi_is_host_preview = function_exists( 'wi_is_host_preview_request' ) && wi_is_host_preview_request() || function_exists( 'wi_live_room_host_preview_identity_active' ) && wi_live_room_host_preview_identity_active();
+    $data = null;
+    if ( $wi_is_host_preview ) {
+        if ( '' !== $wi_lid_trim && !$wi_is_hash ) {
+            // Prepare the query
+            $data = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table_db_name} WHERE id = %d", intval( $wi_lid_trim ) ), OBJECT );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        } elseif ( '' === $wi_lid_trim && '' !== $IP ) {
+            $data = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table_db_name} WHERE trk3 = %s", $IP ), OBJECT );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         }
-    } else {
-        // Cookie Was Found - Get Info
-        // Assuming $cookieStatus is an ID and should be an integer
-        $id = intval( $cookieStatus );
-        // Prepare the query
-        $data = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table_db_name} WHERE id = %d", $id ), OBJECT );
+    } elseif ( $wi_is_hash ) {
+        // Resolve ONLY the row that owns this hash — the participant's own identity.
+        $data = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table_db_name} WHERE hash_ID = %s", strtolower( $wi_lid_trim ) ), OBJECT );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        if ( is_object( $data ) ) {
-            echo esc_attr( $data->name . '//' . $data->email . '//' . $data->ID );
-        }
-        //end if
+    }
+    if ( is_object( $data ) ) {
+        echo esc_attr( $data->name . '//' . $data->email . '//' . $data->ID );
     }
     die;
 }
@@ -3291,9 +3371,21 @@ function webinarignition_get_qa_name_email2_callback() {
     // Get Variables
     global $wpdb;
     $table_db_name = $wpdb->prefix . 'webinarignition_leads_evergreen';
-    $cookieStatus = sanitize_text_field( filter_input( INPUT_POST, 'cookie', FILTER_UNSAFE_RAW ) );
-    if ( !empty( $cookieStatus ) ) {
-        $data = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table_db_name} WHERE id = %d", intval( $cookieStatus ) ), OBJECT );
+    $cookieStatus = ( isset( $_POST['cookie'] ) ? sanitize_text_field( wp_unslash( $_POST['cookie'] ) ) : '' );
+    $wi_lid_trim = trim( (string) $cookieStatus );
+    $wi_is_hash = function_exists( 'wi_qa_lid_hash_is_valid' ) && wi_qa_lid_hash_is_valid( $wi_lid_trim );
+    // Stufe B FUND B (2026-10-02): same fix as the live handler above — only the 40-hex hash of the
+    // participant's own link is identity; a client-supplied numeric id was previously looked up
+    // directly and handed back a stranger's name//email//ID.
+    $wi_is_host_preview = function_exists( 'wi_is_host_preview_request' ) && wi_is_host_preview_request() || function_exists( 'wi_live_room_host_preview_identity_active' ) && wi_live_room_host_preview_identity_active();
+    $data = null;
+    if ( $wi_is_host_preview ) {
+        if ( '' !== $wi_lid_trim && !$wi_is_hash ) {
+            $data = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table_db_name} WHERE id = %d", intval( $wi_lid_trim ) ), OBJECT );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        }
+    } elseif ( $wi_is_hash ) {
+        $data = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table_db_name} WHERE hash_ID = %s", strtolower( $wi_lid_trim ) ), OBJECT );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
     }
     if ( is_object( $data ) ) {
@@ -3368,6 +3460,224 @@ function webinarignition_update_master_switch_callback() {
     wp_die();
 }
 
+// ---------------------------------------------------------------------------------------------
+// ARCHIVIERT 2026-10-01 (Tobias) — NICHT MEHR AUFGERUFEN.
+// Die Warnung am Speichern-Knopf ist stillgelegt: gemessen (Demo 30.09.2026, siehe
+// plans/abnahme-beweise/2026-09-30-cta-live-warnung-wortlaut/BEWEIS.md:130-143) bleibt beim
+// Inhalts-Speichern waehrend live der Warenkorb byte-gleich, die Eingabe steht, und der Rahmen
+// wird NICHT neu gebaut — die Nachfrage war also ueberfluessig. Das JS ruft diesen Endpunkt nicht
+// mehr auf (assets/webinarignition-live-cta-manager.js: saveCtaData() ruft direkt postCtaData()).
+// Endpunkt und die zwei Helfer bleiben erhalten statt geloescht (Haus-Regel: archivieren statt
+// loeschen) — nicht wieder anschliessen, ohne den Aufruf im Speichern-Knopf zurueckzuholen.
+//
+// CTA-Warnung im Live-Moment (Tobias 2026-09-30).
+//
+// Gemessen am 30.09.2026 auf der Demo (Auftrag 12, Kampagnen 9702/9703): speichert der Host den
+// CTA-Inhalt, waehrend das Webinar live ist, dann kommt ueber den Relay ein `cta_updated` an, der
+// Teilnehmer holt den neuen Stand — und die neue Fassung wird AN ORT UND STELLE in die Kopie
+// nachgezogen (patchCtaCopyHtmlKeepingFrames, assets/webinarignition-cta-live-frontend-a312.js).
+// Der geladene Angebots-Rahmen bleibt derselbe (gleiches Element, gleiches Token, gleiche Sitzung),
+// Eingetipptes ueberlebt, der Warenkorb bleibt; die Aenderung steht ~2 s spaeter im Raum.
+// Verloren gehen kann nur ein halb ausgefuelltes Kassenformular, und nur, wenn das Angebot
+// wirklich neu geladen werden muss.
+//
+// Die Warnung selbst gehoert in den Speicher-Knopf (assets/webinarignition-live-cta-manager.js):
+// nur DORT weiss der Host, was er gerade tut. Dies hier ist die Nachfrage dafuer — "laeuft das
+// Webinar gerade, und ist jemand da, der dabei etwas verlieren kann?".
+// ---------------------------------------------------------------------------------------------
+if ( !function_exists( 'wi_cta_live_guard_switch_is_live' ) ) {
+    /**
+     * ARCHIVIERT 2026-10-01 (Tobias) — NICHT MEHR AUFGERUFEN. Nur noch vom ebenfalls archivierten
+     * Endpunkt webinarignition_cta_live_guard_callback() gerufen; das JS fragt ihn nicht mehr.
+     *
+     * Ob die Kampagne JETZT live ist — und woran das haengt.
+     *
+     * Der Master-Schalter ist die Wahrheit (Tobias 2026-09-30: "Nur wenn der Webinar-Masterstatus
+     * `live` ist ... Nicht ausserhalb der Live-Zeit"): genau bei `live` bekommen Teilnehmer die
+     * Live-Oberflaeche (inc/wi-frontend-functions.php:268-271 setzt `$webinar_status` nur dann auf
+     * 'live'), und nur dort gibt es ein Angebot und eine Kasse zu verlieren.
+     *
+     * Ein frueherer Zwischenstand dieses Waechters liess auch ein laufendes ZEITFENSTER als "live"
+     * gelten (Start + Dauer). Das ist weg: ohne den Schalter `live` rendert der Raum nicht live, die
+     * Nachfrage kaeme also nicht "im Live-Moment", sondern davor oder danach.
+     *
+     * Einzige Ausnahme, und die ist fuer den Teilnehmer da: ein AUTO-/EVERGREEN-Webinar
+     * (`webinarignition_is_auto`). Dort ist nicht der Schalter der Taktgeber, sondern der Zeitplan
+     * JEDES EINZELNEN LEADS (`webinarignition_get_lead_status`) — ein Lead kann mitten in seinem
+     * eigenen Live-Fenster sein, waehrend der Schalter etwas anderes sagt. Dort wird gefragt,
+     * sobald jemand im Raum ist: genau der Moment, den Tobias beschreibt.
+     *
+     * @param object|null $webinar_data Kampagnen-Objekt.
+     * @return array{live:bool,reason:string,window_from:int,window_to:int}
+     */
+    function wi_cta_live_guard_switch_is_live(  $webinar_data  ) {
+        $out = array(
+            'live'        => false,
+            'reason'      => 'no_campaign',
+            'window_from' => 0,
+            'window_to'   => 0,
+        );
+        if ( !is_object( $webinar_data ) ) {
+            return $out;
+        }
+        $switch = ( isset( $webinar_data->webinar_switch ) ? strtolower( trim( (string) $webinar_data->webinar_switch ) ) : '' );
+        // Nur zur Information (der Aufrufer nennt das Fenster nicht): Start + Dauer.
+        $start_gmt = ( isset( $webinar_data->webinar_event_start_gmt ) ? trim( (string) $webinar_data->webinar_event_start_gmt ) : '' );
+        $from = ( '' !== $start_gmt ? (int) strtotime( $start_gmt . ' UTC' ) : 0 );
+        $minutes = ( isset( $webinar_data->webinar_start_duration ) ? absint( $webinar_data->webinar_start_duration ) : 0 );
+        $to = ( $from > 0 && $minutes > 0 ? $from + $minutes * MINUTE_IN_SECONDS : 0 );
+        $out['window_from'] = $from;
+        $out['window_to'] = $to;
+        if ( 'live' === $switch ) {
+            $out['live'] = true;
+            $out['reason'] = 'master_switch';
+            return $out;
+        }
+        if ( function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data ) ) {
+            $out['live'] = true;
+            $out['reason'] = 'evergreen_lead_window';
+            return $out;
+        }
+        if ( 'closed' === $switch ) {
+            $out['reason'] = 'master_switch_closed';
+            return $out;
+        }
+        if ( 'countdown' === $switch ) {
+            $out['reason'] = 'master_switch_countdown';
+            return $out;
+        }
+        $out['reason'] = 'no_live_switch';
+        return $out;
+    }
+
+}
+if ( !function_exists( 'wi_cta_live_guard_participants' ) ) {
+    /**
+     * Wie viele Teilnehmer JETZT im Raum sind — mit ehrlicher Aussage ueber die Quelle.
+     *
+     * Zum Warum der Quellen-Wahl (gemessen, nicht geraten):
+     *  - Der Relay weiss es als einziger wirklich: er zaehlt die verbundenen Clients. Ist er
+     *    erreichbar, ist seine Zahl in beide Richtungen belastbar (0 = niemand da).
+     *  - Die Tabelle `webinarignition_users_online` ist KEIN Ersatz dafuer. Gemessen am 30.09.2026
+     *    auf der Demo: solange der Socket steht, schreibt der Raum dort gar nichts (geschrieben wird
+     *    nur im Polling-Rueckfall, assets/webinarignition-cta-live-frontend-a312.js,
+     *    buildPollingPayload → track_presence). Eine 0 daraus beweist also nichts.
+     *    Deshalb gilt: >0 darf sie melden ("jemand ist da"), 0 wird als `unknown` zurueckgegeben.
+     *  - Host-Vorschauen schreiben den Sentinels lead_id 11111 (inc/wi-frontend-functions.php:5455).
+     *    Er wird abgezogen, damit "nur der Admin im Raum" nicht als Teilnehmer zaehlt.
+     *  - Faellt beides aus, ist die Antwort `unknown` — und der Aufrufer zeigt die Warnung. Ein
+     *    ueberfluessiger Klick wiegt weniger als eine geloeschte Bestellung.
+     *
+     * @param int $webinar_id Kampagnen-ID.
+     * @return array{count:int|null,source:string}
+     */
+    function wi_cta_live_guard_participants(  $webinar_id  ) {
+        $webinar_id = absint( $webinar_id );
+        if ( $webinar_id < 1 ) {
+            return array(
+                'count'  => null,
+                'source' => 'unknown',
+            );
+        }
+        // 1) Relay — dieselbe Abfrage, die /wp-json/wi/v1/presence stellt (inc/wi-node-push.php).
+        if ( function_exists( 'wi_node_get_base_url' ) && function_exists( 'wi_node_get_site_key' ) ) {
+            $url = wi_node_get_base_url() . '/presence?webinar_id=' . $webinar_id . '&site_key=' . rawurlencode( wi_node_get_site_key() );
+            $res = wp_remote_get( $url, array(
+                'timeout' => 3,
+                'headers' => ( function_exists( 'wi_node_realtime_json_headers' ) ? wi_node_realtime_json_headers() : array() ),
+            ) );
+            if ( !is_wp_error( $res ) && 200 === (int) wp_remote_retrieve_response_code( $res ) ) {
+                $body = json_decode( wp_remote_retrieve_body( $res ), true );
+                if ( is_array( $body ) ) {
+                    $viewers = ( isset( $body['viewers'] ) ? $body['viewers'] : (( isset( $body['count'] ) ? $body['count'] : null )) );
+                    if ( null !== $viewers ) {
+                        return array(
+                            'count'  => max( 0, absint( $viewers ) ),
+                            'source' => 'relay',
+                        );
+                    }
+                }
+            }
+        }
+        // 2) Nur als JA-Sager: die Praesenz-Tabelle kann Anwesenheit belegen, nie Abwesenheit.
+        global $wpdb;
+        $table = $wpdb->prefix . 'webinarignition_users_online';
+        $exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) );
+        if ( !$exists ) {
+            return array(
+                'count'  => null,
+                'source' => 'unknown',
+            );
+        }
+        $cutoff = gmdate( 'Y-m-d H:i:s', time() - 60 );
+        // Read-only und mit eigener Fensterbreite: dieselbe Zeilen-Regel wie
+        // wi_auto_close_lead_presence_count() (inc/wi-auto-close-room.php), hier aber OHNE den
+        // Host-Vorschau-Sentinel 11111 — genau das ist "nur der Admin ist da".
+        $count = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT lead_id) FROM `{$table}` WHERE app_id = %d AND lead_id IS NOT NULL AND lead_id != 0 AND lead_id != '0' AND lead_id != 11111 AND dt >= %s", $webinar_id, $cutoff ) );
+        $count = max( 0, (int) $count );
+        if ( $count > 0 ) {
+            return array(
+                'count'  => $count,
+                'source' => 'presence_table',
+            );
+        }
+        return array(
+            'count'  => null,
+            'source' => 'unknown',
+        );
+    }
+
+}
+if ( !function_exists( 'webinarignition_cta_live_guard_callback' ) ) {
+    /**
+     * ARCHIVIERT 2026-10-01 (Tobias) — NICHT MEHR AUFGERUFEN. Kein Aufrufer mehr: der Speichern-Knopf
+     * speichert direkt (siehe Kommentarblock ueber wi_cta_live_guard_switch_is_live()). Die Action
+     * bleibt registriert, damit nichts still verschwindet.
+     *
+     * AJAX: "Was geht gerade verloren, wenn ich jetzt speichere?" — nur lesend.
+     *
+     * Antwort: live/reason/window/participants/participants_source. Kein Schreiben, kein Loeschen.
+     */
+    function webinarignition_cta_live_guard_callback() {
+        if ( !current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( array(
+                'message' => 'Forbidden',
+            ), 403 );
+        }
+        if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
+            wp_send_json_error( array(
+                'message' => 'Invalid security token',
+            ), 403 );
+        }
+        $id = absint( filter_input( INPUT_POST, 'id', FILTER_UNSAFE_RAW ) );
+        if ( $id < 1 ) {
+            wp_send_json_error( array(
+                'message' => 'Missing campaign id',
+            ), 400 );
+        }
+        $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $id );
+        if ( !is_object( $webinar_data ) ) {
+            wp_send_json_error( array(
+                'message' => 'Campaign not found',
+            ), 404 );
+        }
+        $live = wi_cta_live_guard_switch_is_live( $webinar_data );
+        $people = ( $live['live'] ? wi_cta_live_guard_participants( $id ) : array(
+            'count'  => null,
+            'source' => 'skipped_not_live',
+        ) );
+        wp_send_json_success( array(
+            'live'                => (bool) $live['live'],
+            'reason'              => (string) $live['reason'],
+            'window_from'         => (int) $live['window_from'],
+            'window_to'           => (int) $live['window_to'],
+            'participants'        => ( null === $people['count'] ? null : (int) $people['count'] ),
+            'participants_source' => (string) $people['source'],
+        ) );
+    }
+
+}
+add_action( 'wp_ajax_webinarignition_cta_live_guard', 'webinarignition_cta_live_guard_callback' );
 // SAVE AIR MESSAGE
 // SECURITY: nopriv removed — admin-only endpoint.
 add_action( 'wp_ajax_webinarignition_save_air', 'webinarignition_save_air_callback' );
@@ -3398,18 +3708,27 @@ function webinarignition_save_air_callback() {
         ] );
         exit;
     }
-    // Check plan restrictions and enforce single CTA limit for free users
+    // Check plan restrictions and enforce single CTA limit for free users.
+    // §7 (Tobias 2026-09-29): the limit ITSELF is a licence question (inc/wi-plan-matrix.php,
+    // column `multi_cta`: Essential/Free/one-time-Pro = false, Unlimited/Plus/VIP = true) — that
+    // part is not ours to decide. What WAS a code defect is the SILENCE: a save carrying more
+    // than one CTA on a plan without the feature dropped CTA 2..n and still answered
+    // "CTAs saved successfully", so the host's work disappeared without a word. From here on the
+    // answer names the restriction (`restricted` + how many were not saved) — the same truth the
+    // kernel path already tells (inc/wi-capability-kernel-part2.php: `license_required`).
     $can_use_multi_cta = false;
+    $wi_cta_dropped = 0;
     // Enforce single CTA limit for free users
     if ( !$can_use_multi_cta && count( $live_ctas ) > 1 ) {
         // Only keep the first CTA for free users
         $first_key = array_keys( $live_ctas )[0];
+        $wi_cta_dropped = count( $live_ctas ) - 1;
         $live_ctas = [
             $first_key => $live_ctas[$first_key],
         ];
         // Log the restriction for debugging
         if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
-            error_log( "WebinarIgnition: Free plan user restricted to single CTA. Webinar ID: {$ID}, CTAs limited to 1." );
+            error_log( "WebinarIgnition: Plan without multi_cta restricted to a single CTA. Webinar ID: {$ID}, CTAs limited to 1." );
             // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
         }
     }
@@ -3429,6 +3748,16 @@ function webinarignition_save_air_callback() {
         $ctaId = sanitize_text_field( $cta['ctaId'] );
         if ( !array_key_exists( $ctaId, $existing_live_ctas ) ) {
             $ctaAirToggle = 'off';
+        }
+        // #CTA-zwei Teil 1b (§FUND1, 2026-10-02): the shown offer stage is host state, not a form
+        // field — a console save (e.g. the host edits the button text mid-webinar) must NOT reset the
+        // participant's stage to 0. The field is carried over from the stored row when the console
+        // sends none; a legitimately sent value still wins.
+        $wi_active_stage = 0;
+        if ( isset( $cta['active_stage'] ) && '' !== (string) $cta['active_stage'] ) {
+            $wi_active_stage = max( 0, (int) $cta['active_stage'] );
+        } elseif ( isset( $existing_live_ctas[$ctaId]['active_stage'] ) ) {
+            $wi_active_stage = max( 0, (int) $existing_live_ctas[$ctaId]['active_stage'] );
         }
         // Allow iframe tags along with standard post content
         $allowed_html = wp_kses_allowed_html( 'post' );
@@ -3488,29 +3817,80 @@ function webinarignition_save_air_callback() {
             'box_width'            => $broadcastMessageWidth,
             'bg_transparency'      => $broadcastMessageBgTransparency,
             'box_alignment'        => $broadcastMessageAlignment,
+            'active_stage'         => $wi_active_stage,
         ];
     }
     // Save the updated webinar data
     $updated = update_option( 'webinarignition_campaign_' . $ID, $results );
+    // §7: the honest half of the answer. Empty string when nothing was held back.
+    $wi_cta_notice = '';
+    if ( $wi_cta_dropped > 0 ) {
+        $wi_cta_notice = sprintf( 
+            /* translators: %d: how many CTAs were not saved */
+            _n(
+                'Only the first CTA was saved. %d further CTA needs a plan with multiple CTAs (Unlimited or higher) — your other CTAs were not saved.',
+                'Only the first CTA was saved. %d further CTAs need a plan with multiple CTAs (Unlimited or higher) — your other CTAs were not saved.',
+                $wi_cta_dropped,
+                'webinar-ignition'
+            ),
+            $wi_cta_dropped
+         );
+    }
+    $wi_cta_payload = array(
+        'message'    => ( '' !== $wi_cta_notice ? $wi_cta_notice : 'CTAs saved successfully' ),
+        'ctas'       => $results->live_ctas,
+        'restricted' => ( $wi_cta_dropped > 0 ? 'multi_cta' : '' ),
+        'dropped'    => (int) $wi_cta_dropped,
+    );
     if ( $updated ) {
         if ( function_exists( 'wi_node_third_party_enabled' ) && !wi_node_third_party_enabled() ) {
-            wp_send_json_success( [
-                'message' => 'CTAs saved successfully',
-                'ctas'    => $results->live_ctas,
-            ] );
+            wp_send_json_success( $wi_cta_payload );
         }
         $notification_service_url = ( function_exists( 'wi_node_get_cta_updated_url' ) ? wi_node_get_cta_updated_url() : 'https://rt.webinarignition.com/cta-updated' );
-        $data = ( function_exists( 'wi_node_cta_broadcast_body' ) ? wi_node_cta_broadcast_body( $ID, array(
+        // #CTA-sofort (2026-10-07, Tobias): "Muss dann trotzdem mit über den Hash. […] Ich habe
+        // schon einmal neu Laden geklickt, aber irgendwie reicht das nicht. […] Das muss direkt
+        // kommen, wenn sich der Inhalt ändert vom CTA und gespeichert habe."
+        //
+        // FUND (Prüfer 2026-10-08): this broadcast first carried the RAW row ($results->live_ctas).
+        // The participant client does NOT read that shape — it reads `cta.hash` and `cta.showHTML`
+        // (webinarignition-cta-live-frontend-a312.js: handleCTAsUpdate → applyCtaContentInPlace /
+        // createOverlayCTA / createOuterCTA), while the raw row carries `response` (never read) and
+        // NEITHER `showHTML` NOR `hash`. The result: `cta.hash === undefined` marked every CTA as
+        // changed, `applyCtaContentInPlace` computed `ci.showHTML || '' = ''` → the content stayed
+        // old; a freshly switched-on/created CTA drew an EMPTY offer card; and syncCtaBarFromRemote
+        // overwrote the correct `window.liveCtas` with the raw row.
+        //
+        // The broadcast now carries the SAME BUILT shape the poll endpoints deliver
+        // (wi_build_live_ctas_payload_shared(): showHTML + hash, `response` removed, same row set
+        // and the same off/empty drop). The shared builder is the right one here: its payload is
+        // lead-neutral (it keeps the `wi_at` token for the client-side map), exactly like the
+        // shared poll every participant hits.
+        $wi_cta_broadcast_extra = array(
             'action' => 'updated',
             'title'  => $results->webinarURLName2,
-        ) ) : array(
+        );
+        if ( function_exists( 'wi_build_live_ctas_payload_shared' ) ) {
+            $wi_cta_broadcast_built = wi_build_live_ctas_payload_shared(
+                $ID,
+                $results,
+                ( function_exists( 'wi_get_cta_toggle_revision' ) ? wi_get_cta_toggle_revision( $ID ) : (int) get_option( 'webinarignition_cta_toggle_revision_' . $ID, 0 ) ),
+                1 === (int) get_option( 'webinarignition_100ms_language_switch_visible_' . (int) $ID, 1 ),
+                1 === (int) get_option( 'webinarignition_live_qa_visible_' . (int) $ID, 0 )
+            );
+            if ( is_array( $wi_cta_broadcast_built ) && !empty( $wi_cta_broadcast_built['live_ctas'] ) && is_array( $wi_cta_broadcast_built['live_ctas'] ) ) {
+                // Only when there is something to apply. An empty list is left OUT on purpose: the
+                // client then falls back to its fetchLatestCTAs({reason:'cta-content-changed'})
+                // branch (a312.js:6459) instead of applying an empty payload — so a wiped CTA list
+                // still settles, and a builder hiccup can never blank the room.
+                $wi_cta_broadcast_extra['ctas'] = $wi_cta_broadcast_built['live_ctas'];
+            }
+        }
+        $data = ( function_exists( 'wi_node_cta_broadcast_body' ) ? wi_node_cta_broadcast_body( $ID, $wi_cta_broadcast_extra ) : array_merge( array(
             'id'         => 'webinarID-' . $ID,
             'webinar_id' => (string) $ID,
             'site'       => site_url(),
-            'action'     => 'updated',
-            'title'      => $results->webinarURLName2,
             'timestamp'  => current_time( 'c' ),
-        ) );
+        ), $wi_cta_broadcast_extra ) );
         $response = ( function_exists( 'wi_node_wp_remote_post_json_logged' ) ? wi_node_wp_remote_post_json_logged( $notification_service_url, array(
             'method'  => 'POST',
             'headers' => ( function_exists( 'wi_node_realtime_json_headers' ) ? wi_node_realtime_json_headers() : array(
@@ -3531,10 +3911,7 @@ function webinarignition_save_air_callback() {
                 'message' => 'Notification service error: ' . $response->get_error_message(),
             ] );
         } else {
-            wp_send_json_success( [
-                'message' => 'CTAs saved successfully',
-                'ctas'    => $results->live_ctas,
-            ] );
+            wp_send_json_success( $wi_cta_payload );
         }
     } else {
         wp_send_json_error( [
@@ -4030,6 +4407,13 @@ function webinarignition_reh_wi_build_csv_field_label_map(  $webinar_data  ) {
             case 'ar_custom_5':
             case 'ar_custom_6':
             case 'ar_custom_7':
+            case 'ar_custom_8':
+            case 'ar_custom_9':
+            case 'ar_custom_10':
+            case 'ar_custom_11':
+            case 'ar_custom_12':
+            case 'ar_custom_13':
+            case 'ar_custom_14':
             case 'ar_custom_15':
             case 'ar_custom_16':
             case 'ar_custom_17':
@@ -4999,9 +5383,77 @@ if ( !function_exists( 'wi_cta_get_placeholder_replacements' ) ) {
         $phone = preg_replace( '/\\s+/', '', webinarignition_cta_placeholder_value( $lead_meta_data, 'optPhone', '' ) );
         $reason = webinarignition_cta_placeholder_value( $lead_meta_data, 'optReason', '' );
         $salutation = webinarignition_cta_placeholder_value( $lead_meta_data, 'optSalutation', '' );
+        // #salutation (2026-09-30): {SALUTATION_CODE} is NOT the free text above — it is the
+        // TRANSLATED value the checkout really accepts (the form's own codes M/F — see
+        // inc/wi-checkout-salutation.php), and it stays EMPTY
+        // whenever the free text cannot be translated by itself ("Herr Dr.", "Divers", ……).
+        // Nothing is guessed here: the rules and the language table live in
+        // inc/wi-checkout-salutation.php (always loaded — this runs on an anonymous
+        // participant request, where the agent stack is not loaded), and a value the host
+        // decided on for THIS campaign replaces nothing but the doubt — he is asked in the
+        // console instead (wi_cta_link_prefill_plan()), never left with a silent omission.
+        $salutation_code = '';
+        if ( '' !== $salutation && function_exists( 'wi_checkout_salutation_value' ) ) {
+            // The host's stored answer is read ONLY when there really is something to translate:
+            // most registrations leave this free-text field empty, and then no option is touched.
+            $wi_salutation_id = ( isset( $webinar_data->id ) && $webinar_data->id ? (int) $webinar_data->id : 0 );
+            $wi_salutation_choice = ( $wi_salutation_id > 0 && function_exists( 'wi_checkout_salutation_choice_get' ) ? wi_checkout_salutation_choice_get( $wi_salutation_id ) : '' );
+            $salutation_code = wi_checkout_salutation_value( $salutation, ( isset( $webinar_data->webinar_lang ) ? (string) $webinar_data->webinar_lang : '' ), $wi_salutation_choice );
+        }
         $webinar_url = ( class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'webinar' ) : '' );
         $lead_hash = ( is_object( $lead ) && !empty( $lead->hash_ID ) ? sanitize_text_field( (string) $lead->hash_ID ) : '' );
         $wi_host_preview_ctx = is_object( $wi_host_preview_identity ) || is_object( $lead ) && !empty( $lead->wi_host_preview );
+        // ---------------------------------------------------------------------------------------
+        // Der WordPress-User als Lueckenfueller (Tobias 2026-09-30).
+        //
+        // "Pruefe, dass Namen und E-Mail-Adresse und die Daten, die wir bei der Registrierung haben
+        // UND die wir auch bei dem derzeitigen WordPress-User haben, mit uebergeben werden an das
+        // iFrame." Ist der Teilnehmer im selben Browser angemeldet, kennen wir seinen Namen und
+        // seine Adresse — die sollen mit, damit die Kasse so schnell wie moeglich abgeschickt wird.
+        //
+        // Die Reihenfolge ist Absicht und die Bedingung ist streng:
+        //   - Die REGISTRIERUNG gewinnt IMMER. Hier wird ausschliesslich gefuellt, was leer ist.
+        //   - Uebernommen wird nur, wenn der angemeldete User dieselbe Person sein KANN: hat der
+        //     Lead eine E-Mail und lautet sie anders als die des Users, ist es ein anderer Mensch
+        //     (typisch: der Host sitzt im eigenen Browser) — dann wird NICHTS genommen. Lieber ein
+        //     leeres Feld als ein falsches.
+        //   - Die Host-Vorschau ist ausgenommen ($wi_host_preview_ctx): dort IST der WordPress-User
+        //     der Host, und dieser Weg ist oben bereits eigens geregelt.
+        // ---------------------------------------------------------------------------------------
+        if ( !$wi_host_preview_ctx && function_exists( 'is_user_logged_in' ) && is_user_logged_in() ) {
+            $wi_wp_user = wp_get_current_user();
+            if ( $wi_wp_user && !empty( $wi_wp_user->ID ) ) {
+                $wi_wp_email = ( !empty( $wi_wp_user->user_email ) && is_email( $wi_wp_user->user_email ) ? sanitize_email( (string) $wi_wp_user->user_email ) : '' );
+                $wi_same_person = '' === $lead_email || '' !== $wi_wp_email && 0 === strcasecmp( $wi_wp_email, $lead_email );
+                if ( $wi_same_person ) {
+                    $wi_wp_first = ( isset( $wi_wp_user->first_name ) ? trim( sanitize_text_field( (string) $wi_wp_user->first_name ) ) : '' );
+                    $wi_wp_last = ( isset( $wi_wp_user->last_name ) ? trim( sanitize_text_field( (string) $wi_wp_user->last_name ) ) : '' );
+                    if ( '' === $wi_wp_first && '' === $wi_wp_last && function_exists( 'wi_get_wp_user_public_display_name' ) ) {
+                        $wi_wp_display = trim( (string) wi_get_wp_user_public_display_name( (int) $wi_wp_user->ID, '' ) );
+                        if ( '' !== $wi_wp_display ) {
+                            $wi_wp_parts = preg_split( '/\\s+/', $wi_wp_display, 2 );
+                            $wi_wp_first = ( isset( $wi_wp_parts[0] ) ? $wi_wp_parts[0] : '' );
+                            $wi_wp_last = ( isset( $wi_wp_parts[1] ) ? $wi_wp_parts[1] : '' );
+                        }
+                    }
+                    if ( '' === $lead_email && '' !== $wi_wp_email ) {
+                        $lead_email = $wi_wp_email;
+                    }
+                    if ( '' === $first_name && '' !== $wi_wp_first ) {
+                        $first_name = $wi_wp_first;
+                    }
+                    if ( '' === $last_name && '' !== $wi_wp_last ) {
+                        $last_name = $wi_wp_last;
+                    }
+                    if ( '' === $lead_name ) {
+                        $lead_name = trim( $first_name . ' ' . $last_name );
+                    }
+                    if ( '' === $full_name ) {
+                        $full_name = trim( $first_name . ' ' . $last_name );
+                    }
+                }
+            }
+        }
         if ( $wi_host_preview_ctx && !empty( $webinar_url ) ) {
             $webinar_url = add_query_arg( array(
                 'live'    => '1',
@@ -5028,21 +5480,31 @@ if ( !function_exists( 'wi_cta_get_placeholder_replacements' ) ) {
             }
         }
         $replacements = array(
-            '{EMAIL}'       => esc_html( $lead_email ),
-            '{FULLNAME}'    => esc_html( $full_name ),
-            '{FIRSTNAME}'   => esc_html( $first_name ),
-            '{LASTNAME}'    => esc_html( $last_name ),
-            '{PHONENUM}'    => esc_html( $phone ),
-            '{REASON}'      => esc_html( $reason ),
-            '{SALUTATION}'  => esc_html( $salutation ),
-            '{WEBINARURL}'  => esc_url( $webinar_url ),
-            '{WEBINARDESC}' => esc_html( ( isset( $webinar_data->webinar_desc ) ? wp_strip_all_tags( (string) $webinar_data->webinar_desc ) : '' ) ),
-            '{DATE}'        => esc_html( ( isset( $webinar_data->webinar_date ) ? sanitize_text_field( (string) $webinar_data->webinar_date ) : '' ) ),
-            '{TITLE}'       => esc_html( ( isset( $webinar_data->webinarURLName2 ) ? sanitize_text_field( (string) $webinar_data->webinarURLName2 ) : '' ) ),
-            '{HOST}'        => esc_html( ( isset( $webinar_data->webinar_host ) ? sanitize_text_field( (string) $webinar_data->webinar_host ) : '' ) ),
-            '{LEAD_NAME}'   => esc_html( $lead_name ),
-            '{NAME}'        => esc_html( $lead_name ),
+            '{EMAIL}'           => esc_html( $lead_email ),
+            '{FULLNAME}'        => esc_html( $full_name ),
+            '{FIRSTNAME}'       => esc_html( $first_name ),
+            '{LASTNAME}'        => esc_html( $last_name ),
+            '{PHONENUM}'        => esc_html( $phone ),
+            '{REASON}'          => esc_html( $reason ),
+            '{SALUTATION}'      => esc_html( $salutation ),
+            '{SALUTATION_CODE}' => esc_html( $salutation_code ),
+            '{WEBINARURL}'      => esc_url( $webinar_url ),
+            '{WEBINARDESC}'     => esc_html( ( isset( $webinar_data->webinar_desc ) ? wp_strip_all_tags( (string) $webinar_data->webinar_desc ) : '' ) ),
+            '{DATE}'            => esc_html( ( isset( $webinar_data->webinar_date ) ? sanitize_text_field( (string) $webinar_data->webinar_date ) : '' ) ),
+            '{TITLE}'           => esc_html( ( isset( $webinar_data->webinarURLName2 ) ? sanitize_text_field( (string) $webinar_data->webinarURLName2 ) : '' ) ),
+            '{HOST}'            => esc_html( ( isset( $webinar_data->webinar_host ) ? sanitize_text_field( (string) $webinar_data->webinar_host ) : '' ) ),
+            '{LEAD_NAME}'       => esc_html( $lead_name ),
+            '{NAME}'            => esc_html( $lead_name ),
         );
+        // {WI_AT} — one-click checkout token for this lead (Strang A, inc/wi-bridge.php). The
+        // value is URL-safe and carries no e-mail address, so it may reach the browser; it is
+        // strictly empty when the bridge is not connected or the lead has no hash. strtr then
+        // empties the placeholder rather than ever writing a raw token into a CTA URL.
+        $wi_at_token = '';
+        if ( function_exists( 'wi_bridge_token_build' ) ) {
+            $wi_at_token = wi_bridge_token_build( ( isset( $webinar_data->id ) ? (int) $webinar_data->id : 0 ), $lead_hash );
+        }
+        $replacements['{WI_AT}'] = (string) $wi_at_token;
         for ($i = 1; $i <= 18; $i++) {
             $custom_value = esc_html( webinarignition_cta_placeholder_value( $lead_meta_data, 'optCustom_' . $i, '' ) );
             $replacements['{CUSTOM' . $i . '}'] = $custom_value;
@@ -5060,13 +5522,82 @@ if ( !function_exists( 'wi_cta_get_placeholder_replacements' ) ) {
     }
 
 }
+if ( !function_exists( 'wi_cta_drop_empty_url_pairs' ) ) {
+    /**
+     * Take every placeholder pair that has NO value to fill out of the link — completely.
+     *
+     * Tobias, 2026-09-30 (hard rule, about the invoice at the payment provider): "Fehlt ein Wert,
+     * bleibt das Feld LEER — niemals ein Platzhalter-Wort oder ein Rest ({EMAIL}, EMAIL, TITLE,
+     * 0)" and "Prüfe besonders: Wird irgendwo heute ein wörtlicher Platzhalter ODER ein leerer
+     * Wert als `x=` ausgeliefert? Zeig das und beseitige es." A `email=` / `first_name=` /
+     * `salutation=` without a value is the same rubbish in the buyer's order form as the bare
+     * token was: it is a field nobody filled, and it is not one of the vendor's documented
+     * shapes ("Pre-fill … falls abgefragt" means *if the field is asked for*).
+     *
+     * So the pair goes — WITH its separator:
+     *
+     *   ?email={EMAIL}&first_name={FIRSTNAME}   →   ?first_name={FIRSTNAME}   (or nothing at all)
+     *   …/product/581652?quantity=1&email=      →   …/product/581652?quantity=1
+     *
+     * Both spellings are handled, because the Advanced-iFrame shortcode eats the braces of a
+     * {TOKEN} inside its src (measured on campaign 10): `{EMAIL}` and the brace-less `EMAIL`.
+     * Only a pair whose VALUE is exactly this token is touched — a parameter the HOST wrote
+     * with his own value (`&salutation=Herr`) is never removed.
+     *
+     * {WI_AT} is deliberately NOT part of this: it is not registration data, and an empty
+     * `wi_at=` is the documented "normal checkout, no discount" form for the coupled shop —
+     * see wi_cta_wi_at_apply_to_string() and emptyUnfilledWiAtPlaceholders() in the frontend.
+     *
+     * @param string $content HTML/URL string.
+     * @param array  $values  Map token => raw value, e.g. '{EMAIL}' => 'a@b.com' ('' = no value).
+     * @return string
+     */
+    function wi_cta_drop_empty_url_pairs(  $content, $values  ) {
+        $content = (string) $content;
+        if ( '' === $content || !is_array( $values ) || empty( $values ) ) {
+            return $content;
+        }
+        foreach ( $values as $token => $value ) {
+            $token = (string) $token;
+            if ( '{WI_AT}' === $token || '' !== trim( (string) $value ) ) {
+                continue;
+            }
+            $inner = trim( $token, '{}' );
+            if ( '' === $inner ) {
+                continue;
+            }
+            $quoted = preg_quote( $inner, '/' );
+            $shape = '(?:\\{' . $quoted . '\\}|' . $quoted . ')';
+            $sep = '(?:&amp;|&#0*38;|&)';
+            // Der Parameter-NAME darf prozentkodiert oder mit Klammern geschrieben sein:
+            // ThriveCarts Doku-Name `passthrough[customer_email]` steht in der Adresse als
+            // `passthrough%5Bcustomer_email%5D` (wi_agent_checkout_build_url() kodiert ihn).
+            $name = '[A-Za-z0-9_\\-%\\[\\]]+';
+            // 1) '&'-led: the pair goes together with the separator in front of it.
+            $content = (string) preg_replace( '/' . $sep . $name . '=' . $shape . '(?=[&"\'<>\\s#]|$)/', '', $content );
+            // 2) '?'-led and a second pair behind it: the '?' stays, the next pair takes its place.
+            $content = (string) preg_replace( '/\\?' . $name . '=' . $shape . $sep . '/', '?', $content );
+            // 3) '?'-led and the only pair: the '?' goes with it — no dangling question mark.
+            $content = (string) preg_replace( '/\\?' . $name . '=' . $shape . '(?=[#"\'<>\\s]|$)/', '', $content );
+        }
+        return $content;
+    }
+
+}
 if ( !function_exists( 'wi_cta_replace_bare_url_placeholders' ) ) {
     /**
      * Replace bare URL-parameter placeholders (email=EMAIL, phone=PHONENUM, name=FIRSTNAME, …)
      * in a link with the real value, percent-encoded. Only query-string positions (right after
-     * ? or &) are touched, so a normal word is never altered. A missing value empties the
-     * parameter instead of leaving the raw token inside an embedded form (Calendly, checkout,
-     * CRM) — an empty field is better than a field that reads "PHONENUM".
+     * ? or &) are touched, so a normal word is never altered. A missing value removes the WHOLE
+     * pair (wi_cta_drop_empty_url_pairs()) instead of leaving `param=` or the raw token inside an
+     * embedded form (Calendly, checkout, CRM) — a field that is not mentioned is better than a
+     * field that reads "PHONENUM" or carries an empty `=`.
+     *
+     * The parameter NAME may be percent-encoded or bracketed (ThriveCart's documented
+     * `passthrough[customer_email]` stands in the address as `passthrough%5Bcustomer_email%5D`).
+     * Such a pair is filled HERE as well — and therefore percent-encoded; before, only the later
+     * strtr() pass filled it, with the RAW value, which turned a phone `+507…` into a leading
+     * space inside the order form.
      *
      * @param string $content HTML/URL string.
      * @param array  $values  Map token => raw value, e.g. '{EMAIL}' => 'a@b.com'.
@@ -5077,14 +5608,484 @@ if ( !function_exists( 'wi_cta_replace_bare_url_placeholders' ) ) {
         if ( '' === $content || !is_array( $values ) || empty( $values ) ) {
             return $content;
         }
-        $replaced = preg_replace_callback( '/(&amp;|&#0*38;|[?&])([a-zA-Z0-9_\\-]+)=(\\{)?([A-Z][A-Z0-9_]*)(\\})?/', static function ( $matches ) use($values) {
+        // #EMPTY (2026-09-30): first the pairs nobody can fill — while the token is still in the
+        // link. Afterwards the rest is filled; a pair we just removed is never written as `x=`.
+        if ( function_exists( 'wi_cta_drop_empty_url_pairs' ) ) {
+            $content = wi_cta_drop_empty_url_pairs( $content, $values );
+        }
+        $replaced = preg_replace_callback( '/(&amp;|&#0*38;|[?&])([a-zA-Z0-9_\\-%\\[\\]]+)=(\\{)?([A-Z][A-Z0-9_]*)(\\})?/', static function ( $matches ) use($values) {
             $token = '{' . $matches[4] . '}';
             if ( !array_key_exists( $token, $values ) ) {
                 return $matches[0];
             }
-            return $matches[1] . $matches[2] . '=' . rawurlencode( (string) $values[$token] );
+            $value = rawurlencode( (string) $values[$token] );
+            // #salutation (2026-09-30): an EMPTY salutation drops the whole pair instead of
+            // going out as `salutation=`. Digistore24's article names the parameter only for
+            // a value ("Anrede (Herr, Frau), falls abgefragt") — a bare, valueless pair is
+            // not one of its documented shapes and has no business in the buyer's order
+            // form. Same honest rule as everywhere in this file: no value → no parameter.
+            // #EMPTY (2026-09-30): the general pass above (wi_cta_drop_empty_url_pairs())
+            // has already taken every valueless pair out, '?'-led form included, so this
+            // branch is the safety net for a caller that hands a value map straight in.
+            if ( '' === $value && '?' !== $matches[1] && in_array( $matches[4], array('SALUTATION_CODE'), true ) ) {
+                return '';
+            }
+            return $matches[1] . $matches[2] . '=' . $value;
         }, $content );
         return ( is_string( $replaced ) ? $replaced : $content );
+    }
+
+}
+if ( !function_exists( 'wi_cta_wi_at_fields' ) ) {
+    /**
+     * CTA row fields that can carry a `wi_at=` parameter.
+     *
+     * @return array
+     */
+    function wi_cta_wi_at_fields() {
+        return array(
+            'showHTML',
+            'response',
+            'tab_text',
+            'button_url',
+            'button_text'
+        );
+    }
+
+}
+if ( !function_exists( 'wi_cta_wi_at_sentinel' ) ) {
+    /**
+     * Shortcode-proof stand-in for the {WI_AT} token inside CTA HTML.
+     *
+     * The Advanced iFrame shortcode rewrites its own src attribute and swallows the braces of a
+     * {TOKEN} inside it — measured live on campaign 10: the stored
+     * [advanced_iframe src="…&amp;wi_at={WI_AT}"] leaves the shortcode as
+     * <iframe src="…&#038;wi_at=WI_AT">. The placeholder was gone at that point, so the later
+     * replacement pass searched for {WI_AT} and found nothing. An alphanumeric stand-in passes
+     * that shortcode unchanged and is handed back as a placeholder afterwards.
+     *
+     * @return string
+     */
+    function wi_cta_wi_at_sentinel() {
+        return 'wiAtOneClickToken7c4f';
+    }
+
+}
+if ( !function_exists( 'wi_cta_wi_at_protect' ) ) {
+    /**
+     * Hide {WI_AT} from the do_shortcode() pass (see wi_cta_wi_at_sentinel()).
+     *
+     * @param string $content CTA HTML before do_shortcode().
+     * @return string
+     */
+    function wi_cta_wi_at_protect(  $content  ) {
+        $content = (string) $content;
+        if ( '' === $content || false === strpos( $content, '{WI_AT}' ) ) {
+            return $content;
+        }
+        return str_replace( '{WI_AT}', wi_cta_wi_at_sentinel(), $content );
+    }
+
+}
+if ( !function_exists( 'wi_cta_wi_at_restore' ) ) {
+    /**
+     * Undo wi_cta_wi_at_protect() after the shortcode pass and put the bare name back into its
+     * placeholder form: a CTA that was stored after the shortcode ate the braces carries
+     * "WI_AT" as the parameter VALUE, and that literal name must never be delivered — the
+     * placeholder is what the per-lead delivery step can still resolve or empty.
+     *
+     * @param string $content CTA HTML after do_shortcode().
+     * @return string
+     */
+    function wi_cta_wi_at_restore(  $content  ) {
+        $content = (string) $content;
+        if ( '' === $content ) {
+            return $content;
+        }
+        $sentinel = wi_cta_wi_at_sentinel();
+        if ( false !== strpos( $content, $sentinel ) ) {
+            $content = str_replace( $sentinel, '{WI_AT}', $content );
+        }
+        if ( false !== strpos( $content, 'wi_at=WI_AT' ) ) {
+            $content = str_replace( 'wi_at=WI_AT', 'wi_at={WI_AT}', $content );
+        }
+        return $content;
+    }
+
+}
+if ( !function_exists( 'wi_cta_wi_at_apply_to_string' ) ) {
+    /**
+     * Write the one-click checkout token of ONE lead into a CTA string.
+     *
+     * @param string $content CTA HTML or URL.
+     * @param string $token   Token from wi_cta_get_placeholder_replacements() — empty empties the
+     *                        parameter instead of leaving a name or a placeholder behind.
+     * @return string
+     */
+    function wi_cta_wi_at_apply_to_string(  $content, $token  ) {
+        $content = (string) $content;
+        if ( '' === $content || false === strpos( $content, 'wi_at=' ) ) {
+            return $content;
+        }
+        $value = ( '' !== (string) $token ? rawurlencode( (string) $token ) : '' );
+        $search = array('wi_at={WI_AT}', 'wi_at=' . wi_cta_wi_at_sentinel(), 'wi_at=WI_AT');
+        return str_replace( $search, 'wi_at=' . $value, $content );
+    }
+
+}
+if ( !function_exists( 'wi_cta_wi_at_map_cta_rows' ) ) {
+    /**
+     * Run one string callback over every CTA field that carries a `wi_at=` parameter.
+     *
+     * @param array    $live_ctas CTA rows.
+     * @param callable $callback  Receives one string, returns the rewritten string.
+     * @return array
+     */
+    function wi_cta_wi_at_map_cta_rows(  $live_ctas, $callback  ) {
+        if ( !is_array( $live_ctas ) || empty( $live_ctas ) || !is_callable( $callback ) ) {
+            return $live_ctas;
+        }
+        foreach ( $live_ctas as $index => $cta ) {
+            if ( !is_array( $cta ) ) {
+                continue;
+            }
+            foreach ( wi_cta_wi_at_fields() as $field ) {
+                if ( empty( $cta[$field] ) || !is_string( $cta[$field] ) || false === strpos( $cta[$field], 'wi_at=' ) ) {
+                    continue;
+                }
+                $live_ctas[$index][$field] = call_user_func( $callback, $cta[$field] );
+            }
+        }
+        return $live_ctas;
+    }
+
+}
+if ( !function_exists( 'wi_cta_wi_at_map_nested_strings' ) ) {
+    /**
+     * Run one string callback over every string inside a nested array/object.
+     *
+     * Used for the EVERGREEN offer box: its additional slots are stored as a nested array (the
+     * settings screen serializes it), and the token can sit in any `auto_action_copy` of any slot.
+     * Only string leaves containing `wi_at=` are handed to the callback; everything else is kept
+     * exactly as it was, so nothing is dropped.
+     *
+     * @param mixed    $value    Array, object or scalar.
+     * @param callable $callback Receives one string, returns the rewritten string.
+     * @return mixed Same shape.
+     */
+    function wi_cta_wi_at_map_nested_strings(  $value, $callback  ) {
+        if ( is_string( $value ) ) {
+            if ( '' === $value || false === strpos( $value, 'wi_at=' ) ) {
+                return $value;
+            }
+            return call_user_func( $callback, $value );
+        }
+        if ( is_array( $value ) ) {
+            foreach ( $value as $wi_key => $wi_item ) {
+                $value[$wi_key] = wi_cta_wi_at_map_nested_strings( $wi_item, $callback );
+            }
+            return $value;
+        }
+        if ( is_object( $value ) ) {
+            // Work on a CLONE: the record handed in here shares its nested objects with the
+            // caller's value, and this pass must never write into a value the caller still holds.
+            $wi_object = clone $value;
+            foreach ( get_object_vars( $wi_object ) as $wi_key => $wi_item ) {
+                $wi_object->{$wi_key} = wi_cta_wi_at_map_nested_strings( $wi_item, $callback );
+            }
+            return $wi_object;
+        }
+        return $value;
+    }
+
+}
+if ( !function_exists( 'wi_cta_wi_at_map_serialized_rows' ) ) {
+    /**
+     * The same rewrite for a field the settings screen stores SERIALIZED (additional_autoactions).
+     *
+     * A length-prefixed serialized string cannot be rewritten with str_replace — every changed
+     * byte would invalidate all following `s:<len>:` prefixes and the record would read back as
+     * `false` (the classic "the whole box vanished after one edit"). So it is unserialized, walked
+     * and serialized again, which recalculates every length. Measured on the shipped demo campaign
+     * 15: `serialize( maybe_unserialize( $value ) )` is byte-identical to the stored string — the
+     * round trip loses nothing.
+     *
+     * Refuses to touch anything it cannot read back (unreadable string, object payload): the value
+     * is then returned byte-for-byte as it was, because a corrupted offer box is worse than a
+     * placeholder this fund is about.
+     *
+     * @param mixed    $value    Serialized string, array, or plain string.
+     * @param callable $callback Receives one string, returns the rewritten string.
+     * @return mixed Same shape.
+     */
+    function wi_cta_wi_at_map_serialized_rows(  $value, $callback  ) {
+        if ( is_array( $value ) || is_object( $value ) ) {
+            return wi_cta_wi_at_map_nested_strings( $value, $callback );
+        }
+        if ( !is_string( $value ) || '' === $value || false === strpos( $value, 'wi_at=' ) ) {
+            return $value;
+        }
+        if ( !function_exists( 'is_serialized' ) || !is_serialized( $value ) ) {
+            return call_user_func( $callback, $value );
+        }
+        // No class autoloading while reading: a payload we never wrote must not be able to
+        // instantiate anything, and an object of an unknown class would come back as
+        // __PHP_Incomplete_Class — recognized and refused below.
+        $decoded = @unserialize( $value, array(
+            'allowed_classes' => false,
+        ) );
+        if ( is_string( $decoded ) ) {
+            return serialize( call_user_func( $callback, $decoded ) );
+        }
+        if ( !is_array( $decoded ) ) {
+            return $value;
+        }
+        $out = serialize( wi_cta_wi_at_map_nested_strings( $decoded, $callback ) );
+        if ( false !== strpos( $out, '__PHP_Incomplete_Class' ) ) {
+            // Something inside is not one of ours — hand back the original bytes untouched.
+            return $value;
+        }
+        return $out;
+    }
+
+}
+if ( !function_exists( 'wi_cta_live_ctas_carry_wi_at' ) ) {
+    /**
+     * Cheap pre-check: does any CTA row carry a `wi_at=` parameter at all?
+     *
+     * The per-lead resolution costs a lead lookup, so campaigns that never use the token (the
+     * majority) must not pay for it.
+     *
+     * @param array $live_ctas CTA rows.
+     * @return bool
+     */
+    function wi_cta_live_ctas_carry_wi_at(  $live_ctas  ) {
+        if ( !is_array( $live_ctas ) || empty( $live_ctas ) ) {
+            return false;
+        }
+        foreach ( $live_ctas as $cta ) {
+            if ( !is_array( $cta ) ) {
+                continue;
+            }
+            foreach ( wi_cta_wi_at_fields() as $field ) {
+                if ( !empty( $cta[$field] ) && is_string( $cta[$field] ) && false !== strpos( $cta[$field], 'wi_at=' ) ) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+}
+if ( !function_exists( 'wi_cta_shared_payload_resolve_wi_at' ) ) {
+    /**
+     * Delivery step for a shared (lead-neutral, cached) CTA payload: write the one-click
+     * checkout token of THIS request's lead into the copy that goes out.
+     *
+     * The shared payload is built and cached once per campaign, so it can never carry a token
+     * itself: every participant would then receive a checkout link that is attributed to that
+     * one lead (wi-bridge-shop.php writes the token's lead onto the order). It therefore keeps
+     * the {WI_AT} placeholder, and this step resolves it per request — or empties the parameter
+     * when nobody is there to attribute the order to. Both are fine, the raw name "WI_AT" is not.
+     *
+     * The token itself comes from wi_cta_get_placeholder_replacements(), the same builder the
+     * server-side CTA paths and the client map use — there is exactly one place that knows how a
+     * token is built.
+     *
+     * @param array       $payload                 Shared CTA payload from the builder.
+     * @param int         $webinar_id              Campaign id.
+     * @param string      $lead_id                 Lead hash or id when the caller knows it.
+     * @param object|null $lead                    Lead row when already loaded.
+     * @param object|null $webinar_data            Campaign object to reuse (optional).
+     * @param bool        $keep_placeholder_when_unknown Keep the {WI_AT} placeholder instead of
+     *                                                   emptying it when no lead is known.
+     * @return array
+     */
+    function wi_cta_shared_payload_resolve_wi_at(
+        $payload,
+        $webinar_id,
+        $lead_id = '',
+        $lead = null,
+        $webinar_data = null,
+        $keep_placeholder_when_unknown = false
+    ) {
+        if ( !is_array( $payload ) || empty( $payload['live_ctas'] ) || !is_array( $payload['live_ctas'] ) ) {
+            return $payload;
+        }
+        $ID = absint( $webinar_id );
+        if ( $ID < 1 || !wi_cta_live_ctas_carry_wi_at( $payload['live_ctas'] ) ) {
+            return $payload;
+        }
+        if ( !is_object( $webinar_data ) && class_exists( 'WebinarignitionManager' ) ) {
+            $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
+        }
+        $token = '';
+        if ( is_object( $webinar_data ) && function_exists( 'wi_cta_get_placeholder_replacements' ) ) {
+            $lead_id = trim( (string) $lead_id );
+            if ( !is_object( $lead ) && '' !== $lead_id && '11111' !== $lead_id && function_exists( 'webinarignition_get_lead_info' ) ) {
+                $lead = webinarignition_get_lead_info( $lead_id, $webinar_data, false );
+            }
+            if ( is_object( $lead ) && function_exists( 'wi_hydrate_lead_row_for_display' ) ) {
+                $lead = wi_hydrate_lead_row_for_display( $lead, $webinar_data );
+            }
+            $lead_meta = ( is_object( $lead ) && function_exists( 'wi_cta_load_lead_regform_meta' ) ? wi_cta_load_lead_regform_meta( $lead, $webinar_data ) : array() );
+            // Passing no lead is fine: the builder resolves the request's own participant
+            // (?lid= / access cookie) or the host preview itself and returns an empty token when
+            // there is nobody — the empty value is the intended fallback, not an error.
+            $ctx = wi_cta_get_placeholder_replacements( $webinar_data, $lead, $lead_meta );
+            $token = ( isset( $ctx['replacements']['{WI_AT}'] ) ? (string) $ctx['replacements']['{WI_AT}'] : '' );
+        }
+        if ( '' === $token && $keep_placeholder_when_unknown ) {
+            // Poll delivery: the client asked for the shared payload only because it holds the
+            // per-lead map (shouldUseSharedCtaFetch()), so it can still fill the placeholder.
+            // It is handed back in the token form — never as the bare name.
+            $payload['live_ctas'] = wi_cta_wi_at_map_cta_rows( $payload['live_ctas'], 'wi_cta_wi_at_restore' );
+            return $payload;
+        }
+        $payload['live_ctas'] = wi_cta_wi_at_map_cta_rows( $payload['live_ctas'], static function ( $content ) use($token) {
+            return wi_cta_wi_at_apply_to_string( $content, $token );
+        } );
+        return $payload;
+    }
+
+}
+if ( !function_exists( 'wi_cta_localized_record_secure_wi_at' ) ) {
+    /**
+     * #FUND-HANDTEST (2026-09-29): no campaign record that goes into a page's JSON blob
+     * (`window.WEBINARIGNITION.webinar` / `.webinar_record`) may carry the TEMPLATE form of the
+     * one-click token.
+     *
+     * Measured in the hand test: the room delivered `wi_at={WI_AT}` 12 times in those blobs while
+     * every RENDERED link was correct (the delivery step resolves/empties the placeholder for the
+     * participant). A CTA drawn again from the raw blob — a re-render, the console's "show me the
+     * offer it just wrote", any consumer that does not run the placeholder pass — would then carry
+     * `wi_at={WI_AT}` into the checkout: the shop cannot verify it, the buyer pays full price, and
+     * nothing said so.
+     *
+     * The rule is the SAME delivery step every other path uses, applied to the record's CTA markup:
+     * write THIS request's token, or EMPTY the parameter when nobody is there to attribute the order
+     * to. The template form never leaves the server. The stored campaign option is not touched — the
+     * function works on a copy, so the recorded markup (e.g. `wi_commerce_own_cta`, which the write
+     * path compares byte-for-byte) stays exactly as it was written.
+     *
+     * @param object|array|null $record Campaign record as it would be handed to the browser.
+     * @return object|array|null Same shape, CTA markup without the token template.
+     */
+    function wi_cta_localized_record_secure_wi_at(  $record  ) {
+        if ( !is_object( $record ) && !is_array( $record ) ) {
+            return $record;
+        }
+        if ( !function_exists( 'wi_cta_wi_at_apply_to_string' ) || !function_exists( 'wi_cta_get_placeholder_replacements' ) ) {
+            return $record;
+        }
+        $is_object = is_object( $record );
+        $data = ( $is_object ? get_object_vars( $record ) : $record );
+        // Cheap pre-check: no `wi_at=` in the fields that can carry it, nothing to do at all.
+        // #FUND-EVERGREEN (2026-09-29): the EVERGREEN offer box is not drawn from `live_ctas` at
+        // all — it is drawn from `auto_action_copy` (and its `additional_autoactions` slots), which
+        // were missing from this list. Measured on demo campaign 15 (`?wi_id=15`): the delivered
+        // blob still carried `wi_at={WI_AT}` in `auto_action_copy` while `additional_cta_html` was
+        // already empty — every LIVE room was clean, the evergreen box was not.
+        $probe = wp_json_encode( array(
+            'live_ctas'              => ( isset( $data['live_ctas'] ) ? $data['live_ctas'] : null ),
+            'additional_cta_html'    => ( isset( $data['additional_cta_html'] ) ? $data['additional_cta_html'] : null ),
+            'wi_commerce_own_cta'    => ( isset( $data['wi_commerce_own_cta'] ) ? $data['wi_commerce_own_cta'] : null ),
+            'auto_action_copy'       => ( isset( $data['auto_action_copy'] ) ? $data['auto_action_copy'] : null ),
+            'additional_autoactions' => ( isset( $data['additional_autoactions'] ) ? $data['additional_autoactions'] : null ),
+        ) );
+        if ( !is_string( $probe ) || false === strpos( $probe, 'wi_at=' ) ) {
+            return $record;
+        }
+        // One token for the whole request, per campaign (this function is called by every
+        // localize path a page has). The lead is resolved in the SAME order the seed builder uses
+        // (?lid= → host preview → host WP profile → participant session), so the token written
+        // here is exactly the one the client map would have filled — the scrub cannot take a
+        // token away from a participant. No participant at all → '' → the parameter is emptied,
+        // never left as a name.
+        static $wi_token_cache = array();
+        $token = '';
+        if ( !empty( $data['id'] ) ) {
+            $wi_cache_key = (string) absint( $data['id'] );
+            if ( !array_key_exists( $wi_cache_key, $wi_token_cache ) ) {
+                $wi_token_cache[$wi_cache_key] = '';
+                if ( function_exists( 'wi_cta_get_placeholder_replacements' ) ) {
+                    $webinar_obj = ( $is_object ? $record : (object) $data );
+                    $wi_lead = null;
+                    if ( isset( $_GET['lid'] ) ) {
+                        $wi_lid = trim( sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) );
+                        if ( '' !== $wi_lid && '11111' !== $wi_lid ) {
+                            // Hash-gate: resolve through the ONE guarded resolver (numeric ?lid → null).
+                            if ( function_exists( 'wi_resolve_participant_lead' ) ) {
+                                $wi_lead = wi_resolve_participant_lead( $wi_lid, $webinar_obj, false );
+                            } elseif ( function_exists( 'webinarignition_get_lead_info' ) ) {
+                                $wi_lead = webinarignition_get_lead_info( $wi_lid, $webinar_obj, false );
+                            }
+                        }
+                    }
+                    if ( !is_object( $wi_lead ) && function_exists( 'wi_live_room_host_preview_identity_active' ) && wi_live_room_host_preview_identity_active( $webinar_obj ) && function_exists( 'wi_live_room_host_identity' ) ) {
+                        $wi_lead = wi_live_room_host_identity( $webinar_obj );
+                    }
+                    if ( !is_object( $wi_lead ) && function_exists( 'wi_host_wp_profile_lead_for_cta' ) ) {
+                        $wi_lead = wi_host_wp_profile_lead_for_cta( $webinar_obj );
+                    }
+                    if ( !is_object( $wi_lead ) && function_exists( 'wi_lead_row_from_participant_session' ) ) {
+                        $wi_lead = wi_lead_row_from_participant_session( $webinar_obj );
+                    }
+                    if ( is_object( $wi_lead ) && function_exists( 'wi_hydrate_lead_row_for_display' ) ) {
+                        $wi_lead = wi_hydrate_lead_row_for_display( $wi_lead, $webinar_obj );
+                    }
+                    $ctx = wi_cta_get_placeholder_replacements( $webinar_obj, $wi_lead, array() );
+                    $wi_token_cache[$wi_cache_key] = ( isset( $ctx['replacements']['{WI_AT}'] ) ? (string) $ctx['replacements']['{WI_AT}'] : '' );
+                }
+            }
+            $token = (string) $wi_token_cache[$wi_cache_key];
+        }
+        $apply = static function ( $content ) use($token) {
+            return wi_cta_wi_at_apply_to_string( (string) $content, $token );
+        };
+        if ( !empty( $data['live_ctas'] ) && is_array( $data['live_ctas'] ) && function_exists( 'wi_cta_wi_at_map_cta_rows' ) ) {
+            $data['live_ctas'] = wi_cta_wi_at_map_cta_rows( $data['live_ctas'], $apply );
+        }
+        if ( isset( $data['additional_cta_html'] ) && is_string( $data['additional_cta_html'] ) && false !== strpos( $data['additional_cta_html'], 'wi_at=' ) ) {
+            $data['additional_cta_html'] = $apply( $data['additional_cta_html'] );
+        }
+        if ( isset( $data['wi_commerce_own_cta'] ) ) {
+            if ( is_array( $data['wi_commerce_own_cta'] ) ) {
+                foreach ( $data['wi_commerce_own_cta'] as $wi_own_key => $wi_own_value ) {
+                    if ( is_string( $wi_own_value ) && false !== strpos( $wi_own_value, 'wi_at=' ) ) {
+                        $data['wi_commerce_own_cta'][$wi_own_key] = $apply( $wi_own_value );
+                    }
+                }
+            } elseif ( is_string( $data['wi_commerce_own_cta'] ) && false !== strpos( $data['wi_commerce_own_cta'], 'wi_at=' ) ) {
+                $data['wi_commerce_own_cta'] = $apply( $data['wi_commerce_own_cta'] );
+            }
+        }
+        // #FUND-EVERGREEN (2026-09-29): the same treatment for the evergreen twin — `auto_action_copy`
+        // is the main offer box of an EVERGREEN/AUTO campaign, `additional_autoactions` holds its
+        // extra slots (serialized, see wi_cta_wi_at_map_serialized_rows()). Token or empty, never
+        // `{WI_AT}`.
+        if ( isset( $data['auto_action_copy'] ) && is_string( $data['auto_action_copy'] ) && false !== strpos( $data['auto_action_copy'], 'wi_at=' ) ) {
+            $data['auto_action_copy'] = $apply( $data['auto_action_copy'] );
+        }
+        if ( isset( $data['additional_autoactions'] ) && function_exists( 'wi_cta_wi_at_map_serialized_rows' ) ) {
+            $data['additional_autoactions'] = wi_cta_wi_at_map_serialized_rows( $data['additional_autoactions'], $apply );
+        }
+        if ( $is_object ) {
+            $clone = clone $record;
+            foreach ( array(
+                'live_ctas',
+                'additional_cta_html',
+                'wi_commerce_own_cta',
+                'auto_action_copy',
+                'additional_autoactions'
+            ) as $wi_own_field ) {
+                if ( array_key_exists( $wi_own_field, $data ) ) {
+                    $clone->{$wi_own_field} = $data[$wi_own_field];
+                }
+            }
+            return $clone;
+        }
+        return $data;
     }
 
 }
@@ -5119,6 +6120,16 @@ if ( !function_exists( 'webinarignition_cta_replace_placeholders' ) ) {
             }
             $content = wi_email_replace_link_placeholders_in_body( $content, $ctx['webinar_url'], wp_validate_boolean( $html_link ) );
         }
+        // §6 (2026-09-29): WI's own checkout URL inside delivered CTA content (shipped example
+        // offer, stored CTAs, the two template JSONs in inc/wi-ai-genrator/templates/) is built by
+        // hand and carries no site context, so the hosted checkout answers `pending_activation`
+        // (licence key by e-mail) even for the site owner. That context is session-bound (it holds
+        // a nonce'd activation_url), so it can only be attached HERE, on the way out — never baked
+        // into a stored default or a shipped template. Attaches only for the site owner; a
+        // third-party buyer (host's audience) keeps the plain URL. Idempotent.
+        if ( function_exists( 'wi_freemius_cta_attach_install_data' ) ) {
+            $content = wi_freemius_cta_attach_install_data( $content );
+        }
         return $content;
     }
 
@@ -5135,6 +6146,11 @@ if ( !function_exists( 'wi_apply_cta_lead_map_to_string' ) ) {
         $content = (string) $content;
         if ( '' === $content || empty( $map ) || !is_array( $map ) ) {
             return $content;
+        }
+        // #EMPTY (2026-09-30): derselbe erste Schritt wie in wi_cta_replace_bare_url_placeholders() —
+        // ein Token ohne Wert nimmt sein ganzes Paar mit (kein `email=`).
+        if ( function_exists( 'wi_cta_drop_empty_url_pairs' ) ) {
+            $content = wi_cta_drop_empty_url_pairs( $content, $map );
         }
         uksort( $map, function ( $a, $b ) {
             return strlen( (string) $b ) - strlen( (string) $a );
@@ -5173,17 +6189,25 @@ if ( !function_exists( 'wi_apply_cta_lead_map_to_string' ) ) {
             $content = str_replace( 'r=REASON', 'r=' . rawurlencode( $reason ), $content );
             $content = str_replace( 'r={REASON}', 'r=' . rawurlencode( $reason ), $content );
         } else {
+            // #EMPTY (2026-09-30, Tobias): kein Wert → KEIN Parameter. Hier stand bis heute
+            // ein nacktes `r=` (bzw. `&r=`) — ein Parameter ohne Wert gehört genauso wenig in
+            // ein Bestellformular wie der rohe Token. Das Paar geht MIT seinem Trennzeichen;
+            // stand es an erster Stelle der Query, übernimmt das nächste Paar das '?'.
             $content = str_replace( array(
-                'r=REASON',
-                'r={REASON}',
+                '&amp;r=REASON',
+                '&amp;r={REASON}',
+                '&#038;r=REASON',
+                '&#038;r={REASON}',
                 '&r=REASON',
                 '&r={REASON}'
-            ), array(
-                'r=',
-                'r=',
-                '&r=',
-                '&r='
-            ), $content );
+            ), '', $content );
+            $content = str_replace( array('?r=REASON&', '?r={REASON}&'), '?', $content );
+            $content = str_replace( array(
+                '?r=REASON',
+                '?r={REASON}',
+                'r=REASON',
+                'r={REASON}'
+            ), '', $content );
         }
         if ( '' !== $phone ) {
             $content = str_replace( 'phone=PHONENUM', 'phone=' . rawurlencode( $phone ), $content );
@@ -5337,18 +6361,62 @@ if ( !function_exists( 'wi_get_live_cta_inline_seed_for_lead' ) ) {
         if ( !is_object( $webinar_data ) || empty( $webinar_data->id ) || !function_exists( 'wi_get_live_ctas_shared_payload_cached' ) ) {
             return $seed;
         }
-        $wi_cta_seed_preview = isset( $_GET['preview'] );
-        $wi_webinar_closed_for_seed = property_exists( $webinar_data, 'webinar_switch' ) && !empty( $webinar_data->webinar_switch ) && 'live' !== (string) $webinar_data->webinar_switch && !$wi_cta_seed_preview;
-        if ( $wi_webinar_closed_for_seed ) {
-            return $seed;
-        }
-        $wi_shared_cta_payload = wi_get_live_ctas_shared_payload_cached( absint( $webinar_data->id ) );
+        // 2026-10-08 (Tobias, "Voller Fix"): the master-switch CTA lock is REMOVED. The inline seed
+        // is now built on every surface (live/countdown/replay/closed) and for every visitor. The
+        // lock only ever blocked the admin preview and never protected a real participant: while the
+        // master switch is not `live`, no participant is in the room ("bei closed sind außer
+        // previewenden Admins alle weg"). No capability gate, no preview exception, no master-switch
+        // gate remains in this CTA path. `webinar_closed` stays in the shared payload (the client
+        // still reads it) but no longer decides whether CTAs arrive.
+        $wi_shared_cta_payload = wi_get_live_ctas_shared_payload_cached(
+            absint( $webinar_data->id ),
+            $lead_id,
+            $lead,
+            $webinar_data
+        );
         if ( empty( $wi_shared_cta_payload ) || !is_array( $wi_shared_cta_payload ) || isset( $wi_shared_cta_payload['webinar_closed'] ) && 'YES' === $wi_shared_cta_payload['webinar_closed'] ) {
             return $seed;
         }
         $seed['initial_live_ctas'] = $wi_shared_cta_payload;
+        // Host preview (2026-09-29): the room manager renders the CTAs it finds in this seed
+        // while the realtime relay is connected (measured on the demo: no AJAX CTA poll happens in
+        // a preview at all), so THIS is where the WooCommerce example has to arrive for the host.
+        // #admin-gleich-teilnehmer (2026-09-29): the example is no longer preview-only — the shared
+        // payload above (wi_build_live_ctas_payload_shared()) already carries it for every request,
+        // so this branch now only repeats the same build for a preview. It stays because a preview
+        // request is still recognised here and nothing is removed. See inc/wi-woo-cta-example.php.
+        $wi_cta_example_seed = null;
+        if ( function_exists( 'wi_woo_cta_example_shared_preview_payload' ) && function_exists( 'wi_woo_cta_example_is_host_preview' ) && wi_woo_cta_example_is_host_preview( $webinar_data ) ) {
+            $wi_cta_example_seed = wi_woo_cta_example_shared_preview_payload(
+                absint( $webinar_data->id ),
+                $webinar_data,
+                ( function_exists( 'wi_get_cta_toggle_revision' ) ? wi_get_cta_toggle_revision( absint( $webinar_data->id ) ) : (int) get_option( 'webinarignition_cta_toggle_revision_' . absint( $webinar_data->id ), 0 ) ),
+                1 === (int) get_option( 'webinarignition_100ms_language_switch_visible_' . absint( $webinar_data->id ), 1 ),
+                1 === (int) get_option( 'webinarignition_live_qa_visible_' . absint( $webinar_data->id ), 0 )
+            );
+        }
+        if ( is_array( $wi_cta_example_seed ) && !empty( $wi_cta_example_seed['live_ctas'] ) ) {
+            $seed['initial_live_ctas'] = $wi_cta_example_seed;
+        }
         $lead_id = trim( (string) $lead_id );
+        // #FUND-HANDTEST (2026-09-29): the seed may NEVER leave this function in its TEMPLATE form.
+        // Measured in the hand test: the room's JSON blob still carried `wi_at={WI_AT}` (and, out of
+        // an older build, the brace-less `wi_at=WI_AT`) although every RENDERED link was correct — a
+        // CTA re-drawn from that raw blob had no token and would buy without one. The shared payload
+        // keeps the placeholder on purpose (it is built once per campaign and cannot carry one lead's
+        // token), so THIS delivery step resolves it: the real token for a known participant, an EMPTY
+        // parameter when nobody is there to attribute the order to. Same step every other delivery
+        // path uses — no placeholder, no bare name, ever reaches the page.
         if ( '' === $lead_id || !function_exists( 'wi_build_cta_lead_data_map' ) ) {
+            if ( function_exists( 'wi_cta_shared_payload_resolve_wi_at' ) && !empty( $seed['initial_live_ctas'] ) ) {
+                $seed['initial_live_ctas'] = wi_cta_shared_payload_resolve_wi_at(
+                    $seed['initial_live_ctas'],
+                    absint( $webinar_data->id ),
+                    '',
+                    null,
+                    $webinar_data
+                );
+            }
             return $seed;
         }
         $wi_seed_lead = null;
@@ -5380,6 +6448,18 @@ if ( !function_exists( 'wi_get_live_cta_inline_seed_for_lead' ) ) {
             $wi_seed_lead_meta,
             $wi_shared_cta_payload
         );
+        // The shared payload kept the placeholder for the delivery step. The lead is resolved and
+        // hydrated right above, so the room's own HTML carries the real token from the start —
+        // the room must not depend on the client map path having arrived.
+        if ( function_exists( 'wi_cta_shared_payload_resolve_wi_at' ) && !empty( $seed['initial_live_ctas'] ) ) {
+            $seed['initial_live_ctas'] = wi_cta_shared_payload_resolve_wi_at(
+                $seed['initial_live_ctas'],
+                absint( $webinar_data->id ),
+                '',
+                $wi_seed_lead,
+                $webinar_data
+            );
+        }
         return $seed;
     }
 
@@ -5471,6 +6551,16 @@ function wi_build_live_ctas_payload_shared(
     $wi_100ms_language_switch_visible,
     $wi_live_qa_visible
 ) {
+    // #admin-gleich-teilnehmer (2026-09-29, Tobias): "Ich würde diese Beschränkungen aufheben und
+    // Admin gleich Teilnehmer machen." The WooCommerce EXAMPLE CTA belongs to the ROOM, not to a
+    // host preview — this builder is the one path every live-room request goes through (the inline
+    // seed for participant pages and the shared poll endpoint alike), so guest and host receive the
+    // same payload by construction. The example is added to a request-local copy of the campaign
+    // (see inc/wi-woo-cta-example.php); the campaign option itself is never written. An offer the
+    // host configured himself silences the example (wi_woo_cta_example_host_has_own_offer()).
+    if ( function_exists( 'wi_woo_cta_example_inject_live' ) ) {
+        $results = wi_woo_cta_example_inject_live( $results );
+    }
     $last_changed = get_option( 'webinarignition_cta_last_changed_' . absint( $ID ), array() );
     if ( !is_object( $results ) || !property_exists( $results, 'live_ctas' ) || !is_array( $results->live_ctas ) ) {
         return array(
@@ -5494,7 +6584,19 @@ function wi_build_live_ctas_payload_shared(
     $advanced_iframe_install_url = admin_url( 'plugin-install.php?tab=plugin-information&plugin=advanced-iframe' );
     $install_advanced_iframe_text = __( 'Install Advanced Iframe', 'webinar-ignition' );
     $active_cta_found = false;
-    foreach ( $results->live_ctas as $index => $cta ) {
+    // WORKING COPY (FUND Tor 1, 2026-09-28): $results is the per-request cached campaign object.
+    // WebinarignitionManager::webinarignition_get_webinar_data() hands the SAME instance to
+    // every caller. The loop below drops the raw 'response' field per row, and doing that on the
+    // cached object emptied the slot for the rest of the request. wi_build_cta_lead_data_map()
+    // collects its tokens from exactly that raw text, so the cold request built a lead map
+    // without {WI_AT} (and without {EMAIL}/{FIRSTNAME} of the other slots). Warm never reaches
+    // this code (transient hit), which is why only the first request of a cache window broke.
+    // The built rows below are therefore assembled on this copy; $results stays untouched.
+    $wi_live_ctas_built = array();
+    foreach ( $results->live_ctas as $wi_cta_row_index => $wi_cta_row ) {
+        $wi_live_ctas_built[$wi_cta_row_index] = $wi_cta_row;
+    }
+    foreach ( $wi_live_ctas_built as $index => $cta ) {
         if ( !is_array( $cta ) ) {
             continue;
         }
@@ -5502,7 +6604,7 @@ function wi_build_live_ctas_payload_shared(
         $showHTML = ( isset( $cta['response'] ) ? (string) $cta['response'] : '' );
         $air_toggle = ( isset( $cta['air_toggle'] ) ? $cta['air_toggle'] : 'off' );
         if ( '' === trim( $showHTML ) ) {
-            $results->live_ctas[$index]['show_install_advanced_iframe'] = false;
+            $wi_live_ctas_built[$index]['show_install_advanced_iframe'] = false;
             if ( 'on' !== (string) $air_toggle ) {
                 continue;
             }
@@ -5539,24 +6641,35 @@ function wi_build_live_ctas_payload_shared(
                 $showHTML = apply_filters( 'ai_handle_temp_pages', $advance_iframe_sc );
             }
         }
-        if ( !$advanced_iframe_active && ($response_has_advanced_iframe || false !== strpos( $showHTML, '[advanced_iframe' )) && function_exists( 'webinarignition_cta_native_iframe_fallback_html' ) ) {
-            $showHTML = webinarignition_cta_native_iframe_fallback_html( $showHTML );
+        // {WI_AT} is hidden from the shortcode pass BEFORE the native fallback below reads the
+        // src out of an [advanced_iframe] shortcode (see wi_cta_wi_at_sentinel()). That reader
+        // (webinarignition_extract_advanced_iframe_src()) refuses every src that still carries a
+        // brace, so a bare {WI_AT} inside it made the fallback drop the whole offer and replace it
+        // with the "ask the host to install Advanced iFrame" hint (measured 2026-09-28, without
+        // the advanced-iframe plugin: the shared, PII-free payload keeps the placeholder, so the
+        // per-lead pass afterwards had nothing left to resolve). With the alphanumeric stand-in
+        // the src IS readable: the participant gets the embedded checkout and a clickable offer
+        // link, and the per-lead pass below writes this lead's token in from the stand-in form.
+        $_wi_cta_sc_input = wi_cta_wi_at_protect( $showHTML );
+        if ( !$advanced_iframe_active && ($response_has_advanced_iframe || false !== strpos( $_wi_cta_sc_input, '[advanced_iframe' )) && function_exists( 'webinarignition_cta_native_iframe_fallback_html' ) ) {
+            $_wi_cta_sc_input = webinarignition_cta_native_iframe_fallback_html( $_wi_cta_sc_input );
             $response_has_advanced_iframe = false;
         }
-        $_wi_cta_sc_html = $showHTML;
+        $_wi_cta_sc_html = $_wi_cta_sc_input;
         if ( function_exists( 'wi_live_cta_shortcode_render_push' ) ) {
             wi_live_cta_shortcode_render_push();
-            $_wi_cta_sc_html = do_shortcode( $showHTML );
+            $_wi_cta_sc_html = do_shortcode( $_wi_cta_sc_input );
             wi_live_cta_shortcode_render_pop();
         } else {
-            $_wi_cta_sc_html = do_shortcode( $showHTML );
+            $_wi_cta_sc_html = do_shortcode( $_wi_cta_sc_input );
         }
+        $_wi_cta_sc_html = wi_cta_wi_at_restore( $_wi_cta_sc_html );
         // #0s: an unregistered [democracy ...] (Democracy Poll plugin missing/deactivated)
         // must never reach the participant as raw shortcode text — treat the slot as empty.
         if ( false !== strpos( $showHTML, '[democracy' ) && !shortcode_exists( 'democracy' ) ) {
             $_wi_cta_sc_html = '';
         }
-        $results->live_ctas[$index] = array_merge( (array) $results->live_ctas[$index], array(
+        $wi_live_ctas_built[$index] = array_merge( (array) $wi_live_ctas_built[$index], array(
             'showHTML'                     => $_wi_cta_sc_html,
             'tab_text'                     => $live_webinar_ctas_tab_name,
             'button_url'                   => $live_air_btn_url,
@@ -5565,12 +6678,12 @@ function wi_build_live_ctas_payload_shared(
             'iframe_ver'                   => $iframe_ver,
             'show_install_advanced_iframe' => false,
         ) );
-        unset($results->live_ctas[$index]['response']);
+        unset($wi_live_ctas_built[$index]['response']);
     }
     if ( $active_cta_found ) {
         $final_hash = wp_hash( implode( '', $hashes ) );
         return array(
-            'live_ctas'                        => $results->live_ctas,
+            'live_ctas'                        => $wi_live_ctas_built,
             'webinar_closed'                   => 'NO',
             'hash'                             => $final_hash,
             'message'                          => 'Active CTAs found',
@@ -5589,7 +6702,7 @@ function wi_build_live_ctas_payload_shared(
         'webinar_closed'                   => 'NO',
         'hash'                             => ( function_exists( 'wi_compute_global_hash' ) ? wi_compute_global_hash( $ID ) : '' ),
         'message'                          => 'No active CTAs found',
-        'live_ctas'                        => $results->live_ctas,
+        'live_ctas'                        => $wi_live_ctas_built,
         'advanced_iframe_install_url'      => $advanced_iframe_install_url,
         'install_advanced_iframe_text'     => $install_advanced_iframe_text,
         'wi_100ms_language_switch_visible' => $wi_100ms_language_switch_visible,
@@ -5605,10 +6718,22 @@ if ( !function_exists( 'wi_get_live_ctas_shared_payload_cached' ) ) {
     /**
      * Cached PII-free shared CTA payload for inline seed / shared poll.
      *
-     * @param int $webinar_id Campaign id.
+     * The cached array is the lead-neutral template; the returned array is the delivery copy of
+     * THIS request, with the {WI_AT} placeholder resolved to the request's own lead (or emptied
+     * when there is none) — see wi_cta_shared_payload_resolve_wi_at().
+     *
+     * @param int         $webinar_id   Campaign id.
+     * @param string      $lead_id      Lead hash or id when the caller knows it.
+     * @param object|null $lead         Lead row when already loaded.
+     * @param object|null $webinar_data Campaign object to reuse (optional).
      * @return array
      */
-    function wi_get_live_ctas_shared_payload_cached(  $webinar_id  ) {
+    function wi_get_live_ctas_shared_payload_cached(
+        $webinar_id,
+        $lead_id = '',
+        $lead = null,
+        $webinar_data = null
+    ) {
         $ID = absint( $webinar_id );
         if ( $ID < 1 ) {
             return array();
@@ -5617,7 +6742,13 @@ if ( !function_exists( 'wi_get_live_ctas_shared_payload_cached' ) ) {
         $_wi_cache_key = wi_get_live_ctas_shared_cache_key( $ID, $_wi_toggle_revision );
         $_wi_cached = get_transient( $_wi_cache_key );
         if ( false !== $_wi_cached && is_array( $_wi_cached ) ) {
-            return $_wi_cached;
+            return wi_cta_shared_payload_resolve_wi_at(
+                $_wi_cached,
+                $ID,
+                $lead_id,
+                $lead,
+                $webinar_data
+            );
         }
         $results = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
         if ( is_object( $results ) && function_exists( 'wi_webinarignition_normalize_live_ctas' ) ) {
@@ -5632,8 +6763,21 @@ if ( !function_exists( 'wi_get_live_ctas_shared_payload_cached' ) ) {
             $wi_100ms_language_switch_visible,
             $wi_live_qa_visible
         );
+        // The transient keeps the lead-neutral template — only the copy that goes out is resolved.
+        // 2026-10-08: with the master-switch lock gone the old "a preview-only payload must not
+        // enter the shared transient" guard is gone too — the payload is no longer surface- or
+        // preview-conditional, so it is always cached like every other answer.
         set_transient( $_wi_cache_key, $_wi_response, 30 );
-        return $_wi_response;
+        if ( !is_object( $webinar_data ) ) {
+            $webinar_data = $results;
+        }
+        return wi_cta_shared_payload_resolve_wi_at(
+            $_wi_response,
+            $ID,
+            $lead_id,
+            $lead,
+            $webinar_data
+        );
     }
 
 }
@@ -5648,6 +6792,21 @@ function wi_build_live_ctas_payload(
     $wi_live_qa_visible
 ) {
     global $wpdb;
+    // Hash-gate (FUND C follow-up, 2026-10-02): $LEAD_ID arrives as ?lead_id / ?lid on the CTA
+    // poll. A bare numeric id (a guessed stranger) must not reach the raw lookup OR the direct
+    // numeric SQL below, or the CTA placeholders ({NAME}/{EMAIL}) would leak that person's data.
+    // '11111' stays untouched: it is the host-preview sentinel handled by the paths above/below.
+    if ( '11111' !== (string) $LEAD_ID && function_exists( 'wi_external_lid_lookup_is_denied' ) && wi_external_lid_lookup_is_denied( $LEAD_ID ) ) {
+        $LEAD_ID = '';
+    }
+    // #admin-gleich-teilnehmer (2026-09-29): the WooCommerce EXAMPLE CTA stands in the room for
+    // everyone — the lead-aware payload is the one a host's preview asks for, and since the shared
+    // builder carries the example as well (wi_build_live_ctas_payload_shared()) both answers are
+    // identical. It is added to a request-local copy of the campaign (see
+    // inc/wi-woo-cta-example.php); nothing is stored.
+    if ( function_exists( 'wi_woo_cta_example_inject_live' ) ) {
+        $results = wi_woo_cta_example_inject_live( $results );
+    }
     $last_changed = get_option( 'webinarignition_cta_last_changed_' . absint( $ID ), array() );
     if ( !is_object( $results ) || !property_exists( $results, 'live_ctas' ) || !is_array( $results->live_ctas ) ) {
         return array(
@@ -5779,6 +6938,10 @@ function wi_build_live_ctas_payload(
                 } else {
                     $_wi_cta_sc_html = do_shortcode( $showHTML );
                 }
+                // Belt and braces for the lead-aware poll: the replacement above ran BEFORE the
+                // shortcode, so no {WI_AT} placeholder should be left here. If one survived
+                // anyway, it is emptied — the bare name must never reach the browser.
+                $_wi_cta_sc_html = wi_cta_wi_at_apply_to_string( $_wi_cta_sc_html, '' );
                 // #0s: same guard as in wi_build_live_ctas_payload_shared() — an unregistered
                 // [democracy ...] must never reach the participant as raw shortcode text.
                 if ( false !== strpos( $showHTML, '[democracy' ) && !shortcode_exists( 'democracy' ) ) {
@@ -5903,14 +7066,13 @@ function webinarignition_broadcast_msg_poll_callback() {
     $wi_100ms_language_switch_visible = 1 === (int) get_option( 'webinarignition_100ms_language_switch_visible_' . (int) $ID, 1 );
     $wi_live_qa_visible = 1 === (int) get_option( 'webinarignition_live_qa_visible_' . (int) $ID, 0 );
     $is_lead_protected = wi_is_lead_id_protected();
-    if ( property_exists( $results, 'webinar_switch' ) && !empty( $results->webinar_switch ) && 'live' != $results->webinar_switch && $_GET['isPreview'] != 'true' ) {
-        // Air Message Not On
-        wp_send_json( array(
-            'webinar_closed' => 'YES',
-            'air_toggle'     => 'OFF',
-            'hash'           => '',
-        ) );
-    }
+    // 2026-10-08 (Tobias, "Voller Fix"): the master-switch CTA lock is REMOVED here. CTAs are
+    // delivered on every surface (live/countdown/replay/closed) and in every preview. The lock
+    // only ever blocked the admin preview and never protected a real participant: while the
+    // master switch is not `live`, no participant is in the room ("bei closed sind außer
+    // previewenden Admins alle weg"). No capability gate, no preview exception, no master-switch
+    // gate remains in this CTA path. `webinar_closed` stays in the payload (the client still reads
+    // it) but no longer decides whether CTAs arrive.
     $_wi_response = wi_build_live_ctas_payload(
         $ID,
         $results,
@@ -5944,22 +7106,67 @@ function webinarignition_broadcast_msg_poll_shared_callback() {
     }
     $_wi_toggle_revision = ( function_exists( 'wi_get_cta_toggle_revision' ) ? wi_get_cta_toggle_revision( $ID ) : (int) get_option( 'webinarignition_cta_toggle_revision_' . $ID, 0 ) );
     $_wi_cache_key = wi_get_live_ctas_shared_cache_key( $ID, $_wi_toggle_revision );
-    $_wi_cached = get_transient( $_wi_cache_key );
-    if ( false !== $_wi_cached && is_array( $_wi_cached ) ) {
-        wp_send_json( $_wi_cached );
+    // #admin-gleich-teilnehmer (2026-09-29): the room's manager may fall back to THIS shared
+    // endpoint (measured on the demo: a preview page asked for it). The example is no longer
+    // preview-only — the regular build below carries it for every request — so this branch is now
+    // the same answer, simply built fresh instead of read from the transient. It stays as it is;
+    // the preview gate is the same one the locks use (see the note below). See
+    // inc/wi-woo-cta-example.php.
+    $_wi_shared_preview_key = ( isset( $_GET['host_preview_key'] ) ? sanitize_text_field( wp_unslash( $_GET['host_preview_key'] ) ) : '' );
+    // 2026-10-01 (corrected): the preview exception is ONE truth now. The first-run
+    // `is_user_logged_in()` here let ANY logged-in user (a subscriber, a customer) pull the CTA
+    // payload from this endpoint on a non-live surface — the restored switch lock below would have
+    // had a hole right in front of it. A real preview always carries its server-issued poll key
+    // (wi_store_host_preview_lead_for_poll()) or is recognised by wi_is_host_preview_request(),
+    // so nothing is lost.
+    if ( function_exists( 'wi_woo_cta_example_shared_preview_payload' ) && function_exists( 'wi_cta_ajax_request_is_host_preview' ) && wi_cta_ajax_request_is_host_preview( null, $_wi_shared_preview_key ) ) {
+        $_wi_preview_results = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
+        if ( is_object( $_wi_preview_results ) && function_exists( 'wi_webinarignition_normalize_live_ctas' ) ) {
+            $_wi_preview_results->live_ctas = wi_webinarignition_normalize_live_ctas( ( isset( $_wi_preview_results->live_ctas ) ? $_wi_preview_results->live_ctas : null ) );
+        }
+        $_wi_preview_payload = wi_woo_cta_example_shared_preview_payload(
+            $ID,
+            $_wi_preview_results,
+            $_wi_toggle_revision,
+            1 === (int) get_option( 'webinarignition_100ms_language_switch_visible_' . (int) $ID, 1 ),
+            1 === (int) get_option( 'webinarignition_live_qa_visible_' . (int) $ID, 0 )
+        );
+        if ( null !== $_wi_preview_payload ) {
+            wp_send_json( wi_cta_shared_payload_resolve_wi_at(
+                $_wi_preview_payload,
+                $ID,
+                '',
+                null,
+                $_wi_preview_results,
+                true
+            ) );
+            die;
+        }
     }
+    // 2026-10-08 (Tobias, "Voller Fix"): the master-switch lock (and with it the preview
+    // exception) is REMOVED. The transient below is campaign-keyed and PII-free and is handed to
+    // every request on every surface — the same payload the inline seed and the lead-aware poll
+    // carry. The campaign row comes from the options/object cache, so fetching it here costs
+    // nothing measurable.
     $results = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
     if ( is_object( $results ) && function_exists( 'wi_webinarignition_normalize_live_ctas' ) ) {
         $results->live_ctas = wi_webinarignition_normalize_live_ctas( ( isset( $results->live_ctas ) ? $results->live_ctas : null ) );
     }
     $wi_100ms_language_switch_visible = 1 === (int) get_option( 'webinarignition_100ms_language_switch_visible_' . (int) $ID, 1 );
     $wi_live_qa_visible = 1 === (int) get_option( 'webinarignition_live_qa_visible_' . (int) $ID, 0 );
-    $is_preview = isset( $_GET['isPreview'] ) && 'true' === (string) sanitize_text_field( wp_unslash( $_GET['isPreview'] ) );
-    if ( is_object( $results ) && property_exists( $results, 'webinar_switch' ) && !empty( $results->webinar_switch ) && 'live' !== $results->webinar_switch && !$is_preview ) {
-        wp_send_json( array(
-            'webinar_closed' => 'YES',
-            'air_toggle'     => 'OFF',
-            'hash'           => '',
+    // No master-switch gate here either (see the endpoint above): the shared payload is built and
+    // answered on every surface.
+    $_wi_cached = get_transient( $_wi_cache_key );
+    if ( false !== $_wi_cached && is_array( $_wi_cached ) ) {
+        // Delivery copy: resolve {WI_AT} for this request's lead, or keep the placeholder for
+        // the client map (the shared endpoint is only asked for by clients that hold one).
+        wp_send_json( wi_cta_shared_payload_resolve_wi_at(
+            $_wi_cached,
+            $ID,
+            '',
+            null,
+            null,
+            true
         ) );
     }
     $_wi_response = wi_build_live_ctas_payload_shared(
@@ -5970,7 +7177,14 @@ function webinarignition_broadcast_msg_poll_shared_callback() {
         $wi_live_qa_visible
     );
     set_transient( $_wi_cache_key, $_wi_response, 30 );
-    wp_send_json( $_wi_response );
+    wp_send_json( wi_cta_shared_payload_resolve_wi_at(
+        $_wi_response,
+        $ID,
+        '',
+        null,
+        $results,
+        true
+    ) );
     die;
 }
 
@@ -5997,6 +7211,24 @@ function webinarignition_update_cta_state() {
         wp_send_json_error( array(
             'message' => 'Invalid state',
         ) );
+    }
+    // The built-in WooCommerce example has no switch (2026-09-29). It is not stored anywhere — it
+    // exists only in the render copy of a host preview (inc/wi-woo-cta-example.php), so a toggle
+    // on that slot has nothing to write, and answering "CTA ID not found" would read like a defect
+    // in the host's own room. Answer honestly: the example is on by design, replace it with your
+    // own offer. A REAL slot carrying that number (a host can reach any number with the clone
+    // button) keeps the normal path below.
+    if ( function_exists( 'wi_woo_cta_example_slot_id' ) && function_exists( 'wi_woo_cta_example_row_is_ours' ) && (string) $cta_id === (string) wi_woo_cta_example_slot_id() ) {
+        $_wi_example_wd = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
+        $_wi_example_stored = ( is_object( $_wi_example_wd ) && !empty( $_wi_example_wd->live_ctas[$cta_id] ) ? $_wi_example_wd->live_ctas[$cta_id] : null );
+        if ( !wi_woo_cta_example_row_is_ours( $_wi_example_stored ) ) {
+            wp_send_json_success( array(
+                'message'        => __( 'This is the built-in example offer. It is not part of your webinar data and has nothing to switch — write your own offer and it replaces it.', 'webinar-ignition' ),
+                'cta_id'         => $cta_id,
+                'new_state'      => 'on',
+                'wi_woo_example' => true,
+            ) );
+        }
     }
     $results = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
     if ( is_object( $results ) && function_exists( 'wi_webinarignition_normalize_live_ctas' ) ) {
@@ -6064,6 +7296,129 @@ function webinarignition_update_cta_state() {
         'live_ctas'       => $results->live_ctas,
         'cta_id'          => $cta_id,
         'new_state'       => $new_state,
+        'toggle_revision' => $toggle_revision,
+        'client_id'       => $client_id,
+        'cta_position'    => $cta_position,
+    ) );
+}
+
+// SECURITY: nopriv removed — admin-only endpoint.
+// #CTA-zwei Teil 1b (2026-10-02, Tobias): "Die Pfeile sind in der Admin-Bar, die Chips sind
+// untergewandert in den CTA … Sie haben die Websocket-Anbindung und die globalen
+// Vorwärts-/Zurück-/Chip-Funktionen. Und das wird genau beim Teilnehmer ausgespielt." The host's
+// arrow/chip click writes WHICH stage of a staged offer is on screen:
+// live_ctas[$slot]['active_stage'] = index. ONE field, nothing else — air_toggle and every offer
+// address stay untouched. The same Node push as the on/off toggle (inc/callback.php:7295) carries
+// the new stage to every participant as `action => 'stage_changed'`; the poll path carries the very
+// same field because the stored live_ctas row travels into the payload untouched.
+add_action( 'wp_ajax_webinarignition_update_cta_stage', 'webinarignition_update_cta_stage' );
+function webinarignition_update_cta_stage() {
+    $can_host = function_exists( 'wi_current_user_can_live_host_controls' ) && wi_current_user_can_live_host_controls();
+    if ( !$can_host && !current_user_can( 'manage_options' ) ) {
+        wp_send_json_error( array(
+            'message' => 'Forbidden',
+        ), 403 );
+    }
+    $security = ( isset( $_REQUEST['security'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['security'] ) ) : '' );
+    if ( '' === $security || !wp_verify_nonce( $security, 'webinarignition_ajax_nonce' ) ) {
+        wp_send_json_error( array(
+            'message' => 'Invalid nonce',
+        ) );
+    }
+    $ID = ( isset( $_REQUEST['id'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['id'] ) ) : '' );
+    $cta_id = ( isset( $_REQUEST['cta_id'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['cta_id'] ) ) : '' );
+    $active_stage = ( isset( $_REQUEST['active_stage'] ) ? (int) wp_unslash( $_REQUEST['active_stage'] ) : -1 );
+    $client_id = ( isset( $_REQUEST['client_id'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['client_id'] ) ) : '' );
+    if ( $active_stage < 0 ) {
+        wp_send_json_error( array(
+            'message' => 'Invalid stage',
+        ) );
+    }
+    // The built-in WooCommerce example carries no stored row (same guard as update_cta_state above):
+    // an arrow/chip click on that example has nothing to write, and answering "CTA ID not found"
+    // would read like a defect in the host's own room. The example is a single offer, so it has no
+    // stage control anyway — answer honestly and change nothing.
+    if ( function_exists( 'wi_woo_cta_example_slot_id' ) && function_exists( 'wi_woo_cta_example_row_is_ours' ) && (string) $cta_id === (string) wi_woo_cta_example_slot_id() ) {
+        $_wi_example_wd = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
+        $_wi_example_stored = ( is_object( $_wi_example_wd ) && !empty( $_wi_example_wd->live_ctas[$cta_id] ) ? $_wi_example_wd->live_ctas[$cta_id] : null );
+        if ( !wi_woo_cta_example_row_is_ours( $_wi_example_stored ) ) {
+            wp_send_json_success( array(
+                'message'        => __( 'This is the built-in example offer. It is not part of your webinar data and has nothing to switch — write your own offer and it replaces it.', 'webinar-ignition' ),
+                'cta_id'         => $cta_id,
+                'active_stage'   => 0,
+                'wi_woo_example' => true,
+            ) );
+        }
+    }
+    $results = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
+    if ( is_object( $results ) && function_exists( 'wi_webinarignition_normalize_live_ctas' ) ) {
+        $results->live_ctas = wi_webinarignition_normalize_live_ctas( ( isset( $results->live_ctas ) ? $results->live_ctas : null ) );
+    }
+    if ( !is_object( $results ) || !property_exists( $results, 'live_ctas' ) || !is_array( $results->live_ctas ) ) {
+        wp_send_json_error( array(
+            'message' => 'No live_ctas property found or it\'s not an array',
+        ) );
+    }
+    if ( !isset( $results->live_ctas[$cta_id] ) ) {
+        wp_send_json_error( array(
+            'message' => 'CTA ID not found in live_ctas',
+        ) );
+    }
+    $cta_position = ( isset( $results->live_ctas[$cta_id]['cta_position'] ) ? sanitize_key( (string) $results->live_ctas[$cta_id]['cta_position'] ) : '' );
+    $previous_stage = ( isset( $results->live_ctas[$cta_id]['active_stage'] ) ? (int) $results->live_ctas[$cta_id]['active_stage'] : 0 );
+    $results->live_ctas[$cta_id]['active_stage'] = $active_stage;
+    $updated = update_option( 'webinarignition_campaign_' . $ID, $results );
+    if ( !$updated && $previous_stage !== (int) $active_stage ) {
+        wp_send_json_error( array(
+            'message' => 'Failed to update database option',
+        ) );
+    }
+    $toggle_revision = (int) get_option( 'webinarignition_cta_toggle_revision_' . $ID, 0 );
+    $toggle_revision++;
+    update_option( 'webinarignition_cta_toggle_revision_' . $ID, $toggle_revision, false );
+    update_option( 'webinarignition_cta_last_changed_' . $ID, array(
+        'cta_id'          => absint( $cta_id ),
+        'cta_position'    => $cta_position,
+        'active_stage'    => (int) $active_stage,
+        'toggle_revision' => $toggle_revision,
+    ), false );
+    // #CTA-zwei Teil 1b: the stage lives in live_ctas and therefore in the global hash — the poll
+    // short-circuit (`wi_poll_hash`) must notice it even when the Node push is switched off. Prefer
+    // the hash invalidation (it clears the per-lead poll cache AND the shared payload cache too).
+    if ( function_exists( 'wi_invalidate_global_hash_cache' ) ) {
+        wi_invalidate_global_hash_cache( $ID );
+    } elseif ( function_exists( 'wi_invalidate_cta_poll_response_cache' ) ) {
+        wi_invalidate_cta_poll_response_cache( $ID );
+    }
+    if ( function_exists( 'wi_node_get_cta_updated_url' ) && function_exists( 'wi_node_cta_broadcast_body' ) && (!function_exists( 'wi_node_third_party_enabled' ) || wi_node_third_party_enabled()) ) {
+        $data = wi_node_cta_broadcast_body( $ID, array(
+            'action'           => 'stage_changed',
+            'cta_id'           => $cta_id,
+            'active_stage'     => (int) $active_stage,
+            'origin_client_id' => $client_id,
+            'toggle_revision'  => $toggle_revision,
+            'cta_position'     => $cta_position,
+        ) );
+        $headers = ( function_exists( 'wi_node_realtime_json_headers' ) ? wi_node_realtime_json_headers() : array(
+            'Content-Type' => 'application/json',
+        ) );
+        wp_remote_post( wi_node_get_cta_updated_url(), array(
+            'method'      => 'POST',
+            'headers'     => $headers,
+            'body'        => wp_json_encode( $data ),
+            'timeout'     => 3,
+            'blocking'    => false,
+            'data_format' => 'body',
+        ) );
+        if ( function_exists( 'wi_node_record_cta_outbound_tick' ) ) {
+            wi_node_record_cta_outbound_tick();
+        }
+    }
+    wp_send_json_success( array(
+        'message'         => 'CTA stage updated successfully',
+        'live_ctas'       => $results->live_ctas,
+        'cta_id'          => $cta_id,
+        'active_stage'    => (int) $active_stage,
         'toggle_revision' => $toggle_revision,
         'client_id'       => $client_id,
         'cta_position'    => $cta_position,
@@ -6786,6 +8141,94 @@ function webinarignition_get_support_users() {
     }
     $users = get_users();
     wp_send_json_success( $users );
+    wp_die();
+}
+
+// #HostWPUser: search WP users for the "Webinar Host(s)" picker. Matches display
+// name, email, login and nicename, plus first/last name, so a host can be found by
+// whatever the admin remembers. Empty term returns the first 20 users.
+add_action( 'wp_ajax_webinarignition_search_wp_users', 'webinarignition_search_wp_users' );
+function webinarignition_search_wp_users() {
+    // Check user capabilities
+    if ( !current_user_can( 'manage_options' ) ) {
+        wp_send_json_error( [
+            'message' => 'Insufficient permissions',
+        ], 403 );
+        wp_die();
+    }
+    if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
+        wp_send_json_error( [
+            'message' => 'Invalid security token',
+        ], 403 );
+        exit;
+    }
+    $term = ( isset( $_POST['term'] ) ? sanitize_text_field( wp_unslash( $_POST['term'] ) ) : '' );
+    if ( '' !== $term ) {
+        // Two paths, merged by hand: WP_User_Query ANDs its 'search' with a meta_query, so
+        // the core columns and the first/last-name meta cannot be ORed in a single call.
+        // Mirrors WI_Capability_Kernel::tool_wp_user_search(), which serves the same search
+        // to the Mini-Agent.
+        $found = array();
+        $by_columns = get_users( array(
+            'number'         => 20,
+            'search'         => '*' . $term . '*',
+            'search_columns' => array(
+                'display_name',
+                'user_email',
+                'user_login',
+                'user_nicename'
+            ),
+        ) );
+        foreach ( (array) $by_columns as $user ) {
+            if ( $user instanceof WP_User ) {
+                $found[(int) $user->ID] = $user;
+            }
+        }
+        $by_meta = get_users( array(
+            'number'     => 20,
+            'meta_query' => array(
+                'relation' => 'OR',
+                array(
+                    'key'     => 'first_name',
+                    'value'   => $term,
+                    'compare' => 'LIKE',
+                ),
+                array(
+                    'key'     => 'last_name',
+                    'value'   => $term,
+                    'compare' => 'LIKE',
+                ),
+            ),
+        ) );
+        foreach ( (array) $by_meta as $user ) {
+            if ( $user instanceof WP_User ) {
+                $found[(int) $user->ID] = $user;
+            }
+        }
+        $users = array_values( $found );
+        usort( $users, static function ( $a, $b ) {
+            return strcasecmp( (string) $a->display_name, (string) $b->display_name );
+        } );
+        $users = array_slice( $users, 0, 20 );
+    } else {
+        $users = get_users( array(
+            'number'  => 20,
+            'orderby' => 'display_name',
+            'order'   => 'ASC',
+        ) );
+    }
+    $result = array();
+    foreach ( $users as $user ) {
+        $result[] = array(
+            'id'     => (int) $user->ID,
+            'name'   => (string) $user->display_name,
+            'email'  => (string) $user->user_email,
+            'avatar' => get_avatar_url( $user->ID, array(
+                'size' => 32,
+            ) ),
+        );
+    }
+    wp_send_json_success( $result );
     wp_die();
 }
 

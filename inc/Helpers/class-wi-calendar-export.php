@@ -14,7 +14,10 @@ class WiCalendarExport {
 		$lid = '';
 		if ( isset( $_GET['lid'] ) ) {
 			$_wi_raw = trim( sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) );
-			if ( '' !== $_wi_raw && 0 !== strcasecmp( $_wi_raw, '[lead_id]' ) ) {
+			// Hash-gate: a personal calendar link carries a 40-hex hash. A bare numeric ?lid must
+			// not be echoed into a generated join URL / event UID as a stranger's identity.
+			$_wi_raw_denied = function_exists( 'wi_external_lid_lookup_is_denied' ) && wi_external_lid_lookup_is_denied( $_wi_raw );
+			if ( '' !== $_wi_raw && 0 !== strcasecmp( $_wi_raw, '[lead_id]' ) && ! $_wi_raw_denied ) {
 				$lid = $_wi_raw;
 			}
 		}

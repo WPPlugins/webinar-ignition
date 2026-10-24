@@ -68,7 +68,10 @@ if ( function_exists( 'wi_mark_lead_confirmed_once' ) ) {
 	wi_mark_lead_confirmed_once( $webinar_data );
 } else {
 	$wi_ty_lid = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-	$lead_info = webinarignition_get_lead_info( $wi_ty_lid, $webinar_data, false );
+	// Hash-gate: a numeric ?lid must not resolve a stranger's identity (nor fire wp2leads for them).
+	$lead_info = function_exists( 'wi_resolve_participant_lead' )
+		? wi_resolve_participant_lead( $wi_ty_lid, $webinar_data, false )
+		: webinarignition_get_lead_info( $wi_ty_lid, $webinar_data, false );
 	if ( ! empty( $lead_info ) && ! get_option( 'webinarignition_lead_confirmed_' . $lead_info->ID ) ) {
 		do_action( 'webinarignition_wp2leads_lead_confirmed', $lead_info->ID, $webinar_data->id );
 	}

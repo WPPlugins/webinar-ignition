@@ -303,6 +303,10 @@ if ( !function_exists( 'wi_should_render_standalone_modern_room' ) ) {
     /**
      * GB live-join on a flow page should use lp/webinar-modern.php (full shell), not native theme + shortcode swap.
      *
+     * 2026-10-08: an explicit host preview (?preview + a matching ?wi_id=) also qualifies when this
+     * page is not (yet) classified as the campaign's flow page; the preview must always reach the
+     * room. Guests never qualify: the capability gate further down still applies.
+     *
      * @param object $webinar_data Campaign row.
      * @param int    $webinar_id   Campaign id.
      * @param int    $post_id      Current WP page id.
@@ -341,6 +345,17 @@ if ( !function_exists( 'wi_should_render_standalone_modern_room' ) ) {
                 }
             }
         }
+        $_wi_preview_flag = isset( $_GET['preview'] ) && wp_validate_boolean( wp_unslash( $_GET['preview'] ) );
+        // 2026-10-08 (Tobias, "Voller Fix"): the host preview must ALWAYS reach the room, exactly
+        // like a participant would see it ("the admin could always preview"), independent of the
+        // master switch and independent of whether this page is (yet) classified as the campaign's
+        // flow page. When the request explicitly names the campaign (?wi_id=) that matches the one
+        // being rendered, an explicit ?preview request is enough to treat this as the flow page.
+        // A guest gains nothing here: the capability gate for every preview spelling follows right
+        // below (line ~350) and still returns false for anyone who is not a logged-in host/editor.
+        if ( !$wi_on_flow_page && $_wi_preview_flag && function_exists( 'wi_request_explicit_campaign_id_from_query' ) && (int) wi_request_explicit_campaign_id_from_query() === (int) $webinar_id ) {
+            $wi_on_flow_page = true;
+        }
         if ( !$wi_on_flow_page ) {
             return false;
         }
@@ -348,7 +363,6 @@ if ( !function_exists( 'wi_should_render_standalone_modern_room' ) ) {
         $_wi_norm_lid = trim( rawurldecode( (string) $_wi_raw_lid ) );
         $_wi_ph_lid = ( function_exists( 'wi_participant_lid_is_placeholder' ) ? wi_participant_lid_is_placeholder( $_wi_raw_lid ) : '' === $_wi_norm_lid || '0' === $_wi_norm_lid || 0 === strcasecmp( $_wi_norm_lid, '[lead_id]' ) || '11111' === $_wi_norm_lid );
         $lead_id = ( !$_wi_ph_lid ? $_wi_raw_lid : '' );
-        $_wi_preview_flag = isset( $_GET['preview'] ) && wp_validate_boolean( wp_unslash( $_GET['preview'] ) );
         $_wi_host_lid = '11111' === $_wi_norm_lid;
         if ( ($_wi_preview_flag || $_wi_host_lid) && (!function_exists( 'wi_user_can_bypass_wi_funnel_guest_redirects' ) || !wi_user_can_bypass_wi_funnel_guest_redirects( (int) $post_id )) ) {
             return false;
@@ -510,8 +524,13 @@ if ( !function_exists( 'wi_maybe_render_standalone_modern_room_funnel_exit' ) ) 
         $_wi_bad_lid = '' !== $_wi_norm_lid && ('0' === $_wi_norm_lid || 0 === strcasecmp( $_wi_norm_lid, '[lead_id]' ));
         $lead_id = ( '' !== $_wi_norm_lid && !$_wi_bad_lid ? $_wi_raw_lid : '' );
         $lead = null;
-        if ( '' !== $lead_id && function_exists( 'webinarignition_get_lead_info' ) ) {
-            $lead = webinarignition_get_lead_info( $lead_id, $webinar_data, false );
+        if ( '' !== $lead_id ) {
+            // Hash-gate + host guard via the ONE central resolver (numeric ?lid never resolves here).
+            if ( function_exists( 'wi_resolve_participant_lead' ) ) {
+                $lead = wi_resolve_participant_lead( $lead_id, $webinar_data, false );
+            } elseif ( function_exists( 'webinarignition_get_lead_info' ) ) {
+                $lead = webinarignition_get_lead_info( $lead_id, $webinar_data, false );
+            }
         }
         if ( isset( $_GET['preview'] ) && wp_validate_boolean( wp_unslash( $_GET['preview'] ) ) && function_exists( 'wi_request_live_room_intent_active' ) && wi_request_live_room_intent_active() && function_exists( 'wi_live_room_host_identity' ) && function_exists( 'wi_live_room_host_preview_identity_active' ) && wi_live_room_host_preview_identity_active( $webinar_data ) ) {
             $lead = wi_live_room_host_identity( $webinar_data );
@@ -1085,6 +1104,12 @@ if ( !function_exists( 'wi_get_room_host_control_translations' ) ) {
             'rooms_off'                     => esc_html__( 'Rooms: off', 'webinar-ignition' ),
             'live_console_icon_title'       => __( 'Console: Participant, CTAs, Questions', 'webinar-ignition' ),
             'teleprompter_icon_title'       => __( 'Teleprompter', 'webinar-ignition' ),
+            'cta_reload_confirm_title'      => __( 'Reload the offer display?', 'webinar-ignition' ),
+            'cta_reload_confirm_body'       => __( 'The cart contents of every participant in the room will be deleted. Anything they have already entered is lost as well.', 'webinar-ignition' ),
+            'cta_reload_confirm_cancel'     => __( 'Cancel', 'webinar-ignition' ),
+            'cta_reload_confirm_ok'         => __( 'Reload', 'webinar-ignition' ),
+            'cta_scroll_left'               => __( 'Scroll CTA bar left', 'webinar-ignition' ),
+            'cta_scroll_right'              => __( 'Scroll CTA bar right', 'webinar-ignition' ),
         );
         wi_room_host_locale_leave( $wi_host_locale_restore );
         return $strings;
@@ -1218,13 +1243,35 @@ if ( !function_exists( 'wi_maybe_enqueue_live_host_cta_for_sc_live_room' ) ) {
             $post = get_post( $post_id );
             if ( $post instanceof WP_Post ) {
                 $content = (string) $post->post_content;
-                if ( '' !== $content && preg_match( '/\\[wi_webinar_block[^\\]]*?\\bid\\s*=\\s*["\']?(\\d+)/i', $content, $matches ) ) {
-                    $webinar_id = absint( $matches[1] );
+                // #Builder-Escape (Fremd-Fund 2026-09-27): same tolerant resolver as the task strip,
+                // now the ONE shared source in inc/wi-host-task-bar.php (loaded first at
+                // inc/class-webinarignition.php:998). Guard + old-regex fallback so a missing helper
+                // never breaks this path.
+                if ( '' !== $content ) {
+                    if ( function_exists( 'wi_wi_shortcode_campaign_id' ) ) {
+                        $wi_sc_id = wi_wi_shortcode_campaign_id( $content );
+                    } elseif ( preg_match( '/\\[wi_webinar_block[^\\]]*?\\bid\\s*=\\s*["\']?(\\d+)/i', $content, $matches ) ) {
+                        $wi_sc_id = absint( $matches[1] );
+                    } else {
+                        $wi_sc_id = 0;
+                    }
+                    if ( $wi_sc_id > 0 ) {
+                        $webinar_id = $wi_sc_id;
+                    }
                 }
                 if ( $webinar_id < 1 ) {
                     $vc_raw = (string) get_post_meta( $post_id, '_wpb_post_content', true );
-                    if ( '' !== $vc_raw && preg_match( '/\\[wi_webinar_block[^\\]]*?\\bid\\s*=\\s*["\']?(\\d+)/i', $vc_raw, $matches ) ) {
-                        $webinar_id = absint( $matches[1] );
+                    if ( '' !== $vc_raw ) {
+                        if ( function_exists( 'wi_wi_shortcode_campaign_id' ) ) {
+                            $wi_sc_id = wi_wi_shortcode_campaign_id( $vc_raw );
+                        } elseif ( preg_match( '/\\[wi_webinar_block[^\\]]*?\\bid\\s*=\\s*["\']?(\\d+)/i', $vc_raw, $matches ) ) {
+                            $wi_sc_id = absint( $matches[1] );
+                        } else {
+                            $wi_sc_id = 0;
+                        }
+                        if ( $wi_sc_id > 0 ) {
+                            $webinar_id = $wi_sc_id;
+                        }
                     }
                 }
             }
@@ -1890,6 +1937,12 @@ if ( !function_exists( 'webinarignition_get_shortcode_attributes' ) ) {
         $output = array();
         $pattern = get_shortcode_regex( array($shortcode_tag) );
         foreach ( array_unique( array_map( 'strval', $contents ) ) as $content ) {
+            // #Builder-Escape: decode builder-escaped quotes BEFORE wp_unslash — stripslashes()
+            // would eat the backslash of \u0022 and leave an undecodable "u0022". The shared
+            // normalizer covers plain/backslash/JSON/entities; html_entity_decode stays for the rest.
+            if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+                $content = wi_normalize_shortcode_quotes( $content );
+            }
             $content = html_entity_decode( wp_unslash( $content ), ENT_QUOTES, get_bloginfo( 'charset' ) );
             if ( !has_shortcode( $content, $shortcode_tag ) ) {
                 continue;
@@ -2049,11 +2102,28 @@ if ( !function_exists( 'wi_calendar_export_maybe_redirect' ) ) {
             }
         } elseif ( '' !== $_wi_lid_norm && 0 !== strcasecmp( $_wi_lid_norm, '[lead_id]' ) ) {
             $leadId = $_wi_lid_get;
-            $leadinfo = ( function_exists( 'wi_lead_lookup_canonical' ) ? wi_lead_lookup_canonical( $leadId, $webinar_data, true ) : null );
-            if ( !is_object( $leadinfo ) && function_exists( 'wi_resolve_participant_lead' ) ) {
+            // Stufe B FUND C (2026-10-02): resolve through the ONE guarded resolver FIRST. It applies
+            // the numeric-lid gate (a bare numeric id is never identity outside host preview) AND the
+            // central host guard in one place, so an anonymous guest with ?lid=<foreign numeric id> can
+            // no longer export a stranger's lead via ?icsA / ?googlecalendarA — those endpoints consume
+            // this $leadinfo DIRECTLY. The raw canonical lookup is only a fallback for builds without the
+            // resolver; the previous order (raw lookup first) let the numeric branch bypass the gate.
+            if ( function_exists( 'wi_resolve_participant_lead' ) ) {
                 $leadinfo = wi_resolve_participant_lead( $leadId, $webinar_data, true );
+            } elseif ( function_exists( 'wi_lead_lookup_canonical' ) ) {
+                $leadinfo = wi_lead_lookup_canonical( $leadId, $webinar_data, true );
+            } else {
+                $leadinfo = null;
             }
-            $lead = $leadinfo;
+            // Belt-and-braces for the legacy fallback above: re-apply the host guard. Preview stays
+            // exempt (the resolver already knows wi_is_host_preview_request()). A logged-in host opening
+            // a FOREIGN calendar link (?ics / ?googlecalendar) still gets no foreign lead.
+            if ( is_object( $leadinfo ) && function_exists( 'wi_participant_lead_is_foreign_for_current_host' ) && wi_participant_lead_is_foreign_for_current_host( $leadinfo, $webinar_data ) ) {
+                $leadinfo = null;
+                $lead = null;
+            } else {
+                $lead = $leadinfo;
+            }
         }
         // Premium code lives in premium/inc/ — resolve the shared inc/lp/* includes against the
         // plugin's inc/ folder, not __DIR__, so the calendar/ics endpoints keep working.
@@ -2130,7 +2200,12 @@ if ( !function_exists( 'webinarignition_template_redirect' ) ) {
                     return;
                 }
                 // 1-click / register-now: must run before GB SC template_include handoff (template_cb never runs there).
-                if ( isset( $_GET['register-now'] ) && function_exists( 'webinarignition_display_auto_register_page' ) ) {
+                // Only the *one-click* form (register-now + login=true) registers straight away. A
+                // register-now link WITHOUT login=true is a prefill link: it must reach its own page
+                // with the fields filled, not this surface — this surface's JS bounced the visitor to
+                // the campaign's default page and left the form empty (measured 2026-10-05, Tobias).
+                // If the helper is not loaded for any reason, the old behaviour is kept.
+                if ( (!function_exists( 'wi_reg_routing_is_one_click_request' ) || wi_reg_routing_is_one_click_request()) && isset( $_GET['register-now'] ) && function_exists( 'webinarignition_display_auto_register_page' ) ) {
                     set_query_var( 'webinar_id', $webinar_id );
                     set_query_var( 'webinar_data', $webinar_data );
                     set_query_var( 'webinarignition_page', 'auto_register' );
@@ -2488,7 +2563,8 @@ if ( !function_exists( 'wi_maybe_redirect_guest_unauthorized_orphan_funnel_surfa
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         $_wi_orphan_lid_norm = trim( rawurldecode( $_wi_orphan_lid_raw ) );
         if ( '' !== $_wi_orphan_lid_norm && 0 !== strcasecmp( $_wi_orphan_lid_norm, '[lead_id]' ) ) {
-            $_wi_orphan_lead = ( function_exists( 'webinarignition_get_lead_info' ) ? webinarignition_get_lead_info( $_wi_orphan_lid_raw, $webinar_data, false ) : null );
+            // Hash-gate: a numeric ?lid must not suppress the orphan redirect for a real campaign.
+            $_wi_orphan_lead = ( function_exists( 'wi_resolve_participant_lead' ) ? wi_resolve_participant_lead( $_wi_orphan_lid_raw, $webinar_data, false ) : (( function_exists( 'webinarignition_get_lead_info' ) ? webinarignition_get_lead_info( $_wi_orphan_lid_raw, $webinar_data, false ) : null )) );
             if ( !empty( $_wi_orphan_lead ) && is_object( $_wi_orphan_lead ) ) {
                 return;
             }
@@ -2692,7 +2768,9 @@ if ( !function_exists( 'webinarignition_template_redirect_cb' ) ) {
             }
         } elseif ( '' !== trim( (string) $_wi_lid_get ) && !$_wi_lid_ph ) {
             $leadId = $_wi_lid_get;
-            if ( function_exists( 'wi_resolve_participant_lead' ) && function_exists( 'wi_qa_lid_hash_is_valid' ) && wi_qa_lid_hash_is_valid( trim( (string) $leadId ) ) ) {
+            // Stufe B FUND 2 (2026-10-02): the ONE guarded resolver also covers a numeric lid —
+            // a logged-in host without preview must not read a foreign lead via ?lid=123.
+            if ( function_exists( 'wi_resolve_participant_lead' ) ) {
                 $lead = wi_resolve_participant_lead( $leadId, $webinar_data, true );
             } else {
                 $lead = webinarignition_get_lead_info( $leadId, $webinar_data, false );
@@ -2702,7 +2780,7 @@ if ( !function_exists( 'webinarignition_template_redirect_cb' ) ) {
             }
             $leadinfo = ( is_object( $lead ) ? $lead : $leadinfo );
         } elseif ( !empty( $leadId ) && (empty( $lead ) || !is_object( $lead )) ) {
-            $lead = webinarignition_get_lead_info( $leadId, $webinar_data, false );
+            $lead = ( function_exists( 'wi_resolve_participant_lead' ) ? wi_resolve_participant_lead( $leadId, $webinar_data, true ) : webinarignition_get_lead_info( $leadId, $webinar_data, false ) );
             if ( is_object( $lead ) && function_exists( 'wi_hydrate_lead_row_for_display' ) ) {
                 $lead = wi_hydrate_lead_row_for_display( $lead, $webinar_data );
             }
@@ -4654,11 +4732,12 @@ if ( !function_exists( 'webinarignition_template' ) ) {
         $lead_id = ( !empty( $leadId ) && !$_wi_bad_lid ? $leadId : '' );
         if ( '' !== $_wi_norm_lid && !$_wi_bad_lid ) {
             $lead_id = $_wi_raw_lid;
-            $lead = webinarignition_get_lead_info( $lead_id, $webinar_data, false );
+            // Stufe B FUND 2 (2026-10-02): guard the numeric lid too via the ONE resolver.
+            $lead = ( function_exists( 'wi_resolve_participant_lead' ) ? wi_resolve_participant_lead( $lead_id, $webinar_data, true ) : webinarignition_get_lead_info( $lead_id, $webinar_data, false ) );
         } elseif ( !empty( $leadId ) ) {
             $lead_id = $leadId;
             if ( empty( $lead ) || !is_object( $lead ) ) {
-                $lead = webinarignition_get_lead_info( $lead_id, $webinar_data, false );
+                $lead = ( function_exists( 'wi_resolve_participant_lead' ) ? wi_resolve_participant_lead( $lead_id, $webinar_data, true ) : webinarignition_get_lead_info( $lead_id, $webinar_data, false ) );
             }
         }
         // Dashboard TY preview: get_global_templates_vars() seeds a dummy lead when is_preview — do not let that
@@ -4685,7 +4764,7 @@ if ( !function_exists( 'webinarignition_template' ) ) {
         if ( function_exists( 'wi_maybe_redirect_dashboard_webinar_room_preview' ) ) {
             wi_maybe_redirect_dashboard_webinar_room_preview( $webinar_data );
         }
-        if ( isset( $_GET['register-now'] ) ) {
+        if ( (!function_exists( 'wi_reg_routing_is_one_click_request' ) || wi_reg_routing_is_one_click_request()) && isset( $_GET['register-now'] ) ) {
             // Build the path to your file in the plugin
             $file_path = plugin_dir_path( __FILE__ ) . 'lp/auto-register.php';
             if ( file_exists( $file_path ) ) {
@@ -4769,8 +4848,8 @@ if ( !function_exists( 'webinarignition_template' ) ) {
             }
         } elseif ( isset( $webinar_data->webinar_date ) && webinarignition_is_auto( $webinar_data ) ) {
             if ( isset( $lead_id ) && $lead_id != '' && !empty( $lead ) ) {
-                $datePickedAndLive = $lead->date_picked_and_live;
-                $leadTimezone = $lead->lead_timezone;
+                $datePickedAndLive = ( isset( $lead->date_picked_and_live ) ? (string) $lead->date_picked_and_live : '' );
+                $leadTimezone = ( isset( $lead->lead_timezone ) ? (string) $lead->lead_timezone : '' );
                 // Convert lead's selected time to a DateTime object
                 if ( $webinar_data->lp_schedule_type == 'fixed' ) {
                     $leadDateTime = DateTime::createFromFormat( 'm-d-Y h:i A', $webinar_data->auto_date_fixed_submit . ' ' . $webinar_data->auto_time_fixed_submit, new DateTimeZone($leadTimezone) );
@@ -4881,7 +4960,7 @@ if ( !function_exists( 'webinarignition_template' ) ) {
                 if ( isset( $input_get['csv_key'] ) ) {
                     set_query_var( 'webinarignition_page', 'csv_download' );
                     webinarignition_download_csv( $webinar_data, $webinar_id );
-                } elseif ( isset( $input_get['register-now'] ) ) {
+                } elseif ( (!function_exists( 'wi_reg_routing_is_one_click_request' ) || wi_reg_routing_is_one_click_request()) && isset( $input_get['register-now'] ) ) {
                     set_query_var( 'webinarignition_page', 'auto_register' );
                     webinarignition_display_auto_register_page( $webinar_data, $webinar_id );
                 } elseif ( function_exists( 'wi_get_page_mode_for_post' ) && function_exists( 'wi_is_gb_sc_mode' ) ) {
@@ -5690,8 +5769,17 @@ if ( !function_exists( 'webinarignition_display_webinar_page' ) ) {
 //end if
 if ( !function_exists( 'webinarignition_display_registration_page' ) ) {
     function webinarignition_display_registration_page(  $webinar_data, $webinarId  ) {
-        // HC off for this campaign: emit nothing so the caller falls back to the theme/GB page.
-        if ( function_exists( 'wi_hc_legacy_blocked' ) && wi_hc_legacy_blocked( (int) $webinarId ) ) {
+        // Only the HC special path renders the legacy registration body: HC-typed campaign AND
+        // legacy pipeline on (wi_hc_legacy_should_render — the same truth the asset gate uses).
+        // Anything else (GB/native, flag off) emits nothing so the caller falls back to the
+        // theme/GB page. Before this line the flag alone decided, so a GB page with mode=legacy
+        // got registration-tpl-01 while its Bootstrap/Foundation bundle stayed out.
+        // A caller that passes 0 still decides on the campaign object it handed in.
+        $_wi_reg_gate_id = (int) $webinarId;
+        if ( $_wi_reg_gate_id <= 0 && is_object( $webinar_data ) && isset( $webinar_data->id ) ) {
+            $_wi_reg_gate_id = (int) $webinar_data->id;
+        }
+        if ( function_exists( 'wi_hc_legacy_should_render' ) && !wi_hc_legacy_should_render( $_wi_reg_gate_id ) ) {
             return;
         }
         // Only resume an EXISTING session — never start a fresh one for anonymous
@@ -5929,6 +6017,20 @@ if ( !function_exists( 'webinarignition_display_thank_you_page' ) ) {
         $instantTest = '';
         $assets = WEBINARIGNITION_URL . 'inc/lp/';
         $full_path = get_site_url();
+        // KAMPAGNEN-SPRACHE GEWINNT AUF DER DANKE-FLÄCHE (Tobias 2026-09-29). Diese Funktion hat
+        // Aufrufer, die VOR dem Sprach-Arm der Seite liegen oder gar keinen eigenen haben:
+        //  - webinarignition_template_include() ~Zeile 3637 (?confirmed&lid →
+        //    wi_router_try_handle_confirmed_ty) und die Layout-Builder-Zweige ~3682/~3713 liegen
+        //    VOR dem webinarignition_set_locale() desselben Funktionsrumpfs (~3981),
+        //  - inc/lp/class-wi-router-hc.php:58, inc/lp/class-wi-router-gb.php:135/172 rufen die
+        //    Fläche ohne eigenen Locale-Arm auf.
+        // Dort rendete die Danke-Seite in der Seitensprache: ein englisches Webinar zeigte auf
+        // einer deutschen WordPress-Seite die deutsche Danke-Seite. Der Helfer ist idempotent und
+        // maßt sich nichts an: hat der Aufrufer (oder ein Block-/Host-Scope) die Teilnehmer-Sprache
+        // schon gesetzt, bleibt sie unverändert; hat die Kampagne keine Sprache, wird nichts gesetzt.
+        if ( class_exists( 'WebinarignitionManager' ) ) {
+            WebinarignitionManager::webinarignition_arm_participant_campaign_locale( $webinar_data );
+        }
         $leadId = ( isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : '' );
         $_wi_ty_lid_norm = trim( rawurldecode( (string) $leadId ) );
         $_wi_ty_has_real_lid = '' !== $_wi_ty_lid_norm && 0 !== strcasecmp( $_wi_ty_lid_norm, '[lead_id]' );
@@ -6416,15 +6518,15 @@ if ( !function_exists( 'webinarignition_thank_you_page_scripts' ) ) {
             $lead_data = ( is_object( $lead ) ? $lead : null );
             if ( webinarignition_is_auto( $webinar_data ) ) {
                 if ( $webinar_data->lp_schedule_type == 'fixed' ) {
-                    $expire = $webinar_data->auto_date_fixed_submit;
-                    $webinar_date = ( strpos( $expire, '-' ) ? explode( '-', $expire ) : explode( '/', $expire ) );
+                    $expire = ( isset( $webinar_data->auto_date_fixed_submit ) ? (string) $webinar_data->auto_date_fixed_submit : '' );
+                    $webinar_date = ( false !== strpos( $expire, '-' ) ? explode( '-', $expire ) : explode( '/', $expire ) );
                     if ( count( $webinar_date ) >= 3 ) {
                         $expire = "{$webinar_date[2]}-{$webinar_date[0]}-{$webinar_date[1]}";
                     } else {
                         $expire = '';
                         // Handle the case where the date format is unexpected
                     }
-                    $time = $webinar_data->auto_time_fixed_submit;
+                    $time = ( isset( $webinar_data->auto_time_fixed_submit ) ? (string) $webinar_data->auto_time_fixed_submit : '' );
                     $time = gmdate( 'H:i', strtotime( $time ) );
                     $lead_timezone = ( $lead_data && !empty( $lead_data->lead_timezone ) ? $lead_data->lead_timezone : (( isset( $webinar_data->auto_timezone_fixed ) ? $webinar_data->auto_timezone_fixed : 'UTC' )) );
                     $auto_tz = webinarignition_get_tzOffset( $lead_timezone );
@@ -6628,6 +6730,13 @@ if ( !function_exists( 'wi_request_is_wi_registration_surface' ) ) {
         $wi_content = (string) $post->post_content;
         if ( !has_shortcode( $wi_content, 'wi_webinar_block' ) ) {
             return false;
+        }
+        // #Builder-Escape (Fremd-Fund 2026-09-27): builders store the shortcode with escaped
+        // quotes (`block=\"reg_…\"` / `\u0022` / entities), so a plain-quote matcher found
+        // nothing and this GB registration page was treated as a room (wrong bundle). Decode
+        // every form once via the shared normalizer, then match.
+        if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+            $wi_content = wi_normalize_shortcode_quotes( $wi_content );
         }
         return (bool) preg_match( '/\\[wi_webinar_block[^\\]]*\\bblock\\s*=\\s*["\']?reg_/i', $wi_content ) && !preg_match( '/\\[wi_webinar_block[^\\]]*\\bblock\\s*=\\s*["\']?ty_/i', $wi_content );
     }
@@ -7953,6 +8062,16 @@ if ( !function_exists( 'webinarignition_console_page_scripts' ) ) {
                 array(),
                 WEBINARIGNITION_VERSION
             );
+            // Cremig-flammiger Console-Look (Tobias 2026-10-05). Muss NACH stream.css
+            // kommen, damit es dessen Dunkelwerte (.activeQuestionsHeadline #1F1F1F,
+            // .lc-btn #111111 !important) ueberschreibt. Die Datei gehoert zur Console,
+            // nicht ins wp-admin — die Console ist eine eigene Seite mit eigenem <head>.
+            wp_enqueue_style(
+                'wi-console-cream',
+                $assets . 'css/wi-console-cream.css',
+                array('webinarignition_stream'),
+                wi_fingerprint_asset_version( 'inc/lp/css/wi-console-cream.css' )
+            );
             // #FAFREE: the console renders all glyphs as inline SVG now — Font Awesome is not enqueued here.
             wp_enqueue_script( 'jquery' );
             wp_enqueue_script(
@@ -8099,12 +8218,18 @@ if ( !function_exists( 'webinarignition_do_late_lockout_redirect' ) ) {
         $is_too_late_lockout_enabled = WebinarignitionPowerups::webinarignition_is_too_late_lockout_enabled( $webinar_data );
         if ( $is_too_late_lockout_enabled && (isset( $webinar_data->too_late_lockout ) && $webinar_data->too_late_lockout == 'show') && !empty( $webinar_data->too_late_lockout_minutes ) ) {
             $timeStampNow = time();
-            $webinarDateTime = $webinar_data->webinar_date . ' ' . $webinar_data->webinar_start_time;
+            $webinarDateTime = (( isset( $webinar_data->webinar_date ) ? $webinar_data->webinar_date : '' )) . ' ' . (( isset( $webinar_data->webinar_start_time ) ? $webinar_data->webinar_start_time : '' ));
             if ( webinarignition_is_auto( $webinar_data ) ) {
-                if ( !empty( $webinar_data->auto_timezone_custom && 'fixed' === $webinar_data->auto_timezone_type ) ) {
-                    $date_picked = new DateTime($leadinfo->date_picked_and_live, new DateTimeZone($webinar_data->auto_timezone_custom));
+                $wi_ll_slot = ( isset( $leadinfo ) && is_object( $leadinfo ) && !empty( $leadinfo->date_picked_and_live ) ? (string) $leadinfo->date_picked_and_live : '' );
+                if ( '' !== $wi_ll_slot && !empty( $webinar_data->auto_timezone_custom && 'fixed' === $webinar_data->auto_timezone_type ) ) {
+                    $date_picked = new DateTime($wi_ll_slot, new DateTimeZone($webinar_data->auto_timezone_custom));
+                } elseif ( '' !== $wi_ll_slot ) {
+                    $date_picked = new DateTime($wi_ll_slot);
+                } elseif ( class_exists( 'WiEventSchedule' ) ) {
+                    $wi_dt_ll = WiEventSchedule::from_campaign_live( $webinar_data );
+                    $date_picked = ( $wi_dt_ll ? new DateTime('@' . $wi_dt_ll->getTimestamp()) : null );
                 } else {
-                    $date_picked = new DateTime($leadinfo->date_picked_and_live);
+                    $date_picked = DateTime::createFromFormat( 'm-d-Y H:i', $webinarDateTime, new DateTimeZone($webinar_data->webinar_timezone) );
                 }
             } else {
                 if ( class_exists( 'WiEventSchedule' ) ) {

@@ -1548,6 +1548,13 @@ class WebinarIgnition_Theme_Manager {
                 $source_keys[] = $meta_key;
             }
         }
+        // WI's own stored Gutenberg layout snapshot: the layout truth even when a page
+        // builder (Kubio/Elementor) rewrites post_content with escaped shortcode quotes.
+        $wi_snapshot = get_post_meta( $post_id, '_wi_gb_layout_snapshot', true );
+        if ( is_string( $wi_snapshot ) && $wi_snapshot !== '' ) {
+            $out[] = $wi_snapshot;
+            $source_keys[] = '_wi_gb_layout_snapshot';
+        }
         $builder_meta_keys = function_exists( 'webinarignition_layout_builder_markup_meta_keys' )
             ? webinarignition_layout_builder_markup_meta_keys()
             : array( 'ct_builder_shortcodes', 'ct_builder_json', 'ct_other_template' );
@@ -1571,6 +1578,21 @@ class WebinarIgnition_Theme_Manager {
                     $out[] = $chunk;
                     $source_keys[] = 'filter:wi_sc_markup_scan_strings';
                 }
+            }
+        }
+        // Page builders (Kubio, Gutenberg) keep the shortcode inside a JSON attribute and
+        // re-encode its quotes as \" or \u0022 on the way in/out. Unify them so every
+        // consumer matches the same way regardless of which source it scanned.
+        foreach ( $out as $idx => $chunk ) {
+            if ( ! is_string( $chunk ) || '' === $chunk ) {
+                continue;
+            }
+            $normalized = preg_replace( '/\\\\+u0022/i', '"', $chunk );
+            $normalized = preg_replace( '/\\\\+u0027/i', "'", $normalized );
+            $normalized = preg_replace( '/\\\\+"/', '"', $normalized );
+            $normalized = preg_replace( '/\\\\+\'/', "'", $normalized );
+            if ( is_string( $normalized ) ) {
+                $out[ $idx ] = $normalized;
             }
         }
         return $out;
@@ -2931,6 +2953,43 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         }
         $css .= $prefix . 'input[type=checkbox],' . $prefix . 'input[type=radio]{accent-color:var(--wi-fse-cta-fill,#32373c);}';
         $css .= $prefix . '.has-wi-surface-background-color:not(.thankyou-page-container),' . $prefix . '.has-wi-surface-alt-background-color:not(.thankyou-page-container){color:var(--wi-fse-card-ink,inherit);}';
+
+        // 2026-09-24 (FSE-Farbguard repair): LEGACY theme-preset surfaces. Registration rows/cards
+        // that still carry `has-accent-5-background-color` (the old "mint hero"), `has-accent-2-…`
+        // or `has-white-…` keep their preset surface because the colour pack never rewrites the
+        // theme presets — while the ink does follow the role system. On a dark palette that is
+        // white text on #F1EEE9 = 1.16:1 (measured). Bind those surfaces to the resolved card tone
+        // and their ink to the resolved card ink, so BOTH sides come from the same role. On a light
+        // palette the resolved card tone sits where the preset sat, so the look stays as it was.
+        $legacy_card_bg  = (string) ( $semantic['surface'] ?? '' );
+        $legacy_card_ink = (string) ( $semantic['contrast'] ?? '' );
+        if ( preg_match( '/^#[0-9a-f]{3,8}$/i', $legacy_card_bg ) && preg_match( '/^#[0-9a-f]{3,8}$/i', $legacy_card_ink ) ) {
+            $legacy_classes = array(
+                '.has-white-background-color',
+                '.has-accent-2-background-color',
+                '.has-accent-5-background-color',
+            );
+            $legacy_sel = array();
+            foreach ( $legacy_classes as $legacy_class ) {
+                $legacy_sel[] = $prefix . $legacy_class . ':not(.thankyou-page-container)';
+            }
+            $css .= implode( ',', $legacy_sel ) . '{'
+                . 'background-color:var(--wi-fse-card-bg,' . esc_attr( $legacy_card_bg ) . ')!important;'
+                . 'background-image:none!important;'
+                . 'color:var(--wi-fse-card-ink,' . esc_attr( $legacy_card_ink ) . ')!important;'
+                . '-webkit-text-fill-color:var(--wi-fse-card-ink,' . esc_attr( $legacy_card_ink ) . ')!important;'
+                . '}';
+            $leaf_sel = array();
+            foreach ( $legacy_classes as $legacy_class ) {
+                foreach ( array( 'p', 'span', 'li', 'strong', 'em', 'small', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'td', 'th', 'dd', 'dt', 'label', 'figcaption' ) as $leaf ) {
+                    $leaf_sel[] = $prefix . $legacy_class . ':not(.thankyou-page-container) ' . $leaf;
+                }
+            }
+            $css .= implode( ',', $leaf_sel ) . '{'
+                . 'color:var(--wi-fse-card-ink,' . esc_attr( $legacy_card_ink ) . ')!important;'
+                . '-webkit-text-fill-color:var(--wi-fse-card-ink,' . esc_attr( $legacy_card_ink ) . ')!important;'
+                . '}';
+        }
         return $css;
     }
 
@@ -3081,11 +3140,33 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
             $cta_text_hex = self::hex_to_luminance( $cta_fill_hex ) > 0.55 ? '#1a1a1a' : '#ffffff';
         }
 
+        // 2026-09-24 (FSE-Farbguard): the hero animation paints its numbered badge + host monogram
+        // ON the theme's decorative accent (accent-2/accent), which the colour pack never rewrites.
+        // The ink for that accent must therefore be derived from the accent itself — otherwise a dark
+        // palette hands the hero a white ink and the badge becomes white-on-peach (2.1:1).
+        $accent_theme_hex = '';
+        foreach ( array( 'accent-2', 'accent', 'primary' ) as $accent_slug ) {
+            $cand = (string) ( $slug_to_hex[ $accent_slug ] ?? '' );
+            if ( '' !== $cand && preg_match( '/^#[0-9a-f]{3,8}$/i', $cand ) ) {
+                $accent_theme_hex = $cand;
+                break;
+            }
+        }
+        $accent_ink_hex = '';
+        if ( '' !== $accent_theme_hex ) {
+            $accent_ink_hex = self::contrast_ratio( $accent_theme_hex, '#111111' ) >= self::contrast_ratio( $accent_theme_hex, '#ffffff' )
+                ? '#111111'
+                : '#ffffff';
+        }
+
         $css  = ".wi-registration-wrapper, .wi_grid_container, .wi-sc-hosted, #webinarignition, body.wi-wb-registration-landing, body.wi-ty-gb-page, body.page-thankyou_cp {\n";
         $css .= "\t--wi-fse-neutral-text: {$neutral_hex};\n";
         $css .= "\t--wi-fse-body-text: {$neutral_hex};\n";
         $css .= "\t--wi-fse-heading-text: {$heading_out};\n";
         $css .= "\t--wi-fse-on-light-chrome-text: {$on_light_chrome};\n";
+        if ( '' !== $accent_ink_hex ) {
+            $css .= "\t--wi-fse-accent-ink: {$accent_ink_hex};\n";
+        }
         $css .= "\t--wi-fse-surface-bg: {$surface_hex};\n";
         $css .= "\t--wi-fse-accent: {$cta_fill_hex};\n";
         $css .= "\t--wi-fse-accent-bg: {$surface_hex};\n";
@@ -3323,11 +3404,24 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         $primary    = $slug_to_hex['primary'] ?? $cta_fill;
         $foreground = $slug_to_hex['foreground'] ?? $neutral;
 
+        // 2026-09-24: the theme's decorative accent (accent-2/accent-1) is NEVER rewritten by the
+        // colour pack. The Reg-Hero paints its numbered badge and host monogram ON that accent, so
+        // the ink for it must be derived here (contrast-optimal black/white) and carried into the
+        // cached vars — the compact bridge has no palette of its own to derive it from.
+        $accent = '';
+        foreach ( array( 'accent-2', 'accent', 'accent-1' ) as $_accent_slug ) {
+            $_accent_cand = (string) ( $slug_to_hex[ $_accent_slug ] ?? '' );
+            if ( '' !== $_accent_cand && preg_match( '/^#[0-9a-f]{3,8}$/i', $_accent_cand ) ) {
+                $accent = $_accent_cand;
+                break;
+            }
+        }
+
         // P94: record whether the explicit Site Editor "Text" colour had to be repaired for contrast.
         // Keep $neutral as the requested value; consumers apply the floor at render time.
         list( , $text_override ) = self::resolve_neutral_with_floor( $neutral, $surface, $slug_to_hex, $neutral_explicit );
 
-        return compact( 'cta_fill', 'cta_text', 'cta_text_explicit', 'neutral', 'neutral_explicit', 'text_override', 'surface', 'primary', 'foreground', 'slug_to_hex', 'heading_text' );
+        return compact( 'cta_fill', 'cta_text', 'cta_text_explicit', 'neutral', 'neutral_explicit', 'text_override', 'surface', 'primary', 'foreground', 'slug_to_hex', 'heading_text', 'accent' );
     }
 
     /**
@@ -3352,7 +3446,7 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
             ? (string) get_post_field( 'post_modified_gmt', $gs_posts[0] )
             : 'none';
         // Bump the salt when the compose logic changes to force a rebuild.
-        $ver = $stylesheet . '|' . $gs_modified . '|wi-color-vars:12';
+        $ver = $stylesheet . '|' . $gs_modified . '|wi-color-vars:13';
 
         $cached = get_option( 'wi_fse_active_color_vars_v1' );
         if ( is_array( $cached ) && isset( $cached['ver'], $cached['cta_fill'] ) && $cached['ver'] === $ver ) {
@@ -3385,6 +3479,7 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
             'surface'             => $vals['surface'],
             'primary'             => $vals['primary'],
             'foreground'          => $vals['foreground'],
+            'accent'              => (string) ( $vals['accent'] ?? '' ),
         ];
         update_option( 'wi_fse_active_color_vars_v1', $entry, false );
 
@@ -3462,6 +3557,13 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
             $semantic['heading'] = $neutral_raw;
         }
         $role_decls = self::get_color_role_declarations( $semantic );
+        // 2026-09-24: ink derived for the theme's decorative accent (Reg-Hero badge/monogram).
+        $accent_theme_raw = (string) ( $v['accent'] ?? '' );
+        if ( preg_match( '/^#[0-9a-f]{3,8}$/i', $accent_theme_raw ) ) {
+            $role_decls .= '--wi-fse-accent-ink:'
+                . ( self::contrast_ratio( $accent_theme_raw, '#111111' ) >= self::contrast_ratio( $accent_theme_raw, '#ffffff' ) ? '#111111' : '#ffffff' )
+                . ';';
+        }
         if ( ! empty( $semantic['heading'] ) && preg_match( '/^#[0-9a-f]{3,8}$/i', (string) $semantic['heading'] ) && preg_match( '/^#[0-9a-f]{3,8}$/i', $cta_fill_raw ) && preg_match( '/^#[0-9a-f]{3,8}$/i', $surface_raw ) && self::contrast_ratio( $surface_raw, $cta_fill_raw ) < 3.0 ) {
             $role_decls .= '--wi-fse-headline-accent:' . $semantic['heading'] . ';';
         }
@@ -3629,17 +3731,30 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
             return;
         }
 
-        $banner_css = '.wi-fse-text-override-banner{position:fixed;z-index:var(--wi-z-notice,99900);left:12px;right:12px;bottom:12px;max-width:560px;margin:0 auto;padding:12px 40px 12px 14px;background:#fcf9e8;border:1px solid #dba617;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);font-size:13px;line-height:1.45;color:#1d2327}.wi-fse-text-override-banner__title{display:block;margin:0 0 6px;font-size:13px}.wi-fse-text-override-banner__body,.wi-fse-text-override-banner__action,.wi-fse-text-override-banner__swatches{margin:0 0 8px}.wi-fse-text-override-banner__swatches{display:flex;align-items:center;gap:8px}.wi-fse-text-override-banner__swatch{display:inline-block;width:18px;height:18px;border-radius:4px;border:1px solid rgba(0,0,0,.15)}.wi-fse-text-override-banner__dismiss{position:absolute;top:6px;right:8px;border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#646970}';
-        wp_register_style( 'wi-fse-text-override-banner', false, [], WEBINARIGNITION_VERSION );
-        wp_enqueue_style( 'wi-fse-text-override-banner' );
-        wp_add_inline_style( 'wi-fse-text-override-banner', $banner_css );
+        // CSS is emitted inline, directly with the markup: wp_add_inline_style() in wp_footer
+        // (this banner renders at wp_footer prio 20) prints too late / not at all on some
+        // builder + cache combinations, which left the notice unstyled and unreadable.
+        // The link reuses the same helper as the "change styles" link next to the video
+        // (wi_get_site_editor_global_styles_url / get_wi_site_editor_styles_url).
+        $banner_css = '.wi-fse-text-override-banner{box-sizing:border-box;position:fixed!important;z-index:99999!important;left:12px;right:12px;bottom:12px;max-width:560px;margin:0 auto;padding:12px 40px 12px 14px;background:#fcf9e8!important;border:1px solid #dba617!important;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);font-size:13px;line-height:1.45;color:#1d2327!important;text-align:left!important}'
+            . '.wi-fse-text-override-banner__title{display:block;margin:0 0 6px;font-size:13px;color:#1d2327!important}'
+            . '.wi-fse-text-override-banner__body,.wi-fse-text-override-banner__action,.wi-fse-text-override-banner__swatches{margin:0 0 8px;color:#1d2327!important}'
+            . '.wi-fse-text-override-banner__swatches{display:flex;align-items:center;gap:8px}'
+            . '.wi-fse-text-override-banner__swatch{display:inline-block;width:18px;height:18px;border-radius:4px;border:1px solid rgba(0,0,0,.15)}'
+            . '.wi-fse-text-override-banner__action a{color:#0a58ca!important;font-weight:600;text-decoration:underline}'
+            . '.wi-fse-text-override-banner__dismiss{position:absolute;top:6px;right:8px;border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#646970!important}';
 
         $ratio     = isset( $diag['text_contrast_ratio'] ) ? (float) $diag['text_contrast_ratio'] : 0.0;
         $requested = isset( $diag['text_requested'] ) ? (string) $diag['text_requested'] : '';
         $used      = isset( $diag['text_used'] ) ? (string) $diag['text_used'] : '#1d2327';
-        $styles    = esc_url( self::get_wi_site_editor_styles_url() );
+        $styles    = esc_url(
+            function_exists( 'wi_get_site_editor_global_styles_url' )
+                ? wi_get_site_editor_global_styles_url()
+                : self::get_wi_site_editor_styles_url()
+        );
         $ratio_txt = $ratio > 0 ? number_format_i18n( $ratio, 1 ) : '—';
 
+        echo '<style id="wi-fse-text-override-banner-css">' . $banner_css . '</style>';
         echo '<div id="wi-fse-text-override-banner" class="wi-fse-text-override-banner" role="status" data-wi-fse-text-override="1">';
         echo '<strong class="wi-fse-text-override-banner__title">' . esc_html__( 'Text color adjusted for readability', 'webinar-ignition' ) . '</strong>';
         echo '<p class="wi-fse-text-override-banner__body">';
@@ -3714,7 +3829,7 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         $ver = ! empty( $posts[0] ) ? (string) $posts[0]->post_modified_gmt : 'none';
         $ver .= '|' . (string) $tt->get( 'Version' );
         // Invalidate cached CSS when PHP composition logic changes (not only when TT25 global styles post edits).
-        $ver .= '|wi-bridge-compose:19';
+        $ver .= '|wi-bridge-compose:20';
 
         // Option key v3: v2 could hold stale CSS after deploy without TT25 post save.
         $cached = get_option( 'wi_tt25_fse_bridge_cache_v3' );

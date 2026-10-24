@@ -38,6 +38,567 @@ function wi_mail_phpmailer_plain_subject( $phpmailer ) {
 add_action( 'phpmailer_init', 'wi_mail_phpmailer_plain_subject', PHP_INT_MAX );
 
 /**
+ * Plain-text part of a mail must show the addresses its links point to.
+ *
+ * Why: the text part of a participant mail is built by stripping the HTML. That keeps an
+ * anchor's LABEL and throws its href away, so "Save my free seat and see the time" arrives
+ * as a line without any address — a reader whose program shows only text cannot act on it.
+ * (Groundhogg, our mail engine on webinarignition.com, does exactly that in
+ * Email::get_alt_body() -> strip_html_tags(); WI's own mails send no text part at all, so
+ * their client-side rendering loses the button URL the same way.)
+ *
+ * What it does, in one rule: whatever URL the HTML of this mail links to and the text does
+ * not yet show, is added to the text — as its own line under its label when that label ends
+ * a line its own HTML block produced (a button), otherwise collected at the end. Nothing is
+ * removed or reworded, and the HTML part is untouched: a mail program that can render HTML
+ * still picks the HTML part and sees exactly the mail it saw before.
+ *
+ * Scope, decided per mailer and never from a global: Groundhogg mail only while that very
+ * Email is sending (its own phpmailer_init callback is armed), and our own mail when it
+ * carries the WI origin header wi_mail_default_headers() stamps on every WI mail (or, as a
+ * fallback, when its From email AND name equal the effective WI sender — but never when a
+ * delivery plugin forces that same sender onto every mail of the site). Other plugins' mail
+ * is left alone. Switch it off with the filter wi_mail_plain_text_link_urls_enabled.
+ *
+ * @param PHPMailer\PHPMailer\PHPMailer $phpmailer Mailer instance.
+ */
+function wi_mail_phpmailer_plain_text_link_urls( $phpmailer ) {
+	if ( ! is_object( $phpmailer ) || ! wi_mail_plain_text_link_urls_applies( $phpmailer ) ) {
+		return;
+	}
+
+	$html = wi_mail_plain_text_link_urls_source_html( $phpmailer );
+	if ( '' === $html ) {
+		return;
+	}
+
+	$plain = (string) $phpmailer->AltBody;
+
+	// No text part yet: derive one from the HTML — same shape as a client would strip,
+	// only with the addresses kept.
+	if ( '' === trim( $plain ) ) {
+		$plain = wi_mail_html_to_plain_text( $html );
+		if ( '' === trim( $plain ) ) {
+			return;
+		}
+	}
+
+	$plain = wi_mail_plain_text_with_link_urls( $html, $plain );
+
+	if ( '' !== trim( $plain ) ) {
+		$phpmailer->AltBody = $plain;
+	}
+}
+add_action( 'phpmailer_init', 'wi_mail_phpmailer_plain_text_link_urls', PHP_INT_MAX );
+
+/**
+ * Header that marks a mail as built by WebinarIgnition's own sender pipeline.
+ *
+ * It rides on every mail whose headers come through wi_mail_default_headers() and is NOT
+ * the From identity, so a delivery plugin that rewrites From/FromName for the whole site
+ * can neither strip it from our mail nor copy it onto foreign mail. It is the positive
+ * proof wi_mail_plain_text_link_urls_applies() uses to claim a mail as ours.
+ *
+ * @return string One full "Name: value" header line.
+ */
+function wi_mail_origin_header() {
+	return 'X-WI-Mail: webinarignition';
+}
+
+/**
+ * Whether this mailer carries the WI origin header.
+ *
+ * WordPress parses wp_mail() headers before phpmailer_init and stores the non-standard ones
+ * as custom headers on the mailer, so the marker is readable here exactly when WI's own
+ * wi_mail_default_headers() produced the header list for this mail.
+ *
+ * @param PHPMailer\PHPMailer\PHPMailer $phpmailer Mailer instance.
+ * @return bool
+ */
+function wi_mail_plain_text_link_urls_has_wi_marker( $phpmailer ) {
+	if ( ! is_object( $phpmailer ) ) {
+		return false;
+	}
+
+	$marker_name = strtolower( trim( (string) strstr( wi_mail_origin_header(), ':', true ) ) );
+	if ( '' === $marker_name ) {
+		return false;
+	}
+
+	$headers = array();
+	if ( method_exists( $phpmailer, 'getCustomHeaders' ) ) {
+		$headers = $phpmailer->getCustomHeaders();
+	} elseif ( isset( $phpmailer->CustomHeader ) && is_array( $phpmailer->CustomHeader ) ) {
+		$headers = $phpmailer->CustomHeader;
+	}
+
+	foreach ( (array) $headers as $header ) {
+		if ( is_array( $header ) ) {
+			// PHPMailer stores [ name, value ] (value may carry a leading space).
+			if ( strtolower( trim( (string) ( $header[0] ?? '' ) ) ) === $marker_name ) {
+				return true;
+			}
+			continue;
+		}
+		if ( is_string( $header ) && 0 === strpos( strtolower( trim( $header ) ), $marker_name . ':' ) ) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * Whether the plain-text link rule may touch this mail.
+ *
+ * @param PHPMailer\PHPMailer\PHPMailer $phpmailer Mailer instance.
+ * @return bool
+ */
+function wi_mail_plain_text_link_urls_applies( $phpmailer ) {
+	if ( ! apply_filters( 'wi_mail_plain_text_link_urls_enabled', true, $phpmailer ) ) {
+		return false;
+	}
+
+	if ( 'text/html' !== strtolower( trim( (string) $phpmailer->ContentType ) ) ) {
+		return false;
+	}
+
+	if ( '' === trim( (string) $phpmailer->Body ) ) {
+		return false;
+	}
+
+	// Groundhogg mail (WI's marketing mails on webinarignition.com run through it). Only
+	// when THIS mailer is the one Groundhogg is sending right now — never via the
+	// request-wide \Groundhogg\the_email() static (see the function below).
+	if ( null !== wi_mail_plain_text_link_urls_groundhogg_email() ) {
+		return true;
+	}
+
+	// Our own mail: every WI mail builds its headers through wi_mail_default_headers(),
+	// which stamps the WI origin header on it. That header is not the From identity, so a
+	// delivery plugin that rewrites From/FromName for the whole site can neither take it
+	// from our mail nor copy it onto foreign mail — it is the positive proof of ownership.
+	if ( wi_mail_plain_text_link_urls_has_wi_marker( $phpmailer ) ) {
+		return true;
+	}
+
+	// Fallback for WI mail whose headers did not go through wi_mail_default_headers():
+	// compare the effective From, never the raw stored option — an empty stored value or a
+	// wp_mail_from filter would otherwise silently drop the text part.
+	$delivery     = wi_mail_read_delivery_connection_identity();
+	$forced_email = is_array( $delivery ) && ! empty( $delivery['forced_email'] ) && '' !== sanitize_email( (string) ( $delivery['email'] ?? '' ) );
+	// Barrier-only forced-name: a plugin that forces the sender address can also force the
+	// name together with it (Post SMTP). That counts here, where the name must be treated as
+	// out of our hands — but never in the visible From identity, which reads the plain
+	// `forced_name` instead. See wi_mail_read_delivery_connection_identity_post_smtp().
+	$forced_name  = is_array( $delivery ) && ! empty( $delivery['forced_name_for_gate'] ?? $delivery['forced_name'] ) && '' !== trim( (string) ( $delivery['name'] ?? '' ) );
+
+	$from = wi_mail_resolve_effective_from();
+	$eff_email  = strtolower( trim( (string) ( $from['email'] ?? '' ) ) );
+	$mail_email = strtolower( trim( (string) $phpmailer->From ) );
+	if ( '' === $eff_email || $mail_email !== $eff_email ) {
+		return false;
+	}
+
+	// A delivery plugin that forces the sender for every mail on the site erases the
+	// difference between our mail and any other plugin's: both carry exactly that address
+	// and name. Without the WI origin header such a mail may not be claimed — an empty From
+	// name is no proof either, because the plugin may have dropped the name it rewrote.
+	if ( $forced_email && ( $forced_name || '' === trim( (string) $phpmailer->FromName ) ) ) {
+		return false;
+	}
+
+	$eff_name  = strtolower( trim( (string) ( $from['name'] ?? '' ) ) );
+	$mail_name = strtolower( trim( (string) $phpmailer->FromName ) );
+
+	// Reject only a mail that carries its OWN, different name. An empty name (a delivery
+	// plugin may call setFrom() without one) is not held against our own mail.
+	return ( '' === $eff_name || '' === $mail_name || $mail_name === $eff_name );
+}
+
+/**
+ * The Groundhogg Email whose send is arming the plain-text setter right now, or null.
+ *
+ * Groundhogg registers `[ $this, 'set_plaintext_body' ]` on phpmailer_init for the duration
+ * of exactly one send and removes it again afterwards (includes/classes/email.php). A
+ * registered instance is therefore exact proof that the mail being prepared is that Email.
+ * \Groundhogg\the_email() is NOT: it is a request-wide static that is never reset, so after
+ * a Groundhogg send it still points at the old email and would make a later, foreign mail
+ * read its body from the wrong message.
+ *
+ * @return \Groundhogg\Email|null
+ */
+function wi_mail_plain_text_link_urls_groundhogg_email() {
+	if ( ! class_exists( '\\Groundhogg\\Email' ) ) {
+		return null;
+	}
+
+	global $wp_filter;
+	if ( empty( $wp_filter['phpmailer_init'] ) || ! is_object( $wp_filter['phpmailer_init'] ) ) {
+		return null;
+	}
+	$hook = $wp_filter['phpmailer_init'];
+	if ( empty( $hook->callbacks ) || ! is_array( $hook->callbacks ) ) {
+		return null;
+	}
+
+	foreach ( $hook->callbacks as $callbacks ) {
+		if ( ! is_array( $callbacks ) ) {
+			continue;
+		}
+		foreach ( $callbacks as $callback ) {
+			$fn = isset( $callback['function'] ) ? $callback['function'] : null;
+			if ( is_array( $fn ) && isset( $fn[0], $fn[1] ) && is_object( $fn[0] )
+				&& 'set_plaintext_body' === $fn[1] && is_a( $fn[0], '\\Groundhogg\\Email' ) ) {
+				return $fn[0];
+			}
+		}
+	}
+
+	return null;
+}
+
+/**
+ * HTML the link addresses are read from.
+ *
+ * Groundhogg wraps every link into its click tracker (/gh/c/<base64>) while sending; in a
+ * text part that is a 300-character address nobody can use. Its merged content carries the
+ * same links as readable targets, so Groundhogg mail is read from there.
+ *
+ * @param PHPMailer\PHPMailer\PHPMailer $phpmailer Mailer instance.
+ * @return string HTML, or '' when there is none to read.
+ */
+function wi_mail_plain_text_link_urls_source_html( $phpmailer ) {
+	$email = wi_mail_plain_text_link_urls_groundhogg_email();
+	if ( $email && method_exists( $email, 'get_merged_content' ) ) {
+		$merged = (string) $email->get_merged_content();
+		if ( '' !== trim( $merged ) ) {
+			return $merged;
+		}
+	}
+
+	return (string) $phpmailer->Body;
+}
+
+/**
+ * Add the addresses of $html's links to a plain-text body.
+ *
+ * Matching a line by "ends with the label" is ambiguous: two buttons can share a label, a
+ * sentence can end with the same word, and a short label can sit at the end of unrelated
+ * prose. So each anchor is bound to the text of its OWN HTML block (innermost first) and the
+ * address is written under the line that block produces — the first such line, in document
+ * order, once per anchor. Only when no block line can be identified does the address fall
+ * back to the collection at the end.
+ *
+ * @param string $html  HTML the mail links with.
+ * @param string $plain Plain-text body so far.
+ * @return string Plain-text body with every missing link address added.
+ */
+function wi_mail_plain_text_with_link_urls( $html, $plain ) {
+	$html  = (string) $html;
+	$plain = (string) $plain;
+
+	if ( '' === trim( $html ) || ! preg_match_all( '#<a\b[^>]*\bhref=("|\')([^"\']*)\1[^>]*>(.*?)</a>#is', $html, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE ) ) {
+		return $plain;
+	}
+
+	$block_nodes = wi_mail_plain_text_block_nodes( $html );
+
+	$anchors = array();
+	foreach ( $matches as $anchor ) {
+		$url = html_entity_decode( trim( (string) $anchor[2][0] ), ENT_QUOTES, 'UTF-8' );
+
+		if ( '' === $url || ! preg_match( '#^https?://#i', $url ) ) {
+			continue;
+		}
+
+		$label = trim( preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( (string) $anchor[3][0] ), ENT_QUOTES, 'UTF-8' ) ) );
+
+		// Already visible in the text (bare URL, or as an HTML entity). Its line is still
+		// consumed below so repeated labels stay aligned; no address is added twice.
+		$visible = ( '' !== $plain && ( false !== strpos( $plain, $url ) || false !== strpos( $plain, str_replace( '&', '&amp;', $url ) ) ) );
+
+		$line_groups = wi_mail_plain_text_anchor_line_groups( $html, $block_nodes, (int) $anchor[0][1] );
+
+		$anchors[] = array(
+			'url'         => $url,
+			'label'       => $label,
+			'visible'     => $visible,
+			'line_groups' => $line_groups,
+		);
+	}
+
+	if ( empty( $anchors ) ) {
+		return $plain;
+	}
+
+	$has_blocks = ! empty( $block_nodes );
+
+	$lines = explode( "\n", $plain );
+	$norm  = array();
+	foreach ( $lines as $i => $line ) {
+		$n = wi_mail_plain_text_normalize( $line );
+		if ( '' !== $n ) {
+			$norm[ $i ] = $n;
+		}
+	}
+
+	$used     = array();  // line index => already claimed by an earlier anchor
+	$placed   = array();  // url        => its address was already written
+	$insert   = array();  // line index => addresses to put right under that line
+	$tail     = array();  // url => label, collected at the end
+
+	foreach ( $anchors as $anchor ) {
+		$line_index = wi_mail_plain_text_find_anchor_line( $anchor['line_groups'], $anchor['label'], $norm, $used, $has_blocks );
+
+		if ( $anchor['visible'] || isset( $placed[ $anchor['url'] ] ) ) {
+			continue;
+		}
+
+		if ( $line_index >= 0 ) {
+			$insert[ $line_index ][] = $anchor['url'];
+			$placed[ $anchor['url'] ] = true;
+		} else {
+			$tail[ $anchor['url'] ] = $anchor['label'];
+		}
+	}
+
+	if ( ! empty( $insert ) ) {
+		$out = array();
+		foreach ( $lines as $i => $line ) {
+			$out[] = $line;
+			if ( isset( $insert[ $i ] ) ) {
+				foreach ( $insert[ $i ] as $url ) {
+					$out[] = $url;
+				}
+			}
+		}
+		$plain = implode( "\n", $out );
+	}
+
+	if ( empty( $tail ) ) {
+		return $plain;
+	}
+
+	// Everything else (links inside a sentence) is collected at the end.
+	$tail_lines = array();
+	foreach ( $tail as $url => $label ) {
+		$tail_lines[] = ( '' !== $label ) ? $label . ': ' . $url : $url;
+	}
+
+	$prefix = ( '' === trim( $plain ) ) ? '' : rtrim( $plain ) . "\n\n";
+
+	return $prefix . implode( "\n", $tail_lines ) . "\n";
+}
+
+/**
+ * Normalize a text fragment for line comparison: entities off, whitespace to one space.
+ *
+ * @param string $text Fragment.
+ * @return string
+ */
+function wi_mail_plain_text_normalize( $text ) {
+	return trim( preg_replace( '/\s+/u', ' ', html_entity_decode( (string) $text, ENT_QUOTES, 'UTF-8' ) ) );
+}
+
+/**
+ * Block-level element pairs of an HTML body as [start, end] byte ranges, document order.
+ *
+ * Emails are loosely nested; a closing tag is matched to the nearest still-open tag of the
+ * same name. Unpaired tags are simply ignored — a missing line then falls back to the label
+ * itself, never to a foreign line.
+ *
+ * @param string $html HTML body.
+ * @return array<int,array{start:int,end:int}>
+ */
+function wi_mail_plain_text_block_nodes( $html ) {
+	if ( ! preg_match_all( '@<\s*(/?)\s*(p|div|td|th|tr|h[1-6]|pre|li|table|body)\b[^>]*>@i', $html, $m, PREG_OFFSET_CAPTURE ) ) {
+		return array();
+	}
+
+	$open  = array();
+	$nodes = array();
+	$count = count( $m[0] );
+
+	for ( $i = 0; $i < $count; $i++ ) {
+		$tag   = strtolower( $m[2][ $i ][0] );
+		$start = (int) $m[0][ $i ][1];
+		$len   = strlen( $m[0][ $i ][0] );
+
+		if ( '/' === $m[1][ $i ][0] ) {
+			for ( $k = count( $open ) - 1; $k >= 0; $k-- ) {
+				if ( $open[ $k ]['tag'] === $tag ) {
+					$node    = $open[ $k ];
+					array_splice( $open, $k, 1 );
+					$nodes[] = array( 'start' => $node['start'], 'end' => $start + $len );
+					break;
+				}
+			}
+		} else {
+			$open[] = array( 'tag' => $tag, 'start' => $start );
+		}
+	}
+
+	return $nodes;
+}
+
+/**
+ * The lines an anchor's enclosing blocks produce, innermost block first.
+ *
+ * Each block is rendered to plain text with the same block-break rules as the mail body, so
+ * a produced line is compared by equality — a sentence that merely shares a trailing word
+ * with the label lives in a different block and can never claim the address. Blocks without
+ * a line match are stepped outwards one at a time; a large wrapper block is only consulted
+ * after every inner block failed, so it cannot swallow unrelated prose.
+ *
+ * @param string $html  HTML body.
+ * @param array<int,array{start:int,end:int}> $nodes Block nodes from wi_mail_plain_text_block_nodes().
+ * @param int    $offset Anchor offset inside the HTML.
+ * @return array<int,array<int,string>> Groups of normalized lines, innermost block first.
+ */
+function wi_mail_plain_text_anchor_line_groups( $html, $nodes, $offset ) {
+	$hits = array();
+	foreach ( $nodes as $node ) {
+		if ( $node['start'] <= $offset && $offset < $node['end'] ) {
+			$hits[] = $node;
+		}
+	}
+	usort(
+		$hits,
+		function ( $a, $b ) {
+			return ( $a['end'] - $a['start'] ) <=> ( $b['end'] - $b['start'] );
+		}
+	);
+
+	$groups = array();
+	foreach ( $hits as $node ) {
+		$fragment = substr( $html, $node['start'], $node['end'] - $node['start'] );
+		$text     = wi_mail_html_to_plain_text( $fragment );
+		if ( '' === $text ) {
+			continue;
+		}
+		$lines = array();
+		foreach ( explode( "\n", $text ) as $line ) {
+			$key = wi_mail_plain_text_normalize( $line );
+			if ( '' !== $key ) {
+				$lines[] = $key;
+			}
+		}
+		if ( ! empty( $lines ) ) {
+			$groups[] = $lines;
+		}
+	}
+
+	return $groups;
+}
+
+/**
+ * First unused line the anchor owns that ends with the anchor's label.
+ *
+ * @param array<int,array<int,string>> $line_groups Lines per enclosing block, innermost first.
+ * @param string                       $label       Normalized anchor label.
+ * @param array<int,string>            $norm        Line index => normalized line text.
+ * @param array<int,bool>              $used        Line index => already claimed (updated in place).
+ * @param bool                         $has_blocks  Whether the HTML had any block element at all.
+ * @return int Line index, or -1 when nothing matches.
+ */
+function wi_mail_plain_text_find_anchor_line( $line_groups, $label, $norm, &$used, $has_blocks ) {
+	$label = (string) $label;
+	if ( '' === $label ) {
+		return -1;
+	}
+
+	foreach ( $line_groups as $group ) {
+		foreach ( $group as $key ) {
+			if ( ! wi_mail_plain_text_ends_with( $key, $label ) ) {
+				continue;
+			}
+			foreach ( $norm as $index => $line ) {
+				if ( isset( $used[ $index ] ) || $line !== $key ) {
+					continue;
+				}
+				$used[ $index ] = true;
+				return (int) $index;
+			}
+		}
+	}
+
+	// No block structure to go by: fall back to the plain shape (a line ending with the
+	// label). With blocks present a miss is final — guessing would risk the wrong line.
+	if ( ! $has_blocks ) {
+		$label_len = strlen( $label );
+		foreach ( $norm as $index => $line ) {
+			if ( isset( $used[ $index ] ) || $label_len > strlen( $line ) || substr( $line, -$label_len ) !== $label ) {
+				continue;
+			}
+			$used[ $index ] = true;
+			return (int) $index;
+		}
+	}
+
+	return -1;
+}
+
+/**
+ * Whether a normalized text ends with a normalized label.
+ *
+ * @param string $text  Normalized text.
+ * @param string $label Normalized label.
+ * @return bool
+ */
+function wi_mail_plain_text_ends_with( $text, $label ) {
+	$label_len = strlen( $label );
+	return ( $label_len > 0 && $label_len <= strlen( $text ) && substr( $text, -$label_len ) === $label );
+}
+
+/**
+ * Plain text for an HTML body, keeping line structure.
+ *
+ * Modelled on Groundhogg's Email::strip_html_tags() — same block-level handling, so the
+ * text part of our own mails reads like the one Groundhogg builds.
+ *
+ * @param string $html HTML body.
+ * @return string
+ */
+function wi_mail_html_to_plain_text( $html ) {
+	$text = str_replace( array( "\r\n", "\r" ), "\n", (string) $html );
+
+	$drop = preg_replace(
+		array(
+			'@<head[^>]*?>.*?</head>@siu',
+			'@<style[^>]*?>.*?</style>@siu',
+			'@<script[^>]*?>.*?</script>@siu',
+			'@<noscript[^>]*?>.*?</noscript>@siu',
+		),
+		'',
+		$text
+	);
+	if ( null !== $drop ) {
+		$text = $drop;
+	}
+
+	$breaks = preg_replace( array( '@</?((div)|(h[1-9])|(/tr)|(p)|(pre))@iu' ), "\n\$0", $text );
+	if ( null !== $breaks ) {
+		$text = $breaks;
+	}
+
+	$spaced = preg_replace( array( '@</((td)|(th))@iu' ), " \$0", $text );
+	if ( null !== $spaced ) {
+		$text = $spaced;
+	}
+
+	$text = wp_strip_all_tags( $text, false );
+
+	// A tabled mail leaves lines of pure indentation behind — in a text part that is only
+	// noise between the words. Keep at most one empty line between blocks.
+	$text = (string) preg_replace( '/^[ \t]+/mu', '', $text );
+	$text = (string) preg_replace( '/[ \t]+\n/', "\n", $text );
+	$text = (string) preg_replace( '/\n{3,}/', "\n\n", $text );
+
+	return trim( $text );
+}
+
+/**
  * Drop false / empty / non-file attachment paths (e.g. generate_ics_file() === false).
  *
  * @param mixed $attachments Paths from callers.
@@ -311,6 +872,7 @@ function wi_mail_default_headers( $extra = array() ) {
 	$headers = array(
 		'Content-Type: text/html; charset=UTF-8',
 		'From: ' . $from['name'] . ' <' . $from['email'] . '>',
+		wi_mail_origin_header(),
 	);
 	if ( '' !== $from['reply_to'] ) {
 		$headers[] = 'Reply-To: ' . $from['reply_to'];
@@ -445,7 +1007,32 @@ function wi_mail_fluentsmtp_flag_is_yes( $value ) {
 /**
  * Read Post SMTP (Postman) sender identity.
  *
- * @return array{email:string,name:string,reply_to:string,forced_email:bool,forced_name:bool}|null
+ * Force flags are Post SMTP's own option keys, verbatim (checked against the plugin
+ * source, not guessed): PostmanOptions::PREVENT_MESSAGE_SENDER_EMAIL_OVERRIDE =
+ * 'prevent_sender_email_override' and PREVENT_MESSAGE_SENDER_NAME_OVERRIDE =
+ * 'prevent_sender_name_override' (post-smtp 4.0.2, Postman/PostmanOptions.php:111-112,
+ * read by isPluginSenderEmailEnforced()/isPluginSenderNameEnforced() and applied in
+ * Postman/Phpmailer/PostsmtpMailer.php). The sender identity lives under the same
+ * 'postman_options' option as 'sender_email'/'sender_name'. The former keys
+ * ('forced_sender_email', 'forced_sender', 'forced_sender_name') do not exist in the
+ * plugin and were never set, so the forced-sender barrier never fired for Post SMTP.
+ *
+ * Post SMTP sends through one of two paths, and they do not force the same field:
+ *
+ *  - The PHPMailer path (Mailer Type "PHPMailer" with the SMTP transport) forces the From
+ *    name together with the From address: its phpmailer_init callback runs
+ *    `if ( isPluginSenderEmailEnforced() ) setFrom( sender_email, sender_name )`
+ *    (post-smtp 4.0.2, Postman/Phpmailer/PostsmtpMailer.php), so the NAME is forced exactly
+ *    when the ADDRESS is and prevent_sender_name_override is not consulted.
+ *  - The mode that takes over wp_mail (and a non-SMTP transport in the PHPMailer path)
+ *    enforces address and name independently, each on its own flag
+ *    (Postman/Postman-Mail/PostmanMessage.php, applyFilters()).
+ *
+ * The visible From identity must show the name the active path really puts on the mail, so
+ * `forced_name` reflects the active path. The plain-text barrier keeps its own, conservative
+ * value `forced_name_for_gate` (either flag on) and is not affected by this.
+ *
+ * @return array{email:string,name:string,reply_to:string,forced_email:bool,forced_name:bool,forced_name_for_gate:bool}|null
  */
 function wi_mail_read_delivery_connection_identity_post_smtp() {
 	$raw = get_option( 'postman_options', array() );
@@ -456,19 +1043,32 @@ function wi_mail_read_delivery_connection_identity_post_smtp() {
 	if ( '' === $email ) {
 		return null;
 	}
+	$email_forced = ! empty( $raw['prevent_sender_email_override'] );
+	$name_forced  = ! empty( $raw['prevent_sender_name_override'] );
+	// Which path is active decides how the name is forced. The PHPMailer path registers its
+	// setFrom() callback only for Mailer Type "PHPMailer" (option 'smtp_mailers') with the
+	// SMTP transport (option 'transport_type'; Postman/Postman.php:145 and
+	// PostsmtpMailer::hooks()); everywhere else the name is forced on its own flag alone.
+	$setfrom_path          = ( 'phpmailer' === (string) ( $raw['smtp_mailers'] ?? '' ) )
+		&& ( 'smtp' === (string) ( $raw['transport_type'] ?? 'smtp' ) );
+	$name_forced_effective = $setfrom_path ? $email_forced : $name_forced;
+	// The plain-text barrier treats a mail as unidentifiable as soon as either flag is on
+	// (the name may be out of our hands) — its own, conservative value, unchanged here.
+	$name_forced_for_gate = $name_forced || $email_forced;
 	return array(
-		'email'        => $email,
-		'name'         => sanitize_text_field( (string) ( $raw['sender_name'] ?? '' ) ),
-		'reply_to'     => sanitize_email( (string) ( $raw['reply_to'] ?? '' ) ),
-		'forced_email' => ! empty( $raw['forced_sender_email'] ) || ! empty( $raw['forced_sender'] ),
-		'forced_name'  => ! empty( $raw['forced_sender_name'] ),
+		'email'                => $email,
+		'name'                 => sanitize_text_field( (string) ( $raw['sender_name'] ?? '' ) ),
+		'reply_to'             => sanitize_email( (string) ( $raw['reply_to'] ?? '' ) ),
+		'forced_email'         => $email_forced,
+		'forced_name'          => $name_forced_effective,
+		'forced_name_for_gate' => $name_forced_for_gate,
 	);
 }
 
 /**
  * Active mail delivery plugin connection identity (read-only registry).
  *
- * @return array{email:string,name:string,reply_to:string,forced_email:bool,forced_name:bool}|null
+ * @return array{email:string,name:string,reply_to:string,forced_email:bool,forced_name:bool,forced_name_for_gate?:bool}|null
  */
 function wi_mail_read_delivery_connection_identity() {
 	$slug = '';

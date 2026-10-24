@@ -1144,6 +1144,8 @@ function wi_preflight_compute( $webinar_id, $force = false ) {
 
 	$items[] = wi_preflight_item_server_env();
 
+	$items[] = wi_preflight_item_memory_for_object_cache();
+
 	$items[] = wi_preflight_item_utm_param_flow( $wid, (bool) $force );
 
 	$items[] = wi_preflight_tag_item( wi_preflight_item_cache_scaling() );
@@ -2105,6 +2107,74 @@ function wi_preflight_item_cache_scaling() {
 }
 
 /**
+ * Preflight row: PHP memory limit vs. an active object cache.
+ *
+ * Measured case (2026-10-05, Cloudways QA): with WooCommerce plus an external object-cache
+ * drop-in (Redis/Breeze), a 256 MB `WP_MEMORY_LIMIT` let requests die with
+ * "Allowed memory size of 268435456 bytes exhausted" inside the object-cache drop-in. The
+ * symptom only shows as a half-finished action (a checkout/opt-in request that never
+ * completes), which is far harder to trace than a plain crash. This row names the combination
+ * before it bites.
+ *
+ * Advisory (yellow), never blocks readiness. Silent when there is no external object cache,
+ * when memory is unlimited, or when the limit is comfortably high.
+ *
+ * @return array<string,mixed>
+ */
+function wi_preflight_item_memory_for_object_cache() {
+	$env      = wi_preflight_detect_server_env();
+	$mem_mb   = (int) $env['memory_limit_mb'];
+	$objcache = function_exists( 'wp_using_ext_object_cache' ) && wp_using_ext_object_cache();
+	$woo      = wi_preflight_plugin_active_by_slug( array( 'woocommerce/woocommerce.php' ) );
+
+	// Unknown (0) memory: 0 = not measurable; -1 = unlimited (never a risk). Stay quiet —
+	// never claim a memory state we did not measure (same rule as wi_preflight_item_server_env()).
+	if ( $mem_mb <= 0 ) {
+		return array(
+			'key'     => 'memory_object_cache',
+			'status'  => 'green',
+			'message' => __( 'PHP memory is not limited (or could not be measured) — no memory risk here.', 'webinar-ignition' ),
+			'value'   => ( $mem_mb < 0 ? 'unlimited' : 'unknown' ),
+		);
+	}
+
+	// No external object cache: nothing to warn about. This row only exists for the measured
+	// combination (object cache + low memory); the memory limit itself is judged by the
+	// "Server environment" row, so we make no claim about it here.
+	if ( ! $objcache ) {
+		return array(
+			'key'     => 'memory_object_cache',
+			'status'  => 'green',
+			'message' => __( 'No external object cache in use — this memory check does not apply.', 'webinar-ignition' ),
+			'value'   => 'no_object_cache',
+		);
+	}
+
+	// Object cache active. Warn only below the measured crash zone; above it, stay green
+	// without repeating the memory judgement (the "Server environment" row already does that).
+	$risk = ( $mem_mb < 256 ) || ( $mem_mb < 384 && $woo );
+	if ( ! $risk ) {
+		return array(
+			'key'     => 'memory_object_cache',
+			'status'  => 'green',
+			'message' => __( 'Object cache active with enough PHP memory — no memory risk.', 'webinar-ignition' ),
+			'value'   => 'object_cache_memory_ok',
+		);
+	}
+
+	return array(
+		'key'     => 'memory_object_cache',
+		'status'  => 'yellow',
+		'message' => sprintf(
+			/* translators: %d: PHP memory limit in megabytes */
+			wi_i18n_admin_marketing( 'An object cache is active and PHP is limited to %d MB per request. In this combination a request can run out of memory and stop half-way — a checkout or confirmation step can end without finishing, while everything looks normal afterwards. Raise the PHP memory limit to at least 512 MB (or switch the object cache off).' ),
+			$mem_mb
+		),
+		'value'   => $mem_mb . 'MB',
+	);
+}
+
+/**
  * Preflight row: LiteSpeed "Delay JS" advisory (yellow, never blocks readiness).
  *
  * LiteSpeed Cache can delay all JS until the first user interaction. That would
@@ -2289,6 +2359,35 @@ function wi_preflight_readiness_speed_passes( $items ) {
 	return true;
 }
 
+/**
+ * Sales path: the campaign's offer links really sell.
+ *
+ * Why this costs points (Tobias 2026-09-29, "soll Punkte kosten"): an evergreen webinar runs
+ * UNOBSERVED. If the offer link is dead, nobody notices — no host, no dashboard — the PARTICIPANT
+ * does, at the moment he wants to buy. That is a sales failure, not a hint, so it weighs like a
+ * missing mandatory field. A link that answers but refuses framing ('noframe') costs the same
+ * single step: the offer still appears, but only behind an extra click.
+ *
+ * One row, one step. The row is per CAMPAIGN (inc/wi-cta-link-preflight.php reduces all offer
+ * addresses to domains), so a campaign with three broken domains loses one step, not three —
+ * deduplicating is the row's job, not the score's.
+ *
+ * 'unchecked' does NOT count: "could not be checked from this server" is not proof of a fault
+ * (a negative finding only counts when it is positively proven). A campaign without any offer
+ * link has no row at all — no offer is not a fault.
+ *
+ * @param array<int,array<string,mixed>> $items Preflight items.
+ * @return bool
+ */
+function wi_preflight_readiness_sales_path_passes( $items ) {
+	$item = wi_preflight_find_item( $items, 'cta_links' );
+	if ( ! is_array( $item ) ) {
+		return true;
+	}
+	$state = isset( $item['link_state'] ) ? (string) $item['link_state'] : '';
+	return ! in_array( $state, array( 'dead', 'noframe' ), true );
+}
+
 function wi_preflight_score( $items, $webinar_id = 0 ) {
 	if ( empty( $items ) ) {
 		return 100;
@@ -2302,6 +2401,10 @@ function wi_preflight_score( $items, $webinar_id = 0 ) {
 		$penalty += $step;
 	}
 	if ( ! wi_preflight_readiness_speed_passes( $items ) ) {
+		$penalty += $step;
+	}
+	// Sales path: a dead or un-framable offer link costs the same step as a failed core blocker.
+	if ( ! wi_preflight_readiness_sales_path_passes( $items ) ) {
 		$penalty += $step;
 	}
 	$score = max( 0, 100 - $penalty );
@@ -2637,7 +2740,11 @@ function wi_preflight_item_group( $key ) {
 		'server_capacity' => array( 'group' => 'live_infra', 'group_order' => 3, 'group_label' => __( 'Live infrastructure', 'webinar-ignition' ) ),
 		'hosting_capacity' => array( 'group' => 'live_infra', 'group_order' => 3, 'group_label' => __( 'Live infrastructure', 'webinar-ignition' ) ),
 		'utm_param_flow' => array( 'group' => 'live_infra', 'group_order' => 3, 'group_label' => __( 'Live infrastructure', 'webinar-ignition' ) ),
+		// #link-check (2026-09-29): own group — a dead offer link is a sales fault, not a mail or
+		// server one. Without this entry the row would land in "Mail system" and read wrong.
+		'cta_links' => array( 'group' => 'sales', 'group_order' => 6, 'group_label' => __( 'Sales path', 'webinar-ignition' ) ),
 		'server_env_speed' => array( 'group' => 'server_env', 'group_order' => 5, 'group_label' => __( 'Server environment', 'webinar-ignition' ) ),
+		'memory_object_cache' => array( 'group' => 'server_env', 'group_order' => 5, 'group_label' => __( 'Server environment', 'webinar-ignition' ) ),
 	);
 	if ( 0 === strpos( (string) $key, 'notif_slot_' ) ) {
 		return array( 'group' => 'mail_system', 'group_order' => 2, 'group_label' => __( 'Mail system', 'webinar-ignition' ), 'group_collapsed_default' => true );

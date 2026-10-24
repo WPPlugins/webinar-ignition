@@ -195,10 +195,16 @@ function wi_funnel_seed_tester() {
  * True when current request matches an active (non-expired) tester seed via IP or browser sig.
  * Never invents testers without a prior login seed.
  *
+ * Always active: the host's own calls are counted in the parallel admin bucket (Tobias
+ * 2026-09-29: the admin must be tracked again, and the "Remove admin statistics" button
+ * must have rows to remove). Removing a stored `wi_funnel_track_admin_as_test` option is
+ * therefore not required — this reader no longer consults it.
+ *
  * @return bool
  */
 function wi_funnel_request_is_admin_test() {
 	static $cached = null;
+
 	if ( null !== $cached ) {
 		return $cached;
 	}
@@ -430,6 +436,72 @@ function wi_funnel_purge_admin_statistics( $webinar_id = 0 ) {
 		'deleted_rows'   => max( 0, $deleted ),
 		'seeds_cleared'  => $n,
 	);
+}
+
+/**
+ * Delete wi_funnel_daily rows for specific days (and optionally specific campaigns).
+ *
+ * Built for the measured mis-bucketing: the admin-test page-view/unique beacon wrote its rows into
+ * `is_admin_test = 0`, so those rows cannot be found by the flag — they are found by day. The
+ * function is deliberately narrow: an explicit day list is mandatory (empty ⇒ 0, nothing deleted),
+ * the campaign list is optional, and there is never a table-wide DELETE. `$only_admin_test = true`
+ * restricts the same day window to rows flagged is_admin_test = 1.
+ *
+ * @param string[]       $days            Day values YYYY-MM-DD; anything else is dropped.
+ * @param array<int,int> $webinar_ids     Optional campaign scope; empty = all campaigns.
+ * @param bool           $only_admin_test True: only rows flagged is_admin_test = 1 are removed.
+ * @return int Deleted rows (0 when nothing matched or the day list was empty/invalid).
+ */
+function wi_funnel_purge_admin_test_days( array $days, array $webinar_ids = array(), $only_admin_test = false ) {
+	global $wpdb;
+
+	$days = array_values(
+		array_unique(
+			array_filter(
+				array_map(
+					static function ( $d ) {
+						$d = is_string( $d ) ? trim( $d ) : '';
+						return preg_match( '/^\d{4}-\d{2}-\d{2}$/', $d ) ? $d : '';
+					},
+					$days
+				),
+				'strlen'
+			)
+		)
+	);
+	if ( empty( $days ) || ! function_exists( 'wi_funnel_daily_table' ) ) {
+		return 0;
+	}
+
+	$table = (string) wi_funnel_daily_table();
+	if ( '' === $table ) {
+		return 0;
+	}
+	if ( $only_admin_test && ! wi_funnel_daily_has_admin_test_col() ) {
+		return 0;
+	}
+
+	$where = array( 'day IN (' . implode( ',', array_fill( 0, count( $days ), '%s' ) ) . ')' );
+	$args  = $days;
+
+	$ids = array_values( array_unique( array_filter( array_map( 'absint', $webinar_ids ) ) ) );
+	if ( ! empty( $ids ) ) {
+		$where[] = 'webinar_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')';
+		$args    = array_merge( $args, $ids );
+	}
+	if ( $only_admin_test ) {
+		$where[] = 'is_admin_test = 1';
+	}
+
+	$sql = 'DELETE FROM `' . $table . '` WHERE ' . implode( ' AND ', $where );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+	$deleted = $wpdb->query( $wpdb->prepare( $sql, $args ) );
+
+	// Same cache invalidation as wi_funnel_purge_admin_statistics().
+	delete_transient( 'wi_funnel_dash_v3' );
+	delete_transient( 'wi_funnel_dash_v5' );
+
+	return max( 0, (int) $deleted );
 }
 
 /**

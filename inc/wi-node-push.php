@@ -703,6 +703,30 @@ function wi_interactive_webinar_enabled() {
 }
 
 /**
+ * Whether the HOST teleprompter (WP-admin console tab + room strip) is available.
+ *
+ * RELEASED (Tobias 2026-10-09): der Teleprompter ist jetzt auf ALLEN Installationen an — Staging,
+ * Live, Kundenseiten. Es gibt KEINE Domain-/Umgebungs-Beschränkung mehr; die frühere Bindung an
+ * WI_HOST_TELEPROMPTER_ENABLED / Staging ist entfernt. Grund: er funktioniert (Text + Scroll),
+ * also wird er ausgeliefert.
+ *
+ * Er ist NUR die Host-Fläche (Skript, Beats, Mikrofon, Mitlaufen) — der TEILNEHMER-Overlay bleibt
+ * an seinem eigenen Schalter (wi_interactive_webinar_enabled) und ist weiterhin nicht an. Für
+ * Teilnehmer ändert sich also nichts.
+ *
+ * Abschalten kann eine Installation weiterhin: Filter 'wi_host_teleprompter_enabled' auf false.
+ *
+ * @return bool
+ */
+function wi_host_teleprompter_enabled() {
+	// Alt-Konstante bleibt wirksam, aber nur noch zum ABSCHALTEN (falls je gesetzt).
+	if ( defined( 'WI_HOST_TELEPROMPTER_ENABLED' ) && ! WI_HOST_TELEPROMPTER_ENABLED ) {
+		return (bool) apply_filters( 'wi_host_teleprompter_enabled', false );
+	}
+	return (bool) apply_filters( 'wi_host_teleprompter_enabled', true );
+}
+
+/**
  * Shared preparation for the interactive prompter: builds the launch-kit teleprompter script +
  * optional animated slides, registers/enqueues the shared console assets and injects the
  * window.WI_PROMPTER data. Used by both the live console tab and the compact room strip.
@@ -714,13 +738,17 @@ function wi_interactive_webinar_enabled() {
  * @return array|null
  */
 function wi_interactive_prompter_prepare( $webinar_data ) {
-	if ( ! function_exists( 'wi_interactive_webinar_enabled' ) || ! wi_interactive_webinar_enabled() ) {
+	if ( ! function_exists( 'wi_host_teleprompter_enabled' ) || ! wi_host_teleprompter_enabled() ) {
 		return null;
 	}
 
 	$wi_prompter_initial_script = '';
 	$wi_prompter_slides         = array();
 	$wi_prompter_kit            = function_exists( 'wi_launch_kit_get' ) ? wi_launch_kit_get( $webinar_data->id ) : null;
+	// FORMAT-KOPPLUNG (Prüfer-Fund 2026-10-06): Der Block unten baut denselben Skript-String wie
+	// WI_Capability_Kernel::prompter_script_from_kit() (tool_get_prompter/tool_generate_prompter).
+	// Beide Stellen müssen zusammen geändert werden — sonst zeigen Prompter und Agent-Tools
+	// unterschiedliche Texte. Heute liefern sie dasselbe Ergebnis.
 	if ( is_array( $wi_prompter_kit ) && ! empty( $wi_prompter_kit['teleprompter'] ) ) {
 		$wi_tele  = $wi_prompter_kit['teleprompter'];
 		$wi_parts = array();
@@ -758,7 +786,13 @@ function wi_interactive_prompter_prepare( $webinar_data ) {
 			'wi-interactive-console',
 			WEBINARIGNITION_URL . 'assets/wi-interactive-console.css',
 			array(),
-			defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1'
+			// Fingerprint statt statischer Version (Tobias 2026-10-06): die Datei wurde
+			// mehrfach geaendert, der Browser hielt sie aber unter der unveraenderten
+			// ?ver=<plugin-version> bis zu 1 Jahr im Cache. Mit dem mtime-Fingerprint
+			// holt er nach jeder Aenderung neu.
+			function_exists( 'wi_fingerprint_asset_version' )
+				? wi_fingerprint_asset_version( 'assets/wi-interactive-console.css' )
+				: ( defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1' )
 		);
 	}
 	wp_enqueue_style( 'wi-interactive-console' );
@@ -772,7 +806,9 @@ function wi_interactive_prompter_prepare( $webinar_data ) {
 			'wi-interactive-console',
 			WEBINARIGNITION_URL . 'assets/wi-interactive-console.js',
 			$wi_interactive_console_deps,
-			defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1',
+			function_exists( 'wi_fingerprint_asset_version' )
+				? wi_fingerprint_asset_version( 'assets/wi-interactive-console.js' )
+				: ( defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1' ),
 			true
 		);
 	}
@@ -792,11 +828,18 @@ function wi_interactive_prompter_prepare( $webinar_data ) {
 		'initial_script'       => $wi_prompter_initial_script,
 		'slides'               => $wi_prompter_slides,
 		'lang'                 => function_exists( 'determine_locale' ) ? esc_attr( determine_locale() ) : 'en-US',
+		// Sprache des WEBINARS (nicht des Admins) — der Standard für die Spracherkennung
+		// (Tobias 2026-10-07: ein deutsches Webinar wurde auf Englisch erkannt, weil "Automatisch"
+		// auf die Admin-Sprache zurückfiel). 2-Buchstaben-Code, z. B. "de".
+		'webinar_lang'         => esc_attr( strtolower( substr( (string) ( isset( $webinar_data->webinar_lang ) ? $webinar_data->webinar_lang : '' ), 0, 2 ) ) ),
 		'beats_hint'           => esc_html__( 'Live dots show room interest per beat — a bigger, hotter dot means more participants hovered or clicked that slide. Low dots = talk through quickly; hot dots = go deeper. Arrow keys: ←/→ jump beats, ↑/↓ scroll the script.', 'webinar-ignition' ),
 		'skip_hint'            => esc_html__( 'Sections with low engagement are dimmed automatically. Use the Skip button to leave them quickly.', 'webinar-ignition' ),
 		'rate_output_url'      => esc_url_raw( rest_url( 'wi/v1/agent/rate-output' ) ),
 		'rate_nonce'           => wp_create_nonce( 'wp_rest' ),
 		'admin_presence_url'   => esc_url_raw( rest_url( 'wi/v1/admin-presence' ) ),
+		// Erkennungs-Log (Tobias 2026-10-07): der Prompter schickt die wörtlich erkannten Sätze hierher,
+		// damit wir echte Erkennungsdaten haben. Reines Protokollieren, keine Wirkung auf die Anzeige.
+		'stt_log_url'          => esc_url_raw( rest_url( 'wi/v1/prompter-stt-log' ) ),
 		'admin_presence_nonce' => wp_create_nonce( 'wp_rest' ),
 		// Icon markup from the plugin's own SVG set — no emoji characters, so nothing here
 		// is ever swapped for an image fetched from an external CDN.
@@ -804,6 +847,7 @@ function wi_interactive_prompter_prepare( $webinar_data ) {
 		'translations'         => array(
 			'load_kit'       => esc_html__( 'Load launch kit script', 'webinar-ignition' ),
 			'fire_line'      => /* translators: Prompter toggle — a script line at which a trigger fires. Not a line of fire. */ esc_html__( 'Fire line', 'webinar-ignition' ),
+			'word_mark'      => /* translators: Prompter toggle — paint the words the speech recognition already heard. */ esc_html__( 'Words', 'webinar-ignition' ),
 			'fire'           => esc_html__( 'Trigger', 'webinar-ignition' ),
 			'fire_again'     => esc_html__( 'Trigger again', 'webinar-ignition' ),
 			'fired'          => esc_html__( 'Triggered', 'webinar-ignition' ),
@@ -847,6 +891,125 @@ function wi_interactive_prompter_prepare( $webinar_data ) {
 
 	return $_wi_prompter_data;
 }
+
+/**
+ * REST: das Tracking-Log des Prompters (Tobias 2026-10-07, erweitert 2026-10-08).
+ *
+ * WARUM: Bis heute wurde die Spracherkennung ohne echte Daten gebaut. Zwei Dinge werden jetzt je
+ * Kampagne in einem kleinen Ringpuffer festgehalten (jeweils max. 300 Einträge):
+ *   1. "lines"  — was das Web Speech WÖRTLICH gehört hat (auch Zwischenergebnisse),
+ *   2. "follow" — wie der Prompter darauf reagierte: Trefferlauf, Cursor vorher/nachher,
+ *      Fortschritt, das getroffene Wort und die Zeile.
+ * Nur so lässt sich nebeneinanderlegen, ob der Gastgeber falsch liest oder das Mitlaufen hängt
+ * (Tobias 2026-10-08: "was ich sage UND wie dein Scrollen ist"). Reines Protokollieren, keine
+ * Wirkung auf die Anzeige; nur Host/Admin.
+ */
+function wi_prompter_stt_log_register() {
+	register_rest_route(
+		'wi/v1',
+		'/prompter-stt-log',
+		array(
+			'methods'             => 'POST',
+			'permission_callback' => function () {
+				return current_user_can( 'manage_options' );
+			},
+			'callback'            => function ( WP_REST_Request $req ) {
+				$webinar_id = absint( $req->get_param( 'webinar_id' ) );
+				$lines      = $req->get_param( 'lines' );
+				$follow     = $req->get_param( 'follow' );
+				$now        = current_time( 'mysql' );
+				$stored     = 0;
+
+				$key = 'wi_prompter_stt_log_' . ( $webinar_id > 0 ? $webinar_id : 'x' );
+
+				// 1) Gehörtes (wörtliche Erkennung).
+				if ( is_array( $lines ) && $lines ) {
+					$clean = array();
+					foreach ( $lines as $line ) {
+						$line = trim( wp_strip_all_tags( (string) $line ) );
+						if ( '' === $line ) {
+							continue;
+						}
+						$clean[] = array( 't' => $now, 'text' => mb_substr( $line, 0, 300 ) );
+					}
+					if ( $clean ) {
+						$store = get_option( $key );
+						if ( ! is_array( $store ) ) {
+							$store = array();
+						}
+						$store = array_merge( $store, $clean );
+						if ( count( $store ) > 300 ) {
+							$store = array_slice( $store, -300 );
+						}
+						update_option( $key, $store, false );
+						$stored += count( $clean );
+					}
+				}
+
+				// 2) Mitlaufen (wie der Prompter auf das Gehörte reagierte).
+				if ( is_array( $follow ) && $follow ) {
+					$fkey  = 'wi_prompter_follow_log_' . ( $webinar_id > 0 ? $webinar_id : 'x' );
+					$fstore = get_option( $fkey );
+					if ( ! is_array( $fstore ) ) {
+						$fstore = array();
+					}
+					foreach ( $follow as $row ) {
+						$raw = is_string( $row ) ? $row : wp_json_encode( $row );
+						if ( '' === trim( (string) $raw ) ) {
+							continue;
+						}
+						$fstore[] = array( 't' => $now, 'json' => mb_substr( (string) $raw, 0, 500 ) );
+					}
+					if ( count( $fstore ) > 300 ) {
+						$fstore = array_slice( $fstore, -300 );
+					}
+					update_option( $fkey, $fstore, false );
+					$stored += count( $follow );
+				}
+
+				return rest_ensure_response( array( 'ok' => true, 'stored' => $stored ) );
+			},
+		)
+	);
+
+	// Lesen (Tobias 2026-10-08): die gesammelten Spuren wieder ausgeben, damit man sie nebeneinander
+	// legen kann — gehört vs. gescrollt. Nur Host/Admin.
+	register_rest_route(
+		'wi/v1',
+		'/prompter-stt-log',
+		array(
+			'methods'             => 'GET',
+			'permission_callback' => function () {
+				return current_user_can( 'manage_options' );
+			},
+			'callback'            => function ( WP_REST_Request $req ) {
+				$webinar_id = absint( $req->get_param( 'id' ) );
+				$key        = 'wi_prompter_stt_log_' . ( $webinar_id > 0 ? $webinar_id : 'x' );
+				$fkey       = 'wi_prompter_follow_log_' . ( $webinar_id > 0 ? $webinar_id : 'x' );
+				$heard      = get_option( $key );
+				$follow     = get_option( $fkey );
+				if ( ! is_array( $heard ) ) {
+					$heard = array();
+				}
+				$decoded = array();
+				if ( is_array( $follow ) ) {
+					foreach ( $follow as $row ) {
+						$d = isset( $row['json'] ) ? json_decode( (string) $row['json'], true ) : null;
+						$decoded[] = is_array( $d ) ? array_merge( array( 't' => isset( $row['t'] ) ? $row['t'] : '' ), $d ) : $row;
+					}
+				}
+				return rest_ensure_response(
+					array(
+						'ok'     => true,
+						'heard'  => $heard,
+						'follow' => $decoded,
+					)
+				);
+			},
+		)
+	);
+}
+add_action( 'rest_api_init', 'wi_prompter_stt_log_register' );
 
 /**
  * Canonical Web Speech dictation-language list, shared by the KI-Agent dropdown
@@ -1787,9 +1950,14 @@ function wi_get_webinar_users_online_count( $webinar_id ) {
 			$cutoff
 		)
 	);
+	// 11111 is the host-preview sentinel lead (wi_store_host_preview_lead_for_poll() and the
+	// `?lid=11111` preview URL). It is the host LOOKING at the room, not an attendee, so it must not
+	// inflate the count — a host alone in his own preview reads 0 here. The same exclusion already
+	// exists in inc/callback.php (the "is anyone really there" check) and now also holds for the
+	// console counter, which reads this function.
 	$count = $wpdb->get_var(
 		$wpdb->prepare(
-			"SELECT COUNT(DISTINCT lead_id) FROM `{$table_db_name}` WHERE app_id = %d AND lead_id IS NOT NULL AND lead_id != 0 AND lead_id != '0'",
+			"SELECT COUNT(DISTINCT lead_id) FROM `{$table_db_name}` WHERE app_id = %d AND lead_id IS NOT NULL AND lead_id != 0 AND lead_id != '0' AND lead_id != 11111",
 			$webinar_id
 		)
 	);
@@ -1902,7 +2070,11 @@ function wi_ty_prefetch_room_link() {
 	}
 
 	$lead = null;
-	if ( function_exists( 'webinarignition_get_lead_info' ) ) {
+	// Hash-gate: $lead_id is the request ?lid from above — resolve it through the ONE guarded
+	// resolver so a numeric id never hands a stranger's row to the prefetch anchor.
+	if ( function_exists( 'wi_resolve_participant_lead' ) ) {
+		$lead = wi_resolve_participant_lead( $lead_id, $webinar_data, true );
+	} elseif ( function_exists( 'webinarignition_get_lead_info' ) ) {
 		$lead = webinarignition_get_lead_info( $lead_id, $webinar_data, true );
 	}
 

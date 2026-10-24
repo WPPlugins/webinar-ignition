@@ -461,13 +461,19 @@ $lp_metashare_desc               = isset( $webinar_data->lp_metashare_desc ) ? $
 // Lead resolved before the header for the participant's evergreen slot.
 // Same query count as before.
 $lead_hash = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : '';
-$leadInfo  = '' !== $lead_hash ? webinarignition_get_lead_info( $lead_hash, $webinar_data, false ) : false;
+// Stufe B FUND 2 (2026-10-02): resolve through the ONE guarded resolver so a numeric foreign
+// ?lid cannot hand a logged-in host without preview a foreign lead (host preview exempt).
+$leadInfo  = '' !== $lead_hash
+	? ( function_exists( 'wi_resolve_participant_lead' )
+		? wi_resolve_participant_lead( $lead_hash, $webinar_data, false )
+		: webinarignition_get_lead_info( $lead_hash, $webinar_data, false ) )
+	: false;
 $wi_room_countdown_anchor = function_exists( 'webinarignition_wi_event_countdown_anchor' )
 	? webinarignition_wi_event_countdown_anchor( $webinar_data, ( ! empty( $leadInfo ) && is_object( $leadInfo ) ) ? $leadInfo : null )
 	: null;
 ?>
 <div id="webinarHeader">
-	<?php if ( $wi_can_live_host_cta_controls && function_exists( 'wi_interactive_webinar_enabled' ) && wi_interactive_webinar_enabled() && ( 'live' === $webinar_type ) ) : ?>
+	<?php if ( $wi_can_live_host_cta_controls && function_exists( 'wi_host_teleprompter_enabled' ) && wi_host_teleprompter_enabled() && ( 'live' === $webinar_type ) ) : ?>
 		<?php // Host-only strip: live webinar only (Tobias 13.09.); renders in the WP user locale, not the campaign language (§35). ?>
 		<?php $wi_room_prompter_restore = wi_room_host_locale_enter(); ?>
 		<?php include WEBINARIGNITION_PATH . 'inc/lp/partials/webinar_page/webinar-prompter-room.php'; ?>
@@ -512,7 +518,11 @@ $wi_room_countdown_anchor = function_exists( 'webinarignition_wi_event_countdown
 				<?php
 				$wi_host_avatar_src = function_exists( 'webinarignition_get_host_image_url' ) ? webinarignition_get_host_image_url( $webinar_data ) : '';
 				$wi_gravatar_email  = function_exists( 'webinarignition_get_host_avatar_email' ) ? webinarignition_get_host_avatar_email( $webinar_data ) : '';
-				$wi_gravatar_url    = 'https://gravatar.com/';
+				// Gravatar's real editor. The old link pointed at gravatar.com/?email=… and landed on
+				// the homepage, pre-filling nothing (the editor takes no email in the URL any more).
+				// We land on the avatar editor and carry the host mail as a hint so the host sees
+				// which identity to manage.
+				$wi_gravatar_url    = 'https://gravatar.com/profile/avatars';
 				if ( '' !== $wi_gravatar_email ) {
 					$wi_gravatar_url = add_query_arg( 'email', rawurlencode( $wi_gravatar_email ), $wi_gravatar_url );
 				}

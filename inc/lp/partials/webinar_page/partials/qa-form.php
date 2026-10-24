@@ -75,7 +75,7 @@ if ( 'custom' === trim($webinar_data->webinar_qa) ) {
 				type="button"
 				class="button wiButton wiButton-lg wiButton-block addedArrow wi-fse-primary-cta"
 				data-app_id="<?php echo esc_html( $webinar_id ); ?>"
-				data-video_live_time="<?php echo ( webinarignition_is_auto( $webinar_data ) ) ? esc_attr( $lead->date_picked_and_live ) : esc_attr( $webinar_data->webinar_date ) . ' ' . esc_attr( $webinar_data->webinar_start_time ); ?>"
+				data-video_live_time="<?php echo ( webinarignition_is_auto( $webinar_data ) ) ? esc_attr( function_exists( 'wi_lead_date_picked_and_live_string' ) ? wi_lead_date_picked_and_live_string( $lead ) : ( is_object( $lead ) && isset( $lead->date_picked_and_live ) ? (string) $lead->date_picked_and_live : '' ) ) : esc_attr( isset( $webinar_data->webinar_date ) ? $webinar_data->webinar_date : '' ) . ' ' . esc_attr( isset( $webinar_data->webinar_start_time ) ? $webinar_data->webinar_start_time : '' ); ?>"
 			>
 				<?php webinarignition_display( $webinar_data->webinar_qa_button, __( 'Submit Your Question', 'webinar-ignition' ) ); ?>
 			</button>

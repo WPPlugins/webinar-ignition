@@ -20,22 +20,50 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-if ( ! function_exists( 'wi_host_task_bar_is_staging_enabled' ) ) {
+if ( ! function_exists( 'wi_host_task_bar_is_enabled' ) ) {
 	/**
-	 * Staging-only gate (Tobias 2026-09-13): the strip's deep links are still wrong for the
-	 * call-to-action on live/evergreen campaigns, so it must not reach customer production
-	 * yet. Visible only on the approved smoke/staging hosts (CW staging first of all) until
-	 * the links are corrected and it is released on purpose. Overridable with the
-	 * WI_HOST_TASK_BAR_ENABLED constant or the wi_host_task_bar_enabled filter.
+	 * Master switch for the strip. Released to every host on 2026-09-30 (Tobias): the
+	 * call-to-action deep link was corrected (4.19.494) and the layout was reviewed on staging
+	 * with the host, so the old smoke-host-only gate is gone. The strip stays host-only anyway
+	 * (is_user_logged_in() + manage_options below), so participants never see it. Still
+	 * overridable: set the WI_HOST_TASK_BAR_ENABLED constant or the wi_host_task_bar_enabled
+	 * filter to false to switch it off again.
 	 *
 	 * @return bool
 	 */
-	function wi_host_task_bar_is_staging_enabled() {
+	function wi_host_task_bar_is_enabled() {
 		if ( defined( 'WI_HOST_TASK_BAR_ENABLED' ) ) {
 			return (bool) apply_filters( 'wi_host_task_bar_enabled', (bool) WI_HOST_TASK_BAR_ENABLED );
 		}
-		$enabled = function_exists( 'wi_webinar_sandbox_is_smoke_site' ) && wi_webinar_sandbox_is_smoke_site();
-		return (bool) apply_filters( 'wi_host_task_bar_enabled', $enabled );
+		return (bool) apply_filters( 'wi_host_task_bar_enabled', true );
+	}
+}
+
+if ( ! function_exists( 'wi_wi_shortcode_campaign_id' ) ) {
+	/**
+	 * Campaign id from a [wi_webinar_block id=...] shortcode — tolerant against builder-escaped
+	 * quotes because it decodes them first through the ONE shared source
+	 * {@see wi_normalize_shortcode_quotes()} (inc/wi-builder-context.php): JSON-unicode (\u0022
+	 * \u0027), backslash-escaped (\" \'), HTML entities (&quot; &apos; &#34; &#39; &#x22; &#x27;)
+	 * and the plain form all collapse to a plain quote before matching. #Builder-Escape
+	 * (Fremd-Fund 2026-09-27): the old regex demanded a literal quote, so an escaped page
+	 * resolved to campaign 0 (no mini, no task strip, no host CTA bar). Unchanged in scope:
+	 * ONLY wi_webinar_block with a numeric id.
+	 *
+	 * @param string $text Raw post_content or a builder meta copy.
+	 * @return int Campaign id, or 0 when nothing matches.
+	 */
+	function wi_wi_shortcode_campaign_id( $text ) {
+		$text = (string) $text;
+		if ( '' === $text ) {
+			return 0;
+		}
+		// #Builder-Escape: decode every builder quote form once via the shared normalizer
+		// (inc/wi-builder-context.php, always loaded), then match with one plain id regex.
+		if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+			$text = wi_normalize_shortcode_quotes( $text );
+		}
+		return preg_match( '/\[wi_webinar_block[^\]]*?\bid\s*=\s*["\']?(\d+)/i', $text, $m ) ? absint( $m[1] ) : 0;
 	}
 }
 
@@ -61,14 +89,26 @@ if ( ! function_exists( 'wi_host_task_bar_resolve_campaign_id' ) ) {
 		if ( $webinar_id < 1 && $post_id > 0 ) {
 			$post = get_post( $post_id );
 			if ( $post instanceof WP_Post ) {
+				// #Builder-Escape (Fremd-Fund 2026-09-27): Kubio/Gutenberg speichern den Shortcode
+				// JSON-escaped ("id=\u0022238\u0022"), WPBakery/Elementor teils als \" bzw. &quot;/
+				// &#34;/&apos;/&#39;. Die alte Regex verlangte ein echtes Quote -> kein Treffer ->
+				// Kampagne 0 -> weder Mini noch Aufgabenleiste. Die tolerante Regex lebt jetzt EIN
+				// Mal in wi_wi_shortcode_campaign_id(), das beide Aufrufer nutzen; sonst unveraendert:
+				// NUR wi_webinar_block mit numerischem id (keine fremden Zahlen).
 				$content = (string) $post->post_content;
-				if ( '' !== $content && preg_match( '/\[wi_webinar_block[^\]]*?\bid\s*=\s*["\']?(\d+)/i', $content, $matches ) ) {
-					$webinar_id = absint( $matches[1] );
+				if ( '' !== $content ) {
+					$matched = wi_wi_shortcode_campaign_id( $content );
+					if ( $matched > 0 ) {
+						$webinar_id = $matched;
+					}
 				}
 				if ( $webinar_id < 1 ) {
 					$vc_raw = (string) get_post_meta( $post_id, '_wpb_post_content', true );
-					if ( '' !== $vc_raw && preg_match( '/\[wi_webinar_block[^\]]*?\bid\s*=\s*["\']?(\d+)/i', $vc_raw, $matches ) ) {
-						$webinar_id = absint( $matches[1] );
+					if ( '' !== $vc_raw ) {
+						$matched = wi_wi_shortcode_campaign_id( $vc_raw );
+						if ( $matched > 0 ) {
+							$webinar_id = $matched;
+						}
 					}
 				}
 			}
@@ -139,17 +179,108 @@ if ( ! function_exists( 'wi_host_task_bar_task_url' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_host_task_bar_surface_task_ids' ) ) {
+	/**
+	 * Which open-task ids belong to a participant surface. Tobias 2026-09-24 "page first": the strip
+	 * shows a surface-local row ("On this page") above the campaign-wide row ("Your next step"), so a
+	 * task that fixes the page the host is looking at beats the general briefing. Only ids that
+	 * open_tasks_for_campaign() can emit are mapped; anything unknown stays campaign-wide.
+	 *
+	 * @param string $surface registration | thankyou | webinar.
+	 * @return string[]
+	 */
+	function wi_host_task_bar_surface_task_ids( $surface ) {
+		$map = array(
+			// Registration-page teaser video (lp_cta_video_*).
+			'registration' => array( 'reg_video' ),
+			// The thank-you page has no open-task source of its own today.
+			'thankyou'     => array(),
+			// Only the room VIDEO is genuinely room-local. The 100ms items are NOT: their deep
+			// link points into admin tab2/we_edit_webinar_video or the Freemius pricing page, so
+			// they belong to the campaign-wide row, not to "On this page" (Prüfer 2026-09-24).
+			'webinar'      => array( 'room_video' ),
+		);
+		$surface = (string) $surface;
+		return isset( $map[ $surface ] ) ? $map[ $surface ] : array();
+	}
+}
+
+if ( ! function_exists( 'wi_host_task_bar_example_text' ) ) {
+	/**
+	 * The example instruction a pill drops into the Mini agent's input (never sent automatically).
+	 * task.msg from the Studio's facts.tasks is NOT reachable here (see collect docblock), so this is
+	 * a small, localized host-language map (§35) keyed by the same open-task ids. Unknown ids fall
+	 * back to the Studio's own generic phrasing so a new task never arrives without a usable text.
+	 *
+	 * @param string $task_id    Task id from open_tasks_for_campaign().
+	 * @param string $label      Already-translated label (fallback text source).
+	 * @return string
+	 */
+	function wi_host_task_bar_example_text( $task_id, $label ) {
+		$map = array(
+			'reg_video'     => __( 'Add a short video to the registration page that gets people excited to join.', 'webinar-ignition' ),
+			'mails'         => __( 'Write the confirmation and reminder emails for this webinar: two before and one after, in the tone of my topic.', 'webinar-ignition' ),
+			'room_video'    => __( 'Set up the video for the webinar room so the replay plays.', 'webinar-ignition' ),
+			'100ms_license' => __( 'Help me activate the studio (100ms) so I can stream this webinar live.', 'webinar-ignition' ),
+			'100ms_token'   => __( 'Set up 100ms for this webinar so the live room works.', 'webinar-ignition' ),
+			'cta'           => __( 'Set up a call to action for this webinar and place it at the right moment.', 'webinar-ignition' ),
+		);
+		$task_id = (string) $task_id;
+		if ( isset( $map[ $task_id ] ) ) {
+			return (string) $map[ $task_id ];
+		}
+		/* translators: %s: open task label. Mirrors the Studio fallback phrasing. */
+		return sprintf( __( 'Let’s do this task now: %s', 'webinar-ignition' ), (string) $label );
+	}
+}
+
+if ( ! function_exists( 'wi_host_task_bar_make_pill' ) ) {
+	/**
+	 * Normalise one pill: id / label / deep-link url / example text / tone.
+	 *
+	 * @param string      $id    Task id.
+	 * @param string      $label Translated label.
+	 * @param string      $url   Deep-link fallback (wi_host_task_bar_task_url).
+	 * @param string|null $text  Example instruction; null = derive from the id/label map.
+	 * @return array
+	 */
+	function wi_host_task_bar_make_pill( $id, $label, $url, $text = null ) {
+		return array(
+			'id'    => (string) $id,
+			'label' => (string) $label,
+			'url'   => (string) $url,
+			'text'  => ( null === $text ) ? wi_host_task_bar_example_text( $id, $label ) : (string) $text,
+			'tone'  => '',
+		);
+	}
+}
+
 if ( ! function_exists( 'wi_host_task_bar_collect_tasks' ) ) {
 	/**
 	 * Decide whether this request gets the strip and which tasks it shows. Pure decision, no
 	 * output and no enqueue, so it can run early (wp_enqueue_scripts) while the markup is still
 	 * printed late (wp_footer).
 	 *
-	 * @return array Up to three task rows (id/label/url); empty array when the strip must not show.
+	 * Two groups (Tobias 2026-09-24):
+	 *   page - open tasks whose id belongs to the surface the host is on (page first).
+	 *   next - campaign-wide open essentials (briefing/mails first), then the rest.
+	 *
+	 * facts.tasks is NOT reachable from here: the frontend Mini agent (surface 'fea') sends only
+	 * {existing_webinar_id, page_url, surface} as facts (assets/wi-frontend-edit-agent.js
+	 * feaTurnFacts(), ~line 621) and the chat REST handler takes $facts straight from the request
+	 * (inc/wi-agent-chat.php, POST /agent/chat callback, ~line 12000) - the campaign's stored
+	 * facts.tasks live in the separate Studio session and never travel on a fea turn. Both groups
+	 * are therefore fed from open_tasks_for_campaign(), no blind flight on state the agent cannot see.
+	 *
+	 * NO remote calls on this path (Prüfer 2026-09-24): the strip runs on every host page view, so
+	 * it must never touch preflight readiness (Node-health wp_remote_get, Freemius version) - that
+	 * data is loaded asynchronously by the Studio only. One source, cheap: open_tasks_for_campaign().
+	 *
+	 * @return array Empty when the strip must not show; otherwise webinar_id / surface / page / next.
 	 */
 	function wi_host_task_bar_collect_tasks() {
-		// Staging-only while the deep links are being corrected (Tobias 2026-09-13).
-		if ( ! wi_host_task_bar_is_staging_enabled() ) {
+		// Released to every host 2026-09-30 (Tobias); false via the constant/filter switches it off.
+		if ( ! wi_host_task_bar_is_enabled() ) {
 			return array();
 		}
 		// manage_options is the capability the WI dashboard menu itself requires (inc/menu.php),
@@ -185,7 +316,7 @@ if ( ! function_exists( 'wi_host_task_bar_collect_tasks' ) ) {
 		// docblock: "polish - always offered ... the caller's cue to say so"), not open work -
 		// this strip only ever shows real, still-open essentials.
 		$polish_ids = array( 'deeper', 'reg' );
-		$tasks      = array();
+		$essentials = array();
 		foreach ( $open_tasks as $task ) {
 			if ( ! is_array( $task ) || empty( $task['id'] ) || empty( $task['label'] ) ) {
 				continue;
@@ -193,21 +324,66 @@ if ( ! function_exists( 'wi_host_task_bar_collect_tasks' ) ) {
 			if ( in_array( $task['id'], $polish_ids, true ) ) {
 				continue;
 			}
-			$tasks[] = array(
-				'id'    => (string) $task['id'],
-				'label' => (string) $task['label'],
-				'url'   => wi_host_task_bar_task_url( (string) $task['id'], $webinar_id, $webinar_data ),
+			$essentials[] = wi_host_task_bar_make_pill(
+				(string) $task['id'],
+				(string) $task['label'],
+				wi_host_task_bar_task_url( (string) $task['id'], $webinar_id, $webinar_data )
 			);
-			if ( count( $tasks ) >= 3 ) {
-				break;
+		}
+		if ( empty( $essentials ) ) {
+			return array();
+		}
+
+		// Which surface is the host on? Same resolution the Mini agent itself uses (one source),
+		// guarded so an older include order can never fatal here.
+		$surface = function_exists( 'wi_frontend_edit_agent_surface' )
+			? (string) wi_frontend_edit_agent_surface( $webinar_id, $post_id )
+			: 'registration';
+		$surface_ids = wi_host_task_bar_surface_task_ids( $surface );
+
+		$page_tasks = array();
+		$next_tasks = array();
+		foreach ( $essentials as $pill ) {
+			if ( in_array( $pill['id'], $surface_ids, true ) ) {
+				$page_tasks[] = $pill;
+			} else {
+				$next_tasks[] = $pill;
 			}
 		}
-		if ( empty( $tasks ) ) {
+		// Page first, but never let one surface swallow the whole strip.
+		$page_tasks = array_slice( $page_tasks, 0, 3 );
+
+		// Briefing (mails) green-first: the confirmation/reminder emails are the recommended next
+		// step, so they lead the campaign-wide row; the remaining essentials keep their urgency
+		// order from open_tasks_for_campaign().
+		$briefing = null;
+		$rest     = array();
+		foreach ( $next_tasks as $pill ) {
+			if ( 'mails' === $pill['id'] ) {
+				$briefing = $pill;
+			} else {
+				$rest[] = $pill;
+			}
+		}
+		$next_tasks = ( null !== $briefing ) ? array_merge( array( $briefing ), $rest ) : $rest;
+		// "Briefing (mails) green first" (Tobias 2026-09-24): the emails task leads the row AND
+		// carries the positive/green tone - it is the recommended next step, not a warning.
+		foreach ( $next_tasks as $i => $pill ) {
+			if ( 'mails' === $pill['id'] ) {
+				$next_tasks[ $i ]['tone'] = 'briefing';
+			}
+		}
+
+		$next_tasks = array_slice( $next_tasks, 0, 6 );
+
+		if ( empty( $page_tasks ) && empty( $next_tasks ) ) {
 			return array();
 		}
 		return array(
 			'webinar_id' => $webinar_id,
-			'tasks'      => $tasks,
+			'surface'    => $surface,
+			'page'       => $page_tasks,
+			'next'       => $next_tasks,
 		);
 	}
 }
@@ -224,7 +400,7 @@ if ( ! function_exists( 'wi_host_task_bar_enqueue' ) ) {
 	 */
 	function wi_host_task_bar_enqueue() {
 		$resolved = wi_host_task_bar_collect_tasks();
-		if ( empty( $resolved['tasks'] ) ) {
+		if ( empty( $resolved['page'] ) && empty( $resolved['next'] ) ) {
 			return;
 		}
 		$GLOBALS['wi_host_task_bar_resolved'] = $resolved;
@@ -242,14 +418,25 @@ if ( ! function_exists( 'wi_host_task_bar_enqueue' ) ) {
 			WEBINARIGNITION_VERSION,
 			true
 		);
+		$ids = array_merge(
+			! empty( $resolved['page'] ) ? wp_list_pluck( $resolved['page'], 'id' ) : array(),
+			! empty( $resolved['next'] ) ? wp_list_pluck( $resolved['next'], 'id' ) : array()
+		);
 		wp_localize_script(
 			'wi-host-task-bar',
 			'wiHostTaskBarData',
 			array(
-				// Session-only dismissal, scoped to this webinar + this exact task list, so the
-				// strip reappears on the next visit while the tasks are still open (no
-				// permanent hide) and reappears immediately if the open-task list changes.
-				'dismissKey' => 'wi_host_task_bar_dismissed_' . $resolved['webinar_id'] . '_' . md5( wp_json_encode( wp_list_pluck( $resolved['tasks'], 'id' ) ) ),
+				// Session-only COLLAPSE (Tobias 2026-09-24: no more silent dismissal): remembering
+				// the collapsed state keeps the strip out of the way, but the small toggle icon by
+				// the Mini agent can always bring the pills back. Scoped to this webinar + this exact
+				// pill list, so it reappears open on the next visit (or immediately if the list
+				// changes) while work is still open.
+				'collapseKey' => 'wi_host_task_bar_collapsed_' . $resolved['webinar_id'] . '_' . md5( wp_json_encode( $ids ) ),
+				'i18n'        => array(
+					'hide'   => __( 'Hide setup tips', 'webinar-ignition' ),
+					'show'   => __( 'Show setup tips', 'webinar-ignition' ),
+					'label'  => __( 'Setup tips for this webinar', 'webinar-ignition' ),
+				),
 			)
 		);
 	}
@@ -264,20 +451,57 @@ if ( ! function_exists( 'wi_host_task_bar_render' ) ) {
 	 */
 	function wi_host_task_bar_render() {
 		$resolved = isset( $GLOBALS['wi_host_task_bar_resolved'] ) ? $GLOBALS['wi_host_task_bar_resolved'] : array();
-		if ( empty( $resolved['tasks'] ) || ! is_array( $resolved['tasks'] ) ) {
+		$page     = ( isset( $resolved['page'] ) && is_array( $resolved['page'] ) ) ? $resolved['page'] : array();
+		$next     = ( isset( $resolved['next'] ) && is_array( $resolved['next'] ) ) ? $resolved['next'] : array();
+		if ( empty( $page ) && empty( $next ) ) {
 			return;
 		}
 
 		// Host-only chrome: its aria labels follow the WP user locale (§35).
 		$wi_task_bar_render_restore = function_exists( 'wi_room_host_locale_enter' ) ? wi_room_host_locale_enter() : null;
-		echo '<div id="wi-host-task-bar" class="wi-host-task-bar" role="complementary" aria-label="' . esc_attr__( 'Open setup tasks for this webinar', 'webinar-ignition' ) . '" hidden>';
-		echo '<ul class="wi-host-task-bar__list">';
-		foreach ( $resolved['tasks'] as $task ) {
-			echo '<li class="wi-host-task-bar__item"><a class="wi-host-task-bar__link" href="' . esc_url( $task['url'] ) . '">' . esc_html( $task['label'] ) . '</a></li>';
-		}
-		echo '</ul>';
-		echo '<button type="button" class="wi-host-task-bar__dismiss" aria-label="' . esc_attr__( 'Dismiss', 'webinar-ignition' ) . '">&times;</button>';
+		$aria   = __( 'Open setup tasks for this webinar', 'webinar-ignition' );
+		$legend = array(
+			'page' => __( 'On this page', 'webinar-ignition' ),
+			'next' => __( 'Your next step', 'webinar-ignition' ),
+		);
+
+		$render_group = function ( $group, $pills ) use ( $legend ) {
+			if ( empty( $pills ) ) {
+				return;
+			}
+			echo '<div class="wi-host-task-bar__row" data-group="' . esc_attr( $group ) . '">';
+			echo '<span class="wi-host-task-bar__legend">' . esc_html( $legend[ $group ] ) . '</span>';
+			echo '<ul class="wi-host-task-bar__pills">';
+			foreach ( $pills as $pill ) {
+				$cls = 'wi-host-task-bar__pill';
+				if ( ! empty( $pill['tone'] ) ) {
+					$cls .= ' is-' . sanitize_html_class( (string) $pill['tone'] );
+				}
+				// The <a href> is the real fallback (Regel 6): no JS or no Mini agent on the page =>
+				// the host still reaches the exact settings screen. With the Mini present, the JS
+				// intercepts the click and only pre-fills the input (never sends).
+				echo '<li class="wi-host-task-bar__item">';
+				echo '<a class="' . esc_attr( $cls ) . '" href="' . esc_url( $pill['url'] ) . '"'
+					. ' data-text="' . esc_attr( $pill['text'] ) . '"'
+					. ' title="' . esc_attr( $pill['text'] ) . '">'
+					. esc_html( $pill['label'] ) . '</a>';
+				echo '</li>';
+			}
+			echo '</ul></div>';
+		};
+
+		echo '<div id="wi-host-task-bar" class="wi-host-task-bar" role="complementary" aria-label="' . esc_attr( $aria ) . '" hidden>';
+		echo '<div class="wi-host-task-bar__rows">';
+		$render_group( 'page', $page );
+		$render_group( 'next', $next );
 		echo '</div>';
+		// Collapse (not dismiss): collapses to the small toggle icon by the Mini agent, which can
+		// bring the pills right back - the state is only remembered for this browser tab session.
+		echo '<button type="button" class="wi-host-task-bar__collapse" aria-label="' . esc_attr__( 'Hide setup tips', 'webinar-ignition' ) . '" title="' . esc_attr__( 'Hide setup tips', 'webinar-ignition' ) . '"><span aria-hidden="true">&#9660;</span></button>';
+		echo '</div>';
+		// The collapsed stand-in: a small icon near the Mini agent (window.wiFea global). Rendered
+		// here so it exists even before the JS decides the initial collapsed/open state.
+		echo '<button type="button" id="wi-host-task-bar-toggle" class="wi-host-task-bar-toggle" aria-label="' . esc_attr__( 'Show setup tips', 'webinar-ignition' ) . '" title="' . esc_attr__( 'Show setup tips', 'webinar-ignition' ) . '" hidden><span aria-hidden="true">&#9776;</span></button>';
 		if ( is_callable( $wi_task_bar_render_restore ) ) {
 			call_user_func( $wi_task_bar_render_restore );
 		}

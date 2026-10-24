@@ -53,7 +53,11 @@ if ( ! $wi_ty_is_preview && ( empty( $lead ) || ! is_object( $lead ) || ( isset(
 if ( ! $wi_ty_is_preview && ( empty( $lead ) || ! is_object( $lead ) || ( isset( $lead->ID ) && '11111' === (string) $lead->ID ) ) && function_exists( 'webinarignition_get_lead_info' ) && ! empty( $_GET['lid'] ) ) {
 	$wi_ty_req_lid = trim( rawurldecode( sanitize_text_field( wp_unslash( $_GET['lid'] ) ) ) );
 	if ( '' !== $wi_ty_req_lid && 0 !== strcasecmp( $wi_ty_req_lid, '[lead_id]' ) ) {
-		$wi_ty_req_lead = webinarignition_get_lead_info( $wi_ty_req_lid, $webinar_data );
+		// Hash-gate: resolve through the ONE guarded resolver so a numeric ?lid never renders a
+		// stranger's date/identity on the ticket (host preview exempt).
+		$wi_ty_req_lead = function_exists( 'wi_resolve_participant_lead' )
+			? wi_resolve_participant_lead( $wi_ty_req_lid, $webinar_data, false )
+			: webinarignition_get_lead_info( $wi_ty_req_lid, $webinar_data );
 		if ( is_object( $wi_ty_req_lead ) ) {
 			$lead = $wi_ty_req_lead;
 		}

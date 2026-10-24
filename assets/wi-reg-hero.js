@@ -44,6 +44,20 @@
     return field;
   }
 
+  /* Which way does the registration form lie from the button? Right/left/up/down on the
+     dominant axis, so the hand on the button always points at the real form (the button's
+     href is #optEmail). Falls back to '' when the field is unknown. */
+  function handDirection(button, field) {
+    if (!button || !field || !button.getBoundingClientRect || !field.getBoundingClientRect) return '';
+    var b = button.getBoundingClientRect();
+    var f = field.getBoundingClientRect();
+    if (!b.width && !b.height) return '';
+    var dx = (f.left + f.width / 2) - (b.left + b.width / 2);
+    var dy = (f.top + f.height / 2) - (b.top + b.height / 2);
+    if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? 'right' : 'left';
+    return dy >= 0 ? 'down' : 'up';
+  }
+
   function init(root) {
     if (!root || root.dataset.wiRhInit === '1') return;
     root.dataset.wiRhInit = '1';
@@ -88,6 +102,31 @@
     }
 
     var cta = root.querySelector('.wi-rh-cta a, .wi-rh-cta button, [data-wi-hero-cta]');
+    var ctaWrap = cta ? (cta.closest('.wi-rh-cta') || cta) : null;
+    var ctaField = findEmailField(root);
+    var handRaf = 0;
+
+    /* Point the hand on the button at the real registration form, whatever the layout:
+       beside it on desktop, below it on mobile, or (rarely) above/left. Recomputed on
+       slide change, resize, scroll and once after layout settles. */
+    function updateHand() {
+      if (!ctaWrap) return;
+      var d = handDirection(cta, ctaField);
+      if (d) ctaWrap.setAttribute('data-wi-hand', d);
+      else ctaWrap.removeAttribute('data-wi-hand');
+    }
+    function scheduleHand() {
+      if (handRaf) return;
+      handRaf = window.requestAnimationFrame(function () {
+        handRaf = 0;
+        updateHand();
+      });
+    }
+    window.addEventListener('resize', scheduleHand, { passive: true });
+    window.addEventListener('scroll', scheduleHand, { passive: true });
+    updateHand();
+    window.setTimeout(updateHand, 400);
+
     var durations = (root.dataset.durations || '').split(',').map(function (n) {
       return parseInt(n, 10) || 0;
     });
@@ -149,6 +188,7 @@
 
       paintBars();
       runCounters(slides[current]);
+      scheduleHand();
       restart();
     }
 

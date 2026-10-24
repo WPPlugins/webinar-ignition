@@ -222,6 +222,10 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
 } else {
     if ( isset( $_GET['lid'] ) ) {
         $lead_id = sanitize_text_field( $_GET['lid'] );
+        // Hash-gate: a numeric ?lid must not touch another lead's watch counters.
+        if ( function_exists( 'wi_external_lid_lookup_is_denied' ) && wi_external_lid_lookup_is_denied( $lead_id ) ) {
+            $lead_id = '';
+        }
     }
     if ( $is_replay ) {
         $wi_r_lid = ( isset( $_GET['lid'] ) ? sanitize_key( (string) wp_unslash( $_GET['lid'] ) ) : '' );

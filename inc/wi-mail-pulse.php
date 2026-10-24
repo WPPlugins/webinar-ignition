@@ -398,6 +398,75 @@ if ( ! function_exists( 'wi_mail_cron_bootstrap_driver' ) ) {
 }
 add_action( 'init', 'wi_mail_cron_bootstrap_driver', 23 );
 
+if ( ! function_exists( 'wi_mail_pulse_shutdown_memory_tight' ) ) {
+
+	/**
+	 * True when the PHP memory limit is nearly exhausted.
+	 *
+	 * A 'shutdown' hook runs after the visitor's page is already built. If memory is almost
+	 * gone, any further cache/transient work risks the "Allowed memory size exhausted" fatal
+	 * that replaces an otherwise fine response with a white error screen (seen on Cloudways
+	 * 2026-10-03/04 on the WI dashboard). In that situation the pulse is simply skipped: the
+	 * next request retries it, so nothing is lost — but the visitor keeps their page.
+	 *
+	 * @return bool
+	 */
+	function wi_mail_pulse_shutdown_memory_tight() {
+		$limit = ini_get( 'memory_limit' );
+		$limit_bytes = 0;
+		if ( $limit && -1 !== (int) $limit ) {
+			$limit_bytes = (int) $limit;
+			switch ( strtolower( substr( trim( (string) $limit ), -1 ) ) ) {
+				case 'g':
+					$limit_bytes *= 1024 * 1024 * 1024;
+					break;
+				case 'm':
+					$limit_bytes *= 1024 * 1024;
+					break;
+				case 'k':
+					$limit_bytes *= 1024;
+					break;
+			}
+		}
+		// Wenn PHP unbegrenzt meldet (z. B. unter WP-CLI), zaehlt das WordPress-Kontingent.
+		if ( $limit_bytes <= 0 && defined( 'WP_MEMORY_LIMIT' ) && function_exists( 'wp_convert_hr_to_bytes' ) ) {
+			$limit_bytes = (int) wp_convert_hr_to_bytes( WP_MEMORY_LIMIT );
+		}
+		if ( $limit_bytes <= 0 ) {
+			return false; // Unlimited.
+		}
+		return memory_get_usage( true ) >= (int) ( $limit_bytes * 0.8 );
+	}
+}
+
+if ( ! function_exists( 'wi_mail_pulse_shutdown_safe' ) ) {
+
+	/**
+	 * Run a shutdown-time pulse callback without ever letting it fatal the response.
+	 *
+	 * Two independent hazards are handled here, because both broke real requests:
+	 * 1. Memory: a shutdown hook must not push PHP over the limit (white error screen).
+	 * 2. Exceptions/Errors: PHP 8.4 turns the Redis drop-in's "clone of an uncloneable
+	 *    object" into a fatal Error that bubbles through wp_cache_get()/get_transient().
+	 *    Catching Throwable keeps a cache backend glitch from reaching the visitor.
+	 *
+	 * @param callable $cb Callback to run.
+	 * @return void
+	 */
+	function wi_mail_pulse_shutdown_safe( $cb ) {
+		if ( wi_mail_pulse_shutdown_memory_tight() ) {
+			return;
+		}
+		try {
+			call_user_func( $cb );
+		} catch ( \Throwable $e ) {
+			if ( function_exists( 'error_log' ) ) {
+				error_log( 'WI mail pulse shutdown skipped: ' . $e->getMessage() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			}
+		}
+	}
+}
+
 if ( ! function_exists( 'wi_mail_pulse_finish_response_early' ) ) {
 
 	/**
@@ -440,6 +509,18 @@ if ( ! function_exists( 'wi_mail_pulse_init_slot_check' ) ) {
 	 * @return void
 	 */
 	function wi_mail_pulse_init_slot_check() {
+		wi_mail_pulse_shutdown_safe( 'wi_mail_pulse_init_slot_check_body' );
+	}
+}
+
+if ( ! function_exists( 'wi_mail_pulse_init_slot_check_body' ) ) {
+
+	/**
+	 * Body of the shutdown slot check (see wi_mail_pulse_init_slot_check()).
+	 *
+	 * @return void
+	 */
+	function wi_mail_pulse_init_slot_check_body() {
 		if ( ( function_exists( 'wp_doing_cron' ) && wp_doing_cron() ) || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
 			return;
 		}
@@ -468,6 +549,18 @@ if ( ! function_exists( 'wi_mail_pulse_shutdown_wake' ) ) {
 	 * @return void
 	 */
 	function wi_mail_pulse_shutdown_wake() {
+		wi_mail_pulse_shutdown_safe( 'wi_mail_pulse_shutdown_wake_body' );
+	}
+}
+
+if ( ! function_exists( 'wi_mail_pulse_shutdown_wake_body' ) ) {
+
+	/**
+	 * Body of the shutdown wake (see wi_mail_pulse_shutdown_wake()).
+	 *
+	 * @return void
+	 */
+	function wi_mail_pulse_shutdown_wake_body() {
 		if ( ( function_exists( 'wp_doing_cron' ) && wp_doing_cron() ) || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
 			return;
 		}

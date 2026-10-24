@@ -1089,6 +1089,43 @@ body.wi-ty-gb-page .thankyou-page-container .webinarURLHeadline2 {
 body.wi-ty-gb-page {
 	color: var(--wi-text-color, var(--wi-fse-body-text, var(--wp--preset--color--contrast, #1d2327))) !important;
 }
+
+/*
+ * Participant standard-label rows are LEFT-aligned (Tobias 2026-10-05).
+ *
+ * Why this is explicit: a block theme (Bravada here, and other FSE/classic themes) puts
+ * `text-align: center` on its content wrappers, and the centred `dateHeadline`/`tyHeadline`
+ * values then made the Session:/Host:/date lines look centred while the icon sat at the left
+ * edge — an unaligned, "floating" look. The rows must read like a list: icon left, text
+ * directly beside it, the whole row starting at the card's left edge — no matter which theme
+ * or render path (FSE two-column, .thankyou-page-container, or the wi-sc-hosted WPBakery stack).
+ * These rules do not touch the headline (which is meant to be centred) or the countdown tiles.
+ */
+body.wi-ty-gb-page .tyTicketWebinar,
+body.wi-ty-gb-page .tyTicketHost,
+body.wi-ty-gb-page .eventDate.ticketSectionNew.ts:not(.wi-live-dates-wrap),
+body.wi-ty-gb-page .webinarURL,
+body.wi-ty-gb-page .ticketSection.ticketSectionNew.ts.newticketTest {
+	justify-content: flex-start !important;
+	text-align: left !important;
+	margin-left: 0 !important;
+	margin-right: 0 !important;
+}
+
+body.wi-ty-gb-page .tyTicketWebinar .tyTicketInfoCopy,
+body.wi-ty-gb-page .tyTicketHost .tyTicketInfoCopy,
+body.wi-ty-gb-page .tyTicketWebinar .tyTicketInfoCopy > b,
+body.wi-ty-gb-page .tyTicketHost .tyTicketInfoCopy > b,
+body.wi-ty-gb-page .tyTicketWebinar .tyTicketInfoNewHeadline,
+body.wi-ty-gb-page .tyTicketHost .tyTicketInfoNewHeadline,
+body.wi-ty-gb-page .eventDate.ticketSectionNew.ts:not(.wi-live-dates-wrap) .dateInfo,
+body.wi-ty-gb-page .eventDate.ticketSectionNew.ts:not(.wi-live-dates-wrap) .dateHeadline,
+body.wi-ty-gb-page .eventDate.ticketSectionNew.ts:not(.wi-live-dates-wrap) .dateSubHeadline,
+body.wi-ty-gb-page .webinarURL .webinarURLHeadline {
+	text-align: left !important;
+	margin-left: 0 !important;
+	margin-right: 0 !important;
+}
 body.wi-ty-gb-page .thankyou-page-container,
 body.wi-ty-gb-page .thankyou-page-container .tyHeadlineContainer,
 body.wi-ty-gb-page .tyHeadlineContainer .tyHeadlineCopy,

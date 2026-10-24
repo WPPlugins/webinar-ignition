@@ -172,8 +172,19 @@ if ( ! function_exists( 'wi_short_link_base_target' ) ) {
 	 * @return string
 	 */
 	function wi_short_link_base_target( $row ) {
+		// A stored target that is ONLY a query string ("wi_8=Anna&register-now=1") is a field
+		// carrier, not a page: it has no scheme, no leading slash and no "?" — the base stays the
+		// campaign registration page (see wi_short_link_create). A real page URL or absolute path
+		// (with "http", "//" or "/") is returned as-is.
 		if ( is_object( $row ) && ! empty( $row->target_url ) ) {
-			return (string) $row->target_url;
+			$t = (string) $row->target_url;
+			$is_page = ( false !== strpos( $t, '?' ) )
+				|| ( 0 === strpos( $t, '/' ) )
+				|| ( false !== strpos( $t, '://' ) )
+				|| ( 0 === strpos( $t, '//' ) );
+			if ( $is_page ) {
+				return $t;
+			}
 		}
 
 		$campaign_id = is_object( $row ) ? absint( $row->campaign_id ) : 0;
@@ -202,6 +213,19 @@ if ( ! function_exists( 'wi_short_link_target_with_utm' ) ) {
 		$base = wi_short_link_base_target( $row );
 		$keys = array( 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'wi_go' );
 		$url  = remove_query_arg( $keys, $base );
+
+		// #wi_field: a query-only stored target carries the FIELD params for the hidden
+		// registration field (e.g. "wi_8=Anna&register-now"). They are not a page — they ride
+		// on top of the registration base and must survive every rebuild.
+		if ( is_object( $row ) && ! empty( $row->target_url ) && false !== strpos( (string) $row->target_url, '=' ) && false === strpos( (string) $row->target_url, '?' ) ) {
+			$carried = array();
+			wp_parse_str( (string) $row->target_url, $carried );
+			foreach ( $carried as $ck => $cv ) {
+				if ( is_scalar( $cv ) ) {
+					$url = add_query_arg( array( $ck => (string) $cv ), $url );
+				}
+			}
+		}
 
 		if ( is_object( $row ) ) {
 			$utm = array();
@@ -300,6 +324,38 @@ if ( ! function_exists( 'wi_short_link_create' ) ) {
 		if ( ! empty( $args['target'] ) ) {
 			$target = esc_url_raw( (string) $args['target'] );
 		}
+		// #wi_field (Tobias 2026-10-08): a link can CARRY a form-field value that the participant
+		// never types — e.g. "who referred this person" (affiliate/partner name). The pair is
+		// stored ON the link, so the same generated link always fills the same field, whoever
+		// clicks it. Two things travel together and must not be confused:
+		//   * the UTM params  -> filter the registrant list in the statistics;
+		//   * this FIELD value -> lands in the hidden registration field and can be handed on
+		//     (e.g. to a shop). A UTM value is NOT recoverable as a field value, so both exist.
+		// Values are query params (name => value) and are appended to the stored target_url, so
+		// wi_short_link_target_with_utm() rebuilds the final URL with them (it only ever strips
+		// the utm_*/wi_go keys). The prefill gate is satisfied by adding "register-now", the same
+		// flag a normal prefill link uses — without it the hidden value would not be filled.
+		$wi_sl_fields = array();
+		if ( isset( $args['fields'] ) && is_array( $args['fields'] ) ) {
+			foreach ( $args['fields'] as $wi_sl_fk => $wi_sl_fv ) {
+				$wi_sl_fk = is_string( $wi_sl_fk ) ? trim( $wi_sl_fk ) : '';
+				if ( '' === $wi_sl_fk || ! is_scalar( $wi_sl_fv ) ) {
+					continue;
+				}
+				// Query-param shape only: letters/digits/underscore/dash, never utm_* or reserved.
+				if ( ! preg_match( '/^[A-Za-z0-9_\-]{1,64}$/', $wi_sl_fk ) ) {
+					continue;
+				}
+				if ( 0 === strpos( $wi_sl_fk, 'utm_' ) || in_array( $wi_sl_fk, array( 'wi_go', 'register-now' ), true ) ) {
+					continue;
+				}
+				$wi_sl_fv = sanitize_text_field( (string) $wi_sl_fv );
+				if ( '' === $wi_sl_fv ) {
+					continue;
+				}
+				$wi_sl_fields[ $wi_sl_fk ] = $wi_sl_fv;
+			}
+		}
 
 		$utm = array(
 			'utm_source'   => ( isset( $args['utm_source'] ) && '' !== (string) $args['utm_source'] ) ? sanitize_text_field( (string) $args['utm_source'] ) : $spec['source'],
@@ -320,6 +376,22 @@ if ( ! function_exists( 'wi_short_link_create' ) ) {
 		$table = wi_short_link_table();
 		$now   = current_time( 'mysql' );
 		$by    = get_current_user_id();
+
+		// #wi_field: fold the hidden-field params into the stored target. A real target keeps its
+		// page and gets the params appended; without a target the value is stored query-only, so
+		// the base stays the campaign registration page (wi_short_link_base_target knows this).
+		if ( ! empty( $wi_sl_fields ) ) {
+			// The prefill gate ("register-now") must be part of the link, otherwise the hidden
+			// value is not filled on the page. The link IS the prefill link, so set it here.
+			$wi_sl_fields['register-now'] = '1';
+			$wi_sl_qs = http_build_query( $wi_sl_fields, '', '&', PHP_QUERY_RFC3986 );
+			if ( '' === $target ) {
+				$target = $wi_sl_qs;
+			} else {
+				$sep    = ( false === strpos( $target, '?' ) ) ? '?' : '&';
+				$target = $target . $sep . $wi_sl_qs;
+			}
+		}
 
 		$inserted = $wpdb->insert(
 			$table,
@@ -369,6 +441,7 @@ if ( ! function_exists( 'wi_short_link_create' ) ) {
 			'target_url' => wi_short_link_base_target( $row ),
 			'full_url'   => wi_short_link_target_with_utm( $row ),
 			'utm'        => $utm,
+			'fields'     => $wi_sl_fields,
 		);
 	}
 }
@@ -494,6 +567,10 @@ if ( ! function_exists( 'wi_short_link_create_batch' ) ) {
 			$label   = isset( $source['label'] ) ? trim( (string) $source['label'] ) : '';
 			$word    = isset( $source['word'] ) ? (string) $source['word'] : '';
 			$cnt     = isset( $source['count'] ) ? (int) $source['count'] : 1;
+			// #wi_field: each source may carry its OWN field values (e.g. one link per person,
+			// each with a different "who referred this person"). When fields ARE set, the reuse
+			// path must NOT be taken — two persons must never end up on the same link.
+			$src_fields = ( isset( $source['fields'] ) && is_array( $source['fields'] ) ) ? $source['fields'] : array();
 			if ( $cnt < 1 ) {
 				$cnt = 1;
 			}
@@ -515,6 +592,10 @@ if ( ! function_exists( 'wi_short_link_create_batch' ) ) {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$row      = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `{$table}` WHERE campaign_id = %d AND channel = %s AND utm_content = '' ORDER BY id ASC LIMIT 1", $campaign_id, $chan ) );
 				$existing = is_object( $row ) ? $row : null;
+			}
+			// A source with its OWN field values is always a fresh link (per-person), never reused.
+			if ( ! empty( $src_fields ) ) {
+				$existing = null;
 			}
 
 			// Bereits in diesem Batch ausgegeben (wiederverwendet oder gerade neu angelegt)?
@@ -562,6 +643,7 @@ if ( ! function_exists( 'wi_short_link_create_batch' ) ) {
 						// gleiches Label nur beim ersten Link des Eintrags; weitere ohne Label,
 						// damit nichts kollidiert und jeder Link einen eigenen Code bekommt.
 						'utm_content' => ( 0 === $k ) ? $label : '',
+						'fields'      => $src_fields,
 					)
 				);
 				if ( is_wp_error( $created ) ) {
@@ -577,6 +659,7 @@ if ( ! function_exists( 'wi_short_link_create_batch' ) ) {
 					'channel'         => $chan,
 					'label'           => ( 0 === $k ) ? $label : '',
 					'utm'             => (array) $created['utm'],
+					'fields'          => (array) ( $created['fields'] ?? array() ),
 					'existing'        => false,
 					'count'           => $entry_count,
 					'requested_count' => $requested_count,
@@ -645,12 +728,21 @@ if ( ! function_exists( 'wi_short_link_stats' ) ) {
 					}
 				}
 
+				// #wi_field: show which form-field value a link carries (query-only stored target),
+				// so the host can tell the per-person links apart.
+				$wi_sl_carried = array();
+				if ( ! empty( $row->target_url ) && false !== strpos( (string) $row->target_url, '=' ) && false === strpos( (string) $row->target_url, '?' ) ) {
+					wp_parse_str( (string) $row->target_url, $wi_sl_carried );
+					unset( $wi_sl_carried['register-now'] );
+				}
+
 				$links[] = array(
 					'id'              => (int) $row->id,
 					'code'            => $code,
 					'short_url'       => home_url( '/' . $code ),
 					'channel'         => (string) $row->channel,
 					'label'           => isset( $row->utm_content ) ? (string) $row->utm_content : '',
+					'fields'          => $wi_sl_carried,
 					'utm'             => array(
 						'utm_source'   => isset( $row->utm_source ) ? (string) $row->utm_source : '',
 						'utm_medium'   => isset( $row->utm_medium ) ? (string) $row->utm_medium : '',

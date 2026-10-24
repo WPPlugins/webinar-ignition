@@ -875,8 +875,8 @@ if($send_mail){
 						$ics_lid = $out;
 				}
 				$translated_date = '';
-				$storedDateTime = $leadInfo->date_picked_and_live; // e.g. "2025-11-06 14:30"
-				$dateTime = DateTime::createFromFormat('Y-m-d H:i', $storedDateTime);
+				$storedDateTime = isset( $leadInfo->date_picked_and_live ) ? (string) $leadInfo->date_picked_and_live : ''; // e.g. "2025-11-06 14:30"
+				$dateTime = '' !== $storedDateTime ? DateTime::createFromFormat('Y-m-d H:i', $storedDateTime) : false;
 
 				if ($dateTime) {
 						$date = $dateTime->format('Y-m-d'); // Extracted date part

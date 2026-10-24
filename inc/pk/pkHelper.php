@@ -281,7 +281,8 @@ class PK_HELPER {
 		$emailBody = $results->email_signup_body;
 
 		// Shortcode :: DATE
-		$liveWebbyDate = explode( '-', $results->webinar_date );
+		$liveWebbyDate = explode( '-', isset( $results->webinar_date ) ? (string) $results->webinar_date : '' );
+		$liveWebbyDate = array_pad( $liveWebbyDate, 3, '' );
 		$autoDate = $liveWebbyDate[2] . '-' . $liveWebbyDate[0] . '-' . $liveWebbyDate[1];
 
 		$date_format = get_option( 'date_format' );

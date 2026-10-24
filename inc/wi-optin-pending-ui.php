@@ -52,7 +52,39 @@ if ( ! function_exists( 'wi_optin_pending_ui_should_show_banner' ) ) {
 		if ( ! is_object( $fs ) || ! method_exists( $fs, 'is_pending_activation' ) ) {
 			return false;
 		}
+		// A valid, paying license is the stronger evidence: when the Freemius opt-in request dies
+		// mid-flight (object-cache OOM in the second checkout step), the pending flag stays behind
+		// although the purchase already landed. Showing the banner then asks the host to confirm an
+		// e-mail for a license that is already theirs — so an active license wins over the stale flag.
+		if ( wi_optin_pending_ui_has_valid_license( $fs ) ) {
+			return false;
+		}
 		return (bool) $fs->is_pending_activation() && ! wi_optin_pending_ui_is_dismissed();
+	}
+}
+
+if ( ! function_exists( 'wi_optin_pending_ui_has_valid_license' ) ) {
+	/**
+	 * Whether the local Freemius record already carries a valid (paid) license.
+	 *
+	 * @param object $fs Freemius instance.
+	 * @return bool
+	 */
+	function wi_optin_pending_ui_has_valid_license( $fs ) {
+		if ( ! is_object( $fs ) ) {
+			return false;
+		}
+		// is_paying() is the precise signal: registered, paid, non-trial, active license.
+		// has_active_valid_license() alone would also match a running trial, which may still
+		// legitimately need the confirmation e-mail — only fall back to it if is_paying() is
+		// unavailable in this SDK build.
+		if ( method_exists( $fs, 'is_paying' ) ) {
+			return (bool) $fs->is_paying();
+		}
+		if ( method_exists( $fs, 'has_active_valid_license' ) ) {
+			return (bool) $fs->has_active_valid_license();
+		}
+		return false;
 	}
 }
 

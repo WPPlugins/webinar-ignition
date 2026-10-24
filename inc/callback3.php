@@ -486,19 +486,24 @@ function webinarignition_get_users_online() {
 
 	global $wpdb;
 	$table_db_name = $wpdb->prefix . 'webinarignition_users_online';
-	// Purge All Who Havent been updated in 1 minute...
+	// Purge everyone who has not ticked presence in the SAME 60 s window the room counter and the
+	// REST route use (wi_get_webinar_users_online_count(), inc/wi-node-push.php). The window must
+	// stay ABOVE the client's write interval: the room ticks presence at most every 25-30 s
+	// (callback.php:>=25 s server throttle, a312.js presencePollIntervalMs=30000) and the room reads
+	// every 15 s. A 10 s purge here therefore deleted live attendees that had simply not written yet:
+	// the counter fell back to 0 for ~15 of every 25 seconds. Measured on live 2026-10-08:
+	// wi_get_webinar_users_online_count()=60 s vs this handler=10 s on the same table.
 	$currentTime = gmdate( 'Y-m-d H:i:s' );
 	$currentTime = strtotime( $currentTime );
-	$minus5Minutes = gmdate( 'Y-m-d H:i:s', strtotime( '-10 seconds', $currentTime ) );
-	// Sanitize input values
-	$minus5Minutes = esc_sql($minus5Minutes); // Assuming $minus5Minutes is a properly formatted datetime string
+	$online_cutoff = gmdate( 'Y-m-d H:i:s', strtotime( '-60 seconds', $currentTime ) );
+	$online_cutoff = esc_sql( $online_cutoff ); // properly formatted datetime string
 	$webinar_id = intval($webinar_id); // Assuming $webinar_id is an integer
 
 	// Prepare and execute queries
 	$wpdb->query(
 		$wpdb->prepare(
 			"DELETE FROM `{$table_db_name}` WHERE dt < %s",
-			$minus5Minutes
+			$online_cutoff
 		)
 	);
 
@@ -508,7 +513,9 @@ function webinarignition_get_users_online() {
 		)
 	);
 
-	// Count All
+	// Count All: the visitors list keeps every row, but the headline count comes from the ONE
+	// shared function so the console, the room (REST /wi/v1/presence) and the socket all read the
+	// same number (same 60 s window, same DISTINCT lead_id rule).
 	$attendees = $wpdb->get_results(
 		$wpdb->prepare(
 			"SELECT lead_id FROM `{$table_db_name}` WHERE app_id = %d",
@@ -517,7 +524,9 @@ function webinarignition_get_users_online() {
 		ARRAY_A
 	);
 
-	$count = count($attendees);
+	$count = function_exists( 'wi_get_webinar_users_online_count' )
+		? (int) wi_get_webinar_users_online_count( $webinar_id )
+		: count( $attendees );
 	$leads = array();
 
 	if ('live' === $webinar_type) {

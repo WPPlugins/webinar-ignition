@@ -527,6 +527,70 @@ function wi_email_render_join_button( $url, $label = '' ) {
 }
 
 /**
+ * Whether a {LINK} token at $offset sits inside an HTML attribute value.
+ *
+ * The button markup must never land in an attribute. Scans back from the token, tracking quoted
+ * sections so a '>' inside an attribute value ("A > B") is never mistaken for the tag end.
+ * The token is in an attribute only when, inside the current open tag, an '=' is followed by an
+ * opening quote that is still open at the token position ('= " … {LINK}'). A bare '=' in body
+ * text after an unterminated '<' (e.g. "Kurs <= 100 EUR {LINK}") is NOT an attribute.
+ *
+ * @param string $html   Full template string.
+ * @param int    $offset Byte offset of the {LINK} token.
+ * @return bool
+ */
+function wi_email_link_placeholder_is_in_attribute( $html, $offset ) {
+	$head = substr( $html, 0, $offset );
+	$len  = strlen( $head );
+	$lt   = false; // offset of a real '<tag' that opened the current tag (false = in a text node)
+	$open = false; // closing quote of the attribute value we are inside (false = outside)
+	$eq   = false; // an '=' with a real attribute name before it was seen inside the open tag
+	$bare = false; // an unquoted attribute value is open right now (a=b style)
+	$prev = '';    // last non-space char inside the open tag (for the attribute name)
+	for ( $i = 0; $i < $len; $i++ ) {
+		$ch = $head[ $i ];
+		if ( false !== $open ) {
+			if ( $ch === $open ) { $open = false; } // value closed
+			$eq = false;
+			continue;
+		}
+		if ( '=' === $ch && false !== $lt && '' !== $prev && ( ctype_alnum( $prev ) || '-' === $prev || '_' === $prev || ':' === $prev ) ) {
+			$eq = true; // '=' with an attribute-name char before it (spaces before '=' are fine)
+			continue;
+		}
+		if ( $eq && ( '"' === $ch || "'" === $ch ) ) {
+			$open = $ch; // a quoted attribute value opens after '='
+			$eq   = false;
+			continue;
+		}
+		if ( $eq && ! ctype_space( $ch ) && '>' !== $ch && '<' !== $ch ) {
+			$bare = true; // unquoted value: '=' followed by a value char
+			$eq   = false;
+			continue;
+		}
+		if ( '<' === $ch ) {
+			// A real tag starts with '<' + letter/slash; '<3' in body text is not a tag.
+			$is_tag = ( $i + 1 < $len ) && ( ctype_alpha( $head[ $i + 1 ] ) || '/' === $head[ $i + 1 ] );
+			$lt     = $is_tag ? $i : false;
+			$bare   = false;
+			$eq     = false;
+			$prev   = '';
+			continue;
+		}
+		if ( '>' === $ch ) { $lt = false; $bare = false; $eq = false; $prev = ''; continue; }
+		if ( ctype_space( $ch ) ) {
+			$bare = false; // an unquoted value ends at whitespace; the '=' (if any) stays pending
+			continue;      // $prev survives spaces: "<a href = \"…\"" is valid HTML
+		}
+		$eq   = false;
+		$prev = $ch;
+	}
+	// Attribute when a quoted value is still open at the token, an unquoted value runs there, or
+	// the '=' (with its attribute name) sits directly before the token (whitespace allowed).
+	return ( false !== $lt && ( false !== $open || $bare || $eq ) );
+}
+
+/**
  * Replace {LINK} and {LINK:Custom label} in email body.
  *
  * @param string $email_body      Template HTML.
@@ -539,17 +603,60 @@ function wi_email_replace_link_placeholders_in_body( $email_body, $join_url, $as
 	if ( ! $as_html_button ) {
 		return preg_replace( '/\{LINK(?::([^}]*))?\}/', $join_url, $email_body );
 	}
-	return preg_replace_callback(
-		'/\{LINK(?::([^}]*))?\}/',
-		function ( $matches ) use ( $join_url ) {
+	// #A-9403 (Tobias 2026-09-29): the generator wrote the join button as
+	// "<a href=\"{LINK}\">{LINK}</a>". {LINK} is not a URL — it expands to a whole button
+	// (table + anchor), so the href got torn apart and the client showed a doubled button with
+	// a leaked '">' as visible text (measured on campaign 9403, screenshot from the real mail).
+	// This idiom is collapsed FIRST to a single, correctly built button; the inner label wins
+	// when the author wrote {LINK:Label}. Handled shapes — the anchor body is ALWAYS exactly a
+	// button placeholder, so dropping the wrapper is unconditionally correct:
+	//   <a href="{LINK}">{LINK}</a>                 (raw, from the generator)
+	//   <a href="{WEBINARURL}">{LINK}</a>           (normalized by the kernel)
+	//   <a href="https://…">{LINK}</a>              (the href tag already resolved by the Manager)
+	// Only an anchor whose ENTIRE body is the placeholder is touched — a plain
+	// <a href="…">text</a> is left to the attribute rule below.
+	$wi_body_before_links = $email_body;
+	$email_body = preg_replace_callback(
+		'#<a\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>\s*\{LINK(?::([^}]*))?\}\s*</a>#i',
+		function ( $m ) use ( $join_url ) {
 			$label = '';
-			if ( ! empty( $matches[1] ) ) {
-				$label = sanitize_text_field( wp_unslash( $matches[1] ) );
+			if ( ! empty( $m[1] ) ) {
+				$label = sanitize_text_field( wp_unslash( (string) $m[1] ) );
 			}
 			return wi_email_render_join_button( $join_url, $label );
 		},
 		$email_body
 	);
+	if ( null === $email_body ) {
+		// preg_* can fail (backtrack/JIT limit) and return null — never continue with it.
+		$email_body = $wi_body_before_links;
+	}
+	$out   = '';
+	$pos   = 0;
+	$len   = strlen( $email_body );
+	while ( $pos < $len && preg_match( '/\{LINK(?::([^}]*))?\}/', $email_body, $matches, PREG_OFFSET_CAPTURE, $pos ) ) {
+		$token    = (string) $matches[0][0];
+		$offset   = (int) $matches[0][1];
+		$out     .= substr( $email_body, $pos, $offset - $pos );
+		// A button is block-level markup (table + anchor). Inserted into an attribute value it
+		// tears the tag apart (see the #A-9403 note above). Inside an attribute — the only real
+		// case left here is a hand-written href, a mailto-style link or the like — the plain URL
+		// is the correct value, so the wrapping <a> keeps working and no markup is nested.
+		if ( wi_email_link_placeholder_is_in_attribute( $email_body, $offset ) ) {
+			// Escape for the attribute value — same rule the Manager documents for
+			// href="{WEBINARURL}" (raw '&' breaks some clients / Roundcube).
+			$out .= esc_url( $join_url );
+		} else {
+			$label = '';
+			if ( ! empty( $matches[1][0] ) ) {
+				$label = sanitize_text_field( wp_unslash( (string) $matches[1][0] ) );
+			}
+			$out .= wi_email_render_join_button( $join_url, $label );
+		}
+		$pos = $offset + strlen( $token );
+	}
+	$out .= substr( $email_body, $pos );
+	return $out;
 }
 
 /**

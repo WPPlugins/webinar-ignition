@@ -556,17 +556,37 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 		// dort steht).
 		$perm_links = wi_frontend_edit_agent_permalinks( (int) $resolved['webinar_id'] );
 
+		// Deploy-frische Assets (Tobias 2026-09-29): the URL carried WEBINARIGNITION_VERSION, which does
+		// not change on every deploy — so the browser kept serving the OLD JS/CSS and a fix looked dead
+		// until a version bump. The file's own mtime is used when it can be read; on hosts where the
+		// web process cannot stat the file, the version below is the reliable fallback (bump it with
+		// every asset change — it is the one that counts when mtime is unavailable).
+		$wi_fea_css_file = WEBINARIGNITION_PATH . 'assets/wi-frontend-edit-agent.css';
+		$wi_fea_js_file  = WEBINARIGNITION_PATH . 'assets/wi-frontend-edit-agent.js';
+		$wi_fea_mtimes   = array();
+		if ( @is_readable( $wi_fea_css_file ) ) { $wi_fea_mtimes[] = (int) @filemtime( $wi_fea_css_file ); }
+		if ( @is_readable( $wi_fea_js_file ) ) { $wi_fea_mtimes[] = (int) @filemtime( $wi_fea_js_file ); }
+		// The version MUST end in "-<6+ digits>" (the file-mtime fingerprint form): the global
+		// filter wi_script_loader_src_use_plugin_header_version() (inc/assets/class-common-scripts.php,
+		// prio 999) only keeps a ?ver= that matches /-\d{6,}$/ — anything else is overwritten with
+		// the plugin HEADER version, and the browser keeps the cached file until the next release.
+		// That is exactly why a bare mtime looked "dead" here. Same convention as wi-builder-panel.
+		if ( $wi_fea_mtimes ) {
+			$wi_fea_asset_ver = WEBINARIGNITION_VERSION . '-' . max( $wi_fea_mtimes );
+		} else {
+			$wi_fea_asset_ver = WEBINARIGNITION_VERSION . '-2026092901';
+		}
 		wp_enqueue_style(
 			'wi-frontend-edit-agent',
 			WEBINARIGNITION_URL . 'assets/wi-frontend-edit-agent.css',
 			array(),
-			WEBINARIGNITION_VERSION
+			$wi_fea_asset_ver
 		);
 		wp_enqueue_script(
 			'wi-frontend-edit-agent',
 			WEBINARIGNITION_URL . 'assets/wi-frontend-edit-agent.js',
 			array(),
-			WEBINARIGNITION_VERSION,
+			$wi_fea_asset_ver,
 			true
 		);
 		$headline = wi_frontend_edit_agent_module_headline( $resolved );
@@ -579,6 +599,22 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 			$wi_fea_webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( (int) $resolved['webinar_id'] );
 			if ( is_object( $wi_fea_webinar_data ) && isset( $wi_fea_webinar_data->webinar_lang ) ) {
 				$wi_fea_webinar_lang = (string) $wi_fea_webinar_data->webinar_lang;
+			}
+		}
+		// #HC-Migration-Usability (Tobias 2026-09-29): PROACTIVE. On a legacy HC campaign the Mini
+		// must show the migration offer the moment it opens — not only after the host typed an
+		// edit request into a dead end. Text and chips come from the SAME server helper the turn
+		// path uses (wi_agent_chat_hc_offer_line), so there is exactly one wording. Empty for every
+		// non-HC campaign → the Mini is byte-for-byte as before.
+		$wi_fea_hc_intro = array( 'say' => '', 'chips' => array() );
+		if ( ! empty( $resolved['webinar_id'] )
+			&& function_exists( 'wi_agent_chat_hc_offer_line' )
+			&& function_exists( 'wi_get_campaign_type' ) ) {
+			$wi_fea_hc_id = (int) $resolved['webinar_id'];
+			$wi_fea_hc_data = class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_get_webinar_data( $wi_fea_hc_id ) : null;
+			$wi_fea_hc_exists = ( is_object( $wi_fea_hc_data ) || ( is_array( $wi_fea_hc_data ) && ! empty( $wi_fea_hc_data ) ) );
+			if ( $wi_fea_hc_exists && 'gb' !== wi_get_campaign_type( $wi_fea_hc_id, false ) ) {
+				$wi_fea_hc_intro = wi_agent_chat_hc_offer_line( $wi_fea_hc_id );
 			}
 		}
 		wp_localize_script(
@@ -594,6 +630,12 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 				'supportIntro' => ( isset( $resolved['surface'] ) && 'overview' === $resolved['surface'] )
 					? __( 'Hi! I am your WebinarIgnition assistant. Ask me anything about the plugin, or tell me what you want to set up. If you prefer the written manual, it is at webinarignition.tawk.help.', 'webinar-ignition' )
 					: '',
+				// #HC-Migration-Usability (Tobias 2026-09-29): proactive HC opening. When this campaign
+				// is a legacy HC one, the Mini shows the migration offer the moment it opens (see the
+				// JS feaMaybeHcGreeting) — the host does not have to type first. Same wording and same
+				// chips as the turn path (one helper). Both empty for every non-HC campaign.
+				'hcIntro'   => ( isset( $wi_fea_hc_intro['say'] ) && '' !== (string) $wi_fea_hc_intro['say'] ) ? (string) $wi_fea_hc_intro['say'] : '',
+				'hcChips'   => ( ! empty( $wi_fea_hc_intro['options'] ) && is_array( $wi_fea_hc_intro['options'] ) ) ? array_values( array_map( 'strval', $wi_fea_hc_intro['options'] ) ) : array(),
 				// Stufe 2 (2026-09-06): Modul der offenen Seite (settings-<tab> / console). Leer auf
 				// den bisherigen Oberflaechen (Reg/TY/Raum, je-Editor) — dort entscheidet der aktive
 				// Tab (cfg.moduleHeadlines), nicht die cfg.
@@ -635,6 +677,10 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 					'placeholder' => __( 'What would you like to change?', 'webinar-ignition' ),
 					'send'        => __( 'Send', 'webinar-ignition' ),
 					'quoteAction' => __( 'Quote in prompt', 'webinar-ignition' ),
+					// #BildPrompt (Tobias 2026-09-26): Knopf/Streifen-Titel, wenn der Host ein Bild
+					// der Seite anklickt ("Bild im Prompt") — der verdeckte image_ctx reist mit dem
+					// Turn, der Server loest den core/image-Block auf.
+					'imageAction' => __( 'Image in prompt', 'webinar-ignition' ),
 					'quoteClear'  => __( 'Remove quote', 'webinar-ignition' ),
 					'micStart'    => __( 'Speak', 'webinar-ignition' ),
 					'micStop'     => __( 'Stop', 'webinar-ignition' ),
@@ -653,6 +699,11 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 					'micLangDetected' => __( 'I heard %s — set as your language. Speak again and it will be better.', 'webinar-ignition' ),
 					'micBraveFallback' => __( 'Live dictation is not available in this browser, so I will write your words down once you stop speaking.', 'webinar-ignition' ),
 					'error'       => __( 'Something went wrong. Please try again.', 'webinar-ignition' ),
+					// #relay-502 (Tobias 2026-09-25): the AI relay answering 5xx is a short
+					// overload, not a broken request — the JS retries once and then says this
+					// instead of the bland generic line.
+					'busy'        => __( 'The AI service is briefly busy. Please send your message once more in a moment.', 'webinar-ignition' ),
+					'retrying'    => __( 'One moment — trying that again…', 'webinar-ignition' ),
 					// #sichtbar (2026-09-15): fehlgeschlagenes Speichern des Verlaufs nicht still
 					// schlucken — kurze ehrliche Zeile im Chat (einmal pro Fehlerserie).
 					// Uebersetzungs-Buendelung in alle 23 Sprachen am Themen-Ende.
@@ -668,6 +719,18 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 					'pencilDate'  => __( 'Change the date, time, timezone or format to …', 'webinar-ignition' ),
 					'pencilImage' => __( 'Change the image to …', 'webinar-ignition' ),
 					'pencilVideo' => __( 'Change the video to …', 'webinar-ignition' ),
+					// #VideoWahl (Tobias 2026-09-26): der Stift am Video (.ctaArea) oeffnet eine
+					// Auswahl mit drei Chips (Animation / Video / Bild); jeder Chip schickt die
+					// passende Anweisung als Chat-Nachricht. Die Anweisungstexte sind bewusst
+					// deutsch formuliert — "Tausche das Video gegen die Animation" trifft das
+					// deterministische Animations-Netz (wi_agent_chat_parse_animation_swap)
+					// woertlich. Uebersetzungs-Buendelung am Themen-Ende.
+					'videoChoiceAnimation'   => __( 'Animation', 'webinar-ignition' ),
+					'videoChoiceVideo'       => __( 'Video', 'webinar-ignition' ),
+					'videoChoiceImage'       => __( 'Image', 'webinar-ignition' ),
+					'videoChoiceAskAnimation' => __( 'Swap the video for the built-in animation', 'webinar-ignition' ),
+					'videoChoiceAskVideo'     => __( 'Set the video as the registration CTA', 'webinar-ignition' ),
+					'videoChoiceAskImage'     => __( 'Set an image as the registration CTA', 'webinar-ignition' ),
 					'resultPreview' => __( 'Preview', 'webinar-ignition' ),
 					'resultReload'  => __( 'Reload', 'webinar-ignition' ),
 					// #studio-link (Tobias 2026-09-12): kurzes Label des Studio-Links neben
@@ -686,6 +749,17 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 					// Prüfer-NIEDRIG-3 (2026-09-05): Reload-Undo-Zeile — der Undo-Stand liegt
 					// serverseitig am Ziel-Post und ueberlebt den Reload, der Knopf der Bubble nicht.
 					'textDraftUndoReload' => __( 'You applied a change to this page. Undo it?', 'webinar-ignition' ),
+					// #Verlauf (Tobias 2026-10-14): die mehrstufige Versionsliste. EIGENE Keys —
+					// historyTitle/historyEmpty/historyLoading sind im Studio-Chat (wi-agent-rest.php)
+					// bereits mit anderer Bedeutung belegt (gespeicherte Sitzungen).
+					'versionsTitle'        => __( 'Earlier versions', 'webinar-ignition' ),
+					'versionsEmpty'        => __( 'No earlier versions yet.', 'webinar-ignition' ),
+					'versionsLoading'      => __( 'Loading the versions…', 'webinar-ignition' ),
+					'versionsTextTag'      => __( 'Text', 'webinar-ignition' ),
+					'versionsFieldTag'     => __( 'Setting', 'webinar-ignition' ),
+					'versionsRestore'      => __( 'Restore this version', 'webinar-ignition' ),
+					'versionsRestored'     => __( 'Restored. Reload the page to see that earlier version.', 'webinar-ignition' ),
+					'versionsNoPage'       => __( 'There are no page versions here — the versions belong to a registration, thank-you or room page.', 'webinar-ignition' ),
 					// Tobias 2026-09-12 (Mail-only Entwurf): der Mini-Agent liefert auf dem
 					// E-Mails-Tab neue Mailtexte als Entwurf (nichts gespeichert). EIN
 					// [Uebernehmen]-Klick schreibt ausschliesslich die Mail-Felder; danach
@@ -700,6 +774,10 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 					'mailDraftHeading'  => __( 'Heading', 'webinar-ignition' ),
 					'mailDraftPreview'  => __( 'Preview text', 'webinar-ignition' ),
 					'mailDraftBody'     => __( 'Text', 'webinar-ignition' ),
+					// #MailAnsicht (Tobias 2026-09-30): note=mail_read — der Server hat die
+					// gespeicherten Mails nur GELESEN (kein Write); dieselben Karten wie der
+					// Entwurf, aber ohne [Uebernehmen]/Undo. Uebersetzungs-Buendelung am Themen-Ende.
+					'mailReadTitle'     => __( 'Your stored emails — nothing is changed here', 'webinar-ignition' ),
 					'textDraftUndoDone' => __( 'Undone.', 'webinar-ignition' ),
 					// #status-undo (Tobias 2026-09-15): "Rückgängig"-Knopf an der Antwort-Bubble
 					// nach einem Status-Schalter (res.status_switched). Uebersetzungs-Buendelung
@@ -726,6 +804,15 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 					'copyFailed'   => __( 'Copy failed', 'webinar-ignition' ),
 					'copyYou'      => __( 'You', 'webinar-ignition' ),
 					'copyAgent'    => __( 'Assistant', 'webinar-ignition' ),
+					// #hostfeedback (Tobias 2026-10-03, Michael Blömeke): der Host meldet direkt
+					// auf seiner Seite eine schwache Agent-Antwort ("Das war nicht gut"). Der Knopf
+					// sitzt neben [Copy chat]/[Reset], stoppt den Chat NICHT und bestaetigt sichtbar.
+					// Uebersetzungs-Buendelung in alle 23 Sprachen am Themen-Ende.
+					'badLabel'     => __( 'This was not good', 'webinar-ignition' ),
+					'badTitle'     => __( 'Send this answer to the developers for review', 'webinar-ignition' ),
+					'badSending'   => __( 'Sending…', 'webinar-ignition' ),
+					'badThanks'    => __( 'Thank you, it arrived.', 'webinar-ignition' ),
+					'badFailed'    => __( 'Could not send. Please try again.', 'webinar-ignition' ),
 					// #savedirty (Tobias 2026-09-14): der Mini bietet offene, ungespeicherte
 					// Aenderungen im wp-admin-Editor als Knopf an ("Aenderungen speichern"), der
 					// ueber den vorhandenen Weg (window.webinarignition_saveIt) speichert.
@@ -865,6 +952,20 @@ if ( ! function_exists( 'wi_frontend_edit_agent_render' ) ) {
 		$copy_label = __( 'Copy chat', 'webinar-ignition' );
 		$copy_title = __( 'Copy the whole chat to the clipboard', 'webinar-ignition' );
 		echo '<button type="button" id="wi-fea-copy" class="wi-fea-copy" aria-label="' . esc_attr( $copy_title ) . '" title="' . esc_attr( $copy_title ) . '"><span class="wi-fea-copy-icon" aria-hidden="true">&#128203;</span><span class="wi-fea-copy-label">' . esc_html( $copy_label ) . '</span></button>';
+		// #hostfeedback (Tobias 2026-10-03, Michael Blömeke): Daumen-runter neben [Copy chat]/[Reset].
+		// Ein Klick schickt die letzte Agent-Antwort + die letzte Host-Nachricht + Kampagnen-ID +
+		// Seite an POST /agent/feedback — der Server legt den Fall in den bestehenden Feedback-Store
+		// (Kanal B) UND mailt ihn intern an den Betreiber (Kanal C). Der Chat laeuft danach
+		// unveraendert weiter; das Label bestaetigt kurz. Nur im Admin-Panel (host-only).
+		$bad_label = __( 'This was not good', 'webinar-ignition' );
+		$bad_title = __( 'Send this answer to the developers for review', 'webinar-ignition' );
+		echo '<button type="button" id="wi-fea-bad" class="wi-fea-bad" aria-label="' . esc_attr( $bad_title ) . '" title="' . esc_attr( $bad_title ) . '"><span class="wi-fea-bad-icon" aria-hidden="true">&#128078;</span><span class="wi-fea-bad-label">' . esc_html( $bad_label ) . '</span></button>';
+		// #Verlauf (Tobias 2026-10-14): mehrstufiges Rueckgaengig neben [Reset]. Öffnet die letzten
+		// Staende der Seite (WordPress-Revisionen) und der Kampagnen-Felder (eigener Server-Stapel)
+		// als lesbare Liste — je Zeile Zeit, Autor, sichtbarer Text und [Wiederherstellen].
+		$hist_label = __( 'Versions', 'webinar-ignition' );
+		$hist_title = __( 'Show earlier versions and go back to one', 'webinar-ignition' );
+		echo '<button type="button" id="wi-fea-history" class="wi-fea-history-btn" aria-label="' . esc_attr( $hist_title ) . '" title="' . esc_attr( $hist_title ) . '"><span class="wi-fea-history-icon" aria-hidden="true">&#x21A9;</span><span class="wi-fea-history-btn-label">' . esc_html( $hist_label ) . '</span></button>';
 		echo '<button type="button" id="wi-fea-reset" class="wi-fea-reset" aria-label="' . esc_attr( $reset_title ) . '" title="' . esc_attr( $reset_title ) . '"><span class="wi-fea-reset-icon" aria-hidden="true">&#x21BB;</span>' . esc_html( $reset_label ) . '</button>';
 		echo '</div>';
 		echo '</div>';

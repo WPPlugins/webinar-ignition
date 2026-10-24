@@ -9,6 +9,12 @@
 #wi-fea-root {
 	--wi-fea-brand: #1a7f37;
 	--wi-fea-brand-dark: #15692e;
+	/* #hostbubble (Tobias 2026-09-29): the host's own bubble is a light green with DARK text.
+	   Tobias 2026-09-29 (2): #34a853 was too STRONG — the hue stays, the intensity drops to a
+	   soft #e7f6ea. Dark ink on it keeps a very high contrast, so the pairing stays readable at
+	   14px; links stay underlined, since colour alone cannot separate them on green. */
+	--wi-fea-user-bg: #e7f6ea;
+	--wi-fea-user-ink: #0f1419;
 	--wi-fea-ink: #1d2327;
 	--wi-fea-muted: #646970;
 	--wi-fea-line: #dcdcde;
@@ -187,8 +193,22 @@ body:has( .sidebar-toggle-container.showOnVideo ) #wi-fea-panel {
 
 .wi-fea-msg--user {
 	align-self: flex-end;
-	background: var( --wi-fea-brand );
-	color: #ffffff;
+	background: var( --wi-fea-user-bg, #e7f6ea );
+	color: var( --wi-fea-user-ink, #0f1419 );
+}
+
+/* #hostbubble (Tobias 2026-09-29): every node INSIDE the host bubble is forced to the dark
+   ink. The bubble can hold <strong>, <a>, <p>, lists — and a theme's own link/heading colour
+   would otherwise win and drop unreadable text onto the light green. Links stay readable by
+   being underlined (colour alone cannot separate them on green). */
+.wi-fea-msg--user * {
+	color: var( --wi-fea-user-ink, #0f1419 );
+}
+
+.wi-fea-msg--user a,
+.wi-fea-msg--user a * {
+	color: var( --wi-fea-user-ink, #0f1419 );
+	text-decoration: underline;
 }
 
 .wi-fea-msg--agent {
@@ -203,10 +223,14 @@ body:has( .sidebar-toggle-container.showOnVideo ) #wi-fea-panel {
 	color: #8a2424;
 }
 
+/* Tobias 2026-09-29 (2): the OK/done state may NOT paint an agent bubble green — the SOLL is
+   "all agent bubbles grey, only the host bubble green". The class stays (JS still tags the
+   finished turn with it, and it must not stack a second surface colour), but it now renders in
+   exactly the same grey as a normal agent bubble. */
 .wi-fea-msg--ok {
 	align-self: flex-start;
-	background: #eef6ee;
-	color: #2a6b2a;
+	background: #f0f0f1;
+	color: var( --wi-fea-ink );
 }
 
 /* #Bullets (2026-09-03): Assistenten-Listen ("- …"-Zeilen) als echte Bullet Points. Das
@@ -223,6 +247,47 @@ body:has( .sidebar-toggle-container.showOnVideo ) #wi-fea-panel {
 	white-space: normal;
 }
 .wi-fea-msg ul.wi-fea-bullets li:last-child {
+	margin-bottom: 0;
+}
+
+/* #Steps (2026-09-27): nummerierte Schritt-Zeilen ("1)", "2)", "1.") als echte geordnete
+   Liste; die Ziffern liefert list-style: decimal. Gleiche Optik wie die Bullets darueber. */
+.wi-fea-msg ol.wi-fea-steps {
+	margin: 2px 0 4px;
+	padding: 0 0 0 22px;
+	list-style: decimal;
+	white-space: normal;
+	word-wrap: break-word;
+}
+.wi-fea-msg ol.wi-fea-steps li {
+	margin: 0 0 3px;
+	white-space: normal;
+}
+.wi-fea-msg ol.wi-fea-steps li:last-child {
+	margin-bottom: 0;
+}
+
+/* #Absatz (2026-09-27): gepufferter Fließtext als echte Absaetze — eine leere Zeile trennt
+   zwei <p class="wi-fea-p"> mit echtem Abstand statt einer leeren pre-wrap-Zeile. pre-wrap
+   bleibt erhalten, damit einzelne Zeilenumbrueche INNERHALB eines Absatzes weiter brechen. */
+.wi-fea-msg p.wi-fea-p {
+	margin: 0 0 8px;
+	white-space: pre-wrap;
+	word-wrap: break-word;
+}
+.wi-fea-msg p.wi-fea-p:last-of-type {
+	margin-bottom: 0;
+}
+
+/* #Ueberschrift (2026-09-27): eine allein stehende "**…**"-Zeile als eigener Überschrift-Block. */
+.wi-fea-msg p.wi-fea-heading {
+	margin: 0 0 6px;
+	font-weight: 600;
+	line-height: 1.4;
+	white-space: pre-wrap;
+	word-wrap: break-word;
+}
+.wi-fea-msg p.wi-fea-heading:last-of-type {
 	margin-bottom: 0;
 }
 
@@ -378,6 +443,127 @@ a.wi-fea-result {
 .wi-fea-copy-icon {
 	font-size: 13px;
 	line-height: 1;
+}
+
+/* #hostfeedback (Tobias 2026-10-03): derselbe dezente Textknopf-Stil wie .wi-fea-copy —
+   sonst rendert der Daumen-runter als grauer Browser-Standardknopf mitten in der Navrow. */
+.wi-fea-bad {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	background: none;
+	border: 0;
+	padding: 1px 2px;
+	color: var( --wi-fea-muted );
+	font-size: 12px;
+	line-height: 1.4;
+	cursor: pointer;
+}
+
+.wi-fea-bad:hover {
+	color: #2271b1;
+	text-decoration: underline;
+}
+
+.wi-fea-bad:disabled {
+	cursor: default;
+	opacity: 0.7;
+	text-decoration: none;
+}
+
+.wi-fea-bad-icon {
+	font-size: 13px;
+	line-height: 1;
+}
+
+/* #Verlauf (Tobias 2026-10-14): mehrstufiges Rueckgaengig. Der Knopf traegt denselben dezenten
+   Textknopf-Stil wie [Copy chat]/[This was not good]; die Liste darunter ist bewusst LESBAR
+   gebaut (Zeit · Autor, dann der sichtbare Text) und nicht der rohe wp-admin-Markup-Vergleich. */
+.wi-fea-history-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	background: none;
+	border: 0;
+	padding: 1px 2px;
+	color: var( --wi-fea-muted );
+	font-size: 12px;
+	line-height: 1.4;
+	cursor: pointer;
+}
+
+.wi-fea-history-btn:hover {
+	color: #2271b1;
+	text-decoration: underline;
+}
+
+.wi-fea-history-btn:disabled {
+	cursor: default;
+	opacity: 0.7;
+	text-decoration: none;
+}
+
+.wi-fea-history-icon {
+	font-size: 13px;
+	line-height: 1;
+}
+
+.wi-fea-history {
+	margin-top: 8px;
+	padding: 10px 11px;
+	border: 1px solid var( --wi-fea-line );
+	border-left: 3px solid var( --wi-fea-brand );
+	border-radius: 8px;
+	background: #ffffff;
+	/* Die Liste bleibt eine Karte im Chat, kein Seitenfueller: bei vielen Staenden scrollt sie
+	   in sich (Tobias 2026-10-14 — "muss schoen aussehen"). */
+	max-height: 340px;
+	overflow-y: auto;
+}
+
+.wi-fea-history-title {
+	font-size: 12px;
+	font-weight: 600;
+	color: var( --wi-fea-muted );
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	margin-bottom: 6px;
+}
+
+.wi-fea-history-empty {
+	font-size: 12.5px;
+	color: var( --wi-fea-muted );
+}
+
+.wi-fea-history-row {
+	padding: 7px 0;
+	border-top: 1px solid var( --wi-fea-line );
+}
+
+.wi-fea-history-row:first-of-type {
+	border-top: 0;
+	padding-top: 0;
+}
+
+.wi-fea-history-meta {
+	font-size: 11.5px;
+	color: var( --wi-fea-muted );
+}
+
+.wi-fea-history-label {
+	margin-top: 2px;
+	font-size: 12.5px;
+	color: var( --wi-fea-ink );
+	word-break: break-word;
+	/* Ein Eintrag bleibt lesbar kurz: hoechstens drei Zeilen, dann Abbruch. */
+	display: -webkit-box;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+.wi-fea-history-row .wi-fea-resultbar {
+	margin-top: 5px;
 }
 
 .wi-fea-quote {
@@ -651,6 +837,25 @@ a.wi-fea-result {
  * moves; the date and banner pencils keep their 4px. */
 .ctaArea > .wi-fea-pencil {
 	top: 42px;
+}
+
+/* #videopencil-unten (Tobias 2026-09-24): im Live-Raum lag der Stift oben rechts unter
+   "Unpin yourself" und ueberlappte die User-Settings. Er wandert 2 cm (~76px, Codebase
+   rechnet 38px = 1 cm) ueber die Unterkante von .ctaArea. Nur im Raum ueber
+   body:has(#wi-hms-root), wie die uebrigen Raum-Staende von FAB/Panel; alle anderen
+   Video-Flaechen (Anmeldung, Danke, Replay) behalten top: 42px. */
+body:has(#wi-hms-root) .ctaArea > .wi-fea-pencil {
+	top: auto;
+	bottom: 76px;
+	/* #videopencil-rahmen (Tobias 2026-09-24): der Pencil sitzt ausserhalb von #wi-fea-root,
+	   dort ist --wi-fea-brand nicht definiert -> background-color:var(--wi-fea-brand) fiel auf
+	   transparent zurueck. Rein transparent war auf hell UND dunkel nicht lesbar (weisse Glyphe
+	   auf weissem Video / Kreis auf dunklem Video). Deshalb ein halbtransparent dunkler Kreis
+	   (bleibt leicht durchscheinend) + weisser Stift + 2px weisser Ring -> auf jedem Video
+	   sichtbar. Gleiche Groesse (border-box). */
+	box-sizing: border-box;
+	background-color: rgba( 0, 0, 0, 0.55 );
+	border: 2px solid #ffffff;
 }
 
 /* Quote-in-prompt button (W4) — shown while text is selected. */
@@ -935,4 +1140,126 @@ body.wi-fea-quotable #wi-fea-root .wi-fea-msg * {
 	cursor: pointer;
 	white-space: normal;
 	height: auto;
+}
+
+/* #Ask (2026-09-27): gebuendelte Rueckfragen (res.ask) im Mini-Chat — dieselbe Form wie im
+   Studio (.wi-agent-ask* in wi-agent-admin.css), in der Mini-Palette. Radio-/Checkbox-Gruppen
+   plus EIN gemeinsames, gesperrtes "Weiter"; die Antwort geht als normale Chat-Nachricht raus.
+   Kein :has() — die Checked-Optik setzt JS ueber die Klasse .is-checked (robuster in aelteren
+   Browsern). Markenfarbe mit Hex-Fallback wie #wi-fea-root. */
+.wi-fea-ask {
+	align-self: stretch;
+	max-width: 100%;
+	margin: 2px 0 4px;
+	padding: 12px 14px;
+	background: #f6f7f7;
+	border: 1px solid var( --wi-fea-line, #c3c4c7 );
+	border-radius: 10px;
+}
+.wi-fea-ask-group {
+	margin: 0 0 14px;
+}
+.wi-fea-ask-group:last-of-type {
+	margin-bottom: 0;
+}
+.wi-fea-ask-group-label {
+	margin: 0 0 8px;
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.4;
+	color: var( --wi-fea-ink, #1d2327 );
+}
+.wi-fea-ask-options {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+.wi-fea-ask-option {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	margin: 0;
+	padding: 8px 10px;
+	background: #ffffff;
+	border: 1px solid var( --wi-fea-line, #dcdcde );
+	border-radius: 8px;
+	cursor: pointer;
+}
+.wi-fea-ask-option:hover {
+	border-color: var( --wi-fea-brand, #1a7f37 );
+}
+.wi-fea-ask-option input {
+	margin: 3px 0 0;
+}
+.wi-fea-ask-option-label {
+	flex: 1;
+	font-size: 13px;
+	line-height: 1.4;
+	color: var( --wi-fea-ink, #1d2327 );
+}
+.wi-fea-ask-option.is-checked {
+	border-color: var( --wi-fea-brand, #1a7f37 );
+	box-shadow: 0 0 0 1px var( --wi-fea-brand, #1a7f37 );
+	background: #eef6ee;
+}
+/* Mehrfachauswahl: eigener Bestaetigungs-Knopf unter den Optionen; nach dem Klick ist die Gruppe
+   gesperrt (Auswahl bleibt sichtbar), bis "Weiter" die gebuendelte Antwort schickt. */
+.wi-fea-ask-group-footer {
+	margin: 8px 0 0;
+}
+.wi-fea-ask-group-confirm {
+	font-size: 12px;
+	border: 1px solid var( --wi-fea-line, #c3c4c7 );
+	background: #ffffff;
+	color: var( --wi-fea-ink, #1d2327 );
+	border-radius: 8px;
+	padding: 5px 12px;
+	cursor: pointer;
+}
+.wi-fea-ask-group-confirm[disabled] {
+	opacity: 0.5;
+	cursor: default;
+}
+.wi-fea-ask-group[data-ask-state="confirmed"] .wi-fea-ask-options {
+	opacity: 0.72;
+}
+.wi-fea-ask-group[data-ask-state="confirmed"] .wi-fea-ask-option {
+	cursor: default;
+}
+/* Freitext-Feld ("Ich tippe es unten"): JS schaltet es sichtbar/aktiv. */
+.wi-fea-ask-option-input {
+	width: 100%;
+	margin: -2px 0 0;
+	display: none;
+}
+.wi-fea-ask-footer {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin: 14px 0 0;
+}
+.wi-fea-ask-open-hint {
+	font-size: 12px;
+	opacity: 0.7;
+}
+.wi-fea-ask-submit {
+	font-weight: 600;
+	border: 1px solid var( --wi-fea-brand, #1a7f37 );
+	color: #ffffff;
+	background: var( --wi-fea-brand, #1a7f37 );
+	border-radius: 16px;
+	padding: 6px 14px;
+	cursor: pointer;
+}
+.wi-fea-ask-submit[disabled] {
+	opacity: 0.5;
+	cursor: default;
+}
+
+/* #VideoWahl (Tobias 2026-09-27): die Video-/Bild-Auswahl sitzt oberhalb des Eingabefelds und
+   nutzt dieselbe Radio-Gruppen-Form wie die gebuendelten Rueckfragen — hier nur mit eigenem
+   Aussenabstand und ohne zusaetzliche Einrueckung. */
+#wi-fea-video-choice {
+	margin: 8px 14px;
 }

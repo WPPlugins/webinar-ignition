@@ -42,6 +42,9 @@ if ( ! function_exists( 'wi_host_overlay_z_scale_print' ) ) {
 			. '--wi-z-panel:999920;'
 			. '--wi-z-quote:999930;'
 			. '--wi-z-host-bar:9000;'
+			// Collapsed task-bar stand-in by the FAB: just below the FAB (999910) so the FAB stays
+			// the clickable element above it.
+			. '--wi-z-host-bar-toggle:999905;'
 			. '}</style>';
 	}
 }

@@ -161,6 +161,16 @@ class WebinarignitionManager {
 			$webinar_data->hash_id = $id_to_hash[ $id ];
 		}
 		$webinar_data = self::webinarignition_trimObject($webinar_data);
+		// #A1450: a legacy campaign option can be stored as a serialized ARRAY (measured on the
+		// demo: webinarignition_campaign_15 was the only one of 16 rows as `a:497:{…}`). Every
+		// reader below guards on is_object(), so an array silently skipped every normalization —
+		// and webinarignition_apply_field_defaults() returned it unchanged before its own
+		// array_to_object() at the end. The frontend then fatalled on
+		// `$webinar->ar_fields_order = …` in inc/assets/class-frontend-scripts.php (500 on every
+		// page of that campaign). Normalize once, here, at the single read entry point.
+		if ( is_array( $webinar_data ) && function_exists( 'webinarignition_array_to_object' ) ) {
+			$webinar_data = webinarignition_array_to_object( $webinar_data );
+		}
 		if ( is_object( $webinar_data ) && function_exists( 'wi_normalize_webinar_room_template' ) ) {
 			$webinar_data = wi_normalize_webinar_room_template( $webinar_data );
 		} elseif ( is_object( $webinar_data ) && ( ! isset( $webinar_data->webinar_template ) || '' === trim( (string) $webinar_data->webinar_template ) ) ) {
@@ -207,6 +217,13 @@ class WebinarignitionManager {
 	}
 
 	private static function webinarignition_apply_field_defaults( $webinar_data ) {
+		// #A1450: an array must not fall through unchanged — the early return below used to hand
+		// the raw array back before the array_to_object() at the end of this method, which is how
+		// a legacy array campaign reached the frontend and fatalled there. Convert first, then the
+		// is_object() guard means "nothing to default" (false/empty), never "wrong shape".
+		if ( is_array( $webinar_data ) && function_exists( 'webinarignition_array_to_object' ) ) {
+			$webinar_data = webinarignition_array_to_object( $webinar_data );
+		}
 		if ( ! is_object( $webinar_data ) ) {
 			return $webinar_data;
 		}
@@ -777,6 +794,54 @@ class WebinarignitionManager {
 	}
 
 	/**
+	 * Die EINE Normalisierung: jeder Sprachwert, der in webinar_lang landet, wird locale-förmig.
+	 *
+	 * Warum es das braucht (live gemessen 2026-10-03): eine Kampagne mit webinar_lang='en' hat
+	 * keinen Katalog — switch_to_locale('en') ist false, das Umschalten scheitert still, und die
+	 * Teilnehmer-Seite mischt englische Template-Texte mit deutschen Kampagnen-Texten. WordPress
+	 * kennt keinen Locale 'en', nur 'en_US'. Ein blosser Slug taugt an keiner Stelle als Locale.
+	 *
+	 * Zwei Regeln, eine Quelle:
+	 *  1. 'en' → 'en_US' (nicht 'en_GB'!): en_US ist die Quellsprache jeder Zeichenkette und der
+	 *     eine immer vorhandene Kern-Katalog — derselbe Sprachstand, kein Regionalwechsel. Bewusst
+	 *     VOR der Map, deren 'en'-Eintrag en_GB zuerst nennt. Der Agenten-Pfad
+	 *     (agent_language_arg_with_region()) delegiert seit 2026-10-03 hierher, damit auch dort
+	 *     aus 'en' kein 'en_GB' wird.
+	 *  2. Blosser Slug → seine Landesfassung aus der EINEN Map
+	 *     (webinarignition_locale_regional_fallbacks(): de→de_DE, fr→fr_FR, es→es_ES …).
+	 *     Sprachen, die WI als blosser Slug ausliefert (ja, el, hr, uk, ur …), haben dort keinen
+	 *     Eintrag und bleiben unverändert. Ebenso unangetastet: jede bestehende Locale
+	 *     (de_DE, de_DE_formal, es_MX …) — sie trägt bereits '_' und wird nie angefasst.
+	 *
+	 * Kein .mo-Probe hier: die Normalisierung darf nicht davon abhängen, ob eine Übersetzungsdatei
+	 * gerade lokal liegt (sonst würde 'de' in einer Installation ohne Datei zu 'de' und der
+	 * Schalter fiele wieder aus — genau der Fehler, den diese Reparatur behebt).
+	 *
+	 * @param string $lang Sprachwert (blosser Slug oder Locale).
+	 * @return string Locale-förmiger Wert, oder '' wenn nichts kam.
+	 */
+	public static function webinarignition_normalize_language_slug( $lang ) {
+		$lang = trim( (string) $lang );
+		if ( '' === $lang ) {
+			return '';
+		}
+		$lang = str_replace( '-', '_', $lang );
+		if ( false !== strpos( $lang, '_' ) ) {
+			// Schon eine Locale (de_DE, es_MX, de_DE_formal, en_GB) — unverändert.
+			return $lang;
+		}
+		if ( 'en' === strtolower( $lang ) ) {
+			return 'en_US';
+		}
+		$fallbacks = self::webinarignition_locale_regional_fallbacks( strtolower( $lang ) );
+		if ( ! empty( $fallbacks[0] ) && is_string( $fallbacks[0] ) ) {
+			return (string) $fallbacks[0];
+		}
+
+		return $lang;
+	}
+
+	/**
 	 * The locale chain used for translation fallback: exact, base language, most widespread variant.
 	 *
 	 * Public so other WI code can reuse the one chain instead of inventing a second one. E-001 needs
@@ -797,6 +862,17 @@ class WebinarignitionManager {
 		if ( '' !== $locale ) {
 			$variants[] = $locale;
 		}
+
+		// Blosser Sprach-Slug ohne Region ('en', 'de') bekommt hier seine EINE Locale-Fassung
+		// (en→en_US, de→de_DE …). Ohne diesen Schritt stünde 'en' allein in der Kette, fände
+		// keinen Katalog und switch_to_locale() fiele still aus — die Teilnehmer-Seite mischte
+		// Sprachen. Bestehende Locales bleiben unverändert (der Normalisierer fasst nichts mit
+		// '_' an), also ändert sich an de_DE, de_CH, es_MX … nichts.
+		$normalized = self::webinarignition_normalize_language_slug( $locale );
+		if ( '' !== $normalized && ! in_array( $normalized, $variants, true ) ) {
+			$variants[] = $normalized;
+		}
+
 		if ( preg_match( '/^([a-z]{2,3})[-_]/i', $locale, $m ) ) {
 			$lang = strtolower( $m[1] );
 			if ( ! in_array( $lang, $variants, true ) ) {
@@ -822,6 +898,28 @@ class WebinarignitionManager {
 			WEBINARIGNITION_PATH . 'languages/' . $text_domain . '-' . $locale . '.mo',
 			WP_CONTENT_DIR . '/languages/plugins/' . $text_domain . '-' . $locale . '.mo',
 		);
+	}
+
+	/**
+	 * The same list, without the wordpress.org language-pack location.
+	 *
+	 * The last entry of webinarignition_mofile_paths_for_locale_slug() is the wp.org package
+	 * folder. Because WebinarIgnition and the free wp.org plugin share the text domain
+	 * `webinar-ignition`, WordPress installs a GlotPress package there under the same file name;
+	 * it is older and smaller than the plugin's own catalog (measured live 2026-10-05:
+	 * 1318 vs 6236 entries, missing every newer participant-label context string such as
+	 * `user_journey\4Webinar Starts In:`). That folder must never win over the relay catalog.
+	 * The first three (Loco-managed, then the plugin's own) stay ahead of the relay because they
+	 * carry the one thing the relay cannot: wording the host edited himself.
+	 *
+	 * @param string $locale      Sanitized locale slug.
+	 * @param string $text_domain Text domain.
+	 * @return string[]
+	 */
+	private static function webinarignition_mofile_owned_paths_for_locale_slug( $locale, $text_domain ) {
+		$paths = self::webinarignition_mofile_paths_for_locale_slug( $locale, $text_domain );
+		array_pop( $paths ); // Drop the wp.org language-pack location.
+		return $paths;
 	}
 
 	/**
@@ -941,6 +1039,15 @@ class WebinarignitionManager {
 			}
 		}
 
+		// Keine Übersetzungsdatei gefunden: trotzdem locale-förmig zurückgeben. Ein blosser Slug
+		// wie 'en' ist keine Locale und lässt switch_to_locale() ausfallen — 'en_US' ist die
+		// Quellsprache und immer vorhanden ('en_US' hat bewusst keine eigene .mo). Bestehende
+		// Locales (de_DE, es_MX …) bleiben unverändert.
+		$normalized = self::webinarignition_normalize_language_slug( $locale );
+		if ( '' !== $normalized ) {
+			return self::webinarignition_sanitize_locale_string( $normalized );
+		}
+
 		return self::webinarignition_sanitize_locale_string( $locale );
 	}
 
@@ -963,6 +1070,55 @@ class WebinarignitionManager {
 		}
 
 		return self::webinarignition_resolve_participant_locale( $candidate );
+	}
+
+	/**
+	 * Die Kampagnen-Sprache auf einer Teilnehmer-Fläche durchsetzen (Tobias 2026-09-29).
+	 *
+	 * Regel: Die Sprache der Teilnehmer-Flächen (Registrierung, Danke-Seite, Live-Raum, Replay,
+	 * Countdown) und der Mails ist die Sprache der KAMPAGNE (webinar_lang) — niemals die Sprache
+	 * der WordPress-Seite, auf der sie liegt. Ein englisches Webinar auf einer deutschen Seite
+	 * bleibt englisch, ein deutsches auf einer englischen Seite deutsch.
+	 *
+	 * Warum es diesen Helfer gibt: die Flächen-Renderer verlassen sich darauf, dass ihr Aufrufer
+	 * die Sprache schon gesetzt hat (webinarignition_template_include() Zeile ~3981 sowie der
+	 * Standalone-Room-Pfad). Zwei Wege rufen die Danke-Seite aber VOR bzw. AUSSERHALB dieses
+	 * Arms auf (template_include:3637 für ?confirmed&lid über wi_router_try_handle_confirmed_ty,
+	 * und die Layout-Builder-Zweige 3682/3713) — dort lief die TY-Seite in der Seitensprache.
+	 * Gemessen am Code, nicht geraten: in inc/wi-frontend-functions.php liegen 3682/3713 vor der
+	 * Zeile 3981, und inc/lp/class-wi-router-gb.php:135 sowie class-wi-router-hc.php:58 rufen die
+	 * TY-Fläche ohne eigenen Locale-Arm.
+	 *
+	 * Absichtlich idempotent und ohne Besitz-Anmaßung:
+	 *  - keine Kampagnen-Sprache → '' , es wird NICHTS gesetzt (die Seitensprache bleibt; nie raten)
+	 *  - es ist bereits eine Teilnehmer-Locale gesetzt (Aufrufer, Block-Scope, Host-Werkzeug) →
+	 *    sie bleibt unangetastet. Kein Überschreiben mitten im Render, kein zweiter Frame.
+	 *  - schon dieselbe Sprache → kein zweiter switch, kein zweites MO-Laden.
+	 *
+	 * Der Frame bleibt danach stehen (kein restore): eine Seiten-Fläche will die Kampagnen-Sprache
+	 * für den Rest ihres Renders — dieselbe Lesart wie der bestehende Arm in
+	 * webinarignition_template_include(); Flächen, die ihn selbst paaren, rufen weiterhin
+	 * webinarignition_restore_locale().
+	 *
+	 * @param object $webinar_data Campaign option object.
+	 * @return string Nach dem Aufruf aktive Teilnehmer-Locale, oder '' wenn keine gesetzt wurde.
+	 */
+	public static function webinarignition_arm_participant_campaign_locale( $webinar_data ) {
+		if ( '' !== self::$wi_participant_html_locale ) {
+			// Ein anderer Rahmen besitzt die Sprache gerade (Seiten-Arm, Block-Scope,
+			// Host-Werkzeug) — er bleibt Herr im eigenen Haus, und diese Prüfung steht bewusst
+			// zuerst: im Normalfall ist die Seite schon gearmt, dann kostet der Aufruf nichts.
+			return self::$wi_participant_html_locale;
+		}
+
+		$campaign_locale = self::webinarignition_get_webinar_locale( $webinar_data );
+		if ( '' === $campaign_locale ) {
+			// Keine Kampagnen-Sprache = keine Aussage: die Seitensprache bleibt (nie raten).
+			return '';
+		}
+
+		self::webinarignition_set_locale( $webinar_data );
+		return self::$wi_participant_html_locale;
 	}
 
 	/**
@@ -1233,7 +1389,10 @@ class WebinarignitionManager {
 			if ( '' === $san ) {
 				continue;
 			}
-			foreach ( self::webinarignition_mofile_paths_for_locale_slug( $san, $text_domain ) as $mo_file ) {
+			// A HOST-OWNED or PLUGIN-OWNED file always wins, because it is the one thing the
+			// relay catalog cannot express: a translation the host edited himself (Loco) or a
+			// .mo the plugin itself ships. Those are the first three locations only.
+			foreach ( self::webinarignition_mofile_owned_paths_for_locale_slug( $san, $text_domain ) as $mo_file ) {
 				if ( is_readable( $mo_file ) ) {
 					return $mo_file;
 				}
@@ -1241,10 +1400,26 @@ class WebinarignitionManager {
 			// Language on-demand (A, 2026-09-19): .mo is no longer shipped. Fetch the first
 			// matching variant once from the relay and return the cached path, so participant
 			// pages, room and mails keep their campaign language instead of falling back.
+			//
+			// The relay catalog is AUTHORITATIVE over a wordpress.org language pack (Tobias
+			// 2026-10-05, Michael): wp-content/languages/plugins/<domain>-<locale>.mo is a
+			// GlotPress package for the FREE plugin's slug — it is both older and smaller than
+			// the plugin's own catalog (measured live 2026-10-05: 1318 vs 6236 entries, without
+			// the participant-label context strings). Because our domain is the same slug, that
+			// stale package used to win the lookup and the thank-you page fell back to English
+			// although the campaign language was German. Asking the relay FIRST closes that hole
+			// without touching a host's own Loco translation above.
 			if ( function_exists( 'wi_l10n_ensure' ) ) {
 				$relay_mo = wi_l10n_ensure( $text_domain, $san );
 				if ( '' !== $relay_mo && is_readable( $relay_mo ) ) {
 					return $relay_mo;
+				}
+			}
+			// Relay unreachable / no catalog for this locale: fall back to whatever local file
+			// exists (including a wp.org package) so a working install is never made worse.
+			foreach ( self::webinarignition_mofile_paths_for_locale_slug( $san, $text_domain ) as $mo_file ) {
+				if ( is_readable( $mo_file ) ) {
+					return $mo_file;
 				}
 			}
 		}
@@ -1477,6 +1652,22 @@ class WebinarignitionManager {
 		$current_locale = function_exists( 'get_locale' ) ? get_locale() : self::webinarignition_get_current_locale();
 		if ( $current_locale !== $effective && function_exists( 'switch_to_locale' ) ) {
 			$frame['switched'] = (bool) switch_to_locale( $effective );
+			if ( ! $frame['switched'] ) {
+				// WordPress kennt die Wunsch-Locale nicht (kein Sprachpaket installiert — der
+				// Grund, warum switch_to_locale('en') false war). Statt still zu scheitern die
+				// Landesfassung probieren: die GELADENE Übersetzung ($effective) bleibt dieselbe,
+				// es ändert sich nur das native Locale (Kern-Texte, determine_locale()). Der
+				// Teilnehmer-Ablauf spricht damit weiter die Kampagnen-Sprache.
+				foreach ( self::webinarignition_locale_variant_chain( $effective ) as $candidate ) {
+					if ( '' === $candidate || $candidate === $effective || $candidate === $current_locale ) {
+						continue;
+					}
+					if ( switch_to_locale( $candidate ) ) {
+						$frame['switched'] = true;
+						break;
+					}
+				}
+			}
 			// No core-catalog fallback here on purpose. 41 places call set_locale() but only 29
 			// call restore_locale() — a surface whose render is not paired leaves its frame on
 			// top and the page language armed, which is what a participant page wants. Forcing
@@ -1924,6 +2115,7 @@ class WebinarignitionManager {
 			'lp_webinar_host_block',
 			'lp_host_image',
 			'webinar_host_wp_user_id',
+			'webinar_created_by_user_id',
 			'lp_host_info',
 			'paid_status',
 			'ar_code',
@@ -2205,6 +2397,7 @@ class WebinarignitionManager {
 			'lp_webinar_host_block',
 			'lp_host_image',
 			'webinar_host_wp_user_id',
+			'webinar_created_by_user_id',
 			'lp_host_info',
 			'paid_status',
 			'ar_code',
@@ -2608,6 +2801,14 @@ class WebinarignitionManager {
 				$additional_autoactions[] = $webinar_main_auto_action;
 			}
 		}//end if
+
+		// Host-preview only (2026-09-29): the WooCommerce EXAMPLE CTA is appended to the list
+		// the renderer is about to draw — only inside a host preview, only while the host has no
+		// offer of his own, and only on a copy that dies with this request (never stored). See
+		// inc/wi-woo-cta-example.php.
+		if ( function_exists( 'wi_woo_cta_example_append_evergreen' ) ) {
+			$additional_autoactions = wi_woo_cta_example_append_evergreen( $additional_autoactions, $webinar_data );
+		}
 
 		ksort( $additional_autoactions );
 
@@ -3528,6 +3729,15 @@ class WebinarignitionManager {
 	 * @return string
 	 */
 	public static function webinarignition_filter_language_attributes_for_user_locale( $output, $doctype = 'html' ) {
+		// The language_attributes filter also runs in WordPress' very early failure path: a DB
+		// outage calls dead_db() -> wp_die(), which renders the error page in wp-settings.php
+		// BEFORE wp-includes/pluggable.php is loaded (the plugin that loses the DB is included
+		// during the plugin loop; pluggable.php comes after it). The pluggable functions used
+		// here are undefined then, so calling them fatals and turns the readable "database error"
+		// page into a white screen. Bail out untouched when the WP runtime is not ready yet.
+		if ( ! function_exists( 'is_admin' ) || ! function_exists( 'is_user_logged_in' ) ) {
+			return $output;
+		}
 		if ( is_admin() || ! is_user_logged_in() || '' === self::$wi_participant_html_locale ) {
 			return $output;
 		}
@@ -3561,7 +3771,7 @@ class WebinarignitionManager {
 	 * @return string Locale like de_DE, never empty.
 	 */
 	public static function webinarignition_get_chrome_locale() {
-		if ( is_user_logged_in() && function_exists( 'get_user_meta' ) && function_exists( 'get_current_user_id' ) ) {
+		if ( function_exists( 'is_user_logged_in' ) && is_user_logged_in() && function_exists( 'get_user_meta' ) && function_exists( 'get_current_user_id' ) ) {
 			$user_id = (int) get_current_user_id();
 			if ( $user_id > 0 ) {
 				$profile_locale = trim( (string) get_user_meta( $user_id, 'locale', true ) );
@@ -3572,7 +3782,7 @@ class WebinarignitionManager {
 				}
 			}
 		}
-		$site_locale = trim( (string) get_option( 'WPLANG' ) );
+		$site_locale = function_exists( 'get_option' ) ? trim( (string) get_option( 'WPLANG' ) ) : '';
 		return '' !== $site_locale ? $site_locale : 'en_US';
 	}
 

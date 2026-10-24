@@ -221,70 +221,8 @@ function wi_dashboard_idea_chat_render() {
 		font-size: 12px;
 	}
 	</style>
-	<script>
-	(function () {
-		var root = document.getElementById( 'wi_dashboard_idea_chat' );
-		if ( ! root ) { return; }
-		var chat = root.querySelector( '.wi-idea-chat' );
-		var ta   = root.querySelector( '.wi-idea-chat-input' );
-		var btn  = root.querySelector( '.wi-idea-chat-send' );
-		var mic  = root.querySelector( '.wi-idea-chat-mic' );
-		var hint = root.querySelector( '.wi-idea-chat-hint' );
-		if ( ! chat || ! ta || ! btn ) { return; }
-		var adminUrl = chat.getAttribute( 'data-admin-url' ) || '';
-		var MAX = 120;
-		function grow() {
-			ta.style.height = 'auto';
-			var next = Math.min( ta.scrollHeight, MAX );
-			ta.style.height = next + 'px';
-			ta.style.overflowY = ( ta.scrollHeight > MAX ) ? 'auto' : 'hidden';
-		}
-		function hasText() {
-			return !! ( ta.value || '' ).replace( /^\s+|\s+$/g, '' );
-		}
-		function sync() {
-			btn.hidden = ! hasText();
-		}
-		function send() {
-			var val = ( ta.value || '' ).replace( /^\s+|\s+$/g, '' );
-			if ( ! val ) {
-				if ( hint ) { hint.hidden = false; }
-				return;
-			}
-			var q = new URLSearchParams();
-			q.set( 'page', 'webinarignition_agent' );
-			q.set( 'wi_idea', val );
-			q.set( 'wi_idea_send', '1' );
-			window.location.href = adminUrl + '?' + q.toString();
-		}
-		ta.addEventListener( 'input', function () {
-			grow();
-			sync();
-			if ( hint ) { hint.hidden = true; }
-		} );
-		ta.addEventListener( 'keydown', function ( ev ) {
-			if ( ev.isComposing || 229 === ev.keyCode ) { return; }
-			if ( 'Enter' === ev.key && ! ev.shiftKey && hasText() ) {
-				ev.preventDefault();
-				send();
-			}
-		} );
-		btn.addEventListener( 'click', send );
-		if ( mic ) {
-			mic.addEventListener( 'click', function () {
-				// Das Mikro startet jetzt auch ein NEUES Webinar (?wi_idea_new=1) und beginnt
-				// danach die Aufnahme (?wi_mic=1). Der getippte Text bleibt unberührt im
-				// Dashboard-Feld stehen.
-				var q = new URLSearchParams();
-				q.set( 'page', 'webinarignition_agent' );
-				q.set( 'wi_mic', '1' );
-				q.set( 'wi_idea_new', '1' );
-				window.location.href = adminUrl + '?' + q.toString();
-			} );
-		}
-		grow();
-		sync();
-	})();
-	</script>
 	<?php
+	// The behavior (grow, mic↔send toggle, Enter, send, mic) lives in assets/wi-dashboard-async.js:
+	// this widget is fetched over AJAX and injected with innerHTML, and inline <script> tags in
+	// injected HTML never run — a script here would stay dead (no arrow on typing, no mic click).
 }

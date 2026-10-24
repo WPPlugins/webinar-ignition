@@ -569,14 +569,19 @@ function wi_sc_detect_on_save_post( $post_id, $post, $update ) {
 		return;
 	}
 
+	// #Builder-Escape: decode builder-escaped quotes so the block=/id= matchers below see plain quotes.
+	if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+		$content = wi_normalize_shortcode_quotes( $content );
+	}
+
 	// Detect [wi_webinar_block id="X" block="reg_…"] or [wi_webinar_block id="X" block="ty_…"]
 	$campaign_id = 0;
 	if ( preg_match_all( '/\[wi_webinar_block\b([^\]]+)\]/', $content, $all_m ) ) {
 		foreach ( $all_m[1] as $attr_str ) {
-			if ( ! preg_match( '/\bblock=["\'](?:reg_|ty_)/', $attr_str ) ) {
+			if ( ! preg_match( '/\bblock=\\\\?["\'](?:reg_|ty_)/', $attr_str ) ) {
 				continue;
 			}
-			if ( preg_match( '/\bid=["\'](\d+)["\']/', $attr_str, $id_m ) ) {
+			if ( preg_match( '/\bid=\\\\?["\'](\d+)\\\\?["\']/', $attr_str, $id_m ) ) {
 				$campaign_id = (int) $id_m[1];
 				break;
 			}
@@ -1759,7 +1764,10 @@ function wi_sc_bulk_detect_link_page_type( $post_id, $campaign_id ) {
 	}
 	$idq = preg_quote( (string) $campaign_id, '/' );
 	foreach ( $chunks as $blob ) {
-		if ( preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bid=["\']' . $idq . '["\'][^\]]*\bblock=["\']ty_/i', $blob ) ) {
+		if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+			$blob = wi_normalize_shortcode_quotes( (string) $blob ); // #Builder-Escape.
+		}
+		if ( preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bid=\\\\?["\']' . $idq . '\\\\?["\'][^\]]*\bblock=\\\\?["\']ty_/i', $blob ) ) {
 			return 'thankyou';
 		}
 	}
@@ -2014,9 +2022,12 @@ function wi_scan_page_for_wi_sc_ids( $post_id ) {
 		if ( empty( $content ) ) {
 			continue;
 		}
+		if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+			$content = wi_normalize_shortcode_quotes( (string) $content ); // #Builder-Escape.
+		}
 		if ( preg_match_all( '/\[\s*wi_webinar_block\b([^\]]+)\]/i', $content, $matches ) ) {
 			foreach ( $matches[1] as $attrs ) {
-				if ( preg_match( '/\bid=["\'](\d+)["\']/', $attrs, $m ) ) {
+				if ( preg_match( '/\bid=\\\\?["\'](\d+)\\\\?["\']/', $attrs, $m ) ) {
 					$cid = (int) $m[1];
 					if ( $cid > 0 ) {
 						$ids[] = $cid;
@@ -3575,10 +3586,13 @@ if ( ! function_exists( 'wi_custom_thankyou_page_has_working_ty_countdown_shortc
 			if ( ! is_string( $blob ) || '' === $blob ) {
 				continue;
 			}
-			if ( preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bid=["\']' . $idq . '["\'][^\]]*\bblock=["\']ty_countdown["\']/i', $blob ) ) {
+			if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+				$blob = wi_normalize_shortcode_quotes( $blob ); // #Builder-Escape.
+			}
+			if ( preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bid=\\\\?["\']' . $idq . '\\\\?["\'][^\]]*\bblock=\\\\?["\']ty_countdown\\\\?["\']/i', $blob ) ) {
 				return true;
 			}
-			if ( preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bblock=["\']ty_countdown["\'][^\]]*\bid=["\']' . $idq . '["\']/i', $blob ) ) {
+			if ( preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bblock=\\\\?["\']ty_countdown\\\\?["\'][^\]]*\bid=\\\\?["\']' . $idq . '\\\\?["\']/i', $blob ) ) {
 				return true;
 			}
 			if ( preg_match( '/\[\s*webinarignition_ty_countdown\b[^\]]*\b(?:id|webinar_id)=["\']' . $idq . '["\']/i', $blob ) ) {

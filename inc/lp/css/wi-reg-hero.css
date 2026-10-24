@@ -17,13 +17,26 @@
    1. Tokens
    --------------------------------------------------------------------------- */
 .wi-reg-hero{
-  --rh-surface:      var(--wp--preset--color--accent-1, #ffffff);
-  --rh-bg:           var(--wp--preset--color--accent-5, #f1eee9);
-  --rh-bg-2:         var(--wp--preset--color--base,     #f8f7f5);
-  --rh-ink:          var(--wp--preset--color--contrast, #191919);
-  --rh-ink-dim:      var(--wp--preset--color--accent-4, #5f5f5f);
+  /* 2026-09-24 (FSE-Farbguard repair): the hero's surfaces used to read THEME presets
+     (--wp--preset--color--accent-5 / accent-1 / base). The WI colour pack never rewrites
+     those presets, so on a dark palette the panel stayed LIGHT while the ink followed the
+     role system and turned white → 1.16:1 on #F1EEE9. Every surface and ink now comes from
+     the SAME resolved WI role (--wi-fse-*), with the old preset only as a fallback for pages
+     that carry no WI role at all (plain theme pages / editor preview). */
+  --rh-surface:      var(--wi-fse-card-bg,        var(--wp--preset--color--accent-1, #ffffff));
+  --rh-bg:           var(--wi-fse-card-bg,        var(--wp--preset--color--accent-5, #f1eee9));
+  --rh-bg-2:         var(--wi-fse-surface-bg,     var(--wp--preset--color--base,     #f8f7f5));
+  --rh-ink:          var(--wi-fse-body-text,      var(--wp--preset--color--contrast, #191919));
+  --rh-ink-dim:      var(--wi-fse-ink-muted,      var(--wp--preset--color--accent-4, #5f5f5f));
+  /* Decorative brand accent (never a text backdrop on its own → keeps the theme look). */
   --rh-accent:       var(--wp--preset--color--accent-2, #f5b684);
-  --rh-line:         var(--wp--preset--color--accent-6, rgba(25,25,25,.14));
+  /* Ink that is guaranteed to sit ON the accent (derived server-side from the accent hex). */
+  --rh-accent-ink:   var(--wi-fse-accent-ink,     #111111);
+  /* CTA pair straight from the role system — contrast is enforced there (AA). */
+  --rh-cta-bg:       var(--wi-fse-cta-fill,       var(--wp--preset--color--contrast, #191919));
+  --rh-cta-ink:      var(--wi-fse-cta-text,       var(--wp--preset--color--base,     #f8f7f5));
+  /* Hairlines follow the ink, so they stay visible on light AND dark surfaces. */
+  --rh-line:         color-mix(in srgb, var(--rh-ink) 18%, transparent);
   --rh-h-font:       var(--wp--preset--font-family--beiruti, "Beiruti", system-ui, -apple-system, "Segoe UI", sans-serif);
   --rh-b-font:       var(--wp--preset--font-family--literata, "Literata", Georgia, "Times New Roman", serif);
   --rh-radius:       20px;
@@ -244,7 +257,7 @@
   height: 1.4em;
   border-radius: 50%;
   background: var(--rh-accent);
-  color: var(--rh-ink);
+  color: var(--rh-accent-ink);
   font-family: var(--rh-h-font);
   font-size: .82em;
   font-weight: 700;
@@ -275,9 +288,9 @@
   overflow: hidden;
   display: grid;
   place-items: center;
-  background: linear-gradient(150deg, var(--rh-accent), color-mix(in srgb, var(--rh-accent) 42%, var(--rh-surface)));
+  background: linear-gradient(150deg, var(--rh-accent), color-mix(in srgb, var(--rh-accent) 78%, var(--rh-surface)));
   box-shadow: 0 0 0 3px var(--rh-surface), 0 0 0 4px var(--rh-line);
-  color: var(--rh-ink);
+  color: var(--rh-accent-ink);
   font-family: var(--rh-h-font);
   font-size: 1.5em;
   font-weight: 700;
@@ -308,11 +321,14 @@
   gap: .18em;
   min-width: 0;
 }
+/* #Hostkarte (Tobias 2026-09-25): the host card is meant to be read as a strong NAME
+   with 1-2 smaller detail lines (role / credibility line) underneath. Each line is a
+   real block paragraph, so the body wraps into separate rows; the name leads clearly. */
 .wi-rh-host__name{
   font-family: var(--rh-h-font);
-  font-size: 1.18em;
-  font-weight: 600;
-  line-height: 1.15;
+  font-size: 1.32em;
+  font-weight: 700;
+  line-height: 1.12;
   color: var(--rh-ink);
 }
 .wi-rh-host__role{
@@ -377,8 +393,8 @@
   padding: .82em 1.5em;
   border: 0;
   border-radius: 999px;
-  background: var(--rh-ink);
-  color: var(--rh-surface);
+  background: var(--rh-cta-bg);
+  color: var(--rh-cta-ink);
   font-family: var(--rh-h-font);
   font-size: .95em;
   font-weight: 600;
@@ -389,7 +405,7 @@
 .wi-rh-cta .wp-block-button__link:hover,
 .wi-rh-cta .wp-block-button__link:focus-visible{
   transform: translateY(-1px);
-  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--rh-ink) 70%, transparent);
+  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--rh-cta-bg) 70%, transparent);
 }
 .wi-rh-cta .wp-block-button__link::after{
   content: "\203A";

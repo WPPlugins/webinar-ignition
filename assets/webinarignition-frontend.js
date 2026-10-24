@@ -1533,6 +1533,11 @@
 			$(".dashTopBTN").on("click", function () {
 				$ID = $(this).attr("tabID");
 				wiShowTab($ID);
+				// Tobias 2026-10-07: Vorher bekam nur der geklickte Knopf "success",
+				// die anderen behielten ihren alten Zustand — man konnte nicht sehen,
+				// welcher Reiter gerade offen ist. Erst ALLE zuruecksetzen, dann den
+				// geklickten als aktiv markieren.
+				$(".dashTopBTN").removeClass("success").addClass("secondary").addClass("lc-btn");
 				$(this).addClass("secondary success").removeClass("lc-btn");
 				return false;
 			});

@@ -158,7 +158,16 @@ if ( 'published' === $webinar_status && is_email( $email ) ) {
 			wp_safe_redirect( $reg_page_url );
 			exit;
 		}
-	} elseif ( function_exists( 'wi_add_lead_auto_reg_core' ) ) {
+	} elseif ( function_exists( 'wi_add_lead_auto_reg_core' )
+		&& ( $wi_is_auto_webinar || isset( $_GET['wi_ar_server'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		// LIVE 1-click (login=true), 2026-09-30: no longer registered here. Only the browser knows
+		// the visitor's real timezone (Intl), and this server branch used to run BEFORE any JS —
+		// so every live 1-click lead got the site timezone (measured campaign 10: four AutoReg
+		// leads all "America/Panama", Steve/UK included). For a live webinar the page is rendered
+		// instead and assets/webinarignition-auto-register.js registers via AJAX, sending the real
+		// browser timezone. Evergreen keeps the server path (its JS branch does not register), and
+		// the <noscript> fallback below re-enters here with ?wi_ar_server=1 so a JS-less visitor is
+		// still registered — then with the site timezone, which is the honest best we can do.
 		$post_input = array(
 			'name'         => $name,
 			'lname'        => $last_name,
@@ -244,6 +253,10 @@ if ( 'published' === $webinar_status && is_email( $email ) ) {
 			$target = function_exists( 'wi_url_thankyou_confirmed' )
 				? wi_url_thankyou_confirmed( $webinar_data, (string) $result['lid'] )
 				: add_query_arg( 'lid', $result['lid'], $thank_you_page_url );
+			// Stufe B: carry the tab handle so the TY stays tab-bound (Satz 1), not browser-wide.
+			if ( ! empty( $result['wi_ptab'] ) ) {
+				$target = add_query_arg( 'wi_ptab', $result['wi_ptab'], $target );
+			}
 			wp_safe_redirect( $target );
 			exit;
 		}
@@ -251,6 +264,38 @@ if ( 'published' === $webinar_status && is_email( $email ) ) {
 }
 
 $login = $login_enabled ? 'true' : false;
+
+// No-JS / JS-broken fallback for the LIVE 1-click (see the branch comment above): the very same
+// request again, this time with ?wi_ar_server=1 so the server branch does the registration
+// (then with the site timezone — honest best effort without a browser). Built from the current
+// request so register-now/login/e/n survive; the marker itself never travels on.
+//
+// Armed ONLY on the normal render, never on the marker render itself. The marker request already
+// carries ?wi_ar_server=1 in REQUEST_URI, so without this guard an unregistrable server route
+// (draft campaign, empty/invalid e) would render the same page again — and the safety timer would
+// reload it on every pass, forever (Prüfer-Fund 1, 2026-09-30).
+$wi_ar_server_url = '';
+if ( ! $wi_is_auto_webinar && $login_enabled && '' !== (string) $webinar_id && ! isset( $_GET['wi_ar_server'] ) ) {
+	// Prefer the site's own scheme/host over raw $_SERVER: behind an SSL-terminating proxy only
+	// X-Forwarded-Proto says "https", and a plain-http fallback URL would carry the recipient's
+	// address in the clear (Prüfer-Fund, 2026-09-30).
+	$wi_ar_base = home_url( '/' );
+	$wi_ar_path = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_PATH ) : '';
+	$wi_ar_qs   = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_QUERY ) : '';
+	$wi_ar_server_url = $wi_ar_base;
+	if ( '' !== $wi_ar_path ) {
+		$wi_ar_server_url = set_url_scheme( trailingslashit( $wi_ar_base ) . ltrim( $wi_ar_path, '/' ), is_ssl() ? 'https' : ( is_string( wp_parse_url( $wi_ar_base, PHP_URL_SCHEME ) ) ? (string) wp_parse_url( $wi_ar_base, PHP_URL_SCHEME ) : 'https' ) );
+	}
+	$wi_ar_args = array();
+	if ( '' !== $wi_ar_qs ) {
+		parse_str( $wi_ar_qs, $wi_ar_args );
+	}
+	if ( ! is_array( $wi_ar_args ) ) {
+		$wi_ar_args = array();
+	}
+	$wi_ar_args['wi_ar_server'] = '1';
+	$wi_ar_server_url = add_query_arg( $wi_ar_args, $wi_ar_server_url );
+}
 
 ?><!doctype html>
 <html <?php echo WebinarignitionManager::webinarignition_get_chrome_language_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes the tag itself. ?>>
@@ -277,6 +322,7 @@ $login = $login_enabled ? 'true' : false;
 	data-plain-email="<?php echo esc_attr( $plain_email ); ?>"
 	data-auto-login-enabeled ="<?php echo esc_attr( $login ); ?>"
 	data-webinar-status="<?php echo esc_attr( $webinar_status ); ?>"
+	<?php if ( '' !== $wi_ar_server_url ) : ?>data-wi-ar-server-url="<?php echo esc_url( $wi_ar_server_url ); ?>"<?php endif; ?>
 >
 <?php
 $webinarignition_enable_honeypot_field        = absint(get_option('webinarignition_enable_honeypot_field', 1));
@@ -299,6 +345,40 @@ if ( function_exists( 'wi_turnstile_render_widget' ) ) {
 <div class="loaderBox">
 	<i class="fa fa-spinner fa-spin fa-4x"></i>
 </div>
+<?php if ( '' !== $wi_ar_server_url ) : ?>
+<noscript>
+	<div class="informationBox" style="margin-top:20px;">
+		<p><?php echo esc_html__( 'Your browser did not run the automatic sign-up. Continue here — one click:', 'webinar-ignition' ); ?></p>
+		<p><a class="wiButton wiButton-block wiButton-primary" href="<?php echo esc_url( $wi_ar_server_url ); ?>"><?php echo esc_html__( 'Register me now', 'webinar-ignition' ); ?></a></p>
+	</div>
+</noscript>
+<script>
+/* Safety net for the live 1-click (2026-09-30): the normal path registers via
+   assets/webinarignition-auto-register.js with the real browser timezone. Only the browser knows
+   that zone, so the server no longer registers blind. This net makes sure a registration is still
+   never lost:
+     - __wiArDone: set by the script on a SUCCESSFUL registration (it then navigates away).
+     - __wiArFailed: set by the script when its AJAX call errors or the server says success:0.
+   Behaviour: if the script never started (blocked / stripped asset) we step in after 12 s; if it
+   started but failed we step in right away. While it is running and pending, nothing happens, so a
+   running registration is never doubled. The marker render itself arms nothing (see PHP above), so
+   this can never loop. */
+(function () {
+	if (window.__wiArSafetyNet) { return; }
+	window.__wiArSafetyNet = true;
+	var url = <?php echo wp_json_encode( $wi_ar_server_url ); ?>;
+	var go = function () { window.location.href = url; };
+	// Immediate fallback for a reported failure (the script ran but registration did not happen).
+	window.__wiArNow = go;
+	window.setTimeout(function () {
+		if (window.__wiArDone) { return; }
+		if (window.__wiArFailed) { go(); return; }
+		if (window.__wiArScriptRan) { return; }
+		go();
+	}, 12000);
+}());
+</script>
+<?php endif; ?>
 <div class="autoRegisterfalse" style="display:none; margin-top:20px;">
 	<?php isset( $_GET['login'] ) ? $_GET['login'] : false; //phpcs:ignore ?>
 </div>

@@ -113,7 +113,13 @@ window.wiRegPreviewHref = window.wiRegPreviewHref || function (url, fallback) {
 
 				function onScroll(){
 				var scrollY = window.scrollY;
-				if (scrollY > 46 && scrollY > origTop) {
+				// Mobil klebt die Leiste, sobald der Titel-Balken aus dem Blick ist —
+				// nicht erst ab 46px (Tobias 2026-10-06: "der Update-Balken ist nicht
+				// sticky mobil, der scrollt nach oben weg"). Auf schmalen Schirmen
+				// greift jetzt die reine origTop-Schwelle.
+				var isNarrow = window.innerWidth < 1025;
+				var shouldStick = isNarrow ? (scrollY > origTop - 40) : (scrollY > 46 && scrollY > origTop);
+				if (shouldStick) {
 					bar.style.position = 'fixed';
 					bar.style.top = '32px';
 					bar.style.zIndex = '99999';
@@ -128,11 +134,13 @@ window.wiRegPreviewHref = window.wiRegPreviewHref || function (url, fallback) {
 						bar.style.maxWidth = '';
 						bar.style.flexWrap = 'wrap';
 						bar.style.justifyContent = 'center';
+						bar.style.gap = '8px';
 						bar.style.rowGap = '8px';
-						bar.style.background = 'rgba(28, 27, 30, 0.96)';
-						bar.style.borderRadius = '6px';
-						bar.style.boxShadow = '0 4px 14px rgba(0, 0, 0, 0.35)';
-						bar.style.padding = '8px 14px';
+						bar.style.background = 'rgba(249, 246, 238, 0.97)';
+						bar.style.borderRadius = '8px';
+						bar.style.boxShadow = '0 4px 14px rgba(60, 47, 38, 0.18)';
+						bar.style.border = '1px solid rgba(230, 79, 29, 0.16)';
+						bar.style.padding = '8px 12px';
 					} else {
 						bar.style.right = '18px';
 						bar.style.left = 'auto';
@@ -140,10 +148,12 @@ window.wiRegPreviewHref = window.wiRegPreviewHref || function (url, fallback) {
 						bar.style.maxWidth = '';
 						bar.style.flexWrap = '';
 						bar.style.justifyContent = '';
+						bar.style.gap = '';
 						bar.style.rowGap = '';
 						bar.style.background = '';
 						bar.style.borderRadius = '';
 						bar.style.boxShadow = '';
+						bar.style.border = '';
 						bar.style.padding = '';
 					}
 				} else {
@@ -157,11 +167,19 @@ window.wiRegPreviewHref = window.wiRegPreviewHref || function (url, fallback) {
 					bar.style.maxWidth = '';
 					bar.style.flexWrap = '';
 					bar.style.justifyContent = '';
+					bar.style.gap = '';
 					bar.style.rowGap = '';
 					bar.style.background = '';
 					bar.style.borderRadius = '';
 					bar.style.boxShadow = '';
+					bar.style.border = '';
 					bar.style.padding = '';
+					// #A21xx (Tobias 2026-10-06): Beim Zurueckscrollen blieb mobil ein
+					// Rest-Leerraum ("so viel Hintergrund"), weil das feste Element wieder
+					// in den Fluss sprang und seine Reserve-Hoehe stehen liess. Hier die
+					// Hoehe einmal sauber zuruecksetzen.
+					bar.style.minHeight = '';
+					bar.style.marginBottom = '';
 				}
 			}
 			window.addEventListener('scroll', onScroll, { passive: true });

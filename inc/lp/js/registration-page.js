@@ -99,6 +99,32 @@
             result += hash;
             return result;
         },
+        // Stufe B FUND 2: read the lead id and the tab handle from a registration response.
+        // The structured JSON envelope wins over the X-WI-Ptab header, so the handle still
+        // arrives when a proxy drops the custom header. Falls back to the header for old
+        // servers that answer with the plain id/hash body only.
+        readLeadResponse: function(raw, xhr) {
+            var leadId = raw;
+            var wiPtab = '';
+            if (raw && typeof raw === 'object') {
+                if (raw.wi_ptab) { wiPtab = String(raw.wi_ptab); }
+                if (raw.lid != null) { leadId = raw.lid; }
+            } else if (typeof raw === 'string' && raw.charAt(0) === '{') {
+                try {
+                    var parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') {
+                        if (parsed.wi_ptab) { wiPtab = String(parsed.wi_ptab); }
+                        if (parsed.lid != null) { leadId = parsed.lid; }
+                    }
+                } catch (e) {
+                    // Not the JSON envelope — keep the plain body.
+                }
+            }
+            if (!wiPtab && xhr && typeof xhr.getResponseHeader === 'function') {
+                wiPtab = xhr.getResponseHeader('X-WI-Ptab') || '';
+            }
+            return { leadId: leadId, wiPtab: wiPtab };
+        },
         getAjaxUrl: function() {
             if (this.ajaxUrl) {
                 return this.ajaxUrl;
@@ -1501,11 +1527,37 @@
                                 if (decoded) {
                                     if (decoded.success) {
                                         console.log('add lead ajax data', data);
+
+                                        // Paid Stripe: everything before this point (field validation in
+                                        // validateForm, e-mail code in the verification step) has passed.
+                                        // Now pay FIRST — the lead is created by the server on the
+                                        // redirect that follows a successful charge. The e-mail that pays
+                                        // is the registration e-mail (data.email). On a card/server
+                                        // problem the participant stays on the page with a readable
+                                        // message (payment-errors) and can retry. Only when the paid
+                                        // checkout block is present (paid_check 'no') — on the post-payment
+                                        // URL it is absent, so this falls straight through to registration.
+                                        if (wi.isStripeCheckout()) {
+                                            wi.clearPaidError();
+                                            wi.startStripePaymentIntent(data.email || (v && v.email) || wi.getStripeEmail());
+                                            return;
+                                        }
+
                                         // Store Lead using AJAX.
+                                        // Stufe B FUND 2: ask for the structured envelope so the tab
+                                        // handle also rides in the body (JSON wins over the header).
+                                        data['wi_ptab_json'] = 1;
                                         $.post(
                                             wi.ajaxUrl,
                                             data,
-                                            function (leadId) {
+                                            function (leadId, wiTextStatus, wiXhr) {
+                                            // Stufe B (2026-10-02): the server opened a tab handle for this
+                                            // registration and hands it back — JSON envelope first, header as
+                                            // the fallback. Carry it into the TY address so the TY stays
+                                            // tab-bound (Satz 1) instead of being mistaken for the mail click.
+                                            var wiResp = initialWebinarignition.readLeadResponse(leadId, wiXhr);
+                                            var wiPtab = wiResp.wiPtab;
+                                            leadId = wiResp.leadId;
                                             // AJAX body must be numeric id or 40-char hash only; strip accidental trailing output from plugins/notices.
                                             // Match 40-hex FIRST: protected_lead_id hashes can start with digits (e.g. 367306abc...), and
                                             // ^(\d+|[a-f0-9]{40}) would otherwise capture only the leading digits and break TY lookup.
@@ -1526,6 +1578,10 @@
                                             // Get thank you page URL from current form
                                             var currentThankYouUrl = wi.getThankYouPageUrl();
 											console.log('Initial Thank You URL: ' + currentThankYouUrl);
+                                            // Stufe B: keep the registration's own TY hop tab-bound.
+                                            if (wiPtab) {
+                                                currentThankYouUrl = initialWebinarignition.addQueryArg('wi_ptab', wiPtab, currentThankYouUrl);
+                                            }
                                             // Set unique thank you url for lead.
                                             
 
@@ -2050,184 +2106,223 @@
 			return false;
 		},
 
-        setStripeClickEvent: function($form) {
-            var $form = $form;
-            $('#order_button').on('click', function (event) {
-                wi.handleStripeClickEvent.call(this, event, $form);
-            });
+        // ─── Paid Stripe checkout, inside the ONE registration form ───────────────
+        // One form, one validation, one look: name + e-mail are the registration fields
+        // (#optEmail carries the receipt), the price and the card live in .wi-paid-checkout
+        // under the fields, and the normal submit button becomes the checkout button. The
+        // submit path is validateForm() → (payment if paid) → handleSubmit()/lead.
+
+        // The paid block rendered inside the form (optin-form-generate.php). It is present only
+        // while the visitor still has to pay (paid_check 'no'); on the post-payment URL
+        // (paid_check 'yes') it is absent — then the campaign is already paid and this must NOT
+        // charge again, it just registers.
+        getPaidCheckout: function() {
+            return jQuery('.wi-paid-checkout[data-wi-paid-checkout="stripe"]');
         },
 
-        handleStripeClickEvent: function(event, $form) {
-            $(this).attr('disabled', 'disable');
-            $(this).unbind('click');
-            if($form.length) {
-                var stripeInputs = jQuery('#stripepayment :input');
-                var stripeFormValues = {};
-                stripeInputs.each(function() {
-                    stripeFormValues[this.name] = $(this).val();
-                });
+        // True when this visit must actually pay: paid campaign, Stripe provider, and the paid
+        // checkout block is on the page. The block is the single source of truth, so the
+        // post-payment page (paid_check 'yes', no block) falls through to a plain registration.
+        isStripeCheckout: function() {
+            return !!(wi.isPaidWebinar && wi.paymentProvider === 'stripe' && wi.getPaidCheckout().length);
+        },
 
-                if (!stripeFormValues.stripe_receipt_email) {
-                    event.preventDefault();
-                    $(this).removeAttr('disabled');
-                    $('input[name="stripe_receipt_email"]').addClass('errorField');
-                    wi.setStripeClickEvent($form); // Recursively add event listener.
-                    return;
-                }
-                window.stripe_receipt_email = stripeFormValues.stripe_receipt_email;
-                $('input[name="stripe_receipt_email"]').removeClass('errorField');
-
-                event.preventDefault();
-
-                // Stripe.js v3 / PaymentIntents (#Option b): card stays on the page.
-                if (wi.stripe && wi.cardElement) {
-                    wi.startStripePaymentIntent($form);
-                    return;
-                }
-
-                // Legacy fallback — only if Stripe.js v2 is somehow still present.
-                if (window.Stripe && typeof Stripe.card !== 'undefined') {
-                    var stripeValues = {
-                        number: stripeFormValues['stripe_number'],
-                        exp_month: stripeFormValues['stripe_exp_month'],
-                        exp_year: stripeFormValues['stripe_exp_year'],
-                        cvc: stripeFormValues['stripe_cvc'],
-                    };
-                    Stripe.card.createToken(stripeValues, wi.stripeResponseHandler);
-                }
+        // One place that shows a payment problem in the paid area — used for real Stripe /
+        // server dead-ends, never for field validation (that is .wi-error-message).
+        showPaidError: function(message) {
+            var $errors = jQuery('.payment-errors');
+            jQuery('.payment-success').hide();
+            if ($errors.length) {
+                $errors.text(message).show();
+            } else {
+                window.alert(message);
             }
+            wi.rearmPaidSubmit();
         },
 
+        clearPaidError: function() {
+            jQuery('.payment-errors').hide().text('');
+        },
+
+        // Re-arm the one submit button after a failed payment so the participant can retry.
+        rearmPaidSubmit: function() {
+            wi.isSubmittingLead = false;
+            if (wi.submittingLeadTimer) { clearTimeout(wi.submittingLeadTimer); }
+            // verifyEmail() sets this once per attempt and only clears it on a fresh page. Without
+            // this reset a retry after a declined card would return early and the button would
+            // look alive but do nothing.
+            window.webinarignition_send_email_verification_code = false;
+            var $btn = jQuery('#optinBTN, .wi-optin-submit');
+            $btn.prop('disabled', false).removeAttr('disabled');
+            $('#optinBTNLoading').hide();
+            $('#optinBTNText').show();
+        },
+
+        // Mount Stripe Elements into the paid area of the form. Returns true when usable.
         initStripeV3: function($form) {
             if (!window.WI_STRIPE_PK || typeof window.Stripe !== 'function') {
-                return;
+                return false;
+            }
+            var $scope = ($form && $form.length) ? $form : wi.getPaidCheckout();
+            if (!$scope || !$scope.length) {
+                $scope = jQuery('.wi-optin-form').first();
+            }
+            var $mount = $scope.find('.wi-stripe-card-element');
+            if (!$mount.length) {
+                return false;
             }
             try {
                 wi.stripe = window.Stripe(window.WI_STRIPE_PK);
                 wi.cardElement = wi.stripe.elements().create('card', { hidePostalCode: true });
-                var $formEl = ($form && $form.length) ? $form : jQuery('#stripepayment');
-                // Hide the legacy raw card inputs (Elements replaces them), keep the e-mail row.
-                // Some templates carry a soft hyphen in the row class (`form\u00adrow`), so
-                // `.form-row` does not match — fall back to the wrapping label's parent block.
-                $formEl.find('input[name="stripe_number"], input[name="stripe_exp_month"], input[name="stripe_exp_year"], input[name="stripe_cvc"]')
-                    .each(function() {
-                        var $inp = jQuery(this);
-                        var $row = $inp.closest('.form-row');
-                        if (!$row.length) { $row = $inp.closest('label').parent(); }
-                        $row.hide();
-                    });
-                var $mount = $formEl.find('.wi-stripe-card-element');
-                if (!$mount.length) {
-                    $mount = jQuery('<div class="wi-stripe-card-element" style="padding:10px;border:1px solid #ddd;border-radius:6px;background:#fff;margin-bottom:12px;"></div>');
-                    var $cardRow = $formEl.find('input[name="stripe_number"]').closest('.form-row');
-                    if ($cardRow.length) { $cardRow.before($mount); } else { $formEl.prepend($mount); }
-                }
                 wi.cardElement.mount($mount.get(0));
+                return true;
             } catch (e) {
-                // Elements unavailable — leave the legacy path untouched.
                 wi.stripe = null;
                 wi.cardElement = null;
+                return false;
             }
         },
 
-        startStripePaymentIntent: function($form) {
+        // Runs AFTER validateForm() passed (called from verifyEmail/handleSubmit) and starts
+        // the PaymentIntent. Email is the registration e-mail (#optEmail).
+        prefillToken: '',
+        startStripePaymentIntent: function(email) {
+            if (!email) {
+                email = wi.getStripeEmail();
+            }
+            // The name the participant just typed travels with the intent (metadata[full_name]) and
+            // is carried on the post-payment return URL, so the registration form after the charge
+            // comes back pre-filled instead of empty (#238).
+            var fullName = wi.getStripeFullName();
+            var lastName = wi.getStripeLastName();
+            window.stripe_receipt_email = email;
+
+            if (!(wi.stripe && wi.cardElement)) {
+                wi.showPaidError(wi.getTx('payment_unavailable', 'Payment is not ready yet. Please reload the page and try again.'));
+                return false;
+            }
+
             $.post(wi.ajaxUrl, {
                 action: 'webinarignition_create_stripe_payment_intent',
                 security: window.WEBINARIGNITION.nonce,
                 campaign_id: wi.getWebinarId(),
-                stripe_receipt_email: window.stripe_receipt_email,
+                stripe_receipt_email: email,
+                full_name: fullName,
+                // Everything the participant filled in (incl. consent) is kept server-side for a
+                // short while, so the post-payment form comes back fully pre-filled (#238).
+                form_data: JSON.stringify(wi.getStripeFormData()),
             }).done(function(data) {
                 var r = null;
                 if (data && typeof data === 'object') {
-                    // admin-ajax returns application/json → jQuery already parsed it.
-                    r = data;
+                    r = data; // admin-ajax returns application/json → jQuery already parsed it.
                 } else {
                     try { r = JSON.parse(data); } catch (e) { r = null; }
                 }
                 if (!r || r.status !== 1 || !r.client_secret) {
-                    wi.stripeShowError((r && r.error) || 'Payment could not be started.');
+                    wi.showPaidError((r && r.error) || wi.getTx('payment_unavailable', 'Payment is not ready yet. Please reload the page and try again.'));
                     return;
                 }
+                // Random token for the short-lived prefill of everything the participant filled
+                // before paying; comes back on the return URL so the form can re-fill itself.
+                wi.prefillToken = (r.prefill_token || '');
                 wi.stripe.confirmCardPayment(r.client_secret, {
                     payment_method: {
                         card: wi.cardElement,
-                        billing_details: { email: window.stripe_receipt_email },
+                        billing_details: { email: email },
                     },
                 }).then(function(result) {
                     if (result.error) {
-                        wi.stripeShowError(result.error.message);
+                        wi.showPaidError(result.error.message);
                         return;
                     }
                     if (result.paymentIntent && result.paymentIntent.status === 'succeeded') {
-                        $('.payment-errors').hide();
-                        $('.payment-success').show();
-                        window.location.href = wi.webinarUrl + wi.paidCode + '&payment=success&sremail=' + window.stripe_receipt_email;
+                        jQuery('.payment-errors').hide();
+                        jQuery('.payment-success').show();
+                        window.location.href = wi.webinarUrl + wi.paidCode + '&payment=success&sremail=' + encodeURIComponent(email) + (fullName ? '&sname=' + encodeURIComponent(fullName) : '') + (lastName ? '&slname=' + encodeURIComponent(lastName) : '') + (wi.prefillToken ? '&prefill_token=' + encodeURIComponent(wi.prefillToken) : '');
                     }
                 }).catch(function() {
-                    wi.stripeShowError('Payment could not be completed. Please try again.');
+                    wi.showPaidError(wi.getTx('payment_unavailable', 'Payment is not ready yet. Please reload the page and try again.'));
                 });
             }).fail(function() {
                 // 403 (stale nonce), 500 or network: never leave the button hanging silently.
-                wi.stripeShowError('Payment could not be started. Please reload the page and try again.');
+                wi.showPaidError(wi.getTx('payment_unavailable', 'Payment is not ready yet. Please reload the page and try again.'));
             });
+
+            return true;
         },
 
-        stripeShowError: function(message) {
-            var $form = jQuery('#stripepayment');
-            $('.payment-errors').hide().text(message).show();
-            $form.find('.submit').prop('disabled', false);
-            $('#order_button').attr('disabled', false);
-            wi.setStripeClickEvent($form);
+        // The e-mail that pays: the registration form's #optEmail, scoped to the active form.
+        getStripeEmail: function() {
+            var $scope = (wi.currentForm && wi.currentForm.length) ? wi.currentForm : jQuery('.wi-optin-form').first();
+            var $field = $scope.find('input[name="optEmail"]').first();
+            if (!$field.length) { $field = jQuery('input[name="optEmail"]').first(); }
+            return jQuery.trim(String($field.val() || ''));
         },
 
-        stripeResponseHandler: function(status, response) {
-            // Grab the form:
-            var $form = jQuery('#stripepayment');
-            if (response.error) {
-                wi.setStripeClickEvent($form);
-                // Show the errors on the form
-                $('.payment-errors').hide();
-                var paymentErrorBlock = $('.payment-errors');
-                paymentErrorBlock.text(response.error.message);
-                paymentErrorBlock.show();
-                $form.find('.submit').prop('disabled', false); // Re-enable submission
-                $('#order_button').attr('disabled', false);
+        // The name that pays: the registration form's #optName (first/full name), scoped to the
+        // active form. Sent to the PaymentIntent and carried on the return URL for prefill.
+        getStripeFullName: function() {
+            var $scope = (wi.currentForm && wi.currentForm.length) ? wi.currentForm : jQuery('.wi-optin-form').first();
+            var $field = $scope.find('input[name="optName"]').first();
+            if (!$field.length) { $field = jQuery('input[name="optName"]').first(); }
+            return jQuery.trim(String($field.val() || ''));
+        },
 
-                return;
-            }
+        // The last name that pays (#optLName), carried on the return URL so a hidden last-name
+        // field is pre-filled after the charge too.
+        getStripeLastName: function() {
+            var $scope = (wi.currentForm && wi.currentForm.length) ? wi.currentForm : jQuery('.wi-optin-form').first();
+            var $field = $scope.find('input[name="optLName"]').first();
+            if (!$field.length) { $field = jQuery('input[name="optLName"]').first(); }
+            return jQuery.trim(String($field.val() || ''));
+        },
 
-            // Token was created!
-            // Get the token ID:
-            var token = response.id;
-            var campaign_id = wi.getWebinarId();
-
-            // Insert the token ID into the form so it gets submitted to the server:
-            $form.append(jQuery('<input type="hidden" name="stripeToken">').val(token));
-            $form.append(jQuery('<input type="hidden" name="campaign_id">').val(campaign_id));
-
-            // Send the data using post
-            var posting = $.post( wi.ajaxUrl, {
-                action: 'webinarignition_process_stripe_charge',
-                security: window.WEBINARIGNITION.nonce,
-                token: token,
-                campaign_id: campaign_id,
-                stripe_receipt_email: window.stripe_receipt_email,
-            } );
-
-            posting.done(function( data ) {
-                try {
-                    var response = JSON.parse(data);
-                    if (response.status !== 1) {
-                        return;
-                    }
-                } catch (error) {
+        // All registration values the participant filled before paying (name, phone, custom fields,
+        // consent …), minus internal wi_* fields and the honeypot. Sent to the server so the
+        // post-payment form can be re-filled completely.
+        getStripeFormData: function() {
+            var $scope = (wi.currentForm && wi.currentForm.length) ? wi.currentForm : jQuery('.wi-optin-form').first();
+            var data = {};
+            $scope.find('input, select, textarea').each(function () {
+                var name = this.name;
+                if (!name || name.indexOf('wi_') === 0 || name === 'full_name' || name === 'stripe_receipt_email') {
                     return;
                 }
+                if (this.type === 'checkbox') {
+                    data[name] = this.checked ? 'yes' : '';
+                } else if (this.type === 'radio') {
+                    if (this.checked) { data[name] = this.value; }
+                } else if (this.type !== 'submit' && this.type !== 'button' && this.type !== 'file') {
+                    data[name] = this.value;
+                }
+            });
+            return data;
+        },
 
-                $('.payment-errors').hide();
-                var paymentSuccessBlock = $('.payment-success');
-                paymentSuccessBlock.show();
-                window.location.href = wi.webinarUrl + wi.paidCode + '&payment=success&sremail='+ window.stripe_receipt_email;
+        // Apply the pre-payment values the server kept for this participant (data-wi-prefill on the
+        // form) — including consent checkboxes — so the post-payment registration loses nothing.
+        // Live and evergreen alike (the form carries the attribute whenever there is data).
+        applyPostPaymentPrefill: function() {
+            var $form = jQuery('.wi-optin-form[data-wi-prefill]').first();
+            if (!$form.length) { return; }
+            var raw = $form.attr('data-wi-prefill');
+            if (!raw) { return; }
+            var data;
+            try { data = JSON.parse(raw); } catch (e) { return; }
+            if (!data || typeof data !== 'object') { return; }
+            Object.keys(data).forEach(function (name) {
+                var $fields = $form.find('[name="' + name.replace(/"/g, '\\"') + '"]');
+                if (!$fields.length) { return; }
+                var value = data[name];
+                $fields.each(function () {
+                    if (this.type === 'checkbox') {
+                        this.checked = (value === 'yes' || value === 'on' || value === '1' || value === true);
+                    } else if (this.type === 'radio') {
+                        this.checked = (String(this.value) === String(value));
+                    } else {
+                        this.value = String(value);
+                    }
+                });
             });
         },
 
@@ -2259,7 +2354,14 @@
 
 
             // Store Lead - Post
-            $.post(wi.ajaxUrl, data, function (leadId) {
+            // Stufe B FUND 2: structured envelope so the tab handle rides in the body too.
+            data['wi_ptab_json'] = 1;
+            $.post(wi.ajaxUrl, data, function (leadId, wiTextStatus, wiXhr) {
+
+                // Stufe B: JSON envelope first, header as fallback.
+                var wiResp = initialWebinarignition.readLeadResponse(leadId, wiXhr);
+                var wiPtab = wiResp.wiPtab;
+                leadId = wiResp.leadId;
 
                 // Set Cookie - Signed Up
                 $.cookie('we-trk-' + wi.getWebinarId(), leadId, {expires: 30, path: '/'});
@@ -2270,6 +2372,9 @@
                 // Set unique thank you url for lead.
                 if (wi.useCustomThankYouUrl !== true) {
                     currentThankYouUrl = initialWebinarignition.addQueryArg('lid', leadId, currentThankYouUrl);
+                    if (wiPtab) {
+                        currentThankYouUrl = initialWebinarignition.addQueryArg('wi_ptab', wiPtab, currentThankYouUrl);
+                    }
 
                     // currentThankYouUrl = currentThankYouUrl + '&lid=' + leadId;
                 }
@@ -2325,6 +2430,17 @@
                     });
                 }, true);
             }
+
+            // Evergreen post-payment form: name/e-mail are pre-filled and the remaining field rows
+            // are hidden by CSS (optin-form-generate.php). A hidden field must not keep its
+            // required markers, or validateForm() would block the submit on a field the
+            // participant cannot see — a dead end right after paying.
+            $('.wi-post-payment-eg').each(function () {
+                $(this).find('input, select, textarea').each(function () {
+                    $(this).removeClass('required').removeAttr('required').removeAttr('aria-required').removeAttr('data-wi-pp-required');
+                });
+            });
+            wi.applyPostPaymentPrefill();
 
             $(document.body)
                 .off('submit.wiOptinFp', '.wi-optin-form')
@@ -2647,12 +2763,16 @@
             // EVENT LISTENERS
             // ----------------
 
-            // Stripe
-            if (wi.isPaidWebinar && wi.paymentProvider === 'stripe') {
+            // Paid Stripe: mount the card field inside the one registration form. The submit
+            // button is the normal .wi-optin-submit; handleSubmit() pays before it registers.
+            if (wi.isStripeCheckout()) {
                 $(function() {
-                    var $form = jQuery('#stripepayment');
-                    wi.initStripeV3($form);
-                    wi.setStripeClickEvent($form);
+                    var stripeReady = wi.initStripeV3();
+                    // A paid Stripe campaign whose payment cannot start must not look like a
+                    // working checkout: say so once, up front instead of leaving the button dead.
+                    if (!stripeReady) {
+                        wi.showPaidError(wi.getTx('payment_unavailable', 'Payment is not ready yet. Please reload the page and try again.'));
+                    }
                 });
             }
 
@@ -2804,7 +2924,7 @@
             }
         }
     };
-	window.wiEnsureCtaVideoSrc = window.wiEnsureCtaVideoSrc || function (el) {
+    window.wiEnsureCtaVideoSrc = window.wiEnsureCtaVideoSrc || function (el) {
 		if (!el) {
 			return;
 		}

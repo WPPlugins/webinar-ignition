@@ -58,6 +58,35 @@ if ( ! function_exists( 'wi_hc_legacy_blocked' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_hc_legacy_should_render' ) ) {
+	/**
+	 * True only when the legacy HC special path may render for this campaign.
+	 *
+	 * The one truth behind body AND asset gate: an HC-typed campaign with the legacy pipeline
+	 * still on.
+	 *   flag on   → HC campaigns only; a GB campaign never gets the HC body or its asset bundle,
+	 *   flag off  → never (the existing flag semantics, unchanged),
+	 *   unknown/unresolvable campaign id → never.
+	 *
+	 * The earlier question (wi_hc_legacy_blocked) asked only the flag, so on flag-on a GB page
+	 * fell into the legacy body while the asset gate already knew it was GB — a half state.
+	 * Callers now read: "! wi_hc_legacy_should_render() ⇒ skip the legacy body/assets".
+	 *
+	 * @param int $campaign_id Campaign id.
+	 * @return bool
+	 */
+	function wi_hc_legacy_should_render( $campaign_id ) {
+		$campaign_id = (int) $campaign_id;
+		if ( $campaign_id <= 0 ) {
+			return false;
+		}
+		if ( ! function_exists( 'wi_campaign_uses_hc_bootstrap' ) || ! wi_campaign_uses_hc_bootstrap( $campaign_id ) ) {
+			return false;
+		}
+		return ! wi_hc_legacy_blocked( $campaign_id );
+	}
+}
+
 if ( ! function_exists( 'wi_page_render_plan_resolve_campaign_id' ) ) {
 	/**
 	 * Resolve the campaign id for a page exactly the way webinarignition_template_include() does:

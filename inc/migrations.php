@@ -8,6 +8,343 @@ add_action( 'update_option_webinarignition_db_version', function () {
 	delete_transient( 'wi_migrations_checkpoint' );
 } );
 
+/**
+ * #F3a (2026-10-05): center the registration pages that already exist.
+ *
+ * templates/registration/template-1.php and template-2.php write their whole content into
+ * post_content the moment a page is created (webinarignition_create_registration_pages() /
+ * wi_prepare_registration_page_content_for_save()). Changing the template therefore only reaches
+ * NEW pages — the pages a customer already has keep the outer block `alignfull`, and on a wide
+ * viewport that block falls out of the centered page template (measured at 2560 px: card 2520 px,
+ * edges 20/20 instead of the centered 1340 px frame template-3 has used all along).
+ * The self-heal in webinarignition_ensure_registration_block_content() deliberately never overwrites
+ * existing content, so nothing takes the old pages back in line. This migration does exactly that
+ * one thing, once.
+ *
+ * Conservative by construction: only pages whose saved markup still carries the EXACT template
+ * outer block (`alignfull`, border style none, wrapping `wi-register-page-wrapper`) are touched.
+ * A host who edited the wrapper, or any other alignfull group on the page, is left alone — this is
+ * never a global replace of every `alignfull`. The original post_content of every changed page is
+ * kept as JSON in `webinarignition_mig_reg_alignfull_wide_backup` and can be restored with
+ * wi_reg_alignfull_wide_rollback().
+ *
+ * The rollback is exact and does not re-arm the migration (2026-10-05, Prüfer F1/F2):
+ *  - it restores ONLY the pages in the backup list. It no longer walks a marker search for extra
+ *    `alignwide` pages — that pass also caught registration pages created after the migration
+ *    (the new template is `alignwide`) and host-set `alignwide` blocks, which were never migrated;
+ *  - it leaves a rollback marker and a set done-flag. The old code deleted the done-flag, and the
+ *    registration below then armed the migration again, so the just-restored pages were centred
+ *    again on the next request. Re-running on purpose needs wi_reg_alignfull_wide_apply( true ).
+ *
+ * Content is written byte-for-byte (see wi_reg_alignfull_wide_write_content): wp_update_post()
+ * would push it through wp_filter_post_kses() on any request without `unfiltered_html` and rewrite
+ * parts of the markup, which broke the byte-exactness of the run and its rollback (F5).
+ *
+ * Its own done-flag rather than a $webinarignition_db_version gate: the db_version counter is held
+ * at WI_SCHEMA_VERSION (28) by inc/wi-schema-apply.php, so a version gate could skip this step on
+ * installs that are already at the current schema. It is registered before the checkpoint return so
+ * the first request after an update applies it, not "within 24 hours".
+ */
+if ( ! function_exists( 'wi_reg_alignfull_wide_candidates' ) ) {
+	/**
+	 * Page ids whose saved content still carries the untouched template outer block.
+	 *
+	 * Both markers are required: the `wi-register-page-wrapper` column and the exact `alignfull`
+	 * outer div the templates bake. A repaired page loses the second marker and therefore drops out
+	 * of this list, which is what lets the batched run know when it is finished.
+	 *
+	 * F3 (accepted, dokumentiert): die zwei LIKEs sind unabhängig und damit theoretisch synthetisch
+	 * fehlgreifbar. Das ist bewusst nur ein grober Vorfilter — die eigentliche Entscheidung trifft
+	 * wi_reg_alignfull_wide_repair_content() (exakter Block-Kommentar + Außen-div, jeweils der
+	 * nächste VOR dem Wrapper). Nie ein globales replace; auf dem echten Bestand (LIVE 20,
+	 * Staging 481) trat der Fall nicht ein.
+	 *
+	 * @return int[]
+	 */
+	function wi_reg_alignfull_wide_candidates() {
+		global $wpdb;
+		$like_wrapper = '%' . $wpdb->esc_like( 'wi-register-page-wrapper' ) . '%';
+		$like_marker  = '%' . $wpdb->esc_like( '<div class="wp-block-group alignfull" style="border-style:none;border-width:0px;border-radius:0px;' ) . '%';
+		$ids  = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->prepare(
+				"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'page' AND post_status NOT IN ( 'trash', 'auto-draft' ) AND post_content LIKE %s AND post_content LIKE %s",
+				$like_wrapper,
+				$like_marker
+			)
+		);
+		return array_map( 'intval', (array) $ids );
+	}
+}
+
+if ( ! function_exists( 'wi_reg_alignfull_wide_repair_content' ) ) {
+	/**
+	 * Pull the template outer registration block from `alignfull` to `alignwide`.
+	 *
+	 * @param string $content Saved post_content.
+	 * @return string|null Repaired content, or null when this is not the untouched template block.
+	 */
+	function wi_reg_alignfull_wide_repair_content( $content ) {
+		$comment_full = '<!-- wp:group {"align":"full","style":{"border":{"radius":"0px","width":"0px","style":"none"}';
+		$comment_wide = '<!-- wp:group {"align":"wide","style":{"border":{"radius":"0px","width":"0px","style":"none"}';
+		$div_full     = '<div class="wp-block-group alignfull" style="border-style:none;border-width:0px;border-radius:0px;';
+		$div_wide     = '<div class="wp-block-group alignwide" style="border-style:none;border-width:0px;border-radius:0px;';
+
+		$wrap_pos = strpos( $content, 'wi-register-page-wrapper' );
+		if ( false === $wrap_pos ) {
+			return null;
+		}
+		// The nearest `alignfull` outer div before the wrapper is the block that holds it.
+		$div_pos = strrpos( substr( $content, 0, $wrap_pos ), $div_full );
+		if ( false === $div_pos ) {
+			return null; // Already wide, or a custom outer block — leave it alone.
+		}
+		$comment_pos = strrpos( substr( $content, 0, $div_pos ), $comment_full );
+		if ( false === $comment_pos ) {
+			return null; // Div without its matching block comment — not the template block.
+		}
+		// Both replacements keep the length, so the later position stays valid.
+		$repaired = substr_replace( $content, $comment_wide, $comment_pos, strlen( $comment_full ) );
+		$repaired = substr_replace( $repaired, $div_wide, $div_pos, strlen( $div_full ) );
+
+		return ( $repaired === $content ) ? null : $repaired;
+	}
+}
+
+if ( ! function_exists( 'wi_reg_alignfull_wide_write_content' ) ) {
+	/**
+	 * Store post_content byte-for-byte, without the save-time filters.
+	 *
+	 * wp_update_post() pushes the content through the `content_save_pre` chain, and for a request
+	 * without `unfiltered_html` that includes wp_filter_post_kses(), which re-serialises parts of
+	 * the markup. Measured on this staging (WP-CLI, no logged-in user): an `<img ... style="..."/>`
+	 * came back as `<img ... style="..." />` on 30 of the 481 pages, +1 byte each, so the run and
+	 * its rollback were not byte-exact. This is a data migration on already-saved block markup, so
+	 * it writes the exact string and drops the post cache. Deliberately no revision and no save_post
+	 * hook: neither belongs to a migration that only moves one known block marker.
+	 *
+	 * @param int    $pid     Post id.
+	 * @param string $content Exact content to store.
+	 * @return bool Whether the row was written without a database error.
+	 */
+	function wi_reg_alignfull_wide_write_content( $pid, $content ) {
+		global $wpdb;
+		$pid = (int) $pid;
+		if ( $pid <= 0 ) {
+			return false;
+		}
+		$ok = $wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->posts,
+			array( 'post_content' => (string) $content ),
+			array( 'ID' => $pid )
+		);
+		if ( false === $ok ) {
+			return false;
+		}
+		clean_post_cache( $pid );
+		return true;
+	}
+}
+
+if ( ! function_exists( 'wi_reg_alignfull_wide_purge_page_caches' ) ) {
+	/**
+	 * Flush the page caches after this migration rewrote pages (F6, Tobias 2026-10-05).
+	 *
+	 * Why this is needed: clean_post_cache() above only drops the WP object cache. The page-cache
+	 * plugins on these installs (Breeze/Varnish here) hook `save_post` and purge only when
+	 * `current_user_can( 'edit_post' )` holds — Breeze purge-cache.php:43-44+196, Varnish
+	 * purge-varnish.php:78-82. This migration writes the row directly and runs on an anonymous
+	 * `init` request (and the rollback under WP-CLI); neither has a logged-in editor, so nothing
+	 * purged and an anonymous visitor kept the cached old markup (TTL 1440 min). Measured on
+	 * staging: page 9 written with a probe marker, anonymous URL still served the old page, only a
+	 * cache-buster URL showed the new one.
+	 *
+	 * Deliberately the EXISTING purge (`wi_run_version_change_cache_purge()`, inc/wi-asset-version.php),
+	 * not a new purge path: it already covers WP Rocket, W3TC, LiteSpeed, Autoptimize, WP Super Cache,
+	 * SG Optimizer and — via the `wi_version_change_cache_purge` action — Breeze, NitroPack,
+	 * Hummingbird, WP Fastest Cache and Cache Enabler (inc/wi-cache-compat.php).
+	 *
+	 * Called ONCE per batch, never per page. That purge is a full flush, so a second call inside the
+	 * same batch would only repeat the same work — 40 calls per batch would be the "Last 94" load
+	 * spike again. Best-effort, mirroring wi_maybe_purge_caches_on_version_change(): a third-party
+	 * cache plugin throwing here must never break the migration.
+	 */
+	function wi_reg_alignfull_wide_purge_page_caches() {
+		if ( ! function_exists( 'wi_run_version_change_cache_purge' ) ) {
+			return;
+		}
+		try {
+			wi_run_version_change_cache_purge();
+		} catch ( \Throwable $e ) {
+			// Best-effort only — never let a cache purge break the migration.
+		}
+	}
+}
+
+if ( ! function_exists( 'wi_reg_alignfull_wide_apply' ) ) {
+	/**
+	 * Apply the repair to every affected page, backing up the originals first.
+	 *
+	 * Three safeguards, learned the hard way on the QA staging (481 registration pages):
+	 *  - a lock (option timestamp, 5-minute staleness; acquired with add_option() so it is atomic
+	 *    enough that two simultaneous first requests cannot both start) so an overlapping run cannot
+	 *    clobber this one (F4, best effort — wp_options has no transaction; a lost backup row on a
+	 *    truly overlapping run is accepted and documented, the lock makes it very unlikely);
+	 *  - the backup is persisted BEFORE the first page is touched (two passes), so an interrupted
+	 *    run is still reversible;
+	 *  - a batch limit, so one request never walks hundreds of pages. The next request continues
+	 *    with whatever is still `alignfull`; done is set only once a run finds nothing left to do.
+	 *
+	 * @param bool $force Ignore the done-flag and the rollback marker (manual/WP-CLI runs).
+	 * @return int Number of pages changed in this run.
+	 */
+	function wi_reg_alignfull_wide_apply( $force = false ) {
+		if ( ! $force
+			&& ( get_option( 'webinarignition_mig_reg_alignfull_wide_done' )
+				|| get_option( 'webinarignition_mig_reg_alignfull_wide_rolled_back' ) ) ) {
+			return 0; // Done, or rolled back and deliberately not re-armed (F1).
+		}
+
+		$wi_lock = (int) get_option( 'webinarignition_mig_reg_alignfull_wide_lock', 0 );
+		if ( $wi_lock && ( time() - $wi_lock ) < 300 ) {
+			return 0; // Another run is active; it will finish or go stale in 5 minutes.
+		}
+		if ( $wi_lock ) {
+			update_option( 'webinarignition_mig_reg_alignfull_wide_lock', time(), false ); // Stale: take over.
+		} elseif ( ! add_option( 'webinarignition_mig_reg_alignfull_wide_lock', time(), '', false ) ) {
+			// F4: add_option() inserts only when the row is absent, so two requests that both read no
+			// lock cannot both win — exactly one inserts it. The other backs off unless the winner
+			// has already gone stale.
+			$wi_lock_now = (int) get_option( 'webinarignition_mig_reg_alignfull_wide_lock', 0 );
+			if ( $wi_lock_now && ( time() - $wi_lock_now ) < 300 ) {
+				return 0;
+			}
+			update_option( 'webinarignition_mig_reg_alignfull_wide_lock', time(), false );
+		}
+
+		$backup = get_option( 'webinarignition_mig_reg_alignfull_wide_backup', array() );
+		if ( ! is_array( $backup ) || empty( $backup['pages'] ) || ! is_array( $backup['pages'] ) ) {
+			$backup = array(
+				'ts'      => time(),
+				'version' => defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '',
+				'pages'   => array(),
+			);
+		}
+
+		$wi_batch = 40;
+		$wi_ids   = wi_reg_alignfull_wide_candidates();
+		$wi_more  = count( $wi_ids ) > $wi_batch;
+		if ( $wi_more ) {
+			$wi_ids = array_slice( $wi_ids, 0, $wi_batch );
+		}
+
+		// Pass 1: read what will change and persist the originals before touching anything.
+		$todo = array(); // id => repaired content.
+		foreach ( $wi_ids as $pid ) {
+			$post = get_post( $pid );
+			if ( ! $post ) {
+				continue;
+			}
+			$old = (string) $post->post_content;
+			$new = wi_reg_alignfull_wide_repair_content( $old );
+			if ( null === $new || $new === $old ) {
+				continue; // Not the template block, or already repaired.
+			}
+			if ( ! isset( $backup['pages'][ $pid ] ) ) {
+				$backup['pages'][ $pid ] = $old; // Reversible: original content, untouched.
+			}
+			$todo[ $pid ] = $new;
+		}
+
+		update_option( 'webinarignition_mig_reg_alignfull_wide_backup', $backup, false );
+
+		// Pass 2: now that the backup is on disk, change the pages. A page is counted only when its
+		// row was really written (F5): the old counter bumped for every call, failures included.
+		$changed = 0;
+		foreach ( $todo as $pid => $new ) {
+			if ( wi_reg_alignfull_wide_write_content( $pid, $new ) ) {
+				$changed++;
+			}
+		}
+
+		// F6: the pages above were written straight to the DB, so the page caches never saw a
+		// `save_post` and still hold the old `alignfull` markup. One flush per batch (not per page,
+		// and only when a row really changed).
+		if ( $changed > 0 ) {
+			wi_reg_alignfull_wide_purge_page_caches();
+		}
+
+		if ( ! $wi_more ) {
+			// A full pass found nothing left beyond this batch: the work is done.
+			update_option( 'webinarignition_mig_reg_alignfull_wide_done', 1, false );
+		}
+		delete_option( 'webinarignition_mig_reg_alignfull_wide_lock' );
+
+		if ( $changed > 0 && function_exists( 'WebinarIgnition_Logs' ) && method_exists( 'WebinarIgnition_Logs', 'add' ) ) {
+			WebinarIgnition_Logs::add(
+				sprintf( 'Registration pages centered (alignfull to alignwide): %d', $changed ),
+				0,
+				'notice'
+			);
+		}
+
+		return $changed;
+	}
+}
+
+if ( ! function_exists( 'wi_reg_alignfull_wide_rollback' ) ) {
+	/**
+	 * Restore the backed-up post_content of the pages the migration actually touched.
+	 *
+	 * Deliberately NO marker search for "extra" pages (F2): the backup list IS the set the migration
+	 * changed, and every page it changed was backed up before it changed (see wi_reg_alignfull_wide_apply,
+	 * two passes). A marker search also caught registration pages created after the migration (the
+	 * new template is `alignwide`) and host-set `alignwide` blocks — pages that were never migrated
+	 * and must not be rewritten.
+	 *
+	 * Leaves a rollback marker and a set done-flag (F1) so the registration gate below does not arm
+	 * the migration again and immediately re-centre what was just restored.
+	 *
+	 * @return int Number of pages restored.
+	 */
+	function wi_reg_alignfull_wide_rollback() {
+		$backup = get_option( 'webinarignition_mig_reg_alignfull_wide_backup', array() );
+		if ( ! is_array( $backup ) || empty( $backup['pages'] ) || ! is_array( $backup['pages'] ) ) {
+			return 0;
+		}
+		$restored = 0;
+		foreach ( $backup['pages'] as $pid => $content ) {
+			$pid = (int) $pid;
+			if ( ! get_post( $pid ) ) {
+				continue;
+			}
+			if ( wi_reg_alignfull_wide_write_content( $pid, (string) $content ) ) {
+				$restored++;
+			}
+		}
+
+		// F6: same reason as in wi_reg_alignfull_wide_apply() — the rollback writes the row directly
+		// (this also runs under WP-CLI `wp eval`, where no `save_post`/editor exists), so the page
+		// caches must be flushed here or anonymous visitors keep the centred markup.
+		if ( $restored > 0 ) {
+			wi_reg_alignfull_wide_purge_page_caches();
+		}
+
+		delete_option( 'webinarignition_mig_reg_alignfull_wide_lock' );
+		update_option( 'webinarignition_mig_reg_alignfull_wide_rolled_back', time(), false );
+		update_option( 'webinarignition_mig_reg_alignfull_wide_done', 1, false );
+
+		return $restored;
+	}
+}
+
+// Registered before the checkpoint return: the first request after the update applies it. Not armed
+// after a rollback (F1) — the rollback marker keeps the restored pages restored; on purpose
+// wi_reg_alignfull_wide_apply( true ) is then the only way back in.
+if ( ! get_option( 'webinarignition_mig_reg_alignfull_wide_done' )
+	&& ! get_option( 'webinarignition_mig_reg_alignfull_wide_rolled_back' ) ) {
+	add_action( 'init', 'wi_reg_alignfull_wide_apply', 20 );
+}
+
 if ( get_transient( 'wi_migrations_checkpoint' ) ) {
 	return;
 }
@@ -273,7 +610,10 @@ if ( ! function_exists( 'wi_migration_14_scan_and_fix' ) ) {
 				continue; // WI wizard created this page — keep gutenberg.
 			}
 			$content = get_post_field( 'post_content', $pid );
-			if ( preg_match( '/\[wi_webinar_block\b[^\]]*\bblock=["\'](?:reg_|ty_)/', $content ) ) {
+			if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+				$content = wi_normalize_shortcode_quotes( (string) $content ); // #Builder-Escape.
+			}
+			if ( preg_match( '/\[wi_webinar_block\b[^\]]*\bblock=\\\\?["\'](?:reg_|ty_)/', $content ) ) {
 				update_post_meta( $pid, '_wi_page_mode', 'gb_sc_custom' );
 			}
 		}

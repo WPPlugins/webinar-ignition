@@ -358,7 +358,13 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 							$webinar_params .= '&e=EMAIL';
 							break;
 						case 'ar_salutation':
-							$webinar_params .= '&sal=TITLE';
+							// #salutation (2026-09-30): hier stand `&sal=TITLE` — der Wert wäre der
+							// WEBINAR-Titel gewesen und hätte im Anrede-Feld des Teilnehmers
+							// gestanden (Tobias: "niemals ein Platzhalter-Wort oder ein Rest
+							// ({EMAIL}, EMAIL, TITLE, 0)"). Die Anrede des Teilnehmers ist
+							// {SALUTATION} (Freitext des Anmeldeformulars, z. B. "Herr Dr.") —
+							// dieselbe Schreibweise, die n=FIRSTNAME/ln=LASTNAME hier schon nutzen.
+							$webinar_params .= '&sal=SALUTATION';
 							break;
 						case 'ar_reason':
 							$webinar_params .= '&r=REASON';
@@ -426,6 +432,15 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 				isset( $localizeable_data['translations'] ) && is_array( $localizeable_data['translations'] ) ? $localizeable_data['translations'] : array(),
 				array(
 				'member_email'                    => esc_html__( 'Member Email', 'webinar-ignition' ),
+				// ARCHIVIERT 2026-10-01 (Tobias): die Warnung im Live-Moment am Speichern-Knopf ist
+				// stillgelegt (Warenkorb byte-gleich, Eingabe bleibt, kein Rahmen-Neubau — BEWEIS.md
+				// 2026-09-30-cta-live-warnung-wortlaut:130-143). Der Dialog wird nicht mehr aufgerufen
+				// (assets/webinarignition-live-cta-manager.js). Wortlaut erhalten statt geloescht.
+				// 'cta_live_save_title'            => esc_html__( 'You are live right now', 'webinar-ignition' ),
+				// 'cta_live_save_body'             => esc_html__( 'The change is in the room right away — nobody loses their cart, only a half-filled checkout form can start over if the offer has to be reloaded. Fatal error: save anyway. Cosmetic detail: it can wait.', 'webinar-ignition' ),
+				// 'cta_live_save_count_prefix'     => esc_html__( 'In the room right now:', 'webinar-ignition' ),
+				// 'cta_live_save_cancel'           => esc_html__( 'Cancel', 'webinar-ignition' ),
+				// 'cta_live_save_confirm'          => esc_html__( 'Save anyway', 'webinar-ignition' ),
 				'member_email_help'               => esc_html__( 'This is the email address of the additional host member', 'webinar-ignition' ),
 				'host_email'                      => esc_html__( 'host_member_email@example.com', 'webinar-ignition' ),
 				'host_first_name'                 => esc_html__( 'Host Member First Name', 'webinar-ignition' ),
@@ -581,7 +596,7 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 				'wi-admin-zero-tech',
 				WEBINARIGNITION_URL . 'css/wi-admin-zero-tech.css',
 				array(),
-				WEBINARIGNITION_VERSION
+				function_exists( 'wi_fingerprint_asset_version' ) ? wi_fingerprint_asset_version( 'css/wi-admin-zero-tech.css' ) : WEBINARIGNITION_VERSION
 			);
 			$wi_status_published_label = str_replace( array( '\\', "'" ), array( '\\\\', "\\'" ), esc_html__( 'Published', 'webinar-ignition' ) );
 			$wi_status_draft_label     = str_replace( array( '\\', "'" ), array( '\\\\', "\\'" ), esc_html__( 'Draft', 'webinar-ignition' ) );
@@ -597,7 +612,10 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 					'webinarignition-admin-dashboard',
 					WEBINARIGNITION_URL . 'assets/webinarignition-admin-dashboard.js',
 					$wi_dashboard_script_deps,
-					WEBINARIGNITION_VERSION,
+					// filemtime fingerprint: several hosts served a stale admin JS by path even
+					// after a version bump (see wi_fingerprint_asset_version()). Changes here must
+					// reach the browser the moment the file changes, not one release later.
+					function_exists( 'wi_fingerprint_asset_version' ) ? wi_fingerprint_asset_version( 'assets/webinarignition-admin-dashboard.js' ) : WEBINARIGNITION_VERSION,
 					array( 'in_footer' => true )
 				);
 				// A1110/P2: wiEnsureWpEditorStack() reads wpEditorLoader but the key was never

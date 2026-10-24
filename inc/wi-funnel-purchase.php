@@ -189,12 +189,18 @@ function wi_funnel_purchase_mark_lead( $lead_id, $webinar_id ) {
 		return false;
 	}
 
+	// Read the whole row, not just trk2: the column is NULL for every lead that never bought
+	// (schema default), and $wpdb->get_var() answers NULL both for "row's value is NULL" and
+	// for "no such row". The old single-column read therefore turned the NORMAL case — an
+	// unpaid lead — into "Lead does not belong to this campaign" and returned false, so a real
+	// purchase was never marked (FUND Tor-1, 2026-09-28, measured on demo: record_sale stored
+	// the money, answered counted:true, and lead_marked stayed false while trk2 stayed NULL).
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-	$current = $wpdb->get_var( $wpdb->prepare( "SELECT trk2 FROM `{$table}` WHERE id = %d AND app_id = %d", $lead_id, $webinar_id ) );
-	if ( null === $current ) {
+	$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, trk2 FROM `{$table}` WHERE id = %d AND app_id = %d", $lead_id, $webinar_id ), ARRAY_A );
+	if ( ! is_array( $row ) ) {
 		return false; // Lead does not belong to this campaign.
 	}
-	if ( 'yes' === strtolower( (string) $current ) ) {
+	if ( 'yes' === strtolower( (string) $row['trk2'] ) ) {
 		return true; // Already purchased — do not double-count.
 	}
 
@@ -307,6 +313,11 @@ function wi_funnel_purchase_router() {
 
 		if ( hash_equals( wi_funnel_purchase_hmac( $key ), $sig ) && ! wi_funnel_purchase_rate_limited( $wid ) ) {
 			$lid = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			// Hash-gate: the pixel's own lid is a 40-hex hash. A swapped-in numeric ?lid must not
+			// let a caller attribute a purchase to a stranger's lead id.
+			if ( function_exists( 'wi_external_lid_lookup_is_denied' ) && wi_external_lid_lookup_is_denied( $lid ) ) {
+				$lid = '';
+			}
 			wi_funnel_purchase_record( $wid, $lid );
 		}
 

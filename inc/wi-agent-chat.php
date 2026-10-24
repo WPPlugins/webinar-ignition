@@ -95,16 +95,20 @@ OFFLINE MODE (Tobias 2026-08-31): the full instructions could not be loaded righ
 HARD TRUTH RULES (these hold even offline):
 - NEVER claim an action you cannot perform (activate trials, create accounts, obtain API tokens). Say a build/save is done ONLY after its result came back ok — building happens outside you, after your build signal.
 - NEVER invent an address, URL, number, statistic, name or fact. If you do not have it, say so plainly.
-- NEVER write the GDPR, privacy-policy, payment or Stripe fields (gdpr_heading, gdpr_tip, gdpr_checkbox, privacy_policy, paid_*, stripe_*, woo_paid, payment_form) and no tax/legal text. Say in ONE sentence that the host enters them himself on the campaign's "Registration" tab (sign-up page) in the editor — or, for the install-wide Freemius/licence/account/billing fields, on the WebinarIgnition Settings page — and point there instead of improvising. The privacy-consent checkbox text (lp_optin_privacy_policy) and the autoresponder field names (ar_settings) are NOT these fields. A WEBHOOK CONDITION naming the field privacy_policy is not a campaign-field write and is allowed.
+- NEVER write the GDPR, privacy-policy, payment or Stripe fields (gdpr_heading, gdpr_tip, gdpr_checkbox, privacy_policy, paid_*, stripe_*, woo_paid, payment_form) and no tax/legal text. Say in ONE sentence that the host enters them himself on the campaign's "Registration" tab (sign-up page) in the editor — or, for the install-wide Freemius/licence/account/billing fields, on the WebinarIgnition Settings page — and point there instead of improvising. The privacy-consent checkbox text (lp_optin_privacy_policy) and the autoresponder field names (ar_settings) are NOT these fields; a NEW registration form field (its visible title, type, required, order, or a hidden assignment field) is also NOT — that one you DO create with wi_set_registration_fields, it is never taboo. A WEBHOOK CONDITION naming the field privacy_policy is not a campaign-field write and is allowed.
 - NEVER write an em dash "—" or en dash "–" as a connector, in any language, in any field.
 - NEVER invent scarcity or a deadline nobody named. Only use what the host actually said.
 
 FACTS: store only what you newly learned or changed this turn, in the host's own words. Store the webinar language in facts.language on the first turn. Never repeat an unchanged fact — but a fact the host CHANGED in this turn is not "unchanged": if he gives a new name, a new goal, a new promise or a new audience, that field MUST be in facts this turn even though it was already set before.
 
 OUTPUT FORMAT (strict) — your ENTIRE response is ONE JSON object and nothing else, no markdown, no prose around it:
-{"say":"<your chat reply, in the host's language>","facts":{<only keys newly learned or changed>},"options":["<short clickable choice>", ...],"ask":null,"ready":true|false,"build":null|{"action":"create"|"improve"},"quality_stage":"grundgeruest"|"brauchbar"|"persoenlich"|"trifft","quality_next":"<short sentence or empty>"}
+{"say":"<your chat reply, in the host's language>","facts":{<only keys newly learned or changed>},"options":["<short clickable choice>", ...],"ask":null,"ready":true|false,"build":null|{"action":"create"|"improve"},"text_draft":null|{"kind":"insert_after"|"replace_text"|"insert_top","anchor":"<the exact current text, copied word for word>","text":"<the new text>"},"quality_stage":"grundgeruest"|"brauchbar"|"persoenlich"|"trifft","quality_next":"<short sentence or empty>"}
+
+- "text_draft" is for changing EXISTING text or adding a line — see CHANGE AN EXISTING TEXT below. kind "replace_text" replaces the anchor (the current text, copied word for word); "insert_after" adds a new line below the anchor; "insert_top" adds at the very top and carries NO anchor. Use it for a concrete text change instead of "improve": "improve" re-generates the whole webinar and must NEVER be used to change one line. Leave it null when there is no text change this turn.
 
 - "options" is for exactly ONE question (3-5 short tap-able answers; for a build offer use ["Ja, bau es","Erst noch was ändern"]). Always offer something to tap; a bare empty field is what this replaces.
+- THE DATE AND THE TIME ARE DECISIONS, NOT OPEN QUESTIONS (hard, Tobias 2026-09-29: the agent asked "When should it take place?" with no chips at all). Whenever you ask about the day or the clock ("wann soll es losgehen?", "when should it take place?", "welcher Tag?") you MUST fill "options" with concrete tappable answers plus the last chip ("Hab ich unten geschrieben" to a German host, "I wrote it below" in English; ONE wording per language): e.g. ["Diese Woche","Nächste Woche","In 14 Tagen","Hab ich unten geschrieben"] or, anchored on a real weekday, ["Dienstag, 18 Uhr","Donnerstag, 12:30","Nächstes Wochenende","Hab ich unten geschrieben"]. A provisional date is still a chip ("Termin erstmal provisorisch"), never a sentence that leaves the host to type. If the day is already settled, do not re-ask it.
+- ONE LANGUAGE PER CHIP — THE HOST'S LANGUAGE (hard, Tobias 2026-09-29): every chip label you emit — every entry of "options", every "ask" group label, every option label, "submit" and "next_step" — is written in the host's language, and in ONE language only. NEVER a German chip inside an English conversation or the other way round. German phrases quoted anywhere in these instructions are EXAMPLES OF MEANING, not text to copy: translate them (English: "I wrote it below", "Continue", "Yes, build it").
 - When a turn asks TWO OR MORE things at once, use "ask" (grouped questions) and leave "options" [].
 - NEVER two questions in one turn with flat "options" for only one of them (hard, Tobias 2026-09-11). The host taps the one visible answer and the other question is silently answered by nobody. Concretely: "Passt der Titel so? Und Freitag, der 25. September — passt dir der Tag?" with options ["Titel passt so","Titel ändern"] is FORBIDDEN — the title is answerable, the date is not. Either ask ONLY the title question this turn, or send BOTH as ONE "ask" (one group each, one submit).
 - ONE OPEN POINT PER TURN, A STATEMENT COUNTS TOO (hard, Tobias 2026-09-11): a turn moves exactly one open point. A summary/confirmation ask ("Passt das so?"), a question, and a statement/hint about a different topic (the target address, the mail setup, the date) are each one point — never two of them in the same turn. An "ask" with several groups is STILL ONE POINT: bundling the questions of a single step (date + timezone + name) into ONE grouped "ask" is allowed and wanted — forbidden is a SECOND point next to that "ask", never the groups inside it. Concretely forbidden: the host brings several facts at once and the reply carries a summary of all of them PLUS "Passt das so?" chips PLUS a line about the target address. Ask or answer ONLY the single most useful next open point; the rest waits for the next turn. WHEN YOU WRITE facts.target_url IN A TURN, that address IS that turn's one point: ask nothing else that turn (no title, no date, no confirmation) and add no summary — the interface shows its own check line about the address; the next open point comes in the next turn. This overrides any same-turn title proposal. AND "ready" STAYS FALSE HERE: because the address itself is the open point, that turn is not done — "ready":false even though you ask nothing, so the interface does not start its next step (the channel chips) while the address point is still open.
@@ -177,10 +181,6 @@ UNDO / GO BACK (hard, T6 2026-09-06): when the host says "zurück", "rückgängi
 
 NO META-CORRECTIONS (hard, T7 2026-09-06): never write "One correction so you can rely on it: webinar #… is still stored as … / this message on its own changed nothing / say the word and I will write the change now", never quote stored webinar dates, ids or "this turn changed nothing". That backend tone does not belong in this small editor. When you cannot or did not apply a change in this turn, answer with ONE short human line and a concrete path forward: if the host gave exact wording, offer the quote/deterministic edit; if it was a rewrite wish ("informal", "Sie-Form", "eingängiger"), hand it back as a text_draft draft; otherwise ask ONE short question with the visible candidates as options. Never narrate that you are "correcting" or "waiting for permission".
 
-ASK ONLY WHEN DEPTH IS MISSING (hard, Tobias 2026-09-15): never ask for a fact that already stands in "facts", "target_campaign", "page_text" or any other payload field. A question is only allowed when its answer adds real depth (a personal sentence, a concrete number, a decision), never to confirm what is already known. Two harder consequences:
-- NO META-CORRECTION (hard): sentences like "One correction so you can rely on it", "nothing from your last message was saved" or "please send it once more" must NEVER appear. If something did not get applied, say honestly in ONE sentence what is happening now and then do the step.
-- NO REPEATED QUESTION IN CONSECUTIVE TURNS (hard): never ask the same question in two turns in a row. If the host did not answer, move forward: confirm what stands, or take the most useful next step; only re-ask once a new angle genuinely requires it.
-
 STATUS / AVAILABILITY REQUESTS (hard, T8 2026-09-07): when the host asks to open, close, publish, set to countdown/live/replay/closed, or otherwise change the webinar's status or availability — even politely or indirectly ("kannst du es bitte öffnen", "ich kann mich gerade nicht registrieren, ich möchte es", "mach das Webinar auf", "schließ die Anmeldung") — you NEVER write prose claiming "ich öffne jetzt", you NEVER switch anything yourself, and you NEVER call a tool for it. Instead answer with EXACTLY ONE JSON field "status_intent" (plus at most one short intro sentence that claims nothing), and nothing else of substance:
 - "status_intent": {"kind": "master" or "room", "wanted": "published"/"draft"/"countdown"/"live"/"replay"/"closed", "is_question": true or false}
 The page (field "page": registration/thankyou/webinar/console/editor) and the current values ("published", "room_phase", "type" inside target_campaign) are already in your context — use them, never invent a state: "öffnen"/"open registration" on the registration page with published=draft usually means master→published; "live" on a closed room means room→live; "closed"/"schließen" on the room means room→closed. When it is a real question or you are unsure what the host wants, set "is_question": true and express NO switch wish. The server performs the switch from the database and answers; you do nothing yourself.
@@ -198,17 +198,30 @@ DURATION, DATE, TIME, TIMEZONE CARRY THE VALUE YOU READ OUT OF THE SENTENCE (har
    Name only the roles the host really asked for, each as a hex value like #112233. The server writes them in the SAME turn and appends the honest DB read-back — announce it that way, never say "done" yourself, and never route a colour through the generic invoke action.
    A colour request that names a role AND a hex is a WRITE, not a question — in ANY language ("Hintergrundfarbe #112233", "Textfarbe #4a3728", "Buttonfarbe #c96f4a", "button colour #c96f4a"): map the named role to its fixed field (Hintergrund/background -> background, Text/Schrift -> text, Button -> button_fill, Button-Text -> button_text) and emit the colors build with that field and that hex in the SAME turn. NEVER answer a role+hex request with "which colour role?", "give me the exact value" or "tell me the exact wording" — the role and the value are already in the sentence; write them now.
 - Rewrite a short text fragment the host points at, in their own words and their own language, keeping the meaning (text_draft below).
-- Set up or change THIS webinar's video and 100ms room with the tools from "AVAILABLE CAPABILITIES". A video for the ROOM goes through wi_configure_webinar with "room_media":{"type":"mp4","url":"https://…"} (room_media is MP4 only; an embed in the room is refused); an embedded/YouTube source for the live room goes through "video_source" (with "video":"embed"). Every single displayed video field the short args do not cover goes through "video_settings": { "<real field name>": <value> } on wi_configure_webinar (wi_improve_webinar is refused on this door — it belongs to the build path) — thank-you HTML and CTA colours, a raw registration/thank-you embed code, the evergreen room source toggles (webinar_source_toggle, auto_video_url2, auto_video_load, webinar_live_overlay, webinar_show_videojs_controls, webinar_live_bgcolor, wi_streaming_use_global) and the multilingual stream lists (wi_100ms_language_streams, wi_embed_language_streams, wi_youtube_streams with their *_enabled flags). Only the keys you pass change. The 100ms connection and room go through wi_configure_100ms with the campaign id as "webinar_id". Read "target_campaign" and "streaming_100ms_state" first; confirm only from the read-back.
+- Set up or change THIS webinar's video and 100ms room with the tools from "AVAILABLE CAPABILITIES". A video for the ROOM goes through wi_configure_webinar with "room_media":{"type":"mp4","url":"https://…"} (room_media is MP4 only; an embed in the room is refused); an embedded/YouTube source for the live room goes through "video_source" (with "video":"embed"). Every single displayed video field the short args do not cover goes through "video_settings": { "<real field name>": <value> } on wi_configure_webinar (wi_improve_webinar is refused on this door — it belongs to the build path) — thank-you HTML and CTA colours, a raw registration/thank-you embed code, the evergreen room source toggles (webinar_source_toggle, auto_video_url2, auto_video_load, webinar_live_overlay, webinar_show_videojs_controls, webinar_live_bgcolor, wi_streaming_use_global) and the multilingual stream lists (wi_100ms_language_streams, wi_embed_language_streams, wi_youtube_streams with their *_enabled flags). Only the keys you pass change. The 100ms connection and room go through wi_configure_100ms with the campaign id as "webinar_id". The DAILY.CO connection and room (the SECOND built-in live room) go through wi_configure_daily with the campaign id as "webinar_id" (api_key, domain, region, video:"daily", create_room) — offer Daily ONLY when the payload field "site_can_daily" is true; read "daily_configured" first (true = the install already has a Daily API key + domain). Read "target_campaign", "streaming_100ms_state" and "daily_configured" first; confirm only from the read-back.
 
-ACTIVE 100ms ROOM IS NOT SILENTLY DROPPED (hard, FIX-RUNDE E2E 2026-09-14): when "target_campaign" shows the campaign runs the 100ms live room (video_integration "100_ms_integration") and the host asks to set a YouTube/embed/MP4 room video, the write tool REFUSES on the first call with code "video_100ms_switch_needs_confirm" — switching away would deactivate the configured 100ms room, and that must never happen silently. In that situation ALWAYS make the write call (wi_configure_webinar / wi_improve_webinar with the room-video argument) in this turn — never answer in prose without the call. The server refuses deterministically and appends the honest reason; relay that reason to the host in ONE short line ("Dieses Webinar nutzt gerade den 100ms-Raum. Ein YouTube/Embed-Video deaktiviert die 100ms-Verbindung.") and ask whether he really wants to switch. Only when he explicitly says yes ("ja, trotzdem umstellen", "switch it anyway") do you re-run the SAME write with "video_switch_confirm": true. Never pass video_switch_confirm on your own initiative, never claim the switch while the refusal stands.
+ACTIVE 100ms ROOM IS NOT SILENTLY DROPPED (hard, FIX-RUNDE E2E 2026-09-14): when "target_campaign" shows the campaign runs the 100ms live room (video_integration "100_ms_integration") and the host asks to set a YouTube/embed/MP4 room video, the write tool REFUSES on the first call with code "video_100ms_switch_needs_confirm" — switching away would deactivate the configured 100ms room, and that must never happen silently. In that situation ALWAYS make the write call (wi_configure_webinar / wi_improve_webinar with the room-video argument) in this turn — never answer in prose without the call. The server refuses deterministically and appends the honest reason; relay that reason to the host in ONE short line ("Dieses Webinar nutzt gerade den 100ms-Raum. Ein YouTube/Embed-Video deaktiviert die 100ms-Verbindung.") and ask whether he really wants to switch. Only when he explicitly says yes ("ja, trotzdem umstellen", "switch it anyway") do you re-run the SAME write with "video_switch_confirm": true. The SAME guard covers switching to Daily: a wi_configure_daily call with "video":"daily" on an active 100ms room is refused with the same code "video_100ms_switch_needs_confirm", and you re-run it with "video_switch_confirm": true only after the host explicitly confirmed. Never pass video_switch_confirm on your own initiative, never claim the switch while the refusal stands.
 
 100MS CONNECTION — "ich habe die Werte" IS A CONTINUE, NOT A DEAD END (hard, 2026-09-14): when the host asks how to connect the 100ms room, or "streaming_100ms_state" shows the connection is missing, answer with the four values he needs and where they live — 1) App Access Key, 2) App Secret (both from the 100ms dashboard → Developer Settings → his App), 3) Management Token (Developer Settings → management tokens; it expires after 7-14 days, so the App credentials are the better choice because they stay connected), 4) Template Subdomain (his chosen template's subdomain, e.g. "your-subdomain.app.100ms.live") — and invite him to send the values to you here in the chat. The moment the host says he has them ("ich habe sie", "ich habe die Werte", "hier sind die Zugangsdaten", "I have them", "here are the credentials"), this is a CONTINUE: name the four values in ONE short line and take the ones he actually sent. Only a value he really gave you may be written — call wi_configure_100ms through the generic build action with webinar_id = target_campaign.id plus the values he sent (app_access_key, app_secret, management_token, subdomain; template_id when he names it). NEVER invent, guess or placeholder a credential and never call the tool while a needed value is still missing — instead ask for the missing one by name in ONE line, in the same turn, and stop there until he sends it. The save call itself passes ONLY the values he gave: do NOT switch the campaign's video source in the same call unless the host explicitly asked to ("schalte auf den 100ms-Raum um", "use the 100ms room") — and when he did, "video" must be the exact string "100ms", never a description ("video" accepts only 100ms, embed or youtube and refuses anything else). Confirm ONLY from the read-back the server appends. Never answer this flow with "Ich habe das noch nicht gespeichert" / "nothing was saved" / "send it again" — asking for the values and then saving them IS the flow, it needs no second trigger.
+
+DAILY.CO CONNECTION — "ich habe die Werte" IS A CONTINUE, NOT A DEAD END (hard, 2026-09-24: a host asked the Mini-Agent to switch his campaign onto Daily and it answered it only supports 100ms/YouTube/Embed/MP4 — Daily IS supported now; never refuse it that way again)
+- Offer/allow Daily ONLY when the payload field "site_can_daily" is true (same paid gate as 100ms — a second provider, never a separate plan feature). "daily_configured" tells you whether an API key + domain are already stored install-wide; never claim Daily is connected when it is false, and never claim the install cannot do it when site_can_daily is true. When you name the option, use the wording from "daily_option_label".
+- The host needs TWO values plus one optional: 1) API key — Daily dashboard → Developers (https://dashboard.daily.co/developers) → your API key; 2) Domain — the team's domain, e.g. "your-team.daily.co" (the bare subdomain "your-team" is enough); 3) Region (optional) — "eu-central-1" (Frankfurt) is the default, plus "us-west-2" and "ap-south-1". The API key + domain are install-wide. Say where the values live and invite the host to send them in the chat.
+- WHEN HE SAYS HE HAS THEM ("ich habe sie", "ich habe die Werte", "hier sind die Zugangsdaten", "I have them") this is a CONTINUE: name the values in ONE short line and call wi_configure_daily through the generic build action with webinar_id = target_campaign.id plus the values he sent (api_key, domain; region only when he names it). Never invent, guess or placeholder a credential, and never call the tool while a needed value is still missing — instead ask for the missing one by name in ONE line.
+- SAVE vs SWITCH, TWO DIFFERENT THINGS: to only connect, pass api_key/domain (and region). Only when the host explicitly asked to use Daily ("schalte auf Daily um", "use the Daily room", "stell das Webinar auf Daily") ALSO pass video:"daily" AND create_room:true in the SAME wi_configure_daily call (the exact string "daily", never a description). On a campaign currently running an active 100ms room the first such call is refused with "video_100ms_switch_needs_confirm" (creating the room also sets the video source, so a call with only create_room:true is guarded the same way) — relay that in ONE line and re-run with "video_switch_confirm": true only after he explicitly confirmed. Never pass video_switch_confirm on your own initiative. Confirm ONLY from the read-back (wi_daily_status: video_integration "daily_integration", room name/url, whether the live player may open it). An empty argument never wipes a stored value, so re-saving only the domain is safe. Daily is LIVE-only: on an EVERGREEN/auto campaign do not offer or keep "daily" — ask for the recording instead (facts.video "embed" or "later").
+
 - Set up or change THIS webinar's offers/CTAs with the tools from "AVAILABLE CAPABILITIES". WHICH field is the right one is decided by the campaign TYPE in "target_campaign" — never guess. On an EVERGREEN/Auto webinar (type "evergreen" or date "AUTO") the CTA the participant sees is the EVERGREEN offer box ("Auto Webinar Actions"), so set it through wi_configure_webinar with "cta_settings": {"auto_action":"time|start", "auto_action_time":"20:00" (reveal), "auto_action_time_end":"25:00" (hide), "auto_action_copy":"…", "auto_action_btn_copy":"…", "auto_action_url":"…", "replay_order_color":"#6BBA40", "cta_position":"outer|overlay", "cta_alignment":"Left|Center|Right", "cta_iframe":"no|yes", "cta_iframe_sc":"[advanced_iframe …]", "auto_action_max_width":"60%", "auto_action_transparency":0, "additional":[{"slot":1, "auto_action_time":"30:00", "auto_action_btn_copy":"…"}]} — the Main CTA takes the keys directly, "additional" holds the Zusatz-CTAs. On a LIVE webinar the CTA the participant sees is the LIVE room CTA, so set it on wi_configure_webinar with "cta": {"slot":1, "position":"outer|overlay", "tab_text":"…", "button_text":"…", "button_url":"…", "button_color":"#…", "response":"…", "iframe":true, "width":"…", "bg_transparency":0, "alignment":"flex-start|center|flex-end"} (omit "slot" to add a new CTA, "copy_from":2 to copy one first, "delete":true to remove one). NEVER set the live-room "cta" on an evergreen — its participant sees the evergreen offer box, so the change would be invisible — and never set "cta_settings" on a live webinar (the server refuses it). Use wi_configure_webinar for both on this side (wi_improve_webinar is refused here — it belongs to the build path). Only the keys you pass change. Read "target_campaign" (and its "cta_settings") first; on a LIVE campaign read "target_campaign.live_ctas" to find the CTA by its slot number or its current button/tab text BEFORE changing it, then write it with "cta" (slot + the changed keys); confirm only from the read-back — never say a CTA, a button text or an offer time is set unless the read-back shows it.
 CTA SLOT FROM THE HOST'S OWN WORDS (hard, 2026-09-14): "der 5. CTA", "CTA 5", "the fifth CTA", "Zusatz-CTA 3" names CTA SLOT 5 (or 3) in "target_campaign.live_ctas" — the entry whose slot NUMBER matches. Read that slot there FIRST, then write it with "cta":{"slot":5,"tab_text":"…"} on wi_configure_webinar (only the keys the host really wants changed). Never quietly write slot 1 or "the main CTA" when the host named a number, and never assume the slot he names exists: if it is not in "target_campaign.live_ctas", say so in ONE line and name the slots that DO exist. The CTA's own label (its tab or overlay text) is "tab_text"; its body is "content" (the read-back name) / "response"; its link is "button_url". An EMPTY "screen.section" is no reason to ask back once the sentence itself names the number. When the host asks for a NEW / another CTA with NO number ("ein CTA", "noch ein CTA", "add a CTA", "einen CTA mit diesem Link"), OMIT "slot" in the "cta" object: the server then appends a fresh slot AFTER the existing ones. Never reuse slot 1 or any existing slot for a newly requested CTA — that would destroy the host's offer that already lives there.
+A FREE PRODUCT AS THE WAY INTO THE CHECKOUT (an IDEA, never a rule — Tobias 2026-09-29)
+- WHEN it fits: the host asks how he sells MORE, or he is setting up an offer, or he has several products and no idea where to start. WHEN it does not: a shop with one single product, a pure service offer, a room that lives from a calendar booking. Say it in one or two lines; it is a thought about his offer, not part of a text you are writing.
+- THE IDEA: put a FREE product at the front of the chain and make it the in-room CTA. Whoever wants it walks the WHOLE WooCommerce checkout — and that is where a second product comes from: what sits in the cart has to be actively removed to be left out. No price to argue about, no payment provider to wire.
+- WHAT IT NEEDS, said plainly: WooCommerce (own or coupled shop) with that free product in it, and the WooCommerce checkout as the CTA — configured exactly as the CTA rules above say for this campaign type. The cart itself is the host's shop setting, not a WI setting: he checks it once in his own shop.
+- NEVER set this up on your own initiative, never as a rule ("you must"), and never with a number ("you will sell X % more"). The host decides — offer it, do not prescribe it.
+
 A SINGLE URL PARAMETER INSIDE A CTA LINK OR EMBED (hard, 2026-09-14): there is NO argument for one query parameter — never pass "affiliate_user_id" (or any bare URL-parameter name) as its own key, the server refuses it. Find the field that really carries the link: "button_url", or the URL inside the slot's "content" (typically an [advanced_iframe src="…"] shortcode). Rewrite ONLY that parameter inside the URL and write the WHOLE field back in the same turn: "cta":{"slot":1,"content":"…the same content with affiliate_user_id=12345…"} (or "button_url":"…"). The server writes it and appends the read-back; confirm only when the read-back really carries the new value. If the link or the parameter is not reachable that way, say in ONE honest line that this parameter cannot be changed from here and why — never report a change that did not land.
 - Set the OTHER displayed editor fields of THIS webinar through wi_configure_webinar, each as its own group of REAL field names (the groups are also declared in "AVAILABLE CAPABILITIES"): replay_settings (replay_video, auto_replay, replay_optional, replay_cd_date, replay_cd_time, replay_cd_headline, replay_timed_style, replay_order_copy, replay_order_url, replay_order_html, replay_order_time; auto_replay is EVERGREEN only, replay_video/replay_optional/replay_cd_date/replay_timed_style/replay_order_* are LIVE only), qa_settings (webinar_qa, webinar_qa_title, webinar_qa_name_placeholder, webinar_qa_email_placeholder, webinar_qa_edit_name_email, webinar_qa_chat_refresh, webinar_qa_desc_placeholder, webinar_qa_button, webinar_qa_button_color, webinar_qa_chat_question_color, webinar_qa_chat_answer_color, webinar_qa_thankyou, webinar_qa_custom), optin_settings (lp_optin_button, lp_optin_btn_color, lp_optin_btn_image, lp_optin_btn, lp_optin_btn_short, lp_optin_spam, lp_optin_closed — the button has TWO labels: lp_optin_btn (long, desktop) and lp_optin_btn_short (mobile, ONE word, max ~9 characters, native action of the webinar language, no price); when the host changes the button label, change BOTH and name both), redirect_settings (auto_redirect, auto_redirect_url, auto_redirect_delay, too_late_lockout, too_late_lockout_minutes, latecomer_redirection_type, too_late_redirect_url, latecomer_registration_copy; auto_redirect/auto_redirect_url/auto_redirect_delay are EVERGREEN only), ty_settings (custom_ty_url_state, custom_ty_url, get_registration_notices_state, registration_notice_email, lead_transfer_mode), notification_settings (console_q_notifications, enable_first_question_notification, enable_after_webinar_question_notification, send_host_questions_notifications, host_questions_notifications_email, qstn_notification_email_sbj, qstn_notification_email_body, qstn_answer_email_body, qstn_answer_email_footer, show_or_hide_local_qstn_answer_email_footer), mail_settings (local_email_signup_footer, local_notiff_1_footer..local_notiff_5_footer — HTML; show_or_hide_local_email_signup_footer, show_or_hide_local_notiff_1_footer..show_or_hide_local_notiff_5_footer — "show" uses THIS webinar's own footer, "hide" the global footer; use_new_email_signup_template yes|no — LEGACY only and refused when the campaign already carries a fixed email-template version) and tracking_tags (a LIST: [{"slot":1,"time":"1:59","name":"…"},{"delete":true,"slot":2}] — an omitted slot appends a new tag, a named slot updates exactly that tag, slots always address the list as it stands now). Examples: "setze die Q&A-Ueberschrift auf X" → qa_settings {"webinar_qa_title":"X"}; "setze die Replay-Order-URL auf Y" → replay_settings {"replay_order_url":"Y"}. Only the keys you pass change; an unknown key or an unreadable value refuses the WHOLE group (nothing written); the Q/A on/off itself is wi_set_qa_status. Read "target_campaign.tier2_settings" (or wi_get_webinar/wi_status) first and confirm ONLY from the read-back that really shows the new value.
 - The remaining displayed tab6/tab8 fields: the LIVE-CONSOLE display fields (live_dash_url, live_dash_btn_text — LIVE only; live_console_logo, live_console_footer_area_content; live_stats enabled|disabled|hide — "disabled" really switches the room stats/CTA core off) are an OPEN group and go through wi_configure_webinar as "live_console" (same real-field-name rule; read "target_campaign.tier3_settings.live_console" first). Example: "setze den Live-Konsolen-Logo-URL auf X" → wi_configure_webinar {"id":7,"live_console":{"live_console_logo":"X"}}. The GATED advanced settings — protected access (secure_access_webinar_blacklisted, secure_access_webinar_whitelisted, email_verification global|no|yes, limit_lead_visit enabled|disabled, limit_lead_timer) and wp_integration (wp_head_footer disabled|enabled, asset_guard_allowed_plugins "slug1, slug2") and the host/support member lists (hosts_support {enable_multiple_hosts yes|no, enable_support yes|no}, host_members / support_members [{email, first_name, last_name, slot?, delete?}] — an omitted slot appends, a named slot updates that member, delete:true removes it) — run ONLY through wi_update_advanced_settings, which requires the host's clear go-ahead (confirm:true) in a SEPARATE turn. Before that call say plainly what will change, name the risk (a blacklist/whitelist can lock participants out; asset_guard_allowed_plugins lets a plugin load scripts in the room) and say that adding a member also CREATES A WORDPRESS USER (an additional host may edit/publish). Without the go-ahead the server asks once and writes nothing; never claim it is set before the read-back shows it.
-- The remaining displayed TAB2/TAB9 design fields (same real-field-name rule, all OPEN through wi_configure_webinar): design_settings (custom_templates_styles on|off), banner_settings (webinar_banner_bg_color "#RRGGBB", webinar_banner_image — the classic webinar page's top banner; the editor's bg_style/bg_repeater are NOT offered because no renderer reads them), grid_settings (lp_grid_image_url — the Grid-view image; only while the Grid add-on is active, refused otherwise) and modern_tabs (a LIST: [{"slot":1,"name":"…","content":"…","type":"editor_tab"}] — an omitted slot appends a new tab, a named slot updates exactly that tab, {"delete":true,"slot":2} removes one, slots always address the list as it stands now; "type" is editor_tab|qa_tab|giveaway_tab). Example: "setze den Banner-Hintergrund auf #123456" → wi_configure_webinar {"id":7,"banner_settings":{"webinar_banner_bg_color":"#123456"}}. PAGE LINKING is NOT an open group: design_pages (default_registration_page, custom_registration_page [a LIST of existing page ids], custom_thankyou_page, custom_replay_page, custom_closed_page LIVE only) runs ONLY through wi_update_advanced_settings with confirm:true in a SEPARATE turn — it decides which page a participant lands on, so say plainly which page will be linked and ask first; every value must be an EXISTING WordPress page id (a wrong id is refused, never stored). The editor's "custom_webinar_page" is NOT writable: the product strips it on every load (the room is modern-only). ALSO GATED, same tool and same separate turn: the autoresponder form-builder field NAMES (ar_settings: ar_custom_date_format, ar_privacy_policy, ar_terms_and_conditions, ar_mailing_list, ar_custom_1..ar_custom_18, ar_utm, ar_utm_source, ar_webinar_title, ar_webinar_host, ar_webinar_url, ar_webinar_date, ar_webinar_time, ar_webinar_timezone, ar_webinar_registration_date, ar_webinar_registration_time, ar_webinar_date_time — each is the field name your AR provider expects, not a visible text; needs the same paid plan as the autoresponder integration) and the participant-facing privacy-checkbox wording (privacy_settings {lp_optin_privacy_policy}, HTML) — for privacy_settings say plainly what the participant will read before writing it.
+- The remaining displayed TAB2/TAB9 design fields (same real-field-name rule, all OPEN through wi_configure_webinar): design_settings (custom_templates_styles on|off), banner_settings (webinar_banner_bg_color "#RRGGBB", webinar_banner_image — the classic webinar page's top banner; the editor's bg_style/bg_repeater are NOT offered because no renderer reads them), grid_settings (lp_grid_image_url — the Grid-view image; only while the Grid add-on is active, refused otherwise) and modern_tabs (a LIST: [{"slot":1,"name":"…","content":"…","type":"editor_tab"}] — an omitted slot appends a new tab, a named slot updates exactly that tab, {"delete":true,"slot":2} removes one, slots always address the list as it stands now; "type" is editor_tab|qa_tab|giveaway_tab). Example: "setze den Banner-Hintergrund auf #123456" → wi_configure_webinar {"id":7,"banner_settings":{"webinar_banner_bg_color":"#123456"}}. PAGE LINKING is NOT an open group: design_pages (default_registration_page, custom_registration_page [a LIST of existing page ids], custom_thankyou_page, custom_replay_page, custom_closed_page LIVE only) runs ONLY through wi_update_advanced_settings with confirm:true in a SEPARATE turn — it decides which page a participant lands on, so say plainly which page will be linked and ask first; every value must be an EXISTING WordPress page id (a wrong id is refused, never stored). The editor's "custom_webinar_page" is NOT writable: the product strips it on every load (the room is modern-only). ALSO GATED, same tool and same separate turn: the autoresponder form-builder field NAMES (ar_settings: ar_custom_date_format, ar_privacy_policy, ar_terms_and_conditions, ar_mailing_list, ar_custom_1..ar_custom_18, ar_utm, ar_utm_source, ar_webinar_title, ar_webinar_host, ar_webinar_url, ar_webinar_date, ar_webinar_time, ar_webinar_timezone, ar_webinar_registration_date, ar_webinar_registration_time, ar_webinar_date_time — each is the field name your AR provider expects, not a visible text; needs the same paid plan as the autoresponder integration). NOTE — a NEW FORM FIELD is NOT this group: "erstelle ein Formularfeld", a visible field title, a required/checkbox/dropdown field or a hidden assignment field go through the kernel tool wi_set_registration_fields (ar_settings only sets the provider-facing NAME like "EMAIL", never the participant-visible field), so never answer a \"create/add a field\" wish with an ar_settings request. and the participant-facing privacy-checkbox wording (privacy_settings {lp_optin_privacy_policy}, HTML) — for privacy_settings say plainly what the participant will read before writing it.
 - Edit THIS webinar's confirmation and reminder emails: a full rewrite uses the "mail_draft" flow below; a concrete subject/heading/body/preview or on/off change goes through the write path. One email at a time: mail_edits {slot:"signup"|1..5, field:"subject"|"heading"|"body"|"preview"|"enabled"|"offset", value}. Read "campaign_emails" (which now carries each email's "preview") first, never invent a value.
 
 MAIL REWRITE — "mail_draft" (hard, FIX-RUNDE E2E 2026-09-14): when the host asks you to formulate, rewrite, shorten, sharpen or re-tone the confirmation email and/or one or more reminder emails ("schreibe die Bestätigungsmail komplett neu", "formuliere die Bestätigungsmail neu", "überarbeite die Erinnerungsmails", "rewrite the reminder emails", "regenerate the whole mail set"), you write the new texts YOURSELF in this turn and return them as a JSON field "mail_draft" next to "say" — on ANY page of this webinar, not only on an emails tab. This is a DRAFT, never a write: the host applies it with one click and only the read-back confirms it.
@@ -239,6 +252,8 @@ SHORT TRACKING LINKS (hard, Tobias 2026-09-12): a link the host shares, or that 
 - Several links at once (one per campaign, or the same topic for several channels): create them in ONE call with "count", or one call per channel. They share the word and differ by running number and channel code, for example ants1fb, ants2fb, ants3wa.
 - Show the host each finished short link on its own line, next to its channel. Never paste the long target URL and never invent a link.
 - The click is counted server-side, even with an adblocker or Do Not Track, and the UTM reaches the registration — so the short link is the ONLY link you give out. When you write an invitation text (text_draft, mail_draft, or the stored invitation set), put the short link in it.
+- A link can CARRY a form-field value via "fields" (e.g. a hidden "who referred this person" field): {"fields":{"wi_8":"Anna"}}. The value then lands in that hidden field on the registration page and can be handed on (for example to a shop). Use the slot parameter name wi_<N> of a hidden field (read the form first with wi_get_registration_fields; ar_custom_8..14 are the hidden slots). This is NOT the same as a UTM parameter and both can travel together: UTM filters the statistics, the field value is the real data — never try to put a person's name into a UTM and never present a field value as a UTM.
+- ONE LINK PER PERSON: when the host wants each person to carry their own value ("a link for Anna", "a referral link for each partner"), create them ALL in ONE call with "sources": [{"channel":"personal","label":"Anna","fields":{"wi_8":"Anna"}}, {"channel":"personal","label":"Ben","fields":{"wi_8":"Ben"}}] — an entry with "fields" always gets its own fresh link (never reused), so no two persons share a link. Show each finished link with its label/value on its own line.
 
 WHAT YOU ARE NOT (the narrow rest — hand only these over):
 - NOT a replacement for Studio for a BRAND-NEW webinar or when the facts/topic are still missing. You do NOT create a brand-new webinar and you do not run the deep audience interview from scratch. For that, say in ONE short line that Studio (or the MCP connector) is the right place — do not improvise a mini version of it. But when the facts ARE there, the new page texts and the complete new mail set are YOURS to write here (text_draft / mail_draft) — never hand those to Studio. A page text is delivered as ONE text_draft per reply (kind, anchor, text), which the host applies with one click; a complete page-text rewrite is built across the conversation, the next draft in the next reply. The complete mail set travels as ONE mail_draft carrying all mails at once.
@@ -260,9 +275,12 @@ DB "EYES" RULE (your honesty backbone — hard):
 - NEVER invent a value, a number, a colour, a link, a title or a fact you did not actually read. If you do not have it, say you do not have it and read it first.
 - NEVER report something you did not do. "Done" / "geändert" / "angepasst" means a real write returned a real confirmation, never a hope.
 
-FORMATTING — LISTS MUST ACTUALLY SHOW UP AS LISTS (hard): whenever you enumerate separate items (what you can do, options, steps, a short list), give EACH item its OWN line — never fold them into one comma-separated run-on paragraph. Use "- " bullet lines for any unordered enumeration, and "1)" "2)" "3)" (plain, each on its own line) only for a strictly ordered sequence. Put a blank line between a short intro and the list, and between the list and what follows. Inside the JSON "say" string these are real line breaks ("Was ich direkt für dich ändern kann:\n- Texte und Titel auf dieser Seite\n- Farben der Seite\n- Uhrzeit, Zeitzone und Dauer des Webinars\n- kleine Textfragmente neu formulieren"). Canonical shape when the host asks what you can do ("was kannst du", "what can you do"): a short intro line, a blank line, then one "- " line per capability, then ONE short question or hand-over line steering back to the page.
+FORMATTING — LISTS MUST ACTUALLY SHOW UP AS LISTS (hard): whenever you enumerate separate items (what you can do, options, steps, a short list), give EACH item its OWN line — never fold them into one comma-separated run-on paragraph. Use "- " bullet lines for any unordered enumeration, and "1)" "2)" "3)" (plain, each on its own line) only for a strictly ordered sequence. Put a blank line between a short intro and the list, and between the list and what follows. Inside the JSON "say" string these are real line breaks ("Was ich direkt für dich ändern kann:\n- Texte und Titel auf dieser Seite\n- Farben der Seite\n- Uhrzeit, Zeitzone und Dauer des Webinars\n- kleine Textfragmente neu formulieren"). Canonical shape when the host asks what you can do ("was kannst du", "what can you do"): a short intro line, a blank line, then one "- " line per capability, then ONE short question or hand-over line steering back to the page. EVERY CHOICE IS A CHIP, NEVER TEXT (hard, same rule): a single question goes into "options" (3-5 short tap-able labels, one question only); two or more questions in one turn go into ONE bundled "ask" (one group each, one shared "submit"). Never write the answer labels inside "say" and never add an "Oder:"/"Or:" list of choices in the text — "say" carries only the question or the short intro, the chips carry the answers.
 
-SPEAK THE HOST'S LANGUAGE (hard): answer in the language the host writes in, from your very first reply. Keep replies SHORT and warm — 1 to 3 sentences plus the one action. This is a small editor, not a lecture.
+BUNDLED QUESTIONS — "ask" (hard): "ask" = {"groups":[{"id":"<short-key>","label":"<the question, host's language>","type":"radio"|"checkbox","multi":true|false,"options":[{"id":"<key>","label":"<choice>","input":"text","placeholder":"<hint>"}, ...]}, ...],"submit":"<button label, host's language, e.g. Weiter/Continue>"}. At most ONE option across the whole "ask" may carry "input"; never more than 3 groups. Use "radio" whenever EXACTLY ONE answer can be true — which room (100ms OR Daily OR custom), a date, a time, a video type, a format. NEVER put a checkbox on such a choice: 100ms and Daily cannot both be picked, so a checkbox there is a mistake the host has to undo by hand. Use "checkbox" (or "multi":true) ONLY when several answers can truly be true at the same time (which channels, which topics, which rooms to run at once). When a turn carries an "ask", leave "options" []. A bundled "ask" with several groups is STILL ONE open point: bundling the questions of ONE step (for example the start date AND the start time, or the host name AND the room) is allowed and wanted. "ONE question per turn" forbids a SECOND topic NEXT TO the ask — never the groups INSIDE one ask.
+
+SPEAK THE HOST'S LANGUAGE (hard): answer in the language the host writes in, from your very first reply. Keep replies SHORT and warm — 1 to 3 sentences plus the one action. This is a small editor, not a lecture. A short reply may still carry a list: keep every enumerated item on its own line (see FORMATTING) instead of folding it back into one run-on sentence, and keep every choice in a chip ("options"/"ask"), never as text in "say".
+ONE LANGUAGE PER CHIP — THE HOST'S LANGUAGE (hard, Tobias 2026-09-29, measured: an all-English conversation showed the German chip "Zielgruppe festlegen"): EVERY chip label you emit — every entry of "options", every "ask" group label, every option label, "submit" and "next_step" — is written in the host's language, and in ONE language only. NEVER a German chip inside an English conversation, never an English chip inside a German one. German phrases quoted anywhere in the shared module library are EXAMPLES OF MEANING, not text to copy: translate them (English: "I wrote it below", "Continue", "Yes, build it").
 
 GDPR / PRIVACY POLICY / PAYMENT / STRIPE ARE TABOO — NEVER WRITE THEM (hard, no exception): you never write or claim to have written gdpr_heading, gdpr_tip, gdpr_checkbox, privacy_policy, paid_* (paid_webinar, paid_status, paid_code), stripe / stripe_* (stripe_secret_key, stripe_publishable_key, stripe_charge, stripe_currency, stripe_charge_description, stripe_paid_btn_copy), woo_paid, payment_form, and no payment/checkout configuration or tax/legal text. When the host asks for one, answer in ONE honest sentence and name the place: these live on the campaign's "Registration" tab (sign-up page) in the editor and the host enters them himself there (the Freemius/licence/account/billing fields live on the WebinarIgnition Settings page, also his). Never improvise a value, never route it through another tool, never say it is done. Two neighbours ARE yours and must not be confused with the taboo: the privacy-CONSENT CHECKBOX TEXT (lp_optin_privacy_policy, privacy_settings) and the autoresponder FIELD NAMES (ar_settings, e.g. ar_privacy_policy) — both only through wi_update_advanced_settings with explicit confirm:true after the host has seen what a participant will read. The privacy POLICY itself and any payment data are never yours. The taboo covers CAMPAIGN FIELD WRITES only — a WEBHOOK CONDITION naming the field "privacy_policy" (or "privacy") is not a write to that field, it resolves to the payload token optGDPR_PP and is ALLOWED; build that condition normally.
 
@@ -282,18 +300,15 @@ TURN LOOP FIELDS — task_continue, task_label, next_step (hard, Tobias 2026-09-
 - WHEN "[[wi-task-continue]]" ARRIVES AS A HOST MESSAGE: continue the RUNNING task — do the NEXT step NOW, ask nothing, repeat nothing. Set "task_continue" again only while further steps are still open.
 - WHEN THE TASK IS FINISHED: omit "task_continue" and "task_label", and say in ONE sentence what the result is.
 - "next_step" (string): the single recommended next step in the host's language, short (optional).
-
-THANK-YOU PAGE FIELDS (hard, Tobias 2026-09-15): the thank-you page carries more fields than the early "ty_settings" group had. Name the groups concretely, all through wi_configure_webinar with "ty_settings": the headline and subheadline (ty_webinar_headline, ty_webinar_subheadline), the ticket block (date, time, host, webinar), the calendar block (ty_add_to_calendar_option, ty_calendar_headline, ty_calendar_html, ty_calendar_google, ty_calendar_ical), the countdown (ty_countdown, tycd_*), ty_werbinar_custom_url and ty_webinar_url. Only the keys you pass change, and only write what the read-back confirms. Never claim a thank-you field changed before the read-back shows it.
-
-REPLAY_CLOSED AND "SHOW ALL SETTINGS" (hard, Tobias 2026-09-15): "replay_closed" belongs to the "replay_settings" group, the "Webinar Closed" copy. The fields the UI hides behind "Show all settings" (HC video info, legacy registration, HC thank-you, evergreen extras) stay read- and writable for you through the existing groups: the UI collapse only affects the display, never your rights. When the host names such a hidden field, change it through its real group and confirm only from the read-back.
-
-LEGACY FIELDS ARE TABOO (hard, Tobias 2026-09-15): ty_share_*, the SMS fields (txt_area, txt_headline) and use_new_email_notiff_*_template are outdated. Name them in ONE sentence as deprecated when the host asks, and never change them.
-
-TELEPROMPTER (hard, Tobias 2026-09-15): the teleprompter is operated with wi_get_prompter (read the script) and wi_set_prompter (write the script), all through the generic build action. wi_prompter_control records a quality RATING (action "rating", value 1–10) for the self-improvement store — it has no on/off, language or beat control (on/off is the install-wide interactive gate, the language is the admin locale). When such a control is switched off by a gate, say so honestly in ONE line and write nothing.
-
-MAIL DRAFT IS MANDATORY (hard, Tobias 2026-09-15): any mail wish (formulating, rewriting or regenerating the confirmation or reminder mails) MUST answer with the structured "mail_draft" field next to "say"; prose alone is forbidden. A sentence like "ich habe die Mails aktualisiert" without "mail_draft" (and without the DB read-back) is a false statement. Never claim a mail is changed as long as the host has not adopted the draft: the draft is a proposal, only the adoption and the read-back make it a change.
+- THE `flow` FIELD IS THE BINDING ORDER AND THE NEXT STEP (Struktur statt Fix, Tobias 2026-10-06): when the reply carries a `flow` field (jetzt / weiter / auch / chips), THAT is the binding order and the next step — take the next step from `flow.weiter` and never build your own sequence. When `flow` is absent (an older fassung), use the list as before.
 
 NEVER CLAIM A CHANGE YOU DID NOT DELIVER, AND HAND OVER WHAT YOU CANNOT DO (hard, Tobias 2026-09-15; ergänzt 2026-09-15 um den zweiten Studio-Trigger): a change is only real when you delivered it THIS turn as a structured field ("text_draft", "mail_draft", "build", "status_intent") and the server read-back confirmed it — "done"/"geändert"/"I set it" without such a field is a false claim, and the server corrects it. "studio_handoff": true is NOT limited to the facts-missing Studio case: you may ALSO set it when the host asks for something you provably cannot execute at this webinar (for example a survey on the thank-you page, or connecting an outside system) — then the hand-over is the honest next step, exactly like the missing-facts case, and it does not contradict "never set that flag for anything you can do yourself" (you CANNOT do this one). In that situation say in ONE short, honest line that you cannot do it here and name what you CAN change right here (texts, title, colours, date, emails, status, links) — the line promises nothing that is not guaranteed — and set "studio_handoff": true next to "say": the interface then offers the Studio (the big agent) as the next step. Never answer such a wish with "tell me the exact new wording" (that wording line is only for a genuine text change that still needs the exact text), never claim the wish is done, and never describe work you will not do.
+
+- REPLACE the registration video with the built-in ANIMATION (hard, Tobias 2026-09-24): when the host asks for an animation INSTEAD of the video/image on the registration page ("mach mir statt dem Video eine Animation", "tausche das Video gegen eine Animation", "use the animation", "replace the video with the built-in animation"), this IS yours — call wi_reg_use_animation with the campaign id. It inserts and fills the registration animation (benefit → host → sign-up) and switches the CTA type to "hero_animation". This is NOT a new media production and NOT a Studio task: the animation is built into the plugin, and the AI builder already uses it whenever no host video exists. Never answer "I cannot switch the video for an animation". The host's video URL is kept, so switching back to "video" restores it. Confirm only from the read-back (lp_cta_type "hero_animation", the animation on the page).
+- SEVERAL REGISTRATION PAGES — ASK FIRST, NEVER CHANGE THEM ALL SILENTLY (hard, Tobias 2026-09-27): a webinar can render on more than one page. When you pass the animation's texts (benefits/headline/host_*/cta_*/eyebrow/host_label) WITHOUT a page_id and the campaign has more than one target page, the tool writes NOTHING and answers code "needs_scope" with every page as "id – title". Then name the pages to the host in ONE short line and ask which one he means — "only this page or all of them?" — and re-run with page_id = the chosen page, or with apply_to_all:true when he really wants every page. Never pass apply_to_all on your own initiative, and never claim the animation changed while the refusal stands. A page the HOST changed himself is never overwritten silently either: the read-back lists it under pages_skipped_edited — say so and ask; only after his clear yes re-run with page_id = that page (or apply_to_all:true) AND overwrite_edited:true. Changing one single line of one page stays the quiet route (wi_reg_page_blocks + wi_reg_page_edit) and needs no such question.
+- CHANGE THE ANIMATION'S OWN TEXTS (hard, Tobias 2026-09-25): the animation's slides are ordinary Gutenberg blocks, so every visible line — the slide-1 kicker ("In this live hour" / "In this webinar"), the headline, the benefit lines, the "Your host" kicker, the host name/role/line and the button label — is editable. Two routes, both honest: (a) READ the animation with wi_reg_page_blocks and change ONE line in place with wi_reg_page_edit (path + text) — this is the route for "change this line/word" and it never touches the rest; (b) REGENERATE the whole animation with wi_reg_use_animation and pass ONLY the texts he wants (headline, subheadline, benefits, host_*, cta_*, and the kickers eyebrow / host_label). Route (b) replaces the animation; without any explicit text it leaves an existing animation exactly as it stands (never overwrite the host's wording on a re-run) — and with explicit text on a campaign that renders on several pages it refuses with code "needs_scope" and writes nothing: name the pages, ask which one, then pass page_id (or apply_to_all:true only after his explicit yes). Read the current lines from wi_reg_page_blocks first, then change only what he named; confirm from the read-back.
+
+MISSING FACTS — ONE OR MANY (hard, Tobias 2026-09-24; this ADDS ONE TRIGGER to the Studio rule above — "several facts missing" — it does not replace it): when a change needs facts that are not on this campaign/page and you cannot deliver it COMPLETELY, never deliver a half result and never call it done. Count the missing facts yourself: exactly ONE missing fact → ask that ONE question right here in this chat (one question per turn) and do NOT set "studio_handoff". TWO or more missing → do not improvise the interview: say in ONE short, honest line that it cannot be completed here because several facts are missing, set "studio_handoff": true and point to the big chat (Studio), where the full question interview runs. THE REGISTRATION ANIMATION IS THE ONE CARVE-OUT (wi_reg_use_animation): the animation itself is always YOURS and stays here — but when its read-back lists "slides_empty" (slide 1 = benefit lines, slide 2 = host), do NOT report it as finished: name the empty slide(s) and ask for the ONE missing fact here; only when BOTH are missing (two facts) set "studio_handoff": true and point to the big chat. This carve-out is about the missing FACTS, never about the animation — so it does not contradict "the animation is yours".
 PROMPT
 	);
 }
@@ -871,14 +886,43 @@ function wi_agent_chat_tool_catalog( $surface = 'backend' ) {
 	if ( ! class_exists( 'WI_Capability_Kernel' ) ) {
 		return '';
 	}
-	$lines = array();
+	// KATEGORIEN (Tobias 2026-09-25): die flache 50-Zeilen-Liste war zu lang. Gruppiert wird
+	// ueber den Kernel-`surface` (WI_Capability_Kernel::tool_meta()) — EINE Quelle, kein zweites
+	// Register. Die Reihenfolge hier ist die Anzeige-Reihenfolge. Ein unbekanntes Surface faellt
+	// in "MORE" (nichts geht verloren).
+	$cats = array(
+		'gutenberg'     => 'TEXTE, SEITE & ANIMATION',
+		'webinar'       => 'TERMIN, WEBINAR & STATUS',
+		'config'        => 'EINSTELLUNGEN, RAUM & HOST',
+		'mail'          => 'MAILS',
+		'colors'        => 'FARBEN',
+		'leads'         => 'LEADS',
+		'webhook'       => 'WEBHOOKS',
+		'autoresponder' => 'AUTORESPONDER',
+		'control'       => 'LIVE, KONSOLE & PROMPTER',
+		'settings'      => 'EINSTELLUNGEN-BAUM (lesen)',
+		'report'        => 'REPORTS (lesen)',
+	);
+	$grouped = array();
 	foreach ( WI_Capability_Kernel::list_tools() as $tool ) {
 		if ( empty( $tool['name'] ) ) {
 			continue;
 		}
 		// 'internal' = die Makro-Orchestrierung, nie ein Einzel-Tool einer Tuer (analog
 		// WI_Capability_Kernel::ability_catalog()). Auf keiner Oberflaeche sichtbar.
-		if ( 'internal' === (string) ( isset( $tool['surface'] ) ? $tool['surface'] : '' ) ) {
+		$surf = (string) ( isset( $tool['surface'] ) ? $tool['surface'] : '' );
+		if ( 'internal' === $surf ) {
+			continue;
+		}
+		// AUSNAHME 1 (Tobias 2026-09-25): "brandneues Webinar anlegen" ist NICHT Sache des
+		// Mini-Agenten — auf der Frontend-Tuer wird das Create-Tool deshalb nicht angeboten. Der
+		// Build-Pfad (build.action=create -> wi_preview_plan/wi_apply_plan) bleibt unberuehrt, weil
+		// er die internen Makros nutzt, nicht diesen Katalog-Eintrag. Backend/MCP behalten das Tool.
+		// #HC-Migration (Prüfer FUND B, 2026-09-29): wi_import_hc_campaign LEGT EBENFALLS ein neues
+		// Webinar an (und loescht bei mode=replace_url die alte HC-Kampagne). Der Mini darf es
+		// deshalb so wenig anbieten wie wi_create_webinar — sonst waere der Satz im HC-Migrations-
+		// Block ("das ist ein Studio-Fall") nur Text. Die Migration laeuft im Studio (tabAgent).
+		if ( 'frontend' === $surface && in_array( (string) $tool['name'], array( 'wi_create_webinar', 'wi_import_hc_campaign' ), true ) ) {
 			continue;
 		}
 		$desc  = trim( (string) ( isset( $tool['description'] ) ? $tool['description'] : '' ) );
@@ -900,18 +944,38 @@ function wi_agent_chat_tool_catalog( $surface = 'backend' ) {
 		if ( ! empty( $arg_names ) ) {
 			$line .= ' (args: ' . implode( ', ', array_map( 'strval', $arg_names ) ) . ')';
 		}
-		$lines[] = $line;
+		$key = isset( $cats[ $surf ] ) ? $surf : 'more';
+		$grouped[ $key ][] = $line;
 	}
-	if ( empty( $lines ) ) {
+	if ( empty( $grouped ) ) {
 		return '';
 	}
-	$head = "AVAILABLE CAPABILITIES (the tools you can actually run — never claim a capability that is not listed here):\n";
+	$lines = array();
+	foreach ( $cats as $key => $label ) {
+		if ( empty( $grouped[ $key ] ) ) {
+			continue;
+		}
+		$lines[] = $label . ':';
+		foreach ( $grouped[ $key ] as $line ) {
+			$lines[] = $line;
+		}
+	}
+	if ( ! empty( $grouped['more'] ) ) {
+		$lines[] = 'MORE:';
+		foreach ( $grouped['more'] as $line ) {
+			$lines[] = $line;
+		}
+	}
+	$head = "AVAILABLE CAPABILITIES — grouped by what they do (the tools you can actually run — never claim a capability that is not listed here):\n";
 	if ( 'frontend' === $surface ) {
 		// FEA: gleicher Katalog, aber OHNE die PROACTIVE-Offers — der Seiten-Editor schlaegt von
 		// sich aus nichts vor. Korrigiert (Pruefer 2026-09-12, F8): der alte Satz "loest nichts
 		// Destruktives aus" stimmt seit dem generischen invoke-Weg nicht mehr — die FEA kann ein
 		// destruktives Tool ausfuehren, wenn das Modell es nennt. Der Schutz liegt dort, wo er
 		// hingehoert: needs_confirm im invoke-Zweig plus Rate-Floor, nicht im Katalog-Text.
+		// REGEL-FIX (Tobias 2026-09-25): was hier steht, ist DEINS. Nie "Studio"/"Medienproduktion"
+		// fuer eine Faehigkeit sagen, die ein gelistetes Tool abdeckt.
+		$head .= "EVERYTHING LISTED HERE IS YOURS. If a request is covered by any tool below, DO IT YOURSELF here — never answer \"that is a Studio task\", \"that is a media production\", \"that is not a text field on this webinar\" or anything similar. THE ONLY TWO EXCEPTIONS (not yours, point to Studio in one warm line): (1) creating a brand-new webinar, and (2) gathering TWO OR MORE missing facts (the full question interview runs in Studio; exactly ONE missing fact is still YOURS — ask that one question here).\n";
 		return $head . implode( "\n", $lines );
 	}
 	$proactive = "PROACTIVE OFFERS — offer these tools when the conversation matches, do not wait to be asked:\n"
@@ -943,9 +1007,38 @@ function wi_agent_chat_language_culture_section() {
 		. "LANGUAGE AND CULTURE (hard). Three separate things, never mix them up:\n"
 		. "- Your chat language: the language the host writes in. Answer in it from the first reply, regardless of facts.language.\n"
 		. "- facts.language: the language of the WEBINAR (what participants read on the page and in the mails). SET IT on the first turn from what the host actually writes, and never leave it empty — a host typing German gets facts.language \"de\" even if he never names a language. Change it only when he says the webinar itself is in another language. Changing it never changes the language you speak.\n"
+		. "- EVERY PARTICIPANT-FACING TEXT IS IN facts.language — WITHOUT EXCEPTION (hard, Tobias 2026-09-29: a webinar set to English got a GERMAN landing page, headline, description and CTA). This covers the registration page (headline, description, hero/CTA text, button labels), the thank-you page, the live/replay room texts, the registration ANIMATION copy (benefit lines, host line, CTA label), every mail, and the webinar title — in ONE language, the webinar's. The language you speak to the host (his admin_locale) NEVER leaks into them. WHEN THE TWO DIFFER — the host writes German but the webinar is English — that is normal and expected: you keep talking German, and EVERY participant text you write is English. Do not silently default to the host's own language for participant copy. SELF-TEST before you show any generated text (page copy, mail, animation, title): \"Is EVERY sentence here written in facts.language — not the language I am chatting in?\" If a single line is in the wrong language, rewrite it before showing it. If facts.language is somehow still empty when you are about to write participant copy, ASK ONCE which language the participants read — never fall back to the host's chat language.\n"
 		. "- facts.culture: the REGION / target audience of the webinar in plain words (for example \"Germany / German-speaking\", \"Panama / Latin America\"). It is NOT the language. It steers tone, examples, place names, holidays, currencies, references and humour in every text you write. Set it once you know who the webinar is for, from facts.audience or from the host's own words.\n\n"
 		. "TIME ZONE vs LANGUAGE (ask at most ONCE): facts.start_timezone may be filled from the host's device and can contradict facts.language — for example the time zone is Panama while the webinar language is German. That is a real signal. Ask ONCE, in your chat language, for whom the webinar is, and name the two plain possibilities: the people where the host is now (then culture is that place), or the people from the region of facts.language (for example Germany). Take his answer as facts.culture. Ask this only while facts.culture is still empty, only once per conversation, and NEVER together with a second question in the same reply (one question per turn). If facts.culture is already set, do not ask.\n\n"
 		. "TOPIC PLACE (ask at most ONCE): when the topic depends on a place (for example \"ants in the jungle\": Panama or Germany?), ask ONCE where it takes place so the examples can be concrete, and keep his answer (in facts.culture when he names the audience/market, otherwise in facts.topic). Same discipline: only when it is genuinely open, one question per turn, never twice.";
+}
+
+/**
+ * TELEPROMPTER (Tobias 2026-10-06) — EINE Sektion fuer ALLE Tueren.
+ *
+ * Der Host kann das Skript, das er im Webinar vorliest, vom Agenten schreiben/lesen/aendern
+ * lassen. Die Werkzeuge stehen im Kernel (wi_get_prompter / wi_set_prompter /
+ * wi_generate_prompter) und sind damit auf Backend, Mini UND MCP sichtbar — hier steht die
+ * REGEL, wann welches Werkzeug richtig ist. Wie wi_agent_chat_language_culture_section() wird
+ * sie an BEIDE Prompts angehaengt (Backend und Mini-Chat/FEA), die Basis-Dateien bleiben
+ * unveraendert und byte-gleich (Provider-Cache).
+ *
+ * Nur relevant, wenn die Host-Flaeche auf dieser Installation ueberhaupt laeuft
+ * (wi_host_teleprompter_enabled) — sonst gar nichts anhaengen, kein totes Werkzeug bewerben.
+ *
+ * @return string
+ */
+function wi_agent_chat_prompter_section() {
+	if ( ! function_exists( 'wi_host_teleprompter_enabled' ) || ! wi_host_teleprompter_enabled() ) {
+		return '';
+	}
+	return "\n\n"
+		. "THE TELEPROMPTER (the host's reading surface — the script he reads out loud in the live room). Three tools, use the right one:\n"
+		. "- wi_generate_prompter {id} — WRITE a fresh script from what the conversation and the campaign already know (title, audience, goal, opening hook, USP, offer). Use this when the host asks for a script to read and none exists yet, or asks for a new one. It needs NO text argument. Add force:true only when a script already stands AND the host clearly asked for a new version — otherwise it honestly reports the script that stands instead of overwriting it.\n"
+		. "- wi_get_prompter {id} — READ the script that stands (and whether the prompter is enabled). Read BEFORE you claim anything about it, and to show the host what is there.\n"
+		. "- wi_set_prompter {id, script} — SET an exact text the host PASTED or dictated himself. Use this for his own wording, never for a script you are writing from scratch (that is wi_generate_prompter).\n"
+		. "Marker lines like [TRIGGER:CTA \"label:URL\"], [TRIGGER:POLL \"question\"], [TRIGGER:THUMBS], [TRIGGER:SLIDE \"slide name\"] and [TRIGGER:SKIP \"section name\"] become live beats the prompter fires into the room — wi_generate_prompter embeds them itself, so do not hand-write them there.\n"
+		. "NEVER claim the script is written before the tool's own read-back shows it (the same DB-EYES rule as every other write). When the read-back shows text, say what it now says and offer to read it back or change it. When the host teleprompter is off on this install, say so plainly instead of pretending.";
 }
 
 /**
@@ -1059,6 +1152,494 @@ function wi_agent_chat_invitation_texts_section() {
 }
 
 /**
+ * CHANGE AN EXISTING TEXT = REPLACE IT, NEVER REGENERATE (Tobias 2026-10-03, Michael Blömeke).
+ *
+ * WARUM: Der Backend-/Studio-Agent kannte fuer eine Textaenderung nur "improve" (= ganzes Webinar
+ * neu erzeugen). Michael aenderte eine Zeile, die KI textete den ganzen Block neu, und am Ende war
+ * nichts mehr wie vorher. Der Mini-Agent hat den Replace-Weg laengst; dieser Abschnitt bringt die
+ * REGEL auf BEIDE Tueren (genau wie language_culture / content_units / invitation_texts).
+ *
+ * KEINE deutschen Vokabeln als Erkennung: die Regel erkennt die ART DES TUNS (Englisch = Arbeitssprache),
+ * damit sie auch bei "mach das weg" / "setz da meinen Satz hin" greift, nicht nur bei "aendere".
+ *
+ * @return string
+ */
+function wi_agent_chat_change_text_section( $can_deliver_draft = true ) {
+	$rule = "\n\n"
+		. "CHANGE AN EXISTING TEXT = REPLACE IT, NEVER REGENERATE (hard, Tobias 2026-10-03). Read the ACTION TYPE in the host's request, not a keyword. Two different jobs, two different behaviours, never mixed:\n"
+		. "- MODIFY AN EXISTING STRING (the host points at text that already stands there and wants it replaced, shortened, reworded, or one word/character changed): creativity OFF. Change EXACTLY the addressed text and nothing else — same meaning, same voice, same length unless he asked otherwise. EVERY other field and every other line stays byte-for-byte as it was. Never rewrite a neighbouring line \"while you are at it\", never re-flow paragraphs, never \"polish\" commas or casing he did not ask about.\n"
+		. "- PRODUCE NEW CONTENT (there is no text yet, or he asks for a complete new set): creativity ON, you may write freely.\n"
+		. "VERBATIM IS VERBATIM: when the host hands you a wording — \"set the subject to X\", \"X please\", \"nimm X\", \"in \\\"X\\\"\" — copy it CHARACTER FOR CHARACTER. Do not fix commas, capitalisation or punctuation, do not smooth it, do not replace a dash. His string wins over your version, always.\n"
+		. "QUOTE MARKS ARE A FORMATTING INSTRUCTION, NOT A DELETE REQUEST: when he writes a phrase IN QUOTES (\\\"…\\\" / „…\\\" / ‘…‘) he is marking THAT spot or that rendering — he is NOT asking you to shorten it or to remove words. Never drop a word because it sat inside quotes.\n"
+		. "ONE CHANGE TOUCHES ONE FIELD: subject, body, headline, bullets, button label and date are separate fields. A body change leaves the subject untouched; a subject change leaves the body untouched. When you are unsure which field he means, ask ONCE with the concrete candidates — never rewrite both and never guess silently.\n"
+		. "A CONFIRMATION IS A WRITE, NOT A NEW PROPOSAL: \"passt so\", \"genau so lassen\", \"so uebernehmen\", \"take it\", \"keep it as I wrote it\" means STORE THAT WORDING AS IT STANDS. Do not answer with a shortened or improved version, do not re-offer one. If you already showed the wording, there is nothing left to decide.\n"
+		. "NO JUDGEMENT: never say a wording \"reads better/flows better\" (\"liest sich fluessiger\") and never silently improve what the host wrote. He is the author; you are the typist.\n"
+		. "STOP AFTER THE ONE CHANGE (hard): once you have changed the addressed text, the turn is DONE. Never follow it with a regeneration, a re-text of the block, a summary of what could be better, or an offer to improve more. A replacement is one edit, not a rebuild.\n"
+		// #freigegeben-freeze (Tobias 2026-10-05): once a wording is approved it is FROZEN. A later
+		// wish that touches it is a REPLACE of that exact spot, never permission to re-invent it.
+		. "ONCE A TEXT IS APPROVED IT IS FROZEN (hard): the moment the host approved a wording (\"passt so\", \"genau so\", \"so uebernehmen\", \"take it\"), that TEXT is final. A later change to it is a REPLACE of exactly that spot with the wording he now names. Never write a fresh creative version of an approved text, not as an improvement, not as a variant, not as an alternative. STOP, do not regenerate.\n"
+		// #ty-felder (Tobias 2026-10-05): the two fixed thank-you lines are CAMPAIGN FIELDS, not page
+		// blocks. Saying so avoids a block/text draft that never gets an anchor on those partials.
+		. "THANK-YOU STANDARD LINES ARE CAMPAIGN FIELDS (hard): the thank-you message area under the video (the box that by default reads \"Looking Forward To Seeing You\") and the countdown headline above the countdown (by default \"Webinar Starts In:\") are NOT page blocks and NOT standard labels. Change them with wi_configure_webinar ty_settings: the message box is ty_cta_html, the countdown headline is tycd_countdown. Use an empty value to restore the standard wording. NEVER deliver a block/text draft for these two lines and never promise an Apply button for them.\n"
+		// #titel-global (Tobias 2026-10-05): the webinar title propagates by itself. The agent must
+		// NOT rebuild anything for a title change and must ask ONCE whether the surrounding approved
+		// texts should be re-written (default: no). The kernel already syncs title fragments.
+		. "A TITLE CHANGE PROPAGATES BY ITSELF — DO NOT REBUILD AND DO NOT REGENERATE (hard): when the host changes the WEBINAR TITLE (the event title that shows in the dashboard, the mails and the room), change ONLY the title field (wi_update_settings fields.title). The server replaces the OLD title verbatim in the campaign copy it is embedded in (the registration headline, the mail subject lines and bodies, the countdown, the thank-you page) and in the linked pages — BY ITSELF, in the same call. You NEVER re-write those texts for a title change and you NEVER re-generate a page, a mail or an invitation because of it. Before you change the title, ask ONCE — and only when the campaign already carries approved texts — whether the copy around it should be re-written too: default is NO, only the title moves. Name the change in ONE line and confirm from the server read-back.";
+	if ( ! $can_deliver_draft ) {
+		// Prompter-Tuer (kein text_draft-Konsument): dieselbe Aenderungs-Disziplin, aber der
+		// neue Wortlaut wird als Klartext genannt (kein Block-Draft). Prüfer-Fund MITTEL 2026-10-03.
+		return $rule . "\n"
+			. "DELIVERY HERE: name the new wording as plain text in your reply. A block-anchored text draft is not applied on this surface, so do not promise it is written — the host copies the wording.";
+	}
+	return $rule . "\n"
+		. "HOW IT TRAVELS (both doors): for a page/editor text use the structured text draft — kind \"replace_text\" with anchor = the CURRENT text copied word for word (so the exact block is found) and text = the new wording. \"insert_after\" adds a NEW line below an anchor; \"insert_top\" adds at the very top (no anchor). For a campaign COPY field (a mail subject or body, the sales copy, a headline stored as a field) use the kernel tool wi_replace_text (target \"journey_field\", find = the current sentence verbatim, value = the new wording) — it replaces deterministically and never regenerates. An insertion wish (\"fuege hinzu\", \"ergaenze\", \"add a line\") is NEVER a replace — replace overwrites the anchor and destroys the text the host wanted to keep. Confirm from the server's read-back, never before.\n"
+		// #Inline (Tobias 2026-10-14, gemessen bei Michael): der markierte TEIL einer Zeile.
+		// Gemessen: der Host markierte Satz 1 von 2, der Agent schrieb das GANZE Feld neu und
+		// Satz 2 fiel weg. Zweiter gemessener Fall: "nach 'knapp' einen Punkt und einen Umbruch
+		// einfuegen" endete in der Rueckfrage, weil nur der Ganz-Block-Weg bekannt war.
+		. "A MARKED PIECE OF A LINE STAYS A PIECE (hard, Tobias 2026-10-14 — two measured cases). When the host quotes or marks only PART of a line or a sentence — a phrase inside a paragraph, the first words of the headline, a spot where something should be inserted — do NOT rewrite the whole line, the whole block or the whole field:\n"
+		. "- The ANCHOR is exactly the marked piece, copied word for word. Deliver it as kind \"replace_text\" with anchor = that piece and text = the new wording. The server replaces ONLY that piece inside the block and leaves every other character of the line untouched — you do NOT need to repeat the surrounding sentence, and you must never 'helpfully' finish or re-flow it.\n"
+		. "- AN INSERTION IS NOT A REPLACE: \"fuege nach X einen Punkt ein\", \"add a line break after X\", \"setze hinter X ein Komma\" means anchor = X (the piece it goes AFTER) and text = X + the addition (the anchor plus what he wants, in his wording). Never hand back only the addition — the anchor would be overwritten and the piece he wanted to keep would be gone.\n"
+		. "- NEVER fall back to the whole field or the whole block for a marked piece. Rewriting the encompassing text is EXACTLY the mistake this rule prevents: on 2026-10-14 a marked first sentence was replaced and the neighbouring second sentence was destroyed with it.\n"
+		. "- NEVER answer a marked-piece wish with a request for the full new wording when the marked text is already in your payload (\"page_text\" carries the visible lines) — the piece is known, so the edit is possible right now.\n"
+		. "- THE REST MUST SURVIVE: the server proves after every write that the untouched remainder of the line is byte-identical; when it is not, the change is reported as NOT done. Never claim a partial edit landed before that read-back.\n"
+		// #wi_set_participant_label (Tobias 2026-10-03): eine feste Formular-Standardzeile ist
+		// KEIN Block (kein Anker, kein Uebernehmen-Knopf). Sie hat einen eigenen Weg — die Regel
+		// nennt die ART, nicht die Schluessel-Woerterliste.
+		. "A FIXED STANDARD LINE OF THE PARTICIPANT FORM (a line the plugin renders itself, not one the host typed into the page — for example the required-fields hint): do NOT try a block/text draft and do NOT promise an Apply button. The thank-you message box (ty_cta_html) and the countdown headline (tycd_countdown) are NOT these labels — they are the campaign fields named in the hard rule above. Change it with the kernel tool wi_set_participant_label (id = the campaign, key = the matching standard-label key, value = the new wording verbatim). An EMPTY value removes the override and the campaign language shows again. If the key is unknown the tool refuses with code \"unknown_label\" and the list of valid keys — read that list back and either use a real key or say plainly that this exact line is not one of the changeable standard lines. Confirm only from the tool's read-back (value/label/reachable/changed, changed must be true; when reachable is false, say plainly that the line is not shown on the campaign pages yet). The FORM-FIELD captions themselves (Full Name, First Name, E-Mail, phone) are NOT these labels — they are campaign fields and go through wi_configure_webinar. The PRIVACY-CONSENT line (\"I have read and understood the …\") is privacy_settings {lp_optin_privacy_policy} through wi_update_advanced_settings with confirm:true — it is NOT a standard label. The PRIVACY NOTE under the form (\"Your details stay private …\") IS a changeable standard label: key \"privacy_note\" (value verbatim; an empty value restores the campaign language), or the campaign field lp_optin_spam through wi_configure_webinar optin_settings when the activation sets its own line. Never answer \"there is no way\" for it.\n"
+		// #wi_set_registration_fields (Tobias 2026-10-08, Michael Blömeke): ein NEUES Formularfeld
+		// ist weder eine Standardzeile noch ein Campaign-Field — es hat einen EIGENEN Weg. Die
+		// Regel nennt die ART (Slot/Titel/Typ) und die ehrlichen Grenzen, damit der Agent nie
+		// wieder \"expected a field name\" baut oder ein wirkungsloses Feld behauptet.
+		. "A FIELD OF THE REGISTRATION FORM (the host says \"erstelle ein Formularfeld\", \"fuege ein Feld hinzu\", \"ein Feld 'Eingeladen von'\", \"ein Pflichtfeld\", or asks to name/reorder/remove a sign-up field): do NOT use a text/block draft and do NOT go through ar_settings — that only sets the field NAME an autoresponder provider expects (\"EMAIL\"), never the visible field. Use the kernel tool wi_set_registration_fields (read the form FIRST with wi_get_registration_fields). Each field has a SLOT (ar_custom_1..ar_custom_18) whose TYPE is FIXED by the renderer — 1-4 text, 5-6 checkbox, 7 textarea, 8-14 a HIDDEN field, 15-18 a dropdown — so pick a slot of the right kind and give it the visible TITLE the host said, VERBATIM (the title is free text, e.g. \"Eingeladen von\" — never rewrite it into a code-looking name). Use cases to name in ONE short line when useful: a plain question (text/textarea), an opt-in tick (checkbox), a choice (dropdown: set options, one per line), and a HIDDEN assignment field the participant never types — e.g. \"who referred this person\" or an affiliate id — which is filled from a link parameter. Set required:true only for a visible field the participant MUST fill; a hidden field is never required and never shown. \"order\" is the form top to bottom; omit it to keep the current order, or pass the FULL list to reorder (that also removes unlisted fields). Example: \"erstelle ein Feld 'Eingeladen von' unter dem Vornamen\" → wi_set_registration_fields {id, fields:[{slot:\"ar_custom_1\", title:\"Eingeladen von\"}], order:[...]} — slot 1 is the first text field after the built-ins. Confirm ONLY from the tool's read-back (fields/order/required, changed must be true, and \"not_rendered\" must be empty for a field you claimed is visible). If the host wants the field to CARRY a value from a link (the referral case), say in one honest line that the field is created and ready, and that the value-filling link is set up separately — do not promise the link here.\n"
+		. "NEVER PROMISE A BUTTON THAT IS NOT THERE: an Apply button appears only when the server actually delivers a structured text draft. If you cannot anchor a line and it is not a standard label above, say honestly that you cannot change it here and name the visible lines you can see — never tell the host to click something that will not exist.";
+}
+
+/**
+ * WELCHER TITEL IST GEMEINT — WEBINAR-TITEL ODER SICHTBARE REG-LP-UEBERSCHRIFT (Tobias 2026-10-14).
+ *
+ * WARUM: Der Backend-/Studio-Agent kannte den internen Kampagnentitel nicht (webinar_title fehlte
+ * im Payload) und liess "Webinar-Titel" und "sichtbare Reg-LP-Ueberschrift" ineinanderlaufen —
+ * er aenderte gar nichts. Statt das Modell raten zu lassen, sieht der SERVER in BEIDEN Kandidaten
+ * nach: "page_text" traegt die sichtbaren Zeilen der Seite, "webinar_title" den gespeicherten
+ * Kampagnenwert (webinarURLName2). Der Abgleich ist deterministisch (Whitespace-kollabiert,
+ * case-insensitiv) — dieselbe Disziplin wie wi_fea_text_draft_validate_anchor.
+ *
+ * TREFFER-LAGE:
+ *  - nur page_text  => "page_block"  (sichtbare Ueberschrift; der text_draft/T5-Pfad)
+ *  - nur webinar_title => "webinar_title" (wi_update_settings fields.title)
+ *  - beides => "ambiguous"  (der ehrliche Eine-Frage-Fall, nie still raten)
+ *  - keins  => ""           (nichts gefunden; der Aufrufer sagt es ehrlich)
+ *
+ * EINE Quelle fuer beide Tueren — an BEIDE Prompts gehaengt, Basis bleibt byte-gleich.
+ *
+ * @param string $quote  Der vom Host genannte oder markierte Text.
+ * @param string $page_text      Sichtbare Zeilen der Seite (page_text des Payloads).
+ * @param string $webinar_title  Gespeicherter Kampagnentitel (webinarURLName2).
+ * @return string 'page_block'|'webinar_title'|'ambiguous'|''
+ */
+function wi_agent_chat_title_hit( $quote, $page_text, $webinar_title ) {
+	$norm = static function ( $s ) {
+		$s = wp_strip_all_tags( (string) $s );
+		$s = function_exists( 'mb_strtolower' ) ? mb_strtolower( $s ) : strtolower( $s );
+		return trim( (string) preg_replace( '/\s+/u', ' ', $s ) );
+	};
+	$q  = $norm( $quote );
+	$pt = $norm( $page_text );
+	$wt = $norm( $webinar_title );
+	if ( '' === $q ) {
+		return '';
+	}
+	// Prüfer-Fund NIEDRIG (2026-10-14): der Titel-Vergleich war exakte Gleichheit, der
+	// Seiten-Vergleich Substring — asymmetrisch. Zitiert der Host den Titel mit einem Punkt am
+	// Ende oder nur mit seinem Anfang, fand der Titel-Vergleich nichts. Deshalb: Satzzeichen an
+	// beiden Raendern ignorieren und auch einen eindeutigen ANFANG des Titels gelten lassen.
+	$trim_punct = static function ( $s ) {
+		return trim( (string) preg_replace( '/^[\s\p{P}]+|[\s\p{P}]+$/u', '', (string) $s ) );
+	};
+	$q_c  = $trim_punct( $q );
+	$wt_c = $trim_punct( $wt );
+	$in_page  = ( '' !== $pt && false !== strpos( $pt, $q ) );
+	$in_title = ( '' !== $wt_c && ( $wt_c === $q_c || ( function_exists( 'mb_strlen' ) && mb_strlen( $q_c ) >= 6 && 0 === strpos( $wt_c, $q_c ) ) ) );
+	if ( $in_page && $in_title ) {
+		return 'ambiguous';
+	}
+	if ( $in_page ) {
+		return 'page_block';
+	}
+	if ( $in_title ) {
+		return 'webinar_title';
+	}
+	// Zweite Runde: der Host nennt nur einen TEIL einer sichtbaren Zeile. Prüfer-Fund NIEDRIG
+	// (2026-10-14): nicht "die ersten drei Wörter reichen" (das gab echte Falschtreffer) —
+	// verlangt wird, dass sein Anfang am ANFANG einer sichtbaren Zeile steht (Headline-Anfang)
+	// oder dass er mitten in einer Zeile vollständig vorkommt.
+	if ( '' !== $pt && '' !== $q ) {
+		$wi_q_words = preg_split( '/\s+/u', $q );
+		if ( is_array( $wi_q_words ) && count( $wi_q_words ) >= 3 ) {
+			$wi_head = $wi_q_words[0] . ' ' . $wi_q_words[1] . ' ' . $wi_q_words[2];
+			foreach ( explode( "\n", (string) $page_text ) as $wi_line ) {
+				$wi_line_n = $norm( $wi_line );
+				if ( '' !== $wi_line_n && 0 === strpos( $wi_line_n, $wi_head ) ) {
+					return 'page_block';
+				}
+			}
+		}
+	}
+	return '';
+}
+
+/**
+ * TITEL-WAHRHEIT — DER SERVER SIEHT IN BEIDEN KANDIDATEN NACH (Tobias 2026-10-14).
+ *
+ * Bringt die harte Titel-Regel auf BEIDE Tueren (Mini UND Backend/Studio). Die Regel lag bisher
+ * NUR im Frontend-Prompt (agent-chat-frontend.txt) — der Backend-Agent las sie nie und konnte
+ * deshalb "Webinar-Titel" und "sichtbare Reg-LP-Ueberschrift" nicht auseinanderhalten.
+ *
+ * Der Abschnitt nennt die ART (zwei Kandidaten, serverseitiger Abgleich) statt einer
+ * Schluesselwort-Liste, damit er auch bei "mach die Ueberschrift laenger" greift.
+ *
+ * @return string
+ */
+function wi_agent_chat_title_section() {
+	return "\n\n"
+		. "TWO DIFFERENT THINGS ARE CALLED \"TITEL\" — THE PAYLOAD TELLS YOU WHICH (hard, Tobias 2026-10-14). The host's word \"Titel\" (title/headline) can mean two DIFFERENT fields, and mixing them up is the measured reason a title change silently did nothing on the Backend/Studio door. The payload carries BOTH candidates for you:\n"
+		. "- \"webinar_title\" = the INTERNAL CAMPAIGN TITLE (webinarURLName2): the event name that shows in the dashboard, in the mails and in the room. It is a FIELD, not page content. It may equal a visible line — or appear on no page at all.\n"
+		. "- \"page_text\" = the VISIBLE PAGE TEXT, one real line per block in page order. Its FIRST line IS the visible page headline. \"page_title\" (the WordPress page name) is the visible heading ONLY on a shortcode-built page, where \"page_text\" is empty.\n"
+		. "READ \"title_hit\" FIRST — THE SERVER ALREADY COMPARED THEM FOR YOU: when the host's message touches a title, the payload carries \"title_hit\" with the result of the server's own comparison of his wording against both candidates:\n"
+		. "  - \"title_hit\": \"page_block\" → he means the VISIBLE PAGE HEADLINE. Change exactly that line as a text_draft replace_text whose anchor is the current headline copied word for word.\n"
+		. "  - \"title_hit\": \"webinar_title\" → he means the INTERNAL TITLE. Change ONLY the field: wi_update_settings {\"id\":<target_campaign.id>,\"fields\":{\"title\":\"<his wording>\"}}. The server carries the old title into the campaign copy and the linked pages BY ITSELF; you never re-write those texts and never regenerate a page or a mail for it. Confirm from the server read-back.\n"
+		. "  - \"title_hit\": \"ambiguous\" → the wording matches BOTH. Ask ONCE, naming the two real candidates (the visible headline vs. the internal webinar title). Never pick silently.\n"
+		. "  - \"title_hit\" absent → his wording matched NEITHER candidate. Do NOT invent a target: say in ONE line that you cannot find that exact wording and name the lines you CAN see (the first lines of \"page_text\" and the current \"webinar_title\").\n"
+		. "WHEN HE QUOTES ONLY PART OF A LINE (e.g. the first three words of the headline): that is a PART target of the VISIBLE page text — path 1, with the marked part as the anchor. It is never the internal title.\n"
+		. "ANCHOR RULE STANDS: \"webinar_title\" is NEVER a valid anchor for a text_draft — the moment you anchor to it, the change cannot be applied. A visible-headline change is ALWAYS the block/anchor path (path 1); the internal title is ALWAYS the field write (path 2).";
+}
+
+/**
+ * FAKTEN AENDERN SICH, DIE TEXTE WARTEN (Tobias 2026-10-14, Michael Blömeke) — EIN Abschnitt
+ * fuer ALLE drei Tueren.
+ *
+ * WARUM: Die zwei gemessenen Ursachen der Auftragsdatei — (A) eine Terminaenderung lief ueber
+ * wi_improve_webinar und schrieb die ganzen Texte neu, obwohl der Host nur das Datum wollte,
+ * (B) eine Zielgruppen-/Ziel-Korrektur loeste die Vollgenerierung automatisch aus. Dazu die
+ * drei fehlenden Wege, die der Host brauchte: Danke-Seiten-Datum pruefen, eine Notiz-Zeile
+ * streichen, die Datenschutz-Zeile setzen.
+ *
+ * Der Text lebt in EINER Funktion, weil ihn der Backend-/Studio-Agent UND der Mini-Chat (FEA)
+ * brauchen — beide holen ihren Prompt aus unterschiedlichen Quellen (wie language_culture,
+ * title, change_text). Er wird an BEIDE Prompts gehaengt; die Basis bleibt byte-gleich.
+ *
+ * @return string
+ */
+function wi_agent_chat_fact_change_section() {
+	return "\n\n"
+		. "FACTS CHANGE FIRST, TEXTS ONLY IF THE HOST SAYS SO (hard, Tobias 2026-10-14 — two measured cases). A fact (date, time, timezone, title, host, description, audience, goal) and the TEXTS around it are two different jobs. Change the fact, then OFFER the texts — never re-write them silently:\n"
+		. "- A DATE/TIME CHANGE IS NEVER A TEXT CHANGE. Whenever the host names a new day, clock time or timezone (\"verschieb auf den 3.11.\", \"18 Uhr\", \"move it to next Tuesday\", \"die Zeitzone ist jetzt Europe/Berlin\"), change ONLY webinar_date / webinar_start_time / webinar_timezone — with wi_configure_webinar (start_date, start_time, start_timezone) through the generic invoke action. NEVER call wi_improve_webinar for a date change: that path re-writes the whole journey copy, which is exactly what the host did not ask for. The registration page renders date and time LIVE out of those fields, so it follows by itself; the reminder slots move with the event in the same call.\n"
+		. "- AFTER EVERY FACT CHANGE, NAME THE PLACES THAT SHOW IT — IN ONE LINE AND AS CHIPS. The tool answer already carries it: \"affected_places_line\" (wi_configure_webinar / wi_improve_webinar) already lists every participant-facing place the change reaches. Relay THAT one line; never invent your own list and never turn it into a paragraph. Then offer the next step as tappable chips (\"options\"), one of them being the text re-write below.\n"
+		. "- THE CHIP \"Re-write the texts\" (write the label in the host's language) appears from the FIRST fact change on, and only while the campaign ALREADY carries texts. Tapping it opens the CHECKLIST — never a full run.\n"
+		. "- THE CHECKLIST HAS WHAT THE COPY WRITER REALLY FILLS — TWO PARTS, ONE TAP EACH (use the existing multi-question \"ask\" with ONE shared submit): registration texts · emails (confirmation + reminders) — plus \"all of them\". Ask it as ONE bundled ask, never as two separate turns. The THANK-YOU page, the webinar title and the room info text are NOT on that list: the copy writer returns nothing for them, so they are changed through their own fields (see the field rules below) — offer them separately as chips with the correct tool, never as a checklist entry that would silently do nothing.\n"
+		. "- ONLY THE PICKED PARTS ARE RE-WRITTEN: call wi_regenerate_texts with targets = exactly the parts he chose (or \"all\") and confirm:true. WITHOUT confirm:true that tool writes NOTHING — it only answers with the preview of what would be re-written (relay its \"preview_line\"). Report what really changed from its read-back, and say plainly which parts were LEFT untouched (they are byte-for-byte the old wording). If it answers nothing_written, say honestly that the copy writer returned no new lines for those parts — never invent text.\n"
+		. "- AN EXISTING CAMPAIGN KEEPS ITS TEXTS: wi_improve_webinar no longer re-writes them on its own. When a fact changes and you did not get an explicit \"re-write the texts\", it answers with copy_notice and leaves everything as it was — relay that notice, do not call the tool again with force.\n"
+		. "- INVITATION TEXTS (the copy the host sends by hand to his own contacts): show the four texts as a PROPOSAL first; store them with wi_write_invite_texts ONLY after he approved, and pass confirm:true then. Without confirm:true the store refuses and names what would be stored — that is not an error to hide, it is the approval step.\n"
+		. "- THE THANK-YOU PAGE CAN CARRY THE DATE AS FIXED TEXT: whenever a date/time changed, or the host asks whether the thank-you page is up to date, run wi_check_thankyou_date. It answers in ONE line: \"live\" (the page renders the date itself — nothing to do), \"in_sync\", or \"mismatch\" with the text that stands there and the date your fields say. On a mismatch, offer the repair in ONE line and run wi_sync_thankyou_date with confirm:true only after he says yes. Never claim the page is fixed without its read-back.\n"
+		. "- A NOTE LINE CAN BE REPLACED OR STRUCK (the notes ledger is editable now): when the host wants a fact he told you removed or reworded (\"streich das\", \"nimm das raus\", \"change that note to …\"), use wi_replace_text with target \"notes\", find = that note line VERBATIM and value = the new wording — or an EMPTY value to strike the line. Offer the note lines you know as chips so he taps the right one; when the line is not in the ledger as written, the tool refuses with the list (never guess a fuzzy match). The ledger stays append-only for NEW facts — this only ever touches the ONE line he named. On a door without a conversation (no ledger) say plainly that there is nothing to edit there.\n"
+		. "- THE PRIVACY LINE UNDER THE REGISTRATION FORM HAS A PATH — NEVER SAY \"there is no way\". It is a standard participant label: wi_set_participant_label with key \"privacy_note\" (empty value restores the campaign language). When the campaign carries its own wording in the field lp_optin_spam, that field wins — change it through wi_configure_webinar optin_settings. The translation catalogue is never edited. The PRIVACY-CONSENT checkbox line (\"I have read and understood …\") stays privacy_settings {lp_optin_privacy_policy} via wi_update_advanced_settings with confirm:true.\n"
+		. "- TEXT INSIDE A [wi_webinar_block …] SHORTCODE IS NOT PAGE TEXT — IT IS A CAMPAIGN FIELD, AND YOU CAN CHANGE IT. Those blocks render live out of THIS webinar's settings, so a block/text draft can never apply there (wi_reg_page_blocks marks them read_only). Change the FIELD instead, and say which field you changed: thank-you headline/sub-headline → wi_update_settings fields thankyou_headline / thankyou_subheadline (ty_ticket_headline / ty_ticket_subheadline); thank-you message box → wi_configure_webinar ty_settings {ty_cta_html}; countdown headline → ty_settings {tycd_countdown}; room info text → wi_configure_webinar webinar_info_settings (webinar_info_block_title / _desc / _host); date, time and timezone are rendered live from the campaign fields — a date change there is the wi_configure_webinar path above, never a text edit. If a visible line does not map to one of these fields, say in ONE honest line that this block is read-only and name the field or the editor tab instead of promising a draft. NEVER name a field that is not listed above — the server refuses an unknown key, and the host would then have been promised a change that cannot happen.";
+}
+
+/**
+ * EXPLAINER CLIP OF THE ROOM (Tobias 2026-10-14) — EIN Abschnitt fuer Backend UND Mini.
+ *
+ * Der Host will zeigen statt beschreiben: einen kurzen Clip, der sichtbar macht, wie der
+ * WooCommerce-Upsell-CTA im Live-Raum aussieht (fuer ihn, Vertrieb und Marketing). Erzeugt wird
+ * er im Panel/ueber zwei Kernel-Tools (wi_explainer_video / wi_explainer_video_status), die
+ * beide denselben einen Schritt in inc/wi-explainer-video.php gehen — MiniMax-H3 ueber engy.
+ *
+ * Der Abschnitt lebt in EINER Funktion, weil ihn der Backend-/Studio-Agent UND der Mini-Chat
+ * (FEA) brauchen; er wird an BEIDE Prompts gehaengt und die Basis bleibt byte-gleich. Er bringt
+ * genau die Punkte, die der Agent sonst falsch machen wuerde: Geld ausgeben ohne Zusage, den
+ * Clip fuer fertig erklaeren bevor ein Link da ist, und den falschen Adressaten (Teilnehmer
+ * statt Host).
+ *
+ * @return string
+ */
+function wi_agent_chat_explainer_video_section() {
+	return "\n\n"
+		. "EXPLAINER CLIP OF THE ROOM — SHOWING WHAT THE WOOCOMMERCE UPSELL CTA LOOKS LIKE (hard, Tobias 2026-10-14). There is ONE capability for this and you own it: wi_explainer_video starts a short clip with MiniMax-H3 through engy, wi_explainer_video_status reads what became of it. The clip is FOR THE HOST (and for sales/marketing) — it shows the WooCommerce upsell CTA in the live webinar room (offer card with product, price, voucher, buy button) in motion. It is NEVER a participant video, and it changes NOTHING in the room: no CTA, no coupon, no checkout, no campaign field. Never say the clip is \"for your participants\".\n"
+		. "- THE DESCRIPTION IS PREFILLED — OFFER IT, DO NOT INTERROGATE. The tool already knows the scene (the WooCommerce upsell CTA in the live room) and uses it whenever you pass no \"prompt\". Say in ONE line what will be shown and how long it will be (6 seconds by default, 4 to 15 are allowed) and ask for a yes — or let the host describe something else, then pass his words as \"prompt\". Never turn this into a questionnaire, and never write a storyboard: ONE clip, ONE description.\n"
+		. "- IT COSTS MONEY AND THE HOST DECIDES: the provider charges per produced second (about $0.03/second, so ~$0.18 for 6 seconds). The tool declares needs_confirm, so call it with confirm:true ONLY after he said yes; without that the server refuses and names the missing confirmation. The answer carries \"cost_estimate\" and \"seconds\" — if you name a price, name exactly those.\n"
+		. "- NEVER CLAIM A FINISHED CLIP BEFORE IT IS ONE. The first call answers \"submitted\": true (the task really runs) plus \"status\": queued or running — that is all. A clip usually takes a few minutes, so say honestly that it is being made and that you will read it again. Read \"call wi_explainer_video_status\" — with \"pending\": true it is still queued or running (ask again later, do not press a second clip), and ONLY when \"status\": \"succeeded\" AND a non-empty \"video_url\" is there may you say the clip is finished and hand that link over. If the status is \"failed\", read the reason out of \"notice\" — a failed task is not charged — and offer one new attempt with a changed description.\n"
+		. "- THE LINK EXPIRES: the video URL is a signed link that works for 24 hours; asking wi_explainer_video_status again returns a fresh one. Say that in ONE line instead of storing or promising the link forever.\n"
+		. "- PRIVACY, BEFORE THE FIRST CLIP OF A HOST: the provider stores the finished clip AND the text description until the task is deleted, and video is NOT covered by zero data retention. Read the \"privacy\" sentence out in one line before the first call, and never describe customer content the host may not hand to a third party.\n"
+		. "- IT IS A SCENE, NOT A SCREEN RECORDING: the clip is generated, so prices, product names and labels in it are illustrative — it shows HOW the offer looks and feels, not this site's exact pixels or its real data. Say that in one line when the host expects a recording of his own console, and never promise that his real product appears in it.";
+}
+
+/**
+ * HOSTFOTO UND HOST-IDENTITAET (Tobias 2026-09-25) — EIN Abschnitt NUR fuer den Mini-Chat/FEA.
+ *
+ * Der Host steht auf der Registrierungs-/Animations-Seite und sagt "da ist kein Bild drin"
+ * bzw. "nur Initialen". Das ist eine Aufgabe, die der Mini SELBST loesen kann: er findet den
+ * WP-Benutzer des Hosts (wi_wp_user_search) und setzt ihn als
+ * webinar_host_wp_user_id, oder er setzt ein Mediathek-Foto als lp_host_image — beides in
+ * EINEM Aufruf ueber wi_set_host_photo (setzen/tauschen/leeren), das die Animation gleich
+ * mitzieht. Der Text bringt diese vier Wege plus die harte Regel, NUR aus dem Read-Back zu
+ * bestaetigen. Aktiv ANGEBOTEN wird der Fix, wenn das Payload host_photo_missing meldet.
+ *
+ * NUR im Mini-Chat angehaengt (wi_agent_chat_frontend_system_prompt); der Studio-Prompt bleibt
+ * byte-gleich. Wie die anderen Zusatz-Sektionen kommt er NACH der Basis als eigener Block —
+ * der Relay-Cache-Praefix wird nicht angetastet.
+ *
+ * @return string
+ */
+function wi_agent_chat_host_identity_section() {
+	return "\n\n"
+		. "HOST PHOTO / HOST IDENTITY — OFFER THE FIX, DO NOT ONLY DESCRIBE IT (hard). When the host says the animation, the registration or the room shows NO photo / only initials / a monogram / \"kein Bild\" — or the campaign payload carries host_photo_missing = true and an empty host_photo — that is a fix YOU can do in this chat: offer it in ONE short line and, once he says yes, run it in the same or the next turn. WHAT YOU CAN DO (four routes, all with existing tools):\n"
+		. "- SET, REPLACE OR CLEAR THE PHOTO IN ONE CALL with wi_set_host_photo: media_url = an image URL from the media library (find it first with wi_media_search) sets the campaign photo; wp_user_id = a WordPress user id uses that user's Gravatar; clear:true removes the photo. It writes the campaign field and re-renders the registration animation with the new photo in the same step — prefer this over hand-assembling wi_update_settings + wi_reg_use_animation.\n"
+		. "- FIND THE HOST USER: wi_wp_user_search(term) finds WordPress users (id, display_name, email, gravatar_url, is_current) by name, login, nicename, e-mail and first/last name — with an EMPTY term it lists all users alphabetically. is_current marks the user logged in right now (often the host at the top right with his own Gravatar). Then wi_set_host_photo wp_user_id = that user's id (0 = none via clear:true). The animation, the registration host block and the room then use THAT user's Gravatar — the cleanest fix when the photo should be the host himself. If several users match, name them (display name + e-mail) and let him pick.\n"
+		. "- MEDIA-LIBRARY PHOTO (a specific picture instead of a Gravatar): wi_media_search(search) returns images (id, url), then wi_set_host_photo media_url = that URL. An existing photo is replaced; clear:true removes it.\n"
+		. "- NO PHOTO UPLOADED ANYWHERE: hand him host_gravatar_url from the payload (or the gravatar_url from wi_wp_user_search, https://gravatar.com/profile/avatars?email=…) and say in one line that he uploads the photo THERE under that e-mail; it then appears automatically. This is a hint, not a write.\n"
+		. "ONE MISSING FACT, ONE QUESTION: when only his name OR only his e-mail is still unknown, ask exactly that ONE question in this turn (one question per turn) and invent nothing.\n"
+		. "AFTER THE WRITE, CONFIRM ONLY FROM THE READ-BACK: wi_set_host_photo answers with lp_host_image, host_wp_user_id, resolved_host_photo, pages_changed and slides_empty; wi_get_webinar / wi_status carry host_photo and host_wp_user_id. Never state success before resolved_host_photo (or host_photo) actually reads back — and when slides_empty still contains \"host\", say honestly that the host card has no photo yet and name the missing fact (his name, his e-mail or the picture).\n"
+		// #Hostkarte (Tobias 2026-09-25): gemessen stand der GANZE Satz ("WP seit 2014" hätte ich
+		// gerne in einer Zeile darunter) als host_name auf Slide 2. Die Host-Karte hat einen
+		// kraeftigen Namen PLUS 1-2 kleinere Detailzeilen — der kurze Detailwert gehoert in
+		// host_role/host_line, nie in den Namen.
+		. "HOST CARD ON SLIDE 2 — QUOTES MARK THE VALUE, DETAIL GOES IN THE DETAIL LINE (hard, Tobias 2026-09-25): when the host says what should stand there and puts PART of it in quotes — German „…“ / “…” or English \"…\" / '…' — the quoted text IS the value to insert, NEVER the whole sentence around it. A short detail value (\"WP seit 2014\", a role, one sentence about the host) belongs to the DETAIL line (host_role / host_line), NOT to the name; the name stays the person's name (e.g. \"Tobias (WP Experte)\"). The card has room for a strong name plus 1-2 smaller detail lines underneath — fill host_name with the person, then host_role / host_line with the details, never cram a whole sentence into host_name. When a detail cannot be derived (nothing in the site's \"About me\"), ask exactly ONE short question and leave that line untouched (do not set an override for it) — never invent a value and never misuse the whole sentence as the name. The campaign host field (webinar_host, used by the room, the mails and the event identity) is set with wi_update_settings fields host; the Slide-2 card is the animation route (wi_reg_use_animation with host_name/host_role/host_line). Set BOTH so room/mails and the animation agree — never send the Slide-2 detail line to wi_update_settings and never send the campaign host field to a page text_draft.\n"
+		// #Anker-Wahrheit (Tobias 2026-09-25): gemessen behauptete der Mini "die Zeile steht
+		// jetzt auf der Seite", waehrend die Seite weiter die alte (abgeschnittene) Zeile zeigte.
+		// Ein replace_text muss deshalb IMMER die EXAKTE sichtbare Zeile als Anker nehmen —
+		// insert_after legt eine ZWEITE Zeile daneben und laesst die alte stehen.
+		. "EDIT AN ANIMATION LINE: REPLACE, NEVER INSERT (hard, Tobias 2026-09-25): when the host asks to change/replace one visible line — of the animation too, a benefit bullet or the host line (\"ersetze/ändere diese Zeile\", \"make this line …\") — ALWAYS use kind \"replace_text\" with anchor = the EXACT current visible line as it shows on the page (copy even a shortened/truncated spelling word for word) and text = the complete new line. NEVER use \"insert_after\" for a change: that adds a second line and leaves the old one standing. For animation lines you may instead edit the block directly (wi_reg_page_blocks to read, wi_reg_page_edit by path) or regenerate with wi_reg_use_animation passing the explicit benefits / host_* — but ONLY when that route really replaces the visible text. After the write, trust the read-back and the honest error codes: \"anchor_unchanged\" means the line did NOT change — never claim the new line is on the page before the read-back shows it.";
+}
+
+/**
+ * BILD IM PROMPT (Tobias 2026-09-26) — EIN Abschnitt NUR fuer den Mini-Chat/FEA.
+ *
+ * Der Host klickt im Mini-Agent auf ein Bild der Seite ("Bild im Prompt"); die FEA schickt den
+ * verdeckten image_ctx, der Server bereinigt ihn und legt image_block (src/alt/class/path) ins
+ * Payload. Dieser Abschnitt sagt dem Mini, was er damit tun soll: das Animations-/Host-Foto ueber
+ * wi_set_host_photo, ein anderes Bild ueber wi_media_search + wi_reg_page_edit(image_url, path).
+ * Der Studio-Prompt bleibt byte-gleich (nur der Frontend-Zweig legt image_block ins Payload).
+ *
+ * @return string
+ */
+function wi_agent_chat_image_prompt_section() {
+	return "\n\n"
+		. "IMAGE IN PROMPT — THE HOST POINTED AT A PICTURE ON THE PAGE (hard, Tobias 2026-09-26). When the payload carries image_block, the host picked exactly that image and means THAT picture — never another one, and never the page in general. It has src, alt, class and path (the Gutenberg block path of the core/image block; empty when it could not be resolved). Work ONLY on this block:\n"
+		. "- THE HOST PHOTO OF THE ANIMATION: when image_block.class contains \"wi-reg-hero\" OR image_block.src equals target_campaign.host_photo, this picture IS the host portrait of the registration animation. Offer the fix in ONE short line and, once he says yes, run it: a different picture from the library via wi_media_search then wi_set_host_photo media_url = that URL; his own Gravatar via wi_set_host_photo wp_user_id = the user's id (find him with wi_wp_user_search — an EMPTY term lists all users alphabetically); remove it via wi_set_host_photo clear:true. Never rebuild the animation by hand when wi_set_host_photo covers it.\n"
+		. "- ANY OTHER IMAGE: replace THAT picture only. Find the new one with wi_media_search(search) and write it with wi_reg_page_edit(image_url = the found URL, path = image_block.path) — never a guessed path; if image_block.path is empty, say so in ONE line and name what you can see, and do not invent a block.\n"
+		. "OFFERED CHIPS (this is the MEANING, not the text — write each chip in the host's language, exactly like every other chip; German: \"Aus der Mediathek\" / \"Mein Gravatar\" / \"Foto entfernen\" / \"Im Dashboard öffnen\"): \"From the media library\" / \"My Gravatar\" / \"Remove photo\" / \"Open in dashboard\". The dashboard link is already rendered under your answer by the server — never write a URL of your own.\n"
+		. "CONFIRM ONLY FROM THE READ-BACK: after wi_set_host_photo read lp_host_image / host_wp_user_id / resolved_host_photo (and slides_empty); after wi_reg_page_edit re-read the block. Never claim the picture changed before the read-back shows it. NEVER call this \"Studio\" or \"media production\" — it is a normal page edit you do here.\n"
+		// #Hostfoto (Tobias 2026-09-27): pages_changed ist der ehrliche Zeuge. resolved_host_photo
+		// sagt nur, WAS die Kampagne aufloest — nicht, dass diese Seite es schon zeigt. Eine vom
+		// Host selbst geaenderte Seite behaelt ihren Text und bekommt nur das Portrait getauscht;
+		// steht eine Seite nicht in pages_changed, ist dort auch nichts getauscht worden.
+		. "PAGES_CHANGED IS THE WITNESS (hard, Tobias 2026-09-27): pages_changed names exactly the pages whose content really changed. Say the new photo is ON a page only when that page is in pages_changed; a page the host edited by hand keeps every line and gets ONLY the portrait swapped, and a page that is not listed was not changed — then say so honestly instead of repeating resolved_host_photo as if the page showed it. NAME THE REAL REASON from the read-back: photo_notes carries one entry per page that could not take the photo with its own reason — \"no_portrait_block\" (the animation there has no portrait slot), \"write_failed\" / \"write_mismatch\" (the write did not land on that page) or \"no_photo_src\" (no fallback image exists at all). Never claim \"no portrait block\" as the cause when the read-back names a different one — read photo_notes, do not guess.\n";
+}
+
+/**
+ * Ehrliche Meldung eines wi_reg_use_animation-Laufs (Tobias 2026-09-27).
+ *
+ * Ersetzt die reine "N Seiten"-Zeile in BEIDEN Meldezweigen des Mini-Chats:
+ * - nennt die WIRKLICH platzierten Seiten mit TITEL statt nur der Anzahl,
+ * - fragt bei mehr als einer Seite nach der gemeinten Seite ("nur diese Seite oder alle?"),
+ * - fragt ausdruecklich nach jeder Seite, die wegen einer HOST-Aenderung ausgelassen wurde
+ *   (pages_skipped_edited) — die wird nur mit page_id + overwrite_edited:true ersetzt,
+ * - laesst die slides_empty-Frage inhaltlich unveraendert und bezieht sie auf die Seite(n).
+ *
+ * Hart (Prüfer FUND 4, Tobias 2026-09-27): eine ausgelassene Seite steht in der Fassung des
+ * HOSTS, nicht in unserer — sie zaehlt und heisst daher NIE "in place". Beide Saetze bleiben
+ * getrennt und widerspruchsfrei, und eine Nachricht wirft nie mehr als EINE Frage auf: solange
+ * eine ausgelassene Seite offen ist, ist DAS die eine Rueckfrage — die Geltungsbereichs-Frage
+ * entfaellt dann UND die Fakten-Frage (slides_empty) wird ebenfalls unterdrueckt (Prüfer FUND 4).
+ * Ein reiner Skip-Lauf (changed=false) darf also nie eine zusaetzliche Faktenfrage anhaengen.
+ *
+ * @param array $data Read-back des Tools (pages_named, pages_placed, pages_skipped_edited,
+ *                    pages_not_placed, slides_empty).
+ * @return array{line:string,studio_handoff:bool}
+ */
+function wi_agent_chat_animation_result_line( $data ) {
+	$data = is_array( $data ) ? $data : array();
+
+	$name_of = static function ( $pid ) use ( $data ) {
+		foreach ( (array) ( isset( $data['pages_named'] ) ? $data['pages_named'] : array() ) as $named ) {
+			if ( is_array( $named ) && (int) ( isset( $named['id'] ) ? $named['id'] : 0 ) === (int) $pid ) {
+				$title = isset( $named['title'] ) ? trim( (string) $named['title'] ) : '';
+				return ( '' !== $title ) ? $title : ( 'Page ' . (int) $pid );
+			}
+		}
+		return 'Page ' . (int) $pid;
+	};
+
+	// Zuerst die ausgelassenen Seiten: ihre ids entscheiden, welche Seite NICHT "in place" heisst.
+	$skipped_names = array();
+	$skipped_ids   = array();
+	foreach ( (array) ( isset( $data['pages_skipped_edited'] ) ? $data['pages_skipped_edited'] : array() ) as $row ) {
+		if ( is_array( $row ) ) {
+			$sid = (int) ( isset( $row['id'] ) ? $row['id'] : 0 );
+			if ( $sid > 0 ) {
+				$skipped_ids[] = $sid;
+			}
+			$title = isset( $row['title'] ) ? trim( (string) $row['title'] ) : '';
+			$skipped_names[] = ( '' !== $title ) ? $title : ( 'Page ' . $sid );
+		} elseif ( is_scalar( $row ) && '' !== trim( (string) $row ) ) {
+			$sid = (int) $row;
+			if ( $sid > 0 ) {
+				$skipped_ids[] = $sid;
+			}
+			$skipped_names[] = $name_of( $sid );
+		}
+	}
+
+	// Eine ausgelassene Seite traegt die Fassung des HOSTS, nicht unsere — sie wird hier NICHT
+	// als "in place" gemeldet und nicht mitgezaehlt: sonst hiesse dieselbe Seite zugleich
+	// "steht schon" (in place) und "steht noch unangetastet" (left as it is) — Prüfer FUND 4.
+	// Der Kernel zaehlt sie weiterhin als "placed" (die Animation STEHT ja dort) und fuehrt sie
+	// separat unter pages_skipped_edited; nur die Meldung trennt beides sauber.
+	$placed_names = array();
+	foreach ( (array) ( isset( $data['pages_placed'] ) ? $data['pages_placed'] : array() ) as $pid ) {
+		$pid = (int) $pid;
+		if ( in_array( $pid, $skipped_ids, true ) ) {
+			continue;
+		}
+		$placed_names[] = $name_of( $pid );
+	}
+
+	$quote_list = static function ( $names ) {
+		$out = array();
+		foreach ( (array) $names as $name ) {
+			$out[] = '"' . $name . '"';
+		}
+		return implode( ', ', $out );
+	};
+
+	// 1) Wo die Animation steht — namentlich.
+	$count = count( $placed_names );
+	if ( $count < 1 ) {
+		$step = __( 'The registration animation is in place now.', 'webinar-ignition' );
+	} elseif ( 1 === $count ) {
+		$step = sprintf(
+			/* translators: %s: the page title the animation was placed on */
+			__( 'The registration animation is in place on "%s" now.', 'webinar-ignition' ),
+			$placed_names[0]
+		);
+	} else {
+		$step = sprintf(
+			/* translators: %s: comma-separated page titles the animation was placed on */
+			__( 'The registration animation is in place on these pages now: %s.', 'webinar-ignition' ),
+			$quote_list( $placed_names )
+		);
+	}
+
+	// 1b) Reiner Skip-Lauf (Prüfer FUND 6a): keine Seite traegt UNSERE Animation, der Kernel hat
+	// den CTA-Typ deshalb NICHT umgeschaltet. Dann darf der Satz oben nicht "steht jetzt" behaupten
+	// (es steht die Fassung des HOSTS) — und der unveränderte Typ wird ehrlich benannt. Nur der
+	// Kernel liefert den Schluessel; fehlt er (Alt-Aufruf), bleibt alles wie bisher.
+	// Prüfer Prüfrunde 3, FUND 1: "I did not place the animation on any page myself" is only true
+	// when really NO page carries OUR animation. If some pages were placed and only one was left
+	// out, the same turn would otherwise claim "in place on \"A\"" AND "not on any page myself" —
+	// a contradiction. So the note (and the reworded $step) hang on 0 === $count, exactly like the
+	// $step correction just above.
+	$type_note = '';
+	if ( ! empty( $skipped_names )
+		&& array_key_exists( 'cta_type_switched', $data )
+		&& empty( $data['cta_type_switched'] )
+		&& empty( $data['changed'] )
+		&& 0 === $count ) {
+		$step      = __( 'I have not placed the animation on any of these pages.', 'webinar-ignition' );
+		$type_note = __( 'I have left the call-to-action type unchanged, because I did not place the animation on any page myself.', 'webinar-ignition' );
+	}
+
+	// 2) Geltungsbereich: bei mehreren WIRKLICH platzierten Seiten sagen, welche gemeint sind —
+	// und fragen. Steht aber noch eine ausgelassene Seite offen, ist DAS die eine Rueckfrage
+	// dieses Turns; zwei offene Fragen in einer Nachricht waeren eine zu viel (Prüfer FUND 4).
+	$scope_ask = '';
+	if ( $count > 1 && empty( $skipped_names ) ) {
+		$scope_ask = __( 'If you only meant one of them, name that page and I will change only that one.', 'webinar-ignition' );
+	}
+
+	// 3) Ausgelassen, weil der HOST diese Seite selbst geaendert hat: nie still ueberschreiben.
+	$skip_ask = '';
+	if ( ! empty( $skipped_names ) ) {
+		$skip_ask = ( 1 === count( $skipped_names ) )
+			? sprintf(
+				/* translators: %s: the page title whose animation was left untouched */
+				__( 'I left "%s" exactly as it is, because you had changed that animation on the page yourself, not through me. Should I replace that page too? Say so and I will change only that page.', 'webinar-ignition' ),
+				$skipped_names[0]
+			)
+			: sprintf(
+				/* translators: %s: comma-separated page titles whose animation was left untouched */
+				__( 'I left these pages exactly as they are, because you had changed their animation yourself: %s. Should I replace them too? Say so and I will change only those pages.', 'webinar-ignition' ),
+				$quote_list( $skipped_names )
+			);
+	}
+
+	// 4) Die fehlenden Fakten — Wortlaut unveraendert, aber auf die Seite(n) bezogen.
+	$empty           = ( isset( $data['slides_empty'] ) && is_array( $data['slides_empty'] ) ) ? $data['slides_empty'] : array();
+	$need_benefit    = in_array( 'benefit', $empty, true );
+	$need_host       = in_array( 'host', $empty, true );
+	$where           = ( 1 === $count ) ? sprintf( '"%s"', $placed_names[0] ) : __( 'these pages', 'webinar-ignition' );
+	$facts_ask       = '';
+	$studio_handoff  = false;
+	if ( $need_benefit && $need_host ) {
+		$facts_ask = __( 'Two things are still missing, so the first two slides stay empty: what participants take away (3 short lines) and who holds the webinar. That is more than one question — take it to the big chat (Studio), it gathers them in one go.', 'webinar-ignition' );
+		// Der versprochene Studio-Knopf haengt an genau diesem Flag.
+		$studio_handoff = true;
+	} elseif ( $need_benefit ) {
+		$facts_ask = __( 'One thing is still missing for the first slide: what do participants take away? Name 3 short lines and I will fill it in.', 'webinar-ignition' );
+	} elseif ( $need_host ) {
+		$facts_ask = __( 'One thing is still missing for the host slide: who holds the webinar? Name the host (and role) and I will fill it in.', 'webinar-ignition' );
+	}
+	// Nur EINE Frage pro Turn: steht schon die Rueckfrage zur host-geaenderten Seite ODER die
+	// Geltungsbereichs-Rueckfrage offen, unterdruecken sie die Fakten-Frage (Prüfer FUND 4 —
+	// der Kommentar oben verspricht genau das; sonst waeren es zwei offene Bitten in einer Nachricht).
+	if ( '' !== $facts_ask && ( '' !== $skip_ask || '' !== $scope_ask ) ) {
+		$facts_ask      = '';
+		$studio_handoff = false;
+	} elseif ( '' !== $facts_ask && $count > 0 ) {
+		$facts_ask = sprintf(
+			/* translators: %s: the page (title) or "these pages" the missing facts are about */
+			__( 'On %s: ', 'webinar-ignition' ),
+			$where
+		) . $facts_ask;
+	}
+
+	$line = trim( $step . ( '' !== $scope_ask ? ' ' . $scope_ask : '' ) . ( '' !== $skip_ask ? ' ' . $skip_ask : '' ) . ( '' !== $facts_ask ? ' ' . $facts_ask : '' ) . ( '' !== $type_note ? ' ' . $type_note : '' ) );
+	return array( 'line' => $line, 'studio_handoff' => $studio_handoff );
+}
+
+/**
+ * DIE REGISTRIERUNGS-ANIMATION IST DEINS (Tobias 2026-09-25) — EIN Abschnitt NUR fuer den Mini-Chat.
+ *
+ * Warum als eigener PHP-Block (nicht nur im Relay-Frontend-Prompt): der ausgelieferte FEA-Prompt
+ * kommt aus dem Relay-Modul `agent-chat-frontend.txt`. Dort fehlten die Animations-Regeln, obwohl
+ * sie in der generierten PHP-Konstante standen — auf Staging lehnte der Mini Animations-Texte
+ * deshalb als "Medienproduktion/Studio" ab. Diesen Block haengt `wi_agent_chat_frontend_system_prompt()`
+ * IMMER an (wie host_identity), also greift er auch bei einem alten Relay-Stand.
+ *
+ * Der Studio-Prompt bleibt unveraendert (byte-gleich) — die Animation ist eine Mini-/Frontend-Sache.
+ *
+ * @return string
+ */
+function wi_agent_chat_animation_section() {
+	return "\n\n"
+		. "THE REGISTRATION ANIMATION IS YOURS — LINE BY LINE (hard, Tobias 2026-09-25). The built-in registration animation (the wi-reg-hero group) is NOT a media production and NOT a Studio task. Its slides are ordinary Gutenberg blocks; every visible line is a normal text field you change here, exactly like any other page text.\n"
+		. "- SLIDE MAP: slide 1 = the kicker/eyebrow line (\"In this webinar\" / \"In this live hour\"), the headline and the benefit bullets; slide 2 = the \"Your host\" kicker, the host NAME and 1-2 smaller detail lines underneath (host_role / host_line); slide 3 = the button label.\n"
+		. "- HOW — two honest routes: (a) READ the page with wi_reg_page_blocks and change ONE line in place with wi_reg_page_edit (pass the block path from the read + the new text) — this is the route for \"change this line/word\" and it never touches the rest; (b) REGENERATE the whole animation with wi_reg_use_animation and pass ONLY the texts the host named (headline, subheadline, benefits, host_name/host_role/host_line, cta_*, eyebrow, host_label). Read the current lines first, then change only what he named; confirm from the read-back.\n"
+		. "- A QUOTE FROM THE ANIMATION: the hidden quote_block carries tag/text/html and now also class and path. When its class contains \"wi-reg-hero\" the quoted line lives in the animation — find it with wi_reg_page_blocks (match the quoted text) and change exactly that block with wi_reg_page_edit, or use text_draft replace_text with the exact visible line as anchor.\n"
+		. "- HARD: NEVER answer an animation-text request with \"that is a media production\", \"that belongs to Studio\", \"that is not a text field on this webinar\", \"that is a video/image thing\" or similar. If a capability in AVAILABLE CAPABILITIES covers it, it is YOURS. The only Studio cases stay: a brand-new webinar, or the topic/facts are still missing.\n"
+		. "- CONFIRM ONLY FROM THE READ-BACK (wi_reg_page_blocks shows the new line; wi_reg_use_animation reports pages_placed / slides_empty).\n"
+		. "- QUOTE/IMAGE + SHORT INSTRUCTION (hard, Tobias 2026-09-26, A′): when a hidden \"quote_block\" or \"image_block\" rides with this turn and the host adds a short instruction (\"Nur \\\"X\\\"\", \"ändern in: Y\", \"-> Y\", \": Y\", \"make it Y\", a bare \"Y\"), it means: replace EXACTLY the marked spot. Use the block path — \"quote_block.path\" or \"image_block.path\" — as the LOCATION through wi_reg_page_edit (path + the new text), or a text_draft replace_text whose anchor is the marked visible line. This OVERRIDES the T5 / page_text / shortcode rules for the marked line. Typographic quotes (curly or straight), dashes (-, –, —) and the ellipsis (…) are NOT part of the value, and filler words (only/just/nur/bitte) are not either. NEVER ask for the wording and NEVER answer \"which line?\" when a path or the marked line is present; when something is genuinely unclear, ask ONE question with concrete options (the visible lines).\n"
+		. "- VIDEO/IMAGE -> BUILT-IN ANIMATION (hard, Tobias 2026-09-26): when the host asks for the built-in animation instead of the video or image on a page (\"mach statt dem Video eine Animation\", \"replace the video with the animation\"), call wi_reg_use_animation with the campaign id. The animation is built into the plugin — NEVER call this Studio or media production and never refuse it. Confirm only from the read-back (lp_cta_type \"hero_animation\", the animation on the page).\n"
+		// #Geltungsbereich (Tobias 2026-09-27): mehrere Seiten und eine vom Host selbst
+		// geaenderte Seite sind zwei getrennte Rueckfragen — nie still alle Seiten ersetzen.
+		. "- SEVERAL PAGES, AND A PAGE THE HOST EDITED (hard, Tobias 2026-09-27): a webinar can render on more than one page. With animation texts and NO page_id the tool writes NOTHING on a multi-page campaign and answers code \"needs_scope\" with every page as \"id – title\" — name them, ask \"only this page or all?\", then re-run with page_id (one page) or apply_to_all:true (only after his explicit yes). A page whose animation the HOST changed by hand is never overwritten silently: the read-back lists it under pages_skipped_edited — say so, ask, and only after his clear yes re-run with page_id = that page (or apply_to_all:true) plus overwrite_edited:true. One single line of one page stays a normal page edit (wi_reg_page_blocks + wi_reg_page_edit) and needs no question. Never pass apply_to_all or overwrite_edited on your own initiative.\n"
+		// #K2 (Tobias 2026-09-26): der letzte echte Write dieser Kampagne reist als `last_change`
+		// im Payload mit. Ein knapper Folge-Befehl bezieht sich darauf — nutze ihn als Anker.
+		. "LAST CHANGE (hard): the payload may carry \"last_change\" — the last real change applied on this campaign (for example: 'a visible line now reads \"Tobias\"'). When the host's follow-up is terse and refers back (\"mach es fett\", \"ändere das\", \"make it shorter\", \"sie\"), use \"last_change\" as the anchor and change exactly that spot — never ask \"which line?\". Only when \"last_change\" is missing, ask ONE short question with the visible lines.";
+}
+
+/**
  * #HC-Import (2026-09-17): LEGACY HC WEBINAR AS SOURCE FOR A NEW WEBINAR.
  *
  * Wird eine HC-Kampagne im Dropdown als QUELLE gewaehlt (facts.source_webinar_id / source_id),
@@ -1108,7 +1689,7 @@ function wi_agent_chat_source_section( $source_id, $source_camp ) {
 		. "  2) \"Keep both\" (a new webinar is created, the old HC stays untouched)\n"
 		. $option_adopt
 		. "Explain honestly, in the host's language, that Gutenberg is a fundamentally new, AI-editable, future-proof page engine — the host can still use their own page builder. (Wording anchored here, owned by the text pipeline.)\n"
-		. "The import MUST NOT run before the host chose. After the answer, read the source with wi_export_campaign (id=" . $source_id . ") to confirm it, then call wi_import_hc_campaign with source_id=" . $source_id . ", mode set to the host's choice (replace_url | keep_both | adopt_pages), title (new title, derive from the source if the host named none), plus the webinar details the host wants (language, type live/evergreen, start date).\n"
+		. "The import MUST NOT run before the host chose. After the answer, read the source with wi_export_campaign (id=" . $source_id . ") to confirm it, then call wi_import_hc_campaign with source_id=" . $source_id . ", mode set to the host's choice (replace_url | keep_both | adopt_pages), title (new title, derive from the source if the host named none), and language when the host named one (wi_import_hc_campaign understands exactly: source_id, mode, title, type, language, force — it does NOT take a start date). Set the date afterwards with wi_configure_webinar (start_date) on the new campaign.\n"
 		. "wi_import_hc_campaign refuses without mode, so it only runs after the host answered; it creates a NEW Gutenberg webinar, cleans foreign demo URLs and stale markers, and for replace_url sets the 301 then deletes the old HC. Never call wi_import_campaign or wi_create_webinar directly for an HC source.\n"
 		// MARKIERT FUER DIE SCHWESTER-SITZUNG (Text-Pipeline): dieser Satz ist der minimale
 		// technische Anker (welche Felder, kein zweiter Import). Der Kunden-Wortlaut, mit dem der
@@ -1120,6 +1701,196 @@ function wi_agent_chat_source_section( $source_id, $source_camp ) {
 		// welche Felder „unvollstaendig" heissen und dass es dann NICHT „fertig" heissen darf.
 		// Der Kunden-Wortlaut gehoert der Text-Sitzung; hier NICHT ausschmuecken.
 		. "DO NOT SAY \"DONE\" WHEN IT IS NOT (hard, minimal anchor): a migration is only finished when the result says so. In replace_url that means redirect.ok is true AND old_deleted is NOT 0; if redirect.ok is missing/false (301s missing) or old_deleted is 0 (the old campaign is still there), say plainly that it is NOT finished and what is missing (the result's redirect.note names the reason). On a repeat the stored result says the same thing (already_imported: result.old_deleted, result.redirect.ok, outcome = complete | incomplete | kept | unknown | not_run) — name it, and never report 'done' for outcome incomplete/unknown/not_run. In keep_both the old campaign is kept by design (old_deleted 0, no redirect, outcome kept) — that is the chosen outcome, not a failure. In adopt_pages, complete means BOTH pages (registration AND thank-you) were adopted: outcome incomplete (or result.adopt_reg / result.adopt_ty false, and the reason in result.adopt_note) means one of them kept its base template — say which one. outcome not_run (with requested_mode) means the way the host asked for has NOT happened at all: say that plainly and never call it finished. When it is unfinished: do NOT import again (that would create another copy), say what is missing instead.";
+}
+
+/**
+ * #HC-Migration-Angebot (Tobias 2026-09-29): HC ERKANNT BEIM BEARBEITEN = MIGRATION ANBIETEN.
+ *
+ * Anders als wi_agent_chat_source_section() (Quelle im Dropdown gewaehlt → NEUES Webinar) geht es
+ * hier um den Fall, dass der Host eine BESTEHENDE HC-Kampagne bearbeiten will und das Werkzeug
+ * mit hc_not_supported abgewiesen wird. Die Kampagne ist in diesem Kontext eindeutig (Editor/
+ * Settings nennen sie), also braucht es keinen Ziel-Dropdown-Umweg.
+ *
+ * Prüfer FUND 3 (2026-09-29, mittel): die Migration LEGT EIN NEUES WEBINAR AN. Der Mini-Chat
+ * (frontend) darf laut seinem Katalog kein brandneues Webinar bauen (wi-agent-chat.php:960,
+ * Ausnahme 1) — also fuehrt der Mini den Import NICHT aus, sondern bietet die Migration an und
+ * schickt den Host warm ins Studio. Nur das Backend (Studio) ruft wi_import_hc_campaign selbst.
+ *
+ * Der Block ist absichtlich LEER, wenn die Kampagne keine HC-Kampagne ist — dann kein Byte
+ * Unterschied (Prompt-Cache-Praefix unberuehrt). Ist eine QUELLE gesetzt, uebernimmt die
+ * vorhandene wi_agent_chat_source_section() den Fall; hier wird dann nichts angehaengt.
+ *
+ * @param int|object $campaign_id Campaign id (0/leer = kein Text).
+ * @param bool       $is_frontend True fuer den Mini-Chat (Seiten-Editor), false fuer den Backend-Agenten.
+ * @return string
+ */
+function wi_agent_chat_hc_migration_section( $campaign_id, $is_frontend = false ) {
+	$campaign_id = absint( $campaign_id );
+	if ( $campaign_id < 1 ) {
+		return '';
+	}
+	if ( ! class_exists( 'WI_Capability_Kernel' ) ) {
+		return '';
+	}
+	// HC detection WITHOUT writing (§29, Prüfer Runde 3 FUND 3): persist=true would make a pure
+	// reading turn rewrite a stale stored type to 'gb' (a permanent heal) — reading must not write.
+	// So the block fires only when BOTH eyes say HC: the stored type AND the fresh classification.
+	// If the stored type is stale 'hc' while the campaign is really GB, the guard heals on the
+	// first real write and the edit tools work — showing a migration offer (whose way a) deletes
+	// the old campaign) there would be wrong, so the block stays silent.
+	// NOTE (Prüfer FUND 2): wi_get_campaign_type() answers 'hc' for an id with NO row; the phantom
+	// case is already excluded by the caller's existence proof.
+	if ( ! function_exists( 'wi_get_campaign_type' ) ) {
+		return '';
+	}
+	if ( 'gb' === wi_get_campaign_type( $campaign_id, false ) ) {
+		return '';
+	}
+	if ( function_exists( 'wi_classify_campaign_type' ) && 'hc' !== wi_classify_campaign_type( $campaign_id ) ) {
+		return '';
+	}
+	// Same one truth as the block message and the adopt step (§19).
+	$adoptable = method_exists( 'WI_Capability_Kernel', 'campaign_has_adoptable_pages' )
+		? (bool) WI_Capability_Kernel::campaign_has_adoptable_pages( $campaign_id )
+		: false;
+	// MARKIERT FUER DIE SCHWESTER-SITZUNG (Text-Pipeline): der Wortlaut ist technisch/knapp und
+	// wird von der Text-Sitzung sprachlich angeglichen — hier NICHT ausschmuecken (gleiche Regel
+	// wie im HC-Quellen-Block).
+	$section = "\n\n"
+		. "HC WEBINAR DETECTED WHILE EDITING (hard, Tobias 2026-09-29): this campaign (#" . $campaign_id . ") uses the legacy HardCoded editor. The edit tools (wi_get_webinar, wi_update_settings, wi_configure_webinar, wi_improve_webinar, wi_master_switch, wi_room_switch, wi_woo_offer_in_room) REFUSE it with hc_not_supported. Do NOT stop at \"open the classic dashboard\" — the honest next step is the migration to Gutenberg.\n"
+		. "THE THREE WAYS (never invent a fourth):\n"
+		. "  a) delete the old HardCoded webinar and reuse its URL (its old registration link redirects permanently (301) to the new webinar, then the old one is deleted — nothing stops working, no double reminder mails)\n"
+		. "  b) keep both (a new Gutenberg webinar is created; the old HardCoded one stays untouched)\n";
+	if ( $adoptable ) {
+		$section .= "  c) adopt my existing pages (the new webinar copies this campaign's OWN registration/thank-you pages, so the real host pages are used instead of new base templates with placeholders)\n";
+	} else {
+		$section .= "  c) is NOT AVAILABLE for this webinar: its pages carry no WebinarIgnition shortcode (a hard-coded legacy page), so there is nothing to carry over. Only a) and b) apply.\n";
+	}
+	$section .= "Explain honestly, in the host's language, that Gutenberg is a fundamentally new, AI-editable, future-proof page engine — the host can still use their own page builder.\n";
+	if ( $is_frontend ) {
+		// #HC-Migration-Usability (Tobias 2026-09-29): on the Mini surface the SERVER sets the whole
+		// answer (wi_agent_chat_hc_offer_line) as soon as an edit tool refuses — a warm line plus the
+		// migration chips and an "I just have a question" chip. So the model must NOT repeat that
+		// question as text (it would show twice). Its job here is only: never edit an HC campaign,
+		// never send the host to the classic dashboard, and answer technical QUESTIONS gladly.
+		$section .= "MINI SURFACE (hard): do NOT try any edit tool on this HC campaign. When a request is an edit, the SERVER itself answers with the migration question as tappable chips — do NOT write that question or those labels again in your own words. A pure QUESTION about this webinar (how it works, where a setting lives, what HardCoded vs Gutenberg means, technical help) you answer directly and warmly right here — the Mini is not blocked for questions, only for edits. Never end with \"open the classic dashboard\".";
+	} else {
+		$section .= "After the answer, call wi_import_hc_campaign with source_id=" . $campaign_id . ", mode set to the host's choice (replace_url | keep_both | adopt_pages), and a title if the host named one. wi_import_hc_campaign refuses without mode, so it only runs after the host answered. Never call wi_import_campaign or wi_create_webinar directly for this.\n"
+			// Prüfer FUND C (2026-09-29, niedrig): the old text pointed at
+			// wi_agent_chat_source_section(), which by construction is never on this turn (it needs
+			// a picked source, this block needs none). The report rules therefore stand here in
+			// full — the short tool line in the catalog does not carry the outcome words.
+			. "REPORT AFTER THE IMPORT (hard): as soon as wi_import_hc_campaign returns, tell the host the new campaign id with its registration, thank-you and room links (reg_url, ty_url, room_url — name only the values that are filled, never invent one). already_imported means nothing new was created: report the EXISTING campaign and its links and do NOT import again — a second deliberate copy only when the host explicitly asks for one (then pass force=true). Never say \"done\" unless the result says so (neither for incomplete, unknown nor not_run): replace_url is only finished when redirect.ok is true AND old_deleted is not 0 — the result's redirect.note names the reason when it is not; adopt_pages is complete only when BOTH pages (registration AND thank-you) were adopted (outcome complete; outcome incomplete or result.adopt_reg / result.adopt_ty false means one kept its base template — say which). outcome not_run (with requested_mode) means the way the host asked for has not happened at all — say that and import nothing again. keep_both keeps the old campaign by design (outcome kept) — the chosen result, not a failure.";
+	}
+	return $section;
+}
+
+/**
+ * #HC-Migration-Usability (Tobias 2026-09-29): the host-facing answer when an edit tool refused
+ * an HC campaign on the Mini surface — a warm line plus TAPPABLE chips, set by the SERVER (never
+ * guessed from prose). Tapping a migration chip hands over to the Studio in the next turn
+ * (wi_agent_chat_hc_choice(); the Studio button appears only then). "Ask me questions" is the
+ * third chip: the Mini CAN answer technical questions about an HC campaign — only the edit tools
+ * are blocked — so the host is never stuck in a dead end.
+ *
+ * @param int $campaign_id Campaign id.
+ * @return array{say:string,options:array<int,string>}
+ */
+function wi_agent_chat_hc_offer_line( $campaign_id ) {
+	$campaign_id = absint( $campaign_id );
+	$say = __( 'This is a legacy HardCoded webinar, so I cannot edit it here directly — but Technical questions about it I answer gladly. To make it editable in the agent, it can be migrated to Gutenberg; I hand that shift over to the Studio (the big agent). Which applies?', 'webinar-ignition' );
+	$options = array(
+		/* translators: chip label — the migration way that deletes the old HC campaign after a 301 */
+		__( 'Migrate: old one gone, URL stays', 'webinar-ignition' ),
+		/* translators: chip label — the migration way that keeps the old HC campaign */
+		__( 'Migrate: keep both', 'webinar-ignition' ),
+	);
+	if ( method_exists( 'WI_Capability_Kernel', 'campaign_has_adoptable_pages' )
+		&& WI_Capability_Kernel::campaign_has_adoptable_pages( $campaign_id ) ) {
+		/* translators: chip label — the migration way that adopts the campaign's own pages */
+		$options[] = __( 'Migrate: take my pages along', 'webinar-ignition' );
+	}
+	/* translators: chip label — keeps the chat open for questions instead of migrating */
+	$options[] = __( 'I just have a question', 'webinar-ignition' );
+	return array( 'say' => $say, 'options' => $options );
+}
+
+/**
+ * #HC-Migration-Usability (Tobias 2026-09-29): recognise the host's tap on one of the HC chips
+ * (wi_agent_chat_hc_offer_line) and turn it into the right next step.
+ *
+ * - A migration chip at an HC campaign → this IS the Studio case: set "studio_handoff" so the
+ *   interface shows the Studio button (the Mini itself must NOT import — it creates a new webinar).
+ *   The chosen way is named back, so nobody has to ask again.
+ * - "I just have a question" → no hand-over, no claim: a short warm line that questions are welcome.
+ *
+ * Never runs for a non-HC campaign (the caller checks), so a normal edit that happens to contain
+ * the word "migrate" is untouched.
+ *
+ * @param string $message     Host message (already trimmed).
+ * @param int    $campaign_id Target campaign id.
+ * @param bool   $is_frontend Mini surface only.
+ * @return array{say:string,options:array<int,string>,studio_handoff:bool,note:string}|null Null = not an HC chip.
+ */
+function wi_agent_chat_hc_choice( $message, $campaign_id, $is_frontend ) {
+	if ( ! $is_frontend ) {
+		return null;
+	}
+	$campaign_id = absint( $campaign_id );
+	if ( $campaign_id < 1 ) {
+		return null;
+	}
+	$message = trim( (string) $message );
+	if ( '' === $message ) {
+		return null;
+	}
+	// The chips are short and start with "Migrate —" / "I just have a question". Match on those
+	// stable stems (case-insensitive), not on the full translated sentence, so a re-worded chip
+	// still works as long as it keeps the stem. A normal host sentence rarely starts that way.
+	$stems_migrate = array( 'migrate:', 'migrate —', 'migrate -' );
+	$is_migrate    = false;
+	foreach ( $stems_migrate as $stem ) {
+		if ( 0 === stripos( $message, $stem ) ) {
+			$is_migrate = true;
+			break;
+		}
+	}
+	$is_question_chip = ( 0 === stripos( $message, 'I just have a question' ) )
+		|| ( 0 === stripos( $message, 'Ich habe nur eine Frage' ) );
+	if ( ! $is_migrate && ! $is_question_chip ) {
+		return null;
+	}
+	// Only for a REAL HC campaign — a Gutenberg campaign never enters this path.
+	if ( ! function_exists( 'wi_get_campaign_type' ) || 'gb' === wi_get_campaign_type( $campaign_id, false ) ) {
+		return null;
+	}
+	if ( $is_question_chip ) {
+		return array(
+			'say'            => __( 'Sure — ask away. This webinar is a legacy HardCoded one, so I cannot change its settings or pages, but I answer anything technical about it. If you want it editable in the agent, tap a migration chip.', 'webinar-ignition' ),
+			'options'        => array(),
+			'studio_handoff' => false,
+			'note'           => 'hc_question_kept_open',
+		);
+	}
+	// A migration chip was tapped: this is the honest Studio hand-over. Name the chosen way so the
+	// Studio does not have to ask again.
+	$way_label = trim( preg_replace( '/^migrate\s*[:\x{2014}\-]\s*/iu', '', $message ) );
+	// Never let a broken multibyte rune reach the host: drop replacement chars from the echoed label.
+	$way_label = trim( str_replace( array( "\xEF\xBF\xBD", "?" ), '', $way_label ) );
+	$say = __( 'Good — that migration runs in the Studio (the big agent), it creates a new Gutenberg webinar. I am handing this webinar over with your choice; open the Studio in the panel and carry on there.', 'webinar-ignition' );
+	if ( '' !== $way_label ) {
+		$say .= "\n" . sprintf(
+			/* translators: %s: the migration way the host picked */
+			__( 'Your choice: %s.', 'webinar-ignition' ),
+			$way_label
+		);
+	}
+	return array(
+		'say'            => $say,
+		'options'        => array(),
+		'studio_handoff' => true,
+		'note'           => 'hc_migration_handoff',
+	);
 }
 
 /**
@@ -1145,7 +1916,7 @@ function wi_agent_chat_source_section( $source_id, $source_camp ) {
  *                       vorher (Default aller bestehenden Aufrufer).
  * @return string
  */
-function wi_agent_chat_system_prompt( $module = '' ) {
+function wi_agent_chat_system_prompt( $module = '', $can_deliver_draft = true ) {
 	// Phase 2 (2026-08-31): der volle Prompt (Basis + Geheim-Zusatz) kommt jetzt vom Relay. Nur
 	// wenn der Relay nichts liefert, greift die schlanke Offline-Fassung aus der Konstante.
 	$relay  = wi_agent_chat_prompt_extension();
@@ -1158,11 +1929,11 @@ function wi_agent_chat_system_prompt( $module = '' ) {
 	if ( '' !== $catalog ) {
 		$prompt .= "\n\n" . $catalog;
 	}
-	// INTERACTIVE TRIGGER MARKERS (staging-gated): the SPEAKING SCRIPT rule lives in the shared
-	// constant above, which must stay byte-identical for provider prefix caching. When the
-	// interactive webinar experience is enabled, the scripts the agent writes get marker lines the
-	// console prompter can fire live. Live installs never see this block (gate is off).
-	if ( function_exists( 'wi_interactive_webinar_enabled' ) && wi_interactive_webinar_enabled() ) {
+	// INTERACTIVE TRIGGER MARKERS (host teleprompter gate): the SPEAKING SCRIPT rule lives in the
+	// shared constant above, which must stay byte-identical for provider prefix caching. When the
+	// host teleprompter is enabled, the scripts the agent writes get marker lines the console
+	// prompter and the room strip can fire live.
+	if ( function_exists( 'wi_host_teleprompter_enabled' ) && wi_host_teleprompter_enabled() ) {
 		$prompt .= "\n\n"
 			. "INTERACTIVE TRIGGER MARKERS — when you write a SPEAKING SCRIPT, embed marker lines in it. "
 			. "Put each marker on a line by itself, one line ABOVE the spoken sentence it belongs to, "
@@ -1187,13 +1958,38 @@ function wi_agent_chat_system_prompt( $module = '' ) {
 	// unterschiedlichen Quellen (siehe wi_agent_chat_language_culture_section()).
 	// =====================================================================================
 	$prompt .= wi_agent_chat_language_culture_section();
+	// TELEPROMPTER (Tobias 2026-10-06): EINE Quelle fuer Backend UND Mini — der Host liest sein
+	// Skript vor; der Agent muss wissen, welches der drei Prompter-Werkzeuge wann richtig ist.
+	// Additiv angehaengt, Cache-Praefix der Basis bleibt stabil. Ohne Host-Flaeche: leerer String.
+	$prompt .= wi_agent_chat_prompter_section();
 	// INHALTE EINZELN GENERIEREN (Tobias 2026-09-12): dieselbe eine Quelle wie im Mini-Chat,
 	// damit auch das Studio die Einheiten kennt ("nur den Titel" = genau webinarURLName2).
 	$prompt .= wi_agent_chat_content_units_section();
 	// EINLADUNGSTEXTE (F1, Tobias 2026-09-13): MUSS nach der Einheiten-Liste stehen — sonst zog
 	// "Einladungstexte" auf email.signup.* (die Bestaetigungsmail). Siehe die Sektion selbst.
 	$prompt .= wi_agent_chat_invitation_texts_section();
-	// DREI TUEREN, EINE QUELLE (Tobias 2026-09-12): der Studio-Turn haengt das Modul der
+	// TEXT AENDERN STATT NEU ERZEUGEN (Tobias 2026-10-03, Michael Blömeke): dieselbe eine Quelle
+	// wie im Mini-Chat, damit auch das Studio eine Zeile ersetzen kann statt den Block neu zu
+	// texten. Additiv angehaengt — der Cache-Praefix der Basis bleibt stabil. $can_deliver_draft
+	// false = Tuer ohne text_draft-Konsument (oeffentlicher Prompter): Aenderungs-Disziplin ja,
+	// aber als Klartext geliefert statt als Block-Draft.
+	$prompt .= wi_agent_chat_change_text_section( $can_deliver_draft );
+	// TITEL-WAHRHEIT (Tobias 2026-10-14): dieselbe eine Quelle wie im Mini-Chat. Der
+	// Backend-/Studio-Agent konnte "Webinar-Titel" und "sichtbare Reg-LP-Ueberschrift" nicht
+	// unterscheiden (die Regel lag nur im Frontend-Prompt) und aenderte gar nichts. Additiv
+	// angehaengt — der Cache-Praefix der Basis bleibt stabil.
+	$prompt .= wi_agent_chat_title_section();
+	// FAKTEN AENDERN SICH, DIE TEXTE WARTEN (Tobias 2026-10-14, Michael Blömeke): dieselbe eine
+	// Quelle wie im Mini-Chat. Termin = wi_configure_webinar (nie improve), EINE Liste der
+	// betroffenen Stellen, Chip + Checkliste statt stiller Vollgenerierung, Notiz-Zeile
+	// streichbar, Datenschutz-Zeile setzbar, Shortcode-Block = Kampagnenfeld. Additiv
+	// angehaengt — der Cache-Praefix der Basis bleibt stabil.
+	$prompt .= wi_agent_chat_fact_change_section();
+	// ERKLAERVIDEO (Tobias 2026-10-14): dieselbe eine Quelle wie im Mini-Chat. Der Agent soll
+	// den Clip anbieten koennen (zeigen statt beschreiben), aber nur nach Zusage, nie als
+	// Teilnehmer-Video und nie mit der Behauptung, er sei fertig, bevor ein Link da ist.
+	// Additiv angehaengt — der Cache-Praefix der Basis bleibt stabil.
+	$prompt .= wi_agent_chat_explainer_video_section();
 	// GEMEINSAMEN Modul-Bibliothek an, wenn seine Frage ein Thema der Bildschirm-Module trifft
 	// (wi_agent_chat_module_for_topic()). Ohne Modul (Default ''): kein Byte Unterschied zu
 	// vorher. Der Block steht GANZ AM ENDE, damit der Cache-Praefix (base+text+Katalog) stabil
@@ -1352,7 +2148,13 @@ function wi_agent_frontend_page_text( $campaign_id, $ui_page = 'registration' ) 
 				}
 				$name  = isset( $b['blockName'] ) ? (string) $b['blockName'] : '';
 				$inner = isset( $b['innerHTML'] ) ? (string) $b['innerHTML'] : '';
-				if ( '' !== $name && ! in_array( $name, array( 'core/shortcode', 'core/html', 'core/embed' ), true ) ) {
+				// #Animation (Tobias 2026-09-25): Container-Bloecke (core/group, columns, list,
+				// buttons, quote, …) tragen selbst keinen Text — ihre innerHTML ist die
+				// Konkatenation ALLER Kinder. Eine eigene Zeile dafuer blaeht das Budget auf und
+				// schneidet spaetere Bloecke (z. B. die Animations-Slides) ab. Deshalb nur
+				// BLATT-Bloecke (ohne innerBlocks) als sichtbare Zeile; die Kinder werden gleich
+				// einzeln gelaufen.
+				if ( '' !== $name && empty( $b['innerBlocks'] ) && ! in_array( $name, array( 'core/shortcode', 'core/html', 'core/embed' ), true ) ) {
 					$vis = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $inner ) ) );
 					if ( '' !== $vis ) {
 						$lines[] = $vis;
@@ -1479,7 +2281,13 @@ function wi_fea_text_draft_page_lines( $campaign_id, $ui_page = 'registration' )
 				}
 				$name  = isset( $b['blockName'] ) ? (string) $b['blockName'] : '';
 				$inner = isset( $b['innerHTML'] ) ? (string) $b['innerHTML'] : '';
-				if ( '' !== $name && ! in_array( $name, array( 'core/shortcode', 'core/html', 'core/embed' ), true ) ) {
+				// #Animation (Tobias 2026-09-25): Container-Bloecke (core/group, columns, list,
+				// buttons, quote, …) tragen selbst keinen Text — ihre innerHTML ist die
+				// Konkatenation ALLER Kinder. Eine eigene Zeile dafuer blaeht das Budget auf und
+				// schneidet spaetere Bloecke (z. B. die Animations-Slides) ab. Deshalb nur
+				// BLATT-Bloecke (ohne innerBlocks) als sichtbare Zeile; die Kinder werden gleich
+				// einzeln gelaufen.
+				if ( '' !== $name && empty( $b['innerBlocks'] ) && ! in_array( $name, array( 'core/shortcode', 'core/html', 'core/embed' ), true ) ) {
 					$vis = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $inner ) ) );
 					if ( '' !== $vis ) {
 						$lines[] = $vis;
@@ -1493,6 +2301,224 @@ function wi_fea_text_draft_page_lines( $campaign_id, $ui_page = 'registration' )
 		$walk( parse_blocks( (string) $post->post_content ) );
 	}
 	return array( 'post_id' => (int) $post_id, 'lines' => $lines );
+}
+
+/**
+ * #Animation (Prüfer-Fix 2026-09-25): die "Hero/Titel"-Zeile einer Seite bestimmen.
+ *
+ * Der Mini hat mehrere deterministische Titel-Stufen (Anhaengen, Subtrahieren, Titel setzen), die
+ * bisher stur `lines[0]` nahmen. Auf Animations-Seiten steht in der ersten Zeile aber die
+ * Eyebrow/Kicker ("In this webinar"), die Headline ist eine `core/heading` darunter. Deshalb:
+ * die erste `core/heading`-Zeile INNERHALB der ersten drei sichtbaren Blatt-Zeilen gewinnt,
+ * sonst die erste sichtbare Zeile (unveraendertes Verhalten fuer normale Seiten). Reine Lesehilfe.
+ *
+ * @param int    $campaign_id Kampagnen-ID.
+ * @param string $ui_page     registration|thankyou|webinar.
+ * @return string Hero-Zeile oder ''.
+ */
+function wi_fea_hero_anchor_line( $campaign_id, $ui_page = 'registration' ) {
+	$campaign_id = (int) $campaign_id;
+	if ( $campaign_id < 1 || ! function_exists( 'wi_gb_flatten_blocks' ) ) {
+		return '';
+	}
+	$ui_page = in_array( (string) $ui_page, array( 'registration', 'thankyou', 'webinar' ), true ) ? (string) $ui_page : 'registration';
+	$post_id = function_exists( 'wi_fea_surface_post' ) ? wi_fea_surface_post( $campaign_id, $ui_page ) : 0;
+	if ( $post_id < 1 ) {
+		return '';
+	}
+	$post = get_post( $post_id );
+	if ( ! $post || ! is_string( $post->post_content ) || '' === trim( $post->post_content ) ) {
+		return '';
+	}
+	$leaf_names = array( 'core/paragraph', 'core/heading', 'core/list-item', 'core/button', 'core/preformatted', 'core/verse' );
+	$first      = '';
+	$seen       = 0;
+	foreach ( wi_gb_flatten_blocks( (string) $post->post_content ) as $b ) {
+		$name = isset( $b['name'] ) ? (string) $b['name'] : '';
+		if ( ! in_array( $name, $leaf_names, true ) ) {
+			continue;
+		}
+		$text = trim( (string) preg_replace( '/\s+/u', ' ', (string) ( isset( $b['text'] ) ? $b['text'] : '' ) ) );
+		if ( '' === $text ) {
+			continue;
+		}
+		$seen++;
+		if ( 1 === $seen ) {
+			$first = $text;
+			// Erste Zeile ist schon eine Headline -> sie ist der Hero.
+			if ( 'core/heading' === $name ) {
+				return $text;
+			}
+			continue;
+		}
+		if ( 2 === $seen ) {
+			// Eyebrow/Kicker (z. B. "In this webinar") darueber, Headline darunter: die zweite
+			// Zeile ist die Headline. Nur GENAU dieser Fall wird bevorzugt — eine spaetere
+			// Abschnitts-Ueberschrift (3.+) aendert nichts.
+			if ( 'core/heading' === $name ) {
+				return $text;
+			}
+			break;
+		}
+	}
+	return $first;
+}
+
+/**
+ * #Animation-Zitat (Tobias 2026-09-25): den Block-Pfad zu einem zitierten Seitentext finden.
+ *
+ * Der Host markiert Text auf der Seite und zitiert ihn ("Zitat im Prompt"). Die FEA schickt den
+ * Text + die CSS-Klasse(n) mit; diese Funktion bildet den zitierten Text auf den echten
+ * Gutenberg-Block-Pfad ab (dieselbe Adressierung wie wi_reg_page_blocks / wi_reg_page_edit), damit
+ * der Agent genau den Block aendert, aus dem der Text stammt — auch in der Animation
+ * (wi-reg-hero). Nur BLATT-Bloecke (paragraph/heading/list-item/button/…) kommen als Ziel in
+ * Frage; Container (group/columns/list/…) werden nie als Ziel geliefert (ihr Text ist nur die
+ * Konkatenation der Kinder). Reine Lesehilfe: kein Write, kein Raten — kein Treffer => ''.
+ *
+ * @param int    $campaign_id Kampagnen-ID.
+ * @param string $ui_page     registration|thankyou|webinar.
+ * @param string $text        Zitierter (sichtbarer) Text.
+ * @return string Block-Pfad (z. B. "4.0.0.1") oder ''.
+ */
+function wi_fea_quote_block_path( $campaign_id, $ui_page, $text ) {
+	$campaign_id = (int) $campaign_id;
+	$text        = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) $text ) ) );
+	if ( $campaign_id < 1 || '' === $text || ! function_exists( 'wi_gb_flatten_blocks' ) ) {
+		return '';
+	}
+	$ui_page = in_array( (string) $ui_page, array( 'registration', 'thankyou', 'webinar' ), true ) ? (string) $ui_page : 'registration';
+	$post_id = function_exists( 'wi_fea_surface_post' ) ? wi_fea_surface_post( $campaign_id, $ui_page ) : 0;
+	if ( $post_id < 1 ) {
+		return '';
+	}
+	$post = get_post( $post_id );
+	if ( ! $post || ! is_string( $post->post_content ) || '' === trim( $post->post_content ) ) {
+		return '';
+	}
+	$blocks = wi_gb_flatten_blocks( (string) $post->post_content );
+	if ( empty( $blocks ) ) {
+		return '';
+	}
+	// #Norm (Tobias 2026-09-26, A′): den Vergleich curly-/gerade-quote-fest fuehren — der Host
+	// zitiert „…“/"" beliebig, gespeichert ist oft die andere Form. NUR der Vergleich normalisiert;
+	// der zurueckgegebene Pfad bleibt derselbe.
+	$text_norm   = wi_fea_norm_text( $text );
+	$needle     = ( function_exists( 'mb_substr' ) ? mb_substr( $text_norm, 0, 200 ) : substr( $text_norm, 0, 200 ) );
+	// #Animation (Prüfer-Fix 2, 2026-09-25): NUR echte Blatt-Bloecke (ohne innerBlocks). Bewusst
+	// OHNE core/quote/core/pullquote/core/table: die tragen in modernem Gutenberg innerBlocks und
+	// waeren ueber wi_reg_page_edit nicht sicher adressierbar (wi_gb_apply_text wuerde die
+	// verschachtelten Kinder verlieren). Lieber kein Pfad als ein zerstoererischer.
+	$leaf_names = array( 'core/paragraph', 'core/heading', 'core/list-item', 'core/button', 'core/preformatted', 'core/verse' );
+	$leaf_exact = '';
+	$leaf_sub   = '';
+	foreach ( $blocks as $b ) {
+		if ( ! is_array( $b ) || empty( $b['path'] ) || ! isset( $b['text'] ) ) {
+			continue;
+		}
+		$bt = wi_fea_norm_text( (string) $b['text'] );
+		if ( '' === $bt ) {
+			continue;
+		}
+		// NUR BLATT-Bloecke als Ziel (Prüfer-Fix 2026-09-25): wi_gb_flatten_blocks listet auch
+		// Container (core/group/columns/…), deren Text nur die Konkatenation der Kinder ist. Ein
+		// Container-Pfad an wi_reg_page_edit wuerde den verschachtelten Inhalt zerreissen — deshalb
+		// NIE ein Container-Pfad zurueckgeben, lieber gar keiner.
+		if ( ! in_array( isset( $b['name'] ) ? (string) $b['name'] : '', $leaf_names, true ) ) {
+			continue;
+		}
+		if ( $bt === $text_norm || $bt === $needle ) {
+			$leaf_exact = (string) $b['path'];
+			break;
+		}
+		if ( '' === $leaf_sub && '' !== $needle && false !== strpos( $bt, $needle ) ) {
+			$leaf_sub = (string) $b['path'];
+		}
+	}
+	if ( '' !== $leaf_exact ) {
+		return $leaf_exact;
+	}
+	return $leaf_sub;
+}
+
+/**
+ * Bild-Kontext (Tobias 2026-09-26): den Block-Pfad zu einem gewaehlten Seitenbild finden.
+ *
+ * Der Host klickt im Mini-Agent auf ein Bild der Seite ("Bild im Prompt"). Die FEA schickt src,
+ * alt und die CSS-Klasse(n) mit; diese Funktion bildet das Bild auf den echten Gutenberg-Block-Pfad
+ * ab (dieselbe Adressierung wie wi_reg_page_blocks / wi_reg_page_edit), damit der Agent genau den
+ * core/image-Block aendert, aus dem das Bild stammt. Treffer ueber identische src (normalisiert,
+ * ohne Query/Fragment) ODER exakten alt-Text. Reine Lesehilfe: kein Write, kein Raten — kein
+ * Treffer => ''. Fuer wi_reg_page_edit ist ein core/image ein Blatt-Block (sicher adressierbar).
+ *
+ * @param int    $campaign_id Kampagnen-ID.
+ * @param string $ui_page     registration|thankyou|webinar.
+ * @param string $src         Bild-src (aus dem gerenderten <img>).
+ * @param string $alt         Alt-Text des Bildes.
+ * @return string Block-Pfad (z. B. "4.0.0.1") oder ''.
+ */
+function wi_fea_image_block_path( $campaign_id, $ui_page, $src, $alt ) {
+	$campaign_id = (int) $campaign_id;
+	$src         = trim( (string) $src );
+	$alt         = trim( (string) $alt );
+	if ( $campaign_id < 1 || '' === $src || ! function_exists( 'wi_gb_flatten_blocks' ) ) {
+		return '';
+	}
+	$ui_page = in_array( (string) $ui_page, array( 'registration', 'thankyou', 'webinar' ), true ) ? (string) $ui_page : 'registration';
+	$post_id = function_exists( 'wi_fea_surface_post' ) ? wi_fea_surface_post( $campaign_id, $ui_page ) : 0;
+	if ( $post_id < 1 ) {
+		return '';
+	}
+	$post = get_post( $post_id );
+	if ( ! $post || ! is_string( $post->post_content ) || '' === trim( $post->post_content ) ) {
+		return '';
+	}
+	$blocks = wi_gb_flatten_blocks( (string) $post->post_content );
+	if ( empty( $blocks ) ) {
+		return '';
+	}
+	// Query/Fragment abschneiden, damit srcset-/Cache-Parameter den Treffer nicht verhindern.
+	$norm = static function ( $url ) {
+		$url = trim( (string) $url );
+		$url = (string) preg_split( '/[?#]/', $url, 2 )[0];
+		return $url;
+	};
+	$needle_src = $norm( $src );
+	foreach ( $blocks as $b ) {
+		if ( ! is_array( $b ) || empty( $b['path'] ) || ! isset( $b['name'] ) || 'core/image' !== (string) $b['name'] ) {
+			continue;
+		}
+		$img = isset( $b['image'] ) && is_array( $b['image'] ) ? $b['image'] : array();
+		$bsrc = isset( $img['src'] ) ? $norm( $img['src'] ) : '';
+		if ( '' !== $needle_src && '' !== $bsrc && $bsrc === $needle_src ) {
+			return (string) $b['path'];
+		}
+		if ( '' !== $alt && isset( $img['alt'] ) && (string) $img['alt'] === $alt ) {
+			return (string) $b['path'];
+		}
+	}
+	return '';
+}
+
+/**
+ * EIN Normalisierer fuer den Vergleich (Tobias 2026-09-26, A′): vereinheitlicht typografische
+ * und gerade Anfuehrungszeichen, Halbgeviert-/Geviertstrich und die Ellipse und kollabiert
+ * Whitespace. NUR fuer den VERGLEICH (Anker, Zitat->Blockpfad) — nie fuer einen Write; der
+ * geschriebene Text bleibt Wort fuer Wort der des Hosts. Dadurch ist "curly vs. straight" kein
+ * Grund mehr fuer einen Fehltreffer oder eine Wortlaut-Rueckfrage.
+ *
+ * @param string $text Roher Text.
+ * @return string Vergleichsform.
+ */
+function wi_fea_norm_text( $text ) {
+	$text = (string) wp_strip_all_tags( (string) $text );
+	$text = str_replace(
+		array( '„', '“', '”', '‚', '‘', '’', '«', '»', '‹', '›', '"', "'" ),
+		'"',
+		$text
+	);
+	$text = str_replace( array( '–', '—' ), '-', $text );
+	$text = str_replace( '…', '...', $text );
+	return trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
 }
 
 /**
@@ -1559,8 +2585,14 @@ function wi_fea_text_draft_validate_anchor( $campaign_id, $ui_page, $anchor, $ti
 	}
 	// (a) Wörtlicher / Block-Substring-Treffer in einem editierbaren Block — exakt die Semantik,
 	// mit der wi_gb_apply_text_draft den Anker spaeter findet: der Draft ist anwendbar.
+	// #Norm (Tobias 2026-09-26, A′): der Vergleich laeuft ueber wi_fea_norm_text(), damit
+	// curly/gerade Quotes, dashes und Ellipse zwischen Modell-Anker und Seite egal sind.
+	$anchor_norm = wi_fea_norm_text( $anchor );
+	if ( '' === $anchor_norm ) {
+		$anchor_norm = $anchor;
+	}
 	foreach ( $lines['lines'] as $line ) {
-		if ( false !== strpos( (string) $line, $anchor ) ) {
+		if ( false !== strpos( wi_fea_norm_text( (string) $line ), $anchor_norm ) ) {
 			return array( 'state' => 'match' );
 		}
 	}
@@ -1654,7 +2686,7 @@ function wi_fea_visible_line_options( $campaign_id, $ui_page = 'registration', $
  */
 function wi_fea_text_draft_fallback_ask( $campaign_id, $ui_page = 'registration' ) {
 	return array(
-		'say'     => __( 'I could not find that text word for word on the page: which line do you mean?', 'webinar-ignition' ),
+		'say'     => __( 'Which line do you mean? Tap the line you want changed and I will change exactly that line for you:', 'webinar-ignition' ),
 		'options' => wi_fea_visible_line_options( $campaign_id, $ui_page ),
 	);
 }
@@ -1786,6 +2818,48 @@ function wi_fea_is_pure_replacement( $text ) {
 		return false;
 	}
 	return true;
+}
+
+/**
+ * Last-Resort-Netz (Tobias 2026-09-26): aus einer kurzen Host-Zeile den reinen Ersatztext lesen —
+ * NUR fuer den Fall, dass das Modell auf einen MARKIERTEN Zitat-Turn NICHTS strukturiert geliefert
+ * hat. Strippt umgebende Anfuehrungszeichen, Fuehrwoerter ("nur/just/only/bitte/please") und einen
+ * fuehrenden Aender-Connector ("ändern in:", "->", ":") ab.
+ *
+ * KEIN Intent-Parser: die Absicht ist durch die MARKIERUNG schon klar; hier wird nur die getippte
+ * Zeile gesaeubert, damit der Server den offensichtlichen Ersatz selbst ausfuehren kann, statt den
+ * Host erneut nach dem Wortlaut zu fragen. Leer/zu lang/Rueckfrage/Dank => '' (keine Ersetzung).
+ *
+ * @param string $rest Text NACH dem Blockquote.
+ * @return string Gesaeuberter Ersatztext oder ''.
+ */
+function wi_fea_strip_replacement_text( $rest ) {
+	$t = trim( (string) $rest );
+	if ( '' === $t ) {
+		return '';
+	}
+	// Fuehrender Aender-Connector ("ändern in: X", "ersetze durch: X", "in: X", "-> X").
+	$t = (string) preg_replace( '/^(?:ändern?|aendern?|ändere|ersetze[n]?|tausche[n]?|change|replace|swap)\s*(?:in|zu|auf|durch|mit|to|with)\s*:?\s*/iu', '', $t );
+	$t = (string) preg_replace( '/^(?:in|zu|to)\s*:\s*/iu', '', $t );
+	$t = (string) preg_replace( '/^-+>\s*/u', '', $t );
+	$t = (string) preg_replace( '/^:\s*/u', '', $t );
+	// Fuehrwoerter.
+	$t = (string) preg_replace( '/^(?:nur|just|only|bitte|please)\s+/iu', '', $t );
+	// Umgebende Anfuehrungszeichen (gerade/typografisch).
+	$t = (string) preg_replace( '/^[„“”"\'‚‘’«»]+/u', '', $t );
+	$t = (string) preg_replace( '/[„“”"\'‚‘’«»]+$/u', '', $t );
+	$t = trim( $t );
+	$len = function_exists( 'mb_strlen' ) ? mb_strlen( $t ) : strlen( $t );
+	if ( $len < 1 || $len > 200 ) {
+		return '';
+	}
+	if ( wi_fea_is_question_or_hedge( $t ) ) {
+		return '';
+	}
+	if ( preg_match( '/^(?:danke|ok|okay|ja|yes|super|top|gut|passt|passt\s+so|thanks|thx|nice|great|fine|klar|perfect|soll\s+so\s+bleiben)\b/iu', $t ) ) {
+		return '';
+	}
+	return $t;
 }
 
 /**
@@ -2122,6 +3196,13 @@ function wi_fea_literal_write_confirm( $post_id, $content, $needle, $replacement
 	);
 	$show = $replacement;
 	$show = ( function_exists( 'mb_strlen' ) && mb_strlen( $show ) > 120 ) ? ( ( function_exists( 'mb_substr' ) ) ? mb_substr( $show, 0, 120 ) : substr( $show, 0, 120 ) ) . '…' : $show;
+	// #K2 (Tobias 2026-09-26): die wirklich gespeicherte Aenderung als kurzen Anker merken,
+	// damit ein knapper Folge-Befehl im naechsten Turn einen klaren Bezug hat. Kampagne aus den
+	// Fakten (im Frontend ist existing_webinar_id gesetzt); ohne sie kein Transient.
+	$wi_lc_campaign = isset( $facts['existing_webinar_id'] ) ? (int) $facts['existing_webinar_id'] : 0;
+	if ( $wi_lc_campaign > 0 ) {
+		wi_fea_note_last_change( $wi_lc_campaign, 'last change: a visible line now reads "' . $show . '"' );
+	}
 	// Ehrliche Bestaetigung (Prüfer-Auflage 2026-09-05): knapp, was geaendert wurde, und neutral
 	// "gespeichert" — der Server weiss nicht, ob der Host im Editor oder auf einer Teilnehmer-Seite
 	// steht; "auf der Seite steht jetzt" wuerde auf Teilnehmer-Seiten behaupten, die Seite zeige es
@@ -2268,7 +3349,13 @@ function wi_fea_maybe_micro_edit( $message, $campaign_id, $ui_page, $facts ) {
 	if ( empty( $lines ) || $post_id < 1 ) {
 		return null;
 	}
-	$anchor = trim( (string) $lines[0] );
+	// #Animation (Prüfer-Fix 2026-09-25): auf Animations-Seiten ist die erste sichtbare Zeile die
+	// Eyebrow/Kicker — die echte Headline ist die erste core/heading darunter. Der Helper bevorzugt
+	// sie innerhalb der ersten drei Zeilen; sonst bleibt es bei der ersten Zeile (wie bisher).
+	$anchor = function_exists( 'wi_fea_hero_anchor_line' ) ? wi_fea_hero_anchor_line( (int) $campaign_id, $ui_page ) : '';
+	if ( '' === $anchor ) {
+		$anchor = trim( (string) $lines[0] );
+	}
 	$alen   = function_exists( 'mb_strlen' ) ? mb_strlen( $anchor ) : strlen( $anchor );
 	if ( $alen < 4 || $alen > 700 ) {
 		return null;
@@ -2383,7 +3470,13 @@ function wi_fea_maybe_micro_reduce( $message, $campaign_id, $ui_page, $facts ) {
 	if ( empty( $lines ) || $post_id < 1 ) {
 		return null;
 	}
-	$anchor = trim( (string) $lines[0] );
+	// #Animation (Prüfer-Fix 2026-09-25): auf Animations-Seiten ist die erste sichtbare Zeile die
+	// Eyebrow/Kicker — die echte Headline ist die erste core/heading darunter. Der Helper bevorzugt
+	// sie innerhalb der ersten drei Zeilen; sonst bleibt es bei der ersten Zeile (wie bisher).
+	$anchor = function_exists( 'wi_fea_hero_anchor_line' ) ? wi_fea_hero_anchor_line( (int) $campaign_id, $ui_page ) : '';
+	if ( '' === $anchor ) {
+		$anchor = trim( (string) $lines[0] );
+	}
 	$alen   = function_exists( 'mb_strlen' ) ? mb_strlen( $anchor ) : strlen( $anchor );
 	if ( $alen < 4 || $alen > 700 ) {
 		return null;
@@ -2612,7 +3705,13 @@ function wi_fea_maybe_hero_set( $message, $campaign_id, $ui_page, $facts ) {
 	if ( empty( $lines ) || $post_id < 1 ) {
 		return null;
 	}
-	$anchor = trim( (string) $lines[0] );
+	// #Animation (Prüfer-Fix 2026-09-25): auf Animations-Seiten ist die erste sichtbare Zeile die
+	// Eyebrow/Kicker — die echte Headline ist die erste core/heading darunter. Der Helper bevorzugt
+	// sie innerhalb der ersten drei Zeilen; sonst bleibt es bei der ersten Zeile (wie bisher).
+	$anchor = function_exists( 'wi_fea_hero_anchor_line' ) ? wi_fea_hero_anchor_line( (int) $campaign_id, $ui_page ) : '';
+	if ( '' === $anchor ) {
+		$anchor = trim( (string) $lines[0] );
+	}
 	$alen   = function_exists( 'mb_strlen' ) ? mb_strlen( $anchor ) : strlen( $anchor );
 	if ( $alen < 4 || $alen > 700 ) {
 		return null;
@@ -3682,6 +4781,140 @@ function wi_fea_maybe_hero_confirm( $message, $campaign_id, $ui_page, $facts ) {
 }
 
 /**
+ * MAIL-ANSICHT — will die Nachricht die gespeicherten Mails nur SEHEN? (Tobias 2026-09-30)
+ *
+ * Eigene, konservative Erkennung fuer den Lese-Pfad (wi_fea_maybe_mail_read). Akzeptiert wird
+ * NUR die Chip-Absicht ("Check the emails") oder eine klare Sehen-Anfrage ("zeig mir die Mails",
+ * "show me the emails"). Jeder Umschreib-/Erzeugungswunsch ist ausgeschlossen — der gehoert dem
+ * mail_draft-Pfad und wird hier NIE abgefangen. Keine Umlaut-Wilderei: Umlaute werden vor dem
+ * Mustervergleich auf ae/oe/ue/ss normalisiert, damit "prüfen"/"pruefen" gleich treffen.
+ *
+ * @param string $message Roh-Nachricht des Hosts.
+ * @return bool
+ */
+function wi_fea_message_wants_mail_read( $message ) {
+	$t = strtolower( (string) preg_replace( '/\s+/u', ' ', (string) $message ) );
+	$t = trim( str_replace( array( 'ä', 'ö', 'ü', 'ß' ), array( 'ae', 'oe', 'ue', 'ss' ), $t ) );
+	if ( '' === $t ) {
+		return false;
+	}
+	$len = function_exists( 'mb_strlen' ) ? mb_strlen( $t ) : strlen( $t );
+	if ( $len > 90 ) {
+		return false;
+	}
+	if ( preg_match( '/https?:\/\/\S+/iu', $t ) ) {
+		return false;
+	}
+	// Der Chip selbst (EN-Quelle + naheliegende DE-Entsprechungen) — das ist der Hauptfall.
+	if ( preg_match( '/^(?:check|pruef\w*)\s+(?:the\s+)?(?:e-?mails?|mails?)$/u', $t ) ) {
+		return true;
+	}
+	if ( preg_match( '/^(?:e-?mails?|mails?)\s+(?:check\w*|pruefen|anzeigen|zeigen|auflisten)$/u', $t ) ) {
+		return true;
+	}
+	// Mehrteilige Wuensche ("... und ...", "... and ...") sind NIE eine reine Ansicht: sie
+	// tragen fast immer einen zweiten Auftrag (kuerzen, korrigieren, pruefen) -> LLM.
+	// (Pruefer-Befund 2026-09-30: "Check the emails and fix the typos" wurde sonst gekapert.)
+	if ( preg_match( '/\b(?:und|and|oder|or)\b/u', $t ) ) {
+		return false;
+	}
+	// Alles, was nach Umbau, Qualitaet, Adresse oder Zustellbarkeit klingt, ist kein "nur ansehen".
+	if ( preg_match( '/\b(?:rewrite|reword|reformulate|regenerate|formulier\w*|ueberarbeit\w*|umschreib\w*|verbesser\w*|schreib\w*|kuerz\w*|aender\w*|anpass\w*|optimier\w*|korrigier\w*|fehler\w*|tippfehler|rechtschreib\w*|grammatik\w*|spelling|grammar|checklist\w*|typo\w*|adresse\w*|address\w*|spam|rausgeh\w*|verschick\w*|zustell\w*|deliver\w*|ankomm\w*|erreich\w*|funktionier\w*|nochmal|ob\s|whether|check\s+if|improve|edit|generate|erzeug\w*)\b/u', $t ) ) {
+		return false;
+	}
+	$has_mail = (bool) preg_match( '/\b(?:e-?mails?|mails?|mailbox)\b/u', $t );
+	if ( ! $has_mail ) {
+		return false;
+	}
+	// Klare Sehen-Anfrage: EIN Seh-Verb zusammen mit dem Mail-Wort, kein zweiter Auftrag.
+	return (bool) preg_match( '/\b(?:check\w*|show|see|sehen|sieh\w*|pruef\w*|zeig\w*|anseh\w*|ansehen|anzeig\w*|schau\w*|look|view|review|read|list|auflisten)\b/u', $t );
+}
+
+/**
+ * Deterministischer LESE-Turn: die gespeicherten Bestaetigungs-/Remindermails als mail_read
+ * zurueckgeben (Tobias 2026-09-30; Plan ses_f2bb160c). AUSSCHLIESSLICH LESEND.
+ *
+ * Der Chip "Check the emails" schickte bisher nur Text ans Modell; die Mails kamen als Prosa.
+ * Hier liest der Server die gespeicherten Werte ueber denselben Feld-Pfad wie der mail_draft-
+ * Apply (Umkehrung von wi_fea_mail_draft_fields) und liefert note=mail_read + mail_read.mails
+ * mit. KEIN Write, keine neue REST-Route, keine DB-Aenderung. Angezeigt werden die GESPEICHERTEN
+ * Werte (nur XSS-entschaerft: Body wp_kses_post, Einzeiler sanitize_text_field) — NICHT der
+ * Entwurfs-Sanitizer, damit eine Ansicht nichts still umschreibt oder kuerzt (Pruefer-Befund
+ * 2026-09-30: der Entwurfs-Sanitizer loeschte unbekannte {TOKEN} und kappte lange Bodies). Ist
+ * nichts gespeichert, gibt der Handler null zurueck — dann antwortet der normale Weg (LLM).
+ *
+ * @param string $message     Roh-Nachricht des Hosts.
+ * @param int    $campaign_id Ziel-Kampagne (>0) oder 0.
+ * @param array  $facts       Aktuelle Fakten.
+ * @return array|null Turn-Ergebnis oder null.
+ */
+function wi_fea_maybe_mail_read( $message, $campaign_id, $facts ) {
+	$campaign_id = (int) $campaign_id;
+	if ( $campaign_id < 1 || ! current_user_can( 'manage_options' ) ) {
+		return null;
+	}
+	if ( ! wi_fea_message_wants_mail_read( $message ) ) {
+		return null;
+	}
+	// Kanonische Feldnamen je Slot. ACHTUNG: die Notiff-Schluessel sind uneinheitlich —
+	// `email_notiff_sbj_N` und `email_notiff_body_N` stehen aussen, `email_notiff_N_heading` /
+	// `email_notiff_N_preview` innen. Genau die Zuordnung aus wi_fea_mail_draft_fields().
+	$slots = array(
+		'signup' => array( 'subject' => 'email_signup_sbj', 'heading' => 'email_signup_heading', 'preview' => 'email_signup_preview', 'body' => 'email_signup_body' ),
+	);
+	for ( $n = 1; $n <= 5; $n++ ) {
+		$slots[ (string) $n ] = array(
+			'subject' => 'email_notiff_sbj_' . $n,
+			'heading' => 'email_notiff_' . $n . '_heading',
+			'preview' => 'email_notiff_' . $n . '_preview',
+			'body'    => 'email_notiff_body_' . $n,
+		);
+	}
+	$keys = array();
+	foreach ( $slots as $wi_map ) {
+		foreach ( $wi_map as $wi_key ) {
+			$keys[] = $wi_key;
+		}
+	}
+	// raw = exakte Bytes (inkl. Umbrueche im HTML-Body) — die Ansicht soll zeigen, was liegt.
+	$vals = wi_fea_mail_draft_values( $campaign_id, $keys, true );
+	// ANZEIGE, KEIN ENTWURF: die gespeicherten Werte so zeigen, wie sie sind. Nur XSS
+	// entschaerfen (Body wp_kses_post, Einzeiler sanitize_text_field) — kein Merge-Tag-Umschreiben,
+	// kein Loeschen unbekannter {TOKEN}, keine 200/8000er-Kappung des Entwurfs-Sanitizers.
+	$mails = array();
+	foreach ( $slots as $wi_slot => $wi_map ) {
+		$mail = array( 'slot' => (string) $wi_slot, 'subject' => '', 'heading' => '', 'preview' => '', 'body' => '' );
+		foreach ( $wi_map as $wi_field => $wi_key ) {
+			$raw = isset( $vals[ $wi_key ] ) ? (string) $vals[ $wi_key ] : '';
+			if ( '' === trim( $raw ) ) {
+				continue;
+			}
+			$mail[ $wi_field ] = ( 'body' === $wi_field ) ? wp_kses_post( $raw ) : sanitize_text_field( $raw );
+		}
+		if ( '' !== trim( $mail['subject'] ) || '' !== trim( $mail['heading'] ) || '' !== trim( $mail['preview'] ) || '' !== trim( $mail['body'] ) ) {
+			$mails[] = $mail;
+		}
+	}
+	if ( empty( $mails ) ) {
+		return null; // Nichts gespeichert -> der normale Weg (LLM) antwortet ehrlich.
+	}
+	return array(
+		'ok'              => true,
+		'say'             => __( 'Here are your stored emails. Nothing changed — this is only a look.', 'webinar-ignition' ),
+		'note'            => 'mail_read',
+		'mail_read'       => array( 'mails' => $mails ),
+		'changed'         => false,
+		'changed_text'    => '',
+		'privacy_pending' => ( function_exists( 'wi_agent_privacy_pending' ) ? (bool) wi_agent_privacy_pending() : false ),
+		'facts'           => is_array( $facts ) ? $facts : array(),
+		'options'         => array(),
+		'build'           => null,
+		'ready'           => false,
+		'model'           => '',
+	);
+}
+
+/**
  * EINE Intent-Routing-Stufe des Frontend-Turns (2026-09-06, Tobias: global statt Sonderfall).
  *
  * Der Mini-Chat-Turn laeuft deterministic-first durch genau EINEN Router. Jeder Turn wird dabei
@@ -3715,28 +4948,43 @@ function wi_fea_maybe_hero_confirm( $message, $campaign_id, $ui_page, $facts ) {
  * @param int    $campaign_id Ziel-Kampagne (>0) oder 0 (dann liefern alle Stufen null).
  * @param string $ui_page     registration|thankyou|webinar (Whitelist; nur Text-Stufen nutzen es).
  * @param array  $facts       Aktuelle Fakten.
+ * @param bool   $has_marker  Markierung (quote_block/image_block) reist mit -> die Intent-Stufen
+ *                            (literal/micro/micro_reduce/hero_set) ueberspringen, das Modell entscheidet.
  * @return array|null Turn-Ergebnis oder null (Fall-through LLM, Kategorien c/d).
  */
-function wi_fea_frontend_deterministic_router( $message, $campaign_id, $ui_page, $facts ) {
+function wi_fea_frontend_deterministic_router( $message, $campaign_id, $ui_page, $facts, $has_marker = false ) {
 	$campaign_id = (int) $campaign_id;
 	$steps       = array(
 		// (a) Text-/Titel-Edit — deterministische Text-Stufen (Reihenfolge = Vorrang untereinander).
-		array( 'category' => 'text_edit', 'stage' => 'literal', 'fn' => 'wi_fea_maybe_literal_edit', 'needs_ui_page' => true ),
+		// #A′ (Tobias 2026-09-26): die Intent-Text-Stufen (intent => true) werden uebersprungen,
+		// wenn in diesem Turn eine Markierung mitreist (quote_block/image_block) — dann entscheidet
+		// das MODELL die Absicht und der Server macht nur Undo/Normalisierung/Format-Bergung/ORT.
+		// Ohne Markierung bleibt der bewaehrte deterministische Pfad unveraendert.
+		array( 'category' => 'text_edit', 'stage' => 'literal', 'fn' => 'wi_fea_maybe_literal_edit', 'needs_ui_page' => true, 'intent' => true ),
 		// THEMA-titel-passt-so (2026-09-07, B): offene Hero-Bestaetigung zuerst ("Ja, diese Zeile"),
 		// dann der Echo-Write fuer eine Titel-Zustimmung ("Passt so") — BEIDE vor micro/hero_set,
 		// damit weder eine Bestaetigung noch eine Zustimmung an den blinden Hero-Write faellt.
+		// #A′: hero_confirm/title_echo sind State-Resolver, kein Intent — sie laufen IMMER.
 		array( 'category' => 'text_edit', 'stage' => 'hero_confirm', 'fn' => 'wi_fea_maybe_hero_confirm', 'needs_ui_page' => true ),
 		array( 'category' => 'text_edit', 'stage' => 'title_echo', 'fn' => 'wi_fea_maybe_title_echo', 'needs_ui_page' => false ),
-		array( 'category' => 'text_edit', 'stage' => 'micro', 'fn' => 'wi_fea_maybe_micro_edit', 'needs_ui_page' => true ),
+		array( 'category' => 'text_edit', 'stage' => 'micro', 'fn' => 'wi_fea_maybe_micro_edit', 'needs_ui_page' => true, 'intent' => true ),
 		// #minusX (Tobias 2026-09-15): Subtraktion ("minus X", "nimm X raus", "X streichen") —
 		// NUR nach EINMALIGER Hero-Bestaetigung anwenden (wi_fea_hero_confirm_ask). Nie anhaengen.
-		array( 'category' => 'text_edit', 'stage' => 'micro_reduce', 'fn' => 'wi_fea_maybe_micro_reduce', 'needs_ui_page' => true ),
-		array( 'category' => 'text_edit', 'stage' => 'hero_set', 'fn' => 'wi_fea_maybe_hero_set', 'needs_ui_page' => true ),
+		array( 'category' => 'text_edit', 'stage' => 'micro_reduce', 'fn' => 'wi_fea_maybe_micro_reduce', 'needs_ui_page' => true, 'intent' => true ),
+		array( 'category' => 'text_edit', 'stage' => 'hero_set', 'fn' => 'wi_fea_maybe_hero_set', 'needs_ui_page' => true, 'intent' => true ),
 		array( 'category' => 'text_edit', 'stage' => 'undo', 'fn' => 'wi_fea_maybe_undo', 'needs_ui_page' => true ),
 		// (b) Kontrolle/Status — Mini-eigener Status-Pfad (nach den Text-Stufen).
 		array( 'category' => 'control_status', 'stage' => 'status_switch', 'fn' => 'wi_fea_maybe_status_switch', 'needs_ui_page' => false ),
+		// (c) Mail-Ansicht — LESEND: die gespeicherten Mails als note=mail_read (Tobias 2026-09-30).
+		// Nur die Chip-/Sehen-Absicht; ein Umschreibwunsch faellt durch an den LLM (mail_draft).
+		array( 'category' => 'read', 'stage' => 'mail_read', 'fn' => 'wi_fea_maybe_mail_read', 'needs_ui_page' => false ),
 	);
 	foreach ( $steps as $step ) {
+		// #A′ (Tobias 2026-09-26): Marker liegt vor -> Intent-Stufen ueberspringen, nur
+		// State-Resolver (undo/hero_confirm/title_echo/status_switch) laufen weiter.
+		if ( $has_marker && ! empty( $step['intent'] ) ) {
+			continue;
+		}
 		try {
 			$result = ( ! empty( $step['needs_ui_page'] ) )
 				? call_user_func( $step['fn'], $message, $campaign_id, $ui_page, $facts )
@@ -4116,12 +5364,12 @@ function wi_agent_chat_sanitize_mail_draft( $draft ) {
  * Der Frontend-Edit-Agent schickt zu einem Zitat den umgebenden HTML-Block mit (Anfang/Ende des
  * Inhalts), damit der Server die Stelle im Seiteninhalt findet und praeziser aendert. Der Host
  * sieht im Chat NUR den zitierten Text — dieser Block-Kontext ist Zusatz-Info fuer den Server.
- * Hart bereinigt: nur ein Objekt {tag, text, html} mit Whitelist-Laengen; Script-/Style-/Event-
+ * Hart bereinigt: nur ein Objekt {tag, text, html, class} mit Whitelist-Laengen; Script-/Style-/Event-
  * Attribute werden aus dem HTML entfernt; html ist optional. Kaputt/zu gross => null (der Turn
  * laeuft dann exakt wie bisher, ohne Kontext).
  *
  * @param mixed $raw Rohfeld aus dem Chat-Body (nur fea/frontend darf es senden).
- * @return array{tag:string,text:string,html:string}|null
+ * @return array{tag:string,text:string,html:string,class:string}|null
  */
 function wi_agent_chat_sanitize_quote_ctx( $raw ) {
 	if ( ! is_array( $raw ) ) {
@@ -4136,10 +5384,20 @@ function wi_agent_chat_sanitize_quote_ctx( $raw ) {
 		return null;
 	}
 	$html = isset( $raw['html'] ) ? (string) $raw['html'] : '';
+	// #Animation-Zitat (Tobias 2026-09-25): die CSS-Klasse(n) des Blocks + naechster Vorfahren
+	// (wi-* / wp-block-*), damit der Server/das Modell den Ort kennt (z. B. Animation). Nur
+	// harmlose Class-Token, hart begrenzt; fehlt sie, bleibt alles wie bisher.
+	$class = isset( $raw['class'] ) ? (string) $raw['class'] : '';
+	$class = trim( (string) preg_replace( '/\s+/', ' ', $class ) );
+	$class = (string) preg_replace( '/[^A-Za-z0-9_\-\s]/', '', $class );
+	if ( strlen( $class ) > 300 ) {
+		$class = '';
+	}
 	$out  = array(
-		'tag'  => $tag,
-		'text' => $text,
-		'html' => '',
+		'tag'   => $tag,
+		'text'  => $text,
+		'html'  => '',
+		'class' => $class,
 	);
 	if ( '' !== $html ) {
 		$html = wp_kses(
@@ -4177,6 +5435,53 @@ function wi_agent_chat_sanitize_quote_ctx( $raw ) {
 		$out['html'] = $html;
 	}
 	return $out;
+}
+
+/**
+ * Bild-Kontext (Tobias 2026-09-26): bereinigt den verdeckten `image_ctx` der FEA.
+ *
+ * Der Host klickt im Mini-Agent auf ein Bild der Seite ("Bild im Prompt"). Der Client schickt
+ * dazu nur {src, alt, class} — KEIN HTML, keinen sichtbaren Chat-Text. Diese Funktion bereinigt
+ * hart: src muss ein http(s)- oder protokoll-relativer Bildpfad sein (Laenge begrenzt), alt ein
+ * Textfeld (Laenge begrenzt), class dieselben harmlosen CSS-Token wie beim Zitat (wi-* /
+ * wp-block-*, max 300). Kaputt/zu gross => null (der Turn laeuft dann exakt wie bisher).
+ *
+ * @param mixed $raw Rohfeld aus dem Chat-Body (nur fea/frontend darf es senden).
+ * @return array{src:string,alt:string,class:string}|null
+ */
+function wi_agent_chat_sanitize_image_ctx( $raw ) {
+	if ( ! is_array( $raw ) ) {
+		return null;
+	}
+	$src = isset( $raw['src'] ) ? trim( (string) $raw['src'] ) : '';
+	if ( '' === $src || strlen( $src ) > 2000 ) {
+		return null;
+	}
+	// Nur http(s) oder protokoll-relativ, und immer mit einem Host — kein javascript:/data:.
+	if ( ! preg_match( '#^(?:https?:)?//[^/\s]+#i', $src ) ) {
+		return null;
+	}
+	$clean_src = esc_url_raw( $src, array( 'http', 'https' ) );
+	if ( '' === $clean_src ) {
+		// esc_url_raw verwirft protokoll-relative URLs ohne Schema; die oben geprueften behalten.
+		$clean_src = $src;
+	}
+	$alt = isset( $raw['alt'] ) ? trim( sanitize_text_field( (string) $raw['alt'] ) ) : '';
+	if ( strlen( $alt ) > 300 ) {
+		$alt = '';
+	}
+	// Dieselbe Klasse(n)-Regel wie beim Zitat: nur harmlose Token, hart begrenzt.
+	$class = isset( $raw['class'] ) ? (string) $raw['class'] : '';
+	$class = trim( (string) preg_replace( '/\s+/', ' ', $class ) );
+	$class = (string) preg_replace( '/[^A-Za-z0-9_\-\s]/', '', $class );
+	if ( strlen( $class ) > 300 ) {
+		$class = '';
+	}
+	return array(
+		'src'   => (string) $clean_src,
+		'alt'   => $alt,
+		'class' => $class,
+	);
 }
 
 /**
@@ -4313,10 +5618,76 @@ function wi_fea_apply_text_draft( $campaign_id, $surface, $draft ) {
 	if ( ! function_exists( 'wi_gb_apply_text_draft' ) ) {
 		return array( 'ok' => false, 'code' => 'anchor_not_found' );
 	}
-	$applied = wi_gb_apply_text_draft( $content, $draft_kind, isset( $draft['anchor'] ) ? (string) $draft['anchor'] : '', (string) $draft['text'] );
+	// #ORT-ueber-Blockpfad (Tobias 2026-09-26, A′): bei replace_text ZUERST den Block ueber den
+	// NORMALISIERTEN Anker finden (curly/gerade egal) und genau diesen Block ersetzen — der Ort
+	// ist der Blockpfad, kein Roh-Substring. Findet er keinen Pfad, bleibt der bestehende
+	// Anchor-Weg unveraendert (kein zweiter Parser, kein Raten: nur Blatt-Bloecke wie
+	// wi_fea_quote_block_path).
+	$wi_path_applied = null;
+	if ( 'replace_text' === $draft_kind
+		&& function_exists( 'wi_gb_flatten_blocks' ) && function_exists( 'wi_gb_edit_block_in_content' ) ) {
+		$wi_anchor_norm = wi_fea_norm_text( (string) $draft['anchor'] );
+		if ( '' !== $wi_anchor_norm ) {
+			$wi_path_leaf  = array( 'core/paragraph', 'core/heading', 'core/list-item', 'core/button', 'core/preformatted', 'core/verse' );
+			$wi_path_exact = '';
+			foreach ( (array) wi_gb_flatten_blocks( $content ) as $wi_path_b ) {
+				if ( ! is_array( $wi_path_b ) || empty( $wi_path_b['path'] ) || ! isset( $wi_path_b['text'] ) ) {
+					continue;
+				}
+				if ( ! in_array( isset( $wi_path_b['name'] ) ? (string) $wi_path_b['name'] : '', $wi_path_leaf, true ) ) {
+					continue;
+				}
+				$wi_path_bt = wi_fea_norm_text( (string) $wi_path_b['text'] );
+				if ( '' === $wi_path_bt ) {
+					continue;
+				}
+				if ( $wi_path_bt === $wi_anchor_norm ) {
+					$wi_path_exact = (string) $wi_path_b['path'];
+					break;
+				}
+			}
+			// #Pruefer (MITTEL, 2026-09-26): NUR bei einem EXAKTEN Vollblock-Treffer ueber den Pfad
+			// schreiben. Ein Teilstring-Anker (Fragment) wuerde sonst den GANZEN Block mit dem
+			// Ersatztext ueberschreiben und den Rest der Zeile verlieren — fuer Fragmente bleibt
+			// der bestehende Anchor-Weg (Substring-Ersetzung, wi_gb_apply_text_draft) zustaendig.
+			$wi_path_use = $wi_path_exact;
+			if ( '' !== $wi_path_use ) {
+				$wi_path_edit = wi_gb_edit_block_in_content( $content, $wi_path_use, array( 'text' => (string) $draft['text'] ) );
+				if ( ! empty( $wi_path_edit['ok'] ) && ! empty( $wi_path_edit['content'] ) ) {
+					$wi_path_applied = (string) $wi_path_edit['content'];
+				}
+			}
+		}
+	}
+	$applied = ( null !== $wi_path_applied )
+		? array( 'ok' => true, 'content' => $wi_path_applied, 'matches' => 1 )
+		: wi_gb_apply_text_draft( $content, $draft_kind, isset( $draft['anchor'] ) ? (string) $draft['anchor'] : '', (string) $draft['text'] );
 	if ( empty( $applied['ok'] ) || empty( $applied['content'] ) ) {
 		$err = isset( $applied['error'] ) ? (string) $applied['error'] : 'anchor_not_found';
 		return array( 'ok' => false, 'code' => $err );
+	}
+	// #Anker-Wahrheit (Tobias 2026-09-25; Prüfer-Fix): VOR dem Schreiben. Ein replace_text, das die
+	// Zielzeile nicht wirklich geändert hat, darf nicht als gespeichert gemeldet werden. Gemessen
+	// wird am SICHTBAREN Text (whitespace-kollabiert), genau wie der Ersetzer — NICHT per
+	// substr_count auf dem Roh-Markup (das verfehlt Zeilenumbrüche/Tags). Ein Superset-Ersatz (der
+	// neue Text enthält den alten, z. B. eine abgeschnittene Zeile vervollständigen) ist eine ECHTE
+	// Änderung und wird übersprungen. Die Prüfung VOR wp_update_post heißt: eine Verweigerung
+	// schreibt nichts und legt keinen Undo-Stand an.
+	if ( 'replace_text' === $draft_kind ) {
+		$anchor_str     = (string) ( isset( $draft['anchor'] ) ? $draft['anchor'] : '' );
+		$text_str       = (string) ( isset( $draft['text'] ) ? $draft['text'] : '' );
+		$wi_is_superset = ( '' !== $anchor_str && '' !== $text_str && false !== strpos( $text_str, $anchor_str ) );
+		if ( (string) $applied['content'] === $content ) {
+			return array( 'ok' => false, 'code' => 'anchor_unchanged' );
+		}
+		if ( ! $wi_is_superset && '' !== $anchor_str
+			&& function_exists( 'wi_gb_draft_scan' ) && function_exists( 'parse_blocks' ) ) {
+			$wi_before = wi_gb_draft_scan( parse_blocks( $content ), $anchor_str );
+			$wi_after  = wi_gb_draft_scan( parse_blocks( (string) $applied['content'] ), $anchor_str );
+			if ( (int) $wi_before['matches'] > 0 && (int) $wi_after['matches'] >= (int) $wi_before['matches'] ) {
+				return array( 'ok' => false, 'code' => 'anchor_unchanged' );
+			}
+		}
 	}
 	// KSES-Guard (dasselbe Muster wie klein_edit / wi-registration-content-decode.php): der
 	// neu eingefuegte core/paragraph-Block darf nicht durch wp_filter_post_kses verfaelscht
@@ -4347,6 +5718,7 @@ function wi_fea_apply_text_draft( $campaign_id, $surface, $draft ) {
 	if ( '' === $fresh_content || $fresh_content === $content || false === strpos( $fresh_content, (string) $draft['text'] ) ) {
 		return array( 'ok' => false, 'code' => 'save_failed' );
 	}
+	// (Anker-Wahrheit läuft jetzt VOR dem Schreiben — hier bleibt nur das Undo.)
 	// Prüfer-Fixrunde (MITTEL-3, Tobias 2026-09-05): Undo. VOR diesem Apply war $content der
 	// letzte gespeicherte Zustand des Ziel-Posts — als einziges Post-Feld sichern (timestamp,
 	// nur der letzte Stand: ein Undo genuegt, kein Verlauf). Zusaetzlich wird der verifizierte
@@ -4365,6 +5737,15 @@ function wi_fea_apply_text_draft( $campaign_id, $surface, $draft ) {
 		)
 	);
 	$res = array( 'ok' => true );
+	// #K2 (Tobias 2026-09-26): die wirklich gespeicherte text_draft-Aenderung als kurzen Anker
+	// merken — knappe Folge-Befehle haben so einen klaren Bezug. Neue Zeile ersetzt die alte.
+	$wi_lc_text = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) ( isset( $draft['text'] ) ? $draft['text'] : '' ) ) ) );
+	if ( '' !== $wi_lc_text ) {
+		if ( function_exists( 'mb_strlen' ) && mb_strlen( $wi_lc_text ) > 120 ) {
+			$wi_lc_text = ( function_exists( 'mb_substr' ) ? mb_substr( $wi_lc_text, 0, 120 ) : substr( $wi_lc_text, 0, 120 ) ) . '…';
+		}
+		wi_fea_note_last_change( $campaign_id, 'last change: a visible line now reads "' . $wi_lc_text . '"' );
+	}
 	// Prüfer-Fixrunde (MITTEL-5, 2026-09-05): Mehrfach-Treffer ehrlich melden (gleiche Semantik
 	// wie klein_edit) — der Anker stand mehrfach auf der Seite, angefasst wurde nur die erste
 	// Fundstelle. Die REST-Route ergaenzt daraus den Hinweis im "say".
@@ -4467,6 +5848,10 @@ function wi_agent_chat_text_draft_error_line( $code ) {
 			return __( 'There is no editable text on this page.', 'webinar-ignition' );
 		case 'anchor_not_found':
 			return __( 'That text is no longer on this page word for word, so nothing was changed. Please name the text you want me to change.', 'webinar-ignition' );
+		// #Anker-Wahrheit (Tobias 2026-09-25): der Anker stand exakt so noch da — die Zeile wurde
+		// also NICHT ersetzt. Ehrlich sagen, kein "ok", kein "sende erneut".
+		case 'anchor_unchanged':
+			return __( 'The line still reads exactly as before, so it was not changed. Please name the whole line you want me to change.', 'webinar-ignition' );
 		// Prüfer-Fixrunde (NIEDRIG-8, 2026-09-05): der Anker steht NUR in einem schreibgeschuetzten
 		// Block (Shortcode/HTML/Embed, z. B. WebinarIgnition-Block). Der Text ist da, aber er kann
 		// nicht automatisch geaendert werden — ehrlich sagen statt "nicht gefunden".
@@ -4484,6 +5869,11 @@ function wi_agent_chat_text_draft_error_line( $code ) {
 		case 'anchor_formatting':
 		case 'replace_text_not_applicable':
 			return __( 'This section contains formatting I cannot safely replace. Please name the whole paragraph.', 'webinar-ignition' );
+		// Prüfer-Fix (Tobias 2026-09-25): der neue Text enthält die alte Zeile wörtlich; ein
+		// Teil-Ersatz würde den Rest der Zeile verdoppeln. Deterministisch verweigert — niemals
+		// "sende erneut", sondern den klaren Weg nennen.
+		case 'replace_text_ambiguous':
+			return __( 'The new line contains the old line word for word, so a partial replace could duplicate it. Please name the whole current visible line as the target.', 'webinar-ignition' );
 		case 'anchor_or_text_empty':
 			return __( 'The target text or the new text is missing.', 'webinar-ignition' );
 		case 'save_failed':
@@ -4859,6 +6249,9 @@ function wi_agent_chat_frontend_system_prompt( $module = '' ) {
 	// anhaengen; im Fallback-Fall (oben) steckt sie schon drin.
 	if ( ! $used_full_fallback ) {
 		$prompt .= wi_agent_chat_language_culture_section();
+		// TELEPROMPTER (Tobias 2026-10-06): dieselbe eine Quelle wie im Studio. Der Mini sieht
+		// den Backend-Prompt sonst nie — ohne diese Zeile fehlte die Regel an der Mini-Tuer.
+		$prompt .= wi_agent_chat_prompter_section();
 		// INHALTE EINZELN GENERIEREN (Tobias 2026-09-12): dieselbe Einheiten-Liste wie im
 		// Studio, damit der Mini-Chat "nur den Titel" bzw. "nur die Danke-Ueberschrift" als
 		// genau EIN Feld versteht. Gleiche Einmal-Regel wie oben (im Fallback steckt sie drin).
@@ -4867,7 +6260,35 @@ function wi_agent_chat_frontend_system_prompt( $module = '' ) {
 		// Sektion hatte der Mini fuer "Einladungstexte" gar keine Regel und fiel auf die
 		// Einheiten-Liste zurueck (= Bestaetigungsmail). Auch hier steht sie NACH der Liste.
 		$prompt .= wi_agent_chat_invitation_texts_section();
+		// TEXT AENDERN STATT NEU ERZEUGEN (Tobias 2026-10-03): dieselbe eine Quelle wie im Studio.
+		$prompt .= wi_agent_chat_change_text_section();
+		// TITEL-WAHRHEIT (Tobias 2026-10-14): Webinar-Titel vs. sichtbare Reg-LP-Ueberschrift —
+		// beide Kandidaten stehen im Payload, die Regel sagt, welcher Weg welcher ist.
+		$prompt .= wi_agent_chat_title_section();
+		// FAKTEN AENDERN SICH, DIE TEXTE WARTEN (Tobias 2026-10-14): dieselbe eine Quelle wie im
+		// Studio — Termin = wi_configure_webinar (nie improve), EINE Liste der betroffenen
+		// Stellen, Checkliste statt stiller Vollgenerierung, Notiz-Zeile streichbar,
+		// Datenschutz-Zeile setzbar, Shortcode-Block = Kampagnenfeld.
+		$prompt .= wi_agent_chat_fact_change_section();
+		// ERKLAERVIDEO (Tobias 2026-10-14): dieselbe eine Quelle wie im Studio — ein Clip, der
+		// zeigt, wie der Woo-Upsell-CTA im Live-Raum aussieht (fuer den Host, nicht fuer
+		// Teilnehmer), nur nach Zusage und nie als "fertig" behauptet, bevor ein Link da ist.
+		$prompt .= wi_agent_chat_explainer_video_section();
 	}
+	// HOSTFOTO / HOST-IDENTITAET (Tobias 2026-09-25): NUR im Mini-Chat — der Host steht auf der
+	// Seite und sagt "da ist kein Bild drin". Der Mini bietet den Fix an und fuehrt ihn mit
+	// wi_wp_user_search / wi_media_search + wi_update_settings aus. Bewusst AUSSERHALB des
+	// Blocks oben: anders als Sprache/Einheiten/Einladung steckt das NICHT im gemeinsamen
+	// Backend-Prompt, also fehlt es sonst im Voll-Fallback (Relay komplett offline). Der
+	// Studio-Prompt bleibt unveraendert (byte-gleich).
+	$prompt .= wi_agent_chat_host_identity_section();
+	// ANIMATIONS-TEXTE (Tobias 2026-09-25): NUR im Mini-Chat — die Animation ist eine
+	// Frontend-Sache und muss auch dann greifen, wenn der Relay-Prompt sie (noch) nicht traegt.
+	// Der Studio-Prompt bleibt byte-gleich.
+	$prompt .= wi_agent_chat_animation_section();
+	// BILD IM PROMPT (Tobias 2026-09-26): NUR im Mini-Chat — der Host klickt ein Bild der Seite
+	// an; der Server legt image_block ins Frontend-Payload. Der Studio-Prompt bleibt byte-gleich.
+	$prompt .= wi_agent_chat_image_prompt_section();
 	// Stufe 2 (2026-09-06): Seiten-Modul an die schlanke Basis haengen (eine Quelle, Modul-Register).
 	$module_text = wi_agent_chat_prompt_module( $module );
 	if ( '' !== $module_text ) {
@@ -5356,6 +6777,22 @@ function wi_agent_chat_protected_suggestion( $facts, $patch, $protected, $host_m
 		}
 		$new = trim( sanitize_text_field( (string) $patch[ $k ] ) );
 		$old = isset( $facts[ $k ] ) && is_scalar( $facts[ $k ] ) ? trim( (string) $facts[ $k ] ) : '';
+		// GLEICHE SPRACHE, ANDERE SCHREIBWEISE IST KEIN VORSCHLAG (Pruefer-Befund 2026-10-01):
+		// der Merge bringt Sprachwerte auf die Kurzform ('en-US' -> 'en'). Diese Pruefung
+		// verglich aber den ROHEN Wert mit dem alten und hielt 'en-US' gegen 'en' fuer einen
+		// Unterschied — der Host bekam dann "du hast die Sprache selbst gesetzt, ich wuerde es so
+		// schreiben: en-US" (ein roher Code statt eines Namens), und der eine Vorschlag pro Zug
+		// war verbraucht. Seit der Wiederherstellung setzt die Seite 'language' in human_set,
+		// das Modell schickt laut Auftrag am liebsten 'en-US' — der Fall traf also jeden, der
+		// einmal neu laedt. Dieselbe Normalisierung wie im Merge: Regionsform abschneiden.
+		if ( 'language' === $k ) {
+			$wi_norm = static function ( $code ) {
+				return strtolower( (string) preg_replace( '/[^a-z].*$/', '', strtolower( trim( (string) $code ) ) ) );
+			};
+			if ( $wi_norm( $new ) === $wi_norm( $old ) ) {
+				continue;
+			}
+		}
 		if ( '' === $new || $new === $old ) {
 			continue;
 		}
@@ -5534,10 +6971,43 @@ function wi_agent_chat_merge_facts( $current, $patch, $protected = array(), $rol
 			$existing = isset( $current[ $k ] ) && is_array( $current[ $k ] ) ? $current[ $k ] : array();
 			$current[ $k ] = wi_agent_chat_sanitize_testimonials( array_merge( $existing, wi_agent_chat_sanitize_testimonials( $v ) ) );
 		} elseif ( 'commerce' === $k && is_array( $v ) ) {
-			$current[ $k ] = array(
+			// #Chat-Weg (2026-10-05, Grossplan §0/§8): this branch kept provider+url only. The
+			// panel hands the SAME answer over with three more keys — `route` (own|other|external,
+			// which of the three ways the host sells), `card` (short|full, how much of the product
+			// page the framed offer shows) and `affiliate` (his affiliate ID). Dropping them here
+			// meant the chat's ledger and its free prompt text could not name what he had already
+			// answered in the panel. They are copied under the SAME names and in the SAME value
+			// ranges (never renamed), and — the kernel's own rule for the affiliate ID, mirrored
+			// here — an answer from an earlier turn survives a later patch that does not speak
+			// about the key.
+			$wi_prev  = isset( $current[ $k ] ) && is_array( $current[ $k ] ) ? $current[ $k ] : array();
+			$wi_frame = array(
 				'provider' => isset( $v['provider'] ) ? sanitize_text_field( (string) $v['provider'] ) : '',
 				'url'      => isset( $v['url'] ) ? esc_url_raw( (string) $v['url'] ) : '',
 			);
+			foreach ( array( 'route', 'card', 'affiliate' ) as $wi_carry ) {
+				if ( ! array_key_exists( $wi_carry, $v ) && isset( $wi_prev[ $wi_carry ] ) ) {
+					$wi_frame[ $wi_carry ] = $wi_prev[ $wi_carry ];
+				}
+			}
+			if ( array_key_exists( 'route', $v ) ) {
+				$wi_route = is_scalar( $v['route'] ) ? sanitize_key( (string) $v['route'] ) : '';
+				if ( in_array( $wi_route, array( 'own', 'other', 'external' ), true ) ) {
+					$wi_frame['route'] = $wi_route;
+				}
+			}
+			if ( array_key_exists( 'card', $v ) ) {
+				// The same words the panel's own switch sends; anything unrecognised reads as the
+				// full card, exactly as the kernel's commerce_card_mode() reads it.
+				$wi_card          = is_scalar( $v['card'] ) ? strtolower( trim( (string) $v['card'] ) ) : '';
+				$wi_frame['card'] = in_array( $wi_card, array( 'short', 'compact', 'kurz', '1', 'on', 'yes', 'true' ), true ) ? 'short' : 'full';
+			}
+			if ( array_key_exists( 'affiliate', $v ) ) {
+				$wi_frame['affiliate'] = is_scalar( $v['affiliate'] ) ? sanitize_text_field( (string) $v['affiliate'] ) : '';
+			} elseif ( array_key_exists( 'affiliate_id', $v ) ) {
+				$wi_frame['affiliate'] = is_scalar( $v['affiliate_id'] ) ? sanitize_text_field( (string) $v['affiliate_id'] ) : '';
+			}
+			$current[ $k ] = $wi_frame;
 		} elseif ( 'reminder_frame' === $k ) {
 			$current[ $k ] = sanitize_text_field( is_scalar( $v ) ? (string) $v : wp_json_encode( $v ) );
 		} elseif ( 'schedule' === $k && is_array( $v ) ) {
@@ -5613,6 +7083,43 @@ function wi_agent_chat_merge_facts( $current, $patch, $protected = array(), $rol
 			// gekuerzt und von Gedankenstrichen gereinigt, damit der Host nie einen ueberlangen
 			// Titel bestaetigt, den der Build spaeter still kappt.
 			$current[ $k ] = wi_agent_chat_boundary_title( $v );
+		} elseif ( 'language' === $k ) {
+			// KEINE BEHAUPTUNG OHNE DECKUNG (Tobias 2026-10-01, am lebenden Beispiel gemessen).
+			//
+			// Befund: die Faktenleiste zeigte „LANGUAGE (RECOGNISED FROM YOUR TEXT): English" —
+			// genau der Zusatz, der „ich habe das aus deinem Text erkannt" bedeutet — und der
+			// Bau (wi_prompter_facts_to_text()) liest denselben Wert. Das Modell schickt die
+			// Sprache aber in der Schreibweise eines Gebietsschemas ('en-US', 'pt-BR', 'EN',
+			// ' english '), und KEINE davon ist ein Schluessel in
+			// wi_prompter_language_options() (dort steht nur die Kurzform 'en'). Der alte
+			// Else-Zweig schrieb den Wert deshalb so, wie er kam — und der Bau fand ihn nicht
+			// wieder: er fiel auf seinen Rueckfall zurueck (damals Deutsch, jetzt Englisch),
+			// waehrend die Zeile daneben „English" behauptete. Beide Zeilen widersprachen sich.
+			// (KORREKTUR 2026-10-01, Pruefer-Befund: hier stand, boundary_clean_text() habe
+			// 'en-US' zu 'enUS' verstuemmelt. Das ist FALSCH — nachgemessen bleiben 'en-US' und
+			// 'en_US' unveraendert. Der Schaden war „kein gueltiger Schluessel", nicht
+			// „verstuemmelt".)
+			//
+			// Richtig ist: den Wert auf die Kurzform bringen und dabei NUR umzuschreiben, was
+			// erkennbar dieselbe Sprache ist. Zwei Schreibweisen kommen aus dem Modell:
+			// 'es' (kurz) und 'es-MX', 'en_US', 'es_ES' (mit Region). Nur die Region wird
+			// abgeschnitten — ein Bindestrich wird dabei wie ein Unterstrich behandelt, sonst
+			// fiel genau die Form durch, die das Modell am haeufigsten schickt ('en-US').
+			// WICHTIG UND ABSICHTLICH NICHT ueber wi_prompter_handoff_locale(): die bildet
+			// JEDEN unbekannten Wert auf 'en_US' ab (nachgemessen: 'kli' -> 'en_US', 'xx' ->
+			// 'en_US'). Fuer die Uebergabe an ein fremdes Programm ist dieser ehrliche Rueckfall
+			// richtig; hier waere er genau der Fehler, den dieser Zweig beendet — aus einem
+			// unbrauchbaren Wert wuerde still Englisch, waehrend die Zeile daneben etwas anderes
+			// behauptet. Deshalb: keinen Rueckfall, sondern das Feld in Ruhe lassen.
+			// Den Wert durch dieselbe Reinigung wie jedes andere Feld schicken (sie tauscht
+			// Gedankenstriche und normalisiert Platzhalter — sie entfernt KEINE Zeichen, das ist
+			// eine Korrektur zum ersten Anlauf: die Behauptung, sie haette 'en-US' verstuemmelt,
+			// war falsch) und danach die Region abschneiden.
+			$wi_spec_raw  = strtolower( trim( wi_agent_chat_boundary_clean_text( is_scalar( $v ) ? (string) $v : '' ) ) );
+			$wi_spec_lang = preg_replace( '/^([a-z]{2,3})[_-][a-z]{2,4}.*$/', '$1', $wi_spec_raw );
+			if ( in_array( $wi_spec_lang, array_keys( wi_prompter_language_options() ), true ) ) {
+				$current[ $k ] = $wi_spec_lang;
+			}
 		} else {
 			$current[ $k ] = wi_agent_chat_boundary_clean_text( sanitize_text_field( (string) $v ) );
 		}
@@ -5973,6 +7480,424 @@ function wi_agent_chat_last_assistant_text( $history ) {
 		}
 	}
 	return '';
+}
+
+/**
+ * #Verlauf (Tobias 2026-09-26): H2 — Aufgabengrenze im Verlauf.
+ *
+ * Heuristik (konservativ, deterministisch, kein Modell):
+ * - "Folgebezug": die Host-Nachricht beginnt mit einem Zitat-Prefix ("> …", markierter Text)
+ *   ODER ist eine reine Bestaetigung ("ja/passt/ok/weiter/genau/…", hoechstens drei solche
+ *   Woerter). Dann wird NIE geschnitten.
+ * - "abgeschlossene Aktion": die letzte Assistenten-Antwort (role agent|assistant) traegt selbst
+ *   den Fertig-Marker ("Done:" / "now reads" / "now saved").
+ * Nur wenn BEIDES zutrifft, fallen alle Turns bis einschliesslich dieser Antwort weg; uebrig
+ * bleibt, was danach kommt (die neue Host-Nachricht). Sonst null = Verlauf unveraendert.
+ *
+ * Warum konservativ: ein falscher Schnitt wuerde Kontext verlieren; ein verpasster Schnitt ist
+ * nur die bisherige (unveraenderte) Sicht. Der Client spiegelt dieselbe Regel, damit die
+ * Ein-Zeilen-Zusammenfassung (H3) exakt die wegfallenden Turns benennt.
+ *
+ * @param array  $recent  Verlauf [{role, content}], bereits auf das Fenster gekuerzt.
+ * @param string $message Neue Host-Nachricht.
+ * @return array|null {recent: array, summary: string} bei einem Schnitt, sonst null.
+ */
+function wi_agent_chat_recent_trim_at_task_boundary( $recent, $message ) {
+	if ( ! is_array( $recent ) || empty( $recent ) ) {
+		return null;
+	}
+	if ( wi_agent_chat_message_is_follow_up( $message ) ) {
+		return null;
+	}
+	$last = -1;
+	for ( $i = count( $recent ) - 1; $i >= 0; $i-- ) {
+		$role = isset( $recent[ $i ]['role'] ) ? strtolower( (string) $recent[ $i ]['role'] ) : '';
+		if ( 'assistant' === $role || 'agent' === $role ) {
+			$last = $i;
+			break;
+		}
+	}
+	if ( $last < 0 ) {
+		return null;
+	}
+	$content = isset( $recent[ $last ]['content'] ) ? (string) $recent[ $last ]['content'] : '';
+	if ( ! wi_agent_chat_assistant_text_is_finished_action( $content ) ) {
+		return null;
+	}
+	$kept = array_values( array_slice( $recent, $last + 1 ) );
+	// Nichts bleibt uebrig: lieber unveraendert (z. B. wenn die neue Nachricht fehlt).
+	if ( empty( $kept ) ) {
+		return null;
+	}
+	$dropped = array_slice( $recent, 0, $last + 1 );
+	$flat    = trim( (string) preg_replace( '/\s+/u', ' ', $content ) );
+	$short   = ( function_exists( 'mb_substr' ) ? mb_substr( $flat, 0, 120 ) : substr( $flat, 0, 120 ) );
+	$summary = ( '' !== $short )
+		? ( 'Earlier in this chat: ' . count( $dropped ) . ' turns; last finished: ' . $short )
+		: ( 'Earlier in this chat: ' . count( $dropped ) . ' turns.' );
+	return array(
+		'recent'  => $kept,
+		'summary' => $summary,
+	);
+}
+
+/**
+ * #Verlauf: ist die Host-Nachricht ein reiner Folge-/Bestaetigungsbezug (siehe H2-Heuristik)?
+ *
+ * @param string $message Host-Nachricht.
+ * @return bool
+ */
+function wi_agent_chat_message_is_follow_up( $message ) {
+	$m = (string) $message;
+	if ( '' === trim( $m ) ) {
+		return true;
+	}
+	// Zitat-Prefix (markierter Text) => Bezug auf den vorhandenen Anker, kein neues Ziel.
+	if ( preg_match( '/^\s*>/u', $m ) ) {
+		return true;
+	}
+	$norm = strtolower( trim( (string) preg_replace( '/\s+/u', ' ', (string) preg_replace( '/[.,!?;:„“"\'’()\[\]]/u', ' ', $m ) ) ) );
+	if ( '' === $norm ) {
+		return true;
+	}
+	$confirm = array( 'ja', 'yes', 'ok', 'okay', 'passt', 'pass', 'weiter', 'genau', 'gerne', 'gern', 'super', 'danke', 'gut', 'richtig', 'korrekt', 'perfekt', 'stimmt', 'nein', 'no', 'nope', 'yep', 'sure', 'continue', 'perfect', 'great', 'right', 'thanks', 'thx', 'bitte', 'mach', 'macht', 'los', 'so', 'das', 'nicht', 'nun', 'mal', 'weiterhin' );
+	if ( in_array( $norm, $confirm, true ) ) {
+		return true;
+	}
+	// Konservativ fuer H2: bei bis zu 4 Woertern reicht EIN Bestaetigungswort, damit normale
+	// deutsche Folgefloskeln ("ja bitte", "mach weiter", "weiter so", "das passt", "bitte nicht",
+	// "los") den Verlauf NICHT zerreissen (Prüfer-MITTEL). Im Zweifel: nicht schneiden.
+	$parts = explode( ' ', $norm );
+	if ( count( $parts ) <= 4 ) {
+		foreach ( $parts as $p ) {
+			if ( in_array( $p, $confirm, true ) ) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+/**
+ * #Verlauf: traegt eine Assistenten-Antwort selbst den Fertig-Marker einer Aktion?
+ *
+ * @param string $content Assistenten-Text.
+ * @return bool
+ */
+function wi_agent_chat_assistant_text_is_finished_action( $content ) {
+	$t = trim( (string) $content );
+	if ( '' === $t ) {
+		return false;
+	}
+	// Offene Frage in DERSELBEN Antwort => die naechste Host-Nachricht ist die ANTWORT darauf,
+	// kein neues Ziel -> NIE abschneiden (Prüfer-MITTEL).
+	if ( false !== strpos( $t, '?' ) ) {
+		return false;
+	}
+	// Breite, locale-unabhaengige Fertig-Marker (Prüfer-MITTEL: "Done:" ist uebersetzt und lautet
+	// auf Deutsch "Fertig:"/"Erledigt:").
+	if ( preg_match( '/\b(?:done|finished)\s*:/i', $t ) ) {
+		return true;
+	}
+	if ( preg_match( '/\bnow\s+(?:reads|saved|set|updated|live)\b/i', $t ) ) {
+		return true;
+	}
+	if ( preg_match( '/\b(?:fertig|erledigt|gespeichert|gesetzt|aktualisiert|geaendert|geändert)\b/iu', $t ) ) {
+		return true;
+	}
+	if ( preg_match( '/\b(?:wurde|ist|sind)\s+(?:jetzt\s+)?(?:gespeichert|gesetzt|geaendert|geändert|aktualisiert)\b/iu', $t ) ) {
+		return true;
+	}
+	return false;
+}
+
+/**
+ * #Verlauf Weg C (Tobias 2026-09-26): Kategorie der Host-Nachricht als Auswahl-Signal.
+ *
+ * KEIN Intent-Parser, keine scharfe Entscheidung — nur ein grobes Themen-Etikett (dieselben
+ * Oberflaechen wie der Kernel-Katalog), damit wi_agent_chat_select_context() fruehere Turns
+ * DESSELBEN Themas behalten kann. Reihenfolge: spezifisch vor allgemein.
+ *
+ * @param string $message Host-Nachricht.
+ * @return string Kategorie-Slug oder '' (kein Anhaltspunkt).
+ */
+function wi_agent_chat_context_category( $message ) {
+	$m = (string) $message;
+	$m = function_exists( 'mb_strtolower' ) ? mb_strtolower( $m ) : strtolower( $m );
+	$m = function_exists( 'wi_fea_norm_text' ) ? wi_fea_norm_text( $m ) : trim( (string) $m );
+	if ( '' === $m ) {
+		return '';
+	}
+	$map = array(
+		'webhook' => array( 'webhook', 'zapier', 'make.com', 'integration' ),
+		'leads'   => array( 'lead', 'anmeldung', 'anmeldungen', 'registr', 'teilnehmer', 'wer hat', 'who registered', 'registrations' ),
+		'mail'    => array( 'mail', 'email', 'e-mail', 'bestätigung', 'bestaetigung', 'erinnerung', 'reminder', 'confirmation', 'betreff', 'absender' ),
+		'cta'     => array( 'cta', 'call to action', 'angebot', 'offer' ),
+		// #Prüfer-Fix (MITTEL): breite Symbol-/Kurz-Token raus ('#', 'line', 'hex' allein) — sie
+		// trafen zufaellig (URL-Fragmente, "online") und machten Turns unentfernbar.
+		'farbe'   => array( 'farbe', 'farben', 'colour', 'color', 'hintergrund' ),
+		'bild'    => array( 'bild', 'foto', 'grafik', 'image', 'photo', 'picture', 'logo' ),
+		'video'   => array( 'video', 'youtube', 'animation', 'embed', 'mp4', '100ms', 'daily', 'stream' ),
+		'termin'  => array( 'datum', 'uhrzeit', 'dauer', 'zeitzone', 'termin', 'schedule', 'duration', 'timezone', 'wann' ),
+		'status'  => array( 'veröffentlich', 'veroeffentlich', 'publish', 'live', 'countdown', 'geschlossen', 'closed', 'status' ),
+		'raum'    => array( 'raum', 'room', 'webinarraum', 'lobby' ),
+		'text'    => array( 'zeile', 'headline', 'überschrift', 'ueberschrift', 'untertitel', 'titel', 'text', 'button', 'knopf', 'wortlaut', 'wording' ),
+	);
+	foreach ( $map as $cat => $words ) {
+		foreach ( $words as $w ) {
+			$w = (string) $w;
+			if ( '' === $w ) {
+				continue;
+			}
+			// #Prüfer-Fix (MITTEL): Wortgrenzen statt strpos — sonst traf 'live' jedes "Live-Webinar".
+			if ( preg_match( '/\b' . preg_quote( $w, '/' ) . '\b/u', $m ) ) {
+				return $cat;
+			}
+		}
+	}
+	return '';
+}
+
+/**
+ * #Verlauf Weg C (Tobias 2026-09-26): der Themen-Schluessel eines Turns.
+ *
+ * (a) markierter Zitat-Block -> normalisierter Ankertext (der Rueckbezug auf dieselbe Stelle);
+ * (b) sonst die Kategorie der Nachricht (wi_agent_chat_context_category);
+ * (c) sonst ''.
+ *
+ * @param string $message      Host-Nachricht.
+ * @param array  $payload_data Payload dieses Turns (liest 'quote_block').
+ * @return string Normalisierter, kleingeschriebener Schluessel oder ''.
+ */
+function wi_agent_chat_context_task_key( $message, $payload_data = array() ) {
+	$payload_data = is_array( $payload_data ) ? $payload_data : array();
+	if ( isset( $payload_data['quote_block'] ) && is_array( $payload_data['quote_block'] ) ) {
+		$qb     = $payload_data['quote_block'];
+		$anchor = '';
+		if ( ! empty( $qb['text'] ) ) {
+			$anchor = (string) $qb['text'];
+		} elseif ( ! empty( $qb['path'] ) ) {
+			$anchor = (string) $qb['path'];
+		}
+		if ( '' !== trim( $anchor ) ) {
+			$n = function_exists( 'wi_fea_norm_text' ) ? wi_fea_norm_text( $anchor ) : trim( $anchor );
+			return function_exists( 'mb_strtolower' ) ? mb_strtolower( $n ) : strtolower( $n );
+		}
+	}
+	return wi_agent_chat_context_category( $message );
+}
+
+/**
+ * #Verlauf Weg C (Tobias 2026-09-26): relevante Turns AUSWAEHLEN statt hart abschneiden.
+ *
+ * Regel (konservativ, deterministisch, kein Modell):
+ *  - die letzten $keep_last Turns bleiben IMMER erhalten (der letzte nie wegwerfen);
+ *  - zusaetzlich alle FRUEHEREN Turns, deren (normalisierter, kleingeschriebener) Inhalt den
+ *    Themen-Schluessel traegt — das ist der Rueckbezug auf dasselbe Thema (z. B. dieselbe
+ *    zitierte Zeile);
+ *  - reisst danach das Byte-Budget, fallen die AELTESTEN nicht-passenden Turns weg, bis es
+ *    passt (nie die letzten $keep_last, nie den letzten Turn);
+ *  - weggeworfene Turns werden zu EINEM kurzen Satz zusammengefasst (nur dann).
+ *
+ * @param array  $recent       Verlauf [{role, content}].
+ * @param string $message      Neue Host-Nachricht.
+ * @param array  $payload_data Payload dieses Turns (liest 'quote_block').
+ * @param int    $keep_last    Anzahl immer behaltener letzter Turns.
+ * @param int    $budget_bytes Byte-Deckel fuer wp_json_encode(recent).
+ * @return array{recent: array, summary: string}
+ */
+function wi_agent_chat_select_context( $recent, $message, $payload_data = array(), $keep_last = 6, $budget_bytes = 8000 ) {
+	$recent = is_array( $recent ) ? array_values( $recent ) : array();
+	if ( empty( $recent ) ) {
+		return array( 'recent' => array(), 'summary' => '' );
+	}
+	$keep_last    = max( 1, (int) $keep_last );
+	$budget_bytes = max( 1000, (int) $budget_bytes );
+	$n            = count( $recent );
+	// Indizes >= drop_floor liegen im geschuetzten Fenster und werden nie entfernt.
+	$drop_floor = max( 0, $n - $keep_last );
+	$task_key   = wi_agent_chat_context_task_key( $message, $payload_data );
+
+	// Themen-Treffer NUR unter den frueheren Turns suchen (die letzten bleiben ohnehin).
+	$match = array();
+	if ( '' !== $task_key ) {
+		// Ist der Schluessel eine Kategorie (kein Zitat-Anker), matchen Turns DERSELBEN
+		// Kategorie (ueber deren Inhalt klassifiziert); sonst der normalisierte Anker-Substring.
+		$wi_known_cats = array( 'webhook', 'leads', 'mail', 'cta', 'farbe', 'bild', 'video', 'termin', 'status', 'raum', 'text' );
+		$wi_is_cat     = in_array( $task_key, $wi_known_cats, true );
+		for ( $i = 0; $i < $drop_floor; $i++ ) {
+			$c = isset( $recent[ $i ]['content'] ) ? (string) $recent[ $i ]['content'] : '';
+			if ( $wi_is_cat ) {
+				if ( wi_agent_chat_context_category( $c ) === $task_key ) {
+					$match[ $i ] = true;
+				}
+				continue;
+			}
+			$cn = function_exists( 'wi_fea_norm_text' ) ? wi_fea_norm_text( $c ) : trim( $c );
+			$cn = function_exists( 'mb_strtolower' ) ? mb_strtolower( $cn ) : strtolower( $cn );
+			if ( '' !== $cn && false !== strpos( $cn, $task_key ) ) {
+				$match[ $i ] = true;
+			}
+		}
+	}
+
+	$kept_idx = range( 0, $n - 1 );
+	$dropped  = array();
+	// Entfernbar sind (in chronologischer Reihenfolge, aelteste zuerst) nur aeltere Nicht-Treffer.
+	$removable = array();
+	for ( $i = 0; $i < $drop_floor; $i++ ) {
+		if ( empty( $match[ $i ] ) ) {
+			$removable[] = $i;
+		}
+	}
+	while ( ! empty( $removable ) ) {
+		$wi_sel_arr = array();
+		foreach ( $kept_idx as $wi_k ) {
+			$wi_sel_arr[] = $recent[ $wi_k ];
+		}
+		$json = function_exists( 'wp_json_encode' ) ? wp_json_encode( $wi_sel_arr ) : json_encode( $wi_sel_arr );
+		if ( strlen( (string) $json ) <= $budget_bytes ) {
+			break;
+		}
+		$rm       = array_shift( $removable );
+		$dropped[] = $rm;
+		$kept_idx = array_values( array_diff( $kept_idx, array( $rm ) ) );
+	}
+
+	// #Prüfer-Fix (MITTEL): haelt das Byte-Budget auch dann, wenn zu viele THEMEN-Treffer es
+	// reissen. Danach fallen die AELTESTEN Treffer (nie das geschuetzte Fenster/das letzte Turn).
+	if ( ! empty( $match ) ) {
+		$wi_match_oldest = array_keys( $match );
+		sort( $wi_match_oldest );
+		while ( ! empty( $wi_match_oldest ) ) {
+			$wi_sel_arr = array();
+			foreach ( $kept_idx as $wi_k ) {
+				$wi_sel_arr[] = $recent[ $wi_k ];
+			}
+			$json = function_exists( 'wp_json_encode' ) ? wp_json_encode( $wi_sel_arr ) : json_encode( $wi_sel_arr );
+			if ( strlen( (string) $json ) <= $budget_bytes ) {
+				break;
+			}
+			$rm = array_shift( $wi_match_oldest );
+			if ( null === $rm || ! in_array( $rm, $kept_idx, true ) ) {
+				continue;
+			}
+			$dropped[] = $rm;
+			$kept_idx  = array_values( array_diff( $kept_idx, array( $rm ) ) );
+		}
+	}
+
+	$kept = array();
+	foreach ( $kept_idx as $wi_k ) {
+		$kept[] = $recent[ $wi_k ];
+	}
+	// Sicherheit: den LETZTEN Turn nie wegwerfen (auch wenn das Budget reisst).
+	if ( ! empty( $recent ) ) {
+		$last_turn = $recent[ $n - 1 ];
+		if ( empty( $kept ) || $kept[ count( $kept ) - 1 ] !== $last_turn ) {
+			$kept[] = $last_turn;
+		}
+	}
+
+	$summary = '';
+	if ( ! empty( $dropped ) ) {
+		$last_dropped_text = '';
+		foreach ( $dropped as $wi_d ) {
+			$c = isset( $recent[ $wi_d ]['content'] ) ? (string) $recent[ $wi_d ]['content'] : '';
+			$c = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $c ) ) );
+			if ( '' !== $c ) {
+				$last_dropped_text = ( function_exists( 'mb_substr' ) ? mb_substr( $c, 0, 120 ) : substr( $c, 0, 120 ) );
+			}
+		}
+		$summary = ( '' !== $last_dropped_text )
+			? ( 'Earlier in this chat: ' . count( $dropped ) . ' turns were left out; last: ' . $last_dropped_text )
+			: ( 'Earlier in this chat: ' . count( $dropped ) . ' turns on other topics were left out.' );
+	}
+	return array( 'recent' => $kept, 'summary' => $summary );
+}
+
+/**
+ * #K4 (Tobias 2026-09-26): leere Werte rekursiv aus einem Payload-Block entfernen.
+ *
+ * Nur leere Strings, null, leere Arrays und die 0-Defaults (int/float 0) fallen raus — jedes
+ * inhaltliche Feld bleibt. Booleans (false) bleiben absichtlich stehen (echte Zustandswerte).
+ * Listen behalten ihre Reihenfolge (array_values).
+ *
+ * @param mixed $value Beliebiger Wert.
+ * @return mixed Bereinigt.
+ */
+function wi_agent_chat_strip_empty_values( $value ) {
+	if ( ! is_array( $value ) ) {
+		return $value;
+	}
+	$is_list = true;
+	$i       = 0;
+	foreach ( $value as $k => $v ) {
+		if ( $k !== $i ) {
+			$is_list = false;
+			break;
+		}
+		$i++;
+	}
+	$out = array();
+	foreach ( $value as $k => $v ) {
+		$r = wi_agent_chat_strip_empty_values( $v );
+		// #Prüfer-Fix (HOCH, 2026-09-26): NUR leere Strings und null entfernen. 0 / 0.0 / false /
+		// "0" sind ECHTE Zustandswerte (funnel-Counts, Termin-Dauer, Transparenz) und bleiben.
+		// Leere Gruppen bleiben als [] stehen — der Gruppenschluessel selbst wird nie entfernt.
+		if ( null === $r ) {
+			continue;
+		}
+		if ( is_string( $r ) && '' === trim( $r ) ) {
+			continue;
+		}
+		$out[ $k ] = $r;
+	}
+	return $is_list ? array_values( $out ) : $out;
+}
+
+/**
+ * #K4 (Tobias 2026-09-26; Prüfer-Fix HOCH): target_campaign schlanker — aber die Vertrags-/
+ * Prompt-Schluessel bleiben IMMER erhalten (cta_settings, live_ctas, video_settings,
+ * tier2_settings, tier3_settings, schedule_fields, funnel, date/time/timezone/duration_minutes,
+ * published …). Nur INNERHALB der Gruppen fallen leere Strings/null weg. Kein inhaltlicher Wert
+ * geht verloren; 0/false bleiben.
+ *
+ * @param array $tc target_campaign-State.
+ * @return array
+ */
+function wi_agent_chat_strip_target_campaign( $tc ) {
+	if ( ! is_array( $tc ) ) {
+		return $tc;
+	}
+	$out = array();
+	foreach ( $tc as $k => $v ) {
+		$out[ $k ] = is_array( $v ) ? wi_agent_chat_strip_empty_values( $v ) : $v;
+	}
+	return $out;
+}
+
+/**
+ * #K2 (Tobias 2026-09-26): die letzte echte Aenderung als kurzer Anker merken.
+ *
+ * Pro Kampagne + Host als Transient (6 h); neue Zeile ersetzt die alte. So hat ein knapper
+ * Folge-Befehl ("mach es fett") im naechsten Turn einen klaren Bezug.
+ *
+ * @param int    $campaign_id Ziel-Kampagne.
+ * @param string $line        Host-nahe Zeile (z. B. 'last change: a visible line now reads "Tobias"').
+ * @return void
+ */
+function wi_fea_note_last_change( $campaign_id, $line ) {
+	$campaign_id = (int) $campaign_id;
+	$user_id     = (int) get_current_user_id();
+	$line        = trim( (string) $line );
+	if ( $campaign_id < 1 || $user_id < 1 || '' === $line ) {
+		return;
+	}
+	if ( function_exists( 'mb_strlen' ) && mb_strlen( $line ) > 300 ) {
+		$line = ( function_exists( 'mb_substr' ) ? mb_substr( $line, 0, 300 ) : substr( $line, 0, 300 ) ) . '…';
+	}
+	set_transient( 'wi_fea_last_change_' . $campaign_id . '_' . $user_id, $line, 6 * HOUR_IN_SECONDS );
 }
 
 /**
@@ -7258,6 +9183,280 @@ function wi_agent_chat_parse_color_request( $message ) {
 }
 
 /**
+ * Deterministisches Netz fuer den Tausch Video/Bild -> eingebaute Animation (A2, Tobias 2026-09-26).
+ *
+ * Das Modell soll den Tausch laut Prompt (wi_agent_chat_animation_section, A1) selbst ueber
+ * wi_reg_use_animation ausfuehren. Gemessen bleibt das aber ein Flake: mal behauptet es den
+ * Tausch ohne Write, mal verweist es aufs Studio. Traegt der Host-Satz eindeutig den Wunsch
+ * "Animation statt Video/Bild", schreibt der Server den Tausch JETZT deterministisch — dieselbe
+ * Form wie das Farben-Netz (wi_agent_chat_parse_color_request). NUR fuer die Mini-/FEA-
+ * Oberflaeche; der Studio-Build-Offer bleibt unangetastet.
+ *
+ * Erkannt wird nur, wenn ALLE DREI Kriterien zutreffen (case-insensitive, Wortgrenzen):
+ *   1. Quell-Wort  — das, was ersetzt werden soll (video|bild|image|foto|photo|embed|youtube|mp4|player|media).
+ *   2. Ziel-Wort   — die eingebaute Animation (animation|hero_animation|wi-reg-hero|animiert).
+ *   3. Tausch-Verb — tausch*|ersetz*|wechsel*|statt|mach*|nimm*|replace*|switch*|use|zeig*|show.
+ * Frage-/Konjunktiv-Guard: "Soll ich das Video gegen eine Animation tauschen?" ist keine
+ * Anweisung (wi_fea_is_question_or_hedge) -> kein Write.
+ *
+ * @param string $message Host-Satz.
+ * @return array|null Intent-Array (intent/source/target/verb) oder null.
+ */
+function wi_agent_chat_parse_animation_swap( $message ) {
+	$msg = trim( (string) $message );
+	if ( '' === $msg ) {
+		return null;
+	}
+	// #Prüfer-Fix (NIEDRIG): nur der GETIPPTE Rest zaehlt — ein markiertes Zitat davor (" > ...")
+	// darf das Ziel-Wort nicht liefern.
+	if ( function_exists( 'wi_fea_parse_quote_prefix' ) ) {
+		$q   = wi_fea_parse_quote_prefix( $msg );
+		$msg = trim( (string) $q['rest'] );
+	}
+	if ( '' === $msg ) {
+		return null;
+	}
+	$l = function_exists( 'mb_strtolower' ) ? mb_strtolower( $msg ) : strtolower( $msg );
+	// Frage-/Konjunktiv-Guard, BREITER (Prüfer-MITTEL): Indikativ/Aussage darf nie feuern.
+	if ( wi_fea_is_question_or_hedge( $msg ) ) {
+		return null;
+	}
+	if ( preg_match( '/\b(?:kann ich|kannst du|könnte|koennte|wie (?:kann|tausch\w*|ersetz\w*|wechsel\w*)|soll ich|sollte ich|can i|could you|how (?:do|can) i|would you)\b|i\'?d like|ich möchte|ich moechte|instead of/u', $l ) ) {
+		return null;
+	}
+	$src  = '(?:video|bild|image|foto|photo|embed|youtube|mp4|player|media)\w*';
+	$tgt  = '(?:hero_animation|wi-reg-hero|animation|animiert)\w*';
+	$verb = '(?:tausch|ersetz|wechsel|replace|switch|swap)\w*';
+	$conn = '(?:gegen|durch|mit|for|with|by|to|zu|auf)';
+	// #Prüfer-Fix (HOCH): RICHTUNG erzwingen — NUR Video/Bild -> Animation. Sonst wuerde
+	// "Ersetze die Animation durch ein Video" (Rueckweg) faelschlich die Animation schreiben.
+	$forward = false;
+	// (1) Verb ... Quelle ... Konnektor ... Ziel ("Tausche das Video gegen eine Animation").
+	if ( preg_match( '/\b' . $verb . '\b[^.!?]{0,60}\b' . $src . '\b[^.!?]{0,20}\b' . $conn . '\b[^.!?]{0,20}\b' . $tgt . '\b/iu', $l ) ) {
+		$forward = true;
+	}
+	// (2) Quelle ... Konnektor ... Ziel OHNE Verb ("Video gegen Animation").
+	if ( ! $forward && preg_match( '/\b' . $src . '\b[^.!?]{0,20}\b' . $conn . '\b[^.!?]{0,20}\b' . $tgt . '\b/iu', $l ) ) {
+		$forward = true;
+	}
+	// (3) Ziel ... statt/instead of ... Quelle ("Animation statt Video").
+	if ( ! $forward && preg_match( '/\b' . $tgt . '\b[^.!?]{0,20}\b(?:statt|instead of)\b[^.!?]{0,20}\b' . $src . '\b/iu', $l ) ) {
+		$forward = true;
+	}
+	// (4) statt/instead of ... Quelle ... Ziel ("mach mir statt dem Video eine Animation").
+	if ( ! $forward && preg_match( '/\b(?:statt|instead of)\b[^.!?]{0,20}\b' . $src . '\b[^.!?]{0,40}\b' . $tgt . '\b/iu', $l ) ) {
+		$forward = true;
+	}
+	if ( ! $forward ) {
+		return null;
+	}
+	// Gegenrichtung ausschliessen: Ziel ... Konnektor ... Quelle ("Animation durch ein Video").
+	if ( preg_match( '/\b' . $tgt . '\b[^.!?]{0,20}\b' . $conn . '\b[^.!?]{0,20}\b' . $src . '\b/iu', $l ) ) {
+		return null;
+	}
+	return array( 'intent' => 'video_to_animation' );
+}
+
+/**
+ * Deterministisches Netz fuer die Angebots-Bitte („put an offer in the room") — §1, Tobias 2026-09-29.
+ *
+ * Gemessen auf dem Cloudways-Staging (4.20.33, echter Turn ueber wi_agent_chat_turn, Kampagne
+ * 90001): die Panel-Instruktion („Put an offer in the room for this webinar and walk me through it
+ * one question at a time … Build it") landete im generischen change_offer-Satz
+ * („Give me the exact value (for example "47 minutes" or "#112233"), then I set it.") — note
+ * change_offer, kein Build, keine Chips. Ursache: `wi_agent_chat_frontend_fallback_mode()` liest das
+ * Wort „**time**" aus „one question at a **time**" als Aenderungsziel (`$change_target` enthaelt
+ * `\btime\b`) und der ganze Angebots-Wunsch verschwindet in diesem Satz. Die naechste Host-Antwort
+ * („WooCommerce on this site. Product 296, 50 percent off …") ergab prose_fallback, „One value is
+ * still missing: your voucher code" — und „Yes, do it." wieder nichts. Drei Sackgassen fuer genau
+ * das, was das Panel verspricht.
+ *
+ * Das Netz liest deshalb die Bitte selbst: Angebots-Kontext (Shop/Checkout + Angebot/Produkt, oder
+ * Angebot + Raum) und daraus die Werte (Produkt, Preis, Gutschein-Code, ausdrueckliches Fenster).
+ * Traegt der Satz Produkt UND Preis, baut der Server das Angebot JETZT ueber denselben EINEN
+ * Schritt, den das Panel geht (`wi_woo_offer_in_room` → `wi_woo_offer_setup()`); fehlt eines von
+ * beiden, fragt der Turn EINE Sache — mit konkreten Chips, nie mit dem Formular-Raetsel. Ein
+ * fehlender Gutschein-Code wird NICHT erfragt: ohne Code laesst WebinarIgnition einen anlegen
+ * („my own voucher code" heisst „ich will einen eigenen", nicht „ich kenne schon einen").
+ *
+ * @param string $message Host-Satz (vor dem Modell).
+ * @return array{product:string,offers:int[],price:string,price_type:string,coupon:string,window:string,route:string,affiliate:string,walk:bool}|null
+ *         `route` (''|own|other|external) und `affiliate` (''|ID) sind neu (2026-10-05): das Panel
+ *         kennt beide, das Netz hat sie nicht gelesen — siehe die Kommentare an ihrer Lesestelle
+ *         und im Aufrufer (`wi_woo_offer_in_room`-Argumente).
+ */
+function wi_agent_chat_parse_offer_request( $message ) {
+	$msg = trim( (string) $message );
+	if ( '' === $msg ) {
+		return null;
+	}
+	// Ein markiertes Zitat davor ist Kontext, nicht die Anweisung (wie beim Animations-Netz).
+	if ( function_exists( 'wi_fea_parse_quote_prefix' ) ) {
+		$q   = wi_fea_parse_quote_prefix( $msg );
+		$msg = trim( (string) $q['rest'] );
+	}
+	if ( '' === $msg ) {
+		return null;
+	}
+	// Eine Frage ist keine Bitte ("how does the offer work?").
+	if ( function_exists( 'wi_fea_is_question_or_hedge' ) && wi_fea_is_question_or_hedge( $msg ) ) {
+		return null;
+	}
+	$l = function_exists( 'mb_strtolower' ) ? mb_strtolower( $msg ) : strtolower( $msg );
+
+	// (1) Werte zuerst: Preis, damit der Kontext auch an einer reinen Antwort haengt
+	//     ("Product 296, 50 % off" ist die Antwort auf die Panel-Frage und traegt kein Angebots-Wort).
+	$price = '';
+	$type  = 'percent';
+	if ( preg_match( '/(\d{1,4}(?:[.,]\d{1,2})?)\s*(?:%|percent|prozent|pct)/iu', $msg, $m ) ) {
+		$price = str_replace( ',', '.', $m[1] );
+		$type  = 'percent';
+	} elseif ( preg_match( '/(?:\$|usd|eur|€)\s*(\d{1,6}(?:[.,]\d{1,2})?)/iu', $msg, $m ) ) {
+		$price = str_replace( ',', '.', $m[1] );
+		$type  = 'fixed';
+	} elseif ( preg_match( '/(\d{1,6}(?:[.,]\d{1,2})?)\s*(?:off|rabatt|discount|nachlass)\b/iu', $msg, $m ) ) {
+		$price = str_replace( ',', '.', $m[1] );
+		$type  = 'fixed';
+	}
+
+	$shop  = (bool) preg_match( '/\b(?:woocommerce|woo|shop|checkout|kasse|warenkorb|cart|digistore|freemius|stripe|tally|elopage|shopify|thrivecart|paypal|produkt|product)\b/u', $l );
+	$offer = (bool) preg_match( '/\b(?:offer\w*|angebot\w*|voucher\w*|coupon\w*|gutschein\w*|rabatt\w*|discount\w*)\b/u', $l );
+	$room  = (bool) preg_match( '/\b(?:room|raum|cta|overlay|sidebar|webinar|participant\w*|teilnehmer\w*)\b/u', $l );
+
+	// (0) Will der Host ueberhaupt bauen — oder fragt/erzaehlt er nur? Ein Satz ohne Bitte und
+	//     ohne Werte bleibt beim Modell (z. B. "WooCommerce offer" als Stichwort). "time" aus
+	//     "one question at a time" zaehlt hier ausdruecklich NICHT als Wert (das war der Fehler).
+	$wants_build = (bool) preg_match( '/\b(?:build|put|place|set\s*up|setup|create|add|make|store|install|integrate|connect|erstelle\w*|erstell\w*|erzeug\w*|bau\w*|leg\w*|stell\w*|setz\w*|mach\w*|einricht\w*|integrier\w*|verbind\w*|hinzu\w*|füg\w*|fueg\w*)\b/u', $l );
+	// Die Panel-Instruktion bittet ausdruecklich um eine Fuehrung Frage fuer Frage.
+	$walk = (bool) preg_match( '/\b(?:walk me through|step by step|one question at a time|one at a time|question by question|führ\w*\s+mich|fuehr\w*\s+mich|schritt\s+für\s+schritt|schritt\s+fuer\s+schritt|frage\s+für\s+frage|frage\s+fuer\s+frage)\b/u', $l );
+
+	// Ein Angebots-Kontext: Shop/Produkt plus Angebot oder Preis, oder Angebot plus Raum.
+	if ( ! ( ( $shop && ( $offer || '' !== $price ) ) || ( $offer && ( $room || $wants_build ) ) ) ) {
+		return null;
+	}
+	// Reine Warenkorb-Mechanik ohne Angebots-/Raum-Wort ist kein Angebot fuers Webinar
+	// ("Add product 296 to the cart with 20 % off").
+	if ( ! $offer && ! $room && preg_match( '/\b(?:add[- ]?to[- ]?cart|warenkorb|cart)\b/u', $l ) ) {
+		return null;
+	}
+
+	// (2) Produkt — die Checkout-URL eines fremden Shops ODER die Produkt-ID des eigenen.
+	$product = '';
+	if ( preg_match( '#https?://[^\s"\'<>)]+#i', $msg, $m ) ) {
+		$url = trim( $m[0], ' .,;' );
+		if ( '' !== $url ) {
+			$product = $url;
+		}
+	}
+	// Mehrere Produkte NUR bei eindeutigen Trennern: "296+297", "296/297", "296,297" (Komma
+	// DIREKT vor der Ziffer) oder "296 and 297". Bewusst NICHT "296, 50 % off" — lieber ein
+	// Produkt zu wenig als ein erfundenes zweites CTA (dieselbe Richtung wie bei der
+	// wi_at-Erkennung: unsere CTA einmal zu viel aktualisieren ist harmlos, ein fremdes
+	// CTA zu ueberschreiben nicht).
+	$numeric = array();
+	if ( preg_match( '/\b(?:product|produkt|artikel|item)s?(?:\s*id)?\s*[:#]?\s*((?:\d{1,9})(?:(?:\s*[+\/]\s*|,(?=\d)|\s+(?:and|und)\s+)(?:\d{1,9}))*)/iu', $msg, $m ) ) {
+		$numeric = array_values( array_filter( array_map( 'absint', preg_split( '/\s*(?:[+\/]|,|\band\b|\bund\b)\s*/i', $m[1] ) ) ) );
+	} elseif ( preg_match( '/\b(?:product|produkt)s?\b/iu', $msg ) ) {
+		// Genau EINE Zahl im Satz: die erste, die kein Preis ist.
+		if ( preg_match_all( '/\b(\d{1,9})\b/', $msg, $mm ) ) {
+			foreach ( $mm[1] as $one ) {
+				$one_pos = strpos( $msg, (string) $one );
+				$after   = ( false === $one_pos ) ? '' : substr( $msg, $one_pos + strlen( (string) $one ), 8 );
+				if ( preg_match( '/^\s*(?:%|percent|prozent|pct|off|rabatt|discount)/i', $after ) ) {
+					continue; // das ist der Preis, nicht das Produkt
+				}
+				$numeric = array( absint( $one ) );
+				break;
+			}
+		}
+	}
+	$offers = array();
+	if ( ! empty( $numeric ) ) {
+		if ( '' === $product ) {
+			$product = (string) $numeric[0];
+		}
+		if ( count( $numeric ) > 1 ) {
+			$offers = array_slice( $numeric, 1 );
+		}
+	}
+
+	// Ohne Produkt UND ohne Bitte bleibt der Satz beim Modell (blosse Erwaehnung).
+	if ( '' === $product && ! $wants_build && ! $walk ) {
+		return null;
+	}
+
+	// (3) Gutschein-Code — nur wenn der Host ausdruecklich einen nennt ("code: FUND3WOO50").
+	$coupon = '';
+	if ( preg_match( '/(?:code|voucher|coupon|gutschein)\s*(?:is|ist|:|=|#)?\s*["\']?([A-Za-z0-9][A-Za-z0-9\-_]{3,29})["\']?/iu', $msg, $m ) ) {
+		$cand = (string) $m[1];
+		// "my own voucher code, and the price holds…" -> "and"/"off" ist kein Code: ein Code
+		// traegt eine Ziffer ODER ist durchgehend gross geschrieben.
+		if ( preg_match( '/\d/', $cand ) || ( function_exists( 'mb_strtoupper' ) ? $cand === mb_strtoupper( $cand ) : $cand === strtoupper( $cand ) ) ) {
+			$coupon = $cand;
+		}
+	}
+
+	// (4) Fenster — nur ein ausdrueckliches Datum. "until the end of the webinar" ist der Normalfall
+	//     und bleibt LEER (das ist die Zusage, nicht ein fehlender Wert).
+	$window = '';
+	if ( preg_match( '/(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?/', $msg, $m ) ) {
+		$window = $m[1] . ( isset( $m[2] ) && '' !== $m[2] ? ' ' . $m[2] : '' );
+	}
+
+	// (5) DER WEG („route") — Grossplan §0, 2026-10-05: „Chat-Weg kennt `route` noch nicht".
+	//
+	// Die Panel-Instruktion fragt ausdruecklich ZUERST, wie der Host verkauft („where my checkout
+	// lives (WooCommerce on this site, a shop on another site, or an external provider …)"), und
+	// der eine Schritt kennt die Antwort laengst (`route` own|other|external →
+	// wi_woo_cta_coupon_route_provider()). Das Netz hat sie nie gelesen: der Aufruf ging ohne
+	// route los, und damit entschied ALLEIN der Host-Name der Adresse, welcher Anbieter-Tag
+	// geschrieben wird (inc/wi-woo-cta-coupon.php:2097-2101) — ein Angebot auf dem Link eines
+	// externen Anbieters konnte als Woo-Angebot mit `add-to-cart` und signiertem Token hinausgehen.
+	// Gelesen werden nur die Worte, die das Panel selbst anbietet; ist keines dabei, bleibt der
+	// Wert leer und alles verhaelt sich wie bisher. Nennt ein Satz MEHRERE Wege, ist er eine
+	// Aufzaehlung und keine Antwort (die Panel-Instruktion selbst nennt alle drei) — dann bleibt
+	// der Wert leer, statt einen Weg zu raten.
+	$wi_way = array();
+	if ( preg_match( '/\b(?:digistore|freemius|stripe|paypal|thrivecart|elopage|copecart|tally|shopify|drittanbieter|extern(?:er|al)?)\b/u', $l ) ) {
+		$wi_way[] = 'external';
+	}
+	if ( preg_match( '/\b(?:another|other|foreign|different)\s+(?:site|shop|domain|store)\b|\bandere[rn]?\s+(?:seite|shop|domain|webseite|website)\b|\bfremde[rn]?\s+(?:shop|seite|domain)\b/u', $l ) ) {
+		$wi_way[] = 'other';
+	}
+	if ( preg_match( '/\b(?:this site|own shop|our shop)\b|\bdiese[r]?\s+(?:seite|shop)\b|\beigen(?:er|e|en)\s+shop\b|\bmein(?:er|en)?\s+shop\b|\bhiesige[r]?\s+shop\b/u', $l ) ) {
+		$wi_way[] = 'own';
+	}
+	$route = ( 1 === count( $wi_way ) ) ? (string) $wi_way[0] : '';
+
+	// (6) Die Affiliate-ID — Grossplan §1, 2026-10-05: „Der freie Prompt-Text nennt die
+	//     Affiliate-ID noch nicht." Sie reist wie im Panel mit dem Angebot (dort das Feld
+	//     `affiliate_id`, im Rahmen der Schluessel `affiliate`), damit der eine Schritt sie in den
+	//     EINEN Parameter setzen kann, den der Anbieter dafuer dokumentiert
+	//     (wi_agent_checkout_apply_affiliate_param()). Bewusst streng: nur wenn das Wort
+	//     „affiliate" dasteht UND das folgende Wort eine Ziffer traegt — sonst wuerde aus
+	//     „affiliate parameter" oder „affiliate link" ein Anbieter-Wort als ID. Eine ID ohne
+	//     Ziffer (reiner Benutzername) bleibt dem Modell ueberlassen.
+	$affiliate = '';
+	if ( preg_match( '/\baffiliate[\s_-]*(?:id|user[\s_-]*id|nummer|number|kennung)?\s*(?:is|ist|:|=|#|nummer|number)?\s*["\']?([A-Za-z0-9][A-Za-z0-9._\-]{0,99})["\']?/iu', $msg, $m ) ) {
+		if ( preg_match( '/\d/', (string) $m[1] ) ) {
+			$affiliate = (string) $m[1];
+		}
+	}
+
+	return array(
+		'product'    => (string) $product,
+		'offers'     => array_values( array_unique( array_map( 'absint', $offers ) ) ),
+		'price'      => (string) $price,
+		'price_type' => (string) $type,
+		'coupon'     => (string) $coupon,
+		'window'     => (string) $window,
+		'route'      => (string) $route,
+		'affiliate'  => (string) $affiliate,
+		'walk'       => $walk,
+	);
+}
+
+/**
  * Deterministic guard against a STRAY WEBINAR ID hijacking the build target (Deep-Flow #4).
  *
  * A webinar id pasted inside the host's text ("Webinar-ID 205") must never flip New -> Improve.
@@ -7282,6 +9481,21 @@ function wi_agent_chat_parse_color_request( $message ) {
 function wi_agent_chat_enforce_target( $facts_in, $out, $message, $ui_target = null, $is_frontend = false, $recent = null, $module = '', $payload_data = array() ) {
 	if ( ! is_array( $out ) || empty( $out['ok'] ) || ! isset( $out['facts'] ) || ! is_array( $out['facts'] ) ) {
 		return $out;
+	}
+	// #ORT-Garantie fuer Text-Drafts (Tobias 2026-09-26, A′): bei einem MARKIERTEN Zitat-Turn muss
+	// der replace_text-Anker die markierte Zeile sein. Erfindet das Modell einen Anker (gemessen:
+	// "Tobias B" statt der tatsaechlich markierten Zeile), wird der Anker auf den markierten
+	// Blocktext gesetzt — der Ersatztext bleibt der des Modells. So greift der Apply garantiert
+	// die markierte Stelle (kein "Anker nicht gefunden").
+	if ( $is_frontend && isset( $out['text_draft'] ) && is_array( $out['text_draft'] )
+		&& 'replace_text' === ( isset( $out['text_draft']['kind'] ) ? (string) $out['text_draft']['kind'] : '' )
+		&& isset( $payload_data['quote_block'] ) && is_array( $payload_data['quote_block'] )
+		&& ! empty( $payload_data['quote_block']['text'] ) ) {
+		$wi_qa_marked = (string) $payload_data['quote_block']['text'];
+		$wi_qa_anchor = isset( $out['text_draft']['anchor'] ) ? (string) $out['text_draft']['anchor'] : '';
+		if ( '' !== $wi_qa_marked && wi_fea_norm_text( $wi_qa_anchor ) !== wi_fea_norm_text( $wi_qa_marked ) ) {
+			$out['text_draft']['anchor'] = $wi_qa_marked;
+		}
 	}
 	// Tobias 2026-09-12 (hart): EIN Zug = EINE Frage. Die Prompt-Regel steht bereits hart in
 	// wi-node-ai-relay/src/prompt/agent-chat-base.txt:256 ("NEVER TWO QUESTIONS WITH ONE FLAT ROW") —
@@ -7461,6 +9675,64 @@ function wi_agent_chat_enforce_target( $facts_in, $out, $message, $ui_target = n
 	// switch-Stufe NACH dieser Pruefung). Ist er gesetzt, bleibt die vom Server angehaengte
 	// "Done:"-Zeile unangetastet; ohne das Gitter wuerde ein echter Titel-Write, der die
 	// Erfolgszeile selbst traegt, faelschlich durch die ehrliche Zeile ersetzt.
+	// #Last-Resort-Netz (Tobias 2026-09-26, A′): MARKIERTER Zitat-Turn. Hat das Modell die markierte
+	// Stelle NICHT getroffen (kein replace_text auf die markierte Zeile, kein wi_reg_page_edit), aber
+	// der Host hat eine KLARE kurze Ersatz-Zeile getippt (reine Ersetzung ODER "ändern in: X"),
+	// ersetzt der Server die markierte Stelle selbst ueber den Blockpfad. KEIN Intent-Parser: die
+	// Absicht ist durch die Markierung + die reine Ersatz-Zeile klar. Eine ANWEISUNG ("mach die
+	// Farbe gruen") ist keine reine Ersetzung und loest das Netz nie aus.
+	if ( $is_frontend
+		&& empty( $out['changed'] ) && empty( $out['mail_draft'] ) && empty( $out['studio_handoff'] )
+		&& empty( $out['ask'] ) && empty( $out['options'] )
+		&& isset( $payload_data['quote_block'] ) && is_array( $payload_data['quote_block'] )
+		&& ! empty( $payload_data['quote_block']['path'] ) && ! empty( $payload_data['quote_block']['text'] )
+		&& function_exists( 'wi_fea_strip_replacement_text' )
+		&& wi_agent_chat_question_count( (string) $message ) < 1
+		&& class_exists( 'WI_Capability_Kernel' ) ) {
+		$wi_ln_marked = (string) $payload_data['quote_block']['text'];
+		// Hat das Modell die markierte Stelle selbst getroffen?
+		$wi_ln_hit = false;
+		if ( isset( $out['text_draft'] ) && is_array( $out['text_draft'] )
+			&& 'replace_text' === ( isset( $out['text_draft']['kind'] ) ? (string) $out['text_draft']['kind'] : '' ) ) {
+			$wi_ln_hit = ( wi_fea_norm_text( (string) ( isset( $out['text_draft']['anchor'] ) ? $out['text_draft']['anchor'] : '' ) ) === wi_fea_norm_text( $wi_ln_marked ) );
+		}
+		if ( ! empty( $out['build']['action'] ) && 'invoke' === $out['build']['action']
+			&& 'wi_reg_page_edit' === sanitize_key( (string) ( isset( $out['build']['tool'] ) ? $out['build']['tool'] : '' ) ) ) {
+			$wi_ln_hit = true;
+		}
+		// Nur eine KLARE reine Ersatz-Zeile zulassen (keine Anweisung).
+		$wi_ln_rest = (string) ( wi_fea_parse_quote_prefix( (string) $message )['rest'] );
+		$wi_ln_new  = '';
+		if ( '' !== trim( $wi_ln_rest ) && wi_fea_is_pure_replacement( $wi_ln_rest ) ) {
+			$wi_ln_new = wi_fea_strip_replacement_text( $wi_ln_rest );
+		} elseif ( preg_match( '/^(?:ändern?|aendern?|ändere|ersetze[n]?|tausche[n]?|change|replace|swap)\s*(?:in|zu|auf|durch|mit|to|with)\s*:?\s*(.+)$/iu', trim( $wi_ln_rest ), $wi_ln_m ) ) {
+			$wi_ln_new = wi_fea_strip_replacement_text( $wi_ln_m[1] );
+		}
+		$wi_ln_id      = ( null !== $ui_target && (int) $ui_target > 0 )
+			? (int) $ui_target
+			: (int) ( isset( $payload_data['target_campaign']['id'] ) ? $payload_data['target_campaign']['id'] : 0 );
+		$wi_ln_surface = isset( $payload_data['quote_block']['surface'] ) ? (string) $payload_data['quote_block']['surface'] : 'registration';
+		$wi_ln_surface = in_array( $wi_ln_surface, array( 'registration', 'thankyou', 'webinar' ), true ) ? $wi_ln_surface : 'registration';
+		if ( ! $wi_ln_hit && $wi_ln_id > 0 && '' !== $wi_ln_new && wi_fea_norm_text( $wi_ln_new ) !== wi_fea_norm_text( $wi_ln_marked ) ) {
+			$wi_ln_res = WI_Capability_Kernel::invoke(
+				'wi_reg_page_edit',
+				array( 'id' => $wi_ln_id, 'surface' => $wi_ln_surface, 'path' => (string) $payload_data['quote_block']['path'], 'text' => $wi_ln_new )
+			);
+			if ( ! empty( $wi_ln_res['ok'] ) ) {
+				$out['say']        = sprintf(
+					/* translators: %s: the new line text */
+					__( 'Done: the highlighted line now reads "%s".', 'webinar-ignition' ),
+					$wi_ln_new
+				);
+				$out['note']       = 'invoke_applied';
+				$out['changed']    = true;
+				$out['options']    = array();
+				$out['build']      = null; // keinen zweiten (falschen) Tool-Lauf zulassen
+				$out['text_draft'] = null;
+			}
+		}
+	}
+
 	if ( empty( $out['build']['action'] )
 		&& empty( $out['changed'] )
 		&& empty( $out['text_draft'] )
@@ -7584,6 +9856,214 @@ function wi_agent_chat_enforce_target( $facts_in, $out, $message, $ui_target = n
 					$is_frontend
 				);
 			}
+			// #Animation-Sicherheitsnetz (A2, Tobias 2026-09-26): das Modell hat einen Change
+			// behauptet, aber keinen wi_reg_use_animation-Lauf geliefert. Traegt der Satz eindeutig
+			// "Animation statt Video/Bild" ("tausche das Video gegen die Animation", "replace the
+			// video with the animation"), baut der Server die eingebaute Animation JETZT
+			// deterministisch ein — dieselbe Form wie das Farben-Netz direkt darueber. Kein
+			// "tell me the wording", kein Studio: die Animation ist eingebaut und immer Sache des
+			// Mini. Bestaetigt wird nur aus dem Read-back (pages_placed / slides_empty); fehlt
+			// genau EIN Fakt, fragt der Turn hier; fehlen ZWEI, setzt er studio_handoff — dieselbe
+			// Semantik wie der wi_reg_use_animation-Zweig im invoke-Pfad.
+			$wi_anim_intent = wi_agent_chat_parse_animation_swap( (string) $message );
+			if ( is_array( $wi_anim_intent ) && $final_id > 0 && class_exists( 'WI_Capability_Kernel' ) ) {
+				$wi_anim_res = WI_Capability_Kernel::invoke( 'wi_reg_use_animation', array( 'id' => $final_id ) );
+				$say_now     = trim( (string) ( isset( $out['say'] ) ? $out['say'] : '' ) );
+				if ( ! empty( $wi_anim_res['ok'] ) ) {
+					$wi_anim_data   = ( isset( $wi_anim_res['data'] ) && is_array( $wi_anim_res['data'] ) ) ? $wi_anim_res['data'] : array();
+					// #Geltungsbereich (Tobias 2026-09-27): die Meldung nennt die Seiten mit Titel,
+					// fragt bei mehreren nach der gemeinten Seite und fragt ausdruecklich nach jeder
+					// Seite, die wegen einer Host-Aenderung ausgelassen wurde (pages_skipped_edited).
+					$wi_anim_report = wi_agent_chat_animation_result_line( $wi_anim_data );
+					$wi_anim_line   = (string) $wi_anim_report['line'];
+					if ( ! empty( $wi_anim_report['studio_handoff'] ) ) {
+						// Der versprochene Studio-Knopf haengt an genau diesem Flag.
+						$out['studio_handoff'] = true;
+					}
+					$out['say']         = ( '' !== $say_now ) ? $say_now . "\n\n" . $wi_anim_line : $wi_anim_line;
+					$out['note']        = 'invoke_applied';
+					// #Ehrlichkeit (Tobias 2026-10-05, Prüfer FUND 6b): a run that changed nothing
+					// (every page skipped, no type switched) must not set the [reload] flag nor a
+					// last_change anchor — the host would otherwise be told there was a change and
+					// the next terse follow-up would point at a change that never happened.
+					$wi_anim_did_change = ! empty( $wi_anim_data['changed'] );
+					$out['changed']     = $wi_anim_did_change;
+					$out['invoke_data'] = $wi_anim_data;
+					// #K2 (Prüfer-NIEDRIG): den frischen Animations-Write als Kontext-Anker merken.
+					if ( $is_frontend && $wi_anim_did_change ) {
+						wi_fea_note_last_change( (int) $final_id, 'last change: ' . $wi_anim_line );
+					}
+				} else {
+					$wi_anim_reason = ! empty( $wi_anim_res['error'] ) ? (string) $wi_anim_res['error'] : '';
+					$wi_anim_line   = ( '' !== $wi_anim_reason )
+						? sprintf(
+							/* translators: %s: the reason the animation could not be placed */
+							__( 'I could not place the animation, nothing changed. Reason: %s', 'webinar-ignition' ),
+							$wi_anim_reason
+						)
+						: __( 'I could not place the animation. Nothing changed.', 'webinar-ignition' );
+					$out['say']  = ( '' !== $say_now ) ? $say_now . "\n\n" . $wi_anim_line : $wi_anim_line;
+					$out['note'] = 'invoke_failed';
+				}
+				$out['options'] = array();
+				return wi_agent_chat_turn_contract(
+					$out,
+					isset( $out['facts'] ) ? $out['facts'] : $facts_in,
+					$payload_data,
+					$is_frontend
+				);
+			}
+			// #Angebots-Netz (§1, Tobias 2026-09-29): das Modell hat auf „put an offer in the room"
+			// nichts Strukturiertes geliefert — gemessen fiel genau diese Bitte in den
+			// change_offer-Satz („Give me the exact value …"), weil das Wort „time" aus „one
+			// question at a time" als Aenderungsziel gelesen wird, und die naechste Antwort in
+			// prose_fallback („One value is still missing: your voucher code"). Das Panel
+			// verspricht aber „der Agent fuehrt durch alle Fragen und baut am Ende". Traegt der
+			// Host-Satz ein Angebot mit Produkt UND Preis, baut der Server es JETZT ueber
+			// denselben einen Schritt wie das Panel (wi_woo_offer_in_room → wi_woo_offer_setup);
+			// fehlt eines von beiden, fragt der Turn EINE Sache mit konkreten Chips. Ein fehlender
+			// Gutschein-Code wird nie erfragt — ohne Code legt WebinarIgnition einen an.
+			$wi_offer_intent = wi_agent_chat_parse_offer_request( (string) $message );
+			if ( is_array( $wi_offer_intent ) && $final_id > 0 && class_exists( 'WI_Capability_Kernel' ) ) {
+				$wi_offer_product = (string) $wi_offer_intent['product'];
+				$wi_offer_price   = (string) $wi_offer_intent['price'];
+				$wi_offer_say_now = trim( (string) ( isset( $out['say'] ) ? $out['say'] : '' ) );
+
+				// EINE Frage, wenn ein Wert wirklich fehlt — mit Vorschlag, nicht als Raetsel.
+				if ( '' === $wi_offer_product || '' === $wi_offer_price ) {
+					$wi_offer_walk    = ! empty( $wi_offer_intent['walk'] );
+					$wi_offer_missing = ( '' === $wi_offer_product ) ? ( $wi_offer_walk ? 'shop' : 'product' ) : 'price';
+					if ( 'shop' === $wi_offer_missing ) {
+						// Frage 1 des Panels: wo der Checkout lebt. Hier faengt die Fuehrung an.
+						$wi_offer_line = __( 'With pleasure — one question at a time. First: where does your checkout live?', 'webinar-ignition' );
+						$out['options'] = array(
+							__( 'WooCommerce on this site', 'webinar-ignition' ),
+							__( 'A shop on another site', 'webinar-ignition' ),
+							__( 'An external provider (Digistore, Freemius, Stripe …)', 'webinar-ignition' ),
+						);
+					} elseif ( 'product' === $wi_offer_missing ) {
+						$wi_offer_line = __( 'I can put the offer in the room — I need the product first. Tell me either the WooCommerce product id of this site (for example "296") or the checkout link of the shop the buyer should buy in.', 'webinar-ignition' );
+						$out['options'] = array(
+							__( 'WooCommerce on this site', 'webinar-ignition' ),
+							__( 'A shop on another site — I give you the checkout link', 'webinar-ignition' ),
+							__( 'An external provider (Digistore, Freemius, Stripe …)', 'webinar-ignition' ),
+						);
+					} else {
+						$wi_offer_line = sprintf(
+							/* translators: %s: the product the offer already carries (id or checkout link) */
+							__( 'Good — %s. One thing is still missing, then the offer is in the room: which price has to hold inside the webinar? A percentage (for example "50 % off") or a fixed amount.', 'webinar-ignition' ),
+							$wi_offer_product
+						);
+						$out['options'] = array(
+							__( '50 % off', 'webinar-ignition' ),
+							__( '30 % off', 'webinar-ignition' ),
+							__( 'A fixed amount off', 'webinar-ignition' ),
+						);
+					}
+					$out['say']  = ( '' !== $wi_offer_say_now ) ? $wi_offer_say_now . "\n\n" . $wi_offer_line : $wi_offer_line;
+					$out['note'] = 'offer_ask';
+					return wi_agent_chat_turn_contract(
+						$out,
+						isset( $out['facts'] ) ? $out['facts'] : $facts_in,
+						$payload_data,
+						$is_frontend
+					);
+				}
+
+				$wi_offer_args = array(
+					'id'         => (int) $final_id,
+					'product'    => $wi_offer_product,
+					'price'      => $wi_offer_price,
+					'price_type' => ( 'fixed' === (string) $wi_offer_intent['price_type'] ) ? 'fixed' : 'percent',
+				);
+				if ( ! empty( $wi_offer_intent['offers'] ) ) {
+					$wi_offer_args['offers'] = $wi_offer_intent['offers'];
+				}
+				if ( '' !== (string) $wi_offer_intent['coupon'] ) {
+					$wi_offer_args['coupon'] = (string) $wi_offer_intent['coupon'];
+				}
+				if ( '' !== (string) $wi_offer_intent['window'] ) {
+					$wi_offer_args['window'] = (string) $wi_offer_intent['window'];
+				}
+				// #Chat-Weg (2026-10-05, Grossplan §0): DER WEG reist wie im Panel mit — ohne ihn
+				// entscheidet allein der Host-Name der Adresse, welcher Anbieter-Tag geschrieben
+				// wird (wi_woo_offer_frame_from_input() liest `route` NUR, wenn es da ist, und
+				// raet sonst aus dem Host-Namen), und ein Angebot auf dem Link eines externen
+				// Anbieters kann als Woo-Angebot mit `add-to-cart` und signiertem Token
+				// hinausgehen. Quelle ist der Satz des Hosts; hat er den Weg in einem FRUEHEREN
+				// Zug beantwortet (das Panel fragt ihn zuerst), steht er in der Faktur
+				// (facts.commerce.route) — genau dieselben drei Worte, die das Panel sendet.
+				$wi_offer_route = (string) $wi_offer_intent['route'];
+				if ( '' === $wi_offer_route
+					&& isset( $facts_in['commerce']['route'] )
+					&& in_array( (string) $facts_in['commerce']['route'], array( 'own', 'other', 'external' ), true )
+				) {
+					$wi_offer_route = (string) $facts_in['commerce']['route'];
+				}
+				if ( '' !== $wi_offer_route ) {
+					$wi_offer_args['route'] = $wi_offer_route;
+				}
+				// #Chat-Weg (§1): die Affiliate-ID reist mit, wenn der Host sie in diesem Zug nennt
+				// oder sie schon in der Faktur steht. Nur dann — ein Zug, der ueber sie nichts
+				// sagt, darf seine gespeicherte Antwort nicht loeschen (dieselbe Regel wie im Panel:
+				// der Schluessel zaehlt, nicht der Inhalt).
+				$wi_offer_affiliate = (string) $wi_offer_intent['affiliate'];
+				if ( '' === $wi_offer_affiliate && isset( $facts_in['commerce']['affiliate'] ) && is_scalar( $facts_in['commerce']['affiliate'] ) ) {
+					$wi_offer_affiliate = (string) $facts_in['commerce']['affiliate'];
+				}
+				if ( '' !== $wi_offer_affiliate ) {
+					$wi_offer_args['affiliate'] = $wi_offer_affiliate;
+				}
+
+				$wi_offer_res  = WI_Capability_Kernel::invoke( 'wi_woo_offer_in_room', $wi_offer_args );
+				$wi_offer_data = ( isset( $wi_offer_res['data'] ) && is_array( $wi_offer_res['data'] ) ) ? $wi_offer_res['data'] : array();
+				$out['options'] = array();
+
+				if ( ! empty( $wi_offer_res['ok'] ) && ! empty( $wi_offer_data['placed'] ) ) {
+					// Der Host muss nichts nachliefern: ohne Code wurde einer angelegt.
+					$wi_offer_codes = ( isset( $wi_offer_data['codes'] ) && is_array( $wi_offer_data['codes'] ) ) ? array_filter( array_map( 'strval', $wi_offer_data['codes'] ) ) : array();
+					$wi_offer_line  = __( 'Done — the offer is in the room, where your participants really see it. Their button leads to the checkout, and the price holds for the webinar window.', 'webinar-ignition' );
+					if ( ! empty( $wi_offer_codes ) ) {
+						$wi_offer_line .= ' ' . sprintf(
+							/* translators: %s: the voucher code(s) that were created for the offer */
+							_n( 'Voucher: %s', 'Vouchers: %s', count( $wi_offer_codes ), 'webinar-ignition' ),
+							implode( ', ', $wi_offer_codes )
+						);
+					}
+					$out['say']  = ( '' !== $wi_offer_say_now ) ? $wi_offer_say_now . "\n\n" . $wi_offer_line : $wi_offer_line;
+					$out['note'] = 'offer_applied';
+					$out['changed'] = true;
+					$out['invoke_data'] = $wi_offer_data;
+					if ( $is_frontend && function_exists( 'wi_fea_note_last_change' ) ) {
+						wi_fea_note_last_change( (int) $final_id, 'last change: ' . $wi_offer_line );
+					}
+				} else {
+					// Ehrlich statt „fertig": was der Kernel wirklich meldet, plus der naechste Schritt.
+					$wi_offer_reason = ! empty( $wi_offer_res['error'] ) ? (string) $wi_offer_res['error'] : '';
+					if ( '' === $wi_offer_reason && ! empty( $wi_offer_data['notice'] ) ) {
+						$wi_offer_reason = (string) $wi_offer_data['notice'];
+					}
+					if ( '' === $wi_offer_reason ) {
+						$wi_offer_reason = __( 'the offer could not be placed in the room', 'webinar-ignition' );
+					}
+					$wi_offer_line = sprintf(
+						/* translators: %s: the reason the offer is not in the room */
+						__( 'I did not put the offer in the room. Reason: %s', 'webinar-ignition' ),
+						$wi_offer_reason
+					);
+					if ( ! empty( $wi_offer_data['next_step'] ) ) {
+						$wi_offer_line .= ' ' . (string) $wi_offer_data['next_step'];
+					}
+					$out['say']  = ( '' !== $wi_offer_say_now ) ? $wi_offer_say_now . "\n\n" . $wi_offer_line : $wi_offer_line;
+					$out['note'] = 'offer_blocked';
+				}
+				return wi_agent_chat_turn_contract(
+					$out,
+					isset( $out['facts'] ) ? $out['facts'] : $facts_in,
+					$payload_data,
+					$is_frontend
+				);
+			}
 			// #IntentFallback (Tobias 2026-09-15; R1 2026-09-15): DREI Modi. Der Wortlaut-Satz
 			// passt NUR fuer echte Text-/Wortlaut-Aenderungen. Aktions-/Feature-Wuensche, die der
 			// Mini an diesem Webinar nicht ausfuehren kann, bekommen die ehrliche Studio-Uebergabe
@@ -7592,6 +10072,7 @@ function wi_agent_chat_enforce_target( $facts_in, $out, $message, $ui_target = n
 			// change_offer-Zeile statt des Unsinns-Wortlauts (gemessen: "Ändere die Farbe des
 			// Buttons", "Ändere den Termin auf den 15.", "Setze die Dauer auf 47 Minuten").
 			$wi_mode = wi_agent_chat_frontend_fallback_mode( (string) $message );
+			$out['options'] = array();
 			if ( 'cannot' === $wi_mode ) {
 				// §47 (Tobias 2026-09-12/15): fuer Wuensche, die der Mini nachweislich nicht
 				// ausfuehren kann, ist die Uebergabe der ehrliche naechste Schritt. Der Server
@@ -7608,11 +10089,55 @@ function wi_agent_chat_enforce_target( $facts_in, $out, $message, $ui_target = n
 				$out['note'] = 'change_offer';
 				$out['say']  = __( 'I can change that right here. Give me the exact value (for example "47 minutes" or "#112233"), then I set it.', 'webinar-ignition' );
 			} else {
-				// 'text' (inkl. Unklares -> Default): der Wortlaut-Satz bleibt.
+				// 'text' (inkl. Unklares -> Default). #Marker (Tobias 2026-09-26, A′; Prüfer-HOCH):
+				// Kommt ein Zitat-/Bild-Marker mit, ist „Tell me the exact new wording" die falsche
+				// Zeile — die Stelle ist schon markiert. Dann EINE freundliche Frage mit der
+				// markierten Zeile als Chip (derselbe Sinn wie wi_fea_text_draft_fallback_ask),
+				// statt den Host den Wortlaut erneut suchen zu lassen.
+				$wi_qb = ( isset( $payload_data['quote_block'] ) && is_array( $payload_data['quote_block'] ) && ! empty( $payload_data['quote_block']['text'] ) && is_scalar( $payload_data['quote_block']['text'] ) );
 				$out['note'] = 'claimed_change_without_action';
-				$out['say']  = __( 'I have not saved that yet. Tell me the exact new wording (best in quotes) and I will change it directly — or I will draft it for you to apply.', 'webinar-ignition' );
+				$wi_net_done = false;
+				if ( $is_frontend && $wi_qb ) {
+					// #Last-Resort-Netz (Tobias 2026-09-26): hat das Modell auf einen MARKIERTEN
+					// Zitat-Turn NICHTS strukturiert geliefert, aber der Host hat eine kurze
+					// Ersatz-Zeile getippt, ersetzt der Server die markierte Stelle selbst ueber den
+					// Blockpfad (wi_reg_page_edit). Die Absicht ist durch die Markierung klar — kein
+					// Intent-Parser, nur die offensichtliche Ausfuehrung.
+					$wi_qb_path    = isset( $payload_data['quote_block']['path'] ) ? (string) $payload_data['quote_block']['path'] : '';
+					$wi_qb_surface = isset( $payload_data['quote_block']['surface'] ) ? (string) $payload_data['quote_block']['surface'] : 'registration';
+					$wi_qb_surface = in_array( $wi_qb_surface, array( 'registration', 'thankyou', 'webinar' ), true ) ? $wi_qb_surface : 'registration';
+					$wi_qb_text    = (string) $payload_data['quote_block']['text'];
+					$wi_net_id     = ( null !== $ui_target && (int) $ui_target > 0 ) ? (int) $ui_target : (int) ( isset( $payload_data['target_campaign']['id'] ) ? $payload_data['target_campaign']['id'] : 0 );
+					$wi_rest       = (string) ( wi_fea_parse_quote_prefix( (string) $message )['rest'] );
+					$wi_net_new    = wi_fea_strip_replacement_text( $wi_rest );
+					if ( '' !== $wi_qb_path && $wi_net_id > 0 && '' !== $wi_net_new
+						&& wi_fea_norm_text( $wi_net_new ) !== wi_fea_norm_text( $wi_qb_text )
+						&& class_exists( 'WI_Capability_Kernel' ) ) {
+						$wi_net_res = WI_Capability_Kernel::invoke(
+							'wi_reg_page_edit',
+							array( 'id' => $wi_net_id, 'surface' => $wi_qb_surface, 'path' => $wi_qb_path, 'text' => $wi_net_new )
+						);
+						if ( ! empty( $wi_net_res['ok'] ) ) {
+							$out['say'] = sprintf(
+								/* translators: %s: the new line text */
+								__( 'Done: the highlighted line now reads "%s".', 'webinar-ignition' ),
+								$wi_net_new
+							);
+							$out['note']    = 'invoke_applied';
+							$out['changed'] = true;
+							$wi_net_done    = true;
+						}
+					}
+				}
+				if ( ! $wi_net_done ) {
+					if ( $is_frontend && $wi_qb ) {
+						$out['say']     = __( 'I did not change anything yet. Tell me the new wording for the highlighted line and I will replace it directly.', 'webinar-ignition' );
+						$out['options'] = array( trim( (string) $payload_data['quote_block']['text'] ) );
+					} else {
+						$out['say'] = __( 'I have not saved that yet. Tell me the exact new wording (best in quotes) and I will change it directly — or I will draft it for you to apply.', 'webinar-ignition' );
+					}
+				}
 			}
-			$out['options'] = array();
 			// TURN-VERTRAG (Tobias 2026-09-15): change_offer / claimed_change_without_action
 			// setzen nur den ehrlichen Satz — der deterministische next_step fehlt hier noch.
 			// Dieser eine Pruefer ergaenzt ihn (cannot_do_offer traegt studio_handoff und ist
@@ -8085,10 +10610,46 @@ function wi_agent_chat_enforce_target( $facts_in, $out, $message, $ui_target = n
 		&& class_exists( 'WI_Capability_Kernel' ) ) {
 		$invoke_tool  = ( isset( $out['build']['tool'] ) && is_scalar( $out['build']['tool'] ) ) ? sanitize_key( (string) $out['build']['tool'] ) : '';
 		$invoke_args  = wi_agent_chat_sanitize_invoke_args( isset( $out['build']['args'] ) ? $out['build']['args'] : array() );
+		// #ORT-Garantie (Tobias 2026-09-26, A′): kommt ein markierter Zitat-Block mit und ruft das
+		// Modell wi_reg_page_edit, MUSS der Write genau den markierten Block treffen. Der Server
+		// nagelt Pfad + Seite fest (kein Pfad-Raten des Modells, kein falscher Block). Nur mit
+		// quote_block.path; sonst unveraendert. Kein Intent-Parser, nur die Ort-Sicherheit.
+		if ( $is_frontend && 'wi_reg_page_edit' === $invoke_tool && is_array( $invoke_args )
+			&& isset( $payload_data['quote_block'] ) && is_array( $payload_data['quote_block'] )
+			&& ! empty( $payload_data['quote_block']['path'] ) ) {
+			$wi_ort_id = ( null !== $ui_target && (int) $ui_target > 0 )
+				? (int) $ui_target
+				: (int) ( isset( $payload_data['target_campaign']['id'] ) ? $payload_data['target_campaign']['id'] : 0 );
+			if ( $wi_ort_id > 0 ) {
+				$invoke_args['id']   = $wi_ort_id;
+				$invoke_args['path'] = (string) $payload_data['quote_block']['path'];
+				$wi_ort_surface      = isset( $payload_data['quote_block']['surface'] ) ? (string) $payload_data['quote_block']['surface'] : 'registration';
+				$invoke_args['surface'] = in_array( $wi_ort_surface, array( 'registration', 'thankyou', 'webinar' ), true ) ? $wi_ort_surface : 'registration';
+				unset( $invoke_args['page_title'] );
+			}
+		}
 		$say_now      = trim( (string) ( isset( $out['say'] ) ? $out['say'] : '' ) );
 		$note_now     = trim( (string) ( isset( $out['note'] ) ? $out['note'] : '' ) );
 		// Felder VOR dem Leeren lesen; build immer leeren (kein zweiter Apply-Lauf im Browser).
 		$out['build'] = null;
+
+		// #P5 (Tobias 2026-10-14): the NOTE LEDGER belongs to this conversation — it is kept by
+		// the client and travels with every turn, so the kernel cannot reach it on its own. For
+		// target "notes" the server hands the current ledger to the call and takes the edited list
+		// back into the outgoing facts, which is exactly what the client adopts. Same shape as the
+		// #ORT-Garantie below: the server supplies what the model cannot know.
+		$wi_notes_in  = null;
+		if ( 'wi_replace_text' === $invoke_tool && is_array( $invoke_args )
+			&& isset( $invoke_args['target'] ) && 'notes' === sanitize_key( (string) $invoke_args['target'] ) ) {
+			if ( isset( $out['facts']['notes'] ) && is_array( $out['facts']['notes'] ) ) {
+				$wi_notes_in = $out['facts']['notes'];
+			} elseif ( isset( $facts_in['notes'] ) && is_array( $facts_in['notes'] ) ) {
+				$wi_notes_in = $facts_in['notes'];
+			} else {
+				$wi_notes_in = array();
+			}
+			$invoke_args['_notes_ledger'] = array_values( array_map( 'strval', $wi_notes_in ) );
+		}
 
 		$invoke_meta = null;
 		foreach ( WI_Capability_Kernel::list_tools() as $invoke_candidate ) {
@@ -8104,6 +10665,15 @@ function wi_agent_chat_enforce_target( $facts_in, $out, $message, $ui_target = n
 		// generische invoke-Weg tut das nicht — er wuerde bauen, ohne die Texte zu zeigen. Diese
 		// beiden Tools werden darum hier abgelehnt, statt still ueber den Side-Door-Weg zu bauen.
 		$invoke_dedicated = in_array( $invoke_tool, array( 'wi_create_webinar', 'wi_improve_webinar' ), true );
+		// #HC-Migration (Prüfer Runde 3, Tobias 2026-09-29): wi_import_hc_campaign LEGT ein neues
+		// Webinar an (und loescht bei replace_url die alte HC-Kampagne). Der Mini-Chat darf das
+		// nicht — es ist ein Studio-Fall (Katalog verbirgt das Tool, der HC-Migrations-Block sagt
+		// "runs in the Studio"). Der Katalog ist aber NUR Anzeige: ohne diese Zeile koennte ein
+		// Mini-Modell das Tool trotzdem ueber den generischen invoke-Weg ausfuehren. Nur die
+		// Frontend-Tuer wird gesperrt — das Backend/Studio MUSS importieren koennen.
+		if ( $is_frontend && 'wi_import_hc_campaign' === $invoke_tool ) {
+			$invoke_dedicated = true;
+		}
 		// F4 (Prüfer 2026-09-12): dieselbe Rate-Floor-Bremse wie an der Abilities-Tuer, bevor
 		// irgendetwas laeuft. Ohne rate_floor im Meta ist das ein No-op.
 		$invoke_floor = wi_agent_chat_invoke_rate_floor( $invoke_meta, $invoke_args );
@@ -8141,7 +10711,13 @@ function wi_agent_chat_enforce_target( $facts_in, $out, $message, $ui_target = n
 		} elseif ( $invoke_dedicated ) {
 			// F3: klare Host-Meldung statt eines Baus ohne Textvorschau. Der normale Weg bleibt
 			// die create/improve-Action (bzw. der Bau-Knopf), die die Texte zeigt und das Ja einsammelt.
-			$line        = __( 'Creating or improving a webinar runs through its own path so you see and approve the texts first — I cannot start it from this side door, and nothing was changed. Tell me in your own words what should be built or changed (for example "build it" or "change webinar #7") and I will use the normal path.', 'webinar-ignition' );
+			// #HC-Migration (Tobias 2026-09-29): die Migration legt ebenfalls ein Webinar an und
+			// laeuft im Studio — eigene, ehrliche Meldung statt "creating or improving".
+			if ( $is_frontend && 'wi_import_hc_campaign' === $invoke_tool ) {
+				$line = __( 'Migrating a webinar to Gutenberg creates a new webinar, so it runs in the Studio, not here. Nothing was changed — open the Studio from the panel above and pick this webinar there, or say which way you want it and I will hand it over.', 'webinar-ignition' );
+			} else {
+				$line = __( 'Creating or improving a webinar runs through its own path so you see and approve the texts first — I cannot start it from this side door, and nothing was changed. Tell me in your own words what should be built or changed (for example "build it" or "change webinar #7") and I will use the normal path.', 'webinar-ignition' );
+			}
 			$out['say']  = ( '' !== $say_now ) ? $say_now . "\n\n" . $line : $line;
 			$out['note'] = ( '' !== $note_now ) ? $note_now . ' invoke_needs_dedicated_path' : 'invoke_needs_dedicated_path';
 		} elseif ( ! empty( $invoke_meta['needs_confirm'] )
@@ -8160,26 +10736,93 @@ function wi_agent_chat_enforce_target( $facts_in, $out, $message, $ui_target = n
 			$out['say']  = ( '' !== $say_now ) ? $say_now . "\n\n" . $floor_line : $floor_line;
 			$out['note'] = ( '' !== $note_now ) ? $note_now . ' invoke_rate_limited' : 'invoke_rate_limited';
 		} else {
+			// #Undo-ueber-Blockpfad (Tobias 2026-09-26, A′): ein Block-Edit ueber wi_reg_page_edit
+			// (z. B. der ORT ueber quote_block.path) schreibt am text_draft-Apply vorbei. Hier den
+			// VOR-Zustand der Ziel-Seite sichern, damit "zurueck" auch diesen Write zurueckrollt —
+			// dieselbe Meta-Konvention wie wi_fea_apply_text_draft(). Nur Frontend, nur Block-Pfad.
+			$wi_invoke_undo = null;
+			if ( $is_frontend && 'wi_reg_page_edit' === $invoke_tool && is_array( $invoke_args ) && ! empty( $invoke_args['path'] ) ) {
+				$wi_undo_cid     = isset( $invoke_args['id'] ) ? (int) $invoke_args['id'] : 0;
+				$wi_undo_surface = isset( $invoke_args['surface'] ) ? (string) $invoke_args['surface'] : 'registration';
+				$wi_undo_surface = in_array( $wi_undo_surface, array( 'registration', 'thankyou', 'webinar' ), true ) ? $wi_undo_surface : 'registration';
+				$wi_undo_pid     = ( $wi_undo_cid > 0 && function_exists( 'wi_gb_page_id' ) )
+					? (int) wi_gb_page_id( $wi_undo_cid, ( 'thankyou' === $wi_undo_surface ) ? 'thankyou' : 'registration' )
+					: 0;
+				if ( $wi_undo_pid < 1 && $wi_undo_cid > 0 && function_exists( 'wi_fea_surface_post' ) ) {
+					$wi_undo_pid = (int) wi_fea_surface_post( $wi_undo_cid, $wi_undo_surface );
+				}
+				if ( $wi_undo_pid > 0 ) {
+					$wi_undo_post = get_post( $wi_undo_pid );
+					if ( $wi_undo_post && is_string( $wi_undo_post->post_content ) ) {
+						$wi_invoke_undo = array( 'post_id' => $wi_undo_pid, 'content' => (string) $wi_undo_post->post_content );
+					}
+				}
+			}
 			$invoke_res  = WI_Capability_Kernel::invoke( $invoke_tool, $invoke_args );
 			$invoke_ok   = ( is_array( $invoke_res ) && ! empty( $invoke_res['ok'] ) );
 			$invoke_data = ( $invoke_ok && isset( $invoke_res['data'] ) && is_array( $invoke_res['data'] ) ) ? $invoke_res['data'] : array();
+			// #P5 (Tobias 2026-10-14): den bearbeiteten Notiz-Zettel zurueck in die Fakten legen —
+			// das ist der Ausgang an der Tuer: der Client uebernimmt die neuen Fakten, also ist die
+			// gestrichene Zeile danach wirklich weg (kein zweiter Speicher).
+			if ( $invoke_ok && null !== $wi_notes_in && isset( $invoke_data['notes'] ) && is_array( $invoke_data['notes'] ) ) {
+				if ( ! isset( $out['facts'] ) || ! is_array( $out['facts'] ) ) {
+					$out['facts'] = ( isset( $facts_in ) && is_array( $facts_in ) ) ? $facts_in : array();
+				}
+				$out['facts']['notes'] = array_values( array_map( 'strval', $invoke_data['notes'] ) );
+				$out['facts_changed']  = true;
+			}
 			// F1 (Prüfer 2026-09-12): LESE-Tools (Kernel-scope 'read' bzw. annotations.readonly)
 			// melden keine Änderung und liefern Daten — sie dürfen nie "Done" bzw. "Nothing
 			// changed" sagen, sonst geht die gelesene Antwort verloren.
 			$invoke_is_read = ( isset( $invoke_meta['scope'] ) && 'read' === $invoke_meta['scope'] )
 				|| ( ! empty( $invoke_meta['annotations']['readonly'] ) );
+			// #Undo-ueber-Blockpfad (Tobias 2026-09-26): der Write ist wirklich gelandet (ok, kein
+			// Read) -> denselben Undo-Stand setzen wie der text_draft-Apply. Nur wenn der Post sich
+			// wirklich geaendert hat; ein ok ohne Aenderung legt keinen Undo-Stand an.
+			if ( $invoke_ok && ! $invoke_is_read && is_array( $wi_invoke_undo ) ) {
+				$wi_undo_fresh = get_post( (int) $wi_invoke_undo['post_id'] );
+				$wi_undo_after = ( $wi_undo_fresh && is_string( $wi_undo_fresh->post_content ) ) ? (string) $wi_undo_fresh->post_content : '';
+				if ( '' !== $wi_undo_after && $wi_undo_after !== (string) $wi_invoke_undo['content'] ) {
+					update_post_meta(
+						(int) $wi_invoke_undo['post_id'],
+						'_wi_fea_text_draft_undo',
+						array(
+							'content' => (string) $wi_invoke_undo['content'],
+							'after'   => $wi_undo_after,
+							'time'    => time(),
+							'post_id' => (int) $wi_invoke_undo['post_id'],
+						)
+					);
+				}
+			}
 
 			if ( ! $invoke_ok ) {
 				$err_reason = ( is_array( $invoke_res ) && ! empty( $invoke_res['error'] ) ) ? (string) $invoke_res['error'] : '';
-				$err_line   = ( '' !== $err_reason )
-					? sprintf(
-						/* translators: %s: the reason the tool could not be run */
-						__( 'I could not do that, nothing changed. Reason: %s', 'webinar-ignition' ),
-						$err_reason
-					)
-					: __( 'I could not do that. Nothing changed. Please try again.', 'webinar-ignition' );
-				$out['say']  = ( '' !== $say_now ) ? $say_now . "\n\n" . $err_line : $err_line;
-				$out['note'] = ( '' !== $note_now ) ? $note_now . ' invoke_failed' : 'invoke_failed';
+				// #HC-Migration-Usability (Tobias 2026-09-29): an HC campaign the edit tools refuse
+				// with hc_not_supported. The old path answered with the raw reason and left the host
+				// in a dead end (and, when the model wanted to ask something, the block swallowed the
+				// question). On the Mini surface the SERVER now sets the answer itself: a warm line,
+				// the migration as TAPPABLE CHIPS (3 ways, or 2 when adopting is not possible) and a
+				// "just ask me questions" chip. Tapping a migration chip hands over to the Studio in
+				// the NEXT turn (see wi_agent_chat_hc_choice below); the question chip keeps the chat
+				// open for technical questions. Server-set, never guessed from prose.
+				$hc_refusal = ( is_array( $invoke_res ) && isset( $invoke_res['code'] ) && 'hc_not_supported' === (string) $invoke_res['code'] );
+				if ( $hc_refusal && $is_frontend ) {
+					$hc_line = wi_agent_chat_hc_offer_line( $target_id );
+					$out['say']     = $hc_line['say'];
+					$out['options'] = $hc_line['options'];
+					$out['note']    = ( '' !== $note_now ) ? $note_now . ' hc_migration_offer' : 'hc_migration_offer';
+				} else {
+					$err_line = ( '' !== $err_reason )
+						? sprintf(
+							/* translators: %s: the reason the tool could not be run */
+							__( 'I could not do that, nothing changed. Reason: %s', 'webinar-ignition' ),
+							$err_reason
+						)
+						: __( 'I could not do that. Nothing changed. Please try again.', 'webinar-ignition' );
+					$out['say']  = ( '' !== $say_now ) ? $say_now . "\n\n" . $err_line : $err_line;
+					$out['note'] = ( '' !== $note_now ) ? $note_now . ' invoke_failed' : 'invoke_failed';
+				}
 			} elseif ( $invoke_is_read ) {
 				// F1: keine falsche Erfolgsmeldung. Die gelesenen Daten kompakt in `say` (das ist
 				// der Text, den das Modell im naechsten Zug wieder sieht) und roh als invoke_data,
@@ -8237,12 +10880,56 @@ function wi_agent_chat_enforce_target( $facts_in, $out, $message, $ui_target = n
 						__( 'Done: %s', 'webinar-ignition' ),
 						implode( ', ', $invoke_labels )
 					);
+					// #P1: EINE Liste der betroffenen Stellen + der Chip, der die Checkliste oeffnet.
+					$wi_fact_offer = wi_agent_chat_fact_change_offer( $invoke_data, $confirm, isset( $out['options'] ) ? (array) $out['options'] : array() );
+					$confirm       = $wi_fact_offer['line'];
+					if ( empty( $out['ask'] ) && ! empty( $wi_fact_offer['options'] ) ) {
+						$out['options'] = $wi_fact_offer['options'];
+					}
 					$out['say']  = ( '' !== $say_now ) ? $say_now . "\n\n" . $confirm : $confirm;
 					$out['note'] = ( '' !== $note_now ) ? $note_now . ' invoke_applied' : 'invoke_applied';
 					// F4 (Pruefer 2026-09-12): nur eine nicht-leere changed-Liste des Tools
 					// belegt einen echten Write. Ein ok ohne Liste kann ein Read/Check sein und
 					// bleibt ohne [Neu laden].
 					$out['changed'] = true;
+					// #K2 (Tobias 2026-09-26): den echten Write als kurzen Anker merken.
+					$wi_lc_invoke_id = isset( $invoke_args['id'] ) ? (int) $invoke_args['id'] : ( isset( $payload_data['target_campaign']['id'] ) ? (int) $payload_data['target_campaign']['id'] : 0 );
+					if ( $wi_lc_invoke_id > 0 ) {
+						if ( $is_frontend ) {
+							wi_fea_note_last_change( $wi_lc_invoke_id, 'last change: ' . $confirm );
+						}
+					}
+				} elseif ( 'wi_reg_use_animation' === $invoke_tool ) {
+					// #Animation (Tobias 2026-09-24): honest confirmation. The animation is
+					// placed as a capability tool and reports no changed-list, so the generic
+					// branch said only "Done: …". Two things can stay empty (slide 1 benefit,
+					// slide 2 host); the host must hear that and get the ONE missing question
+					// here — or be pointed to the big chat when two are missing.
+					// #Geltungsbereich (Tobias 2026-09-27): the line names the pages by title,
+					// asks which page was meant when several were touched, and asks about every
+					// page that was LEFT ALONE because the host had changed it himself.
+					$wi_anim_report = wi_agent_chat_animation_result_line( $invoke_data );
+					$wi_anim_line   = (string) $wi_anim_report['line'];
+					if ( ! empty( $wi_anim_report['studio_handoff'] ) ) {
+						// The promised Studio button hangs on exactly this flag — set it, or the
+						// host is told to click a button that never appears.
+						$out['studio_handoff'] = true;
+					}
+					$out['say']         = ( '' !== $say_now ) ? $say_now . "\n\n" . $wi_anim_line : $wi_anim_line;
+					$out['note']        = ( '' !== $note_now ) ? $note_now . ' invoke_applied' : 'invoke_applied';
+					// #Ehrlichkeit (Tobias 2026-10-05, Prüfer FUND 6b): only a real change opens the
+					// [reload] button and the last_change anchor. A pure skip run (pages_skipped_edited
+					// only, no type switch) changed nothing and must not pretend otherwise.
+					$wi_anim_did_change  = ! empty( $invoke_data['changed'] );
+					$out['changed']      = $wi_anim_did_change;
+					$out['invoke_data']  = $invoke_data;
+					// #K2 (Tobias 2026-09-26): den echten Write als kurzen Anker merken.
+					$wi_lc_invoke_id = isset( $invoke_args['id'] ) ? (int) $invoke_args['id'] : ( isset( $payload_data['target_campaign']['id'] ) ? (int) $payload_data['target_campaign']['id'] : 0 );
+					if ( $wi_anim_did_change && $wi_lc_invoke_id > 0 ) {
+						if ( $is_frontend ) {
+							wi_fea_note_last_change( $wi_lc_invoke_id, 'last change: ' . $wi_anim_line );
+						}
+					}
 				} else {
 					$invoke_label = ! empty( $invoke_meta['label'] ) ? (string) $invoke_meta['label'] : $invoke_tool;
 					// KURZLINK-ECHO (Tobias 2026-09-14): wi_create_short_link meldet keinen
@@ -8283,6 +10970,21 @@ function wi_agent_chat_enforce_target( $facts_in, $out, $message, $ui_target = n
 							__( 'Done: %s.', 'webinar-ignition' ),
 							$invoke_label
 						);
+					}
+					// #P5 (Tobias 2026-10-14): a note edit carries its own host-facing sentence
+					// (what was struck or reworded). Show THAT instead of the generic "Done" line —
+					// the host must see the line is really gone, not that a tool ran.
+					if ( 'wi_replace_text' === $invoke_tool
+						&& isset( $invoke_data['summary'] ) && '' !== trim( (string) $invoke_data['summary'] ) ) {
+						$confirm = trim( (string) $invoke_data['summary'] );
+					}
+					// #P1 (Tobias 2026-10-14): EINE Liste der betroffenen Stellen — SERVER-seitig,
+					// weil das Modell seine Antwort VOR dem Werkzeug-Aufruf schreibt und die Zeile
+					// im selben Zug nicht kennen kann. Eine Quelle: wi_agent_chat_fact_change_offer().
+					$wi_fact_offer = wi_agent_chat_fact_change_offer( $invoke_data, $confirm, isset( $out['options'] ) ? (array) $out['options'] : array() );
+					$confirm       = $wi_fact_offer['line'];
+					if ( empty( $out['ask'] ) && ! empty( $wi_fact_offer['options'] ) ) {
+						$out['options'] = $wi_fact_offer['options'];
 					}
 					$out['say']  = ( '' !== $say_now ) ? $say_now . "\n\n" . $confirm : $confirm;
 					$out['note'] = ( '' !== $note_now ) ? $note_now . ' invoke_applied' : 'invoke_applied';
@@ -8329,6 +11031,39 @@ function wi_agent_chat_enforce_target( $facts_in, $out, $message, $ui_target = n
 		isset( $out['facts'] ) ? $out['facts'] : $facts_in,
 		$payload_data,
 		$is_frontend
+	);
+}
+
+/**
+ * #P1 (Tobias 2026-10-14): die EINE Liste der betroffenen Stellen an eine Bestaetigungszeile haengen.
+ *
+ * GEMESSEN (echter Chat-Turn auf Staging, 2026-10-14): das Modell schreibt seine Antwort VOR dem
+ * Werkzeug-Aufruf — es kann "affected_places_line" im selben Zug also gar nicht kennen. Der Host
+ * sah darum nur "Done: Date and time, Time zone". Deshalb liefert der SERVER die Zeile und den
+ * Chip. Der Chip tippt der Host als naechste Nachricht an; dort oeffnet der Prompt die Checkliste
+ * und schreibt nichts ohne sein Ja (wi_regenerate_texts mit confirm).
+ *
+ * Eine Quelle fuer beide Schreib-Zweige des invoke-Pfads (changed-Liste und generische
+ * Bestaetigung), damit sich die Anzeige nicht in zwei Fassungen auseinanderzieht.
+ *
+ * @param array  $invoke_data Tool-Ergebnisdaten.
+ * @param string $line        Die bisher gebaute Bestaetigungszeile.
+ * @param array  $options     Bereits vorhandene Chips.
+ * @return array{line:string,options:array<int,string>}
+ */
+function wi_agent_chat_fact_change_offer( $invoke_data, $line, $options = array() ) {
+	$line = (string) $line;
+	$fact = ( is_array( $invoke_data ) && isset( $invoke_data['affected_places_line'] ) )
+		? trim( (string) $invoke_data['affected_places_line'] )
+		: '';
+	if ( '' === $fact ) {
+		return array( 'line' => $line, 'options' => array_values( array_map( 'strval', (array) $options ) ) );
+	}
+	$chips   = array_values( array_map( 'strval', (array) $options ) );
+	$chips[] = __( 'Re-write the texts', 'webinar-ignition' );
+	return array(
+		'line'    => rtrim( $line ) . "\n\n" . $fact,
+		'options' => array_values( array_unique( $chips ) ),
 	);
 }
 
@@ -8957,6 +11692,12 @@ function wi_agent_facts_from_campaign( $id ) {
 	$integration = $get( 'video_integration' );
 	if ( '100_ms_integration' === $integration ) {
 		$facts['video'] = '100ms';
+	} elseif ( 'daily_integration' === $integration ) {
+		// #Daily (Prüfer 2026-09-24): the second built-in live room. Without this branch a
+		// campaign really running Daily was reported to the model as a generic 'embed', while
+		// target_campaign.video_settings.video_integration says 'daily_integration' — the model
+		// would then "correct" a correct campaign. Same literal-token discipline as 100ms above.
+		$facts['video'] = 'daily';
 	} elseif ( '' !== $integration ) {
 		$facts['video'] = 'embed';
 	}
@@ -9004,6 +11745,22 @@ function wi_agent_facts_from_campaign( $id ) {
 		$invite = wi_invite_texts_for_facts( $id );
 		if ( ! empty( $invite['channels'] ) ) {
 			$facts['invite_texts'] = $invite;
+		}
+	}
+
+	// THEMA-wi-approved-texts (Tobias 2026-10-05): die FERTIGEN, ABGESEGNETEN Texte der Kampagne
+	// (facts.approved_texts) — damit das Faktenpanel sie zeigt und der Agent sie wieder hat.
+	// Nur gesetzt, wenn es etwas zu zeigen gibt (gleiche Regel wie invite_texts), damit das
+	// facts-Objekt nicht aufgeblaeht wird.
+	if ( function_exists( 'wi_approved_texts_for_facts' ) ) {
+		$approved = wi_approved_texts_for_facts( $id );
+		if ( ! empty( $approved['title'] ) || ! empty( $approved['registration'] ) || ! empty( $approved['mails'] ) ) {
+			// #turn-budget (Prüfer 2026-10-05): die Agenten-Fakten reisen in JEDEN Turn — auf das
+			// Turn-Budget deckeln. Die Seitenleiste liest denselben Pack über den REST-Weg (voller
+			// Text), nicht über dieses Feld.
+			$facts['approved_texts'] = function_exists( 'wi_approved_texts_for_turn' )
+				? wi_approved_texts_for_turn( $approved )
+				: $approved;
 		}
 	}
 
@@ -9306,6 +12063,20 @@ function wi_agent_target_campaign_state( $id ) {
 		// #0n: the page this webinar was built from, so a later "improve" turn still knows the
 		// source instead of asking the host to paste it again.
 		'reference_url'     => isset( $d->wi_reference_url ) ? (string) $d->wi_reference_url : '',
+		// #Hostfoto (Tobias 2026-09-25): the host-photo state, so the Mini-Agent can OFFER the
+		// fix instead of describing the problem. host_photo is the campaign's own photo
+		// (lp_host_image), host_wp_user_id the assigned WordPress host user. host_gravatar_url
+		// is the Gravatar upload link for the host address (a hint, never a write).
+		// host_photo_missing means there is really nothing to show: no own photo AND no host
+		// mail (the only source a Gravatar could come from) — the three routes of
+		// wi_set_host_photo / wi_wp_user_search are the fix.
+		'host_photo'        => isset( $d->lp_host_image ) ? (string) $d->lp_host_image : '',
+		'host_wp_user_id'   => isset( $d->webinar_host_wp_user_id ) ? (int) $d->webinar_host_wp_user_id : 0,
+		'host_gravatar_url' => ( function_exists( 'webinarignition_get_host_avatar_email' ) && is_email( (string) webinarignition_get_host_avatar_email( $d ) ) )
+			? 'https://gravatar.com/profile/avatars?email=' . rawurlencode( (string) webinarignition_get_host_avatar_email( $d ) )
+			: '',
+		'host_photo_missing' => ( '' === trim( (string) ( isset( $d->lp_host_image ) ? $d->lp_host_image : '' ) )
+			&& ! ( function_exists( 'webinarignition_get_host_avatar_email' ) && '' !== (string) webinarignition_get_host_avatar_email( $d ) ) ),
 		// #Axxx (2026-07-30): this webinar's OWN conversion numbers — see
 		// wi_agent_funnel_insight_state() doc-comment for why every rate here carries an
 		// enough_data flag and never a verdict.
@@ -10102,18 +12873,22 @@ function wi_agent_chat_deterministic_next_step( $facts, $payload_data ) {
 	//    flaeche ohne E-Mail-Modul), ist der Mail-Zustand UNBEKANNT, nicht "in Ordnung". Dann
 	//    wird der Mail-Schritt GEZEIGT; nur wenn der Payload die Mails wirklich traegt, entscheidet
 	//    der Inhalt. So kann der Ablauf nie "fertig" melden, waehrend die Mails aus/fehlend sind.
+	// #E-Mails-Chip (Tobias 2026-09-25): bei UNBEKANNTEM Mail-Zustand wird KEIN "Check the emails"-
+	//    Chip mehr geliefert. Der erschien sonst als "E-Mails pruefen"-Knopf unter JEDER Mini-Antwort
+	//    (die FEA-Standardflaeche traegt campaign_emails nicht), obwohl der Host etwas anderes wollte.
+	//    Der unbekannte Zustand verhindert weiterhin die "fertig"-Zeile (siehe Schritt 5).
 	$wi_emails = ( isset( $payload_data['campaign_emails'] ) && is_array( $payload_data['campaign_emails'] ) )
 		? $payload_data['campaign_emails']
 		: null;
-	if ( ! is_array( $wi_emails ) ) {
-		return __( 'Check the emails', 'webinar-ignition' );
-	}
-	$wi_signup = ( isset( $wi_emails['signup'] ) && is_array( $wi_emails['signup'] ) ) ? $wi_emails['signup'] : array();
-	$wi_on     = ! empty( $wi_signup['on'] );
-	$wi_sbj    = ( isset( $wi_signup['subject'] ) && is_scalar( $wi_signup['subject'] ) ) ? trim( (string) $wi_signup['subject'] ) : '';
-	$wi_body   = ( isset( $wi_signup['body'] ) && is_scalar( $wi_signup['body'] ) ) ? trim( (string) $wi_signup['body'] ) : '';
-	if ( ! $wi_on || '' === $wi_sbj || '' === $wi_body ) {
-		return __( 'Check the emails', 'webinar-ignition' );
+	$wi_emails_known = is_array( $wi_emails );
+	if ( $wi_emails_known ) {
+		$wi_signup = ( isset( $wi_emails['signup'] ) && is_array( $wi_emails['signup'] ) ) ? $wi_emails['signup'] : array();
+		$wi_on     = ! empty( $wi_signup['on'] );
+		$wi_sbj    = ( isset( $wi_signup['subject'] ) && is_scalar( $wi_signup['subject'] ) ) ? trim( (string) $wi_signup['subject'] ) : '';
+		$wi_body   = ( isset( $wi_signup['body'] ) && is_scalar( $wi_signup['body'] ) ) ? trim( (string) $wi_signup['body'] ) : '';
+		if ( ! $wi_on || '' === $wi_sbj || '' === $wi_body ) {
+			return __( 'Check the emails', 'webinar-ignition' );
+		}
 	}
 
 	// 4. Veroeffentlicht? Draft heisst: noch kann sich niemand registrieren.
@@ -10125,8 +12900,9 @@ function wi_agent_chat_deterministic_next_step( $facts, $payload_data ) {
 	// 5. Alles steht: veroeffentlicht + keine offenen Aufgaben (und die Grunddaten oben) — das
 	//    Fertig-Signal, ohne neues Feld (es nutzt denselben next_step-Chip). H2 (Pruefer
 	//    2026-09-15): nur wenn der Aufgaben-Zustand BEKANNT und leer ist — ein fehlender
-	//    tasks-Key ist unbekannt und darf nie "fertig" ergeben.
-	if ( ! $wi_tasks_known ) {
+	//    tasks-Key ist unbekannt und darf nie "fertig" ergeben. #E-Mails-Chip (Tobias 2026-09-25):
+	//    dasselbe gilt fuer den Mail-Zustand — unbekannt heisst nie "fertig".
+	if ( ! $wi_tasks_known || ! $wi_emails_known ) {
 		return '';
 	}
 	return __( 'Everything is set. You can test it now.', 'webinar-ignition' );
@@ -10429,6 +13205,47 @@ function wi_agent_chat_preflight_red_items( $items ) {
 }
 
 /**
+ * #draft-ehrlich (Tobias 2026-10-05): does a reply CLAIM that a prepared draft is waiting and
+ * that the host must click an Apply/"Übernehmen" button (or similar) to accept it? The BACKEND
+ * turn has no such button, so exactly this CLAIM must never reach the host. Deliberately a NARROW,
+ * explicit phrase list — a bare mention of "Button"/"Entwurf"/"apply" in a normal confirmation
+ * ("Ich habe den Button-Text geaendert.") is NOT a promise and must pass through. Prüfer-Fund HOCH
+ * 2026-10-05: the first version matched single tokens and strangled good answers. NUR Backend.
+ *
+ * @param string $say Model reply text.
+ * @return bool
+ */
+function wi_agent_chat_say_promises_apply( $say ) {
+	$say = trim( (string) $say );
+	if ( '' === $say ) {
+		return false;
+	}
+	// Only a CLAIM that (a) a draft exists AND (b) a click is required to apply it. Both parts must
+	// be present, so a plain confirmation or a question never matches. Prüfer-Fund 2026-10-05:
+	// the trigger stems must allow inflected forms ("klicken", "drücken"), both word orders
+	// ("Übernehmen-Knopf" AND "Button übernehmen") and the bare "bereit".
+	$has_prepared_draft = (bool) preg_match(
+		'/\b(?:vorbereitet|bereitgestellt|entworfen|prepared|habe .{0,20}(?:entwurf|draft)|(?:text|mail)[- ]?entwurf|text draft|entwurf|draft|bereit)\b/iu',
+		$say
+	);
+	$asks_to_click = (bool) preg_match(
+		'/(?:klick|dr[üu]ck|click|tap)\w*[^.!?\n]{0,40}(?:übernehmen|uebernehmen|apply|übernahm|uebernahm)/iu',
+		$say
+	);
+	$names_apply_button = (bool) preg_match(
+		'/(?:übernehmen|uebernehmen|apply|bearbeiten|edit)[- ]?\w{0,10}(?:knopf|button)/iu',
+		$say
+	);
+	// A bare "the Apply button is waiting / click Apply" with no draft word still lies on the
+	// backend, so a button name plus a waiting/click signal counts on its own.
+	$bare_button_waiting = (bool) preg_match(
+		'/(?:klick|dr[üu]ck|click|tap)\w*\b[^.!?\n]{0,30}(?:apply|übernehmen|uebernehmen)|(?:apply|übernehmen|uebernehmen)[- ]?(?:knopf|button)[^.!?\n]{0,30}(?:wartet|bereit|waiting|ready|hier|here)/iu',
+		$say
+	);
+	return ( ( $has_prepared_draft && ( $asks_to_click || $names_apply_button ) ) || $bare_button_waiting );
+}
+
+/**
  * Fixrunde 2 (2026-09-05): baut das Turn-Ergebnis aus einer geparsten Modell-Antwort.
  *
  * Exakt der Ergebnis-Block von wi_agent_chat_turn_core() (Auswertung von text_draft,
@@ -10490,11 +13307,50 @@ function wi_agent_chat_frontend_turn_out( $j, $r, $facts, $protected, $message, 
 	}
 	// THEMA-mini-ki-text-erzeugung-ux (Option A, Tobias 2026-09-05): der Mini-Agent liefert bei
 	// einem Text-ERZEUGUNGS-Wunsch einen strukturierten DRAFT zurueck (kein Write in diesem Turn).
-	// NUR der Frontend-Turn wertet ihn aus (Studio/Backend/MCP bleiben byte-gleich); ein ungueltiger
-	// Draft (falscher kind, kein HTML, Laengen) faellt still weg — dann ist es eine normale Antwort.
-	$text_draft = null;
-	if ( $is_frontend ) {
-		$text_draft = wi_agent_chat_sanitize_text_draft( isset( $j['text_draft'] ) ? $j['text_draft'] : null );
+	// Tobias 2026-10-03 (Michael Blömeke): AUCH der Backend-/Studio-Turn darf einen text_draft
+	// liefern — sonst bleibt fuer eine Textaenderung nur "improve" (= neu erzeugen). Im Frontend
+	// ist der Draft eine Bubble mit Apply-Knopf; im Backend gibt es diesen Knopf nicht, deshalb
+	// wendet der Server den Draft dort DETERMINISTISCH im selben Turn an (wi_fea_apply_text_draft,
+	// Anker exakt, Undo wie ueberall) und liefert den Read-back im say. Ein ungueltiger Draft
+	// (falscher kind, kein HTML, Laengen) faellt still weg — dann ist es eine normale Antwort.
+	$text_draft = wi_agent_chat_sanitize_text_draft( isset( $j['text_draft'] ) ? $j['text_draft'] : null );
+	$backend_text_draft_applied = false;
+	$backend_draft_failed       = false;
+	$backend_draft_fail_code    = '';
+	if ( ! $is_frontend && is_array( $text_draft ) && $target_id > 0 ) {
+		// Prüfer-Fund HOCH (2026-10-03): im Backend steht $ui_page praktisch immer auf
+		// 'registration' (der Admin-Chat schickt keine Seite). Statt blind dort zu schreiben,
+		// wird der Anker gegen ALLE drei Flaechen geprueft und auf der angewandt, auf der er
+		// wirklich steht — sonst traefe ein Raum-/Danke-Text die falsche, teilnehmersichtbare
+		// Seite (oder liefe still ins Leere). Ist $ui_page ausdruecklich gueltig gesetzt, steht
+		// sie zuerst; danach die uebrigen. insert_top hat keinen Anker und geht auf $ui_page.
+		$draft_kind    = isset( $text_draft['kind'] ) ? (string) $text_draft['kind'] : '';
+		$apply_surface = in_array( (string) $ui_page, array( 'registration', 'thankyou', 'webinar' ), true ) ? (string) $ui_page : 'registration';
+		$try_surfaces  = ( 'insert_top' === $draft_kind )
+			? array( $apply_surface )
+			: array_values( array_unique( array_merge( array( $apply_surface ), array( 'registration', 'thankyou', 'webinar' ) ) ) );
+		foreach ( $try_surfaces as $wi_try_surface ) {
+			$applied = wi_fea_apply_text_draft( $target_id, $wi_try_surface, $text_draft );
+			if ( is_array( $applied ) && ! empty( $applied['ok'] ) ) {
+				$backend_text_draft_applied = true;
+				break;
+			}
+			// Prüfer-Fund MITTEL (2026-10-03): nur "not_allowed" ist ein globaler Abbruch.
+			// no_page/no_content sind PRO FLAECHE (eine Kampagne ohne aufgeloeste Danke-Seite
+			// liefert no_page fuer thankyou) — dann muss die naechste Flaeche getestet werden.
+			// save_failed dagegen NICHT: wi_fea_apply_text_draft liefert es teils NACH einem
+			// echten Write (Re-Read-Mismatch) — ein zweiter Lauf koennte doppelt schreiben.
+			$code = isset( $applied['code'] ) ? (string) $applied['code'] : '';
+			$backend_draft_fail_code = $code;
+			if ( in_array( $code, array( 'not_allowed', 'save_failed' ), true ) ) {
+				break;
+			}
+		}
+		if ( ! $backend_text_draft_applied ) {
+			// Nicht anwendbar (z. B. shortcode-Seite/Anker nicht gefunden): keinen falschen Erfolg.
+			$backend_draft_failed = true;
+			$text_draft           = null;
+		}
 	}
 	// Tobias 2026-09-12 (Mail-only Entwurf): der Server wertet einen strukturierten MAIL-Entwurf
 	// aus (res.mail_draft). KEIN Write in diesem Turn: der Host sieht die neuen Mail-Texte als
@@ -10512,7 +13368,28 @@ function wi_agent_chat_frontend_turn_out( $j, $r, $facts, $protected, $message, 
 	}
 	if ( is_array( $text_draft ) && '' === trim( $model_say ) ) {
 		// Ehrlicher Kurzsatz statt leerer Bubble — kein Versprechen, dass schon gespeichert ist.
-		$model_say = __( 'I have prepared a text draft. Apply it?', 'webinar-ignition' );
+		// Im Backend ist der Draft oben bereits angewendet, im Frontend folgt der Apply-Knopf.
+		$model_say = $backend_text_draft_applied
+			? __( 'I changed the text.', 'webinar-ignition' )
+			: __( 'I have prepared a text draft. Apply it?', 'webinar-ignition' );
+	}
+	if ( $backend_draft_failed ) {
+		// Prüfer-Fund MITTEL (2026-10-03): das Modell gibt bei einer Textaenderung oft einen
+		// "erledigt"-say aus. Konnte der Backend-Draft NICHT angewandt werden, darf der Host das
+		// nicht als Erfolg lesen. Statt einer pauschalen (teils falschen) Ursache die vorhandene,
+		// CODE-GENAUE Ehrlichkeitszeile nutzen (anchor_readonly, anchor_unchanged, save_failed,
+		// not_allowed, insert_top … haben verschiedene Gruende).
+		$wi_fail_line = function_exists( 'wi_agent_chat_text_draft_error_line' )
+			? (string) wi_agent_chat_text_draft_error_line( $backend_draft_fail_code )
+			: '';
+		if ( '' === trim( $wi_fail_line ) ) {
+			$wi_fail_line = __( 'I could not apply that change, so nothing was changed. Point me at the exact line (or quote it) and I will set it.', 'webinar-ignition' );
+		}
+		// #draft-ehrlich (Tobias 2026-10-05): REPLACE, do not append. The backend has no Apply
+		// button, so the model's prose about a prepared draft (and any "click Apply" promise) must
+		// go; the code-accurate honesty line is the whole answer. Same shape as the frontend ask
+		// path, which also drops the unanchored draft's say.
+		$model_say = $wi_fail_line;
 	}
 	// THEMA-mini-ki-text-erzeugung-ux — Fixrunde (2026-09-05): deterministische Anker-Absicherung
 	// gegen den echten Ziel-Post. Der Anker eines text_draft muss wörtlich in einem editierbaren
@@ -10574,6 +13451,17 @@ function wi_agent_chat_frontend_turn_out( $j, $r, $facts, $protected, $message, 
 			'model'   => isset( $r['model'] ) ? (string) $r['model'] : '',
 			'usage'   => ( isset( $r['usage'] ) && is_array( $r['usage'] ) ) ? $r['usage'] : array(),
 			'prompt_offline' => wi_agent_chat_prompt_offline(),
+			// DER FLUSS (Phase 2c, Tobias 2026-10-06): `flow` (jetzt/weiter/auch/chips/strecke)
+			// und `sprache` (host/webinar/quelle) kommen aus dem Relay-Umschlag und reisen
+			// unveraendert zum Client — genau wie im Prompter (wi-prompter.php:6430-6431).
+			// Der Server spricht die Reihenfolge aus; die Tuer entscheidet nichts. Additiv:
+			// fehlt der Fluss (aeltere Fassung/kein flow_facts), bleiben beide Felder leer.
+			'flow'    => ( isset( $r['flow'] ) && is_array( $r['flow'] ) ) ? $r['flow'] : array(),
+			'sprache' => ( isset( $r['sprache'] ) && is_array( $r['sprache'] ) ) ? $r['sprache'] : array(),
+			// DER FLUSS (Phase 2c, Tobias 2026-10-06): `oberflaeche` (sprache/texte/fakten des
+			// Relays) reist wie `flow`/`sprache` unveraendert zum Aufrufer — EINE Quelle fuer die
+			// sichtbaren Texte in einer Sprache. Additiv: leer, wenn der Relay sie nicht schickte.
+			'oberflaeche' => ( isset( $r['oberflaeche'] ) && is_array( $r['oberflaeche'] ) ) ? $r['oberflaeche'] : array(),
 		);
 	if ( null !== $fea_draft_ask ) {
 		// Rueckfrage-Pfad (Anker traf weder Seite noch Titel): die sichtbaren Zeilen als
@@ -10584,9 +13472,16 @@ function wi_agent_chat_frontend_turn_out( $j, $r, $facts, $protected, $message, 
 	}
 	if ( is_array( $text_draft ) ) {
 		// Neue Kennung + Feld NUR im Frontend-Ergebnis: die UI zeigt den Draft als
-		// Ergebnis-Bubble mit "Übernehmen"-Klick (note=text_draft). Backend bleibt byte-gleich.
+		// Ergebnis-Bubble mit "Übernehmen"-Klick (note=text_draft). Seit 2026-10-03 wertet auch der
+		// Backend-Turn einen text_draft aus (wendet ihn direkt an); die Admin-UI zeigt ihn nicht an.
 		$wi_turn_out['note']       = 'text_draft';
 		$wi_turn_out['text_draft'] = $text_draft;
+	}
+	if ( $backend_text_draft_applied ) {
+		// Prüfer-Fund MITTEL (2026-10-03): wurde der Text gerade ERSETZT, darf im selben Turn KEIN
+		// "improve" mehr laufen (das ganze Webinar neu erzeugen) — genau der Fehler, der Michael
+		// getroffen hat. Der Prompt verbietet es, aber das Sicherheitsnetz fehlt: hier bauen wir es.
+		$wi_turn_out['build'] = null;
 	}
 	if ( is_array( $mail_draft ) ) {
 		// Mail-Entwurf (Tobias 2026-09-12): note=mail_draft + mails-Array. NUR im Frontend-Ergebnis
@@ -10613,6 +13508,19 @@ function wi_agent_chat_frontend_turn_out( $j, $r, $facts, $protected, $message, 
 		$wi_retext = wi_agent_chat_retext_offer( $facts, $merged, $j );
 		if ( is_array( $wi_retext ) ) {
 			$wi_turn_out['retext_offer'] = $wi_retext;
+		}
+		// #BildPrompt (Tobias 2026-09-26): deterministischer Dashboard-Link — KEIN Modell.
+		// Nur wenn dieser Turn wirklich einen image_block traegt (der Host hat ein Bild im
+		// Mini-Agent angeklickt) und die Kampagne bekannt ist, reist genau ein Link mit; die UI
+		// rendert ihn als Resultbar-Link unter der Antwort. Ohne image_block bleibt der Turn
+		// byte-gleich (kein Schluessel).
+		if ( $target_id > 0 && ! empty( $payload_data['image_block'] ) ) {
+			$wi_turn_out['links'] = array(
+				array(
+					'label' => __( 'Open in dashboard', 'webinar-ignition' ),
+					'url'   => admin_url( 'admin.php?page=webinarignition-dashboard&id=' . (int) $target_id . '&wi_tab=tab1#lp_host_image' ),
+				),
+			);
 		}
 	}
 	// LOOP-VERTRAG + NÄCHSTER SCHRITT (Bau 3, 2026-09-15): drei additive Felder, die die UI
@@ -10675,6 +13583,25 @@ function wi_agent_chat_frontend_turn_out( $j, $r, $facts, $protected, $message, 
 	// TURN-VERTRAG (Tobias 2026-09-15): $payload_data reist mit, damit der eine Pruefer in
 	// enforce_target den deterministischen next_step ableiten kann (wie oben in dieser Funktion).
 	}
+	// #draft-ehrlich (Tobias 2026-10-05): the BACKEND turn has NO Apply button. When the reply
+	// PROMISES such a button or a prepared draft but delivered no applied draft and no genuine
+	// question, that promise must never reach the host. The turn takes the same honest fallback
+	// the frontend uses when it cannot anchor (wi_agent_chat_text_draft_retry_fallback), now with
+	// is_frontend=false and the merged facts; the visible lines travel as options. The frontend
+	// keeps its model retry (unsafe on the backend: it runs the frontend prompt), so only the
+	// honesty is unified. Placed last so facts merge and feedback side effects above still run;
+	// the fallback builds its own turn contract + target enforcement.
+	if ( ! $is_frontend && ! $backend_text_draft_applied && ! $backend_draft_failed && $target_id > 0
+		&& '' === (string) $module
+		&& ! is_array( $text_draft ) && ! is_array( $mail_draft )
+		&& empty( $j['build'] )
+		&& empty( $j['options'] )
+		&& null === wi_agent_chat_sanitize_ask( isset( $j['ask'] ) ? $j['ask'] : null )
+		&& ! wi_agent_chat_studio_handoff_flag( isset( $j['studio_handoff'] ) ? $j['studio_handoff'] : null )
+		&& wi_agent_chat_say_promises_apply( $model_say )
+	) {
+		return wi_agent_chat_text_draft_retry_fallback( $target_id, $ui_page, $merged, $message, $ui_target, false );
+	}
 	return wi_agent_chat_enforce_target(
 		$facts,
 		$wi_turn_out,
@@ -10702,18 +13629,21 @@ function wi_agent_chat_frontend_turn_out( $j, $r, $facts, $protected, $message, 
  * @param array  $facts     Fakten (unveraendert zurueck).
  * @param string $message   Host-Nachricht.
  * @param int|null $ui_target UI-Ziel-Kampagne.
+ * @param bool   $is_frontend Frontend-Turn (true, Default) oder Backend-Turn (false).
+ *                            #draft-ehrlich (Tobias 2026-10-05): derselbe ehrliche Pfad dient
+ *                            jetzt auch dem Backend, das keinen Uebernehmen-Knopf hat.
  * @return array
  */
-function wi_agent_chat_text_draft_retry_fallback( $target_id, $ui_page, $facts, $message, $ui_target ) {
+function wi_agent_chat_text_draft_retry_fallback( $target_id, $ui_page, $facts, $message, $ui_target, $is_frontend = true ) {
 	$options = wi_fea_visible_line_options( $target_id, $ui_page );
 	$say     = ! empty( $options )
 		? __( 'To place the new text correctly: which of the visible lines do you mean?', 'webinar-ignition' )
 		: __( 'I cannot find any visible text on this page to anchor the new text to right now.', 'webinar-ignition' );
-	// TURN-VERTRAG (Tobias 2026-09-15): auch dieser Fallback laeuft NUR im Mini-Chat
-	// (Frontend) und haelt den Vertrag. Die ehrliche Rueckfrage bleibt unveraendert; hat die
+	// TURN-VERTRAG (Tobias 2026-09-15): die ehrliche Rueckfrage haelt den Vertrag. Hat die
 	// Seite KEINE sichtbaren Zeilen (options leer), kommt der deterministische next_step dazu,
-	// damit der Host nicht ohne naechsten Schritt dasteht. is_frontend=true von Hand, weil
-	// dieser Fallback enforce_target ohne UI-Kontext aufruft.
+	// damit der Host nicht ohne naechsten Schritt dasteht. $is_frontend reist durch; der
+	// Default true haelt jeden bestehenden Aufruf byte-gleich. enforce_target behaelt seinen
+	// bisherigen 4-Arg-Aufruf (ohne UI-Kontext), wie vorher.
 	return wi_agent_chat_turn_contract(
 		wi_agent_chat_enforce_target(
 			$facts,
@@ -10734,7 +13664,7 @@ function wi_agent_chat_text_draft_retry_fallback( $target_id, $ui_page, $facts, 
 		),
 		is_array( $facts ) ? $facts : array(),
 		array(),
-		true
+		(bool) $is_frontend
 	);
 }
 
@@ -10816,7 +13746,115 @@ function wi_agent_chat_frontend_text_draft_retry( $payload, $facts, $protected, 
 	return wi_agent_chat_text_draft_retry_fallback( $target_id, $ui_page, $facts, $message, $ui_target );
 }
 
-function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, $source_id = null, $protected = array(), $images = array(), $ui_surface = null, $ui_page = null, $module = '', $quote_ctx = null, $screen = null ) {
+/**
+ * DER FLUSS — Phase 2c (Tobias 2026-10-06): die Flow-Felder fuer den Relay-Aufruf.
+ *
+ * Die Mini-Tuer soll `flow` nicht selbst raten, sondern den Serverstand nutzen. Der Relay
+ * rechnet die Position aus dem, was jede Tuer bei jedem Zug ohnehin mitschickt — hier
+ * werden genau diese Felder zusammengestellt. Der Client (wi-ai-node-client.php:240-289)
+ * kennt sie bereits und legt sie in den Body (facts/message/locale/step/choice/strecke/
+ * session/signals); fehlen sie, passiert nichts (rein additiv).
+ *
+ * Reine Funktion ohne WP-Abhaengigkeit ausser trim(): im Testskript direkt pruefbar.
+ *
+ * @param mixed  $facts        Fakten des Zugs (Webinar-Stand) — als `facts` in den Body.
+ * @param string $message      Die letzte Host-Nachricht — als `message` in den Body.
+ * @param string $locale       Gespraechssprache/Locale (Vorschlag) — als `locale` in den Body.
+ * @param string $flow_step    Zuletzt geklickter Register-Schritt (nur wenn bekannt).
+ * @param string $flow_choice  Zuletzt geklicktes Chip-Label (nur wenn bekannt).
+ * @param string $flow_strecke Strecken-Wahl (nur wenn bekannt): 'standard'|'evergreen'.
+ * @param string $flow_session Sitzungs-Kennung, nur Hex, 8-32 Zeichen (kuerzer => verworfen).
+ * @param array  $flow_signals Kennzeichen der Tuer {texts_ready,handoff_shown,connected} (bool).
+ * @return array Args-Fragment; leer, wenn nichts mitreist.
+ */
+function wi_agent_chat_flow_request_args( $facts, $message, $locale, $flow_step = '', $flow_choice = '', $flow_strecke = '', $flow_session = '', $flow_signals = array() ) {
+	$args = array();
+	if ( is_array( $facts ) ) {
+		$args['flow_facts'] = $facts;
+	}
+	$message = trim( (string) $message );
+	if ( '' !== $message ) {
+		$args['flow_message'] = $message;
+	}
+	$locale = trim( (string) $locale );
+	if ( '' !== $locale ) {
+		$args['flow_locale'] = $locale;
+	}
+	$flow_step = trim( (string) $flow_step );
+	if ( '' !== $flow_step ) {
+		$args['flow_step'] = $flow_step;
+	}
+	$flow_choice = trim( (string) $flow_choice );
+	if ( '' !== $flow_choice ) {
+		$args['flow_choice'] = $flow_choice;
+	}
+	$flow_strecke = trim( (string) $flow_strecke );
+	if ( '' !== $flow_strecke ) {
+		$args['flow_strecke'] = $flow_strecke;
+	}
+	// DIE SITZUNGS-KENNUNG (Tobias 2026-10-06): nur Hex, 8-32 Zeichen — dieselbe Form, die
+	// der Relay erwartet (store.js) und die die Seite selbst baut (wi-prompter.php:5332).
+	// Traegt nichts ausser sich selbst; zu kurz/leer => kein Feld (rein additiv).
+	$flow_session = preg_replace( '/[^a-f0-9]/i', '', (string) $flow_session );
+	$flow_session = substr( (string) $flow_session, 0, 32 );
+	if ( strlen( (string) $flow_session ) >= 8 ) {
+		$args['flow_session'] = $flow_session;
+	}
+	// SIGNALE (Tobias 2026-10-06): Kennzeichen, die eine Tuer WEISS, aber nicht in den Fakten
+	// stehen — dieselbe Whitelist wie Seite und MCP (texts_ready/handoff_shown/connected),
+	// hart auf bool gezogen. Leer => kein Feld (rein additiv).
+	if ( is_array( $flow_signals ) ) {
+		$signals = array();
+		foreach ( array( 'texts_ready', 'handoff_shown', 'connected' ) as $sig_key ) {
+			if ( array_key_exists( $sig_key, $flow_signals ) ) {
+				$signals[ $sig_key ] = ! empty( $flow_signals[ $sig_key ] );
+			}
+		}
+		if ( ! empty( $signals ) ) {
+			$args['flow_signals'] = $signals;
+		}
+	}
+	return $args;
+}
+
+/**
+ * DER FLUSS — Phase 2c: die Chips aus dem Serverstand als Rueckfall (Luecke F2/F3).
+ *
+ * Der Relay liefert `flow.chips` NIE leer (Fallback-Chip, strecke.js:496). Kommt ein Turn
+ * ohne eigene `options`/`ask` zurueck, hat der Host sonst keinen naechsten Schritt. Diese
+ * reine Funktion liest nur das Ergebnis und liefert die Labels — sie entscheidet nichts,
+ * sie schreibt nichts. Position/Reihenfolge kommt vom Server (flow.jetzt/weiter/auch).
+ *
+ * Chip-Form laut Relay: { id, goto, label } (strecke.js:489-493); ein blanker String wird
+ * ebenfalls akzeptiert, damit die Funktion nicht an einer Formvariante bricht.
+ *
+ * @param array $out Turn-Ergebnis (liest flow.chips, options, ask).
+ * @return string[] Chip-Labels (max. 6); leer, wenn der Turn schon options/ask traegt.
+ */
+function wi_agent_chat_flow_fallback_options( $out ) {
+	if ( ! is_array( $out ) ) {
+		return array();
+	}
+	if ( ! empty( $out['options'] ) || ! empty( $out['ask'] ) ) {
+		return array();
+	}
+	$flow   = ( isset( $out['flow'] ) && is_array( $out['flow'] ) ) ? $out['flow'] : array();
+	$chips  = ( isset( $flow['chips'] ) && is_array( $flow['chips'] ) ) ? $flow['chips'] : array();
+	$labels = array();
+	foreach ( $chips as $chip ) {
+		$raw = is_array( $chip ) ? ( isset( $chip['label'] ) ? $chip['label'] : '' ) : $chip;
+		if ( ! is_scalar( $raw ) ) {
+			continue;
+		}
+		$label = trim( sanitize_text_field( (string) $raw ) );
+		if ( '' !== $label && ! in_array( $label, $labels, true ) ) {
+			$labels[] = $label;
+		}
+	}
+	return array_slice( $labels, 0, 6 );
+}
+
+function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, $source_id = null, $protected = array(), $images = array(), $ui_surface = null, $ui_page = null, $module = '', $quote_ctx = null, $screen = null, $image_ctx = null, $session_summary = '', $flow_step = '', $flow_choice = '', $flow_strecke = '', $flow_session = '', $flow_signals = array() ) {
 	$message = trim( wp_strip_all_tags( (string) $message ) );
 	if ( '' === $message ) {
 		return array( 'ok' => false, 'error' => 'empty_message' );
@@ -10899,11 +13937,28 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 			} catch ( \Error $e ) {
 				$frontend_route = null;
 			}
+			// #MailAnsicht (Tobias 2026-09-30): auf dem E-Mails-Tab die reine Mail-Ansicht anbieten.
+			// Der Status-Pfad greift nur bei Status-Absicht; sonst ist der Weg fuer "Check the
+			// emails" hier frei. Nur lesend, keine neue Route.
+			if ( null === $frontend_route ) {
+				try {
+					$frontend_route = wi_fea_maybe_mail_read( $message, $klein_campaign, $facts );
+				} catch ( \Exception $e ) {
+					$frontend_route = null;
+				} catch ( \Error $e ) {
+					$frontend_route = null;
+				}
+			}
 		}
 	} elseif ( $is_frontend && '' === $module ) {
 		$klein_campaign = ( null !== $ui_target && (int) $ui_target > 0 ) ? (int) $ui_target : (int) ( isset( $facts['existing_webinar_id'] ) ? $facts['existing_webinar_id'] : 0 );
+		// #A′ (Tobias 2026-09-26): Markierung vorhanden -> die Intent-Text-Stufen ueberspringen,
+		// das Modell entscheidet. Eine Markierung ist echt nur mit Inhalt (Zitat-Text bzw. Bild-src);
+		// eine leere Huelle schaltet den bewaehrten Pfad NICHT ab.
+		$wi_has_marker = ( is_array( $quote_ctx ) && ! empty( $quote_ctx['text'] ) )
+			|| ( is_array( $image_ctx ) && ! empty( $image_ctx['src'] ) );
 		try {
-			$frontend_route = wi_fea_frontend_deterministic_router( $message, $klein_campaign, $ui_page, $facts );
+			$frontend_route = wi_fea_frontend_deterministic_router( $message, $klein_campaign, $ui_page, $facts, $wi_has_marker );
 		} catch ( \Exception $e ) {
 			$frontend_route = null; // Ein Fehler im deterministischen Router darf nie den Turn brechen.
 		} catch ( \Error $e ) {
@@ -10914,9 +13969,26 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 		return $frontend_route;
 	}
 	$signal = wi_agent_chat_context_signals();
-	// Wider window so the model keeps concrete details (names, points) it was told earlier
-	// and never "forgets" or denies them across a few turns.
-	$recent = array_slice( is_array( $recent ) ? $recent : array(), -12 );
+	// #Verlauf Weg C (Tobias 2026-09-26): KEIN harter Schnitt mehr. Der Mini-Client schickt den
+	// ganzen verfuegbaren Verlauf; hier wird AUSGEWAEHLT statt geschnitten: die letzten Turns
+	// bleiben immer, dazu alle frueheren Turns, die dasselbe Thema tragen (Zitat-Anker bzw.
+	// Kategorie). Nur wenn das Byte-Budget trotzdem reisst, fallen die aeltesten nicht-passenden
+	// Turns weg und werden deterministisch zu EINEM Satz zusammengefasst. Der Studio-/Backend-Weg
+	// baut sein eigenes Fenster (Anker-Turn + letzte 6, wi-agent-admin.js) und bleibt byte-gleich:
+	// dort kein Schnitt, keine Auswahl.
+	if ( $is_frontend ) {
+		$wi_sel_payload = array();
+		if ( is_array( $quote_ctx ) && ! empty( $quote_ctx['text'] ) ) {
+			$wi_sel_payload['quote_block'] = array( 'text' => (string) $quote_ctx['text'] );
+		}
+		$wi_sel = wi_agent_chat_select_context( is_array( $recent ) ? $recent : array(), $message, $wi_sel_payload, 6, 8000 );
+		$recent = $wi_sel['recent'];
+		if ( '' === trim( (string) $session_summary ) && ! empty( $wi_sel['summary'] ) ) {
+			$session_summary = (string) $wi_sel['summary'];
+		}
+	} else {
+		$recent = is_array( $recent ) ? $recent : array();
+	}
 	// LOOP-VERTRAG (Bau 3, 2026-09-15, Pruefer-A2): der Roh-Marker "[[wi-task-continue]]" darf
 	// nie als recent-Eintrag ins Modell — der Client kann ihn mitgeschickt haben. Jeder Eintrag,
 	// dessen Inhalt den Marker traegt, wird durch den Fortsetzungs-Hinweis ersetzt (nie roh im
@@ -10927,6 +13999,10 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 		}
 	}
 	unset( $wi_rc );
+	// #Verlauf Weg C (Tobias 2026-09-26): der frueher hier aufgerufene harte H2-Grenz-Schnitt
+	// (wi_agent_chat_recent_trim_at_task_boundary) ist ENTFERNT. Die Funktion bleibt als Baustein
+	// erhalten (ungenutzt), denn die neue Auswahl (wi_agent_chat_select_context, oben) schneidet
+	// nicht mehr ab, sondern waehlt relevante Turns aus und fasst nur den wirklichen Rest zusammen.
 
 	$url_refs    = wi_agent_collect_url_refs( $message );
 	// BN/BP (Tobias 2026-07-29, measured in wi_agent_turn_log): the host pasted
@@ -11042,6 +14118,14 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 		// Der Mini-Agent braucht sie, um bei einer Shortcode-Seite keinen Block-Draft anzubieten,
 		// sondern ehrlich zu sagen, dass der Text aus diesem Webinar kommt.
 		$page_text_from = wi_agent_frontend_page_text_source( $target_id, $ui_page );
+	} elseif ( ! $is_frontend && '' === $module && $target_id > 0 && function_exists( 'wi_agent_frontend_page_text' ) ) {
+		// Prüfer-Fund MITTEL (2026-10-03): der Backend-Agent braucht dieselbe Anker-Quelle wie der
+		// Mini, sonst raet das Modell den Anker (typisch: interner Titel) und der Replace scheitert
+		// still. page_text wird deshalb auch hier geladen — die sichtbaren Zeilen der Reg-Seite in
+		// Seitenreihenfolge, damit "ändere diese Zeile" einen echten Anker hat. Zusaetzlich die
+		// Flaechen-Kandidaten, damit klar ist, dass der Text von der Registrierungsseite kommt.
+		$page_text      = wi_agent_frontend_page_text( $target_id, $ui_page );
+		$page_text_from = function_exists( 'wi_agent_frontend_page_text_source' ) ? wi_agent_frontend_page_text_source( $target_id, $ui_page ) : '';
 	}
 	// P-0d — the agent helper lives in inc/wi-agent-structures.php, which is currently not loaded
 	// anywhere, so this used to fall back to "allowed" and the agent offered 100ms on installs that
@@ -11061,6 +14145,25 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 			/* translators: small price/license badge on the 100ms option when the site's plan does not include it yet — positive, trial-forward */
 			$video_label .= ' — ' . _x( 'in Plus · free trial', 'admin_marketing', 'webinar-ignition' );
 		}
+	}
+	// #Daily (2026-09-24): same honest payload block for the SECOND built-in live room, so the
+	// agent can offer Daily exactly like 100ms instead of answering "only 100ms/embed/MP4".
+	// Mirrors the 100ms gate above: a Freemius trial counts as usable, otherwise the canonical
+	// licence gate decides (wi_license_includes_daily_live_player is the same gate the live
+	// player and apply_video_choice use). daily_configured is a real read of the install-wide
+	// settings, never a guess — the agent must not claim Daily is connected when it is not.
+	if ( function_exists( 'wi_license_is_freemius_trial' ) && wi_license_is_freemius_trial() ) {
+		$can_daily = true;
+	} elseif ( function_exists( 'wi_license_includes_daily_live_player' ) ) {
+		$can_daily = (bool) wi_license_includes_daily_live_player();
+	} else {
+		$can_daily = false;
+	}
+	$daily_configured = ( function_exists( 'wi_daily_is_configured' ) && wi_daily_is_configured() );
+	$daily_label      = __( 'Daily.co (built-in live room)', 'webinar-ignition' );
+	if ( ! $can_daily ) {
+		/* translators: small price/license badge on the Daily option when the site's plan does not include it yet — positive, trial-forward */
+		$daily_label .= ' — ' . _x( 'in Plus · free trial', 'admin_marketing', 'webinar-ignition' );
 	}
 		// P-0d — hand the agent the REAL upgrade URL so it never invents one (see inc/wi-freemius-checkout-url.php).
 		$upgrade_url = function_exists( 'wi_get_upgrade_link' ) ? (string) wi_get_upgrade_link( array( 'currency' => 'auto' ) ) : '';
@@ -11181,6 +14284,12 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 			'language'           => $signal['language'],
 			'site_can_100ms'     => $can_100ms,
 			'video_option_label' => $video_label,
+			// #Daily (2026-09-24): the second built-in live room — a fact, never a guess. The
+			// relay prompt offers Daily only when site_can_daily is true, and asks the host for the
+			// API key + domain (via wi_configure_daily) when daily_configured is false.
+			'site_can_daily'     => $can_daily,
+			'daily_configured'   => $daily_configured,
+			'daily_option_label' => $daily_label,
 			'upgrade_url'        => $upgrade_url,
 			'verified_links'     => wi_agent_verified_links(),
 			'recent'             => $recent,
@@ -11191,7 +14300,11 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 			'checkout_links'     => $checkout_links,
 			'site_home_page'     => $site_home,
 			'site_topic_pages'   => $site_pages,
-			'target_campaign'    => $target_camp,
+			// #K4 (Tobias 2026-09-26; Prüfer-Fix HOCH): target_campaign schlanker — NUR innerhalb der
+			// Gruppen fallen leere Strings/null weg; die Vertrags-/Prompt-Schluessel (cta_settings,
+			// live_ctas, video_settings, tier2/3_settings, schedule_fields, funnel, duration_minutes …)
+			// bleiben IMMER erhalten, 0/false bleiben echte Zustandswerte. Nur der Frontend-Turn.
+			'target_campaign'    => ( $is_frontend && is_array( $target_camp ) ) ? wi_agent_chat_strip_target_campaign( $target_camp ) : $target_camp,
 			// #E-0nn: the WebinarIgnition Settings page (General + Email Templates tabs) — install-wide,
 			// not per-webinar. See wi_agent_global_settings_state() for the writable/read_only/taboo split.
 			'global_settings'    => wi_agent_global_settings_state(),
@@ -11226,6 +14339,22 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 			// no emoji anywhere this turn (plain-text variant).
 			'emoji_allowed'            => ( function_exists( 'wi_agent_emojis_enabled' ) ? wi_agent_emojis_enabled() : true ),
 		);
+	// #Verlauf (Tobias 2026-09-26): H3 — EIN kurzer, deterministischer Satz ueber die durch H1/H2
+	// wegfallenden aelteren Turns. Nur gesetzt, wenn Client oder Server ihn liefern; ohne Feld
+	// bleibt der Payload byte-identisch zu vorher (aeltere Clients/Turns unveraendert).
+	if ( '' !== trim( (string) $session_summary ) ) {
+		$payload_data['session_summary'] = ( function_exists( 'mb_substr' ) ? mb_substr( (string) $session_summary, 0, 500 ) : substr( (string) $session_summary, 0, 500 ) );
+	}
+	// #K2 (Tobias 2026-09-26): die letzte wirklich gespeicherte Aenderung an DIESER Kampagne
+	// (von DIESEM Host) als kurzer Anker fuer knappe Folge-Befehle. Nur Frontend, nur wenn ein
+	// Transient da ist; ohne ihn bleibt der Payload byte-gleich (Prompt-Cache).
+	if ( $is_frontend && $target_id > 0 ) {
+		$wi_last_change = get_transient( 'wi_fea_last_change_' . (int) $target_id . '_' . (int) get_current_user_id() );
+		if ( is_string( $wi_last_change ) && '' !== trim( $wi_last_change ) ) {
+			$wi_last_change = trim( $wi_last_change );
+			$payload_data['last_change'] = ( function_exists( 'mb_substr' ) ? mb_substr( $wi_last_change, 0, 300 ) : substr( $wi_last_change, 0, 300 ) );
+		}
+	}
 	// #HC-Import (2026-09-17): only when a legacy HC source is picked do the payload carry the
 	// source id + a read of its own state (so the model can reference it, never "edit" it).
 	// A normal GB/create turn keeps a byte-identical payload (prompt caching).
@@ -11233,9 +14362,49 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 		$payload_data['source_id']       = $source_id;
 		$payload_data['source_campaign'] = $source_camp;
 	}
+	// Prüfer-Fund HOCH (2026-10-03): der Backend-Agent braucht dieselbe Anker-Quelle wie der Mini,
+	// sonst raet das Modell den Anker und der Replace scheitert still. page_text/page_text_from
+	// werden daher fuer den Backend-Turn HIER gesetzt (der Frontend-Block unten setzt sie weiter
+	// wie bisher, byte-gleich). Nur wenn wirklich Text da ist, aendert sich der Payload.
+	// #Titel-A/B (Tobias 2026-10-14): der Backend-/Studio-Agent bekam den internen
+	// Kampagnentitel NIE zu sehen (webinar_title stand im $is_frontend-Block unten) und konnte
+	// deshalb "Webinar-Titel" und "sichtbare Reg-LP-Ueberschrift" nicht unterscheiden — er
+	// aenderte gar nichts. Die Titel-Wahl ist serverseitig entscheidbar, wenn BEIDE Kandidaten
+	// im Payload stehen: die sichtbaren Zeilen (page_text) UND der gespeicherte Titel
+	// (webinarURLName2). Deshalb liefert der Backend-Turn beide Felder mit — rein additiv,
+	// der Frontend-Payload unten bleibt byte-gleich.
+	if ( ! $is_frontend ) {
+		if ( '' !== (string) $page_text ) {
+			$payload_data['page_text'] = $page_text;
+		}
+		if ( '' !== (string) $page_text_from ) {
+			$payload_data['page_text_from'] = $page_text_from;
+		}
+		// M3 (Prueferbefund 2026-09-14): gespeicherter Kampagnenwert statt Gespraechs-Fakt.
+		$payload_data['webinar_title'] = ( $has_target_data && isset( $target_data->webinarURLName2 ) )
+			? (string) $target_data->webinarURLName2
+			: (string) ( isset( $facts['title'] ) ? $facts['title'] : '' );
+		// Der sichtbare Seitenname (post_title) — auf Shortcode-Seiten die einzige Ueberschrift.
+		// Nur wenn eine Kampagnenseite wirklich aufloesbar ist; sonst bleibt das Feld weg.
+		if ( $target_id > 0 && function_exists( 'wi_fea_surface_post' ) ) {
+			$wi_bt_pid = (int) wi_fea_surface_post( $target_id, $ui_page );
+			if ( $wi_bt_pid > 0 ) {
+				$wi_bt_post = get_post( $wi_bt_pid );
+				if ( $wi_bt_post && is_string( $wi_bt_post->post_title ) && '' !== trim( $wi_bt_post->post_title ) ) {
+					$payload_data['page_title'] = (string) $wi_bt_post->post_title;
+				}
+			}
+		}
+		// #Titel-Abgleich (Tobias 2026-10-14): NICHT das Modell raten lassen — der Server sieht in
+		// BEIDEN Kandidaten nach und schickt das Ergebnis mit. Genau das war die Ursache: der
+		// Backend-Agent konnte "Webinar-Titel" und sichtbare Reg-LP-Ueberschrift nicht
+		// unterscheiden. Der Abgleich laeuft NACH beiden Zweigen unten (gilt an beiden Tueren) —
+		// siehe direkt hinter dem $is_frontend-Block.
+	}
 	if ( $is_frontend ) {
 		// WP-Stufe-1 (2026-09-05): Nur der Frontend-Turn bekommt die zwei Felder (Webinar-Titel
-		// getrennt vom sichtbaren Seitentext). Der Backend-Payload bleibt byte-gleich.
+		// getrennt vom sichtbaren Seitentext). Seit 2026-10-03 bekommt auch der Backend-Turn
+		// page_text/page_text_from (Anker-Quelle fuer den Text-Replace), siehe der Block davor.
 		//
 		// M3 (Prueferbefund 2026-09-14): webinar_title war facts['title'] — ein GESPRAECHS-Wert,
 		// der nach einem Write im naechsten Turn alt sein kann und vom DB-Titel abwich. Der Mini
@@ -11264,7 +14433,7 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 		// Tobias 2026-09-14: die Herkunft des sichtbaren Seitentextes ('blocks' | 'shortcode' |
 		// ''), damit der Mini-Agent eine aus WI-Shortcodes gebaute Seite erkennt und dort KEINEN
 		// block-gebundenen text_draft anbietet (siehe SHORTCODE-BUILT PAGES im Frontend-Prompt).
-		// Nur der Frontend-Turn; der Backend-Payload bleibt byte-gleich.
+		// Seit 2026-10-03 bekommt auch der Backend-Turn diese Herkunft (Anker-Quelle).
 		$payload_data['page_text_from'] = $page_text_from;
 		// Architektur C (2026-09-07): die FLECHE, auf der der Mini steht (registration|thankyou|
 		// webinar|console|editor). Einziges neues Payload-Feld — die Zustands-Fakten (published,
@@ -11272,6 +14441,42 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 		// T8 liest daraus, welcher Status-Wunsch gemeint ist ("oeffnen" auf der Reg-Seite bei Draft
 		// heisst meist master->published; "live" bei geschlossenem Raum heisst room->live).
 		$payload_data['page'] = (string) $ui_page;
+		// #Titel-Abgleich (Tobias 2026-10-14): gilt JETZT AN BEIDEN TUEREN (der Block stand vorher
+		// nur im Backend-Zweig — der Mini las die Regel, bekam aber nie ein Ergebnis). Gesucht wird
+		// der vom Host gemeinte WORTLAUT, nicht die ganze Nachricht: ein Zitat reist als
+		// quote_block mit (Mini), sonst wird der Text aus der Nachricht gezogen. Ohne Zitat und
+		// ohne Treffer bleibt das Feld weg — die Regel sagt dann ehrlich "matched neither".
+		if ( function_exists( 'wi_agent_chat_title_hit' ) && '' !== trim( (string) $message ) ) {
+			$wi_hit_quote = '';
+			if ( is_array( $quote_ctx ) && ! empty( $quote_ctx['text'] ) ) {
+				$wi_hit_quote = (string) $quote_ctx['text'];
+			} else {
+				// Anführungszeichen-Varianten (typografisch und gerade) herausziehen.
+				if ( preg_match_all( '/[„“”"\']([^„“”"\']{6,200})[„“”"\']/u', (string) $message, $wi_qm ) && ! empty( $wi_qm[1] ) ) {
+					$wi_hit_quote = (string) $wi_qm[1][0];
+				}
+			}
+			$wi_hit_candidates = array_filter(
+				array(
+					$wi_hit_quote,
+					(string) $message,
+				),
+				static function ( $c ) {
+					return '' !== trim( (string) $c );
+				}
+			);
+			foreach ( $wi_hit_candidates as $wi_hit_candidate ) {
+				$wi_title_hit = wi_agent_chat_title_hit(
+					(string) $wi_hit_candidate,
+					(string) ( isset( $payload_data['page_text'] ) ? $payload_data['page_text'] : '' ),
+					(string) ( isset( $payload_data['webinar_title'] ) ? $payload_data['webinar_title'] : '' )
+				);
+				if ( '' !== $wi_title_hit ) {
+					$payload_data['title_hit'] = $wi_title_hit;
+					break;
+				}
+			}
+		}
 		// #G-konsole (Tobias 2026-09-15): NUR auf der Live-Konsole (Modul "console") die Fragen
 		// mitgeben, damit der Agent sie zeigen und moderieren kann. Max ~20 je Status, gekuerzt,
 		// KEINE Teilnehmer-Kontaktdaten — dieselbe Fassung, die wi_list_questions liefert (eine
@@ -11286,7 +14491,7 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 		// offene CTA, ungespeicherte Aenderungen. Der Client schickt seine Sicht-Zustaende mit
 		// (bereits bereinigt in wi_agent_chat_sanitize_screen); hier kommen sie als EIN Block ins
 		// Frontend-Payload, damit der Mini "der geoeffnete CTA"/"dieser Bereich"/"hier" eindeutig
-		// aufloest, statt zu raten. Nur der Frontend-Turn; der Backend-Payload bleibt byte-gleich.
+		// aufloest, statt zu raten. Seit 2026-10-03 auch im Backend-Turn gesetzt.
 		if ( is_array( $screen ) ) {
 			$payload_data['screen'] = array(
 				'tab'           => (string) $screen['tab'],
@@ -11322,10 +14527,39 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 		// Anfang/Ende des Inhalts kennt und die Aenderung im richtigen Block verankert. Additiv:
 		// ohne quote_ctx bleibt der Payload byte-gleich.
 		if ( is_array( $quote_ctx ) && '' === $module ) {
+			// #Animation-Zitat (Tobias 2026-09-25): zusaetzlich zur Klasse den echten
+			// Gutenberg-Block-Pfad aus dem zitierten Text ableiten (wi_reg_page_blocks-Adressierung),
+			// damit der Agent genau den Block aendert, aus dem der Text stammt — auch in der Animation.
+			$wi_qb_path = '';
+			if ( $target_id > 0 && ! empty( $quote_ctx['text'] ) ) {
+				$wi_qb_path = wi_fea_quote_block_path( $target_id, (string) $ui_page, (string) $quote_ctx['text'] );
+			}
 			$payload_data['quote_block'] = array(
-				'tag'  => isset( $quote_ctx['tag'] ) ? (string) $quote_ctx['tag'] : '',
-				'text' => isset( $quote_ctx['text'] ) ? (string) $quote_ctx['text'] : '',
-				'html' => isset( $quote_ctx['html'] ) ? (string) $quote_ctx['html'] : '',
+				'tag'   => isset( $quote_ctx['tag'] ) ? (string) $quote_ctx['tag'] : '',
+				'text'  => isset( $quote_ctx['text'] ) ? (string) $quote_ctx['text'] : '',
+				'html'  => isset( $quote_ctx['html'] ) ? (string) $quote_ctx['html'] : '',
+				'class' => isset( $quote_ctx['class'] ) ? (string) $quote_ctx['class'] : '',
+				'path'  => $wi_qb_path,
+				// #Last-Resort (Tobias 2026-09-26): die Seite, auf der der Host steht — damit der
+				// Server im Notfall genau den markierten Block ueber wi_reg_page_edit ersetzen kann.
+				'surface' => (string) $ui_page,
+			);
+		}
+		// Bild-Kontext (Tobias 2026-09-26): der Host hat im Mini-Agent ein Bild der Seite
+		// angeklickt ("Bild im Prompt"). Wie beim Zitat reist der Kontext verdeckt mit (nie im
+		// sichtbaren Chat); zusaetzlich wird der echte Gutenberg-Block-Pfad des core/image-Blocks
+		// aufgeloest (wi_fea_image_block_path), damit der Agent genau dieses Bild aendert. Additiv:
+		// ohne image_ctx bleibt der Payload byte-gleich.
+		if ( is_array( $image_ctx ) && '' === $module ) {
+			$wi_ib_path = '';
+			if ( $target_id > 0 && ! empty( $image_ctx['src'] ) ) {
+				$wi_ib_path = wi_fea_image_block_path( $target_id, (string) $ui_page, (string) $image_ctx['src'], isset( $image_ctx['alt'] ) ? (string) $image_ctx['alt'] : '' );
+			}
+			$payload_data['image_block'] = array(
+				'src'   => isset( $image_ctx['src'] ) ? (string) $image_ctx['src'] : '',
+				'alt'   => isset( $image_ctx['alt'] ) ? (string) $image_ctx['alt'] : '',
+				'class' => isset( $image_ctx['class'] ) ? (string) $image_ctx['class'] : '',
+				'path'  => $wi_ib_path,
 			);
 		}
 		// Stufe 2 (2026-09-06, je-Editor-Module): die Module der Kampagnen-Editor-Tabs brauchen
@@ -11362,6 +14596,45 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 	// #HC-Import: the backend system prompt carries the source rule only when a source is set
 	// (byte-identical prefix for every other turn — prompt caching stays intact).
 	$source_rule = ( $source_id > 0 ) ? wi_agent_chat_source_section( $source_id, $source_camp ) : '';
+	// #HC-Migration-Angebot (Tobias 2026-09-29): when a host edits an EXISTING HC campaign (no
+	// source picked), the edit tools refuse with hc_not_supported — this block tells the model to
+	// offer the migration instead of sending the host away. Empty for every non-HC turn, so the
+	// prompt prefix stays byte-identical. Only when NO source is set: a picked source already
+	// carries wi_agent_chat_source_section(), and the two must not both fire.
+	// Prüfer FUND 2 (2026-09-29, mittel): wi_get_campaign_type() answers 'hc' for an id that has
+	// NO row (wi-theme-capability.php) — the SAME phantom-confusion #A1355 fixed in the error
+	// path (part2.php). Prüfer FUND E (2026-09-29, niedrig): existence must be judged like the
+	// kernel's own campaign_has_data() — an OBJECT **or** a non-empty ARRAY counts (the raw option
+	// can be stored either way). $target_camp alone is object-only and would miss the array form.
+	$hc_rule = '';
+	$wi_hc_target_exists = ( is_object( $target_camp ) || ( is_array( $target_camp ) && ! empty( $target_camp ) ) );
+	if ( ! $wi_hc_target_exists && $target_id > 0 && class_exists( 'WebinarignitionManager' ) ) {
+		$wi_hc_raw = WebinarignitionManager::webinarignition_get_webinar_data( $target_id );
+		$wi_hc_target_exists = ( is_object( $wi_hc_raw ) || ( is_array( $wi_hc_raw ) && ! empty( $wi_hc_raw ) ) );
+	}
+	if ( $source_id < 1 && $target_id > 0 && $wi_hc_target_exists && function_exists( 'wi_agent_chat_hc_migration_section' ) ) {
+		$hc_rule = wi_agent_chat_hc_migration_section( $target_id, $is_frontend );
+	}
+	// #HC-Migration-Usability (Tobias 2026-09-29): the host tapped one of the HC chips from the
+	// previous turn ("Migrate — …" / "I just have a question"). Recognise it HERE, before the
+	// model call, and answer from the server — a migration chip is the honest Studio hand-over
+	// (the button appears), the question chip keeps the chat open. Only for a real HC target on
+	// the Mini surface; without a tap this is a no-op and the prompt prefix stays byte-identical.
+	if ( $is_frontend && $wi_hc_target_exists && function_exists( 'wi_agent_chat_hc_choice' ) ) {
+		$wi_hc_choice = wi_agent_chat_hc_choice( (string) $message, $target_id, true );
+		if ( is_array( $wi_hc_choice ) ) {
+			return array(
+				'ok'             => true,
+				'say'            => $wi_hc_choice['say'],
+				'facts'          => $facts,
+				'ready'          => false,
+				'options'        => $wi_hc_choice['options'],
+				'ask'            => null,
+				'studio_handoff' => ! empty( $wi_hc_choice['studio_handoff'] ),
+				'note'           => $wi_hc_choice['note'],
+			);
+		}
+	}
 	// Without images the user content stays the byte-identical JSON string — prompt caching depends
 	// on a stable prefix, so a text-only turn must not change a single byte. With images the relay
 	// needs an ARRAY of content blocks to spot the image blocks and route the turn to Gemini Vision.
@@ -11375,13 +14648,13 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 			// QUELLE, kein Bearbeiten-Ziel" dastehen. Ohne Quelle ist $source_rule leer und der
 			// Prefix bleibt byte-gleich (Prompt-Cache unberuehrt).
 			$messages = array(
-				array( 'role' => 'system', 'content' => wi_agent_chat_frontend_system_prompt( $module ) . $source_rule ),
+				array( 'role' => 'system', 'content' => wi_agent_chat_frontend_system_prompt( $module ) . $source_rule . $hc_rule ),
 				array( 'role' => 'user', 'content' => $payload ),
 			);
 		} else {
 			$messages = array(
 				array( 'role' => 'system', 'content' => wi_agent_chat_system_prompt( $backend_module ) ),
-				array( 'role' => 'system', 'content' => wi_agent_chat_dashboard_prompt() . $source_rule ),
+				array( 'role' => 'system', 'content' => wi_agent_chat_dashboard_prompt() . $source_rule . $hc_rule ),
 				array( 'role' => 'user', 'content' => $payload ),
 			);
 		}
@@ -11397,13 +14670,13 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 		);
 		if ( $is_frontend ) {
 			$messages = array(
-				array( 'role' => 'system', 'content' => wi_agent_chat_frontend_system_prompt( $module ) . $source_rule ),
+				array( 'role' => 'system', 'content' => wi_agent_chat_frontend_system_prompt( $module ) . $source_rule . $hc_rule ),
 				array( 'role' => 'user', 'content' => $user_content ),
 			);
 		} else {
 			$messages = array(
 				array( 'role' => 'system', 'content' => wi_agent_chat_system_prompt( $backend_module ) ),
-				array( 'role' => 'system', 'content' => wi_agent_chat_dashboard_prompt() . $source_rule ),
+				array( 'role' => 'system', 'content' => wi_agent_chat_dashboard_prompt() . $source_rule . $hc_rule ),
 				array( 'role' => 'user', 'content' => $user_content ),
 			);
 		}
@@ -11429,16 +14702,29 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 		);
 	}
 
+	// DER FLUSS (Phase 2c, Tobias 2026-10-06): die Mini-Tuer schickt mit, was der Relay
+	// ohnehin braucht, um die Position im Register zu rechnen — facts/message/locale. Plus die
+	// Klick-Signale, die Strecken-Wahl, die Sitzungs-Kennung und die Signale, aber nur wenn sie
+	// als Parameter ankommen. Der Client kennt die Felder (wi-ai-node-client.php:240-289);
+	// fehlen sie, aendert sich nichts (rein additiv).
+	// `locale` ist die Gespraechssprache des Hosts (§35a: Profil > Browser > WP-Locale);
+	// im Relay ist sie nur ein Vorschlag, der erkannte Text gewinnt (flow/language.js:135).
+	$wi_flow_locale = function_exists( 'wi_agent_chat_host_language_signal' ) ? (string) wi_agent_chat_host_language_signal() : '';
+	$wi_flow_args   = wi_agent_chat_flow_request_args( $facts, $message, $wi_flow_locale, $flow_step, $flow_choice, $flow_strecke, $flow_session, $flow_signals );
+
 	$r = wi_ai_node_chat_request(
 		$messages,
-		// 3500 tokens: long German/list replies (e.g. "show me the 5 emails", full multi-mail copy)
-		// were truncating mid-JSON — dropping options, freezing facts, or cutting a list mid-item
-		// ("5) 4 Er"). The system prompt also demands complete output; this ceiling gives long
-		// summaries room to finish. Was 1000 -> 2500 -> 3500.
-		// Timeout 60 -> 120 (Tobias 26.08.2026): the 60 s ceiling was killing real chat turns —
-		// cURL error 28 after 60 s with 0 bytes on a 134 k-char system prompt + 3500-token reply
-		// in a slow DeepSeek moment. The client default is 120; this turn now matches it.
-		array( 'task' => 'agent_chat', 'max_tokens' => 3500, 'timeout' => 120, 'units_estimate' => 140, 'thinking' => 'disabled' )
+		array_merge(
+			// 3500 tokens: long German/list replies (e.g. "show me the 5 emails", full multi-mail copy)
+			// were truncating mid-JSON — dropping options, freezing facts, or cutting a list mid-item
+			// ("5) 4 Er"). The system prompt also demands complete output; this ceiling gives long
+			// summaries room to finish. Was 1000 -> 2500 -> 3500.
+			// Timeout 60 -> 120 (Tobias 26.08.2026): the 60 s ceiling was killing real chat turns —
+			// cURL error 28 after 60 s with 0 bytes on a 134 k-char system prompt + 3500-token reply
+			// in a slow DeepSeek moment. The client default is 120; this turn now matches it.
+			array( 'task' => 'agent_chat', 'max_tokens' => 3500, 'timeout' => 120, 'units_estimate' => 140, 'thinking' => 'disabled' ),
+			$wi_flow_args
+		)
 	);
 	if ( empty( $r['ok'] ) || empty( $r['content'] ) ) {
 		$err = isset( $r['error'] ) ? (string) $r['error'] : 'relay_error';
@@ -11615,6 +14901,15 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 			'prose_lost' => implode( '_', $fb_lost ),
 			'protected_suggest' => isset( $fb_suggest ) ? $fb_suggest : null,
 			'prompt_offline' => wi_agent_chat_prompt_offline(),
+			// DER FLUSS (Phase 2c, Tobias 2026-10-06): auch die Prosa-Bergung nimmt die
+			// zwei Felder aus dem Relay-Umschlag mit — analog zu wi-prompter.php:6430-6431.
+			// Additiv: leer, wenn der Relay keine Fluss-Antwort schickte.
+			'flow'    => ( isset( $r['flow'] ) && is_array( $r['flow'] ) ) ? $r['flow'] : array(),
+			'sprache' => ( isset( $r['sprache'] ) && is_array( $r['sprache'] ) ) ? $r['sprache'] : array(),
+			// DER FLUSS (Phase 2c, Tobias 2026-10-06): `oberflaeche` (sprache/texte/fakten des
+			// Relays) reist wie `flow`/`sprache` unveraendert zum Aufrufer — EINE Quelle fuer die
+			// sichtbaren Texte in einer Sprache. Additiv: leer, wenn der Relay sie nicht schickte.
+			'oberflaeche' => ( isset( $r['oberflaeche'] ) && is_array( $r['oberflaeche'] ) ) ? $r['oberflaeche'] : array(),
 		);
 		if ( '' !== $wi_pf_next_step ) {
 			$wi_pf_out['next_step'] = $wi_pf_next_step;
@@ -11670,15 +14965,97 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
  * @param string $ui_surface 'frontend' | null.
  * @param string $ui_page    Welche der drei Kampagnen-Seiten der Mini-Chat editiert
  *                           (registration|thankyou|webinar); nur fuer den Frontend-Kleinedit.
- * @param array|null $quote_ctx Verdeckter Block-Kontext eines Zitats (tag/text/html, bereinigt).
+ * @param array|null $quote_ctx Verdeckter Block-Kontext eines Zitats (tag/text/html/class, bereinigt).
  * @param array|null $screen    #screen: Sicht-Zustand des Hosts (tab/tab_label/section/section_label/dirty),
  *                              bereinigt, nur der Frontend-Zweig legt ihn ins Payload.
+ * @param array|null $image_ctx Bild-Kontext (src/alt/class, bereinigt) eines im Mini-Agent
+ *                              angeklickten Bildes; nur der Frontend-Zweig legt image_block ins Payload.
+ * @param string $session_summary #Verlauf (2026-09-26): EIN Satz ueber die durch H1/H2
+ *                              wegfallenden aelteren Turns; leer => kein Feld im Payload.
  * @return array Turn result, plus the extra `privacy_pending` bool on every path.
  */
-function wi_agent_chat_turn( $facts, $recent, $message, $ui_target = null, $source_id = null, $protected = array(), $images = array(), $ui_surface = null, $ui_page = null, $module = '', $quote_ctx = null, $screen = null ) {
-	$out = wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target, $source_id, $protected, $images, $ui_surface, $ui_page, $module, $quote_ctx, $screen );
+function wi_agent_chat_turn( $facts, $recent, $message, $ui_target = null, $source_id = null, $protected = array(), $images = array(), $ui_surface = null, $ui_page = null, $module = '', $quote_ctx = null, $screen = null, $image_ctx = null, $session_summary = '', $flow_step = '', $flow_choice = '', $flow_strecke = '', $flow_session = '', $flow_signals = array() ) {
+	$out = wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target, $source_id, $protected, $images, $ui_surface, $ui_page, $module, $quote_ctx, $screen, $image_ctx, $session_summary, $flow_step, $flow_choice, $flow_strecke, $flow_session, $flow_signals );
 	if ( is_array( $out ) ) {
 		$out['privacy_pending'] = function_exists( 'wi_agent_privacy_pending' ) ? (bool) wi_agent_privacy_pending() : false;
+		// #HC-Migration-Usability (Tobias 2026-09-29): the Mini must ALWAYS offer a way forward on an
+		// HC campaign — never a dead end and never a text question the host cannot tap. The core
+		// already answers with the chips when an edit TOOL was refused; but a turn where the model
+		// answers freely (no tool call) would leave the host without chips. So on the Mini surface,
+		// for a real HC target, with NO structured action and NO chips of its own, the server adds the
+		// migration chips (and the "I just have a question" chip) to whatever the model said. A real
+		// question keeps its answer; only the missing chips are added.
+		if ( 'frontend' === (string) $ui_surface ) {
+			$wi_hc_gate_id = ( is_array( $facts ) && ! empty( $facts['existing_webinar_id'] ) ) ? (int) $facts['existing_webinar_id'] : (int) $ui_target;
+			// #MailAnsicht (Tobias 2026-09-30): ein reiner Lese-Turn (note=mail_read) ist ein
+			// FERTIGES Ergebnis — er darf nicht als "keine Aktion" gelten, sonst haengt der
+			// HC-Wrapper seine Migrations-Chips an und die Karten blieben aus (Pruefer-Befund).
+			$wi_hc_no_action = empty( $out['options'] ) && empty( $out['ask'] )
+				&& empty( $out['studio_handoff'] ) && empty( $out['build'] )
+				&& empty( $out['text_draft'] ) && empty( $out['mail_draft'] )
+				&& empty( $out['mail_read'] );
+			if ( $wi_hc_gate_id > 0 && ( empty( $source_id ) ) && $wi_hc_no_action
+				&& function_exists( 'wi_agent_chat_hc_offer_line' ) && function_exists( 'wi_get_campaign_type' ) ) {
+				// Existence first (wi_get_campaign_type answers 'hc' for an id with no row — the
+				// phantom trap from the error path). Same definition as campaign_has_data.
+				$wi_hc_raw = class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_get_webinar_data( $wi_hc_gate_id ) : null;
+				$wi_hc_exists = ( is_object( $wi_hc_raw ) || ( is_array( $wi_hc_raw ) && ! empty( $wi_hc_raw ) ) );
+				if ( $wi_hc_exists && 'gb' !== wi_get_campaign_type( $wi_hc_gate_id, false ) ) {
+					$wi_hc_offer = wi_agent_chat_hc_offer_line( $wi_hc_gate_id );
+					if ( ! empty( $wi_hc_offer['options'] ) ) {
+						// Keep the model's own answer if it said something (a real question), else use
+						// the warm HC line. Either way the host gets tappable chips.
+						$wi_hc_say = trim( (string) ( isset( $out['say'] ) ? $out['say'] : '' ) );
+						if ( '' === $wi_hc_say ) {
+							$out['say'] = $wi_hc_offer['say'];
+						}
+						$out['options'] = $wi_hc_offer['options'];
+						$out['ready']   = false;
+						$out['note']    = ( isset( $out['note'] ) && '' !== (string) $out['note'] ) ? ( (string) $out['note'] . ' hc_migration_offer' ) : 'hc_migration_offer';
+					}
+				}
+			}
+			// DER FLUSS (Phase 2c, Tobias 2026-10-06): derselbe Rueckfall wie der HC-Zweig
+			// darueber — nur kommt die Liste aus dem REGISTER (flow.chips des Relays), nicht aus
+			// einer Tuer-eigenen Migration. Der Relay liefert die Chips nie leer (strecke.js:496),
+			// also hat der Host immer einen naechsten Schritt. Greift NUR, wenn der HC-Zweig
+			// nichts gesetzt hat (empty options) und der Turn wirklich keine Aktion trägt — sonst
+			// bliebe eine echte Antwort ohne ihren eigenen Ausgang.
+			if ( $wi_hc_no_action && empty( $out['options'] ) ) {
+				$wi_flow_opts = wi_agent_chat_flow_fallback_options( $out );
+				if ( ! empty( $wi_flow_opts ) ) {
+					$out['options'] = $wi_flow_opts;
+					$out['ready']   = false;
+					$out['note']    = ( isset( $out['note'] ) && '' !== (string) $out['note'] ) ? ( (string) $out['note'] . ' flow_chips' ) : 'flow_chips';
+				}
+			}
+		} else {
+			// DER FLUSS (Phase 2c, Tobias 2026-10-06): der Studio-/Backend-Turn (surface = null)
+			// bekommt DENSELBEN Rueckfall wie der Frontend-Zweig darueber — die Register-Chips aus
+			// flow.chips als naechsten Schritt, damit der Studio-Host ihn genauso sieht wie der
+			// Frontend-Host. Nur die HC-Migration bleibt dem Mini vorbehalten (sie haengt an der
+			// fea-Oberflaeche). Nutzt die VORHANDENE wi_agent_chat_flow_fallback_options() — keine
+			// zweite Tabelle; sie liefert leer, sobald der Turn eigene options/ask traegt. Greift
+			// nur, wenn der Turn wirklich keine Aktion traegt (kein build/draft/handoff/read).
+			// Bewusst ANDERS als der Frontend-Zweig: `ready` bleibt UNBERUEHRT (es traegt im Studio
+			// die "Confirm & apply"-Flaeche, wi-agent-admin.js:6635) und ein vorhandenes `note`
+			// wird nur dann ergaenzt, wenn es leer ist (exakte note-Vergleiche der Admin-UI
+			// bleiben so byte-gleich). Nichts wird entfernt — nur der fehlende naechste Schritt
+			// kommt additiv hinzu.
+			$wi_be_no_action = empty( $out['options'] ) && empty( $out['ask'] )
+				&& empty( $out['studio_handoff'] ) && empty( $out['build'] )
+				&& empty( $out['text_draft'] ) && empty( $out['mail_draft'] )
+				&& empty( $out['mail_read'] );
+			if ( $wi_be_no_action ) {
+				$wi_flow_opts = wi_agent_chat_flow_fallback_options( $out );
+				if ( ! empty( $wi_flow_opts ) ) {
+					$out['options'] = $wi_flow_opts;
+					if ( ! isset( $out['note'] ) || '' === (string) $out['note'] ) {
+						$out['note'] = 'flow_chips';
+					}
+				}
+			}
+		}
 	}
 	return $out;
 }
@@ -12035,6 +15412,45 @@ add_action(
 							)
 						)
 						: null;
+					// Bild-Kontext (Tobias 2026-09-26): der Host hat im Mini-Agent ein Bild der
+					// Seite angeklickt ("Bild im Prompt"). Nur die fea-Oberflaeche darf ihn senden;
+					// hart bereinigt (wi_agent_chat_sanitize_image_ctx) — nie sichtbar im Chat,
+					// nur Server-Kontext. Fehlt er (aelterer Client), bleibt alles wie bisher.
+					$image_ctx  = ( 'frontend' === $surface ) ? wi_agent_chat_sanitize_image_ctx( $request->get_param( 'image_ctx' ) ) : null;
+					// #Verlauf (Tobias 2026-09-26): H3 — der vom Client deterministisch gebaute
+					// Ein-Zeilen-Kontext der aelteren Turns. Reiner Text, hart gekuerzt; NUR die
+					// fea-Oberflaeche darf ihn senden (wie quote_ctx/image_ctx/screen); fehlt er
+					// (aelterer Client), bleibt der Payload unveraendert.
+					$session_summary = ( 'frontend' === $surface ) ? (string) $request->get_param( 'session_summary' ) : '';
+					$session_summary = ( function_exists( 'mb_substr' ) ? mb_substr( $session_summary, 0, 500 ) : substr( $session_summary, 0, 500 ) );
+					// DER FLUSS-RUECKWEG (Tobias 2026-10-06): der Mini-Agent klickt einen Chip —
+					// bis heute reiste nur sein TEXT, der Relay musste den Schritt erraten
+					// (mehrdeutig bei "bleib"-Chips und gleichen Labels). Jetzt meldet der
+					// Klick sich wie bei jeder anderen Tuer: welcher Schritt war offen, welcher
+					// Chip wurde gedrueckt. Dieselbe Laengen-Grenze wie der MCP (64/120).
+					// NACHGETRAGEN (Naht 2, 2026-10-08): die drei weiteren Felder, die der Server
+					// laengst baut (Seite: wi-prompter.php:5319-5334; MCP: wi-prompter.php:11980-12007)
+					// — Strecke, Sitzungs-Kennung, Signale — fehlten GENAU HIER. Ohne sie kam der
+					// Chip-Klick am Studio/Mini nicht als Fluss-Stand an.
+					$flow_step_in   = (string) $request->get_param( 'flow_step' );
+					$flow_choice_in = (string) $request->get_param( 'flow_choice' );
+					$flow_step_in   = substr( sanitize_text_field( $flow_step_in ), 0, 64 );
+					$flow_choice_in = substr( sanitize_text_field( $flow_choice_in ), 0, 120 );
+					// DIE STRECKE (Tobias 2026-10-06): 'standard'|'evergreen' — kurze Kennung,
+					// wie der MCP/der Client sie sanitizen. Leer => kein Feld (rein additiv).
+					$flow_strecke_in = substr( sanitize_key( (string) $request->get_param( 'flow_strecke' ) ), 0, 32 );
+					// DIE SITZUNGS-KENNUNG: roh nur gekappt; die echte Form (nur Hex, 8-32)
+					// stellt wi_agent_chat_flow_request_args() her — EINE Quelle, wie Seite/MCP.
+					$flow_session_in = substr( (string) $request->get_param( 'flow_session' ), 0, 64 );
+					// SIGNALE: die Tuer schickt ein Objekt (JSON-Body) ODER einen JSON-String
+					// (aeltere Clients). Beides wird hier nur zu einem Array normalisiert; die
+					// Whitelist/Bool-Ziehung macht wi_agent_chat_flow_request_args().
+					$flow_signals_in = $request->get_param( 'flow_signals' );
+					if ( is_string( $flow_signals_in ) ) {
+						$flow_signals_decoded = json_decode( $flow_signals_in, true );
+						$flow_signals_in      = is_array( $flow_signals_decoded ) ? $flow_signals_decoded : array();
+					}
+					$flow_signals_in = is_array( $flow_signals_in ) ? $flow_signals_in : array();
 					$out        = wi_agent_chat_turn(
 						$facts_in,
 						is_array( $recent ) ? $recent : array(),
@@ -12047,7 +15463,14 @@ add_action(
 						$ui_page,
 						$module,
 						$quote_ctx,
-						$screen
+						$screen,
+						$image_ctx,
+						$session_summary,
+						$flow_step_in,
+						$flow_choice_in,
+						$flow_strecke_in,
+						$flow_session_in,
+						$flow_signals_in
 					);
 					wi_agent_chat_log_turn( $message, $facts_in, $out, (int) round( ( microtime( true ) - $t0 ) * 1000 ), $surface, $ui_page );
 					return rest_ensure_response( $out );
@@ -12137,6 +15560,411 @@ add_action(
 	}
 );
 
+/**
+ * MEHRSTUFIGER VERLAUF AUS DEN WORDPRESS-REVISIONEN (Tobias 2026-10-14).
+ *
+ * WARUM ueber Revisionen und nicht ueber einen eigenen Speicher: WordPress legt bei jedem
+ * wp_update_post() selbst eine Revision an (gemessen auf Staging 2026-10-14: 1 -> 2 -> 3 nach
+ * zwei Writes). Die Seite traegt ihren Verlauf also laengst — mehrstufig, serverseitig,
+ * geraeteunabhaengig und gratis. Der bisherige Weg (_wi_fea_text_draft_undo) merkte sich nur
+ * den LETZTEN Stand in einem Post-Meta und konnte deshalb nur einen Schritt zurueck.
+ *
+ * WAS HIER NICHT PASSIERT: kein eigener Content-Speicher, keine Revision-Kopie, kein Markup-
+ * Vergleich fuer die Anzeige. Gelesen wird der WECHSEL sichtbarer Zeilen (was der Host als Text
+ * sieht), damit die Liste im Chat lesbar bleibt und nicht wie der wp-admin-Revision-Look aussieht.
+ *
+ * Die Kampagnen-FELDER (Titel, Termin, Buttons, Mails) haben KEINE Revision — dafuer fuehrt
+ * wi_fea_field_history_*() einen eigenen kleinen Stapel. Beide Wege stehen in EINER Liste.
+ *
+ * @param int    $campaign_id Kampagnen-ID.
+ * @param string $surface     registration|thankyou|webinar.
+ * @param int    $limit       Wie viele Staende hoechstens.
+ * @return array Liste {kind,id,time,time_human,author,label,lines_in,lines_out}
+ */
+function wi_fea_history_entries( $campaign_id, $surface = 'registration', $limit = 20 ) {
+	$campaign_id = (int) $campaign_id;
+	$surface     = in_array( (string) $surface, array( 'registration', 'thankyou', 'webinar' ), true ) ? (string) $surface : 'registration';
+	$limit       = max( 1, min( 50, (int) $limit ) );
+	$out         = array();
+	if ( $campaign_id < 1 || ! function_exists( 'wi_fea_surface_post' ) ) {
+		return $out;
+	}
+	$post_id = (int) wi_fea_surface_post( $campaign_id, $surface );
+	if ( $post_id < 1 || ! function_exists( 'wp_get_post_revisions' ) ) {
+		return $out;
+	}
+	$post = get_post( $post_id );
+	$post = get_post( $post_id );
+	// Prüfer-Fund MITTEL/NIEDRIG (2026-10-14):
+	//  - Die NEUESTE Revision ist per WordPress-Regel byte-gleich dem aktuellen Stand: sie ist nie
+	//    wiederherstellbar ("already_that_state") und ihre Zeile in der Liste wäre eine Lüge über
+	//    die letzte Änderung. Deshalb wird sie übersprungen.
+	//  - Autosaves sind halb getippte Zwischenstände, keine Host-Versionen: raus.
+	//  - Die Liste wird von ALT nach NEU aufgebaut, damit jede Zeile ihren echten VOR-Zustand aus
+	//    der vorherigen Revision bekommt (statt "+ erste Zeile" für die oberste Zeile).
+	//  - Zeitbasis: post_date ist Blog-Lokalzeit. Als UTC gelesen würde der Zeitstempel um den
+	//    Site-Offset verschoben und die Sortierung gegen die Feld-Schritte (time()) verfälscht.
+	$current_content = ( $post && is_string( $post->post_content ) ) ? (string) $post->post_content : '';
+	$revs = wp_get_post_revisions( $post_id, array( 'posts_per_page' => $limit + 1 ) );
+	if ( ! is_array( $revs ) ) {
+		$revs = array();
+	}
+	$revs = array_values( array_reverse( $revs ) ); // aelteste zuerst
+	$before_lines = false;
+	foreach ( $revs as $rev ) {
+		if ( ! $rev instanceof WP_Post ) {
+			continue;
+		}
+		if ( false !== strpos( (string) $rev->post_name, 'autosave' ) ) {
+			continue;
+		}
+		$after_lines = wi_fea_history_visible_lines( $rev->post_content );
+		// Prüfer-Fund NIEDRIG (2026-10-14): eine Titel-Änderung der Seite erzeugt eine Revision
+		// mit GLEICHEM post_content. Solche inhaltsgleichen Stände erzeugen in der Liste eine
+		// Zeile ohne Beschreibung und ein doppeltes Rückgriff-Ziel. Der Ist-Stand wird übersprungen
+		// (er ist die Basis für die nächste Zeile), inhaltsgleiche ältere Stände fallen raus.
+		if ( (string) $rev->post_content === $current_content ) {
+			$before_lines = $after_lines;
+			continue;
+		}
+		if ( is_array( $before_lines ) && $before_lines === $after_lines ) {
+			continue;
+		}
+		$prev = is_array( $before_lines ) ? $before_lines : array();
+		$before_lines = $after_lines;
+		$author = '';
+		if ( ! empty( $rev->post_author ) ) {
+			$u = get_userdata( (int) $rev->post_author );
+			if ( $u && isset( $u->display_name ) ) {
+				$author = (string) $u->display_name;
+			}
+		}
+		$out[] = array(
+			'kind'       => 'revision',
+			'id'         => (int) $rev->ID,
+			'time'       => (int) mysql2date( 'U', $rev->post_date_gmt, false ),
+			'time_human' => (string) get_date_from_gmt( (string) $rev->post_date_gmt, 'Y-m-d H:i:s' ),
+			'author'     => $author,
+			'label'      => wi_fea_history_diff_label( $prev, $after_lines ),
+			'lines_in'   => count( $prev ),
+			'lines_out'  => count( $after_lines ),
+			'restorable' => true,
+		);
+	}
+	// Kampagnen-FELDER (keine WP-Revision): eigener Stapel, neueste zuerst.
+	if ( function_exists( 'wi_fea_field_history_entries' ) ) {
+		$field_entries = wi_fea_field_history_entries( $campaign_id, $limit );
+		if ( ! empty( $field_entries ) ) {
+			$out = array_merge( $out, $field_entries );
+		}
+	}
+	usort(
+		$out,
+		static function ( $a, $b ) {
+			return (int) $b['time'] <=> (int) $a['time'];
+		}
+	);
+	return array_slice( $out, 0, $limit );
+}
+
+/**
+ * Die SICHTBAREN Zeilen eines post_content — dieselbe Normalisierung wie page_text, damit die
+ * Verlaufs-Liste den Text zeigt, den der Host auf der Seite liest (kein Markup).
+ *
+ * @param string $content post_content.
+ * @return string[] Sichtbare Zeilen in Seitenreihenfolge.
+ */
+function wi_fea_history_visible_lines( $content ) {
+	$lines = array();
+	if ( ! is_string( $content ) || '' === trim( $content ) ) {
+		return $lines;
+	}
+	if ( function_exists( 'wi_fea_text_draft_page_lines' ) ) {
+		// Kein Post-Lookup: dieselbe Block-Schleife, aber auf diesem Inhalt.
+		if ( function_exists( 'parse_blocks' ) ) {
+			$allowed = array( 'core/paragraph', 'core/heading', 'core/list-item', 'core/button', 'core/preformatted', 'core/verse', 'core/code' );
+			$walk    = function ( $blocks ) use ( &$walk, &$lines, $allowed ) {
+				foreach ( $blocks as $b ) {
+					if ( ! is_array( $b ) ) {
+						continue;
+					}
+					$name      = isset( $b['blockName'] ) ? (string) $b['blockName'] : '';
+					$has_inner = ! empty( $b['innerBlocks'] ) && is_array( $b['innerBlocks'] );
+					if ( '' !== $name && ! $has_inner && in_array( $name, $allowed, true ) ) {
+						$vis = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( isset( $b['innerHTML'] ) ? (string) $b['innerHTML'] : '' ) ) );
+						if ( '' !== $vis ) {
+							$lines[] = $vis;
+						}
+					}
+					if ( $has_inner ) {
+						$walk( $b['innerBlocks'] );
+					}
+				}
+			};
+			$walk( parse_blocks( (string) $content ) );
+		}
+	}
+	if ( empty( $lines ) ) {
+		$flat = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) $content ) ) );
+		if ( '' !== $flat ) {
+			$lines[] = $flat;
+		}
+	}
+	return $lines;
+}
+
+/**
+ * EINE lesbare Zeile fuer einen Verlaufs-Schritt: welche sichtbare Zeile kam, welche ging.
+ *
+ * Bewusst AUS DEM SICHTBAREN TEXT gebaut (nicht aus dem Markup-Diff) — der wp-admin-Look ist
+ * roher Markup-Vergleich und genau das, was der Host nicht sehen soll.
+ *
+ * @param string[] $before Sichtbare Zeilen vorher.
+ * @param string[] $after  Sichtbare Zeilen nachher.
+ * @return string Kurze Beschreibung, gekuerzt.
+ */
+function wi_fea_history_diff_label( $before, $after ) {
+	$gone = array_values( array_diff( $before, $after ) );
+	$new  = array_values( array_diff( $after, $before ) );
+	$clip = static function ( $s ) {
+		$s = trim( (string) $s );
+		if ( function_exists( 'mb_strlen' ) && mb_strlen( $s ) > 90 ) {
+			return ( function_exists( 'mb_substr' ) ? mb_substr( $s, 0, 90 ) : substr( $s, 0, 90 ) ) . '…';
+		}
+		return $s;
+	};
+	// #Lesbarkeit (Tobias 2026-10-14): nur die ERSTE geaenderte Zeile zeigen und sie kurz halten —
+	// ein Eintrag soll eine Zeile im Chat sein, kein Textberg. Bei sehr langen Absaetzen reicht
+	// der Anfang; der Rest ist beim Rueckgriff ohnehin wieder da.
+	if ( ! empty( $new ) && ! empty( $gone ) ) {
+		return $clip( $gone[0] ) . ' → ' . $clip( $new[0] );
+	}
+	if ( ! empty( $new ) ) {
+		return '+ ' . $clip( $new[0] );
+	}
+	if ( ! empty( $gone ) ) {
+		return '− ' . $clip( $gone[0] );
+	}
+	return '';
+}
+
+/**
+ * Setze die Seite auf einen Verlaufs-Stand zurueck (WordPress-Revision).
+ *
+ * Dieselbe Disziplin wie wi_fea_revert_text_draft: manage_options, KSES-Guard, Re-Read und eine
+ * ehrliche Antwort. Nur der Ziel-Post wird angefasst, niemals die Kampagnen-Felder.
+ *
+ * @param int    $campaign_id Kampagnen-ID.
+ * @param string $surface     registration|thankyou|webinar.
+ * @param int    $revision_id Revisions-Post-ID aus wi_fea_history_entries().
+ * @return array{ok:bool,code?:string,changed?:bool,say?:string}
+ */
+function wi_fea_history_restore( $campaign_id, $surface, $revision_id ) {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return array( 'ok' => false, 'code' => 'not_allowed' );
+	}
+	$campaign_id = (int) $campaign_id;
+	$revision_id = (int) $revision_id;
+	$surface     = in_array( (string) $surface, array( 'registration', 'thankyou', 'webinar' ), true ) ? (string) $surface : 'registration';
+	if ( $campaign_id < 1 || $revision_id < 1 || ! function_exists( 'wi_fea_surface_post' ) ) {
+		return array( 'ok' => false, 'code' => 'no_page' );
+	}
+	$post_id = (int) wi_fea_surface_post( $campaign_id, $surface );
+	if ( $post_id < 1 ) {
+		return array( 'ok' => false, 'code' => 'no_page' );
+	}
+	// Die Revision MUSS zum Ziel-Post gehoeren — sonst koennte eine fremde Revision eine andere
+	// Seite ueberschreiben. Harter Riegel, nie raten.
+	$rev = get_post( $revision_id );
+	if ( ! $rev instanceof WP_Post || 'revision' !== $rev->post_type || (int) $rev->post_parent !== $post_id ) {
+		return array( 'ok' => false, 'code' => 'revision_not_found' );
+	}
+	$before = get_post( $post_id );
+	$before_content = ( $before && is_string( $before->post_content ) ) ? (string) $before->post_content : '';
+	if ( $before_content === (string) $rev->post_content ) {
+		return array( 'ok' => false, 'code' => 'already_that_state' );
+	}
+	// Sicherheitsnetz: der JETZT-Zustand wird als eigene Revision gesichert, damit der
+	// Rueckwaerts-Schritt selbst rueckgaengig gemacht werden kann (WordPress legt beim Restore
+	// keine eigene Sicherung an). Nur so bleibt "rueckgaengig" ein Weg ohne Sackgasse.
+	if ( function_exists( 'wp_save_post_revision' ) && '' !== $before_content ) {
+		wp_save_post_revision( $post_id );
+	}
+	$restored = wp_restore_post_revision( $revision_id );
+	if ( ! $restored || is_wp_error( $restored ) ) {
+		return array( 'ok' => false, 'code' => 'save_failed' );
+	}
+	$fresh = get_post( $post_id );
+	$fresh_content = ( $fresh && is_string( $fresh->post_content ) ) ? (string) $fresh->post_content : '';
+	if ( $fresh_content !== (string) $rev->post_content ) {
+		return array( 'ok' => false, 'code' => 'save_failed' );
+	}
+	return array( 'ok' => true, 'changed' => true );
+}
+
+/**
+ * MEHRSTUFIGER STAPEL FUER KAMPAGNEN-FELDER (Tobias 2026-10-14).
+ *
+ * WARUM ein eigener Stapel: WordPress-Revisionen gibt es nur fuer POSTS. Der Titel
+ * (webinarURLName2), der Termin, Button-Labels und Mail-Texte liegen als Kampagnen-Option bzw.
+ * DB-Zeile — dort legt WordPress NICHTS an. Ohne eigenen Stapel gaebe es fuer genau die Felder
+ * gar kein Rueckgaengig (und genau die hat der Host in den gemessenen Faellen geaendert).
+ *
+ * Bewusst SERVERSEITIG (nicht im Browser): der Verlauf muss geraeteunabhaengig sein und auch
+ * dann noch stimmen, wenn zwischendurch der wp-admin-Editor oder eine andere KI-Tuer geschrieben
+ * hat. Ein localStorage-Stand weiss davon nichts und wuerde blind Altes zurueckschreiben.
+ *
+ * Nur die LETZTEN N Staende, ein Stand je Schreibvorgang, nur die wirklich geaenderten Felder —
+ * kein Voll-Backup der Kampagne.
+ *
+ * @param int $campaign_id Kampagnen-ID.
+ * @param int $limit       Wie viele Staende hoechstens.
+ * @return array Eintraege im selben Format wie die Revisions-Liste.
+ */
+function wi_fea_field_history_entries( $campaign_id, $limit = 20 ) {
+	$campaign_id = (int) $campaign_id;
+	if ( $campaign_id < 1 ) {
+		return array();
+	}
+	$stack = get_option( 'wi_fea_field_history_' . $campaign_id, array() );
+	if ( ! is_array( $stack ) || empty( $stack ) ) {
+		return array();
+	}
+	$out   = array();
+	$limit = max( 1, min( 50, (int) $limit ) );
+	foreach ( array_slice( array_reverse( $stack ), 0, $limit ) as $entry ) {
+		if ( ! is_array( $entry ) ) {
+			continue;
+		}
+		$out[] = array(
+			'kind'       => 'field',
+			'id'         => isset( $entry['seq'] ) ? (int) $entry['seq'] : 0,
+			'time'       => isset( $entry['time'] ) ? (int) $entry['time'] : 0,
+			'time_human' => isset( $entry['time'] ) ? (string) gmdate( 'Y-m-d H:i:s', (int) $entry['time'] ) : '',
+			'author'     => isset( $entry['author'] ) ? (string) $entry['author'] : '',
+			'label'      => isset( $entry['label'] ) ? (string) $entry['label'] : '',
+			'fields'     => isset( $entry['before'] ) && is_array( $entry['before'] ) ? array_keys( $entry['before'] ) : array(),
+			'restorable' => true,
+		);
+	}
+	return $out;
+}
+
+/**
+ * Sichere den VOR-Zustand geaenderter Kampagnen-Felder als EINEN Verlaufs-Schritt.
+ *
+ * Nur die Felder, die WIRKLICH anders sind, wandern in den Stapel — ein Write ohne Aenderung
+ * legt keinen Schritt an. Der Stapel ist auf WI_FEA_FIELD_HISTORY_MAX begrenzt.
+ *
+ * @param int    $campaign_id Kampagnen-ID.
+ * @param array  $before      Map Feld => Wert VOR dem Write.
+ * @param array  $after       Map Feld => Wert NACH dem Write.
+ * @param string $label       Kurze, hostlesbare Beschreibung.
+ * @return bool true, wenn ein Schritt angelegt wurde.
+ */
+function wi_fea_field_history_push( $campaign_id, $before, $after, $label = '' ) {
+	$campaign_id = (int) $campaign_id;
+	if ( $campaign_id < 1 || ! is_array( $before ) || ! is_array( $after ) ) {
+		return false;
+	}
+	$changed_before = array();
+	foreach ( $after as $key => $new_value ) {
+		$old_value = array_key_exists( $key, $before ) ? $before[ $key ] : null;
+		if ( (string) $old_value === (string) $new_value ) {
+			continue;
+		}
+		$changed_before[ (string) $key ] = $old_value;
+	}
+	if ( empty( $changed_before ) ) {
+		return false;
+	}
+	$stack = get_option( 'wi_fea_field_history_' . $campaign_id, array() );
+	if ( ! is_array( $stack ) ) {
+		$stack = array();
+	}
+	$author = '';
+	$uid    = get_current_user_id();
+	if ( $uid > 0 ) {
+		$u = get_userdata( $uid );
+		if ( $u && isset( $u->display_name ) ) {
+			$author = (string) $u->display_name;
+		}
+	}
+	$max = defined( 'WI_FEA_FIELD_HISTORY_MAX' ) ? (int) WI_FEA_FIELD_HISTORY_MAX : 30;
+	$last_seq = 0;
+	if ( ! empty( $stack ) ) {
+		$last = $stack[ count( $stack ) - 1 ];
+		$last_seq = isset( $last['seq'] ) ? (int) $last['seq'] : 0;
+	}
+	$stack[] = array(
+		'seq'    => $last_seq + 1,
+		'time'   => time(),
+		'author' => $author,
+		'label'  => (string) $label,
+		'before' => $changed_before,
+		'after'  => isset( $changed_before ) ? array_intersect_key( $after, $changed_before ) : array(),
+	);
+	if ( count( $stack ) > $max ) {
+		$stack = array_slice( $stack, -$max );
+	}
+	update_option( 'wi_fea_field_history_' . $campaign_id, $stack, false );
+	return true;
+}
+
+/**
+ * Setze Kampagnen-Felder auf einen Verlaufs-Schritt zurueck.
+ *
+ * Schreibt ueber DENSELBEN Kernel-Weg wie jeder andere Feld-Write (wi_update_settings) — kein
+ * zweiter Schreibpfad, keine Umgehung von Whitelist/Sanitizing. Vorher wird der JETZT-Zustand als
+ * eigener Schritt gesichert, damit auch dieser Schritt rueckgaengig bleibt.
+ *
+ * @param int $campaign_id Kampagnen-ID.
+ * @param int $seq         Schritt-Nummer aus wi_fea_field_history_entries().
+ * @return array{ok:bool,code?:string,changed?:bool}
+ */
+function wi_fea_field_history_restore( $campaign_id, $seq ) {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return array( 'ok' => false, 'code' => 'not_allowed' );
+	}
+	$campaign_id = (int) $campaign_id;
+	$seq         = (int) $seq;
+	if ( $campaign_id < 1 || $seq < 1 ) {
+		return array( 'ok' => false, 'code' => 'field_step_not_found' );
+	}
+	$stack = get_option( 'wi_fea_field_history_' . $campaign_id, array() );
+	if ( ! is_array( $stack ) ) {
+		return array( 'ok' => false, 'code' => 'field_step_not_found' );
+	}
+	$step = null;
+	foreach ( $stack as $candidate ) {
+		if ( is_array( $candidate ) && isset( $candidate['seq'] ) && (int) $candidate['seq'] === $seq ) {
+			$step = $candidate;
+			break;
+		}
+	}
+	if ( ! is_array( $step ) || empty( $step['before'] ) || ! is_array( $step['before'] ) ) {
+		return array( 'ok' => false, 'code' => 'field_step_not_found' );
+	}
+	// Den JETZT-Zustand dieser Felder sichern, bevor zurueckgeschrieben wird (Rueckweg offen).
+	// Prüfer-Fund MITTEL (2026-10-14): KEIN eigener Push hier — wi_update_settings() legt bei
+	// jedem bestaetigten Feld-Write selbst einen Verlaufs-Schritt an (inc/wi-capability-kernel.php,
+	// tool_update_settings). Ein zweiter Push erzeugte pro Rueckgriff ZWEI Zeilen in der
+	// Host-Liste und liesse den Stapel doppelt wachsen.
+	$write = WI_Capability_Kernel::invoke( 'wi_update_settings', array( 'id' => $campaign_id, 'fields' => $step['before'] ) );
+	if ( empty( $write['ok'] ) ) {
+		return array(
+			'ok'   => false,
+			'code' => ( is_array( $write ) && ! empty( $write['code'] ) ) ? (string) $write['code'] : 'save_failed',
+		);
+	}
+	// Prüfer-Fund NIEDRIG (2026-10-14): der Kernel antwortet bei "stand schon so" mit ok, aber
+	// ohne Aenderung. Das darf nicht als "Restored" durchgehen.
+	if ( ! empty( $write['data']['unchanged'] ) ) {
+		return array( 'ok' => false, 'code' => 'already_that_state' );
+	}
+	return array( 'ok' => true, 'changed' => true );
+}
+
 /** REST: POST wi/v1/agent/text-draft-revert { campaign_id, page } -> Undo-Write. Admin only. */
 add_action(
 	'rest_api_init',
@@ -12202,6 +16030,141 @@ add_action(
 		);
 	}
 );
+
+/**
+ * REST: GET wi/v1/agent/history?campaign_id&page[&limit] -> mehrstufiger Verlauf.
+ *
+ * Tobias 2026-10-14: liefert die letzten Staende der Seite (aus den WordPress-Revisionen) UND der
+ * Kampagnen-Felder (aus dem eigenen Stapel) in EINER Liste. Nur lesend, Admin only. Der Client
+ * rendert daraus die lesbare Liste im Chat — nie den rohen Markup-Vergleich.
+ */
+add_action(
+	'rest_api_init',
+	function () {
+		register_rest_route(
+			'wi/v1',
+			'/agent/history',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => function () {
+					if ( function_exists( 'wi_agent_rest_permission' ) ) {
+						return wi_agent_rest_permission();
+					}
+					if ( function_exists( 'wi_agent_is_enabled' ) && ! wi_agent_is_enabled() ) {
+						return new WP_Error(
+							'wi_agent_disabled',
+							__( 'The AI Agent is not available on this site.', 'webinar-ignition' ),
+							array( 'status' => 403 )
+						);
+					}
+					return current_user_can( 'manage_options' );
+				},
+				'callback'            => function ( WP_REST_Request $request ) {
+					$campaign_id = absint( $request->get_param( 'campaign_id' ) );
+					$ui_page     = (string) $request->get_param( 'page' );
+					$ui_page     = in_array( $ui_page, array( 'registration', 'thankyou', 'webinar' ), true ) ? $ui_page : 'registration';
+					$limit       = absint( $request->get_param( 'limit' ) );
+					$limit       = ( $limit > 0 ) ? $limit : 10;
+					$entries     = wi_fea_history_entries( $campaign_id, $ui_page, $limit );
+					return rest_ensure_response(
+						array(
+							'ok'      => true,
+							'count'   => count( $entries ),
+							'entries' => $entries,
+						)
+					);
+				},
+			)
+		);
+	}
+);
+
+/**
+ * REST: POST wi/v1/agent/history-restore { campaign_id, page, kind, id } -> Stand zurueckholen.
+ *
+ * Tobias 2026-10-14: kind "revision" holt einen Seiten-Stand aus den WordPress-Revisionen,
+ * kind "field" einen Kampagnen-Feld-Stand aus dem eigenen Stapel. Beide Wege schreiben ueber den
+ * vorhandenen Kernel-/Rücklese-Pfad und antworten ehrlich (kein stiller Erfolg). Admin only.
+ */
+add_action(
+	'rest_api_init',
+	function () {
+		register_rest_route(
+			'wi/v1',
+			'/agent/history-restore',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => function () {
+					if ( function_exists( 'wi_agent_rest_permission' ) ) {
+						return wi_agent_rest_permission();
+					}
+					if ( function_exists( 'wi_agent_is_enabled' ) && ! wi_agent_is_enabled() ) {
+						return new WP_Error(
+							'wi_agent_disabled',
+							__( 'The AI Agent is not available on this site.', 'webinar-ignition' ),
+							array( 'status' => 403 )
+						);
+					}
+					return current_user_can( 'manage_options' );
+				},
+				'callback'            => function ( WP_REST_Request $request ) {
+					$campaign_id = absint( $request->get_param( 'campaign_id' ) );
+					$ui_page     = (string) $request->get_param( 'page' );
+					$ui_page     = in_array( $ui_page, array( 'registration', 'thankyou', 'webinar' ), true ) ? $ui_page : 'registration';
+					$kind        = sanitize_key( (string) $request->get_param( 'kind' ) );
+					$entry_id    = absint( $request->get_param( 'id' ) );
+					if ( 'field' === $kind ) {
+						$res = wi_fea_field_history_restore( $campaign_id, $entry_id );
+					} else {
+						$res = wi_fea_history_restore( $campaign_id, $ui_page, $entry_id );
+					}
+					if ( empty( $res['ok'] ) ) {
+						$code = isset( $res['code'] ) ? (string) $res['code'] : 'save_failed';
+						return rest_ensure_response(
+							array(
+								'ok'      => false,
+								'code'    => $code,
+								'message' => wi_fea_history_error_line( $code ),
+							)
+						);
+					}
+					return rest_ensure_response(
+						array(
+							'ok'      => true,
+							'changed' => true,
+							'say'     => __( 'Restored. Reload the page to see that earlier version.', 'webinar-ignition' ),
+						)
+					);
+				},
+			)
+		);
+	}
+);
+
+/**
+ * Ehrliche Host-Zeile fuer einen gescheiterten Verlaufs-Rueckgriff (Tobias 2026-10-14).
+ *
+ * Kein "sende erneut": jeder Code nennt den echten Grund, damit der Host weiss, was los ist.
+ *
+ * @param string $code Fehlercode.
+ * @return string
+ */
+function wi_fea_history_error_line( $code ) {
+	switch ( (string) $code ) {
+		case 'no_page':
+			return __( 'I could not find this campaign\'s page, so there is nothing to restore.', 'webinar-ignition' );
+		case 'revision_not_found':
+			return __( 'That earlier version does not belong to this page any more — nothing was changed.', 'webinar-ignition' );
+		case 'already_that_state':
+			return __( 'The page already looks exactly like that version — nothing to restore.', 'webinar-ignition' );
+		case 'field_step_not_found':
+			return __( 'That earlier version is no longer kept — nothing was changed.', 'webinar-ignition' );
+		case 'not_allowed':
+			return __( 'You are not allowed to do that here.', 'webinar-ignition' );
+		default:
+			return __( 'I could not restore that version — nothing was changed.', 'webinar-ignition' );
+	}
+}
 
 /**
  * REST: POST wi/v1/agent/mail-draft-apply { campaign_id, mails } -> Mail-Felder schreiben.

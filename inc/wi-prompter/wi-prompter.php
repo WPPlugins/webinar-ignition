@@ -72,7 +72,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'WI_PROMPTER_VERSION', '2.8.187' );
+define( 'WI_PROMPTER_VERSION', '2.8.195' );
 define( 'WI_PROMPTER_PATH', plugin_dir_path( __FILE__ ) );
 
 /**
@@ -1204,7 +1204,17 @@ function wi_prompter_strings() {
 		// Chip unter den Themen-Vorschlaegen: nicht auf eine Vorgabe klicken, sondern selbst
 		// tippen. Fokussiert nur das leere Eingabefeld (Tobias: "Knopf die ganze Zeit
 		// eingeblendet = schlecht" — nach der Wahl raeumt der Zweig auf).
-		'door_write'       => __( 'I will write it myself below', 'wi-prompter' ),
+		//
+		// VERGANGENHEITSFORM (Tobias 2026-10-01): hier stand „I will write it myself below" —
+		// Zukunft. Der Chip sagt damit „ich mache es gleich/kuenftig", und wer ihn antippt,
+		// tippt zuerst und schreibt danach; das Modell bekommt dann nichts zu lesen. Im
+		// Modell-Prompt (agent-chat-base.txt, MULTIPLE CHOICE) steht die Regel schon seit dem
+		// 30.07. ausdruecklich anders: VERGANGENHEIT, weil sie den Host anweist, ERST ins Feld
+		// zu schreiben und DANN zu tippen, damit der Klick die Antwort traegt. Das Modell haelt
+		// sich daran, diese Seite nicht — im Client sichtbar als englischer Zukunfts-Chip neben
+		// dreien in Vergangenheitsform („Leute, die ihre erste große Tour planen" …).
+		// Jetzt dieselbe Zeit wie ueberall: das Ereignis liegt hinter ihm.
+		'door_write'       => __( 'I wrote it below', 'wi-prompter' ),
 		// Kurzer Ladetext, waehrend der Server aktuelle Themen holt (selten sichtbar).
 		'door_topics_load' => __( 'Looking for current topics…', 'wi-prompter' ),
 		// Startsatz fuer die Tuer "Technisch umsetzen": landet im Eingabefeld und reist als
@@ -1318,6 +1328,246 @@ function wi_prompter_fact_display_map() {
 		'channel'            => 'enum',
 	);
 	return $core;
+}
+
+/**
+ * GESPRÄCHSSPRACHE DES HOSTS (Tobias 2026-10-01) — die Sprache, in der der Host auf DIESER Seite
+ * wirklich tippt, aus dem Browsersignal des Besuchers.
+ *
+ * Warum es diese Funktion gibt: die Seite hatte bisher KEIN Signal, das die Schreibsprache des
+ * Besuchers kennt. Der Themen-Fetch fragte ausgerechnet die OBERFLAECHEN-Sprache des
+ * Auswahlfelds ab (`uiLangSelect`) — die steht auf dieser Seite standardmaessig auf Englisch,
+ * weil der Seitencache nichts Besucher-Eigenes ausliefern darf (ZUFALLSSPRACHE-FIX 2026-08-04).
+ * Ein deutscher Besucher bekam dadurch englische Themenvorschlaege, ein englischer in einem
+ * deutschen Browser deutsche. Genau dieselbe Verwechslung traf die Vorschlaege wie damals den
+ * ganzen Chat: Oberflaechen-Sprache ist nicht Gespraechssprache.
+ *
+ * Reihenfolge (bewusst dieselbe wie wi_prompter_resolve_ui_locale(), damit es EINE Regel bleibt):
+ *   1. Cookie 'wip_lang' — der Host selbst hat die WEBINAR-Sprache im Auswahlfeld gewaehlt. Seine
+ *      Wahl schlaegt jede Vermutung, und ab dem Klick schreiben wir die Texte ohnehin in dieser
+ *      Sprache. NUR dieser Wert darf nicht 'en' sein, siehe 3).
+ *   2. Browsersprache (Accept-Language, wi_prompter_detect_browser_locale()).
+ *   3. Sonst 'en' — der Rueckfall ist das Quellenglisch, nie Deutsch. Eine kleine Zahl von
+ *      Sprachen hat kein eigenes Sprachpaket und der Chat schreibt auf Englisch; dort bleibt
+ *      Englisch als Vorschlags-Sprache richtig.
+ *
+ * @return string 2-Buchstaben-Sprachcode (de, en, …).
+ */
+function wi_prompter_conversation_lang() {
+	if ( isset( $_COOKIE['wip_lang'] ) ) {
+		$cookie = sanitize_key( wp_unslash( $_COOKIE['wip_lang'] ) );
+		if ( '' !== $cookie && in_array( $cookie, array_keys( wi_prompter_language_options() ), true ) ) {
+			return $cookie;
+		}
+	}
+	if ( function_exists( 'wi_prompter_detect_browser_locale' ) ) {
+		$browser = (string) wi_prompter_detect_browser_locale();
+		if ( '' !== $browser ) {
+			return $browser;
+		}
+	}
+	return 'en';
+}
+
+/**
+ * DIE SPRACHE EINES MCP-/REST-AUFRUFS AUFLOESEN (Pruefer-Befund 2026-10-01).
+ *
+ * Ein MCP-Aufruf hat KEIN $_POST: die Sprache reist entweder als eigener Parameter
+ * (`$params['language']`) oder — wenn der Aufrufer das Feld weglaesst — ausschliesslich in den
+ * Fakten. Der oeffentliche Handoff legt sie genau dort ab, und zwar als Gebietsschema ('de_DE').
+ *
+ * Reihenfolge, und beide Stufen sind noetig:
+ *   1. der ausdrueckliche Parameter, wenn er eine bekannte Sprache nennt.
+ *   2. sonst die Sprache aus den Fakten, auf die Kurzform gebracht.
+ *   3. sonst Englisch — der Grundzustand des Werkzeugs, nie Deutsch.
+ *
+ * Warum das nicht wi_prompter_request_language() allein leisten kann: dessen Rueckfall IST 'en'.
+ * Ein Aufrufer kann danach nicht mehr sagen, ob 'en' verlangt wurde oder nur eingesprungen ist —
+ * und genau daran scheiterte der erste Anlauf dieses Fixes (die Fakten 'de_DE' wurden von einem
+ * eingesprungenen 'en' verdeckt).
+ *
+ * EINE Quelle fuer BEIDE MCP-Wege (Chat und Erzeugen), damit sie nicht auseinanderlaufen.
+ *
+ * @param array $params Aufruf-Parameter ($request->get_params()).
+ * @return string Kurzform einer bekannten Sprache; 'en', wenn nichts gefunden wurde.
+ */
+function wi_prompter_mcp_resolve_language( $params ) {
+	$accepted = array_keys( wi_prompter_language_options() );
+	$params   = is_array( $params ) ? $params : array();
+
+	// 1) Ausdruecklicher Parameter. $strict: der Rueckfall der Funktion darf hier NICHT als
+	//    Antwort durchgehen, sonst verdeckt er die Fakten.
+	$explicit = isset( $params['language'] ) ? (string) $params['language'] : '';
+	$from_explicit = wi_prompter_request_language( $accepted, $explicit, true );
+	if ( '' !== $from_explicit ) {
+		return $from_explicit;
+	}
+
+	// 2) Die Fakten — der Handoff-Weg.
+	$facts = isset( $params['facts'] ) ? ( is_string( $params['facts'] ) ? json_decode( $params['facts'], true ) : (array) $params['facts'] ) : array();
+	if ( is_array( $facts ) && ! empty( $facts['language'] ) ) {
+		$code = (string) preg_replace( '/[^a-z].*$/', '', strtolower( trim( (string) $facts['language'] ) ) );
+		if ( in_array( $code, $accepted, true ) ) {
+			return $code;
+		}
+	}
+
+	// 3) Englisch.
+	return in_array( 'en', $accepted, true ) ? 'en' : ( isset( $accepted[0] ) ? (string) $accepted[0] : 'en' );
+}
+
+/**
+ * DIE AUSGABESPRACHE ALS EIGENER AUFTRAG (Tobias 2026-10-01).
+ *
+ * Warum es diese Funktion gibt — am lebenden Beispiel gemessen: der Host schrieb durchgehend
+ * Englisch, die Fakten trugen `language = 'en'` (im Lernbuch belegt), und der fertige
+ * Einladungstext kam auf DEUTSCH heraus („Betreff: Du willst losfahren. Etwas hält dich
+ * zurück."). Die Sprache stand nur weit oben im Systemprompt, zwischen lauter deutschen
+ * Beispielen. Diese Beispiele sind stark, und die Regel „Deutsch ist nur das Beispiel"
+ * ging darin unter. Der Faktenblock sagte zusaetzlich nur „Sprache des Webinars: <Name>" —
+ * eine Angabe, keine Anweisung.
+ *
+ * Diese Funktion liefert den Auftrag, der DIREKT an der Aufgabe steht (als letzte Zeile vor
+ * dem Schreiben) und die Zielsprache unmissverstaendlich ausspricht — samt der Gegenprobe,
+ * dass die Sprache der Anweisungen NICHT gemeint ist.
+ *
+ * EINE Quelle fuer ALLE DREI Wege, die einen fertigen Text erzeugen: den Puffer-Weg (lange
+ * Texte), den Stream-Weg (kurze Kanaele) und den MCP-Weg (wi_prompter_mcp_prepare_generation).
+ * Zwei Abschriften wuerden auseinanderlaufen, und dann schriebe der eine Kanal englisch und
+ * der andere deutsch — genau das war beim ersten Anlauf passiert (Pruefer-Befund 2026-10-01:
+ * der MCP-Weg fehlte).
+ *
+ * Nur echte Sprachen des Produkts bekommen den Block. Ist der Wert unbekannt oder leer,
+ * kommt ein leerer String zurueck und es gilt die bisherige Regel — lieber keine Ansage als
+ * eine falsche (und nie ein stiller Rueckfall auf Englisch).
+ *
+ * @param string $language Sprachcode, wie er in den Fakten steht (Kurzform, jede Schreibweise).
+ * @param array  $facts    Die Fakten. Sie sind die ZWEITE Quelle: nennt der Parameter keine
+ *                         bekannte Sprache, gilt die Sprache aus den Fakten (der oeffentliche
+ *                         Handoff legt sie nur dort ab, als Gebietsschema 'de_DE'). Ein
+ *                         ausdruecklich uebergebener Parameter gewinnt immer.
+ * @return string Der Auftrag samt fuehrenden Leerzeilen, oder '' wenn die Sprache unbekannt ist.
+ */
+function wi_prompter_output_language_directive( $language, $facts = array() ) {
+	$langs = wi_prompter_language_options();
+	$code  = strtolower( trim( (string) $language ) );
+	// Halbe Kennungen und Regionsformen auf die Kurzform bringen ('en-US', 'en_US', 'EN' → 'en').
+	$code  = preg_replace( '/[^a-z].*$/', '', $code );
+	// DIE FAKTEN SIND DIE ZWEITE QUELLE (Pruefer-Befund 2026-10-01): ein Aufrufer kann die
+	// Sprache AUSSCHLIESSLICH in den Fakten mitschicken — der oeffentliche Handoff legt sie
+	// genau dort ab, als Gebietsschema ('de_DE'). Ohne diesen Rueckgriff bekam ein deutsches
+	// Webinar die englische Ansage, obwohl die Sprache mitgeschickt war.
+	//
+	// Der Aufrufer entscheidet, WANN die Fakten greifen: er uebergibt den Parameter leer, wenn
+	// er nur den Rueckfall bekommen hat (siehe wi_prompter_request_language(…, true)). Sonst
+	// kann diese Funktion naemlich nicht unterscheiden, ob 'en' gewollt war oder nur eingesprungen
+	// ist — und genau daran scheiterte der erste Anlauf dieses Fixes.
+	if ( '' === $code || ! isset( $langs[ $code ] ) ) {
+		$facts = is_array( $facts ) ? $facts : array();
+		if ( ! empty( $facts['language'] ) ) {
+			$code = preg_replace( '/[^a-z].*$/', '', strtolower( trim( (string) $facts['language'] ) ) );
+		}
+	}
+	if ( '' === $code || ! isset( $langs[ $code ] ) ) {
+		return '';
+	}
+	$name = (string) $langs[ $code ];
+	return "\n\nOUTPUT LANGUAGE (HARD, CHECK BEFORE YOU SEND): write EVERY word of the finished text in "
+		. $name . " (" . $code . "). This is the language the PARTICIPANTS read.\n"
+		. "- This includes the labels the participant sees: the subject line ('Subject'), the preview ('Preview'), the date line, the button line, the placeholder line for the registration link, and the sign-off.\n"
+		. "- If the host wrote to us in another language, that is normal: the host's chat language NEVER leaks into this text.\n"
+		. "- The German words you may have seen in the instructions are EXAMPLES of the shape, never the language to write in.\n"
+		. "- Do not translate the text afterwards. Write it in " . $name . " from the first sentence.";
+}
+
+/**
+ * NIE AUF DEUTSCH ZURUECKFALLEN (Tobias 2026-10-01, hart): Jeder Weg, der die Webinar-Sprache
+ * liest, hatte bisher `: 'de'` als Rueckfall — sechs Stellen in dieser Datei. Fehlte das Feld
+ * (aelterer Client, ein Aufruf ohne Sprache, ein MCP-Aufruf ohne `language`), wurden die
+ * fertigen Texte DEUTSCH geschrieben, obwohl der Host mit dem Werkzeug in einer anderen
+ * Sprache arbeitet. Der Client hat genau das gemeldet: er schreibt Englisch und bekam deutsche
+ * Ausgabe.
+ *
+ * Drei Stufen, in dieser Reihenfolge — alle besser als der alte Rueckfall:
+ *   1. EIN AUSDRUECKLICH UEBERGEBENER WERT ($explicit) — der MCP-/REST-Weg hat kein $_POST,
+ *      dort reist die Sprache in den Aufruf-Parametern.
+ *   2. SONST DAS REQUEST-FELD ($_POST/$_GET 'language') — der Browser-Weg.
+ *   3. SONST DIE SPRACHE DES HOSTS aus dem Browsersignal (wi_prompter_conversation_lang():
+ *      eigene Wahl im Auswahlfeld, sonst Browsersprache). Das ist der Fall, den Tobias meint:
+ *      „viel besser in ihrer eigenen Sprache".
+ *   Und wenn nichts davon greift: ENGLISCH. Englisch ist der Grundzustand dieses Werkzeugs (die
+ *   Quelltexte sind englisch, `$webinar_lang_default = 'en'`, und ohne Sprachpaket zeigt
+ *   WordPress Englisch). Deutsch war der falsche Grundzustand: es ist nur die Sprache EINES
+ *   Marktes.
+ *
+ * Der Wert wird auf die Kurzform gebracht (aus 'en-US' und 'de_DE' wird 'en' und 'de'), weil
+ * genau das die Schluessel des Produkts sind. Ein unbekannter Wert fuehrt NICHT zu einem
+ * Rueckfall, sondern zu gar keiner Antwort — wer die Sprache braucht, prueft das Ergebnis.
+ *
+ * FUER DEN MCP-WEG NICHT BENUTZEN (Pruefer-Befund 2026-10-01): bei einem REST-Aufruf mit
+ * JSON-Body sind $_POST und $_GET LEER, und die Sprache steht in den Aufruf-Parametern
+ * (`$params['language']`). Wer diese Funktion dort einsetzt, verliert die mitgeschickte
+ * Sprache vollstaendig und schreibt in der Sprache des Servers — genau die Regression, die
+ * dieser Hinweis verhindert. Deshalb nimmt sie den Wert zusaetzlich als Parameter entgegen.
+ *
+ * @param array<int,string> $accepted Erlaubte Sprachcodes (i. d. R. die Kurzformen des Produkts).
+ * @param string            $explicit Sprache aus Aufruf-Parametern (z. B. MCP `$params['language']`).
+ * @param bool              $strict   true = liefert '' statt Englisch, wenn NICHTS gefunden wurde.
+ *                                    Der Aufrufer kann dann selbst aus den Fakten die Sprache
+ *                                    nehmen, statt den Rueckfall fuer eine Aussage zu halten.
+ *                                    (Pruefer-Befund 2026-10-01: 'en' ist ein gueltiger Wert UND
+ *                                    der Rueckfall — ohne $strict kann ein Aufrufer die beiden
+ *                                    nicht unterscheiden und ueberschreibt damit eine Sprache,
+ *                                    die in den Fakten steht.)
+ * @return string Kurzform der Sprache, immer ein Wert aus $accepted (oder '' bei $strict).
+ */
+function wi_prompter_request_language( $accepted, $explicit = '', $strict = false ) {
+	$accepted = is_array( $accepted ) ? array_values( $accepted ) : array();
+	$english  = in_array( 'en', $accepted, true ) ? 'en' : ( isset( $accepted[0] ) ? (string) $accepted[0] : 'en' );
+
+	// 0) Was der Aufrufer ausdruecklich als Parameter mitgegeben hat (MCP/REST: kein $_POST).
+	//    Zuerst, weil ein ausdruecklicher Parameter das direkteste Signal ist.
+	if ( '' !== (string) $explicit ) {
+		$roh  = strtolower( sanitize_key( (string) $explicit ) );
+		$kurz = preg_replace( '/[^a-z].*$/', '', $roh );
+		if ( in_array( $kurz, $accepted, true ) ) {
+			return $kurz;
+		}
+	}
+
+	// 1) Was der Aufrufer im Request mitgeschickt hat — aber nur, wenn das Produkt die
+	//    Sprache kennt.
+	foreach ( array( $_POST, $_GET ) as $quelle ) {
+		if ( ! is_array( $quelle ) || ! isset( $quelle['language'] ) ) {
+			continue;
+		}
+		$wert = $quelle['language'];
+		// Ein Array hier ist ein kaputter Aufruf, kein Sprachwert — ueberspringen statt warnen.
+		if ( ! is_scalar( $wert ) ) {
+			continue;
+		}
+		$roh  = strtolower( sanitize_key( wp_unslash( (string) $wert ) ) );
+		$kurz = preg_replace( '/[^a-z].*$/', '', $roh );
+		if ( in_array( $kurz, $accepted, true ) ) {
+			return $kurz;
+		}
+	}
+
+	// 2) Kein brauchbares Feld: die Sprache des Hosts aus dem Browsersignal (eigene Wahl schlaegt
+	//    Browsersprache). Bei $strict zaehlt dieses Signal NICHT — es ist selbst nur ein
+	//    Rueckfall des Servers (ohne Browser-Header liefert es Englisch), und genau dieser
+	//    Rueckfall hat im ersten Anlauf die Sprache aus den Fakten verdeckt
+	//    (Pruefer-Befund 2026-10-01). Der Aufrufer entscheidet dann selbst.
+	if ( ! $strict && function_exists( 'wi_prompter_conversation_lang' ) ) {
+		$host = (string) wi_prompter_conversation_lang();
+		if ( in_array( $host, $accepted, true ) ) {
+			return $host;
+		}
+	}
+
+	// 3) Nichts gefunden. $strict laesst den Aufrufer selbst entscheiden (er kann dann aus den
+	//    Fakten die Sprache nehmen) — sonst der ehrliche Grundzustand.
+	return $strict ? '' : $english;
 }
 
 /**
@@ -2135,6 +2385,16 @@ function wi_prompter_shortcode( $atts ) {
 				   Kein Zustand ragt mehr seitlich aus dem Bild. */
 				.wip-sidebar{position:fixed;top:0;right:0;bottom:0;z-index:99999;width:min(88vw,360px);max-height:100%;border-radius:0;border-left:1px solid #dcdcde;transform:none;visibility:hidden;pointer-events:none;box-shadow:-6px 0 20px rgba(0,0,0,.18);}
 				.wi-prompter-wrap.wip-drawer-open .wip-sidebar{visibility:visible;pointer-events:auto;animation:wipDrawerIn .22s ease;}
+				/* WP-Chrome-Deckel (2026-09-27): der Drawer haengt bei top:0 und z-index:99999 — vor dem
+				   Deckel lag er damit ueber der Admin-Leiste. Danach lag die Leiste oben und schnitt dem
+				   Kopf des Drawers (Titel + × wip_drawer_close, nur <=560px) die obersten 46px ab — der
+				   Host haette den Drawer nicht mehr schliessen koennen. Also unter die Leiste setzen statt
+				   die Leiste zu ueberholen.
+				   Bewusst die WP-Variable statt fester 32/46px (Review 2026-09-27): dieser Block liegt in
+				   der <=560px-Media-Query, dort ist die Leiste immer 46px — eine 782px-Verzweigung waere
+				   toter Code. Die Variable ist themen-unabhaengig (kein body_class noetig) und liefert bei
+				   ausgeblendeter Leiste 0px, also genau richtig. */
+				body.admin-bar .wi-prompter-wrap.wip-drawer-open .wip-sidebar{top:var(--wp-admin--admin-bar--height,0px);}
 				@keyframes wipDrawerIn{from{transform:translateX(100%);}to{transform:translateX(0);}}
 				/* Der Composer (Eingabe + Senden) bleibt UEBER dem Drawer erreichbar — der Host
 				   kann weiter tippen und senden, waehrend die Fakten offen liegen (Backend-Dock-
@@ -3105,6 +3365,10 @@ function wi_prompter_shortcode( $atts ) {
 			.wip-optrow{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px;}
 			.wip-opt-btn{border:1px solid #dcdcde;background:#fff;color:#1d2327;border-radius:16px;padding:7px 14px;font-size:13px;line-height:1.3;cursor:pointer;white-space:normal;}
 			.wip-opt-btn:hover{border-color:#2271b1;background:#f0f6fc;}
+			/* PHASE 2a (Tobias 2026-10-06): die dezente Zeile unter den Fluss-Chips — der
+			   sichtbare Beleg, dass die Position aus dem Relay kommt. Bewusst klein und leise;
+			   KEIN eigener Kasten, damit sie neben den Chips nicht wie ein zweiter Schritt wirkt. */
+			.wip-flow-hint{font-size:11px;line-height:1.4;color:#8a8f98;margin:-8px 0 12px;}
 			/* CHECKLISTE NACH DER UEBERGABE (Tobias 2026-09-11): ein Fortschritts-Kasten, der
 			   an Ort und Stelle waechst, plus die Antwort-Chips. Bewusst eine EIGENE Klasse
 			   (.wip-checklist-step), NICHT .wip-optrow: clearInlineChoices() raeumt nur
@@ -5030,7 +5294,7 @@ function wi_prompter_ajax_chat() {
 		wp_send_json_error( array( 'message' => __( 'Write a short message first.', 'wi-prompter' ) ) );
 	}
 
-	$language = isset( $_POST['language'] ) ? sanitize_key( wp_unslash( $_POST['language'] ) ) : 'de';
+	$language = wi_prompter_request_language( array_keys( wi_prompter_language_options() ) );
 
 	$chat_role = isset( $_POST['role'] ) ? sanitize_key( wp_unslash( $_POST['role'] ) ) : 'own';
 	if ( ! in_array( $chat_role, array( 'own', 'customer', 'both' ), true ) ) {
@@ -5048,6 +5312,26 @@ function wi_prompter_ajax_chat() {
 	// einzigen Chip-Klick noch eine Frage offen — der Zug darf nie als "fertig" durchgehen,
 	// und das Modell bekommt die noch offene Frage benannt.
 	$wi_prev_open_questions = isset( $_POST['open_questions'] ) ? max( 0, min( 20, (int) wp_unslash( $_POST['open_questions'] ) ) ) : 0;
+
+	// DER FLUSS (Phase 2a, Tobias 2026-10-06): der Chip-Klick des Hosts — welcher Schritt war
+	// offen, welcher Chip wurde gedrueckt. Dasselbe Muster wie pending_field/open_questions
+	// direkt daneben: der Server rechnet damit die Position fort, statt sie zu erraten.
+	$wi_flow_step_in   = isset( $_POST['flow_step'] ) ? sanitize_key( wp_unslash( $_POST['flow_step'] ) ) : '';
+	$wi_flow_choice_in = isset( $_POST['flow_choice'] ) ? substr( sanitize_text_field( wp_unslash( $_POST['flow_choice'] ) ), 0, 120 ) : '';
+	$wi_flow_signals_in = array();
+	if ( isset( $_POST['flow_signals'] ) ) {
+		$sig_raw = json_decode( wp_unslash( $_POST['flow_signals'] ), true );
+		if ( is_array( $sig_raw ) ) {
+			foreach ( array( 'texts_ready', 'handoff_shown', 'connected' ) as $sig_key ) {
+				$wi_flow_signals_in[ $sig_key ] = ! empty( $sig_raw[ $sig_key ] );
+			}
+		}
+	}
+	// DIE SITZUNGS-KENNUNG (Tobias 2026-10-06): nur Hex, 8-32 Zeichen — dieselbe Form, die
+	// der Relay erwartet (store.js). Traegt nichts ausser sich selbst.
+	$wi_flow_session_in = isset( $_POST['flow_session'] ) ? preg_replace( '/[^a-f0-9]/i', '', (string) wp_unslash( $_POST['flow_session'] ) ) : '';
+	$wi_flow_session_in = substr( (string) $wi_flow_session_in, 0, 32 );
+	if ( strlen( $wi_flow_session_in ) < 8 ) { $wi_flow_session_in = ''; }
 
 	$facts_raw = isset( $_POST['facts'] ) ? wp_unslash( $_POST['facts'] ) : '{}';
 	$facts     = json_decode( $facts_raw, true );
@@ -5386,7 +5670,7 @@ function wi_prompter_ajax_chat() {
 		$messages,
 		array(
 			'role'    => 'system',
-			'content' => function_exists( 'wi_agent_chat_system_prompt' ) ? wi_agent_chat_system_prompt() : WI_AGENT_CHAT_SYSTEM_PROMPT,
+			'content' => function_exists( 'wi_agent_chat_system_prompt' ) ? wi_agent_chat_system_prompt( '', false ) : WI_AGENT_CHAT_SYSTEM_PROMPT,
 		)
 	);
 
@@ -5437,7 +5721,27 @@ function wi_prompter_ajax_chat() {
 		$image_count
 	);
 
-	$r = wi_ai_node_chat_request( $messages, array( 'task' => 'agent_chat', 'max_tokens' => 1400, 'timeout' => 45, 'units_estimate' => 60, 'thinking' => 'disabled' ) );
+	$r = wi_ai_node_chat_request(
+		$messages,
+		array(
+			'task'           => 'agent_chat',
+			'max_tokens'     => 1400,
+			'timeout'        => 45,
+			'units_estimate' => 60,
+			'thinking'       => 'disabled',
+			// DER FLUSS (Phase 2a): die zwei Klick-Signale des Browsers und die Fakten
+			// reisen mit, damit der Relay die Position rechnen kann. Rein additiv.
+			'flow_step'      => $wi_flow_step_in,
+			'flow_choice'    => $wi_flow_choice_in,
+			'flow_facts'     => $facts_clean,
+			'flow_locale'    => $language,
+			// Die Host-Nachricht selbst (getippte Wege wie "zur webseite bitte", Bild 4)
+			// und die Kennzeichen, die nur der Browser kennt. Pruefer-Fund 1 + 2.
+			'flow_message'   => $message,
+			'flow_signals'   => $wi_flow_signals_in,
+			'flow_session'   => $wi_flow_session_in,
+		)
+	);
 	$turn_duration_ms = (int) round( ( microtime( true ) - $turn_started_at ) * 1000 );
 
 	// P-CACHE: die beiden Zahlen, an denen sich das Zwischenspeichern ueberhaupt nachpruefen
@@ -5715,7 +6019,15 @@ function wi_prompter_ajax_chat() {
 			$wip_len  = function_exists( 'mb_strlen' ) ? mb_strlen( $wip_msg ) : strlen( $wip_msg );
 			$wip_last = function_exists( 'mb_substr' ) ? mb_substr( $wip_msg, -1 ) : substr( $wip_msg, -1 );
 			$wip_is_url_field = in_array( $pending_field, array( 'reference_url', 'target_url' ), true );
+			// EIN GETIPPTTER WEG IST KEINE ANTWORT (Tobias 2026-10-06, live gemessen):
+			// der Host tippte "zur webseite bitte", waehrend die Frage nach "Was deine
+			// Teilnehmer davon haben" offen war — und der Befehl landete als Antwort in
+			// genau diesem Fakt (im Screenshot sichtbar). Ein Weg-Satz ist eine Anweisung
+			// an den Fluss, keine Antwort auf die Frage. Dieselbe Liste wie im Relay
+			// (flow-route.json `wege`), hier nur als Sperre — der Fluss liest ihn dort.
+			$wip_ist_weg = (bool) preg_match( '/\b(?:zur\s+webseite|auf\s+die\s+webseite|weiter\s+zur\s+webseite|zur\s+website|to\s+the\s+website|weiter\s+zu|noch\s+ein\s+text|neuen?\s+text|naechsten?\s+schritt|nächsten?\s+schritt|next\s+step|jetzt\s+verbinden|connect\s+now|wordpress\s+verbinden)\b/iu', $wip_msg );
 			$wip_is_answer = ( $wip_len >= 2 && $wip_len <= 300 )
+				&& ! $wip_ist_weg
 				&& '?' !== $wip_last
 				&& ! preg_match( '/^\s*(?:ja|passt|ok|okay|yes|weiter|genau|richtig|super|gut|danke|vielen dank|danke dir|dankeschoen|dankeschön|alles klar|klar|got it|thanks|thank you|perfect|prima|toll|hilft mir|ueberleg ich mir|überleg ich mir|ich ueberlege|ich überlege|weiss nicht|weiß nicht|keine ahnung|no idea)[.!?]*\s*$/iu', $wip_msg )
 				&& ( $wip_is_url_field || ! preg_match( '/^https?:\/\//i', $wip_msg ) )
@@ -6141,6 +6453,17 @@ function wi_prompter_ajax_chat() {
 			// Fassung in der Antwort mit, die ohnehin fliesst: kostet keine einzige zusaetzliche
 			// Anfrage, und wer nicht tippt, wird auch nicht belaestigt.
 			'version'       => WI_PROMPTER_VERSION,
+			// DER FLUSS (Phase 2a, Tobias 2026-10-06): `flow` und `sprache` kommen aus dem
+			// Relay-Umschlag (wi_ai_node_chat_request) und reisen hier zum Browser. Bis zu
+			// dieser Zeile existierten sie auf dieser Seite nicht — der Server hat die
+			// Fluss-Entscheidung nie ausgesprochen, also entschied jeder Browser fuer sich.
+			// Additiv: unbekannte Felder stoeren einen alten Browser nicht.
+			'flow'          => ( isset( $r['flow'] ) && is_array( $r['flow'] ) ) ? $r['flow'] : array(),
+			'sprache'       => ( isset( $r['sprache'] ) && is_array( $r['sprache'] ) ) ? $r['sprache'] : array(),
+			// DIE OBERFLAECHE IN EINER SPRACHE (Tobias 2026-10-06): ohne diese Zeile blieb der
+			// Sprachmix stehen — das Relay liefert `oberflaeche`, hier fiel es still weg, und
+			// wipApplyOberflaeche() lief darum immer ins Leere.
+			'oberflaeche'   => ( isset( $r['oberflaeche'] ) && is_array( $r['oberflaeche'] ) ) ? $r['oberflaeche'] : array(),
 		)
 	);
 }
@@ -6274,12 +6597,29 @@ function wi_prompter_facts_to_text( $facts, $language ) {
 			break;
 		}
 	}
+	// WENN SONST NICHTS KOMMT, SPRICHT DIE FAKTENZEILE (Pruefer-Befund 2026-10-01): bis hierher
+	// galt allein der Parameter `$language`. Ein Aufrufer, der die Sprache NUR in den Fakten
+	// mitschickt (der oeffentliche Handoff legt sie genau dort ab, als Gebietsschema `de_DE`),
+	// bekam damit „Sprache des Webinars: English" fuer ein deutsches Webinar — und die
+	// beigelegte Sprachansage sagte dasselbe.
+	//
+	// Der Parameter kann die Entscheidung nur tragen, wenn er eine ECHTE Aussage ist. Ist er 'en'
+	// und sagen die Fakten etwas anderes, ist unklar, ob 'en' gewollt war oder nur eingesprungen
+	// ist — der Server kann das nicht auseinanderhalten. Deshalb entscheidet die HERKUNFT: die
+	// Aufrufer, die es wissen koennen, loesen den Wert selbst auf und uebergeben ihn dann
+	// ausdruecklich (siehe die MCP-Stellen, $strict). Hier greifen die Fakten nur, wenn der
+	// Parameter gar keine gueltige Sprache ist.
+	$wi_lang_show  = strtolower( (string) $language );
+	$wi_facts_lang = ! empty( $facts['language'] ) ? (string) preg_replace( '/[^a-z].*$/', '', strtolower( trim( (string) $facts['language'] ) ) ) : '';
+	if ( ! isset( $langs[ $wi_lang_show ] ) && isset( $langs[ $wi_facts_lang ] ) ) {
+		$wi_lang_show = $wi_facts_lang;
+	}
 	$lines = array(
 		'Thema: ' . ( ! empty( $facts['topic'] ) ? $facts['topic'] : '(nicht angegeben)' ),
 		'Zielgruppe: ' . ( ! empty( $facts['audience'] ) ? $facts['audience'] : '(nicht angegeben)' ),
 		'Nutzen für den Teilnehmer: ' . ( '' !== $participant_gain ? $participant_gain : '(nicht angegeben)' ),
 		'Gastgeber: ' . ( ! empty( $facts['host'] ) ? $facts['host'] : '(nicht angegeben)' ),
-		'Sprache des Webinars: ' . ( isset( $langs[ $language ] ) ? $langs[ $language ] : 'German' ),
+		'Sprache des Webinars: ' . ( isset( $langs[ $wi_lang_show ] ) ? $langs[ $wi_lang_show ] : 'English' ),
 	);
 	// KULTUR (Tobias 2026-09-11): die Region/das Zielpublikum, für das die Texte gedacht sind.
 	// Sie ist NICHT die Sprache: ein deutschsprachiges Webinar kann deutsche Bezüge haben, ein
@@ -9187,6 +9527,24 @@ function wi_prompter_generate_core( $p ) {
 	$user_message = wi_prompter_facts_to_text( $facts, $language );
 	$reference_block = wi_prompter_reference_block_for_generate( $facts );
 
+	// DIE AUSGABESPRACHE AN DIE STELLE SCHREIBEN, AN DER DER TEXT ENTSTEHT (Tobias 2026-10-01,
+	// am lebenden Beispiel gemessen). Befund: der Host schrieb durchgehend Englisch, die
+	// Fakten trugen `language = 'en'` (im Lernbuch belegt) — und der fertige Einladungstext
+	// kam auf DEUTSCH heraus („Betreff: Du willst losfahren. Etwas hält dich zurück.").
+	//
+	// Ursache: die Sprache stand nur weit oben im Systemprompt zwischen lauter deutschen
+	// Beispielen („Deutsch ist nur das Beispiel dieser Anweisungen"). Diese Beispiele sind
+	// stark, und die Sprachregel ging im Fliesstext unter — die Anweisung war da, aber sie zog
+	// nicht. Der Faktenblock selbst sagte nur „Sprache des Webinars: <Name>", was die
+	// Zielsprache NICHT ausspricht: aus einem Wort im Block folgt keine Anweisung.
+	//
+	// Ab hier steht sie als eigener, unmissverstaendlicher Auftrag DIREKT an der Aufgabe —
+	// der letzten Zeile, die das Modell vor dem Schreiben liest. Sie nennt die Sprache in
+	// ihrer eigenen Form UND die Sprache der Anweisungen als Gegenprobe, damit „nicht die
+	// Sprache dieser Anweisungen" nicht mehr uebersehen werden kann. Nur fuer echte Sprachen
+	// des Produkts; ist die Sprache unbekannt, bleibt der Block weg (dann gilt die alte Regel).
+	$language_directive = wi_prompter_output_language_directive( $language, $facts );
+
 	// MEHRSTUFIGE EINLADUNG (Tobias 2026-09-16): nur die langen Einladungssorten bekommen
 	// den Vorlauf (Kurzformen sind 1-3 Saetze und bleiben einstufig). Leer ist kein Fehler —
 	// dann laeuft der Aufruf ohne den Abschnitt weiter wie vor diesem Einbau.
@@ -9204,7 +9562,7 @@ function wi_prompter_generate_core( $p ) {
 		}
 	}
 	$messages = array(
-		array( 'role' => 'user', 'content' => wi_prompter_system_prompt( $type, $invite_type ) . "\n\nFakten:\n" . $user_message . $prep_block . $refine_block . $reference_block ),
+		array( 'role' => 'user', 'content' => wi_prompter_system_prompt( $type, $invite_type ) . "\n\nFakten:\n" . $user_message . $prep_block . $refine_block . $reference_block . $language_directive ),
 	);
 
 	$gen_started_at  = microtime( true );
@@ -9308,7 +9666,7 @@ function wi_prompter_ajax_generate() {
 	if ( ! in_array( $invite_type, array( 'list', 'personal', 'facebook', 'whatsapp', 'instagram', 'linkedin', 'telegram', 'youtube' ), true ) ) {
 		$invite_type = 'list';
 	}
-	$language = isset( $_POST['language'] ) ? sanitize_key( wp_unslash( $_POST['language'] ) ) : 'de';
+	$language = wi_prompter_request_language( array_keys( wi_prompter_language_options() ) );
 	$facts    = wi_prompter_read_posted_facts();
 
 	// Richtung/Winkel der Einladung (2026-08-25): das Frontend-JS sendet das Feld heute noch
@@ -9591,7 +9949,7 @@ function wi_prompter_ajax_generate_stream() {
 		wp_send_json_error( array( 'message' => __( 'This text type is not available for instant writing.', 'wi-prompter' ) ), 400 );
 	}
 	$invite_type = $type; // Bei einer Einzelsorte ist das Unterfeld identisch.
-	$language    = isset( $_POST['language'] ) ? sanitize_key( wp_unslash( $_POST['language'] ) ) : 'de';
+	$language    = wi_prompter_request_language( array_keys( wi_prompter_language_options() ) );
 	$facts       = wi_prompter_read_posted_facts();
 
 	// Richtung/Winkel der Einladung (2026-08-25): das Frontend-JS sendet das Feld heute noch
@@ -9617,8 +9975,12 @@ function wi_prompter_ajax_generate_stream() {
 	// Schritt 1: der gelesene Webseiten-/PDF-Text haengt auch hier mit, derselbe
 	// Zwischenspeicher wie im Puffer-Weg.
 	$reference_block = wi_prompter_reference_block_for_generate( $facts );
+	// Dieselbe Ansage wie im Puffer-Weg (siehe wi_prompter_generate_core): die Ausgabesprache
+	// gehoert als eigener Auftrag an die Aufgabe, nicht nur in den Systemprompt zwischen
+	// deutschen Beispielen. Ohne das kamen die kurzen Kanaele auf Deutsch heraus, obwohl der
+	// Host englisch arbeitete.
 	$messages = array(
-		array( 'role' => 'user', 'content' => wi_prompter_system_prompt( $type, $invite_type ) . "\n\nFakten:\n" . $user_message . $reference_block ),
+		array( 'role' => 'user', 'content' => wi_prompter_system_prompt( $type, $invite_type ) . "\n\nFakten:\n" . $user_message . $reference_block . wi_prompter_output_language_directive( $language, $facts ) ),
 	);
 
 	// Stream vorbereiten: SSE-Header setzen und alle Ausgabe-Puffer WEGWERFEN
@@ -9845,12 +10207,23 @@ function wi_prompter_ajax_directions() {
 	// uebrigen Generate-Aufrufe. Im Produkt aktiv sind deutsch und englisch; alles, was nicht
 	// 'de' ist (auch jede der uebrigen 21 Webinar-Sprachen), faellt auf Englisch zurueck, damit
 	// die gelieferten Winkel-Labels zur englischen Grundoberflaeche passen.
-	$language = ( ! empty( $facts['language'] ) ) ? sanitize_key( (string) $facts['language'] ) : '';
+	// EINE NORMALISIERUNG WIE UEBERALL (Pruefer-Befund 2026-10-01): hier stand sanitize_key() ohne
+	// Kurzform-Schnitt. Kam die Sprache in der Form des oeffentlichen Handoffs an ('de_DE'), wurde
+	// daraus 'de_de' — der Vergleich 'de' === $language schlug fehl und die Winkel-Kacheln kamen
+	// auf Englisch, obwohl das Webinar deutsch ist. Ueberall sonst gilt preg_replace('/[^a-z].*$/',''),
+	// also gilt sie auch hier. Ein nicht nutzbarer Wert bleibt leer und faellt unten auf Englisch.
+	$language = ( ! empty( $facts['language'] ) )
+		? (string) preg_replace( '/[^a-z].*$/', '', strtolower( trim( (string) $facts['language'] ) ) )
+		: '';
 	if ( '' === $language && isset( $_POST['language'] ) ) {
-		$language = sanitize_key( wp_unslash( $_POST['language'] ) );
+		$language = (string) preg_replace( '/[^a-z].*$/', '', strtolower( sanitize_key( wp_unslash( $_POST['language'] ) ) ) );
 	}
 	if ( '' === $language ) {
-		$language = 'de';
+		// NIE AUF DEUTSCH (Tobias 2026-10-01): hier stand 'de'. Fehlte die Sprache, wurden die
+		// Winkel-Kacheln auf Deutsch gebaut, obwohl der Host englisch arbeitet. Englisch ist der
+		// Grundzustand des Werkzeugs (die Quelltexte sind englisch) — und der Zweig darunter
+		// baut fuer jede nicht-deutsche Sprache ohnehin Englisch.
+		$language = 'en';
 	}
 
 	if ( 'de' === $language ) {
@@ -9943,6 +10316,24 @@ function wi_prompter_ajax_topics() {
 	check_ajax_referer( 'wi_prompter_generate', 'nonce' );
 
 	$locale = ( isset( $_GET['locale'] ) && 'de' === sanitize_key( wp_unslash( $_GET['locale'] ) ) ) ? 'de' : 'en';
+	// GESPRÄCHSSPRACHE DES HOSTS SCHLAEGT DIE OBERFLAECHEN-SPRACHE (Tobias 2026-10-01): der
+	// Browser schickte bisher die Sprache des Auswahlfelds, und das steht auf dieser Seite
+	// standardmaessig auf Englisch (der Seitencache darf nichts Besucher-Eigenes ausliefern).
+	// Ein deutscher Besucher bekam deshalb englische Themenvorschlaege. Der Host hat das
+	// Ergebnis umgestellt: gefragt ist die Sprache, in der er wirklich tippt — das Cookie
+	// (eigene Wahl) zuerst, sonst seine Browsersprache. Der uebergebene Wert bleibt als
+	// Rueckfall stehen, damit ein alter Client keinen schlechteren Zustand ausloest.
+	$conversation = wi_prompter_conversation_lang();
+	if ( '' !== $conversation ) {
+		$locale = $conversation;
+	}
+	// Nur zwei Sprachpakete liegen fuer diese Vorschlaege vor; alles andere denkt in der
+	// ERSTEN Sprache der Frage. Kein dritter Prompt, keine erfundene Liste: hat der Chat
+	// entschieden, in einer anderen Sprache mit dem Host zu sprechen, ist das eine andere
+	// Frage und gehoert nicht in diesen Zweig.
+	if ( ! in_array( $locale, array( 'de', 'en' ), true ) ) {
+		$locale = 'en';
+	}
 	$key    = wi_prompter_topic_suggestions_cache_key( $locale );
 
 	// Cache voll → Antwort, kein Relay-Aufruf.
@@ -10120,7 +10511,7 @@ function wi_prompter_ajax_email() {
 	}
 
 	$type     = isset( $_POST['type'] ) ? sanitize_key( wp_unslash( $_POST['type'] ) ) : 'list';
-	$language = isset( $_POST['language'] ) ? sanitize_key( wp_unslash( $_POST['language'] ) ) : 'de';
+	$language = wi_prompter_request_language( array_keys( wi_prompter_language_options() ) );
 	$facts    = wi_prompter_read_posted_facts();
 
 	$s = wi_prompter_strings();
@@ -11497,7 +11888,14 @@ function wi_prompter_mcp_handle_chat( $request ) {
 		return new WP_Error( 'mcp_empty_message', __( 'Write a short message first.', 'wi-prompter' ), array( 'status' => 400 ) );
 	}
 
-	$language = isset( $params['language'] ) ? sanitize_key( (string) $params['language'] ) : 'de';
+	// MCP/REST (Pruefer-Befund 2026-10-01): hier gibt es KEIN $_POST — die Sprache steht in den
+	// Aufruf-Parametern. Ohne diesen Wert fiel der MCP-Weg auf die Server-Sprache zurueck und
+	// schrieb die Texte in einer Sprache, die niemand verlangt hat.
+	// MCP/REST (Pruefer-Befund 2026-10-01): die Sprache kann im Parameter stehen ODER — wenn
+	// der Aufrufer das Feld weglaesst — nur in den Fakten. Der oeffentliche Handoff legt sie
+	// genau dort ab, und zwar als Gebietsschema ('de_DE'). EINE gemeinsame Aufloesung fuer
+	// beide MCP-Wege, damit sie nicht auseinanderlaufen.
+	$language = wi_prompter_mcp_resolve_language( $params );
 	$chat_role = isset( $params['role'] ) ? sanitize_key( (string) $params['role'] ) : 'own';
 	if ( ! in_array( $chat_role, array( 'own', 'customer', 'both' ), true ) ) {
 		$chat_role = 'own';
@@ -11560,7 +11958,7 @@ function wi_prompter_mcp_handle_chat( $request ) {
 		$messages,
 		array(
 			'role'    => 'system',
-			'content' => function_exists( 'wi_agent_chat_system_prompt' ) ? wi_agent_chat_system_prompt() : ( defined( 'WI_AGENT_CHAT_SYSTEM_PROMPT' ) ? WI_AGENT_CHAT_SYSTEM_PROMPT : '' ),
+			'content' => function_exists( 'wi_agent_chat_system_prompt' ) ? wi_agent_chat_system_prompt( '', false ) : ( defined( 'WI_AGENT_CHAT_SYSTEM_PROMPT' ) ? WI_AGENT_CHAT_SYSTEM_PROMPT : '' ),
 		)
 	);
 
@@ -11570,7 +11968,44 @@ function wi_prompter_mcp_handle_chat( $request ) {
 	);
 
 	$turn_started_at = microtime( true );
-	$r = wi_ai_node_chat_request( $messages, array( 'task' => 'agent_chat', 'max_tokens' => 1400, 'timeout' => 45, 'units_estimate' => 60, 'thinking' => 'disabled' ) );
+	// DER FLUSS (Phase 2d, Tobias 2026-10-06): die MCP-Tuer reicht dieselben Fluss-Felder
+	// durch wie die Seite — der Connector kennt den Schritt, den er offen hat, und meldet
+	// ihn als flow_step/flow_choice; der Relay rechnet daraus die Position. Ohne diese
+	// Zeilen riet der Connector beim naechsten Zug wieder selbst (18 eigene `was=`-Schritte).
+	$mcp_flow_args = array(
+		'flow_facts'  => $facts_clean,
+		'flow_message' => $message,
+		'flow_locale' => $language,
+	);
+	foreach ( array( 'flow_step', 'flow_choice', 'flow_strecke' ) as $wi_flow_key ) {
+		if ( isset( $params[ $wi_flow_key ] ) && '' !== (string) $params[ $wi_flow_key ] ) {
+			$mcp_flow_args[ $wi_flow_key ] = ( 'flow_choice' === $wi_flow_key )
+				? substr( sanitize_text_field( (string) $params[ $wi_flow_key ] ), 0, 120 )
+				: sanitize_key( (string) $params[ $wi_flow_key ] );
+		}
+	}
+	// SIGNALE (Tobias 2026-10-06): auch die MCP-Tuer kennt Kennzeichen, die nicht in den
+	// Fakten stehen. Sie kommen als flow_signals-Objekt mit — dieselbe Form wie auf der Seite.
+	if ( isset( $params['flow_signals'] ) && is_array( $params['flow_signals'] ) ) {
+		$mcp_signals = array();
+		foreach ( array( 'texts_ready', 'handoff_shown', 'connected' ) as $sig_key ) {
+			if ( isset( $params['flow_signals'][ $sig_key ] ) ) {
+				$mcp_signals[ $sig_key ] = ! empty( $params['flow_signals'][ $sig_key ] );
+			}
+		}
+		if ( ! empty( $mcp_signals ) ) {
+			$mcp_flow_args['flow_signals'] = $mcp_signals;
+		}
+	}
+	// Die Sitzungs-Kennung der MCP-Tuer: der Connector schickt seine session_id, damit der
+	// Relay die Position erinnern kann — dieselbe Mechanik wie auf der Seite.
+	if ( isset( $params['flow_session'] ) && '' !== (string) $params['flow_session'] ) {
+		$mcp_sid = preg_replace( '/[^a-f0-9]/i', '', (string) $params['flow_session'] );
+		if ( strlen( (string) $mcp_sid ) >= 8 ) {
+			$mcp_flow_args['flow_session'] = substr( (string) $mcp_sid, 0, 32 );
+		}
+	}
+	$r = wi_ai_node_chat_request( $messages, array_merge( array( 'task' => 'agent_chat', 'max_tokens' => 1400, 'timeout' => 45, 'units_estimate' => 60, 'thinking' => 'disabled' ), $mcp_flow_args ) );
 	$turn_duration_ms = (int) round( ( microtime( true ) - $turn_started_at ) * 1000 );
 
 	if ( empty( $r['ok'] ) || empty( $r['content'] ) ) {
@@ -11681,6 +12116,13 @@ function wi_prompter_mcp_handle_chat( $request ) {
 		'quality_stage' => $quality_stage,
 		'quality_next'  => $quality_next,
 		'version'     => WI_PROMPTER_VERSION,
+		// DER FLUSS (Phase 2a, Tobias 2026-10-06): dieselbe Quelle wie auf der Seite —
+		// die MCP-Tuer darf nie etwas anderes sagen als der Frontend-Agent. Ein Stand,
+		// zwei Ausgänge.
+		'flow'        => ( isset( $r['flow'] ) && is_array( $r['flow'] ) ) ? $r['flow'] : array(),
+		'sprache'     => ( isset( $r['sprache'] ) && is_array( $r['sprache'] ) ) ? $r['sprache'] : array(),
+		// Dieselbe Quelle wie auf der Seite — die MCP-Tuer zeigt dieselbe Sprache.
+		'oberflaeche' => ( isset( $r['oberflaeche'] ) && is_array( $r['oberflaeche'] ) ) ? $r['oberflaeche'] : array(),
 	) );
 }
 
@@ -11714,7 +12156,14 @@ function wi_prompter_mcp_prepare_generation( $request ) {
 		$invite_type = 'list';
 	}
 
-	$language = isset( $params['language'] ) ? sanitize_key( (string) $params['language'] ) : 'de';
+	// MCP/REST (Pruefer-Befund 2026-10-01): hier gibt es KEIN $_POST — die Sprache steht in den
+	// Aufruf-Parametern. Ohne diesen Wert fiel der MCP-Weg auf die Server-Sprache zurueck und
+	// schrieb die Texte in einer Sprache, die niemand verlangt hat.
+	// MCP/REST (Pruefer-Befund 2026-10-01): die Sprache kann im Parameter stehen ODER — wenn
+	// der Aufrufer das Feld weglaesst — nur in den Fakten. Der oeffentliche Handoff legt sie
+	// genau dort ab, und zwar als Gebietsschema ('de_DE'). EINE gemeinsame Aufloesung fuer
+	// beide MCP-Wege, damit sie nicht auseinanderlaufen.
+	$language = wi_prompter_mcp_resolve_language( $params );
 	$facts    = isset( $params['facts'] ) ? ( is_string( $params['facts'] ) ? json_decode( $params['facts'], true ) : (array) $params['facts'] ) : array();
 
 	// ZIELADRESSE NICHT ALS QUELLE (E-072, Pruefer-Fund 2026-09-19): an DER gemeinsamen
@@ -11819,8 +12268,13 @@ function wi_prompter_mcp_prepare_generation( $request ) {
 	}
 
 	$system_prompt = function_exists( 'wi_prompter_system_prompt' ) ? wi_prompter_system_prompt( $type, $invite_type ) : '';
+	// DERSELBE SPRACH-AUFTRAG WIE IN DEN BEIDEN BROWSER-WEGEN (Pruefer-Befund 2026-10-01): hier
+	// fehlte er. Es gibt DREI Wege, die einen fertigen Text erzeugen — den Puffer-Weg
+	// (wi_prompter_generate_core), den Stream-Weg (kurze Kanaele) und diesen MCP-Weg. Der Fix
+	// hatte nur die ersten beiden erwischt; der MCP-Weg haette weiter in der falschen Sprache
+	// geschrieben, obwohl die Faktenzeile die richtige nannte.
 	$messages      = array(
-		array( 'role' => 'user', 'content' => $system_prompt . "\n\nFakten:\n" . $user_message . $prep_block . $refine_block . $reference_block ),
+		array( 'role' => 'user', 'content' => $system_prompt . "\n\nFakten:\n" . $user_message . $prep_block . $refine_block . $reference_block . wi_prompter_output_language_directive( $language, $facts ) ),
 	);
 
 	// Relay-Aufruf-Parameter. site_key/plan_slug (fuer Quota/Lizenz) und site_url liefert
@@ -12565,6 +13019,26 @@ function wi_prompter_rest_routes() {
 				),
 				'consent_granted_at' => array(
 					'type' => 'integer',
+				),
+				// S8 (Tobias 2026-10-08): die Fluss-Felder, die wi_prompter_mcp_handle_chat()
+				// laengst liest (flow_step/flow_choice/flow_strecke als Strings, flow_signals
+				// als Array/Objekt, flow_session als Hex-String) — hier nur DEKLARIERT, damit
+				// der Vertrag ehrlich ist. Kein Verhalten geaendert: alle optional, keine
+				// Defaults, der Handler entscheidet weiter wie zuvor.
+				'flow_step'          => array(
+					'type' => 'string',
+				),
+				'flow_choice'        => array(
+					'type' => 'string',
+				),
+				'flow_strecke'       => array(
+					'type' => 'string',
+				),
+				'flow_signals'       => array(
+					'type' => array( 'array', 'object' ),
+				),
+				'flow_session'       => array(
+					'type' => 'string',
 				),
 			),
 		)

@@ -25,14 +25,15 @@ if ( ! function_exists( 'wi_lead_date_picked_and_live_string' ) ) {
  *  @param $results wp options (object)
  *  */
 function webinarignition_translate_date( $date, $results ) {
-	$split_date = explode( '-', $date );
-	$d = $split_date[1];
-	$m = $split_date[0];
-	$y = $split_date[2];
+	$split_date = explode( '-', (string) $date );
+	$d = isset( $split_date[1] ) ? $split_date[1] : '';
+	$m = isset( $split_date[0] ) ? $split_date[0] : '';
+	$y = isset( $split_date[2] ) ? $split_date[2] : '';
 
-	$translated_months = explode( ',', $results->auto_translate_months );
-	if ( ! empty( $translated_months[ $m - 1 ] ) ) {
-		$translated_month = trim( $translated_months[ $m - 1 ] );
+	$translated_months = explode( ',', is_object( $results ) && isset( $results->auto_translate_months ) ? (string) $results->auto_translate_months : '' );
+	$month_index       = (int) $m - 1;
+	if ( ! empty( $translated_months[ $month_index ] ) ) {
+		$translated_month = trim( $translated_months[ $month_index ] );
 		return "{$d} {$translated_month}, {$y}";
 	} else {
 		return gmdate( 'j M, Y', strtotime( "{$y}-{$m}-{$d}" ) );
@@ -49,14 +50,14 @@ function webinarignition_auto_custom_time( $webinar_data, $timeString ) {
 
 	// Only display timezone abbreviation for fixed timezone.
 	if ( isset( $webinar_data->auto_timezone_type ) && $webinar_data->auto_timezone_type === 'fixed' ) {
-		$tz = $webinar_data->auto_timezone_custom;
+		$tz = isset( $webinar_data->auto_timezone_custom ) ? $webinar_data->auto_timezone_custom : '';
 	}
 
 	if ( ! empty( $webinar_data->time_format ) && ( $webinar_data->time_format == '12hour' || $webinar_data->time_format == '24hour' ) ) { // old formats
 		$webinar_data->time_format = get_option( 'time_format', 'H:i' );
 	}
 
-	$time_format = $webinar_data->time_format;
+	$time_format = isset( $webinar_data->time_format ) ? $webinar_data->time_format : '';
 
 	return webinarignition_format_time( $timeString, $time_format, $tz );
 }
@@ -94,8 +95,8 @@ function webinarignition_display_time( $webinar, $lead = null ) {
 	// Legacy fallback (no kernel).
 	if ( webinarignition_is_auto( $webinar ) ) {
 		if ( property_exists( $webinar, 'lp_schedule_type' ) && 'fixed' === $webinar->lp_schedule_type ) {
-			$timestamp = strtotime( $webinar->auto_time_fixed_submit );
-			return date_i18n( $webinar->time_format, $timestamp );
+			$timestamp = strtotime( isset( $webinar->auto_time_fixed_submit ) ? (string) $webinar->auto_time_fixed_submit : '' );
+			return date_i18n( isset( $webinar->time_format ) ? $webinar->time_format : '', $timestamp );
 		}
 		if ( empty( $lead ) ) {
 			return '';
@@ -107,14 +108,14 @@ function webinarignition_display_time( $webinar, $lead = null ) {
 		$timeString = explode( ' ', $wi_picked_live );
 		$timeString = isset( $timeString[1] ) ? $timeString[1] : '';
 	} else {
-		$timeString = gmdate( 'H:i', strtotime( $webinar->webinar_start_time ) );
+		$timeString = gmdate( 'H:i', strtotime( isset( $webinar->webinar_start_time ) ? (string) $webinar->webinar_start_time : '' ) );
 	}
 
 	if ( ! empty( $webinar->time_format ) && ( '12hour' === $webinar->time_format || '24hour' === $webinar->time_format ) ) {
 		$webinar->time_format = get_option( 'time_format', 'H:i' );
 	}
 
-	$time_format = $webinar->time_format;
+	$time_format = isset( $webinar->time_format ) ? $webinar->time_format : '';
 	return webinarignition_format_time( $timeString, $time_format );
 }
 
@@ -567,7 +568,7 @@ function webinarignition_get_live_date_day( $webinar_data, $lead = null ) {
 
 	if ( isset( $webinar_data->webinar_date ) && webinarignition_is_auto( $webinar_data ) ) {
 		if ( $lead && ! empty( $lead->date_picked_and_live ) ) {
-			$autoDate_info    = explode( ' ', $lead->date_picked_and_live );
+			$autoDate_info    = explode( ' ', (string) $lead->date_picked_and_live );
 			$webinarDateArray = explode( '-', $autoDate_info[0] );
 			return isset( $webinarDateArray[2] ) ? $webinarDateArray[2] : null;
 		}
@@ -582,7 +583,7 @@ function webinarignition_get_live_date_day( $webinar_data, $lead = null ) {
 		}
 	}
 
-	$webinarDateArray = explode( '-', $webinar_data->webinar_date );
+	$webinarDateArray = explode( '-', isset( $webinar_data->webinar_date ) ? (string) $webinar_data->webinar_date : '' );
 	return isset( $webinarDateArray[1] ) ? $webinarDateArray[1] : null;
 }
 

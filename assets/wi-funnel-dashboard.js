@@ -1,11 +1,15 @@
 /**
  * #A1138 / #A1209 — WP Dashboard funnel timeseries (presets, series toggles, compare, CSV).
+ * #A1FDCOMPACT — compact card + "show more" (same pattern as the WI Overview widget).
+ * #A1FDUTMNUM  — UTM chips carry per-channel numbers.
+ * #A1FDFAST    — abort the previous request on rapid clicks; only the last answer counts.
  */
 (function () {
 	'use strict';
 
 	var SERIES_VIS_KEY = 'wi_funnel_dash_series_vis';
 	var DEFAULT_VIS = {
+		unique: true,
 		registered: true,
 		attended: true,
 		sold: true,
@@ -65,11 +69,100 @@
 		}
 	}
 
-	ready(function () {
-		var root = document.querySelector('.wi-fd-root');
-		if (!root) {
+	/**
+	 * #A1FDCOMPACT: pin on click, open on hover-dwell (fine pointers only). Mirrors the WI
+	 * Overview widget: 600 ms dwell, 8 px move tolerance, suppressed after unpin, close on leave.
+	 */
+	function initPeek(root) {
+		if (!root || root.getAttribute('data-wi-fd-peek') === '1') {
 			return;
 		}
+		var btn = root.querySelector('.wi-fd-peek');
+		if (!btn) {
+			return;
+		}
+		root.setAttribute('data-wi-fd-peek', '1');
+		var cfg = getCfg();
+		var label = root.querySelector('.wi-fd-peek-label');
+		var labelMore = (cfg.i18n && cfg.i18n.showMore) || 'Show more';
+		var labelLess = (cfg.i18n && cfg.i18n.showLess) || 'Show less';
+		var pinned = false;
+		var dwellMs = 600;
+		var moveTolerance = 8;
+		var hoverTimer = null;
+		var suppressed = false;
+		var lastX = 0;
+		var lastY = 0;
+
+		function setOpen(open) {
+			root.classList.toggle('is-expanded', !!open);
+			btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+			if (label) {
+				label.textContent = open ? labelLess : labelMore;
+			}
+		}
+		function clearDwell() {
+			if (hoverTimer) {
+				window.clearTimeout(hoverTimer);
+				hoverTimer = null;
+			}
+		}
+		function restartDwell() {
+			clearDwell();
+			if (suppressed || root.classList.contains('is-hover-open')) {
+				return;
+			}
+			hoverTimer = window.setTimeout(function () {
+				hoverTimer = null;
+				root.classList.add('is-hover-open');
+			}, dwellMs);
+		}
+
+		setOpen(false);
+		btn.addEventListener('click', function (e) {
+			e.preventDefault();
+			e.stopPropagation();
+			pinned = !pinned;
+			setOpen(pinned);
+			clearDwell();
+			if (!pinned) {
+				suppressed = true;
+				root.classList.remove('is-hover-open');
+			}
+		});
+
+		if (!window.matchMedia || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+			return;
+		}
+		root.addEventListener('mouseenter', function (e) {
+			suppressed = false;
+			lastX = e.clientX;
+			lastY = e.clientY;
+			restartDwell();
+		});
+		root.addEventListener('mousemove', function (e) {
+			if (Math.abs(e.clientX - lastX) < moveTolerance && Math.abs(e.clientY - lastY) < moveTolerance) {
+				return;
+			}
+			lastX = e.clientX;
+			lastY = e.clientY;
+			restartDwell();
+		});
+		root.addEventListener('wheel', function () {
+			restartDwell();
+		}, { passive: true });
+		root.addEventListener('mouseleave', function () {
+			clearDwell();
+			suppressed = false;
+			root.classList.remove('is-hover-open');
+		});
+	}
+
+	function initDashboard(root) {
+		if (!root || root.getAttribute('data-wi-fd-init') === '1') {
+			return;
+		}
+		root.setAttribute('data-wi-fd-init', '1');
 		var cfg = getCfg();
 		var chartEl = root.querySelector('[data-role="chart"]');
 		var legendEl = root.querySelector('[data-role="legend"]');
@@ -83,6 +176,7 @@
 		var daysCache = [];
 		var debounceTimer = null;
 		var seriesVis = loadSeriesVis();
+		var activeFetch = null;
 
 		// #A1UTMF: UTM chips on the WP-Dashboard widget (click one or several = AND).
 		var utmWrap = root.querySelector('.wi-fd-utm');
@@ -97,6 +191,41 @@
 		}
 		var utmActive = [];
 		function utmLow(s) { return String(s == null ? '' : s).toLowerCase(); }
+		// #A1FDKEEPRANGE: the arguments a UTM chip toggle must re-send so the current view
+		// survives it. Preset stays preset; a custom range (or an open compare) sends its dates.
+		function currentRangeArgs() {
+			var args = {};
+			var preset = root.getAttribute('data-preset') || '30';
+			if (preset === 'custom') {
+				args.preset = 'custom';
+				args.from = root.getAttribute('data-from') || '';
+				args.to = root.getAttribute('data-to') || '';
+			} else {
+				args.preset = preset;
+			}
+			if (compareBox && compareBox.classList.contains('is-open')) {
+				var aFrom = root.querySelector('[data-role="a-from"]');
+				var aTo = root.querySelector('[data-role="a-to"]');
+				var bFrom = root.querySelector('[data-role="b-from"]');
+				var bTo = root.querySelector('[data-role="b-to"]');
+				if (aFrom && aFrom.value) {
+					args.from = aFrom.value;
+				}
+				if (aTo && aTo.value) {
+					args.to = aTo.value;
+				}
+				if (bFrom && bFrom.value) {
+					args.b_from = bFrom.value;
+				}
+				if (bTo && bTo.value) {
+					args.b_to = bTo.value;
+				}
+				if (aFrom && aTo && aFrom.value && aTo.value) {
+					args.preset = 'custom';
+				}
+			}
+			return args;
+		}
 		function renderUtmChips() {
 			if (!utmWrap || !utmChipsEl) {
 				return;
@@ -110,16 +239,38 @@
 			utmWrap.classList.remove('is-empty');
 			utmChipsEl.textContent = '';
 			utmAll.forEach(function (v) {
-				if (typeof v !== 'string' || !String(v).trim()) {
+				// New format: { key, visitors, reg }. Old string format stays supported.
+				var key = '';
+				var nums = null;
+				if (typeof v === 'string') {
+					key = String(v).trim();
+				} else if (v && typeof v === 'object' && v.key != null) {
+					key = String(v.key).trim();
+					nums = {
+						visitors: parseInt(v.visitors, 10) || 0,
+						reg: parseInt(v.reg, 10) || 0,
+					};
+				}
+				if (!key) {
 					return;
 				}
 				var chip = document.createElement('button');
 				chip.type = 'button';
 				chip.className = 'wi-fd-utm__chip';
-				chip.textContent = String(v).trim();
+				if (nums) {
+					chip.appendChild(document.createTextNode(key + ' '));
+					var numEl = document.createElement('span');
+					numEl.className = 'wi-fd-utm__chip-nums';
+					numEl.textContent = fmtNum(nums.visitors) + ' · ' + fmtNum(nums.reg);
+					chip.appendChild(numEl);
+					var tpl = (cfg.i18n && cfg.i18n.utmChipTitle) || 'All time: %1$s visitors · %2$s registered';
+					chip.title = tpl.replace('%1$s', fmtNum(nums.visitors)).replace('%2$s', fmtNum(nums.reg));
+				} else {
+					chip.textContent = key;
+				}
 				var on = false;
 				utmActive.forEach(function (a) {
-					if (utmLow(a) === utmLow(v)) {
+					if (utmLow(a) === utmLow(key)) {
 						on = true;
 					}
 				});
@@ -127,18 +278,21 @@
 				chip.addEventListener('click', function () {
 					var found = -1;
 					for (var i = 0; i < utmActive.length; i++) {
-						if (utmLow(utmActive[i]) === utmLow(v)) {
+						if (utmLow(utmActive[i]) === utmLow(key)) {
 							found = i;
 							break;
 						}
 					}
 					if (found === -1) {
-						utmActive.push(String(v).trim());
+						utmActive.push(key);
 					} else {
 						utmActive.splice(found, 1);
 					}
 					renderUtmChips();
-					fetchSeries({});
+					// #A1FDKEEPRANGE: a chip toggle must not silently reset the visible range.
+					// Carry the active preset, or — for a custom range / open compare — the
+					// current from/to (and B) so the graph stays exactly where it was.
+					fetchSeries(currentRangeArgs());
 				});
 				utmChipsEl.appendChild(chip);
 			});
@@ -147,6 +301,47 @@
 
 		function setLoading(on) {
 			root.classList.toggle('wi-fd-loading', !!on);
+		}
+
+		// #A1FDPURGE: the "remove admin statistics" handler. It used to be an inline <script> in
+		// the render, which never runs because the widget is injected via innerHTML.
+		function initPurge() {
+			var btn = root.querySelector('.wi-fd-purge-admin');
+			if (!btn || btn.getAttribute('data-wi-fd-bound') === '1') {
+				return;
+			}
+			btn.setAttribute('data-wi-fd-bound', '1');
+			var status = root.querySelector('.wi-fd-purge-status');
+			btn.addEventListener('click', function (ev) {
+				ev.preventDefault();
+				if (!window.confirm((cfg.i18n && cfg.i18n.purgeConfirm) || '')) {
+					return;
+				}
+				btn.disabled = true;
+				var body = new FormData();
+				body.append('action', 'wi_funnel_purge_admin_stats');
+				body.append('nonce', btn.getAttribute('data-nonce') || '');
+				fetch(cfg.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: body })
+					.then(function (r) {
+						return r.json();
+					})
+					.then(function (json) {
+						btn.disabled = false;
+						if (json && json.success) {
+							if (status) {
+								status.textContent = (cfg.i18n && cfg.i18n.purgeDone) || '';
+							}
+							window.setTimeout(function () {
+								window.location.reload();
+							}, 500);
+						} else if (status) {
+							status.textContent = (cfg.i18n && cfg.i18n.purgeFail) || '';
+						}
+					})
+					.catch(function () {
+						btn.disabled = false;
+					});
+			});
 		}
 
 		function applySeriesVisibility() {
@@ -185,7 +380,13 @@
 			daysCache = Array.isArray(data.days) ? data.days : [];
 			if (chartEl) {
 				if (data.empty) {
-					chartEl.innerHTML = '<p class="wi-fd-empty">' + (cfg.i18n && cfg.i18n.empty ? cfg.i18n.empty : 'No data') + '</p>';
+					// With an active UTM chip the honest answer is "no opt-ins from this source
+					// yet", not a generic empty range hint.
+					var emptyMsg = (cfg.i18n && cfg.i18n.empty) ? cfg.i18n.empty : 'No data';
+					if (utmActive.length && cfg.i18n && cfg.i18n.emptyUtm) {
+						emptyMsg = cfg.i18n.emptyUtm;
+					}
+					chartEl.innerHTML = '<p class="wi-fd-empty">' + emptyMsg + '</p>';
 				} else if (data.svg) {
 					chartEl.innerHTML = data.svg;
 				}
@@ -194,10 +395,26 @@
 			if (adminLegend) {
 				adminLegend.hidden = !(data.has_admin || data.compare);
 			}
-			['registered', 'attended', 'sold'].forEach(function (key) {
+			['unique', 'registered', 'attended', 'sold'].forEach(function (key) {
+				// #A1FDKPI: the numbers now sit in the legend buttons (.wi-fd-legend__value).
 				var el = root.querySelector('[data-kpi="' + key + '"]');
 				if (el && data.kpis) {
-					el.textContent = fmtNum(data.kpis[key]);
+					if (key === 'unique') {
+						// Same honesty rule as the server render: a consent-gated visitor count
+						// below the exact registrations is only a lower bound.
+						var uV = parseInt(data.kpis.unique, 10) || 0;
+						var rV = parseInt(data.kpis.registered, 10) || 0;
+						if (uV < rV) {
+							el.textContent = '≥ ' + fmtNum(uV);
+							el.title = (cfg.i18n && cfg.i18n.visitorsIncomplete) || '';
+						} else {
+							el.textContent = fmtNum(uV);
+							el.removeAttribute('title');
+						}
+					} else {
+						el.textContent = fmtNum(data.kpis[key]);
+						el.removeAttribute('title');
+					}
 				}
 				var dEl = root.querySelector('[data-kpi-delta="' + key + '"]');
 				if (!dEl) {
@@ -228,13 +445,19 @@
 			rangeMax.max = String(maxIdx);
 			var a = parseInt(rangeMin.value, 10) || 0;
 			var b = parseInt(rangeMax.value, 10) || maxIdx;
+			// Clamp both handles into the new day count (a range change can shrink it), so the
+			// labels/slider stay consistent with what is drawn.
+			if (a < 0) { a = 0; }
+			if (b < 0) { b = 0; }
+			if (a > maxIdx) { a = maxIdx; }
+			if (b > maxIdx) { b = maxIdx; }
 			if (a > b) {
 				var t = a;
 				a = b;
 				b = t;
-				rangeMin.value = String(a);
-				rangeMax.value = String(b);
 			}
+			rangeMin.value = String(a);
+			rangeMax.value = String(b);
 			if (fromLabel) {
 				fromLabel.textContent = daysCache[a] || '';
 			}
@@ -254,6 +477,13 @@
 				return;
 			}
 			setLoading(true);
+			// #A1FDFAST: cancel the in-flight request so only the last click's answer is applied
+			// (and nothing looks "stuck" while an older request is still on its way).
+			if (activeFetch && typeof activeFetch.abort === 'function') {
+				activeFetch.abort();
+			}
+			var controller = (typeof window.AbortController === 'function') ? new window.AbortController() : null;
+			activeFetch = controller;
 			var body = new FormData();
 			body.append('action', 'wi_funnel_dash_series');
 			body.append('nonce', cfg.nonce);
@@ -268,17 +498,32 @@
 			utmActive.forEach(function (t) {
 				body.append('utm', t);
 			});
-			fetch(cfg.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: body })
+			var opts = { method: 'POST', credentials: 'same-origin', body: body };
+			if (controller) {
+				opts.signal = controller.signal;
+			}
+			fetch(cfg.ajaxUrl, opts)
 				.then(function (r) {
 					return r.json();
 				})
 				.then(function (json) {
+					if (activeFetch !== controller) {
+						return; // a newer request superseded this one
+					}
+					activeFetch = null;
 					setLoading(false);
 					if (json && json.success && json.data) {
 						applyPayload(json.data);
 					}
 				})
-				.catch(function () {
+				.catch(function (err) {
+					if (err && err.name === 'AbortError') {
+						return; // normal cancellation, no toast, no loading reset
+					}
+					if (activeFetch !== controller) {
+						return;
+					}
+					activeFetch = null;
 					setLoading(false);
 				});
 		}
@@ -424,6 +669,30 @@
 			rangeMax.value = String(daysCache.length - 1);
 			syncRangeUi();
 		}
+		initPurge();
 		applySeriesVisibility();
+	}
+
+	function boot() {
+		var root = document.querySelector('.wi-fd-root');
+		if (root) {
+			initDashboard(root);
+			initPeek(root);
+		}
+	}
+
+	ready(boot);
+
+	// The dashboard widgets are streamed in by wi-dashboard-async via innerHTML — scripts inside
+	// injected HTML never run (see the loader's own comment in inc/wi-dashboard-async.php), so the
+	// widget binds itself here once its container is filled.
+	document.addEventListener('wi:dashboard-widget-loaded', function (ev) {
+		var el = ev && ev.detail && ev.detail.el ? ev.detail.el : null;
+		var root = el ? el.querySelector('.wi-fd-root') : document.querySelector('.wi-fd-root');
+		if (!root) {
+			return;
+		}
+		initDashboard(root);
+		initPeek(root);
 	});
 })();

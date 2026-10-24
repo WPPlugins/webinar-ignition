@@ -553,24 +553,47 @@ if ( ! function_exists( 'wi_gb_draft_replace_text' ) ) {
 				continue;
 			}
 			$name = isset( $b['blockName'] ) ? (string) $b['blockName'] : '';
-			if ( '' !== $name && ! in_array( $name, array( 'core/shortcode', 'core/html', 'core/embed' ), true ) ) {
+			// #Container-Schutz (Prüfer-Fix 2026-09-25): NUR BLATT-Bloecke duerfen selbst ersetzt
+			// werden. Ein Container (core/group/columns/…) traegt seinen Text nur aus den Kindern;
+			// wi_gb_apply_text/wi_gb_replace_partial_block_text wuerden seinen innerContent auf
+			// EINEN String setzen und die Kind-Bloecke aus dem serialisierten Inhalt verlieren.
+			// Container werden uebersprungen und unten in ihre Kinder rekuriert.
+			if ( '' !== $name && empty( $b['innerBlocks'] ) && ! in_array( $name, array( 'core/shortcode', 'core/html', 'core/embed' ), true ) ) {
 				$inner = isset( $b['innerHTML'] ) ? (string) $b['innerHTML'] : '';
 				$vis   = '' !== $inner ? wi_gb_visible_text( $inner ) : '';
 				if ( '' !== $vis && ! $exact_only && $vis !== $anchor && false !== strpos( $vis, $anchor ) ) {
-					if ( ! wi_gb_replace_partial_block_text( $b, $anchor, $text ) ) {
-						$err = 'replace_text_formatting';
-						continue; // Block enthaelt Markup/Entities — ehrlich weiter nach einem sauberen Treffer suchen.
+					// #A1108 (Tobias 2026-09-25): a SUPERSET anchor used as a mere substring
+					// ("… kein zusätzliches" inside "… kein zusätzliches Tool braucht") must NOT be
+					// partial-replaced — that duplicated the tail ("… Tool braucht Tool braucht").
+					// Only refuse when the visible text carries a REST after the anchor (that rest
+					// is what would be duplicated); a plain word extension ("Montag" -> "Montag und
+					// Dienstag") stays allowed.
+					$wi_blocked = false;
+					if ( false !== strpos( $text, $anchor ) ) {
+						$wi_apos = strpos( $vis, $anchor );
+						$wi_rest = ( false !== $wi_apos ) ? trim( substr( $vis, $wi_apos + strlen( $anchor ) ) ) : '';
+						if ( '' !== $wi_rest ) {
+							$err        = 'replace_text_ambiguous';
+							$wi_blocked = true;
+						}
 					}
-					return true;
-				}
-				if ( $exact_only && $vis === $anchor ) {
+					if ( ! $wi_blocked ) {
+						if ( ! wi_gb_replace_partial_block_text( $b, $anchor, $text ) ) {
+							$err = 'replace_text_formatting';
+							// Block enthaelt Markup/Entities — ehrlich weiter nach einem sauberen
+							// Treffer suchen, auch in den Kindern (Prüfer-Fix 2026-09-25: ein
+							// `continue` uebersprang hier die innerBlocks-Rekursion).
+						} else {
+							return true;
+						}
+					}
+				} elseif ( $exact_only && $vis === $anchor ) {
 					if ( wi_gb_apply_text( $b, $name, $text ) ) {
 						return true;
 					}
 					// Dieser Block ist nicht ersetzbar (z. B. Sonderblock mit sichtbarem Text):
 					// ehrlich weiter nach einem anderen exakten Treffer suchen, Grund merken.
 					$err = 'replace_text_not_applicable';
-					continue;
 				}
 			}
 			if ( ! empty( $b['innerBlocks'] ) && is_array( $b['innerBlocks'] ) ) {

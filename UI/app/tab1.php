@@ -65,7 +65,7 @@ if ( webinarignition_is_auto( $webinar_data ) ) {
 				<div class="dashWebinarTitleIcon"><i class="icon-play-sign icon-3x"></i></div>
 
 				<div class="dashWebinarTitleCopy">
-					<h2 style="color:#FFF !important;"><?php 
+					<h2 style="color:#3c2f26 !important;"><?php 
     esc_html_e( 'Webinar status:', 'webinar-ignition' );
     ?></h2>
 
@@ -1363,7 +1363,7 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 		<div class="weDashWebinarTitle">
 			<div class="dashWebinarTitleIcon"><i class="icon-share-sign icon-3x"></i></div>
 			<div class="dashWebinarTitleCopy">
-				<h2 style="color:#FFF !important;"><?php 
+				<h2 style="color:#3c2f26 !important;"><?php 
 esc_html_e( 'Your Webinar URL', 'webinar-ignition' );
 ?></h2>
 
@@ -1955,113 +1955,230 @@ esc_html_e( 'Webinar Host(s)', 'webinar-ignition' );
 // #HostWPUser: the WP user holding this webinar, shown split beside the host
 // name. The room header and registration photo fall back to this user's
 // Gravatar (instead of the site admin's), and the AI content harvest reads
-// this user's bio, social links and posts. Preselect the logged-in user only
-// when their name clearly matches the host name — never on a spelling mismatch.
+// this user's bio, social links and posts. Preselect in this order: the stored
+// user, the campaign creator, then the logged-in user only when their name
+// clearly matches the host name — never on a spelling mismatch.
 $wi_host_wp_user_id = ( isset( $webinar_data->webinar_host_wp_user_id ) ? absint( $webinar_data->webinar_host_wp_user_id ) : 0 );
 $wi_host_wp_pick = $wi_host_wp_user_id;
-if ( $wi_host_wp_pick < 1 && is_user_logged_in() ) {
-    $wi_host_wp_current = wp_get_current_user();
+// #HostCreator: fall back to whoever created the campaign (AI or human) when no
+// host user was stored yet — a suggestion only, never written on load.
+if ( $wi_host_wp_pick < 1 && !empty( $webinar_data->webinar_created_by_user_id ) ) {
+    $wi_host_wp_pick = absint( $webinar_data->webinar_created_by_user_id );
+}
+$wi_host_wp_me = ( is_user_logged_in() ? wp_get_current_user() : false );
+if ( $wi_host_wp_pick < 1 && $wi_host_wp_me ) {
     $wi_host_wp_name_raw = ( isset( $webinar_data->webinar_host ) ? (string) $webinar_data->webinar_host : '' );
     if ( function_exists( 'webinarignition_normalize_host_name_tokens' ) ) {
         $wi_host_wp_tokens = webinarignition_normalize_host_name_tokens( $wi_host_wp_name_raw );
-        $wi_host_wp_display = webinarignition_normalize_host_name_tokens( $wi_host_wp_current->display_name );
-        $wi_host_wp_full = webinarignition_normalize_host_name_tokens( trim( (string) $wi_host_wp_current->first_name . ' ' . (string) $wi_host_wp_current->last_name ) );
+        $wi_host_wp_display = webinarignition_normalize_host_name_tokens( $wi_host_wp_me->display_name );
+        $wi_host_wp_full = webinarignition_normalize_host_name_tokens( trim( (string) $wi_host_wp_me->first_name . ' ' . (string) $wi_host_wp_me->last_name ) );
         if ( !empty( $wi_host_wp_tokens ) && (implode( ' ', $wi_host_wp_tokens ) === implode( ' ', $wi_host_wp_display ) || implode( ' ', $wi_host_wp_tokens ) === implode( ' ', $wi_host_wp_full )) ) {
-            $wi_host_wp_pick = (int) $wi_host_wp_current->ID;
+            $wi_host_wp_pick = (int) $wi_host_wp_me->ID;
         }
     }
 }
-$wi_host_wp_users = get_users( array(
-    'fields'  => array('ID', 'display_name', 'user_email'),
-    'orderby' => 'display_name',
-    'order'   => 'ASC',
-    'number'  => 200,
-) );
+$wi_host_wp_pick_user = ( $wi_host_wp_pick > 0 ? get_userdata( $wi_host_wp_pick ) : false );
+$wi_host_wp_pick_label = ( $wi_host_wp_pick_user ? $wi_host_wp_pick_user->display_name . ' (' . $wi_host_wp_pick_user->user_email . ')' : '' );
+$wi_host_wp_me_label = ( $wi_host_wp_me ? $wi_host_wp_me->display_name . ' (' . $wi_host_wp_me->user_email . ')' : '' );
+// #HostPhoto: resolve what the room will actually show, so the picker can name
+// the source (own upload beats Gravatar) and offer the matching Gravatar link.
+$wi_host_photo = ( isset( $webinar_data->lp_host_image ) ? (string) $webinar_data->lp_host_image : '' );
+$wi_resolved = ( function_exists( 'webinarignition_get_host_image_url' ) ? webinarignition_get_host_image_url( $webinar_data, true, 96 ) : '' );
+$wi_grav = ( function_exists( 'webinarignition_get_host_avatar_email' ) ? webinarignition_get_host_avatar_email( $webinar_data ) : '' );
+$wi_grav_ok = false;
+if ( '' !== $wi_grav && function_exists( 'webinarignition_host_gravatar_is_available' ) ) {
+    $wi_grav_ok = (bool) webinarignition_host_gravatar_is_available( get_avatar_url( $wi_grav, array(
+        'size'    => 96,
+        'default' => '404',
+    ) ) );
+}
+if ( '' !== $wi_host_photo ) {
+    $wi_photo_source = __( 'Own photo', 'webinar-ignition' );
+} elseif ( '' !== $wi_resolved ) {
+    $wi_photo_source = __( 'Gravatar', 'webinar-ignition' );
+} else {
+    $wi_photo_source = __( 'No photo', 'webinar-ignition' );
+}
+$wi_gravatar_url = 'https://gravatar.com/profile/avatars';
+if ( '' !== $wi_grav ) {
+    $wi_gravatar_url = add_query_arg( 'email', $wi_grav, $wi_gravatar_url );
+}
+$wi_host_name = ( isset( $webinar_data->webinar_host ) ? trim( (string) $webinar_data->webinar_host ) : '' );
+$wi_host_compact = '' !== $wi_host_name && '' !== $wi_resolved;
 ?>
-				<div class="wi-host-user-split">
-					<div class="wi-host-user-split-field">
-						<input type="text" class="inputField inputFieldDash elem" name="webinar_host" id="webinar_host"
-							value="<?php 
-echo esc_html( $webinar_data->webinar_host );
-?>" />
-					</div>
-					<div class="wi-host-user-split-field">
-						<select class="inputField inputFieldDash elem" name="webinar_host_wp_user_id" id="webinar_host_wp_user_id">
-							<option value="0" <?php 
-selected( $wi_host_wp_pick, 0 );
-?>><?php 
-esc_html_e( '— No WP user —', 'webinar-ignition' );
-?></option>
+				<div class="wi-host-section">
+					<div class="wi-host-compact" id="wi_host_compact"<?php 
+echo ( $wi_host_compact ? '' : ' hidden' );
+?>>
+						<span class="wi-host-compact-avatar" id="wi_host_compact_avatar">
 							<?php 
-foreach ( $wi_host_wp_users as $wi_host_wp_user ) {
+if ( '' !== $wi_resolved ) {
     ?>
-								<option value="<?php 
-    echo esc_attr( $wi_host_wp_user->ID );
-    ?>" <?php 
-    selected( $wi_host_wp_pick, (int) $wi_host_wp_user->ID );
-    ?>>
-									<?php 
-    echo esc_html( $wi_host_wp_user->display_name );
-    ?> (<?php 
-    echo esc_html( $wi_host_wp_user->user_email );
-    ?>)
-								</option>
+								<img src="<?php 
+    echo esc_url( $wi_resolved );
+    ?>" alt="" />
+							<?php 
+} else {
+    ?>
+								<i class="icon-user" aria-hidden="true"></i>
 							<?php 
 }
 ?>
-						</select>
+						</span>
+						<span class="wi-host-compact-text">
+							<span class="wi-host-compact-name" id="wi_host_compact_name"><?php 
+echo esc_html( $wi_host_name );
+?></span>
+							<span class="wi-host-compact-chip" id="wi_host_compact_chip"<?php 
+echo ( $wi_host_wp_pick_user ? '' : ' hidden' );
+?>><?php 
+echo esc_html( sprintf( __( 'WP: %s', 'webinar-ignition' ), ( $wi_host_wp_pick_user ? $wi_host_wp_pick_user->display_name : '' ) ) );
+?></span>
+						</span>
+						<button type="button" class="button-link wi-host-expand" id="wi_host_expand" aria-expanded="<?php 
+echo ( $wi_host_compact ? 'false' : 'true' );
+?>">
+							<i class="icon-pencil" aria-hidden="true"></i>
+							<span><?php 
+esc_html_e( 'Edit', 'webinar-ignition' );
+?></span>
+						</button>
 					</div>
-				</div>
-				<p class="description" style="margin:6px 0 0;"><?php 
+					<div class="wi-host-full" id="wi_host_full"<?php 
+echo ( $wi_host_compact ? ' hidden' : '' );
+?>>
+						<div class="wi-host-full-head">
+							<button type="button" class="button-link wi-host-collapse" id="wi_host_collapse">
+								<i class="icon-chevron-up" aria-hidden="true"></i>
+								<span><?php 
+esc_html_e( 'Collapse', 'webinar-ignition' );
+?></span>
+							</button>
+						</div>
+						<div class="wi-host-user-split">
+							<div class="wi-host-user-split-field">
+								<input type="text" class="inputField inputFieldDash elem" name="webinar_host" id="webinar_host"
+									value="<?php 
+echo esc_html( $webinar_data->webinar_host );
+?>" />
+							</div>
+							<div class="wi-host-user-split-field wi-host-user-pick" data-wi-host-user-pick data-wi-nonce="<?php 
+echo esc_attr( wp_create_nonce( 'webinarignition_ajax_nonce' ) );
+?>" data-wi-chip-prefix="<?php 
+echo esc_attr__( 'WP: %s', 'webinar-ignition' );
+?>">
+								<input type="text" class="inputField inputFieldDash wi-host-user-search" id="wi_host_wp_user_search" autocomplete="off" spellcheck="false"
+									placeholder="<?php 
+esc_attr_e( 'Search name, email or username…', 'webinar-ignition' );
+?>"
+									value="<?php 
+echo esc_attr( $wi_host_wp_pick_label );
+?>" />
+								<input type="hidden" class="elem" name="webinar_host_wp_user_id" id="webinar_host_wp_user_id"
+									value="<?php 
+echo esc_attr( $wi_host_wp_pick );
+?>"
+									data-wi-label="<?php 
+echo esc_attr( ( $wi_host_wp_pick_user ? $wi_host_wp_pick_user->display_name : '' ) );
+?>" />
+								<div class="wi-host-user-results" id="wi_host_wp_user_results" hidden></div>
+								<div class="wi-host-user-hints">
+									<?php 
+if ( $wi_host_wp_me ) {
+    ?>
+										<button type="button" class="button-link wi-host-user-me" data-wi-host-user-id="<?php 
+    echo esc_attr( $wi_host_wp_me->ID );
+    ?>" data-wi-host-user-label="<?php 
+    echo esc_attr( $wi_host_wp_me_label );
+    ?>">
+											<?php 
+    echo esc_html( sprintf( __( 'You: %s', 'webinar-ignition' ), $wi_host_wp_me->display_name ) );
+    ?>
+										</button>
+									<?php 
+}
+?>
+									<button type="button" class="button-link wi-host-user-reset"><?php 
+esc_html_e( '— No WP user —', 'webinar-ignition' );
+?></button>
+								</div>
+							</div>
+						</div>
+						<p class="description" style="margin:6px 0 0;"><?php 
 esc_html_e( 'The WP user holding this webinar. Their Gravatar is shown in the room and registration photo, and the AI webinar creator reads their bio, social links and posts. Leave empty to use the host email or no photo.', 'webinar-ignition' );
 ?></p>
 
-				<?php 
-// #HostPhoto: the host's own photo lives here, next to the name + user. When the
-// chosen user has no Gravatar (or no user is picked), this upload is the photo
-// shown in the room header, the registration page and the animated hero. It also
-// overrides a Gravatar when set, so the host is never forced into a Gravatar account.
-$wi_host_photo = ( isset( $webinar_data->lp_host_image ) ? (string) $webinar_data->lp_host_image : '' );
+						<?php 
+// #HostPhoto: the host's own photo lives here, next to the name + user. The
+// preview shows what the room resolves (own upload beats Gravatar) and names
+// the source; the upload stays the override, so the host is never forced into
+// a Gravatar account.
 ?>
-				<div class="wi-host-photo-pick" data-wi-host-photo>
-					<span class="wi-host-photo-pick-label"><?php 
+						<div class="wi-host-photo-pick" data-wi-host-photo
+							data-wi-src-own="<?php 
+echo esc_attr__( 'Own photo', 'webinar-ignition' );
+?>"
+							data-wi-src-gravatar="<?php 
+echo esc_attr__( 'Gravatar', 'webinar-ignition' );
+?>"
+							data-wi-src-none="<?php 
+echo esc_attr__( 'No photo', 'webinar-ignition' );
+?>"
+							data-wi-gravatar-ok="<?php 
+echo ( $wi_grav_ok ? '1' : '0' );
+?>">
+							<span class="wi-host-photo-pick-label"><?php 
 esc_html_e( 'Host photo', 'webinar-ignition' );
 ?></span>
-					<div class="wi-host-photo-preview" id="wi_host_photo_preview" <?php 
-echo ( '' === $wi_host_photo ? 'data-wi-empty="1"' : '' );
+							<div class="wi-host-photo-preview" id="wi_host_photo_preview" data-wi-source="<?php 
+echo esc_attr( $wi_photo_source );
+?>" <?php 
+echo ( '' === $wi_resolved ? 'data-wi-empty="1"' : '' );
 ?>>
-						<?php 
-if ( '' !== $wi_host_photo ) {
+								<?php 
+if ( '' !== $wi_resolved ) {
     ?>
-							<img src="<?php 
-    echo esc_url( $wi_host_photo );
+									<img src="<?php 
+    echo esc_url( $wi_resolved );
     ?>" alt="" />
-						<?php 
+								<?php 
 } else {
     ?>
-							<span class="wi-host-photo-empty"><?php 
+									<span class="wi-host-photo-empty"><?php 
     esc_html_e( 'No photo yet', 'webinar-ignition' );
     ?></span>
-						<?php 
+								<?php 
 }
 ?>
-					</div>
-					<div class="wi-host-photo-actions">
-						<button type="button" class="wi-host-photo-upload button button-secondary" id="wi_host_photo_upload"><?php 
+							</div>
+							<div class="wi-host-photo-actions">
+								<button type="button" class="wi-host-photo-upload button button-secondary" id="wi_host_photo_upload"><?php 
 esc_html_e( 'Choose image', 'webinar-ignition' );
 ?></button>
-						<button type="button" class="wi-host-photo-delete button button-secondary" id="wi_host_photo_delete" <?php 
+								<button type="button" class="wi-host-photo-delete button button-secondary" id="wi_host_photo_delete" <?php 
 echo ( '' === $wi_host_photo ? 'style="display:none;"' : '' );
 ?>><?php 
 esc_html_e( 'Remove', 'webinar-ignition' );
 ?></button>
-					</div>
-					<input type="hidden" class="elem" name="lp_host_image" id="lp_host_image" value="<?php 
+								<span class="wi-host-photo-source" id="wi_host_photo_source"><?php 
+echo esc_html( $wi_photo_source );
+?></span>
+							</div>
+							<input type="hidden" class="elem" name="lp_host_image" id="lp_host_image" value="<?php 
 echo esc_attr( $wi_host_photo );
 ?>" />
-					<p class="description" style="margin:4px 0 0;"><?php 
-esc_html_e( 'Your photo for the room header, the registration page and the animated hero. Choose one when the host has no Gravatar — no Gravatar account needed.', 'webinar-ignition' );
+							<p class="description" style="margin:4px 0 0;"><?php 
+esc_html_e( 'Your photo for the room header, the registration page and the animated hero. It overrides the Gravatar below, so the host needs no Gravatar account.', 'webinar-ignition' );
 ?></p>
+							<p class="description wi-host-photo-gravatar" style="margin:4px 0 0;">
+								<a href="<?php 
+echo esc_url( $wi_gravatar_url );
+?>" target="_blank" rel="noopener noreferrer"><?php 
+echo esc_html( ( $wi_grav_ok ? __( 'Edit Gravatar', 'webinar-ignition' ) : __( 'No Gravatar — add one on gravatar.com', 'webinar-ignition' ) ) );
+?></a>
+							</p>
+						</div>
+					</div>
 				</div>
 			</div>
 

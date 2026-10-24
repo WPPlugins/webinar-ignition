@@ -813,6 +813,13 @@ trait WI_Capability_Kernel_Part2 {
 			// editor and connected live-room viewers reload the fresh state instead of showing stale
 			// data (Ziel D "Admin lädt neu" — now for ALL settings, not just CTAs).
 			self::notify_campaign_changed( $id, $fresh );
+			// THEMA-wi-approved-texts (Tobias 2026-10-05): wurde in diesem Vorgang wirklich ein
+			// Textfeld geschrieben, zieht der dauerhafte Besitz der freigegebenen Texte NUR die
+			// angefassten Einheiten nach — die uebrigen bleiben Wort fuer Wort stehen. Ohne
+			// Text-Achse passiert hier nichts (die Funktion steigt frueh aus).
+			if ( function_exists( 'wi_approved_texts_sync_fields' ) ) {
+				wi_approved_texts_sync_fields( $id, (array) $attempted_keys, $fresh );
+			}
 		}
 		return array(
 			'ok'         => $ok,
@@ -859,6 +866,11 @@ trait WI_Capability_Kernel_Part2 {
 			'camtype'                          => __( 'Webinar format', 'webinar-ignition' ),
 			'webinar_lang'                     => __( 'Webinar language', 'webinar-ignition' ),
 			'settings_language'                => __( 'Webinar language', 'webinar-ignition' ),
+			// #Sprachwechsel (2026-10-02): die sichtbaren Standard-Beschriftungen des Formulars.
+			'lp_optin_btn'                     => __( 'Registration button', 'webinar-ignition' ),
+			'lp_optin_btn_short'               => __( 'Registration button (mobile)', 'webinar-ignition' ),
+			'lp_optin_name'                    => __( 'Name field label', 'webinar-ignition' ),
+			'lp_optin_email'                   => __( 'Email field label', 'webinar-ignition' ),
 			'webinar_status'                   => __( 'Publish status', 'webinar-ignition' ),
 			'webinar_switch'                   => __( 'Live status (countdown / live / replay)', 'webinar-ignition' ),
 			'webinar_date'                     => __( 'Date and time', 'webinar-ignition' ),
@@ -905,6 +917,7 @@ trait WI_Capability_Kernel_Part2 {
 			'live_ctas'                        => __( 'Offer / CTA', 'webinar-ignition' ),
 			'wi_commerce_provider'             => __( 'Offer / checkout provider', 'webinar-ignition' ),
 			'wi_commerce_url'                  => __( 'Offer / checkout link', 'webinar-ignition' ),
+			'wi_commerce_affiliate'            => __( 'Offer / affiliate ID', 'webinar-ignition' ),
 			'auto_action_time'                 => __( 'Offer timing', 'webinar-ignition' ),
 			'auto_today'                       => __( 'Instant access', 'webinar-ignition' ),
 			'auto_action'                      => __( 'Evergreen offer trigger', 'webinar-ignition' ),
@@ -1108,7 +1121,11 @@ trait WI_Capability_Kernel_Part2 {
 	 *                           'missing' — a webinar built without a CTA is never reported as
 	 *                           missing one.
 	 * @return array {
-	 *     @type bool   cta         Live-room CTA really wired (additional_cta_html or live_ctas['1']['response']).
+	 *     @type bool   cta         The offer WI placed still IS what the room shows: on an
+	 *                              EVERGREEN campaign the Auto-Webinar offer box
+	 *                              (auto_action_copy) still holds our recorded offer; on a LIVE
+	 *                              one a live slot / button CTA stands — and the room can show
+	 *                              it at all (live_stats !== 'disabled', #FUND4).
 	 *     @type string cta_url     wi_commerce_url, or ''.
 	 *     @type string cta_timing  auto_action_time as MM:SS, or '' if unset/malformed.
 	 *     @type bool   mail_cta    At least one after-live reminder body carries the 1-click CTA.
@@ -1158,9 +1175,43 @@ trait WI_Capability_Kernel_Part2 {
 				? wi_webinarignition_cta_iframe_is_active( $live_cta_1['isAdvaceIframeActive'] )
 				: ( isset( $live_cta_1['isAdvaceIframeActive'] ) && 'on' === $live_cta_1['isAdvaceIframeActive'] );
 			$live_cta_button   = isset( $live_cta_1['button_url'] ) ? trim( (string) $live_cta_1['button_url'] ) : '';
-			$result['cta']     = ( '' !== $additional_cta )
-				|| ( $live_cta_active && '' !== $live_cta_response )
-				|| ( '' !== $live_cta_button );
+			// #FUND4 (2026-09-28): read the engine FIRST. Which field is the truth depends on it,
+			// and reading the wrong one sold a stale record as "it stands":
+			//   EVERGREEN — the room renders the Auto-Webinar offer box (auto_action_copy; see
+			//     webinarignition_get_webinar_cta_by_position()). live_ctas AND a filled-in
+			//     live_ctas['1']['button_url'] are NOT what a participant sees there. Our own
+			//     record (additional_cta_html, the "last offer we placed") therefore counts only
+			//     while it is still exactly what the box holds: a host who wrote his own text over
+			//     it — or a run that was blocked and cleared the record — must NOT read as
+			//     "the offer stands" (that was the "placed=false AND cta=true" envelope).
+			//   LIVE — the room renders the live slots; the CTA core that brings them into view
+			//     only runs while live_stats !== 'disabled' (assets/webinarignition-cta-live-frontend-a312.js,
+			//     shouldInitialize()). With stats switched off nothing is shown at all, so no
+			//     field can prove a CTA.
+			$engine = self::commerce_engine( $campaign );
+			if ( 'evergreen' === $engine ) {
+				$evergreen_visible = isset( $campaign->auto_action_copy ) ? (string) $campaign->auto_action_copy : '';
+				// #FUND4 (2026-09-28): an automated webinar has TWO places this file writes into,
+				// and the read-back only ever looked at one of them:
+				//   a) the Auto-Webinar offer box (auto_action_copy) — when the box was still our
+				//      stock example, our own earlier offer, or the host confirmed the replacement;
+				//   b) the Auto-Webinar CTA LIST (additional_autoactions) — one entry APPENDED next
+				//      to the host's own offer text (#CTA-neu, the normal case when he wrote one).
+				// Against (b) the old test compared additional_cta_html with the BOX, so it answered
+				// cta=false / missing ['cta'] while the call itself had said placed=true (measured on
+				// three evergreen campaigns). The same content markers decide both places now, and
+				// the list counts only while the renderer really draws it.
+				$our_markers = self::commerce_own_markers( $campaign );
+				$result['cta'] = self::commerce_cta_html_is_our_offer( $evergreen_visible, $our_markers )
+					|| ( self::commerce_evergreen_can_add_cta( $campaign )
+						&& ! empty( self::commerce_evergreen_our_cta( $campaign, $our_markers )['position'] ) );
+			} elseif ( self::campaign_live_stats_switched_off( $campaign ) ) {
+				$result['cta'] = false;
+			} else {
+				$result['cta'] = ( '' !== $additional_cta )
+					|| ( $live_cta_active && '' !== $live_cta_response )
+					|| ( '' !== $live_cta_button );
+			}
 			$result['cta_url'] = isset( $campaign->wi_commerce_url ) ? (string) $campaign->wi_commerce_url : '';
 
 			$timing               = isset( $campaign->auto_action_time ) ? trim( (string) $campaign->auto_action_time ) : '';
@@ -1485,7 +1536,7 @@ trait WI_Capability_Kernel_Part2 {
 			'year'          => 'YEAR',
 			'jahr'          => 'YEAR',
 		);
-		return preg_replace_callback(
+		$text = preg_replace_callback(
 			'/\{{1,2}\s*([a-zA-Z][a-zA-Z0-9_\- ]*?)\s*\}{1,2}/u',
 			function ( $m ) use ( $map ) {
 				$key = strtolower( str_replace( array( ' ', '-' ), array( '_', '_' ), trim( $m[1] ) ) );
@@ -1503,6 +1554,24 @@ trait WI_Capability_Kernel_Part2 {
 			},
 			$text
 		);
+		if ( null === $text ) {
+			return ''; // invalid UTF-8: preg_* with /u returns null — never pass it on.
+		}
+
+		// #A-9403 (Tobias 2026-09-29): the model copied the join button as
+		// "<a href=\"{LINK}\">{LINK}</a>". {LINK} is NOT a URL — it renders as a whole button
+		// (table + anchor), so at send time the href was torn apart and the participant saw a
+		// doubled button plus a leaked '">' as visible text (measured: campaign 9403, the
+		// "Ruhiger Start für Solo-Berater" reminder mail). {WEBINARURL} is the URL tag, so the
+		// href is repaired to it and the label stays. Narrow on purpose: only an anchor whose
+		// href AND whose entire body are the placeholder.
+		$text = preg_replace(
+			'#(<a\b[^>]*\bhref\s*=\s*)(["\'])\{LINK\}(\2)([^>]*>\s*)\{LINK(:[^}]*)?\}</a>#i',
+			'$1$2{WEBINARURL}$3$4{LINK$5}</a>',
+			$text
+		);
+
+		return $text;
 	}
 
 	/**
@@ -2871,6 +2940,25 @@ trait WI_Capability_Kernel_Part2 {
 	}
 
 	/**
+	 * The "may I replace the offer that is already visible?" switch (#FUND3-honest, #CTA-neu).
+	 *
+	 * ONE arg spec for the three tools that can write a commerce offer, so the wording cannot
+	 * drift. It is the SAME knob the console's "Replace the visible offer" button presses, and
+	 * since 2026-09-28 it is ONLY that: the special case. A normal offer write never needs it —
+	 * a NEW offer becomes a NEW CTA (on LIVE a free/stock slot, on EVERGREEN a further entry in
+	 * the Auto-Webinar CTA list) and our own earlier offer is updated in place. True here means
+	 * "the host explicitly said his own visible offer may be replaced": then slot 1 on a LIVE
+	 * campaign and the offer box on an EVERGREEN one are taken over. Never set it on the model's
+	 * own initiative — the default (false) is the honest behaviour: nothing of the host's is
+	 * touched.
+	 *
+	 * @return string
+	 */
+	private static function replace_visible_arg_spec() {
+		return 'bool — the SPECIAL CASE only, never part of a normal offer write: true only after the HOST explicitly said the offer already standing in the room may be REPLACED (e.g. he answered "yes, replace it"). Without it a new offer gets a NEW CTA (LIVE: a free or stock CTA slot; EVERGREEN: an additional entry in the Auto-Webinar CTA list) and an offer of our own that is already there is updated in place — nothing of the host\'s is touched. TRUE means: take over live CTA slot 1 / the Auto-Webinar offer box even though the host wrote it himself. Same switch as the "Replace the visible offer" button in the console. Read strictly: "no", "false", "off" and "0" all mean NO.';
+	}
+
+	/**
 	 * Structured arg spec for video_settings (#video-fields, 2026-09-12): every VIDEO/ROOM field
 	 * the editor DISPLAYS, addressed by its canonical campaign field name. The short sugar args
 	 * (reg_media/ty_media/room_media/video/video_source) stay as they are; this is the complete,
@@ -2887,7 +2975,11 @@ trait WI_Capability_Kernel_Part2 {
 			'description' => 'Set individual video/room fields by their real campaign field name (what the media args do not cover). Only passed keys change; an unreadable value returns in video_notices, never as silent success. Keys are grouped: REGISTRATION (lp_cta_type, lp_cta_video_url, lp_cta_video_code, lp_cta_image, lp_cta_bg_color), THANK-YOU (ty_cta_type, ty_cta_video_url, ty_cta_video_code, ty_cta_image, ty_cta_html, ty_cta_bg_color), ROOM (webinar_source_toggle, auto_video_url, auto_video_url2, auto_video_length, auto_video_load, webinar_youtube_url, webinar_iframe_source, webinar_video_type_toggle, webinar_live_video, webinar_live_overlay, webinar_show_videojs_controls, webinar_live_bgcolor, wi_streaming_use_global) and MULTILINGUAL streams (wi_100ms_/wi_embed_/wi_youtube_*_enabled + *_streams; each row: label, is_default, plus one of language_code/hms_role/embed_code/youtube_url). Evergreen-only room fields auto-select their source; exact value forms sit on each property below.',
 			'properties'  => array(
 				// Registrierung.
-				'lp_cta_type'                      => array( 'type' => 'string', 'enum' => array( 'video', 'image', 'hero_animation' ), 'description' => 'Registration CTA type. "hero_animation" = the built-in registration animation is the CTA (no video).' ),
+				// "video_and_animation" (Tobias 2026-09-30): the third state — video on top, the built-in
+				// animation below. The value's ONE home is wi_cta_type_is_video_and_animation() in
+				// inc/wi-reg-hero.php; this enum must carry the same literal (tests/wi-cta-video-and-animation-check.php
+				// pins it there).
+				'lp_cta_type'                      => array( 'type' => 'string', 'enum' => array( 'video', 'image', 'hero_animation', 'video_and_animation' ), 'description' => 'Registration CTA type. "hero_animation" = the built-in registration animation is the CTA (no video). "video_and_animation" = video first, the animation below it (both at once; needs a video).' ),
 				'lp_cta_video_url'                 => array( 'type' => 'string', 'description' => 'Registration CTA video URL (MP4 or YouTube link).' ),
 				'lp_cta_video_code'                => array( 'type' => 'string', 'description' => 'Registration CTA video embed/iframe code (YouTube, Vimeo, …).' ),
 				'lp_cta_image'                     => array( 'type' => 'string', 'description' => 'Registration CTA image URL.' ),
@@ -3130,6 +3222,12 @@ trait WI_Capability_Kernel_Part2 {
 				'ty_add_to_calendar_option' => array( 'rule' => 'enum:enable|disable', 'desc' => 'Show the "Add to Calendar" block on the thank-you page: "enable" or "disable" (tab4).' ),
 				'ty_calendar_headline'   => array( 'rule' => 'text:2000', 'desc' => 'Headline of the "Add to Calendar" block (tab4).' ),
 				'ty_calendar_html'       => array( 'rule' => 'safe_html:20000', 'desc' => 'HTML copy of the "Add to Calendar" block (tab4).' ),
+				// #ty-felder (Tobias 2026-10-05): the thank-you message area under the video (the
+				// "Looking Forward To Seeing You" box, inc/lp/partials/thank_you_page/ty_message_area.php).
+				// This line is NOT a participant label (a label override would only hit the English
+				// source, not the freshly translated partial) — it is this campaign field. Empty shows
+				// the default. Same storage as the video_settings path, only the write door differs.
+				'ty_cta_html'            => array( 'rule' => 'safe_html:20000', 'desc' => 'Thank-you message area HTML (the \'Looking Forward To Seeing You\' box). Empty shows the default.' ),
 				'ty_calendar_google'     => array( 'rule' => 'text:2000', 'desc' => 'Google Calendar button label (tab4).' ),
 				'ty_calendar_ical'       => array( 'rule' => 'text:2000', 'desc' => 'iCal/Outlook button label (tab4).' ),
 				'tycd_countdown'         => array( 'rule' => 'text:2000', 'desc' => 'Countdown headline copy, e.g. "Webinar Starts In:" (tab4).' ),
@@ -4538,7 +4636,26 @@ trait WI_Capability_Kernel_Part2 {
 			return;
 		}
 		$title = is_object( $data ) && ! empty( $data->webinarURLName2 ) ? (string) $data->webinarURLName2 : '';
-		$body  = wi_node_cta_broadcast_body( $id, array( 'action' => 'updated', 'title' => $title ) );
+		// 2026-10-08: the same BUILT CTA shape the console save (webinarignition_save_air_callback)
+		// and the poll endpoints deliver — not the raw DB row. This is the agent/MCP door's own
+		// broadcast (Mini agent, Backend agent, MCP connector all persist CTA changes through the
+		// kernel), so it must carry the very same shape or viewers get an EMPTY offer card
+		// (handleCTAsUpdate reads cta.hash / cta.showHTML; the raw row has neither). `$fresh` is the
+		// already committed campaign object (see the caller), so it is safe to build from it.
+		$wi_extra = array( 'action' => 'updated', 'title' => $title );
+		if ( function_exists( 'wi_build_live_ctas_payload_shared' ) ) {
+			$wi_built = wi_build_live_ctas_payload_shared(
+				$id,
+				$data,
+				function_exists( 'wi_get_cta_toggle_revision' ) ? wi_get_cta_toggle_revision( $id ) : (int) get_option( 'webinarignition_cta_toggle_revision_' . $id, 0 ),
+				( 1 === (int) get_option( 'webinarignition_100ms_language_switch_visible_' . (int) $id, 1 ) ),
+				( 1 === (int) get_option( 'webinarignition_live_qa_visible_' . (int) $id, 0 ) )
+			);
+			if ( is_array( $wi_built ) && ! empty( $wi_built['live_ctas'] ) && is_array( $wi_built['live_ctas'] ) ) {
+				$wi_extra['ctas'] = $wi_built['live_ctas'];
+			}
+		}
+		$body  = wi_node_cta_broadcast_body( $id, $wi_extra );
 		$url   = wi_node_get_cta_updated_url();
 		$args  = array(
 			'method'   => 'POST',
@@ -5248,7 +5365,8 @@ trait WI_Capability_Kernel_Part2 {
 
 	/**
 	 * @param object $webinar Campaign object.
-	 * @param string $video   100ms|embed|''.
+	 * @param string $video   100ms|daily|daily_integration|embed|youtube|'' (daily* → Daily live room,
+	 *                        evergreen downgrades to the recorded path, exactly like 100ms).
 	 */
 	private static function apply_video_choice( $webinar, $video ) {
 		if ( ! is_object( $webinar ) || '' === $video ) {
@@ -5286,6 +5404,36 @@ trait WI_Capability_Kernel_Part2 {
 			// recognized by a handful of normalization/inference helpers.
 			$webinar->video_integration         = '100_ms_integration';
 			$webinar->webinar_video_type_toggle = 'iframe';
+			$webinar->wi_streaming_use_global   = 'no';
+			return;
+		}
+		if ( 'daily' === $video || 'daily_integration' === $video ) {
+			// Daily is a LIVE-only room, exactly like 100ms: an evergreen/auto webinar plays a
+			// recorded video on a schedule, so a Daily room cannot run there. Same guard, same
+			// fall-through to the recorded/embed path so the evergreen webinar keeps a valid player.
+			if ( self::webinar_is_evergreen( $webinar ) ) {
+				self::agent_debug_log( 'H14', 'apply_video_choice', 'evergreen_daily_downgraded', array( 'id' => isset( $webinar->id ) ? (int) $webinar->id : 0 ) );
+				$webinar->video_integration         = 'embeded_video';
+				$webinar->webinar_video_type_toggle = 'iframe';
+				return;
+			}
+			// Same licence gate as 100ms (Daily is a second live-room provider on the same plans):
+			// a site whose licence does not include Daily cannot actually run the room.
+			$license_allows_daily = true;
+			if ( function_exists( 'wi_license_includes_daily_live_player' ) ) {
+				$license_allows_daily = (bool) wi_license_includes_daily_live_player();
+			}
+			if ( false === $license_allows_daily ) {
+				self::agent_debug_log( 'H14', 'apply_video_choice', 'license_daily_downgraded', array( 'id' => isset( $webinar->id ) ? (int) $webinar->id : 0 ) );
+				$webinar->video_integration         = 'embeded_video';
+				$webinar->webinar_video_type_toggle = 'iframe';
+				return;
+			}
+			$webinar->video_integration         = 'daily_integration';
+			$webinar->webinar_video_type_toggle = 'iframe';
+			// Same as the 100ms branch: pin the campaign to its own source, so the site-wide
+			// streaming profile cannot overwrite Daily at render time (wi-100ms-streaming reads
+			// wi_streaming_use_global === 'yes' and would swap the room back to the global type).
 			$webinar->wi_streaming_use_global   = 'no';
 			return;
 		}
@@ -6298,13 +6446,29 @@ trait WI_Capability_Kernel_Part2 {
 	private static function set_reg_video_shortcode_url( $content, $url ) {
 		$url = esc_url_raw( (string) $url );
 		return (string) preg_replace_callback(
-			'/\[wi_webinar_block\b[^\]]*\bblock=(["\'])reg_video_area\1[^\]]*\]/i',
+			'/\[wi_webinar_block\b[^\]]*\bblock=\\\\?(["\'])reg_video_area\\\\?\1[^\]]*\]/i',
 			function ( $m ) use ( $url ) {
 				$tag = $m[0];
-				if ( preg_match( '/\bcustom_video_url=(["\'])(?:(?!\1).)*\1/i', $tag ) ) {
-					return preg_replace( '/\bcustom_video_url=(["\'])(?:(?!\1).)*\1/i', 'custom_video_url="' . $url . '"', $tag, 1 );
+				// Preserve the quote escaping of the matched tag: a block builder keeps the
+				// shortcode inside a JSON attribute, so its quotes may be escaped (\"). Writing
+				// a plain "..." next to an escaped block would corrupt that JSON.
+				if ( preg_match( '/\bcustom_video_url=(\\\\?)(["\'])(?:(?!\\\\?\2).)*(\\\\?)\2/i', $tag ) ) {
+					return preg_replace_callback(
+						'/\bcustom_video_url=(\\\\?)(["\'])(?:(?!\\\\?\2).)*(\\\\?)\2/i',
+						function ( $vm ) use ( $url ) {
+							$esc_open  = isset( $vm[1] ) ? $vm[1] : '';
+							$quote     = isset( $vm[2] ) ? $vm[2] : '"';
+							$esc_close = isset( $vm[3] ) ? $vm[3] : $esc_open;
+							return 'custom_video_url=' . $esc_open . $quote . $url . $esc_close . $quote;
+						},
+						$tag,
+						1
+					);
 				}
-				return preg_replace( '/\]$/', ' custom_video_url="' . $url . '"]', $tag, 1 );
+				$q       = isset( $m[1] ) ? $m[1] : '"';
+				$escaped = (bool) preg_match( '/\bblock=\\\\' . preg_quote( $q, '/' ) . '/i', $tag );
+				$bs      = $escaped ? '\\' : '';
+				return preg_replace( '/\]$/', ' custom_video_url=' . $bs . $q . $url . $bs . $q . ']', $tag, 1 );
 			},
 			$content
 		);
@@ -6324,13 +6488,29 @@ trait WI_Capability_Kernel_Part2 {
 		$url   = esc_url_raw( (string) $url );
 		$block = preg_quote( (string) $block, '/' );
 		return (string) preg_replace_callback(
-			'/\[wi_webinar_block\b[^\]]*\bblock=(["\'])' . $block . '\1[^\]]*\]/i',
+			'/\[wi_webinar_block\b[^\]]*\bblock=\\\\?(["\'])' . $block . '\\\\?\1[^\]]*\]/i',
 			function ( $m ) use ( $url ) {
 				$tag = $m[0];
-				if ( preg_match( '/\bcustom_video_url=(["\'])(?:(?!\1).)*\1/i', $tag ) ) {
-					return preg_replace( '/\bcustom_video_url=(["\'])(?:(?!\1).)*\1/i', 'custom_video_url="' . $url . '"', $tag, 1 );
+				// Preserve the quote escaping of the matched tag: a block builder keeps the
+				// shortcode inside a JSON attribute, so its quotes may be escaped (\"). Writing
+				// a plain "..." next to an escaped block would corrupt that JSON.
+				if ( preg_match( '/\bcustom_video_url=(\\\\?)(["\'])(?:(?!\\\\?\2).)*(\\\\?)\2/i', $tag ) ) {
+					return preg_replace_callback(
+						'/\bcustom_video_url=(\\\\?)(["\'])(?:(?!\\\\?\2).)*(\\\\?)\2/i',
+						function ( $vm ) use ( $url ) {
+							$esc_open  = isset( $vm[1] ) ? $vm[1] : '';
+							$quote     = isset( $vm[2] ) ? $vm[2] : '"';
+							$esc_close = isset( $vm[3] ) ? $vm[3] : $esc_open;
+							return 'custom_video_url=' . $esc_open . $quote . $url . $esc_close . $quote;
+						},
+						$tag,
+						1
+					);
 				}
-				return preg_replace( '/\]$/', ' custom_video_url="' . $url . '"]', $tag, 1 );
+				$q       = isset( $m[1] ) ? $m[1] : '"';
+				$escaped = (bool) preg_match( '/\bblock=\\\\' . preg_quote( $q, '/' ) . '/i', $tag );
+				$bs      = $escaped ? '\\' : '';
+				return preg_replace( '/\]$/', ' custom_video_url=' . $bs . $q . $url . $bs . $q . ']', $tag, 1 );
 			},
 			$content
 		);
@@ -6869,7 +7049,9 @@ trait WI_Capability_Kernel_Part2 {
 		}
 		// Enums.
 		$enums = array(
-			'lp_cta_type'               => array( 'video', 'image', 'hero_animation' ),
+			// "video_and_animation": same literal as in video_settings_arg_spec() above and in
+			// wi_cta_type_is_video_and_animation() (inc/wi-reg-hero.php) — the one home of the name.
+			'lp_cta_type'               => array( 'video', 'image', 'hero_animation', 'video_and_animation' ),
 			'ty_cta_type'               => array( 'html', 'video', 'image' ),
 			'webinar_source_toggle'     => array( 'default', 'youtube', 'iframe' ),
 			'webinar_video_type_toggle' => array( 'iframe', 'youtube' ),
@@ -7091,6 +7273,90 @@ trait WI_Capability_Kernel_Part2 {
 			$out[ $key ] = ( isset( $webinar->{$key} ) && is_array( $webinar->{$key} ) ) ? array_values( $webinar->{$key} ) : array();
 		}
 		return $out;
+	}
+
+	/**
+	 * #video-inherited (Tobias 2026-10-05): describe the video a freshly created or imported
+	 * campaign carries, so a create/import answer NAMES it instead of taking it over silently.
+	 * Reads the REAL campaign fields through the same read-back the video_settings path uses,
+	 * so there is one vocabulary. Only a surface that actually holds a video is named; an image
+	 * CTA is not a video. Returns summary '' when the campaign carries no video at all.
+	 *
+	 * @param object $webinar Campaign object.
+	 * @return array{summary:string,surfaces:array<string,string>}
+	 */
+	private static function inherited_video_state( $webinar ) {
+		if ( ! is_object( $webinar ) ) {
+			return array( 'summary' => '', 'surfaces' => array() );
+		}
+		$vs       = self::video_settings_readback( $webinar );
+		$surfaces = array();
+
+		if ( 'image' !== (string) $vs['lp_cta_type'] ) {
+			if ( '' !== (string) $vs['lp_cta_video_url'] ) {
+				$surfaces['registration_teaser'] = 'registration page teaser video (MP4): ' . (string) $vs['lp_cta_video_url'];
+			} elseif ( '' !== (string) $vs['lp_cta_video_code'] ) {
+				$surfaces['registration_teaser'] = 'registration page teaser video (embed code)';
+			}
+		}
+		if ( 'image' !== (string) $vs['ty_cta_type'] ) {
+			if ( '' !== (string) $vs['ty_cta_video_url'] ) {
+				$surfaces['thank_you'] = 'thank-you page video (MP4): ' . (string) $vs['ty_cta_video_url'];
+			} elseif ( '' !== (string) $vs['ty_cta_video_code'] ) {
+				$surfaces['thank_you'] = 'thank-you page video (embed code)';
+			}
+		}
+		if ( '' !== (string) $vs['auto_video_url'] ) {
+			$surfaces['room'] = 'webinar room video (MP4): ' . (string) $vs['auto_video_url'];
+		} elseif ( '' !== (string) $vs['webinar_youtube_url'] ) {
+			$surfaces['room'] = 'webinar room YouTube video: ' . (string) $vs['webinar_youtube_url'];
+		} elseif ( '' !== (string) $vs['webinar_iframe_source'] ) {
+			$surfaces['room'] = 'webinar room embedded video (iframe code)';
+		} elseif ( '' !== (string) $vs['webinar_live_video'] ) {
+			$surfaces['room'] = 'live-room video embed code';
+		}
+
+		return array(
+			'summary'  => implode( '; ', $surfaces ),
+			'surfaces' => $surfaces,
+		);
+	}
+
+	/**
+	 * #video-inherited (Tobias 2026-10-05): the ONE clarify block a create/import result carries
+	 * when it must ask about the video ONCE. It is result data, not a prompt block: the agent
+	 * reads it and can answer in the same or the next turn. Two shapes — a source that brought a
+	 * video may keep it or be replaced, a campaign without any video asks whether to set one now.
+	 *
+	 * @param bool $has_video Whether the campaign carries a video after the create/import.
+	 * @return array<string,mixed>
+	 */
+	private static function inherited_video_question( $has_video ) {
+		if ( $has_video ) {
+			return array(
+				'id'             => 'video_inherited_confirm',
+				'prompt'         => __( 'The source brought a video along. Keep it as it is, or set a different one?', 'webinar-ignition' ),
+				'hint'           => '',
+				'options'        => array(
+					array( 'id' => 'keep', 'label' => __( 'Keep the inherited video', 'webinar-ignition' ), 'recommended' => true ),
+					array( 'id' => 'replace', 'label' => __( 'Set a different video', 'webinar-ignition' ) ),
+					array( 'id' => 'later', 'label' => __( 'Decide later', 'webinar-ignition' ) ),
+				),
+				'allow_other'    => true,
+				'allow_multiple' => false,
+			);
+		}
+		return array(
+			'id'             => 'video_setup',
+			'prompt'         => __( 'Should I set a video for this webinar now, or later?', 'webinar-ignition' ),
+			'hint'           => __( 'This is about the video shown on the registration page, the thank-you page and in the webinar room.', 'webinar-ignition' ),
+			'options'        => array(
+				array( 'id' => 'set_now', 'label' => __( 'Set a video now', 'webinar-ignition' ) ),
+				array( 'id' => 'later', 'label' => __( 'Later, skip for now', 'webinar-ignition' ) ),
+			),
+			'allow_other'    => true,
+			'allow_multiple' => false,
+		);
 	}
 
 	/**
@@ -8892,8 +9158,15 @@ trait WI_Capability_Kernel_Part2 {
 			'type'         => $create_type,
 			'text_conversion_booster' => self::text_conversion_booster_enabled( true ),
 		);
-		if ( preg_match( '/\b(?:german|deutsch|de_DE|auf deutsch)\b/u', $lower ) ) {
-			$create_args['language'] = 'de_DE';
+		// Kampagnen-Sprache aus dem Satz (Tobias 2026-09-29): hier stand NUR deutsch
+		// ('german|deutsch|de_DE|auf deutsch'). Jedes andere per Chat angelegte Webinar bekam
+		// deshalb still die Vorlage-Sprache — ein englisches, spanisches oder französisches
+		// Webinar war damit nicht in seiner Sprache, und die Teilnehmer sahen die falsche.
+		// Jetzt dieselbe Erkennung wie im Marker-Pfad (parse_language_from_intent): eine Quelle
+		// (agent_language_name_map), kein zweites Regelwerk. Erkannt wird nur Eindeutiges.
+		$wi_detected_language = self::detect_campaign_language_in_text( $intent );
+		if ( '' !== $wi_detected_language ) {
+			$create_args['language'] = $wi_detected_language;
 		}
 		$reminders = self::extract_reminder_count( $lower );
 		if ( $reminders > 0 ) {
@@ -10697,9 +10970,17 @@ trait WI_Capability_Kernel_Part2 {
 	 * @param string $find         Needle.
 	 * @param string $replace      Replacement.
 	 * @param bool   $sync_ty_page Also replace in linked thank-you page title.
+	 * @param string[] $exclude_keys Field keys to skip.
+	 * @param bool   $ambiguity_guard true = ein find-Text, der MEHRFACH im selben Feld steht, wird
+	 *                                NICHT ersetzt, sondern als 'ambiguous:<key>' gemeldet — nur
+	 *                                der Text-Replace des Hosts, wo "genau diese Stelle" gemeint
+	 *                                ist. false (Default) = bewährtes Verhalten (alle Fundstellen),
+	 *                                damit improve/apply_plan und der Titel-Fragment-Weg unverändert
+	 *                                bleiben (Prüfer-Fund MITTEL 2026-10-14: der Riegel saß in der
+	 *                                geteilten Funktion und hätte fremde Flüsse still verändert).
 	 * @return string[] Changed field labels.
 	 */
-	public static function apply_journey_content_replace( $data, $find, $replace, $sync_ty_page = true, $exclude_keys = array() ) {
+	public static function apply_journey_content_replace( $data, $find, $replace, $sync_ty_page = true, $exclude_keys = array(), $ambiguity_guard = false ) {
 		$find    = trim( (string) $find );
 		$replace = trim( (string) $replace );
 		if ( ! is_object( $data ) || '' === $find || '' === $replace || $find === $replace ) {
@@ -10719,10 +11000,33 @@ trait WI_Capability_Kernel_Part2 {
 			if ( false === stripos( $data->$key, $find ) ) {
 				continue;
 			}
+			// #Teilsatz (Tobias 2026-10-14): str_ireplace ersetzt JEDE Fundstelle und schreibt
+			// damit das ganze Feld neu — steht der find-Text MEHRFACH im selben Feld, ist nicht
+			// bestimmbar, welche Stelle der Host meinte. Gemessener Fall (Michael): ein markierter
+			// Teilsatz riss den Rest des Feldes mit.
+			// Nur wenn der AUFRUFER diesen Riegel einschaltet ($ambiguity_guard): der Text-Replace
+			// des Hosts meint "genau diese Stelle", während improve/apply_plan ausdrücklich
+			// "ersetze das überall in den Texten" wollen und weiter ALLE Fundstellen ersetzen
+			// (Prüfer-Fund MITTEL 2026-10-14).
+			if ( $ambiguity_guard && substr_count( strtolower( $data->$key ), strtolower( $find ) ) > 1 ) {
+				$changed[] = 'ambiguous:' . $key;
+				continue;
+			}
 			$data->$key = str_ireplace( $find, $replace, $data->$key );
 			$changed[]  = 'content_replace:' . $key;
 		}
-		if ( $sync_ty_page ) {
+		// Prüfer-Fund MITTEL (2026-10-14): steht der find-Text mehrdeutig in einem Feld und der
+		// Aufrufer hat den Riegel eingeschaltet, darf der Danke-Seiten-Titel NICHT nebenher
+		// geschrieben werden — sonst meldet der Aufrufer "Nothing was changed", während die
+		// Teilnehmer-Überschrift schon geändert ist (und in keiner Rücklese auftaucht).
+		$wi_ambiguity_seen = false;
+		foreach ( $changed as $wi_ch_probe ) {
+			if ( 0 === strpos( (string) $wi_ch_probe, 'ambiguous:' ) ) {
+				$wi_ambiguity_seen = true;
+				break;
+			}
+		}
+		if ( $sync_ty_page && ! $wi_ambiguity_seen ) {
 			$ty_id = ! empty( $data->custom_thankyou_page ) ? (int) $data->custom_thankyou_page : 0;
 			if ( $ty_id > 0 && 'page' === get_post_type( $ty_id ) ) {
 				$post = get_post( $ty_id );
@@ -11388,31 +11692,12 @@ trait WI_Capability_Kernel_Part2 {
 		// lang fuer die Regex — und steht deshalb als Beispiel in der Feldbeschreibung, wo es den
 		// Fehler verdeckt hat. Kein Schluessel dieser Tabelle sieht aus wie ein Sprachcode, also
 		// nimmt ihr Vorrang der Regex nichts weg.
-		// Human language names — same set the facts-panel "languageChoices" edit pencil offers,
-		// plus the other locales WI ships translations for (languages/webinar-ignition-*.mo).
-		$name_map = array(
-			'english'    => 'en',
-			'german'     => 'de',
-			'deutsch'    => 'de',
-			'spanish'    => 'es',
-			'español'    => 'es',
-			'espanol'    => 'es',
-			'french'     => 'fr',
-			'français'   => 'fr',
-			'francais'   => 'fr',
-			'italian'    => 'it',
-			'italiano'   => 'it',
-			'dutch'      => 'nl',
-			'nederlands' => 'nl',
-			'portuguese' => 'pt',
-			'polish'     => 'pl',
-			'russian'    => 'ru',
-			'turkish'    => 'tr',
-			'chinese'    => 'zh',
-			'japanese'   => 'ja',
-			'arabic'     => 'ar',
-			'dutch (nl)' => 'nl',
-		);
+		//
+		// Seit 2026-09-29 liegt die Tabelle in agent_language_name_map() — EINE Quelle für beide
+		// Wege: hier (ausdrücklich genannter Sprachwert) und in
+		// detect_campaign_language_in_text() (Sprache im Satz). Zwei Kopien würden auseinanderlaufen,
+		// sobald eine Sprache dazukommt.
+		$name_map = self::agent_language_name_map();
 		$key = function_exists( 'mb_strtolower' ) ? mb_strtolower( $lang, 'UTF-8' ) : strtolower( $lang );
 		if ( isset( $name_map[ $key ] ) ) {
 			return self::agent_language_arg_with_region( $name_map[ $key ] );
@@ -11429,6 +11714,164 @@ trait WI_Capability_Kernel_Part2 {
 	}
 
 	/**
+	 * Die eine Sprach-Namenstabelle: Menschennamen → Sprach-Slug (de, en, es …).
+	 *
+	 * "same set the facts-panel languageChoices edit pencil offers, plus the other locales WI
+	 * ships translations for (languages/webinar-ignition-*.mo)" — so stand die Tabelle vorher als
+	 * lokale Kopie in sanitize_agent_language_arg(). Seit 2026-09-29 ist sie hier, weil
+	 * detect_campaign_language_in_text() dieselben Namen im Satz erkennen muss: zwei Kopien
+	 * laufen auseinander, sobald eine Sprache dazukommt.
+	 *
+	 * Die deutschen Eigennamen (englisch, spanisch, französisch, italienisch, niederländisch,
+	 * portugiesisch) sind 2026-09-29 dazugekommen — "create an english webinar" ist die Form, in
+	 * der ein Host die Sprache tatsächlich nennt; ohne sie fiel sie durch und die Kampagne bekam
+	 * die Vorlage-Sprache. Reine Ergänzung: kein bestehender Schlüssel hat seinen Wert geändert.
+	 *
+	 * @return array<string,string> Name (klein) => Sprach-Slug.
+	 */
+	private static function agent_language_name_map() {
+		return array(
+			'english'        => 'en',
+			'englisch'       => 'en',
+			'german'         => 'de',
+			'deutsch'        => 'de',
+			'spanish'        => 'es',
+			'spanisch'       => 'es',
+			'español'        => 'es',
+			'espanol'        => 'es',
+			'french'         => 'fr',
+			'französisch'    => 'fr',
+			'français'       => 'fr',
+			'francais'       => 'fr',
+			'italian'        => 'it',
+			'italienisch'    => 'it',
+			'italiano'       => 'it',
+			'dutch'          => 'nl',
+			'niederländisch' => 'nl',
+			'nederlands'     => 'nl',
+			'portuguese'     => 'pt',
+			'portugiesisch'  => 'pt',
+			'polish'         => 'pl',
+			'russian'        => 'ru',
+			'turkish'        => 'tr',
+			'chinese'        => 'zh',
+			'japanese'       => 'ja',
+			'arabic'         => 'ar',
+			'dutch (nl)'     => 'nl',
+		);
+	}
+
+	/**
+	 * Eine erkannte Sprache in den Wert bringen, den webinar_lang tragen kann.
+	 *
+	 * Der EINE Ort für die zwei Regeln, die ein blosser Sprach-Slug allein nicht erfüllt:
+	 *
+	 *  1. Englisch wird 'en_US'. WordPress hat keinen Locale 'en': switch_to_locale('en') findet
+	 *     keinen Katalog und gibt false zurück — die Kampagne hätte damit keinen Schalter, der
+	 *     greift. en_US ist die Quellsprache jeder Zeichenkette und der eine immer vorhandene
+	 *     Kern-Katalog. Das ist KEIN Regionalwechsel — en_GB wäre einer, deshalb bleibt die
+	 *     Sonderregel in agent_language_arg_with_region() unangetastet; en_US ist derselbe
+	 *     Sprachstand wie die Quelltexte. Derselbe Wert entsteht in §"Englisch" des KI-Generators
+	 *     (inc/wi-ai-genrator/wi-ai-generator.php, $lang_map: 'en' => 'en_US').
+	 *
+	 *  2. Blosser Slug → seine Landesfassung, aus der EINEN Map im Manager
+	 *     (webinarignition_locale_regional_fallbacks(): de→de_DE, es→es_ES, fr→fr_FR …).
+	 *     Absichtlich OHNE .mo-Probe: die Reparatur darf nicht davon abhängen, ob eine
+	 *     Übersetzungsdatei gerade lokal liegt. Sonst bekäme "german" in einer Installation ohne
+	 *     lokale Datei plötzlich 'de', und switch_to_locale('de') fiele wieder aus — genau der
+	 *     Fehler, den agent_language_arg_with_region() behebt (Befund 3). Sprachen, die WI als
+	 *     blosser Slug ausliefert (ja, el, hr, uk, ur …), haben keine Landesfassung in der Map und
+	 *     bleiben unverändert.
+	 *
+	 * @param string $lang Sprachwert (Slug oder Locale).
+	 * @return string Locale-förmiger Kampagnen-Wert, oder '' wenn nichts kam.
+	 */
+	private static function normalize_agent_campaign_language( $lang ) {
+		$lang = trim( (string) $lang );
+		if ( '' === $lang ) {
+			return '';
+		}
+		$lang = str_replace( '-', '_', $lang );
+		if ( 'en' === strtolower( $lang ) ) {
+			return 'en_US';
+		}
+		if ( false !== strpos( $lang, '_' ) ) {
+			// Schon eine Locale (de_DE, es_MX, de_DE_formal) — unverändert.
+			return $lang;
+		}
+		if ( class_exists( 'WebinarignitionManager' )
+			&& is_callable( array( 'WebinarignitionManager', 'webinarignition_locale_regional_fallbacks' ) ) ) {
+			$candidates = (array) WebinarignitionManager::webinarignition_locale_regional_fallbacks( strtolower( $lang ) );
+			if ( ! empty( $candidates[0] ) && is_string( $candidates[0] ) ) {
+				return (string) $candidates[0];
+			}
+		}
+		return $lang;
+	}
+
+	/**
+	 * Die Kampagnen-Sprache aus einem Satz lesen ("create an english webinar").
+	 *
+	 * Der zweite Kanal neben dem ausdrücklichen "Language: xx"-Marker: nennt der Host die Sprache
+	 * im Satz selbst, muss sie in webinar_lang landen — sonst bekommt ein englisches Webinar die
+	 * Sprache der Vorlage und die Teilnehmer sehen die falsche Sprache. Genau dieselbe Erkennung,
+	 * die vorher NUR das Wort "german" konnte.
+	 *
+	 * NIE RATEN (dieselbe Regel wie alle Sanitizer daneben):
+	 *  - Genau EINE Sprache im Satz. Stehen zwei ("translate my German webinar into English"),
+	 *    kommt '' zurück und der Aufrufer schreibt nichts.
+	 *  - Sprachnamen nur aus der EINEN Tabelle (agent_language_name_map()), als ganzes Wort.
+	 *  - Explizite Locale-Codes nur MIT Region (en_US, de_DE, pt-BR) und nur mit bekanntem
+	 *    Sprachteil. Ein blosser Zwei-Buchstaben-Code im Fliesstext wäre keine Sprache, sondern
+	 *    Zufall: "the", "for", "an" sind selbst Kandidaten für die Code-Regex, und "wi_state"
+	 *    sähe wie "wi_ST" aus. Deshalb wird hier kein blosser Code gelesen.
+	 *
+	 * @param string $text Satz/Intent (Gross-/Kleinschreibung egal).
+	 * @return string Locale-förmige Kampagnen-Sprache, oder '' wenn nicht eindeutig.
+	 */
+	private static function detect_campaign_language_in_text( $text ) {
+		$text = trim( (string) $text );
+		if ( '' === $text ) {
+			return '';
+		}
+		$lower = function_exists( 'mb_strtolower' ) ? mb_strtolower( $text, 'UTF-8' ) : strtolower( $text );
+		$found = array();
+
+		$name_map    = self::agent_language_name_map();
+		$known_slugs = array();
+		foreach ( $name_map as $slug ) {
+			$known_slugs[ (string) $slug ] = true;
+		}
+
+		// 1. Explizite Locale-Codes xx_YY / xx-YY, im Originaltext (der Landesteil ist dort
+		//    gross geschrieben — in $lower wäre er es nicht mehr).
+		if ( preg_match_all( '/\b([a-z]{2,3})[_-]([A-Z]{2})\b/', $text, $matches, PREG_SET_ORDER ) ) {
+			foreach ( $matches as $match ) {
+				if ( ! isset( $known_slugs[ strtolower( $match[1] ) ] ) ) {
+					continue; // "wi_ST" aus "wi_state" ist keine Sprache.
+				}
+				$found[ self::normalize_agent_campaign_language( $match[1] . '_' . $match[2] ) ] = true;
+			}
+		}
+
+		// 2. Sprachnamen, als ganzes Wort (deutschsprachig zählt damit NICHT als "deutsch").
+		foreach ( $name_map as $name => $slug ) {
+			if ( '' === (string) $name ) {
+				continue;
+			}
+			if ( preg_match( '/\b' . preg_quote( (string) $name, '/' ) . '\b/u', $lower ) ) {
+				$found[ self::normalize_agent_campaign_language( $slug ) ] = true;
+			}
+		}
+
+		if ( 1 !== count( $found ) ) {
+			return '';
+		}
+
+		return (string) key( $found );
+	}
+
+	/**
 	 * Turn a bare language slug into a locale WI actually ships a translation for (Befund 3).
 	 *
 	 * Gemessen 2026-08-05: sanitize_agent_language_arg('de') gab 'de' durch,
@@ -11439,58 +11882,55 @@ trait WI_Capability_Kernel_Part2 {
 	 *
 	 * webinarignition_locale_variants() kann das nicht leisten: ihre Regex verlangt ein '_' oder
 	 * '-', ein blosses 'de' laeuft daran vorbei und bekommt nie eine Landesfassung angeboten.
-	 * Deshalb hier, an der Stelle, an der der Agent den Wert entgegennimmt.
 	 *
-	 * Ein Code MIT Region wird nie angefasst; ein Code, fuer den es keine Landesfassung mit
-	 * Uebersetzung gibt (af, el, ja, uk, ur liegen als blosser Slug im Paket), bleibt ebenfalls
-	 * unveraendert — und eine Sprache, fuer die WI gar nichts hat, bleibt sie selbst, damit
-	 * webinarignition_locale_fallback_notice() dem Gastgeber weiterhin ehrlich sagen kann, dass
-	 * die Oberflaeche englisch bleibt.
+	 * Der Ort ist seit 2026-10-03 die EINE Normalisierung im Manager
+	 * (WebinarignitionManager::webinarignition_normalize_language_slug): sie baut auf der EINEN
+	 * Map auf (webinarignition_locale_regional_fallbacks), laesst bestehende Locales (de_DE,
+	 * es_MX) unveraendert und laesst Sprachen, die WI als blosser Slug ausliefert (af, el, hr,
+	 * ja, uk, ur …), ebenfalls unveraendert. Vorher stand hier eine eigene, dateibasierte Suche,
+	 * die 'en' bewusst als 'en' zurueckgab ("English bleibt English", damit kein en_GB entsteht).
+	 * Genau dieses 'en' ist aber keine Locale: WordPress kennt nur 'en_US', switch_to_locale('en')
+	 * faellt aus und die Teilnehmer-Seite mischt Sprachen (live gemessen 2026-10-03). en_US ist
+	 * die Quellsprache jeder Zeichenkette — kein Regionalwechsel wie en_GB —, deshalb ist die
+	 * Normalform hier richtig.
 	 *
 	 * @param string $code Language code, e.g. "de" or "es_ES".
 	 * @return string Locale code.
 	 */
 	private static function agent_language_arg_with_region( $code ) {
 		$code = (string) $code;
-		if ( '' === $code || false !== strpos( $code, '_' ) ) {
-			return $code;
-		}
-		// ENGLISCH BLEIBT ENGLISCH. Es ist die Quellsprache jeder Zeichenkette — dieselbe Regel, die
-		// webinarignition_locale_variants() fuer en_US schon aufschreibt. Ohne diese Zeile wuerde
-		// "English" hier zu en_GB und damit zum britischen Katalog: eine sichtbare Aenderung fuer die
-		// grosse Mehrheit der Installationen, ausgeloest von einer Reparatur, die den 22 anderen
-		// Sprachen gilt.
-		if ( 'en' === $code ) {
+		if ( '' === $code ) {
 			return $code;
 		}
 		if ( ! class_exists( 'WebinarignitionManager' )
-			|| ! is_callable( array( 'WebinarignitionManager', 'webinarignition_locale_regional_fallbacks' ) )
-			|| ! is_callable( array( 'WebinarignitionManager', 'webinarignition_locale_fallback_info' ) ) ) {
+			|| ! is_callable( array( 'WebinarignitionManager', 'webinarignition_normalize_language_slug' ) ) ) {
 			return $code;
 		}
-		// Der blosse Slug zuerst: af, el, hr, ja, uk und ur liegen genau so im Paket.
-		$self = WebinarignitionManager::webinarignition_locale_fallback_info( $code );
-		if ( ! empty( $self['has_translation'] ) ) {
-			return $code;
-		}
-		foreach ( (array) WebinarignitionManager::webinarignition_locale_regional_fallbacks( $code ) as $candidate ) {
-			$info = WebinarignitionManager::webinarignition_locale_fallback_info( $candidate );
-			if ( ! empty( $info['has_translation'] ) ) {
-				return (string) $candidate;
-			}
-		}
-		return $code;
+
+		return (string) WebinarignitionManager::webinarignition_normalize_language_slug( $code );
 	}
 
 	/**
-	 * Pull an explicit "Language: xx" marker out of the canonical intent text (written by
-	 * wiCanonicalIntentFromFacts() in assets/wi-agent-admin.js for both create and improve),
-	 * so a host-chosen WEBINAR language actually reaches wi_create_webinar/wi_improve_webinar
-	 * instead of only ever being shown in the facts panel and then discarded. Never a guess
-	 * from free-running prose — only this one explicit marker.
+	 * Die WEBINAR-Sprache aus dem kanonischen Intent lesen — ausdrücklicher Marker zuerst.
+	 *
+	 * Marker: wiCanonicalIntentFromFacts() in assets/wi-agent-admin.js schreibt '. Language: xx'
+	 * für create UND improve, sobald im Fakten-Panel eine Sprache gewählt wurde, damit die
+	 * host-gewählte Sprache wi_create_webinar/wi_improve_webinar wirklich erreicht und nicht nur
+	 * im Panel steht. Er gewinnt immer.
+	 *
+	 * Ohne Marker durfte der Satz die Sprache bisher NICHT nennen — sie blieb leer und die
+	 * Kampagne bekam die Sprache der Vorlage (en_US). Genau der Fall "create an english webinar":
+	 * der Host nennt die Sprache, das Feld bekommt sie nicht. Deshalb liest diese Funktion jetzt
+	 * zusätzlich den Satz selbst, über detect_campaign_language_in_text() — das nur eine
+	 * EINDEUTIGE Sprache akzeptiert (genau eine im Satz, kein blosser Zwei-Buchstaben-Code) und
+	 * sonst '' zurückgibt. Damit gilt weiter: geraten wird nie, geschrieben wird nur Eindeutiges.
+	 *
+	 * Der Rückgabewert ist die KAMPAGNEN-Sprache (also 'en_US', 'de_DE', 'es_ES' …) und nicht der
+	 * rohe Slug — switch_to_locale() braucht eine Locale, keinen Slug (siehe
+	 * normalize_agent_campaign_language()).
 	 *
 	 * @param string $intent Canonical intent text.
-	 * @return string Sanitized language arg, or '' when no marker present/recognised.
+	 * @return string Locale-förmige Kampagnen-Sprache, oder '' wenn keine erkennbar ist.
 	 */
 	/**
 	 * Read the host's credibility line out of the canonical intent (#A1371).
@@ -11940,13 +12380,20 @@ trait WI_Capability_Kernel_Part2 {
 
 	private static function parse_language_from_intent( $intent ) {
 		$intent = (string) $intent;
-		if ( '' === $intent || false === stripos( $intent, 'Language:' ) ) {
+		if ( '' === $intent ) {
 			return '';
 		}
-		if ( preg_match( '/\bLanguage:\s*([A-Za-zÀ-ÿ_-]{2,20})/u', $intent, $m ) ) {
-			return self::sanitize_agent_language_arg( $m[1] );
+		// 1. Ausdrücklicher Marker gewinnt (Fakten-Panel-Wahl).
+		if ( false !== stripos( $intent, 'Language:' )
+			&& preg_match( '/\bLanguage:\s*([A-Za-zÀ-ÿ_-]{2,20})/u', $intent, $m ) ) {
+			$lang = self::sanitize_agent_language_arg( $m[1] );
+			if ( '' !== $lang ) {
+				return self::normalize_agent_campaign_language( $lang );
+			}
 		}
-		return '';
+		// 2. Kein (lesbarer) Marker: der Satz selbst darf die Sprache nennen — nur wenn genau
+		//    eine Sprache darin steht.
+		return self::detect_campaign_language_in_text( $intent );
 	}
 
 	/**
@@ -12331,24 +12778,454 @@ trait WI_Capability_Kernel_Part2 {
 	}
 
 	/**
-	 * Digistore / Woo / URL commerce preset (#A1135 ★ A).
+	 * Does this site serve its pages over https? (#FUND-http-frame, 2026-09-29)
+	 *
+	 * The room page is what frames the checkout, so the site's own scheme decides whether an
+	 * http frame is even allowed. home_url() is read first (the canonical address, also true in
+	 * CLI/cron where is_ssl() cannot see a request), is_ssl() afterwards for a site that is
+	 * reached over https while its configured address still says http.
+	 *
+	 * @return bool
+	 */
+	private static function commerce_site_is_https() {
+		$home = strtolower( (string) home_url( '/' ) );
+		if ( 0 === strpos( $home, 'https://' ) ) {
+			return true;
+		}
+		return function_exists( 'is_ssl' ) ? (bool) is_ssl() : false;
+	}
+
+	/**
+	 * THE one normalizer for a checkout address the host typed (#FUND-http-frame, 2026-09-29).
+	 *
+	 * A host types "shop.example.com/checkout" without a scheme; WordPress' own esc_url_raw()
+	 * then completes it to "http://…", while the console's analysis (wi_woo_cta_coupon_analyze_url())
+	 * completes it to "https://…". Analysis and write therefore disagreed, and the room carried an
+	 * http address on an https site — an http frame is blocked by the browser as mixed content, so
+	 * the participant saw an empty offer.
+	 *
+	 * The rule (unchanged, just now in ONE place): only a value that really looks like a host
+	 * (it contains a dot and carries no scheme) is completed, and it is completed to https —
+	 * never to http. Everything else (empty, a bare word, a relative "/checkout/") stays as it
+	 * is and is judged by the caller. esc_url_raw() still runs last, so the value keeps exactly
+	 * the filtering it had.
+	 *
+	 * wi_woo_cta_coupon_analyze_url() (inc/wi-woo-cta-coupon.php) delegates here, so console and
+	 * kernel cannot drift apart again.
+	 *
+	 * @param string $url Raw value from a field.
+	 * @return string
+	 */
+	public static function commerce_normalize_url( $url ) {
+		$url = trim( (string) $url );
+		if ( '' === $url ) {
+			return '';
+		}
+		if ( ! preg_match( '#^[a-z][a-z0-9+.\-]*://#i', $url ) && false !== strpos( $url, '.' ) ) {
+			$url = 'https://' . ltrim( $url, '/' );
+		}
+		return esc_url_raw( $url );
+	}
+
+	/**
+	 * Digistore / Woo / URL commerce preset (#A1135 ★ A · #woo-cta-coupon 2026-09-28).
+	 *
+	 * Required: provider + url. Every further key is OMITTED when empty, so a legacy
+	 * {provider,url} frame sanitizes to exactly the same array as before — no migration,
+	 * no shape churn on campaigns that already carry one.
+	 *
+	 *   provider  digistore|woo|url
+	 *   url       checkout URL
+	 *   window    {start:"Y-m-d H:i", end:"Y-m-d H:i"} — how long the webinar price holds
+	 *   products  [int, …] — ordered, UNBOUNDED list of WooCommerce product ids
+	 *   coupon    {code, amount, type, mode, codes} — the voucher, valid only in the webinar
 	 *
 	 * @param mixed $raw Raw frame.
-	 * @return array{provider:string,url:string}
+	 * @return array
 	 */
 	public static function sanitize_commerce_frame( $raw ) {
 		if ( ! is_array( $raw ) ) {
 			return array();
 		}
 		$provider = isset( $raw['provider'] ) ? sanitize_key( (string) $raw['provider'] ) : '';
-		$url      = isset( $raw['url'] ) ? esc_url_raw( (string) $raw['url'] ) : '';
+		// #FUND-http-frame (2026-09-29): the address is normalized HERE, in the one sanitizer
+		// every write path goes through — the SAME rule the console's analysis uses
+		// (wi_woo_cta_coupon_analyze_url() delegates to commerce_normalize_url()). Before, the
+		// analysis completed a scheme-less "shop.example.com/checkout" to https:// while the
+		// stored field went through esc_url_raw() alone, which completes it to http:// — the
+		// room then carried an http address on an https page (a frame would be blocked as
+		// mixed content, the participant saw an empty offer). What is analyzed is what is
+		// written.
+		$url      = isset( $raw['url'] ) ? self::commerce_normalize_url( (string) $raw['url'] ) : '';
 		if ( ! in_array( $provider, array( 'digistore', 'woo', 'url' ), true ) || '' === $url ) {
 			return array();
 		}
-		return array(
+		$frame = array(
 			'provider' => $provider,
 			'url'      => $url,
 		);
+
+		$window = self::sanitize_commerce_window( isset( $raw['window'] ) ? $raw['window'] : null );
+		if ( ! empty( $window ) ) {
+			$frame['window'] = $window;
+		}
+		$products = self::sanitize_commerce_products( isset( $raw['products'] ) ? $raw['products'] : null );
+		if ( ! empty( $products ) ) {
+			$frame['products'] = $products;
+		}
+		$coupon = self::sanitize_commerce_coupon( isset( $raw['coupon'] ) ? $raw['coupon'] : null );
+		if ( ! empty( $coupon ) ) {
+			$frame['coupon'] = $coupon;
+		}
+		// #affiliate (2026-09-29, Tobias): the host's affiliate ID travels with the preset. The key
+		// is copied ONLY when the caller really carries it — a caller that does not ask about the ID
+		// (a chat turn changing the price, a stored preset re-applied) must not be able to delete
+		// the host's answer, and an EMPTY value is a real answer ("no affiliate ID"), so the key
+		// being present is what counts, not its content.
+		if ( array_key_exists( 'affiliate', $raw ) ) {
+			$frame['affiliate'] = self::commerce_affiliate_id( isset( $raw['affiliate'] ) ? $raw['affiliate'] : '' );
+		}
+		// #K2-offer-card (2026-09-30, Tobias): "Da auf jeden Fall mal die Option, die lange
+		// Beschreibung auszublenden, damit diese Offer kompakt in einem Bild bleibt." The host's
+		// answer travels with the preset by the SAME rule as the affiliate ID: the key being present
+		// is what counts, so a caller that does not ask about it (a chat turn changing the price, a
+		// stored preset re-applied) can never turn his chosen card back into the long one.
+		if ( array_key_exists( 'card', $raw ) ) {
+			$frame['card'] = self::commerce_card_mode( isset( $raw['card'] ) ? $raw['card'] : '' );
+		}
+		// #CTA-zwei Teil 2 (2026-10-02, Tobias): "Knopf auch unten fest anzeigen, während der
+		// Besucher das Angebot sieht." Same rule as the card/affiliate keys: the key being present is
+		// what counts, so a caller that does not ask about it (a chat turn changing the price, a
+		// stored preset re-applied) can never turn his chosen switch back off.
+		if ( array_key_exists( 'sticky', $raw ) ) {
+			$frame['sticky'] = self::commerce_sticky_mode( isset( $raw['sticky'] ) ? $raw['sticky'] : '' );
+		}
+		// #CTA-neu-entscheidet-der-host (2026-10-07, Tobias): "Aber es sollte einfach am Ende einen
+		// NEUEN CTA anlegen." Das Flag entscheidet, ob ein früherer WI-CTA in place aktualisiert
+		// werden darf. Es reist wie die Schlüssel oben nur, wenn der Aufrufer es wirklich nennt —
+		// und die Abwesenheit bedeutet NEUER CTA, nie "aktualisieren" (die sichere Richtung).
+		if ( array_key_exists( 'update_current', $raw ) ) {
+			$raw_flag = isset( $raw['update_current'] ) ? $raw['update_current'] : '';
+			// Der Switch-Leser ist eine globale Funktion des Geschwister-Files; fehlt er in einem
+			// verkrüppelten Build, gilt die sichere Richtung "neuer CTA" statt eines Fatals.
+			$is_on = function_exists( 'wi_woo_cta_coupon_switch_is_on' )
+				? wi_woo_cta_coupon_switch_is_on( $raw_flag )
+				: ( ! in_array( (string) $raw_flag, array( '', '0', 'false', 'no', 'off' ), true ) );
+			$frame['update_current'] = $is_on ? '1' : '';
+		}
+		// #email-readonly (2026-10-08, Tobias): "option read-only email, default ON." Gleiche Regel
+		// wie card/sticky/update_current: der Schluessel reist nur, wenn der Aufrufer ihn nennt.
+		if ( array_key_exists( 'email_readonly', $raw ) ) {
+			$raw_flag = isset( $raw['email_readonly'] ) ? $raw['email_readonly'] : '';
+			$is_on = function_exists( 'wi_woo_cta_coupon_switch_is_on' )
+				? wi_woo_cta_coupon_switch_is_on( $raw_flag )
+				: ( ! in_array( (string) $raw_flag, array( '', '0', 'false', 'no', 'off' ), true ) );
+			$frame['email_readonly'] = $is_on ? '1' : '';
+		}
+		return $frame;
+	}
+
+	/**
+	 * The shape of the offer card the room shows (#K2-offer-card, 2026-09-30, Tobias).
+	 *
+	 * `short` = the framed product page keeps the picture, the short text, the price and the button
+	 * — and hides the long description (and with it the reviews tab, which lives in the same block).
+	 * EVERYTHING else — an empty value, an older caller, a word nobody defined — is `full`: the
+	 * product page goes out exactly as it always did, so every campaign that never answered this
+	 * question is untouched. The safe direction is the old behaviour, never the new one.
+	 *
+	 * @param mixed $raw Raw value from the frame / the panel / the agent.
+	 * @return string 'short'|'full'
+	 */
+	private static function commerce_card_mode( $raw ) {
+		$raw = is_scalar( $raw ) ? strtolower( trim( (string) $raw ) ) : '';
+		if ( in_array( $raw, array( 'short', 'compact', 'kurz', '1', 'on', 'yes', 'true' ), true ) ) {
+			return 'short';
+		}
+		return 'full';
+	}
+
+	/**
+	 * Does the offer's buy button stay pinned under the frame while the participant looks at the
+	 * offer? (#CTA-zwei Teil 2, 2026-10-02, Tobias: "Knopf auch unten fest anzeigen, während der
+	 * Besucher das Angebot sieht.")
+	 *
+	 * `1` = yes (the button box sticks to the bottom of the visible area while the offer block is in
+	 * view); EVERYTHING else — empty, an older caller, an unknown word — is `''` = no, which is
+	 * exactly what the room did before this switch existed. The safe direction is the old behaviour.
+	 *
+	 * @param mixed $raw Raw value from the frame / the panel / the agent.
+	 * @return string '1' when pinned, '' otherwise.
+	 */
+	private static function commerce_sticky_mode( $raw ) {
+		$raw = is_scalar( $raw ) ? strtolower( trim( (string) $raw ) ) : '';
+		if ( in_array( $raw, array( '1', 'on', 'yes', 'true', 'sticky', 'fest' ), true ) ) {
+			return '1';
+		}
+		return '';
+	}
+
+	/**
+	 * The host's affiliate ID, as far as it can be one (#affiliate, 2026-09-29).
+	 *
+	 * It becomes exactly ONE query parameter of an order URL (see
+	 * wi_agent_checkout_apply_affiliate_param()), so what cannot stand in a query parameter has no
+	 * business here: tags/control characters are stripped (sanitize_text_field) and whitespace is
+	 * removed — every documented spelling (Digistore24's numeric IDs, Freemius' user ids,
+	 * CopeCart's usernames) is a single word. The value is NOT restricted to a character set: an
+	 * affiliate ID is the host's data, providers spell them differently, and percent-encoding on
+	 * the URL is what keeps an unusual one harmless. 100 characters is the cap — no provider
+	 * documents a longer one, and this field must never become a place to store something else.
+	 *
+	 * @param mixed $raw Raw value from the frame / the panel / the agent.
+	 * @return string Sanitized ID ('' = none).
+	 */
+	private static function commerce_affiliate_id( $raw ) {
+		$raw = is_scalar( $raw ) ? (string) $raw : '';
+		if ( '' === trim( $raw ) ) {
+			return '';
+		}
+		$id = sanitize_text_field( $raw );
+		$id = preg_replace( '/\s+/', '', (string) $id );
+		$id = trim( (string) $id );
+		if ( strlen( $id ) > 100 ) {
+			$id = substr( $id, 0, 100 );
+		}
+		return $id;
+	}
+
+	/**
+	 * The window in which the webinar price holds (#woo-cta-coupon).
+	 *
+	 * Accepts {start,end} / {from,to}, or ONE string ("2026-10-01 20:00 - 2026-10-01 21:00").
+	 * Only ABSOLUTE dates are accepted — "in 2 hours" is never guessed into a deadline.
+	 * Both ends are stored as "Y-m-d H:i" in the SITE timezone, the clock the host set the
+	 * webinar to; the S-side check compares on the minute (§5 of the preset).
+	 *
+	 * @param mixed $raw Raw window.
+	 * @return array{start?:string,end?:string}
+	 */
+	private static function sanitize_commerce_window( $raw ) {
+		$start = '';
+		$end   = '';
+		if ( is_object( $raw ) ) {
+			// The stored field may come back as an object (#FUND1) — a caller re-applying the
+			// stored preset must not lose its window over the storage shape.
+			$raw = self::commerce_field_to_array( $raw );
+		}
+		if ( is_array( $raw ) ) {
+			$start = self::sanitize_commerce_datetime( isset( $raw['start'] ) ? $raw['start'] : ( isset( $raw['from'] ) ? $raw['from'] : '' ) );
+			$end   = self::sanitize_commerce_datetime( isset( $raw['end'] ) ? $raw['end'] : ( isset( $raw['to'] ) ? $raw['to'] : '' ) );
+		} elseif ( is_string( $raw ) ) {
+			// Split only on a separator with whitespace around it, or on ',' / '|'. A bare '-'
+			// sits INSIDE a date ("2026-10-01"), so it must never tear the string apart.
+			$parts = preg_split( '/\s*(?:,|\|)\s*/', $raw );
+			if ( ! is_array( $parts ) || count( $parts ) < 2 ) {
+				$parts = preg_split( '/\s+(?:-|–|—|bis|to|until)\s+/i', $raw );
+			}
+			if ( is_array( $parts ) && count( $parts ) >= 2 ) {
+				$start = self::sanitize_commerce_datetime( $parts[0] );
+				$end   = self::sanitize_commerce_datetime( $parts[1] );
+			}
+		}
+		$out = array();
+		if ( '' !== $start ) {
+			$out['start'] = $start;
+		}
+		if ( '' !== $end ) {
+			$out['end'] = $end;
+		}
+		return $out;
+	}
+
+	/**
+	 * @param mixed $value Raw "YYYY-MM-DD[ HH:MM]".
+	 * @return string '' when it is not an absolute, real date.
+	 */
+	private static function sanitize_commerce_datetime( $value ) {
+		$value = trim( (string) $value );
+		if ( '' === $value ) {
+			return '';
+		}
+		if ( ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?$/', $value, $m ) ) {
+			return '';
+		}
+		$hour   = ( isset( $m[4] ) && '' !== $m[4] ) ? (int) $m[4] : 0;
+		$minute = ( isset( $m[5] ) && '' !== $m[5] ) ? (int) $m[5] : 0;
+		if ( $hour > 23 || $minute > 59 ) {
+			return '';
+		}
+		$normalized = sprintf( '%04d-%02d-%02d %02d:%02d', (int) $m[1], (int) $m[2], (int) $m[3], $hour, $minute );
+		$tz         = function_exists( 'wp_timezone' ) ? wp_timezone() : null;
+		if ( $tz instanceof DateTimeZone ) {
+			$date = DateTimeImmutable::createFromFormat( 'Y-m-d H:i', $normalized, $tz );
+			// createFromFormat ROLLS an impossible date (2026-02-30) into March instead of
+			// failing — so compare the rendered value back, not just the object.
+			if ( ! ( $date instanceof DateTimeImmutable ) || $date->format( 'Y-m-d H:i' ) !== $normalized ) {
+				return '';
+			}
+		}
+		return $normalized;
+	}
+
+	/**
+	 * Ordered, UNBOUNDED list of WooCommerce product ids (#woo-cta-coupon).
+	 *
+	 * Deliberately a LIST — never a product_1 / product_2 / product_3 field schema. The
+	 * data model has no upper bound, so the picker can grow without a migration; how many
+	 * the console SHOWS is an interface question, not a storage one.
+	 *
+	 * @param mixed $raw Array of ids / objects with id, or a comma/space separated string.
+	 * @return int[]
+	 */
+	private static function sanitize_commerce_products( $raw ) {
+		$list = array();
+		if ( is_object( $raw ) ) {
+			// Stored preset re-applied (#FUND1): an object is the same list of ids.
+			$raw = self::commerce_field_to_array( $raw );
+		}
+		if ( is_string( $raw ) ) {
+			$list = preg_split( '/[^0-9]+/', $raw );
+		} elseif ( is_array( $raw ) ) {
+			foreach ( $raw as $item ) {
+				if ( is_array( $item ) ) {
+					$item = isset( $item['id'] ) ? $item['id'] : ( isset( $item['product_id'] ) ? $item['product_id'] : 0 );
+				}
+				$list[] = $item;
+			}
+		}
+		if ( empty( $list ) || ! is_array( $list ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( $list as $item ) {
+			if ( ! is_scalar( $item ) ) {
+				continue;
+			}
+			$id = absint( (string) $item );
+			if ( $id > 0 && ! in_array( $id, $out, true ) ) {
+				$out[] = $id;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * The voucher description of the webinar offer. Nothing is created here — this is
+	 * only the shape handed along (to the CTA URL and to the shop-side bridge call).
+	 *
+	 * @param mixed $raw Raw coupon.
+	 * @return array
+	 */
+	private static function sanitize_commerce_coupon( $raw ) {
+		if ( is_object( $raw ) ) {
+			// Stored preset re-applied (#FUND1): object or array, the same voucher.
+			$raw = self::commerce_field_to_array( $raw );
+		}
+		if ( ! is_array( $raw ) ) {
+			return array();
+		}
+		$amount = isset( $raw['amount'] ) ? (float) str_replace( ',', '.', (string) $raw['amount'] ) : 0.0;
+		if ( $amount < 0 ) {
+			$amount = 0.0;
+		}
+		$type  = isset( $raw['type'] ) ? sanitize_key( (string) $raw['type'] ) : '';
+		$mode  = isset( $raw['mode'] ) ? sanitize_key( (string) $raw['mode'] ) : '';
+		$code  = self::sanitize_coupon_code( isset( $raw['code'] ) ? $raw['code'] : '' );
+		$codes = array();
+		if ( isset( $raw['codes'] ) ) {
+			// The stored code map is a map of product id => code, and it came back as an object on
+			// the demo (#FUND1) — same reader, both shapes.
+			foreach ( self::commerce_field_to_array( $raw['codes'] ) as $product_id => $one_code ) {
+				if ( ! is_scalar( $one_code ) ) {
+					continue;
+				}
+				$product_id = absint( (string) $product_id );
+				$one_code   = self::sanitize_coupon_code( $one_code );
+				if ( $product_id > 0 && '' !== $one_code ) {
+					$codes[ $product_id ] = $one_code;
+				}
+			}
+		}
+		if ( '' === $code && $amount <= 0 && empty( $codes ) ) {
+			return array();
+		}
+		$coupon = array(
+			'code'   => $code,
+			'amount' => round( $amount, 4 ),
+			'type'   => in_array( $type, array( 'percent', 'fixed' ), true ) ? $type : 'percent',
+			'mode'   => ( 'per_product' === $mode ) ? 'per_product' : 'all',
+			'codes'  => $codes,
+		);
+		// #FUND1: "yes, WebinarIgnition may take my existing coupon with this code over" — a
+		// switch, read strictly (an unknown word is never a takeover). Only passed on when it is
+		// really ON, so an ordinary preset does not travel with a takeover flag.
+		if ( 'on' === self::wi_switch_word( isset( $raw['takeover'] ) ? $raw['takeover'] : null ) ) {
+			$coupon['takeover'] = true;
+		}
+		return $coupon;
+	}
+
+	/**
+	 * @param mixed $value Raw coupon code.
+	 * @return string
+	 */
+	private static function sanitize_coupon_code( $value ) {
+		$value = trim( sanitize_text_field( (string) $value ) );
+		if ( '' === $value ) {
+			return '';
+		}
+		$value = (string) preg_replace( '/[^A-Za-z0-9_\-]/', '', $value );
+		if ( '' === $value ) {
+			return '';
+		}
+		return ( strlen( $value ) > 50 ) ? substr( $value, 0, 50 ) : $value;
+	}
+
+	/**
+	 * Window strings ("Y-m-d H:i", site time) → absolute Unix timestamps, so the shop side
+	 * compares the minute without needing our timezone.
+	 *
+	 * @param mixed $window Sanitized window array.
+	 * @return array{start_ts?:int,end_ts?:int}
+	 */
+	public static function commerce_window_timestamps( $window ) {
+		$out = array();
+		if ( ! is_array( $window ) ) {
+			return $out;
+		}
+		if ( ! empty( $window['start'] ) ) {
+			$ts = self::commerce_local_string_to_ts( (string) $window['start'] );
+			if ( $ts > 0 ) {
+				$out['start_ts'] = $ts;
+			}
+		}
+		if ( ! empty( $window['end'] ) ) {
+			$ts = self::commerce_local_string_to_ts( (string) $window['end'] );
+			if ( $ts > 0 ) {
+				$out['end_ts'] = $ts;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * @param string $value "Y-m-d H:i" in site time.
+	 * @return int 0 when unreadable.
+	 */
+	private static function commerce_local_string_to_ts( $value ) {
+		if ( ! preg_match( '/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/', (string) $value ) ) {
+			return 0;
+		}
+		$tz = function_exists( 'wp_timezone' ) ? wp_timezone() : null;
+		if ( $tz instanceof DateTimeZone ) {
+			$date = DateTimeImmutable::createFromFormat( 'Y-m-d H:i', (string) $value, $tz );
+			if ( $date instanceof DateTimeImmutable ) {
+				return (int) $date->getTimestamp();
+			}
+		}
+		$ts = strtotime( (string) $value );
+		return ( false === $ts ) ? 0 : (int) $ts;
 	}
 
 	/**
@@ -12406,32 +13283,153 @@ trait WI_Capability_Kernel_Part2 {
 		if ( empty( $frame['provider'] ) || empty( $frame['url'] ) ) {
 			return '';
 		}
-		return sprintf(
-			/* translators: 1: provider, 2: url */
-			__( 'Commerce CTA preset (%1$s) with name/email prefill → %2$s', 'webinar-ignition' ),
-			$frame['provider'],
-			$frame['url']
-		);
+		// 'woo' never carries prefill parameters (see wi_agent_checkout_build_url()) — a label
+		// promising prefill would describe the opposite of what the CTA does.
+		if ( 'woo' === $frame['provider'] ) {
+			$base = sprintf(
+				/* translators: 1: provider, 2: url */
+				__( 'Commerce CTA preset (%1$s) → %2$s', 'webinar-ignition' ),
+				$frame['provider'],
+				$frame['url']
+			);
+		} else {
+			$base = sprintf(
+				/* translators: 1: provider, 2: url */
+				__( 'Commerce CTA preset (%1$s) with name/email prefill → %2$s', 'webinar-ignition' ),
+				$frame['provider'],
+				$frame['url']
+			);
+		}
+		$extras = array();
+		if ( ! empty( $frame['products'] ) && is_array( $frame['products'] ) ) {
+			$extras[] = sprintf(
+				/* translators: %d: number of products */
+				_n( '%d product', '%d products', count( $frame['products'] ), 'webinar-ignition' ),
+				count( $frame['products'] )
+			);
+		}
+		if ( ! empty( $frame['coupon']['code'] ) ) {
+			$extras[] = sprintf(
+				/* translators: %s: coupon code */
+				__( 'voucher %s', 'webinar-ignition' ),
+				(string) $frame['coupon']['code']
+			);
+		}
+		if ( ! empty( $frame['window']['end'] ) ) {
+			$extras[] = sprintf(
+				/* translators: %s: date and time the webinar price stops being valid */
+				__( 'valid until %s', 'webinar-ignition' ),
+				(string) $frame['window']['end']
+			);
+		}
+		if ( empty( $extras ) ) {
+			return $base;
+		}
+		return $base . ' — ' . implode( ', ', $extras );
 	}
 
 	/**
 	 * Apply commerce as live-room additional CTA HTML — an iframe shortcode with WI
 	 * placeholders, or a plain link when the target cannot be embedded (#P122).
 	 *
-	 * @param object $webinar Campaign.
-	 * @param array  $frame   Sanitized commerce.
+	 * #woo-cta-coupon (2026-09-28): the frame may now carry products, a voucher and a
+	 * validity window. The voucher is handed to the shop side OVER THE BRIDGE first, so the
+	 * URL carries a code that actually exists there; the token is written into the URL as
+	 * the LITERAL '{WI_AT}' (Strang A resolves it while rendering — this file never builds
+	 * or signs a token). Everything degrades silently: no bridge, no shop, no Woo → no
+	 * voucher on the URL, and the CTA still stands.
+	 *
+	 * #FUND3 (2026-09-28): the offer is written where the participant actually looks — the
+	 * live-room slot on a LIVE campaign, the Auto-Webinar offer box (auto_action_copy) on an
+	 * EVERGREEN one. On evergreen, a host's own offer box is NEVER overwritten: the report
+	 * says blocked_by_host and the console asks before replacing ($replace_visible).
+	 *
+	 * #woo-cta-coupon-place (2026-09-28): the voucher is handed to the shop only AFTER that
+	 * placement decision. An offer that was not placed (blocked_by_host, room_cta_off) creates
+	 * NO coupon in the shop and carries NO code on any URL; 'coupon.reason' says why, and the
+	 * notice tells the host in the same words.
+	 *
+	 * @param object $webinar         Campaign.
+	 * @param array  $frame           Commerce preset (raw or sanitized).
+	 * @param int    $campaign_id     Campaign id; falls back to $webinar->id.
+	 * @param bool   $replace_visible Explicit confirmation to replace a host's own evergreen
+	 *                                offer box (the console's "replace" click, or the host's own
+	 *                                "yes, replace it" in the chat). Ignored on live.
+	 * @return array Report of what was written (empty array when the frame was unusable). The
+	 *               keys a caller must branch on are 'placed' (bool — the offer really stands
+	 *               where the participant looks), 'status' ('placed'|'blocked_by_host'|'no_slot'),
+	 *               'notice' (the honest sentence for the host) and 'next_step' (what he has to
+	 *               do when it is NOT placed). A caller must never report the write as done on
+	 *               anything but 'placed' === true.
 	 */
-	public static function apply_commerce_frame( $webinar, $frame ) {
+	public static function apply_commerce_frame( $webinar, $frame, $campaign_id = 0, $replace_visible = false ) {
 		$timing = '';
 		if ( is_array( $frame ) && isset( $frame['timing'] ) ) {
 			$timing = sanitize_text_field( (string) $frame['timing'] );
 		}
 		$frame = self::sanitize_commerce_frame( $frame );
 		if ( empty( $frame ) || ! is_object( $webinar ) ) {
-			return;
+			return array();
+		}
+		$campaign_id = absint( $campaign_id );
+		if ( $campaign_id < 1 && isset( $webinar->id ) && is_numeric( $webinar->id ) ) {
+			$campaign_id = absint( $webinar->id );
 		}
 		$url      = $frame['url'];
 		$provider = $frame['provider'];
+		$products = ( isset( $frame['products'] ) && is_array( $frame['products'] ) ) ? $frame['products'] : array();
+
+		// #affiliate (2026-09-29, Tobias): the host's affiliate ID for this offer. A caller that
+		// really carries the key (the console's own field, the agent naming it) sets it — an EMPTY
+		// value is his answer "no affiliate ID" and clears it. A caller that does not ask about it
+		// (a chat turn changing the price, a stored preset re-applied) keeps what the campaign
+		// already holds, so nothing of his is lost on the way.
+		$affiliate = '';
+		if ( array_key_exists( 'affiliate', $frame ) ) {
+			$affiliate = (string) $frame['affiliate'];
+		} elseif ( isset( $webinar->wi_commerce_affiliate ) ) {
+			$affiliate = (string) $webinar->wi_commerce_affiliate;
+		}
+
+		// #K2-offer-card (2026-09-30, Tobias): which shape of card the offer shows — the same rule
+		// as the affiliate ID above. A caller that really carries the key sets it; a caller that does
+		// not ask (a chat turn changing the price, a stored preset re-applied) keeps the campaign's
+		// own answer; and no answer at all means the FULL card, i.e. exactly what the room showed
+		// before this option existed.
+		$card = '';
+		if ( array_key_exists( 'card', $frame ) ) {
+			$card = (string) $frame['card'];
+		} elseif ( isset( $webinar->wi_commerce_card ) ) {
+			$card = self::commerce_card_mode( $webinar->wi_commerce_card );
+		}
+		$offer_card_short = ( 'short' === $card );
+
+		// #CTA-zwei Teil 2 (2026-10-02, Tobias): the same rule for the pinned button — a caller that
+		// really carries the key sets it, a caller that does not keeps the campaign's own answer, and
+		// no answer at all means "not pinned" (the behaviour from before this switch).
+		$sticky = '';
+		if ( array_key_exists( 'sticky', $frame ) ) {
+			$sticky = self::commerce_sticky_mode( $frame['sticky'] );
+		} elseif ( isset( $webinar->wi_commerce_sticky ) ) {
+			$sticky = self::commerce_sticky_mode( $webinar->wi_commerce_sticky );
+		}
+		$offer_sticky = ( '1' === $sticky );
+
+		// #email-readonly (2026-10-08, Tobias): "ziel immer nur eine email addresse im webinar und
+		// beim kauf. ADD: option read-only email, default ON. ziel automatisierbarkeit."
+		//
+		// Dieselbe Reise-Regel wie card/sticky: wer den Schluessel nennt, setzt ihn; wer ihn nicht
+		// kennt (ein Chat-Turn, ein gespeichertes Preset), laesst die Antwort des Hosts stehen.
+		// KEINE Antwort auf der Kampagne heisst: an — das ist der Default ON, den der Host verlangt
+		// hat ('null' = Schutz an, weil eine still ungeschuetzte Kasse genau der Zustand ist, den
+		// er abschaffen will).
+		$email_readonly = '1';
+		if ( array_key_exists( 'email_readonly', $frame ) ) {
+			$email_readonly = ( '1' === (string) $frame['email_readonly'] ) ? '1' : '';
+		} elseif ( isset( $webinar->wi_commerce_email_readonly ) && '' !== trim( (string) $webinar->wi_commerce_email_readonly ) ) {
+			$email_readonly = ( '1' === trim( (string) $webinar->wi_commerce_email_readonly ) ) ? '1' : '';
+		}
+		$offer_email_readonly = ( '1' === $email_readonly );
 
 		// #P122: ask the checkout-links helper (if present) what this URL actually
 		// supports instead of guessing. Prefill params are only ever added when the
@@ -12441,7 +13439,11 @@ trait WI_Capability_Kernel_Part2 {
 		$has_analyzer = function_exists( 'wi_agent_checkout_analyze' );
 		$analysis     = array();
 		if ( $has_analyzer ) {
-			$analysis = wi_agent_checkout_analyze( $url );
+			// The provider is handed in as a hint: an elopage/ablefy checkout on the HOST'S OWN
+			// domain (`…/s/<shop>/<product>/payment`, measured 2026-10-02) is invisible to the
+			// host lookup, so without the hint the analysis would report "unknown" and the offer
+			// would lose the prefill parameters it uses to fill the buyer's name and e-mail.
+			$analysis = wi_agent_checkout_analyze( $url, $provider );
 			$analysis = is_array( $analysis ) ? $analysis : array();
 		}
 
@@ -12469,56 +13471,3217 @@ trait WI_Capability_Kernel_Part2 {
 			$src = $url;
 		}
 
-		if ( $recommend_button ) {
-			// Provider is known to send X-Frame-Options: DENY (or equivalent) — an
-			// iframe would leave the participant looking at an empty box, so a plain
-			// link goes into the live room instead.
-			$cta_html = self::build_commerce_button_html( $src );
-		} else {
-			$cta_html = sprintf(
-				'[advanced_iframe src="%s" width="100%%" height="100%%" transparency="true" scrolling="auto"]',
-				// Do not esc_url() the full src — it strips {EMAIL}/{FIRSTNAME}/{LASTNAME} placeholders.
-				esc_attr( $src )
+		// #markt (2026-09-29, Tobias): "a German webinar has to get a German checkout … with
+		// EUR." The campaign's own language and store currency travel with the offer URL — but
+		// ONLY on the providers whose documentation names the parameter
+		// (wi_agent_checkout_provider_table(): 'currency' / 'language'), and only with a value
+		// that provider really accepts. An unlisted or empty campaign value adds NOTHING: a
+		// guessed parameter is worse than none, because it breaks the order form the participant
+		// is standing in front of. Everything unrecognised therefore goes out byte-identical.
+		//
+		// The currency is the campaign's payment currency field (stripe_currency, the store's
+		// code such as 'eur'; empty = the host never chose one, so nothing is invented). It is the
+		// campaign's currency, not a Stripe setting, and it stands ONCE in the host UI: since
+		// 2026-09-30 in the live console's offer panel (inc/lp/console/air.php, `wiwcc-currency`,
+		// the provider-neutral "Currency of your webinar"), no longer in the editor's paid-webinar
+		// block, which a host without paid webinars never saw. The language
+		// is the participant-facing campaign language (webinar_lang, e.g. 'de_DE').
+		if ( function_exists( 'wi_agent_checkout_apply_market_params' ) ) {
+			$src = wi_agent_checkout_apply_market_params(
+				$src,
+				$provider,
+				isset( $webinar->webinar_lang ) ? (string) $webinar->webinar_lang : '',
+				isset( $webinar->stripe_currency ) ? (string) $webinar->stripe_currency : ''
 			);
 		}
+
+		// #affiliate (2026-09-29, Tobias): "Und wenn jemand WI als Affiliate im Webinar verkaufen
+		// möchte … Er kann als Parameter eine Affiliate-ID eingeben." The host's ID is set into the
+		// ONE parameter his provider documents (wi_agent_checkout_provider_table(): 'affiliate') —
+		// and where the URL already carries that parameter it is REPLACED, never appended a second
+		// time: our own Freemius checkout link ships with `affiliate_user_id=0`, and the real ID
+		// belongs IN it. Providers that document no such parameter (Stripe, ThriveCart, PayPal,
+		// a foreign WooCommerce shop, an unrecognised link) come back BYTE-IDENTICAL — a guessed
+		// parameter would look like attribution and credit nobody.
+		if ( '' !== $affiliate && function_exists( 'wi_agent_checkout_apply_affiliate_param' ) ) {
+			$src = wi_agent_checkout_apply_affiliate_param( $src, $provider, $affiliate );
+		}
+
+		// #FUND-http-frame (2026-09-29): an http address may never become a FRAME on an https
+		// page — the browser blocks it as mixed content and the participant looks at an empty
+		// offer, at the moment he wants to pay. A plain link still renders and still navigates,
+		// so that is what goes into the room in that case; nothing is silently dropped and
+		// nothing is silently upgraded to a different protocol. (The address itself is already
+		// normalized to https when the host typed it without a scheme — this guard is for the
+		// explicit "http://…" the analysis really measured as http.)
+		$src_scheme = strtolower( (string) wp_parse_url( $src, PHP_URL_SCHEME ) );
+		if ( 'http' === $src_scheme && self::commerce_site_is_https() ) {
+			$recommend_button = true;
+		}
+
+		// --- #woo-cta-coupon-place (2026-09-28): decide FIRST whether the offer really stands,
+		// THEN touch the shop. A coupon is a real object in the host's WooCommerce and outlives
+		// this request: created before the room was asked, it stayed behind for offers that
+		// never reached the participant (the slot is the host's own, or the live room's CTA
+		// core is switched off). Such a coupon belongs to no offer in the room — the host finds
+		// it in his shop and cannot tell where it came from. The placement decision below is
+		// therefore taken before anything is created; the voucher is handed over afterwards,
+		// and ONLY when the offer is really there.
+
+		// ---------------------------------------------------------------- #FUND3: engine
+		// Write where the participant actually looks. A live webinar shows the live-room CTA
+		// (live_ctas); an EVERGREEN/Auto webinar shows the "Auto Webinar Actions" offer box,
+		// whose content is auto_action_copy (inc/lp/partials/print_cta.php + main-cta.php /
+		// main-overlay-cta.php, decided by WebinarignitionManager::webinarignition_get_webinar_cta_by_position()).
+		// Writing the live slot on an evergreen campaign put the offer where nobody looks —
+		// measured on demo campaign 15 (webinar_date = AUTO, live_ctas = null).
+		$engine = self::commerce_engine( $webinar );
+
+		// The record of the offer THIS path placed last ("additional_cta_html"). Read BEFORE this
+		// run touches it: it is what tells our own earlier write apart from the host's own text
+		// (see commerce_cta_html_is_our_offer()).
+		$previous_cta_html = isset( $webinar->additional_cta_html ) ? (string) $webinar->additional_cta_html : '';
+
+		// #CTA-neu (2026-09-28, Tobias): our OWN offer is recognised by its CONTENT, never by a
+		// slot number — and only by content that is OURS (the {WI_AT} token, the markup we
+		// recorded as ours). Neither a slot number nor a stray voucher code in the host's own text
+		// makes his CTA ours (#FUND3). That is what keeps a second click from adding a second CTA.
+		$our_markers = self::commerce_own_markers( $webinar );
+
+		// #FUND3-honest (2026-09-28, Prüfer-Befund): decide FIRST whether the offer can really
+		// stand where the participant looks, THEN record it. These fields used to be written
+		// BEFORE the engine branch, so campaign_readback()['cta'] read true for an offer that
+		// was never placed — the agent reported "done" while the participant still saw the
+		// host's own box. Nothing here may claim a placement that did not happen.
+		$evergreen_visible  = ( 'evergreen' === $engine )
+			? ( isset( $webinar->auto_action_copy ) ? (string) $webinar->auto_action_copy : '' )
+			: '';
+		$evergreen_is_stock = ( 'evergreen' !== $engine )
+			|| ! function_exists( 'wi_webinarignition_auto_action_copy_is_stock_example' )
+			|| wi_webinarignition_auto_action_copy_is_stock_example( $evergreen_visible );
+		// Our own earlier offer in the box the participant sees (same content test as a live slot).
+		$evergreen_is_ours  = ( 'evergreen' === $engine )
+			&& ! $evergreen_is_stock
+			&& self::commerce_cta_html_is_our_offer( $evergreen_visible, $our_markers );
+		// The host's own content in the field the participant really sees: the Auto-Webinar offer
+		// box on an evergreen campaign, live CTA slots on a live one (#FUND1-slot1: slot 1 was the
+		// canonical commerce slot, but the host's own CTA there is his — never overwritten silently).
+		$live_ctas_preview  = ( 'live' === $engine && ! empty( $webinar->live_ctas ) )
+			? ( function_exists( 'wi_webinarignition_normalize_live_ctas' )
+				? wi_webinarignition_normalize_live_ctas( $webinar->live_ctas )
+				: (array) $webinar->live_ctas )
+			: array();
+
+		// How many CTAs the offer needs: one per product, one without a product list.
+		$needed_blocks = ! empty( $products ) ? count( $products ) : 1;
+
+		// #A-STUFEN (2026-09-29, Tobias): with MORE than one WooCommerce product the offer must not
+		// become one frame per product. Three products meant three frames — each one loading its own
+		// product page the moment the room opened — and three separate "Go to checkout" buttons,
+		// which reads like three different webinars. His decision, word for word: "Ein Iframe, ein
+		// Warenkorb, mehrere Stufen. Stufen füllen denselben Korb; der Korb bleibt leer bis zum
+		// Klick." So: ONE frame shows stage 1, a stage button loads the next product into the SAME
+		// frame element (never a re-inserted one, so the cart the participant already filled
+		// survives), and the block's own button always buys the stage that is on screen.
+		//
+		// Only the FRAME path can stage: a plain button has no frame to load into, and a provider
+		// other than 'woo' carries no add-to-cart at all (commerce_offer_url() returns the URL
+		// untouched), so there is nothing to defer and nothing to switch. Both keep today's
+		// one-block-per-product output, byte for byte.
+		$offer_is_staged = ( $needed_blocks > 1 ) && ! $recommend_button && ( 'woo' === $provider );
+		if ( $offer_is_staged ) {
+			$needed_blocks = 1;
+		}
+
+		// #FUND3 (2026-09-28): a live room whose CTA core is switched off (live_stats =
+		// 'disabled') never brings a slot into view — the participant sees no CTA at all. The
+		// assistant still said "it stands in the room" because the LIVE branch was never checked
+		// like the evergreen one. Nothing is written into the room then, and the report says why.
+		$room_cta_off = ( 'live' === $engine ) && self::campaign_live_stats_switched_off( $webinar );
+
+		// #CTA-neu-entscheidet-der-host (2026-10-07, Tobias): "Jedes Mal wieder. Machte irgendein
+		// CTA auf und möchte den ersetzen … Aber es sollte einfach am Ende einen NEUEN CTA
+		// anlegen." Ohne das ausdrückliche Häkchen darf ein früherer WI-Cta NICHT in place
+		// aktualisiert werden — der Lauf nimmt dann einen freien Slot und legt einen neuen CTA
+		// daneben. Das Flag reist wie affiliate/card/sticky: fehlt es, gilt die sichere Richtung
+		// "neuer CTA".
+		$update_current = array_key_exists( 'update_current', $frame )
+			&& ( function_exists( 'wi_woo_cta_coupon_switch_is_on' )
+				? wi_woo_cta_coupon_switch_is_on( $frame['update_current'] )
+				: ( '1' === (string) $frame['update_current'] ) );
+
+		// #CTA-neu: on LIVE the offer gets a NEW CTA — the host's own slots stay untouched, our
+		// own earlier offer is UPDATED in place instead of duplicated. 'replace_visible' survives
+		// only as the explicit special case (see commerce_live_slot_plan()).
+		$live_plan = array( 'slots' => array(), 'reused' => array(), 'replace_slot1' => false );
+		if ( 'live' === $engine && ! $room_cta_off ) {
+			$live_plan = self::commerce_live_slot_plan( $live_ctas_preview, $our_markers, $needed_blocks, $replace_visible, $update_current, $frame );
+		}
+
+		// EVERGREEN has ONE box the participant sees (auto_action_copy). It may be written while it
+		// is still our stock example, while it is our own earlier offer (an UPDATE, not a second
+		// CTA) or when the host said "replace it". Otherwise the offer becomes a NEW CTA in the
+		// Auto-Webinar list — his own text stays byte-identical (commerce_evergreen_append_cta()).
+		$evergreen_write_main = ( 'evergreen' === $engine )
+			&& ( $evergreen_is_stock || $evergreen_is_ours || $replace_visible );
+		// Our own earlier offer may already sit in the Auto-Webinar CTA list (a previous run added
+		// it there): then THAT entry is updated — a second click must not grow the list.
+		$evergreen_our_cta    = ( 'evergreen' === $engine )
+			? self::commerce_evergreen_our_cta( $webinar, $our_markers, $frame )
+			: array( 'position' => 0, 'key' => null );
+		// #CTA-neu-entscheidet-der-host (2026-10-07, Tobias): dieselbe Regel wie live — ein
+		// früherer WI-Cta wird nur mit ausdrücklichem Häkchen in place aktualisiert. Ohne es
+		// fällt der Lauf auf den Anlege-Weg durch und die Liste wächst um einen NEUEN CTA.
+		$evergreen_update_cta = ( 'evergreen' === $engine )
+			&& ! $evergreen_write_main
+			&& $update_current
+			&& ! empty( $evergreen_our_cta['position'] );
+		$evergreen_add_cta    = ( 'evergreen' === $engine )
+			&& ! $evergreen_write_main
+			&& ! $evergreen_update_cta
+			&& self::commerce_evergreen_can_add_cta( $webinar );
+
+		if ( 'evergreen' === $engine ) {
+			$placed = $evergreen_write_main || $evergreen_update_cta || $evergreen_add_cta;
+		} else {
+			$placed = ! $room_cta_off && ! empty( $live_plan['slots'] );
+		}
+		// 'blocked_by_host' is no longer "his text exists" but "his text exists AND there is
+		// nowhere else to put ours" — only then is the explicit replace click the way forward.
+		$blocked_by_host = ( ! $placed ) && ( ! $room_cta_off ) && (
+			( 'evergreen' === $engine )
+				? ( ! $evergreen_is_stock && ! $evergreen_is_ours )
+				: true
+		);
+
+		// --- The voucher goes to the shop only NOW, with the placement already decided
+		// (#woo-cta-coupon-place). No placement means no coupon: an offer that never stood where
+		// the participant looks must never leave a code in the shop that belongs to nothing.
+		// The report keeps the shape of sync_commerce_coupon() (empty codes/usable_codes and the
+		// honest reason) so every caller and every surface reads the same answer — and no code
+		// can reach a URL. The host's own coupon in the shop is never touched either way.
+		$coupon_report = $placed
+			? self::sync_commerce_coupon( $campaign_id, $frame )
+			: self::commerce_coupon_not_placed( $frame, $room_cta_off, $blocked_by_host );
+
+		// 'codes' = what the preset ASKED for (kept for the read-back and for the host's own
+		// bookkeeping). Only the code the shop CONFIRMED may reach the URL: a code that does
+		// not exist there turns the buyer's discount into a coupon error, and the host would
+		// be told "the offer works" while no price ever moves (#woo-cta-coupon).
+		$codes         = ( isset( $coupon_report['codes'] ) && is_array( $coupon_report['codes'] ) ) ? $coupon_report['codes'] : array();
+		$usable_codes  = ( isset( $coupon_report['usable_codes'] ) && is_array( $coupon_report['usable_codes'] ) ) ? $coupon_report['usable_codes'] : array();
+
+		// #Zweifel-1 (2026-09-28): a run that did NOT place must not wipe the codes this campaign
+		// already holds. The shop KEEPS the coupon it created earlier — only the URL may not carry
+		// a code this run never confirmed, and that is what 'usable_codes' is for. Wiping 'codes'
+		// made the next run ask the shop for a NEW code: ONE blocked run between two successful
+		// ones left TWO coupons in the host's shop, and switching the provider to Digistore/URL
+		// did the same (that path returns before any code is prepared). 'codes' is what the preset
+		// KNOWS; 'usable_codes' is what may reach a URL today.
+		if ( empty( $codes ) ) {
+			$known_codes = self::commerce_stored_codes_map( $webinar );
+			if ( ! empty( $known_codes ) ) {
+				$codes = $known_codes;
+			}
+		}
+
+		// One offer URL per product (unbounded list). Without a product list the host's own
+		// URL is used as-is — exactly the previous behaviour plus voucher/token when present.
+		// No code is ever re-taken from the frame here: what was not confirmed is not attached.
+		// The product id travels with every URL: an EMBEDDED offer uses it to name the frame its
+		// own button buys into (#A-ADD2CART) — the visible offer must not buy by itself.
+		$offer_urls = array();  // the report's own shape stays a plain URL list (see $report below).
+		$offer_plan = array();  // URL + product id, the pair the CTA builder needs.
+		if ( ! empty( $products ) ) {
+			foreach ( $products as $product_id ) {
+				$product_id = (int) $product_id;
+				$one_code   = isset( $usable_codes[ $product_id ] ) ? (string) $usable_codes[ $product_id ] : '';
+				$one_url    = self::commerce_offer_url( $src, $provider, $product_id, $one_code );
+				$offer_urls[] = $one_url;
+				$offer_plan[] = array(
+					'url'        => $one_url,
+					'product_id' => $product_id,
+				);
+			}
+		} else {
+			$one_code     = isset( $usable_codes[0] ) ? (string) $usable_codes[0] : '';
+			$one_url      = self::commerce_offer_url( $src, $provider, 0, $one_code );
+			$offer_urls[] = $one_url;
+			$offer_plan[] = array(
+				'url'        => $one_url,
+				'product_id' => 0,
+			);
+		}
+
+		$blocks = array();
+		// #A-STUFEN: one frame, several stages (see $offer_is_staged above). Falls back to one
+		// block per product — the long-standing shape — whenever a stageable pair did not come
+		// out of this run (a host URL without add-to-cart, a duplicate product id list, …).
+		$staged = $offer_is_staged ? self::commerce_stages_html( $offer_plan, $provider, $offer_card_short, $offer_sticky ) : '';
+		if ( '' !== $staged ) {
+			$blocks[] = $staged;
+		} else {
+			foreach ( $offer_plan as $one_offer ) {
+				$blocks[] = self::commerce_cta_html_for_src( $one_offer['url'], $recommend_button, $one_offer['product_id'], $provider, $offer_card_short, $offer_sticky );
+			}
+		}
+		// Evergreen holds the whole offer copy in ONE field (auto_action_copy) — join so a
+		// multi-product offer is complete there too rather than losing all but the first.
+		$cta_html = implode( ' ', $blocks );
+
 		$webinar->wi_commerce_provider = $frame['provider'];
 		$webinar->wi_commerce_url      = $frame['url'];
-		$webinar->additional_cta_html  = $cta_html;
+		// #affiliate: the host's answer is stored like the rest of the preset, so the panel shows
+		// it again on the next load. Written ONLY when the caller carried the key — see above.
+		if ( array_key_exists( 'affiliate', $frame ) ) {
+			$webinar->wi_commerce_affiliate = $affiliate;
+		}
+		// #K2-offer-card (2026-09-30, Tobias): the host's answer about the card's shape is stored
+		// like the rest of the preset — and ONLY when the caller really carried the key, so a caller
+		// that never asked about it cannot overwrite his choice with a default.
+		if ( array_key_exists( 'card', $frame ) ) {
+			$webinar->wi_commerce_card = $card;
+		}
+		// #CTA-zwei Teil 2: the host's answer about the pinned button is stored like the rest of the
+		// preset — and ONLY when the caller really carried the key (same rule as the card above).
+		if ( array_key_exists( 'sticky', $frame ) ) {
+			$webinar->wi_commerce_sticky = $sticky;
+		}
+		// #email-readonly (2026-10-08, Tobias): the host's answer about the fixed e-mail is stored
+		// like the rest of the preset — and ONLY when the caller really carried the key.
+		if ( array_key_exists( 'email_readonly', $frame ) ) {
+			$webinar->wi_commerce_email_readonly = $email_readonly;
+		}
+		// 'additional_cta_html' is the "last built offer" record the read-back and the agent
+		// payload read (campaign_readback()['cta']) — a data field, not a rendered slot, but the
+		// read-back treats it as proof of a CTA. It is therefore only written when the offer
+		// really went where the participant looks; otherwise the read-back would report an offer
+		// that is not in the room, which is exactly the "said it, never did it" lie this file
+		// exists to prevent.
+		// #FUND4 (2026-09-28): and when nothing is placed, a record left over from an earlier
+		// run is CLEARED — it is no longer the visible truth (the host wrote his own text over
+		// it, or the room cannot show it), and a stale field must never keep claiming "it
+		// stands". No template renders this field (grep: only campaign_readback() reads it), so
+		// clearing it removes a claim, not something the participant sees.
+		$stale_cta_cleared = false;
+		if ( $placed ) {
+			$webinar->additional_cta_html = $cta_html;
+			// #FUND2 (2026-09-28): the recognition record is written by the run that really placed.
+			// For an offer without a token (digistore / url) additional_cta_html used to be the only
+			// marker there was, so the field could not be the only place we know our CTA from.
+			self::commerce_record_own_cta( $webinar, $blocks );
+		} elseif ( '' !== trim( $previous_cta_html ) ) {
+			// #FUND2: the CLAIM goes — the read-back must never keep saying "it stands" — but what
+			// the field told us stays: its content moves into the recognition record FIRST, so a CTA
+			// placed before that record existed is still recognised after the clearing. Without this
+			// move, the next run held our own CTA for the host's and placed a SECOND one beside it
+			// (live: a second slot, evergreen: a second list entry).
+			self::commerce_record_own_cta( $webinar, array( $previous_cta_html ) );
+			$webinar->additional_cta_html = '';
+			$stale_cta_cleared            = true;
+		}
+		if ( ! empty( $frame['window'] ) ) {
+			$webinar->wi_commerce_window = $frame['window'];
+		}
+		if ( ! empty( $products ) ) {
+			$webinar->wi_commerce_products = $products;
+		}
+		if ( ! empty( $frame['coupon'] ) ) {
+			// 'codes' is the list actually handed to the shop (product id => code) — the truth
+			// the URL was built from, kept next to the host's own voucher setting.
+			// 'handled'/'ok'/'sent' = the shop CONFIRMED the code was created (§3b) — never
+			// "the request went out".
+			$coupon_setting = $frame['coupon'];
+			// #FUND-KLON (2026-09-28): when the code the preset asked for belonged to ANOTHER
+			// webinar, it was not reused — a new one was created for THIS campaign. The stored
+			// setting then has to show the code that is really in use; otherwise the next page load
+			// prefills the foreign code again and every click would mint another coupon.
+			if ( ! empty( $coupon_report['code_replaced'] ) ) {
+				$used = array_values( array_unique( array_map( 'strval', array_values( $codes ) ) ) );
+				$coupon_setting['code'] = ( 1 === count( $used ) ) ? (string) $used[0] : '';
+			}
+			// #FUND-KLON (2): a REFUSED voucher must not throw away the code this campaign already
+			// owns. The shop still carries it, and it is this campaign's — keeping it is what stops
+			// the shop growing one coupon per refused click ("my existing coupon" ticked on a code
+			// that belongs elsewhere, a code of the host's that WI may not touch, …). Nothing of the
+			// refused code is claimed: 'usable_codes' stays empty (it is not in TODAY's URL), only the
+			// knowledge of the campaign's own code survives, next to the marker that says whose it is.
+			$stored_preset = self::commerce_field_to_array( isset( $webinar->wi_commerce_coupon ) ? $webinar->wi_commerce_coupon : array() );
+			$stored_usable = self::commerce_field_to_array( isset( $stored_preset['usable_codes'] ) ? $stored_preset['usable_codes'] : array() );
+			$stored_owner  = function_exists( 'wi_commerce_stored_code_owner' )
+				? wi_commerce_stored_code_owner( $stored_preset )
+				: (int) ( $stored_preset['code_campaign'] ?? 0 );
+			// Whose code does the stored preset hold? The marker answers it once it exists; a preset
+			// written before the marker is trusted only while it carries a usable code (that is what
+			// the shop confirmed when it was written).
+			$stored_is_mine = ( $stored_owner > 0 ) ? ( $stored_owner === $campaign_id ) : ! empty( $stored_usable );
+			$kept_owner    = null;
+			if ( '' !== (string) ( isset( $coupon_report['error_code'] ) ? $coupon_report['error_code'] : '' )
+				&& empty( $usable_codes )
+				&& $stored_is_mine ) {
+				$keep = self::commerce_field_to_array( isset( $stored_preset['codes'] ) ? $stored_preset['codes'] : array() );
+				if ( empty( $keep ) ) {
+					$keep = $stored_usable;
+				}
+				if ( ! empty( $keep ) ) {
+					$codes = $keep;
+					$stored_code = ( isset( $stored_preset['code'] ) && is_scalar( $stored_preset['code'] ) ) ? (string) $stored_preset['code'] : '';
+					if ( '' !== $stored_code ) {
+						$coupon_setting['code'] = $stored_code;
+					}
+					$kept_owner = $stored_owner;
+				}
+			}
+			$webinar->wi_commerce_coupon = array_merge(
+				$coupon_setting,
+				array(
+					'codes'   => $codes,
+					// 'usable_codes' is the list that actually went into the URL — empty when
+					// the shop did not confirm the code (or when there is no window to hold
+					// the price in). 'applied' is the one-line answer for the host.
+					'usable_codes'   => $usable_codes,
+					'applied'        => ! empty( $usable_codes ),
+					'window_source'  => isset( $coupon_report['window_source'] ) ? (string) $coupon_report['window_source'] : '',
+					'window_start_ts' => isset( $coupon_report['window_start_ts'] ) ? (int) $coupon_report['window_start_ts'] : 0,
+					'window_end_ts'  => isset( $coupon_report['window_end_ts'] ) ? (int) $coupon_report['window_end_ts'] : 0,
+					'sent'    => ! empty( $coupon_report['sent'] ),
+					'handled' => ! empty( $coupon_report['handled'] ),
+					'ok'      => ! empty( $coupon_report['ok'] ),
+					'reason'  => isset( $coupon_report['reason'] ) ? (string) $coupon_report['reason'] : '',
+					// #FUND1: the shop's machine-readable verdict when it refused (e.g.
+					// 'code_not_ours' = an existing coupon of the host's with that code was left
+					// exactly as it is). '' when the shop said nothing.
+					'error_code' => isset( $coupon_report['error_code'] ) ? (string) $coupon_report['error_code'] : '',
+					// #FUND-KLON: which campaign the codes above were created for. The next run
+					// reuses them ONLY when this is the campaign it is running for — that is how a
+					// KLONE (which inherits the parent's whole preset) stops handing over the
+					// parent's code. Written only when the shop confirmed a code for THIS campaign
+					// (or when a refused run kept the campaign's own, already confirmed code);
+					// otherwise the shop's own verdict ('code_foreign_campaign') still guards.
+					'code_campaign' => ! empty( $coupon_report['sent'] )
+						? (int) $campaign_id
+						: ( null !== $kept_owner ? (int) $kept_owner : 0 ),
+					// The code that was stored here but belongs to ANOTHER webinar and was therefore
+					// not reused ('' = nothing was replaced) — the notice names it in one sentence.
+					'code_replaced' => isset( $coupon_report['code_replaced'] ) ? (string) $coupon_report['code_replaced'] : '',
+					'foreign_owner' => isset( $coupon_report['foreign_owner'] ) ? (int) $coupon_report['foreign_owner'] : 0,
+				)
+			);
+		}
 
-		// Wire into live CTA slot 1 (same shape as manual create defaults).
-		$live_ctas = array();
-		if ( ! empty( $webinar->live_ctas ) ) {
-			$live_ctas = function_exists( 'wi_webinarignition_normalize_live_ctas' )
-				? wi_webinarignition_normalize_live_ctas( $webinar->live_ctas )
-				: (array) $webinar->live_ctas;
-		}
-		if ( empty( $live_ctas['1'] ) || ! is_array( $live_ctas['1'] ) ) {
-			$live_ctas['1'] = function_exists( 'wi_webinarignition_default_live_ctas_for_new_campaign' )
-				? wi_webinarignition_default_live_ctas_for_new_campaign()['1']
-				: array(
-					'air_toggle'   => 'on',
-					'cta_position' => 'outer',
-					'tab_text'     => 'Inside Webinar offer',
-				);
-		}
-		$live_ctas['1']['air_toggle']           = 'on';
-		$live_ctas['1']['isAdvaceIframeActive'] = 'on';
-		$live_ctas['1']['response']             = $cta_html;
-		$webinar->live_ctas                     = $live_ctas;
+		$report = array(
+			'provider'          => $provider,
+			'products'          => $products,
+			'engine'            => $engine,
+			'target'            => '',
+			'slots'             => array(),
+			'offers'            => $offer_urls,
+			'written'           => 0,
+			'skipped'           => 0,
+			'blocked_by_host'   => $blocked_by_host,
+			// #FUND3: the room itself cannot show a CTA (live_stats = 'disabled'), so nothing was
+			// written into live_ctas. Separate from blocked_by_host on purpose: the host's way
+			// forward is a different one (switch the stats back on), and the console must not
+			// offer its "replace the visible offer" click for it.
+			'room_cta_off'      => $room_cta_off,
+			// #FUND4: an earlier run's record was cleared because it no longer is what the room
+			// shows. The callers name it instead of counting it as an "offer" change.
+			'stale_cta_cleared' => $stale_cta_cleared,
+			'offer_excerpt'     => '',
+			'reveal_time_added' => false,
+			'replaced_host_offer' => false,
+			// #CTA-neu: what now really stands where the participant looks — the offer html of
+			// THIS run, or '' when nothing was placed. The callers read it instead of re-guessing
+			// from a slot number.
+			'cta_html'          => '',
+			// Was an offer of OURS (recognised by its content) UPDATED instead of a second one
+			// being added? The notice says "updated", not "placed", then.
+			'reused_existing'   => false,
+			// LIVE only: the slots that already carried our own offer and were updated.
+			'reused_slots'      => array(),
+			// EVERGREEN only: the offer went into the Auto-Webinar CTA list as a NEW CTA, so the
+			// host's own offer box is untouched. 'cta_index' is the CTA's number in that list,
+			// 'cta_reveal_time' the time it shows from.
+			'new_cta'           => false,
+			'cta_index'         => 0,
+			'cta_reveal_time'   => '',
+			'write_report'      => array(),
+			'coupon'            => $coupon_report,
+			// Did a voucher code really go into the URL? The console says the honest sentence
+			// from this, never from "a voucher was configured".
+			'voucher_applied'   => ! empty( $usable_codes ),
+			// Did the offer really land where the participant looks? The kernel's callers put
+			// 'commerce' into their changed-list from THIS, never from "a frame was passed".
+			'placed'            => $placed,
+			// placed | blocked_by_host | room_cta_off | no_slot — one word the callers and the
+			// surfaces can branch on instead of re-reading four booleans.
+			'status'            => $placed
+				? 'placed'
+				: ( $room_cta_off ? 'room_cta_off' : ( $blocked_by_host ? 'blocked_by_host' : 'no_slot' ) ),
+			// The honest sentence for the host, and the one thing he has to do next. Both are
+			// filled in below.
+			'notice'            => '',
+			'next_step'         => '',
+		);
 
-		// Evergreen fires its main CTA from `auto_action_copy` (auto_action = 'time'), NOT from
-		// live_ctas — so writing slot 1 alone left the old default in place and the participant
-		// saw the wrong offer (up to and including WI's own checkout). Mirror the live slot's
-		// stock-example rule: replace an empty/stock value, never a host's own offer text.
-		$wi_auto_copy_is_stock = ! function_exists( 'wi_webinarignition_auto_action_copy_is_stock_example' )
-			|| wi_webinarignition_auto_action_copy_is_stock_example( isset( $webinar->auto_action_copy ) ? $webinar->auto_action_copy : '' );
-		if ( $wi_auto_copy_is_stock ) {
-			$webinar->auto_action_copy = $cta_html;
+		if ( 'evergreen' === $engine ) {
+			if ( $evergreen_write_main ) {
+				$settings = array( 'auto_action_copy' => $cta_html );
+				// A timed offer with no reveal time is never rendered (the row is not even
+				// built — see webinarignition_get_webinar_cta_by_position()). An EMPTY time is
+				// "never configured", not a choice, so it is filled like the stock copy is —
+				// and it is named in the report, never hidden.
+				$reveal_added = false;
+				if ( 'time' === ( isset( $webinar->auto_action ) ? (string) $webinar->auto_action : '' )
+					&& '' === trim( isset( $webinar->auto_action_time ) ? (string) $webinar->auto_action_time : '' ) ) {
+					$settings['auto_action_time'] = '0:00';
+					$reveal_added                  = true;
+				}
+				$write = self::apply_cta_settings( $webinar, $settings );
+				$report['write_report'] = $write;
+				$report['target']       = 'auto_action_copy';
+				$report['written']      = in_array( 'auto_action_copy', (array) $write['changed'], true ) ? 1 : 0;
+				$report['reveal_time_added']  = $reveal_added && in_array( 'auto_action_time', (array) $write['changed'], true );
+				// The host confirmed the replacement of HIS text and it happened — say it. An
+				// update of OUR OWN earlier box is a different thing and says so.
+				$report['replaced_host_offer'] = ( ! $evergreen_is_stock && ! $evergreen_is_ours && $replace_visible );
+				$report['reused_existing']     = ( $evergreen_is_ours && in_array( 'auto_action_copy', (array) $write['changed'], true ) );
+			} elseif ( $evergreen_update_cta ) {
+				// Our own earlier CTA in the list: update THAT entry (its copy only) — the host's
+				// box and every other entry stay byte-identical, and the list does not grow.
+				self::commerce_evergreen_update_cta( $webinar, $evergreen_our_cta['key'], $cta_html );
+				$report['target']          = 'additional_autoactions';
+				$report['written']         = 1;
+				$report['reused_existing'] = true;
+				$report['cta_index']       = (int) $evergreen_our_cta['position'];
+				$report['cta_reveal_time'] = self::commerce_evergreen_reveal_time( $webinar );
+			} elseif ( $evergreen_add_cta ) {
+				// #CTA-neu: the box the participant sees is the host's own text, and it STAYS as
+				// it is. The offer becomes a NEW CTA in the Auto-Webinar list right next to it —
+				// the same list the host edits himself ("Additional CTA Settings").
+				$cta_index = self::commerce_evergreen_append_cta( $webinar, $cta_html );
+				$report['target']          = 'additional_autoactions';
+				$report['written']         = 1;
+				$report['new_cta']         = true;
+				$report['cta_index']       = (int) $cta_index;
+				$report['cta_reveal_time'] = self::commerce_evergreen_reveal_time( $webinar );
+			} else {
+				// The host wrote this offer box himself AND a further CTA would not be rendered —
+				// never overwrite it silently. The console gets the reason and an explicit
+				// "replace" click instead.
+				$report['target']        = 'auto_action_copy';
+				$report['offer_excerpt'] = self::commerce_excerpt( $evergreen_visible );
+			}
+		} elseif ( ! $placed ) {
+			// LIVE, and the offer may not go into the room: either the room cannot show a CTA at
+			// all (#FUND3: live_stats = 'disabled' switches its CTA core off) or EVERY slot
+			// carries the host's own CTA (#CTA-neu). Writing a slot anyway would change the
+			// campaign without the participant ever seeing it — so nothing is written, and the
+			// report names the true place it did not reach.
+			$report['target'] = 'live_ctas.1';
+			if ( $blocked_by_host && isset( $live_ctas_preview['1'] ) && is_array( $live_ctas_preview['1'] ) ) {
+				$report['offer_excerpt'] = self::commerce_excerpt( isset( $live_ctas_preview['1']['response'] ) ? $live_ctas_preview['1']['response'] : '' );
+			}
+		} else {
+			// LIVE: write the planned slot(s) (#CTA-neu). A slot that already carries OUR OWN
+			// offer is UPDATED (no second CTA grows on every click); a free/stock slot becomes
+			// the NEW CTA; the host's own CTAs are never touched — the plan skipped them.
+			$live_ctas = $live_ctas_preview;
+			$slot_ids  = $live_plan['slots'];
+			foreach ( $slot_ids as $index => $slot_id ) {
+				$slot_key = (string) $slot_id;
+				if ( empty( $live_ctas[ $slot_key ] ) || ! is_array( $live_ctas[ $slot_key ] ) ) {
+					$slot_defaults = function_exists( 'wi_webinarignition_default_live_ctas_for_new_campaign' )
+						? wi_webinarignition_default_live_ctas_for_new_campaign()
+						: array();
+					$live_ctas[ $slot_key ] = ( isset( $slot_defaults['1'] ) && is_array( $slot_defaults['1'] ) )
+						? $slot_defaults['1']
+						: array(
+							'air_toggle'   => 'on',
+							'cta_position' => 'outer',
+							'tab_text'     => 'Inside Webinar offer',
+						);
+				}
+				// A sidebar CTA without a tab name is refused by the console's own validator, so a
+				// product landing in a fresh slot gets a plain, non-invented label.
+				if ( 1 !== (int) $slot_id && empty( $live_ctas[ $slot_key ]['tab_text'] ) ) {
+					$live_ctas[ $slot_key ]['tab_text'] = sprintf(
+						/* translators: %d: CTA slot number */
+						__( 'Offer %d', 'webinar-ignition' ),
+						(int) $slot_id
+					);
+				}
+				$live_ctas[ $slot_key ]['air_toggle']           = 'on';
+				$live_ctas[ $slot_key ]['isAdvaceIframeActive'] = 'on';
+				$live_ctas[ $slot_key ]['response']             = isset( $blocks[ $index ] ) ? $blocks[ $index ] : '';
+			}
+			$webinar->live_ctas = $live_ctas;
+
+			$report['slots']   = $slot_ids;
+			$report['target']  = 'live_ctas.' . ( isset( $slot_ids[0] ) ? (int) $slot_ids[0] : 1 );
+			$report['written'] = count( $slot_ids );
+			// Products that found no free slot keep living in wi_commerce_products; say so
+			// instead of quietly overwriting a CTA the host wrote himself.
+			$report['skipped'] = max( 0, count( $blocks ) - count( $slot_ids ) );
+			// Our own earlier offer was found and updated — the notice says "updated", and the
+			// host is told WHERE, so a second click is visibly not a second CTA.
+			$report['reused_existing'] = ! empty( $live_plan['reused'] );
+			$report['reused_slots']    = $live_plan['reused'];
+			// The host confirmed the replacement and it happened — say it in the notice.
+			$report['replaced_host_offer'] = ( ! empty( $live_plan['replace_slot1'] ) && $replace_visible );
 		}
+
+		// #CTA-neu: what now really stands where the participant looks. Only a placed run has it —
+		// every caller reads this instead of re-deriving it from a slot number.
+		$report['cta_html'] = $placed ? $cta_html : '';
 
 		if ( '' !== $timing ) {
 			self::apply_cta_timing( $webinar, $timing );
 		}
+
+		// #FUND3-honest: the sentence and the next step are part of the RESULT, not of the
+		// caller — the console (admin-ajax) and the agent (kernel tool) read the same report, so
+		// the two surfaces cannot describe two different outcomes.
+		$report['notice']    = self::commerce_notice( $report );
+		$report['next_step'] = self::commerce_next_step( $report );
+
+		return $report;
+	}
+
+	/**
+	 * The honest one-line result of an offer write: what stands in the room now, and the REAL
+	 * state of the voucher (§3b). One builder for both surfaces.
+	 *
+	 * The sentence itself is the console's own (wi_woo_cta_coupon_build_notice(), inc/wi-woo-cta-coupon.php)
+	 * so console and chat can never drift apart; the plain fallback below only runs on a build
+	 * where that file is missing (partial deploy) — it says the same two things, in short.
+	 *
+	 * @param array $report Report built above.
+	 * @return string
+	 */
+	private static function commerce_notice( $report ) {
+		if ( function_exists( 'wi_woo_cta_coupon_build_notice' ) ) {
+			$sentence = trim( (string) wi_woo_cta_coupon_build_notice( $report ) );
+			if ( '' !== $sentence ) {
+				return $sentence;
+			}
+		}
+		if ( ! empty( $report['room_cta_off'] ) ) {
+			return __( 'The live room never shows an offer right now ("Live participant statistics" is set to "disabled"), so the WooCommerce offer was NOT placed — nothing in the room was changed.', 'webinar-ignition' );
+		}
+		if ( ! empty( $report['blocked_by_host'] ) ) {
+			return ( 'evergreen' === ( isset( $report['engine'] ) ? $report['engine'] : 'live' ) )
+				? __( 'Your Auto-Webinar offer box is already written by you, so the WooCommerce offer was NOT placed — nothing of yours was overwritten.', 'webinar-ignition' )
+				: __( 'Every CTA slot already carries a CTA of your own, so the WooCommerce offer was NOT placed — nothing of yours was overwritten.', 'webinar-ignition' );
+		}
+		$products = ( isset( $report['products'] ) && is_array( $report['products'] ) ) ? count( $report['products'] ) : 0;
+		return ( $products > 0 )
+			? sprintf(
+				/* translators: %d: number of products in the offer */
+				_n( 'Offer is in the room (%d product).', 'Offer is in the room (%d products).', $products, 'webinar-ignition' ),
+				$products
+			)
+			: __( 'Offer is in the room.', 'webinar-ignition' );
+	}
+
+	/**
+	 * What the host has to do next, as a plain sentence.
+	 *
+	 * Empty when the offer is placed — there is nothing to do. When the visible slot belongs to
+	 * the host, this names the ONE way forward (the "Replace the visible offer" click that the
+	 * console already carries, or replace_visible on the tool call) instead of leaving him with
+	 * a "did not work".
+	 *
+	 * @param array $report Report built above.
+	 * @return string
+	 */
+	private static function commerce_next_step( $report ) {
+		if ( ! empty( $report['room_cta_off'] ) ) {
+			// #FUND3: the way forward is NOT the console's replace click (there is no visible
+			// offer to replace) but the setting that switches the room's CTA slots off.
+			return __( 'Next step: set "Live participant statistics" back to "enabled" (the live console settings) — or run this offer on an Auto/Evergreen webinar, whose offer box does not depend on that switch — and press again.', 'webinar-ignition' );
+		}
+		if ( empty( $report['blocked_by_host'] ) ) {
+			return '';
+		}
+		return ( 'evergreen' === ( isset( $report['engine'] ) ? $report['engine'] : 'live' ) )
+			? __( 'Next step: the Auto-Webinar offer box is yours — press "Replace the visible offer" in the console (or confirm it in the chat) to put the WooCommerce offer there instead.', 'webinar-ignition' )
+			: __( 'Next step: every CTA slot carries a CTA of your own — delete a CTA you no longer need in the CTA list below, or press "Replace the visible offer" to put the WooCommerce offer into CTA 1 instead.', 'webinar-ignition' );
+	}
+
+	/**
+	 * The "replace the visible offer" switch as the tools pass it (#FUND2, 2026-09-28).
+	 *
+	 * The same knob the console's button presses and the arg spec declares — read STRICTLY, like
+	 * every other switch in this kernel (wi_switch_word()). Before, each call site tested
+	 * `! empty( $args['replace_visible'] )`, which made "no", "false" and "off" a YES: a plain
+	 * re-run replaced a text the host had written himself, and the notice then said
+	 * "as you confirmed". Only a recognised ON word counts; everything else (including an
+	 * unknown word) means "do not touch anything of the host's".
+	 *
+	 * @param array $args Tool args.
+	 * @return bool
+	 */
+	private static function commerce_replace_requested( $args ) {
+		if ( ! is_array( $args ) || ! array_key_exists( 'replace_visible', $args ) ) {
+			return false;
+		}
+		return 'on' === self::wi_switch_word( $args['replace_visible'] );
+	}
+
+	/**
+	 * The campaign fields that only hold the OFFER PRESET (provider/link/products/window/coupon)
+	 * — what a run stores so a later "replace the visible offer" click can reuse it. They are
+	 * written even when the offer was NOT placed (deliberately: the preset is what the console's
+	 * replace step needs), but they must never be reported as "the offer changed" (#FUND5).
+	 *
+	 * @return string[]
+	 */
+	private static function commerce_preset_field_keys() {
+		return array(
+			'wi_commerce_provider',
+			'wi_commerce_url',
+			'wi_commerce_affiliate',
+			'wi_commerce_card',
+			'wi_commerce_sticky',
+			// #email-readonly (2026-10-08, Tobias): the fixed-e-mail answer belongs to the preset —
+			// a chat turn about the price must not silently turn it off.
+			'wi_commerce_email_readonly',
+			'wi_commerce_products',
+			'wi_commerce_window',
+			'wi_commerce_coupon',
+			// #FUND2: the recognition record (which CTA is ours) is bookkeeping, not a setting — it
+			// is never named as a change next to a "NOT placed" (see commerce_reported_changes()).
+			'wi_commerce_own_cta',
+		);
+	}
+
+	/**
+	 * The changed-field list as it may be REPORTED (configured/improved, #FUND5) — the real diff
+	 * minus anything that would claim an offer change that did not happen.
+	 *
+	 * A blocked or unshowable run still stores the preset and may clear an earlier run's offer
+	 * record (#FUND4). Neither is an "offer is in the room": the caller reports the honest
+	 * 'commerce_notice' + 'commerce_next_step' instead, and this list must not name
+	 * "Offer / checkout provider" next to a "NOT placed".
+	 *
+	 * @param string[] $changed        Real changed keys (kept for the persist step).
+	 * @param bool     $placed         Did the offer really land where the participant looks?
+	 * @param bool     $stale_cleared  Was an earlier run's offer record cleared?
+	 * @return string[]
+	 */
+	private static function commerce_reported_changes( $changed, $placed, $stale_cleared ) {
+		$changed = is_array( $changed ) ? $changed : array();
+		// #FUND2: the recognition record is our own bookkeeping, never a setting the host set —
+		// it is not named in the "what changed" list (and only a placed run writes it at all).
+		$changed = array_values( array_diff( $changed, array( 'wi_commerce_own_cta' ) ) );
+		if ( ! empty( $placed ) ) {
+			return $changed;
+		}
+		$drop = self::commerce_preset_field_keys();
+		if ( ! empty( $stale_cleared ) ) {
+			$drop[] = 'additional_cta_html';
+		}
+		return array_values( array_diff( $changed, $drop ) );
+	}
+
+	/**
+	 * Which engine this campaign runs (#FUND3). The plugin's own answer, never a re-guess:
+	 * webinarignition_is_auto() is what the room renderer and the console already use
+	 * (class.WebinarignitionManager.php, inc/lp/console/air.php).
+	 *
+	 * @param object $webinar Campaign.
+	 * @return string 'evergreen'|'live'
+	 */
+	private static function commerce_engine( $webinar ) {
+		if ( ! is_object( $webinar ) ) {
+			return 'live';
+		}
+		if ( function_exists( 'webinarignition_is_auto' ) ) {
+			return webinarignition_is_auto( $webinar ) ? 'evergreen' : 'live';
+		}
+		return ( isset( $webinar->webinar_date ) && 'AUTO' === strtoupper( trim( (string) $webinar->webinar_date ) ) ) ? 'evergreen' : 'live';
+	}
+
+	/**
+	 * Is the live room's CTA core switched off (#FUND3)?
+	 *
+	 * The room's own reader is assets/webinarignition-cta-live-frontend-a312.js, shouldInitialize():
+	 * it only runs while `webinar_date !== 'AUTO'` AND `live_stats !== 'disabled'`. Without it
+	 * no live CTA slot is ever brought into view, so NOTHING we write into live_ctas is shown to
+	 * a participant — the exact same comparison is used here, on purpose: a second, more
+	 * forgiving reading would claim a placement the room cannot make.
+	 *
+	 * Only 'disabled' switches it off (the editor's own options are 'enabled'/'hide' — see
+	 * inc/wi-tier3-settings.php); an unrecognised value keeps the core running, like the JS.
+	 *
+	 * @param object $webinar Campaign.
+	 * @return bool
+	 */
+	private static function campaign_live_stats_switched_off( $webinar ) {
+		return is_object( $webinar )
+			&& isset( $webinar->live_stats )
+			&& 'disabled' === (string) $webinar->live_stats;
+	}
+
+	/**
+	 * Does a LIVE campaign's slot carry the HOST's own CTA (#FUND1-slot1, #CTA-neu)?
+	 *
+	 * Slot 1 was the canonical commerce slot and was taken unconditionally — a CTA the host
+	 * wrote there (a poll, his own booking page, anything that is not WI's stock example and not
+	 * our own offer) was overwritten without a word. Here EVERY slot is treated the same way: the
+	 * host's own content is never touched. Stock (our shipped example / WI's own checkout) and an
+	 * empty slot count as free. Our OWN earlier write still counts as ours, recognised by its
+	 * CONTENT (see commerce_cta_html_is_our_offer()) — never by the slot number.
+	 *
+	 * @param array  $live_ctas   Normalized live CTAs.
+	 * @param string $slot_key    Slot key ('1', '2', …).
+	 * @param string[] $our_markers Markup blocks recorded as ours (commerce_own_markers()).
+	 * @return bool
+	 */
+	private static function commerce_live_slot_is_host_owned( $live_ctas, $slot_key, $our_markers = array() ) {
+		$slot_key = (string) $slot_key;
+		if ( ! is_array( $live_ctas ) || ! isset( $live_ctas[ $slot_key ] ) || ! is_array( $live_ctas[ $slot_key ] ) ) {
+			return false;
+		}
+		$slot = $live_ctas[ $slot_key ];
+		if ( self::commerce_live_slot_is_free( $slot ) ) {
+			return false;
+		}
+		$response = isset( $slot['response'] ) ? trim( (string) $slot['response'] ) : '';
+		if ( '' === $response ) {
+			return false;
+		}
+		// Our own offer from an earlier run is ours, not his.
+		return ! self::commerce_cta_html_is_our_offer( $response, $our_markers );
+	}
+
+	/**
+	/**
+	 * Trägt dieser Slot eine eigene Handschrift des Hosts (#CTA-nie-ueberschreiben, 2026-10-08)?
+	 *
+	 * Die Gegenprobe zum zu weiten „stock"-Begriff. Ein Slot ist NICHT frei, wenn irgendetwas an
+	 * ihm verrät, dass der Host ihn angefasst hat — unabhängig davon, ob sein Inhalt zufällig
+	 * einen Substring der ausgelieferten Vorlage trägt:
+	 *
+	 *   - ein eigener Tab-Name (tab_text), der nicht der der Vorlage ist,
+	 *   - ein eigener Button (button_text/button_url),
+	 *   - eine eigene Position/Währung/Höhe, die vom Standard abweicht.
+	 *
+	 * Der Test ist bewusst GROSSZÜGIG gegenüber dem Host: im Zweifel gilt der CTA als seiner. Ein
+	 * Lauf legt dann einen neuen daneben statt seinen zu überschreiben — genau die Richtung, die
+	 * Tobias verlangt hat ("das nie wieder passiert").
+	 *
+	 * @param array $slot Slot data.
+	 * @return bool
+	 */
+	private static function commerce_slot_carries_host_mark( $slot ) {
+		if ( ! is_array( $slot ) ) {
+			return false;
+		}
+		// Ein eigener Name: die Vorlage trägt 'Inside Webinar offer' bzw. gar keinen.
+		$tab = isset( $slot['tab_text'] ) ? trim( (string) $slot['tab_text'] ) : '';
+		if ( '' !== $tab && ! in_array( $tab, array( 'Inside Webinar offer', 'Offer', 'Webinar Offer' ), true ) ) {
+			return true;
+		}
+		// Ein eigener Button: die Vorlage hat keinen.
+		$btn_text = isset( $slot['button_text'] ) ? trim( (string) $slot['button_text'] ) : '';
+		$btn_url  = isset( $slot['button_url'] ) ? trim( (string) $slot['button_url'] ) : '';
+		if ( '' !== $btn_text && '#' !== $btn_url && '' !== $btn_url ) {
+			return true;
+		}
+		return false;
+	}
+
+	/**
+	 * A CTA slot that is EMPTY or still holds a stock example — a place a new CTA may go.
+	 *
+	 * The check is the plugin's own (wi_webinarignition_live_cta_slot_is_stock_example(): empty
+	 * response, our shipped Freemius example, WI's own checkout). Slot 2's shipped Democracy-Poll
+	 * example only counts while the host has not switched it on — a poll he turned on is his.
+	 *
+	 * @param mixed $slot Slot data.
+	 * @return bool
+	 */
+	private static function commerce_live_slot_is_free( $slot ) {
+		if ( ! is_array( $slot ) ) {
+			return true;
+		}
+		// #CTA-nie-ueberschreiben (2026-10-08, Tobias): "dann hast du mir einen CTA
+		// überschrieben!! das nie wieder passiert. besonders wenn 'Update current CTA instead of
+		// adding a new one' NICHT angehakt ist."
+		//
+		// Gemessen (Kampagne 9403): CTA 1 hieß "Nächster Schritt" und trug einen Freemius-Checkout
+		// des Hosts. wi_webinarignition_live_cta_slot_is_stock_example() hält JEDEN Slot für die
+		// ausgelieferte Vorlage, dessen response den Substring 'checkout.freemius.com/plugin/7606'
+		// enthält (inc/callback2.php) — auch einen, den der Host selbst gebaut, umbenannt und
+		// verändert hat. Damit galt CTA 1 als FREI, der Plan nahm ihn, und der Woo-Inhalt
+		// überschrieb den Host-Cta. Das Häkchen spielte dabei keine Rolle.
+		//
+		// Deshalb reicht der Substring nicht mehr. Ein Slot, der einen EIGENEN Namen trägt
+		// (tab_text) oder in dem der Host etwas ANGEHÄNGT/VERÄNDERT hat, ist nie frei — er ist
+		// seiner, und ein Lauf darf ihn nur mit ausdrücklichem replace_visible anfassen.
+		$own_mark = self::commerce_slot_carries_host_mark( $slot );
+		if ( $own_mark ) {
+			return false;
+		}
+		if ( function_exists( 'wi_webinarignition_live_cta_slot_is_stock_example' )
+			&& wi_webinarignition_live_cta_slot_is_stock_example( $slot ) ) {
+			return true;
+		}
+		if ( function_exists( 'wi_webinarignition_default_live_cta_poll_example' ) ) {
+			$poll    = wi_webinarignition_default_live_cta_poll_example();
+			$stock   = isset( $poll['2']['response'] ) ? trim( (string) $poll['2']['response'] ) : '';
+			$toggle  = isset( $slot['air_toggle'] ) ? strtolower( trim( (string) $slot['air_toggle'] ) ) : '';
+			$content = isset( $slot['response'] ) ? trim( (string) $slot['response'] ) : '';
+			if ( '' !== $stock && $content === $stock && 'on' !== $toggle ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The one form reader for a stored commerce field (#FUND1).
+	 *
+	 * #Z6 (2026-09-28): this method DELEGATES and holds no rule of its own. The rule lived here a
+	 * second and a third time (this method's stand-in and the panel's closure in air.php), so the
+	 * three could drift apart — exactly the kind of copy that made the panel show empty fields
+	 * while the kernel read the same stored value. There is ONE implementation now
+	 * (wi_commerce_field_to_array(), inc/wi-woo-cta-coupon.php), called from behind
+	 * function_exists() here and in the panel. Only a build where that file is missing reads as
+	 * "nothing stored" — the safe direction (no voucher, no claim), and the same file also carries
+	 * every function that could act on the value.
+	 *
+	 * @param mixed $value Stored field value.
+	 * @return array
+	 */
+	private static function commerce_field_to_array( $value ) {
+		return function_exists( 'wi_commerce_field_to_array' )
+			? wi_commerce_field_to_array( $value )
+			: array();
+	}
+
+	/**
+	 * The code map this campaign already stores (product id => code), in the one readable shape
+	 * (#FUND1 form reader).
+	 *
+	 * Read through the shared reader, so the map is found whether the stored field came back as
+	 * an array or as an object — measured: demo campaign 15 stores both as stdClass.
+	 *
+	 * @param mixed $webinar Campaign.
+	 * @return array<int,string>
+	 */
+	private static function commerce_stored_codes_map( $webinar ) {
+		if ( ! is_object( $webinar ) || empty( $webinar->wi_commerce_coupon ) ) {
+			return array();
+		}
+		$coupon = self::commerce_field_to_array( $webinar->wi_commerce_coupon );
+		if ( empty( $coupon['codes'] ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( self::commerce_field_to_array( $coupon['codes'] ) as $product_id => $one_code ) {
+			if ( ! is_scalar( $one_code ) ) {
+				continue;
+			}
+			$one_code = trim( (string) $one_code );
+			if ( '' === $one_code ) {
+				continue;
+			}
+			$out[ absint( (string) $product_id ) ] = $one_code;
+		}
+		return $out;
+	}
+
+	/**
+	 * The markup THIS plugin wrote into this campaign — the marker that makes a CTA OUR offer.
+	 *
+	 * #FUND2 (2026-09-28): until today "ours" hung on ONE field, additional_cta_html. A run that
+	 * was NOT placed clears that field (it has to: the read-back reads it as the proof of what the
+	 * room really shows), and for an offer WITHOUT a token (digistore / url) it was the only marker
+	 * there was — the next run then took our own CTA for the host's and placed a SECOND one beside
+	 * it, so the participant saw the offer twice. The record of what we wrote therefore lives in
+	 * its own campaign field now (wi_commerce_own_cta): a placed run writes the markup it wrote, a
+	 * blocked run MOVES the record's content in before clearing the field, and nothing is ever
+	 * removed from it. additional_cta_html is still read as a marker, so campaigns written before
+	 * this field existed — including ones whose record a blocked run already left empty — keep
+	 * being recognised.
+	 *
+	 * @param object $webinar Campaign.
+	 * @return string[] Raw markup blocks we wrote (deduped).
+	 */
+	private static function commerce_own_markers( $webinar ) {
+		if ( ! is_object( $webinar ) ) {
+			return array();
+		}
+		$markers = array();
+		foreach ( self::commerce_field_to_array( isset( $webinar->wi_commerce_own_cta ) ? $webinar->wi_commerce_own_cta : array() ) as $one ) {
+			if ( ! is_scalar( $one ) ) {
+				continue;
+			}
+			$one = trim( (string) $one );
+			if ( '' !== $one ) {
+				$markers[] = $one;
+			}
+		}
+		$record = isset( $webinar->additional_cta_html ) ? trim( (string) $webinar->additional_cta_html ) : '';
+		if ( '' !== $record ) {
+			$markers[] = $record;
+		}
+		return array_values( array_unique( $markers ) );
+	}
+
+	/**
+	 * Remember the markup a PLACED run wrote, so a later run still knows it as its own (#FUND2).
+	 *
+	 * Merged, never replaced: an earlier run's block may still stand in a slot this run did not
+	 * rewrite (fewer products than last time), and dropping it would turn our own CTA into "the
+	 * host's" for the next click. Bounded to the newest entries — this is a recognition record,
+	 * not a history.
+	 *
+	 * @param object   $webinar Campaign.
+	 * @param string[] $blocks  Markup blocks this run wrote.
+	 * @return void
+	 */
+	private static function commerce_record_own_cta( $webinar, $blocks ) {
+		if ( ! is_object( $webinar ) ) {
+			return;
+		}
+		$markers = array();
+		foreach ( self::commerce_field_to_array( isset( $webinar->wi_commerce_own_cta ) ? $webinar->wi_commerce_own_cta : array() ) as $one ) {
+			if ( ! is_scalar( $one ) ) {
+				continue;
+			}
+			$one = trim( (string) $one );
+			if ( '' !== $one ) {
+				$markers[] = $one;
+			}
+		}
+		foreach ( (array) $blocks as $one ) {
+			$one = trim( (string) $one );
+			if ( '' === $one || in_array( $one, $markers, true ) ) {
+				continue;
+			}
+			$markers[] = $one;
+		}
+		if ( count( $markers ) > 20 ) {
+			$markers = array_slice( $markers, -20 );
+		}
+		$webinar->wi_commerce_own_cta = array_values( array_unique( $markers ) );
+	}
+
+	/**
+	 * Is this piece of CTA html an offer of OURS (#CTA-neu, #FUND3)?
+	 *
+	 * Content, never a slot number — but ONLY our own marker content:
+	 *
+	 *   1. the token ({WI_AT} literal, or a resolved ?wi_at= parameter). This file writes it, the
+	 *      renderer resolves it; a CTA the host wrote himself never carries it.
+	 *   1b. our own generated button markup (the 'wi-commerce-cta-btn' class, written by
+	 *      build_commerce_button_html() and by nothing else in the plugin) — the marker an offer
+	 *      WITHOUT a token (digistore / url) carries.
+	 *   2. the markup we recorded as ours (wi_commerce_own_cta, plus the older additional_cta_html
+	 *      record), byte-identical or identical after the sanitizer the write path applies.
+	 *
+	 * #FUND3 (2026-09-28): a mere CODE MATCH used to count as "ours" — any entry of the campaign's
+	 * voucher codes, from 4 characters on, appearing ANYWHERE in the CTA html. The offer panel
+	 * prints exactly that code, so a host who advertised the voucher code in a CTA of his OWN (a
+	 * text, a broadcast) lost that CTA: on LIVE its slot response was replaced, on EVERGREEN the
+	 * first matching list entry. `strpos( $record, $html )` did the same for any fragment of an
+	 * old record. Both are gone: only the markers above make a CTA ours. The direction is
+	 * deliberate — a CTA too FEW updated beats a host's CTA overwritten; what he wrote is the
+	 * valuable thing.
+	 *
+	 * @param mixed    $html       Slot response / auto_action_copy to test.
+	 * @param string[] $our_markers Markup blocks recorded as ours (commerce_own_markers()).
+	 * @return bool
+	 */
+	private static function commerce_cta_html_is_our_offer( $html, $our_markers = array() ) {
+		$html = trim( (string) $html );
+		if ( '' === $html ) {
+			return false;
+		}
+
+		// #CTA-herkunft (2026-10-07, Tobias): "Ich fand deine Idee gut, den Inhalt zu analysieren.
+		// […] wenn wir was updaten, dann muss es ja auch ÄHNLICH sein. Und Freemius ist eben nicht
+		// ähnlich zu WooCommerce. Wenn wir jetzt ein Freemius haben, wo wir nur die Affiliate-ID
+		// und den Coupon geändert haben, dann finde ich das schon schön."
+		//
+		// Zwei Fragen, zwei Antworten — getrennt gehalten, damit keine die andere verwischt:
+		//
+		//   1. HERKUNFT — darf dieser CTA überhaupt angefasst werden? Nur wenn WIR ihn gebaut
+		//      haben: die Klasse 'wi-commerce-cta-ours' (geschrieben ausschließlich von
+		//      commerce_cta_html_for_src() und commerce_stages_html()). Ein CTA, den der Host in
+		//      der Konsole getippt hat, trägt sie nicht — er ist seiner, Punkt.
+		//
+		//   2. ÄHNLICHKEIT — passt die neue Offerte zu dem, was dort steht? Das prüft
+		//      commerce_cta_matches_frame() über die ZIEL-ADRESSE (gleicher Provider, gleiche
+		//      Domain). Ein Freemius-Checkout ist kein Woo-Checkout: unähnlich, also neuer CTA.
+		//      Freemius → Freemius (nur Affiliate/Coupon geändert) ist ähnlich: update in place.
+		//
+		// Die Klasse überlebt das Speichern: sanitize_campaign_rich_html() erlaubt 'class' auf
+		// jedem Element (data-* würde wp_kses dagegen strippen).
+		if ( preg_match( '/\bwi-commerce-cta-ours\b/', $html ) ) {
+			return true;
+		}
+
+		// #CTA-herkunft (2026-10-07, Tobias): die früheren INHALTLICHEN Erkennungen sind hier
+		// ENTFERNT. Sie machten aus einem CTA, der bloß wie unserer AUSSIEHT, unseren — genau der
+		// Fehler, den der Host gemessen hat: sein Freemius-Checkout-CTA (mit iframe und
+		// `wi_at`-Token, weil er ihn aus der Konsole kopiert hatte) galt als "unsere Offerte" und
+		// wurde überschrieben. Der Token allein beweist nichts: er steht in JEDEM CTA, den dieser
+		// Weg einmal geschrieben hat — auch in einem, den der Host danach selbst umgebaut hat.
+		//
+		// Was bleibt, ist die IDENTITÄT, nicht die Ähnlichkeit:
+		//   - die Klasse 'wi-commerce-cta-ours' oben (wer den CTA gebaut hat), und
+		//   - das Byte-/Kses-identische Markup, das DIESER Weg in wi_commerce_own_cta protokolliert
+		//     hat. Nur was wir wirklich geschrieben haben, ist unser.
+		// Was der CTA ZEIGT (Woo-Shop oder Freemius-Checkout), entscheidet diese Funktion bewusst
+		// NICHT — das ist die zweite Frage und steht in commerce_cta_matches_frame().
+		//
+		// Die frühere Token-Erkennung ({WI_AT}, 'wi_at=', Button-Signatur) ist hier ENTFERNT: sie
+		// machte aus einem CTA, der bloß wie unserer AUSSIEHT, unseren — genau der Fehler, den der
+		// Host gemessen hat (sein Freemius-CTA mit kopiertem Token galt als unsere Offerte).
+
+		$markers = is_array( $our_markers ) ? $our_markers : array();
+		// 2a. Byte-identical to a block we wrote.
+		foreach ( $markers as $marker ) {
+			if ( $html === trim( (string) $marker ) ) {
+				return true;
+			}
+		}
+		// 2b. The same markup after the sanitizer the write path applies: the Auto-Webinar offer
+		//     box (auto_action_copy) is stored kses-filtered (apply_cta_settings()) while the record
+		//     holds the raw markup — measured on demo campaign 15, where the store dropped
+		//     'box-sizing' from the inline style. kses-equality means the two ARE the same markup;
+		//     it cannot adopt a host's own CTA.
+		$html_clean = null;
+		foreach ( $markers as $marker ) {
+			$marker = trim( (string) $marker );
+			if ( '' === $marker ) {
+				continue;
+			}
+			if ( null === $html_clean ) {
+				$html_clean = self::sanitize_campaign_rich_html( $html );
+			}
+			if ( '' !== $html_clean && $html_clean === self::sanitize_campaign_rich_html( $marker ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Zeigt dieser CTA dieselbe Ziel-Adresse wie die neue Offerte (#CTA-herkunft, 2026-10-07)?
+	 *
+	 * Tobias' Regel, wörtlich: "wenn wir was updaten, dann muss es ja auch ÄHNLICH sein. Und
+	 * Freemius ist eben nicht ähnlich zu WooCommerce. Wenn wir jetzt ein Freemius haben, wo wir
+	 * nur die Affiliate-ID und den Coupon geändert haben, dann finde ich das schon schön."
+	 *
+	 * Verglichen wird deshalb die ZIEL-ADRESSE, nicht das Drumherum:
+	 *
+	 *   - die Domain muss dieselbe sein (checkout.freemius.com ≠ mein-shop.de ≠ digistore24.com),
+	 *   - und der Provider muss zusammenpassen (woo | digistore | url).
+	 *
+	 * Was NICHT zählt: Affiliate-ID, Coupon-Code, Preis, Fenster, Kartengröße, Produktliste. Genau
+	 * die dürfen sich ändern, ohne dass daraus ein zweiter CTA wird — das ist der Fall, den der Host
+	 * ausdrücklich behalten wollte.
+	 *
+	 * Nur eine ANTWORT, kein Schreibvorgang: der Aufrufer entscheidet, was er damit tut.
+	 *
+	 * @param string $html  Der bestehende CTA (Slot-response / auto_action_copy).
+	 * @param array  $frame Die neue Offerte (braucht 'url' und optional 'provider').
+	 * @return bool true = dieselbe Ziel-Adresse, ein Update ist sinnvoll.
+	 */
+	private static function commerce_cta_matches_frame( $html, $frame ) {
+		$html = (string) $html;
+		if ( '' === trim( $html ) || ! is_array( $frame ) ) {
+			return false;
+		}
+		$new_url = isset( $frame['url'] ) ? trim( (string) $frame['url'] ) : '';
+		$new_host = self::commerce_url_host( self::commerce_strip_url_placeholders( $new_url ) );
+		if ( '' === $new_host ) {
+			return false;
+		}
+
+		// Die Adressen, die der bestehende CTA nennt: unsere Blöcke tragen sie in data-wi-buy-src /
+		// data-wi-view-src und im iframe-src. Alle werden gelesen — welche davon die "Ziel"-Adresse
+		// ist, muss diese Funktion nicht wissen.
+		$hosts = array();
+		if ( preg_match_all( '/data-wi-(?:buy|view)-src="([^"]+)"/i', $html, $m ) ) {
+			foreach ( $m[1] as $one ) {
+				$hosts[] = self::commerce_url_host( self::commerce_strip_url_placeholders( $one ) );
+			}
+		}
+		if ( preg_match_all( '/src="([^"]+)"/i', $html, $m2 ) ) {
+			foreach ( $m2[1] as $one ) {
+				$hosts[] = self::commerce_url_host( self::commerce_strip_url_placeholders( $one ) );
+			}
+		}
+		$hosts = array_values( array_filter( array_unique( $hosts ) ) );
+		if ( empty( $hosts ) ) {
+			return false;
+		}
+		// Die Domain der neuen Offerte muss darunter sein. Teil-Domains zählen nicht als Treffer:
+		// "freemius.com" und "checkout.freemius.com" sind verschiedene Ziele.
+		return in_array( $new_host, $hosts, true );
+	}
+
+	/**
+	 * Aus einer CTA-Adresse die Platzhalter und HTML-Entities entfernen, bevor ihr Host gelesen wird.
+	 *
+	 * Unsere Blöcke tragen Adressen wie
+	 *   https://shop.example.com/checkout/?p=296&#038;wi_at={WI_AT}&amp;user_email={EMAIL}
+	 * commerce_url_host() würde an `{WI_AT}` nicht scheitern, aber das HTML-kodierte Und und die
+	 * geschweiften Klammern machen den Vergleich unnötig fragil. Beides hier weg — der Host bleibt.
+	 * Ausdrücklich KEIN esc_url(): das würde die Platzhalter zerstören, bevor verglichen wird.
+	 *
+	 * @param string $url Roh-Adresse aus einem Attribut oder dem Frame.
+	 * @return string Adresse mit entfernten Platzhaltern/Entities.
+	 */
+	private static function commerce_strip_url_placeholders( $url ) {
+		$url = (string) $url;
+		if ( '' === $url ) {
+			return '';
+		}
+		$url = html_entity_decode( $url, ENT_QUOTES );
+		return (string) preg_replace( '/\{[A-Za-z0-9_]+\}/', '', $url );
+	}
+
+	/**
+	 * Is this html NOTHING BUT our own generated buttons (#Z1)?
+	 *
+	 * #CTA-herkunft (2026-10-07, Tobias): NICHT MEHR AUFGERUFEN. Der Herkunfts-Schnitt läuft jetzt
+	 * über die Klasse 'wi-commerce-cta-ours' (siehe commerce_cta_html_is_our_offer()); die
+	 * Button-Signatur allein durfte einen fremden CTA nicht mehr zu unserem machen. Bleibt als
+	 * Referenz stehen, wird aber von keiner Stelle mehr befragt.
+	 *
+	 * The positive half of the button marker: every anchor in the html must be a button of ours
+	 * (commerce_anchor_is_our_button()) and nothing may stand beside them but whitespace. A host who
+	 * copies our button into his own CTA field and writes his own text around it therefore leaves a
+	 * remainder — his html is his, and it is never touched.
+	 *
+	 * @param string $html CTA html to test.
+	 * @return bool
+	 */
+	private static function commerce_html_is_only_our_buttons( $html ) {
+		$html = trim( (string) $html );
+		if ( '' === $html || ! preg_match_all( '/<a\b[^>]*>.*?<\/a>/is', $html, $matches ) || empty( $matches[0] ) ) {
+			return false;
+		}
+		foreach ( $matches[0] as $anchor ) {
+			if ( ! self::commerce_anchor_is_our_button( $anchor ) ) {
+				return false;
+			}
+		}
+		$rest = trim( (string) preg_replace( '/<a\b[^>]*>.*?<\/a>/is', ' ', $html ) );
+		return '' === $rest;
+	}
+
+	/**
+	 * Does ONE anchor carry the complete button signature of build_commerce_button_html() (#Z1)?
+	 *
+	 * Not the class alone: the class together with the two link attributes that only our generator
+	 * writes (<a … target="_blank" rel="noopener noreferrer" class="wi-commerce-cta-btn" …> with an
+	 * href). A host's own button therefore never matches by accident — and if he pasted ours, the
+	 * composition test above still decides whether the field is his or ours.
+	 *
+	 * @param string $anchor One <a …>…</a> block.
+	 * @return bool
+	 */
+	private static function commerce_anchor_is_our_button( $anchor ) {
+		$anchor = (string) $anchor;
+		foreach ( array( 'class="wi-commerce-cta-btn"', 'target="_blank"', 'rel="noopener noreferrer"' ) as $needle ) {
+			if ( false === strpos( $anchor, $needle ) ) {
+				return false;
+			}
+		}
+		return (bool) preg_match( '/<a\b[^>]*\bhref\s*=/i', $anchor );
+	}
+
+	/**
+	 * The voucher codes this campaign already carries (#CTA-neu, #FUND1).
+	 *
+	 * Read through the ONE form reader, so a campaign whose stored voucher came back as an object
+	 * (measured: demo campaign 15 — 'codes' with it) does not look like a campaign without a
+	 * voucher. Used where a code really answers a question: which code a new run has to REUSE
+	 * instead of minting a second coupon (commerce_stored_coupon_code()).
+	 *
+	 * @param object $webinar Campaign.
+	 * @return string[]
+	 */
+	private static function commerce_own_codes( $webinar ) {
+		if ( ! is_object( $webinar ) || empty( $webinar->wi_commerce_coupon ) ) {
+			return array();
+		}
+		$coupon = self::commerce_field_to_array( $webinar->wi_commerce_coupon );
+		$codes  = array();
+		foreach ( array( 'codes', 'usable_codes' ) as $key ) {
+			if ( empty( $coupon[ $key ] ) ) {
+				continue;
+			}
+			foreach ( self::commerce_field_to_array( $coupon[ $key ] ) as $one ) {
+				if ( ! is_scalar( $one ) ) {
+					continue;
+				}
+				$one = trim( (string) $one );
+				if ( '' !== $one && ! in_array( $one, $codes, true ) ) {
+					$codes[] = $one;
+				}
+			}
+		}
+		$single = ( isset( $coupon['code'] ) && is_scalar( $coupon['code'] ) ) ? trim( (string) $coupon['code'] ) : '';
+		if ( '' !== $single && ! in_array( $single, $codes, true ) ) {
+			$codes[] = $single;
+		}
+		return $codes;
+	}
+
+	/**
+	 * Where a LIVE offer goes (#CTA-neu, 2026-09-28).
+	 *
+	 * The order is the whole point of the change: a NEW offer gets a NEW CTA. Our own earlier
+	 * offer (recognised by its content) is UPDATED in place instead of duplicated, and a free or
+	 * stock slot takes the new one. A CTA the host wrote himself is skipped, never taken — not
+	 * even slot 1. Only the host's EXPLICIT "replace the visible offer" ($replace_visible) may
+	 * take slot 1 from his own CTA; that stays the special case, never the normal way.
+	 *
+	 * #CTA-neu-entscheidet-der-host (2026-10-07, Tobias): "ein alter CTA öffnet sich", und dann
+	 * war der Woo-Inhalt darin statt in einem neuen CTA. Der Grund war die AUTOMATISCHE
+	 * In-place-Aktualisierung unserer eigenen früheren Offerte. Sie ist jetzt an $update_current
+	 * gebunden: nur wenn der Host das Häkchen setzt, darf ein eigener Slot aktualisiert werden.
+	 * Sonst wird unser eigener früherer CTA wie jeder andere bestehende behandelt — der Lauf
+	 * nimmt einen FREIEN Slot und legt einen neuen CTA an.
+	 *
+	 * @param array  $live_ctas       Normalized live CTAs.
+	 * @param array  $our_markers     Markup blocks recorded as ours (commerce_own_markers()).
+	 * @param int    $needed          How many CTAs the offer needs.
+	 * @param bool   $replace_visible The host explicitly allowed replacing the visible CTA.
+	 * @param bool   $update_current  The host explicitly allowed updating his current CTA.
+	 * @param array  $frame           The new offer (for the similarity test). With it, "update"
+	 *                                means "update the CTA that shows the SAME target"; a CTA
+	 *                                pointing somewhere else (Freemius vs. Woo shop) is never taken.
+	 * @return array{slots:int[],reused:int[],replace_slot1:bool}
+	 */
+	private static function commerce_live_slot_plan( $live_ctas, $our_markers, $needed, $replace_visible, $update_current = false, $frame = array() ) {
+		$needed    = max( 1, (int) $needed );
+		$live_ctas = is_array( $live_ctas ) ? $live_ctas : array();
+		$out       = array( 'slots' => array(), 'reused' => array(), 'replace_slot1' => false );
+
+		if ( $replace_visible && self::commerce_live_slot_is_host_owned( $live_ctas, '1', $our_markers ) ) {
+			$slots              = array_merge( array( 1 ), self::commerce_free_slot_ids( $live_ctas, $needed - 1 ) );
+			$out['slots']       = array_slice( $slots, 0, $needed );
+			$out['replace_slot1'] = true;
+			return $out;
+		}
+
+		$our_slots  = array();
+		$free_slots = array();
+		for ( $candidate = 1; $candidate <= 50; $candidate++ ) {
+			$key = (string) $candidate;
+			if ( ! isset( $live_ctas[ $key ] ) || ! is_array( $live_ctas[ $key ] ) ) {
+				$free_slots[] = $candidate;
+				continue;
+			}
+			$response = isset( $live_ctas[ $key ]['response'] ) ? (string) $live_ctas[ $key ]['response'] : '';
+			if ( self::commerce_cta_html_is_our_offer( $response, $our_markers ) ) {
+				// #CTA-herkunft (2026-10-07, Tobias): unser früherer CTA wird nur aktualisiert,
+				// wenn BEIDES stimmt —
+				//   1. der Host hat es ausdrücklich erlaubt ($update_current), UND
+				//   2. der CTA zeigt dasselbe Ziel wie die neue Offerte ($frame).
+				// Punkt 2 ist die Ähnlichkeit: ein Freemius-Checkout ist kein Woo-Checkout, also
+				// wird er nicht angefasst — Freemius → Freemius (Affiliate/Coupon geändert) schon.
+				// Ohne beide Bedingungen zählt der Slot wie jeder bestehende: der Lauf nimmt einen
+				// freien und legt einen NEUEN CTA daneben.
+				if ( $update_current && self::commerce_cta_matches_frame( $response, $frame ) ) {
+					$our_slots[] = $candidate;
+				}
+				continue;
+			}
+			if ( self::commerce_live_slot_is_host_owned( $live_ctas, $key, $our_markers ) ) {
+				continue; // His CTA — never taken.
+			}
+			$free_slots[] = $candidate;
+		}
+
+		// Without the tick only FREE slots count: our own earlier offer keeps standing and the
+		// new offer lands beside it. With the tick our slots keep their old priority (update in
+		// place), exactly as before.
+		$plan          = $update_current ? array_merge( $our_slots, $free_slots ) : $free_slots;
+		$out['slots']  = array_slice( $plan, 0, $needed );
+		$out['reused'] = array_slice( $our_slots, 0, count( $out['slots'] ) );
+		return $out;
+	}
+
+	/**
+	 * Slot ids from 2 upwards that are empty or stock — the overflow for a multi-product offer.
+	 *
+	 * @param array $live_ctas Normalized live CTAs.
+	 * @param int   $needed    How many further slots are wanted.
+	 * @return int[]
+	 */
+	private static function commerce_free_slot_ids( $live_ctas, $needed ) {
+		$needed = max( 0, (int) $needed );
+		$out    = array();
+		if ( $needed < 1 ) {
+			return $out;
+		}
+		for ( $candidate = 2; $candidate <= 50 && count( $out ) < $needed; $candidate++ ) {
+			$key = (string) $candidate;
+			$slot = isset( $live_ctas[ $key ] ) ? $live_ctas[ $key ] : null;
+			if ( self::commerce_live_slot_is_free( $slot ) ) {
+				$out[] = $candidate;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * May a NEW CTA be added to an EVERGREEN campaign's Auto-Webinar list (#CTA-neu)?
+	 *
+	 * Mirrors the renderer's own gate exactly (WebinarignitionManager::webinarignition_get_webinar_cta_by_position()):
+	 * the additional CTAs are only merged while the offer is TIMED ('time' === auto_action) and
+	 * the multiple-CTA feature is on. Anything else would write a CTA into a list nobody draws —
+	 * a placement we would then have to call "placed" while the participant sees nothing. When
+	 * this returns false, the caller reports blocked_by_host (the explicit "replace" click) instead.
+	 *
+	 * @param object $webinar Campaign.
+	 * @return bool
+	 */
+	private static function commerce_evergreen_can_add_cta( $webinar ) {
+		if ( ! is_object( $webinar ) ) {
+			return false;
+		}
+		// The renderer gates the list on 'time' === auto_action …
+		if ( 'time' !== ( isset( $webinar->auto_action ) ? (string) $webinar->auto_action : '' ) ) {
+			return false;
+		}
+		// … and on the multiple-CTA feature, asked through the SAME class the renderer asks.
+		if ( class_exists( 'WebinarignitionPowerups' ) && method_exists( 'WebinarignitionPowerups', 'webinarignition_is_multiple_cta_enabled' ) ) {
+			return (bool) WebinarignitionPowerups::webinarignition_is_multiple_cta_enabled( $webinar );
+		}
+		return true;
+	}
+
+	/**
+	 * Our own earlier offer inside an EVERGREEN campaign's Auto-Webinar CTA list (#CTA-neu).
+	 *
+	 * The counterpart of the live slot reuse: a second "put the offer in the room" must update
+	 * the CTA this path added before, not add another one. Recognised by CONTENT again (see
+	 * commerce_cta_html_is_our_offer()).
+	 *
+	 * @param object $webinar      Campaign.
+	 * @param array  $our_markers  Markup blocks recorded as ours (commerce_own_markers()).
+	 * @param array  $frame        The new offer (for the similarity test, #CTA-herkunft). Given,
+	 *                             only an entry showing the SAME target is returned — a Freemius
+	 *                             entry is never the match for a Woo offer.
+	 * @return array{position:int,key:mixed} position 0 = none found (1-based number in the list).
+	 */
+	private static function commerce_evergreen_our_cta( $webinar, $our_markers, $frame = array() ) {
+		$out = array( 'position' => 0, 'key' => null );
+		if ( ! is_object( $webinar ) || empty( $webinar->additional_autoactions ) ) {
+			return $out;
+		}
+		$list = maybe_unserialize( $webinar->additional_autoactions );
+		if ( ! is_array( $list ) ) {
+			return $out;
+		}
+		$position = 0;
+		foreach ( $list as $key => $entry ) {
+			++$position;
+			$copy = ( is_array( $entry ) && isset( $entry['auto_action_copy'] ) ) ? (string) $entry['auto_action_copy'] : '';
+			if ( '' === trim( $copy ) || ! self::commerce_cta_html_is_our_offer( $copy, $our_markers ) ) {
+				continue;
+			}
+			// #CTA-herkunft: ohne das Frame ist die Ähnlichkeit nicht prüfbar — dann gilt der
+			// Eintrag als Treffer (Alt-Verhalten, kein Regress für Aufrufer ohne Frame). MIT Frame
+			// muss die Ziel-Adresse übereinstimmen, sonst ist es ein anderer CTA.
+			if ( empty( $frame ) || self::commerce_cta_matches_frame( $copy, $frame ) ) {
+				$out['position'] = $position;
+				$out['key']      = $key;
+				return $out;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Write the new offer copy into one entry of the Auto-Webinar CTA list, nothing else (#CTA-neu).
+	 *
+	 * @param object $webinar  Campaign.
+	 * @param mixed  $key      The entry's key in the stored list.
+	 * @param string $cta_html The offer html.
+	 * @return bool
+	 */
+	private static function commerce_evergreen_update_cta( $webinar, $key, $cta_html ) {
+		if ( ! is_object( $webinar ) || null === $key || '' === trim( (string) $cta_html ) || empty( $webinar->additional_autoactions ) ) {
+			return false;
+		}
+		$list = maybe_unserialize( $webinar->additional_autoactions );
+		if ( ! is_array( $list ) || ! isset( $list[ $key ] ) || ! is_array( $list[ $key ] ) ) {
+			return false;
+		}
+		$list[ $key ]['auto_action_copy'] = (string) $cta_html;
+		$webinar->additional_autoactions  = serialize( $list );
+		return true;
+	}
+
+	/**
+	 * The reveal time a NEW evergreen CTA shows from — the campaign's own.
+	 *
+	 * @param object $webinar Campaign.
+	 * @return string
+	 */
+	private static function commerce_evergreen_reveal_time( $webinar ) {
+		$time = ( is_object( $webinar ) && ! empty( $webinar->auto_action_time ) ) ? (string) $webinar->auto_action_time : '';
+		return ( '' !== trim( $time ) ) ? $time : '0:00';
+	}
+
+	/**
+	 * Add the offer as a NEW CTA to an EVERGREEN campaign's Auto-Webinar list (#CTA-neu).
+	 *
+	 * The list the host edits himself ("Additional CTA Settings", campaign field
+	 * additional_autoactions — read by WebinarignitionManager::webinarignition_get_webinar_cta_by_position()).
+	 * One entry is APPENDED, with the same key shape the editor writes; the host's own offer box
+	 * (auto_action_copy) and every entry already in the list stay byte-identical — that is the
+	 * whole point: "a new CTA, not the existing one overwritten".
+	 *
+	 * @param object $webinar  Campaign.
+	 * @param string $cta_html The offer html to place.
+	 * @return int The CTA's number in the rendered list (0 = nothing was added).
+	 */
+	private static function commerce_evergreen_append_cta( $webinar, $cta_html ) {
+		if ( ! is_object( $webinar ) || '' === trim( (string) $cta_html ) ) {
+			return 0;
+		}
+		$list = array();
+		if ( ! empty( $webinar->additional_autoactions ) ) {
+			$list = maybe_unserialize( $webinar->additional_autoactions );
+		}
+		if ( ! is_array( $list ) ) {
+			$list = array();
+		}
+		$position = ! empty( $webinar->cta_position ) ? (string) $webinar->cta_position : 'outer';
+		if ( ! in_array( $position, array( 'outer', 'overlay' ), true ) ) {
+			$position = 'outer';
+		}
+		$list[] = array(
+			'cta_position'             => $position,
+			'cta_alignment'            => ! empty( $webinar->cta_alignment ) ? (string) $webinar->cta_alignment : 'Center',
+			'auto_action_time'         => self::commerce_evergreen_reveal_time( $webinar ),
+			'auto_action_time_end'     => ! empty( $webinar->auto_action_time_end ) ? (string) $webinar->auto_action_time_end : '',
+			'auto_action_copy'         => (string) $cta_html,
+			'cta_iframe'               => 'no',
+			'cta_iframe_sc'            => '',
+			'auto_action_btn_copy'     => __( 'Webinar offer', 'webinar-ignition' ),
+			'auto_action_url'          => '',
+			'replay_order_color'       => ! empty( $webinar->replay_order_color ) ? (string) $webinar->replay_order_color : '',
+			'auto_action_max_width'    => ! empty( $webinar->auto_action_max_width ) ? (string) $webinar->auto_action_max_width : '60%',
+			'auto_action_transparency' => isset( $webinar->auto_action_transparency ) ? (string) $webinar->auto_action_transparency : '0',
+		);
+		// Stored the same way the editor stores it (a serialized list in its own campaign field).
+		$webinar->additional_autoactions = serialize( $list );
+		// The rendered number: the main CTA is index 0, our appended entry is the last one.
+		return count( $list );
+	}
+
+	/**
+	 * A short, tag-free preview of an offer the host wrote himself, for the console notice.
+	 *
+	 * @param mixed $value Stored field value.
+	 * @param int   $max   Maximum length.
+	 * @return string
+	 */
+	private static function commerce_excerpt( $value, $max = 90 ) {
+		$text = trim( preg_replace( '/\s+/', ' ', (string) wp_strip_all_tags( (string) $value ) ) );
+		if ( '' === $text ) {
+			return '';
+		}
+		if ( function_exists( 'mb_substr' ) ) {
+			return ( mb_strlen( $text ) > $max ) ? mb_substr( $text, 0, $max ) . '…' : $text;
+		}
+		return ( strlen( $text ) > $max ) ? substr( $text, 0, $max ) . '…' : $text;
+	}
+
+	/**
+	 * Put the webinar's own parameters onto a checkout URL — product, voucher, token.
+	 *
+	 * Only 'woo' gets them: the voucher lives in a WooCommerce shop and the token is what
+	 * lets that shop tell "buyer from webinar X" from a stranger with the link. The token's
+	 * VALUE is the literal '{WI_AT}' — this method never signs anything (Strang A builds and
+	 * resolves the token); it only records where it goes.
+	 *
+	 * A parameter the host already put in his URL is never duplicated or overwritten (same
+	 * rule as wi_agent_checkout_build_url()).
+	 *
+	 * @param string $src        Checkout URL (may already carry placeholders).
+	 * @param string $provider   Provider tag.
+	 * @param int    $product_id Product id, 0 = none.
+	 * @param string $code       Voucher code, '' = none.
+	 * @return string
+	 */
+	private static function commerce_offer_url( $src, $provider, $product_id, $code ) {
+		if ( 'woo' !== $provider ) {
+			return $src;
+		}
+		$params = array();
+		if ( $product_id > 0 ) {
+			$params['add-to-cart'] = (string) $product_id;
+		}
+		if ( '' !== (string) $code ) {
+			// 'alg_apply_coupon' is the parameter the shop's URL-coupon extension reads — the
+			// same one the console's own WooCommerce example (inc/lp/console/air.php) uses.
+			$params['alg_apply_coupon'] = (string) $code;
+		}
+		$token_param = function_exists( 'wi_agent_checkout_token_param' ) ? (string) wi_agent_checkout_token_param( $provider ) : '';
+		if ( '' === $token_param ) {
+			$token_param = 'wi_at';
+		}
+		$params[ $token_param ] = '{WI_AT}';
+
+		if ( function_exists( 'wi_agent_checkout_append_query_args' ) ) {
+			return wi_agent_checkout_append_query_args( $src, $params );
+		}
+		return self::append_commerce_query_args( $src, $params );
+	}
+
+	/**
+	 * Minimal stand-in for wi_agent_checkout_append_query_args() for a build where the
+	 * checkout-links file was not loaded: same rules (fragment kept, right glue, values
+	 * never escaped — a rawurlencode() would destroy '{WI_AT}').
+	 *
+	 * @param string $url  URL.
+	 * @param array  $args key => raw value.
+	 * @return string
+	 */
+	private static function append_commerce_query_args( $url, $args ) {
+		$url = trim( (string) $url );
+		if ( '' === $url || ! is_array( $args ) || empty( $args ) ) {
+			return $url;
+		}
+		$fragment = '';
+		$hash_pos = strpos( $url, '#' );
+		if ( false !== $hash_pos ) {
+			$fragment = substr( $url, $hash_pos );
+			$url      = substr( $url, 0, $hash_pos );
+		}
+		$existing  = array();
+		$q_pos     = strpos( $url, '?' );
+		$has_query = false !== $q_pos;
+		if ( $has_query ) {
+			wp_parse_str( substr( $url, $q_pos + 1 ), $existing );
+		}
+		$additions = array();
+		foreach ( $args as $key => $value ) {
+			$key = (string) $key;
+			if ( '' === $key || array_key_exists( $key, $existing ) ) {
+				continue;
+			}
+			$additions[] = rawurlencode( $key ) . '=' . (string) $value;
+		}
+		if ( empty( $additions ) ) {
+			return $url . $fragment;
+		}
+		$glue = ( ! $has_query ) ? '?' : ( ( '?' === substr( $url, -1 ) || '&' === substr( $url, -1 ) ) ? '' : '&' );
+		return $url . $glue . implode( '&', $additions ) . $fragment;
+	}
+
+	/**
+	 * Split an offer URL into "what the frame may load at once" and "what really buys" (#A-ADD2CART).
+	 *
+	 * An iFrame loads its `src` the moment it is inserted into the document — a hidden one too.
+	 * A `?add-to-cart=` in that src therefore puts the product into the participant's shop cart
+	 * BEFORE he clicked anything, and without a single word: measured on the demo (campaign 15,
+	 * replay page, shop = same site) the page shipped three such frames and the cart held two
+	 * products within 30 s of opening it, no click at all. With three offer stages every visitor
+	 * of the room collects three products he never asked for, and the host reads "3 in the cart".
+	 *
+	 * The parameter is therefore taken OUT of the URL the frame is allowed to preload and kept
+	 * beside it (the wrapper's data-wi-buy-src, see commerce_cta_html_for_src()); it travels into
+	 * the frame only when the participant really clicks the offer. Every other parameter — the
+	 * voucher (`alg_apply_coupon`) and the sign-in token (`wi_at`) — stays in the shown URL
+	 * character for character.
+	 *
+	 * Nothing is re-encoded: `{WI_AT}` must survive the button href and the frame src, so the
+	 * query is edited as plain text — the same rule append_commerce_query_args() follows.
+	 *
+	 * @param string $src Final offer URL.
+	 * @return array{view:string,buy:string,keep:string,frag:string} view: URL without the
+	 *               add-to-cart parameter (what the frame loads at once); buy: the full URL behind
+	 *               the click, '' when there is nothing to defer (then today's markup goes out
+	 *               unchanged); keep: the remaining query, raw, without the '?'; frag: the
+	 *               fragment, '#' included. view and buy are what the markup needs — keep/frag
+	 *               exist so the SHOWN address can be rebuilt on a different page
+	 *               (commerce_product_view_url()) without losing voucher or token.
+	 */
+	private static function commerce_split_buy_src( $src ) {
+		$src = trim( (string) $src );
+		$out = array( 'view' => $src, 'buy' => '', 'keep' => '', 'frag' => '' );
+		// WooCommerce's URL shortcut is spelled `add-to-cart` (WC_Form_Handler reads
+		// $_REQUEST['add-to-cart']). The underscore spelling is a form/action NAME, not a
+		// cart-add parameter — it is deliberately not touched here: a host's own URL must not
+		// lose a parameter just because a word looks similar.
+		if ( '' === $src || false === stripos( $src, 'add-to-cart' ) ) {
+			return $out;
+		}
+
+		$full     = $src;
+		$fragment = '';
+		$hash_pos = strpos( $src, '#' );
+		if ( false !== $hash_pos ) {
+			$fragment = substr( $src, $hash_pos );
+			$src      = substr( $src, 0, $hash_pos );
+		}
+		$q_pos = strpos( $src, '?' );
+		if ( false === $q_pos ) {
+			return $out; // The word only stands in the path — not WooCommerce's parameter.
+		}
+
+		$base  = substr( $src, 0, $q_pos );
+		$keep  = array();
+		$found = false;
+		foreach ( explode( '&', substr( $src, $q_pos + 1 ) ) as $part ) {
+			$eq    = strpos( $part, '=' );
+			$name  = ( false === $eq ) ? $part : substr( $part, 0, $eq );
+			$name  = strtolower( trim( rawurldecode( $name ) ) );
+			if ( 'add-to-cart' === $name ) {
+				$found = true;
+				continue;
+			}
+			$keep[] = $part;
+		}
+		if ( ! $found ) {
+			return $out;
+		}
+
+		return array(
+			'view' => $base . ( empty( $keep ) ? '' : '?' . implode( '&', $keep ) ) . $fragment,
+			'buy'  => $full,
+			'keep' => implode( '&', $keep ),
+			'frag' => $fragment,
+		);
+	}
+
+	/**
+	 * The address the offer frame is allowed to SHOW (#A-PRODUKTSEITE, Tobias 2026-09-29).
+	 *
+	 * #A-ADD2CART took `add-to-cart` out of the shown URL — and left the participant looking at a
+	 * bare checkout page ("Your cart is currently empty"), which reads like a broken shop at the
+	 * very moment he is supposed to buy. A frame that shows the PRODUCT answers every question the
+	 * visitor has before he clicks (what is it, what does it cost, picture, "Add to cart") and the
+	 * cart stays empty, because nothing is added by looking.
+	 *
+	 * Two honest ways to the product's own address, never a guess:
+	 *
+	 *   1. The shop IS this WordPress (the host's own shop): get_permalink() knows the canonical
+	 *      address. It is used only when its HOST is the host of the offer URL — on the room's site
+	 *      a post id may well exist and mean something entirely different.
+	 *   2. The shop is another site (measured set-up: the room on webinarignition.com, the shop on
+	 *      demo.webinarignition.com): the base of the offer URL already carries the shop's own
+	 *      prefix, and WordPress itself resolves `?p=<id>` to the product's canonical address
+	 *      (measured: 301 → /product/course-membership/, 200). No product id means no product page:
+	 *      the caller keeps what was there before.
+	 *
+	 * The parameters that must not get lost — the voucher (`alg_apply_coupon`) and the sign-in
+	 * token (`wi_at`, `{WI_AT}` unresolved) — travel along onto the product page, character for
+	 * character: the shop reads them into its session there just as it did on the checkout page.
+	 *
+	 * @param string $src         Final offer URL (the buy URL; the scheme/host/path is borrowed).
+	 * @param string $provider    Provider tag ('woo' only is served here).
+	 * @param int    $product_id  Product id of this offer block (0 = nothing to show).
+	 * @param string $keep_query  Query the split kept, raw, without the '?'.
+	 * @param string $fragment    Fragment, '#' included.
+	 * @return string Product page URL, '' when there is nothing to change.
+	 */
+	private static function commerce_product_view_url( $src, $provider, $product_id, $keep_query = '', $fragment = '' ) {
+		$product_id = (int) $product_id;
+		if ( 'woo' !== $provider || $product_id < 1 ) {
+			return '';
+		}
+		$base = self::commerce_url_base( $src );
+		if ( '' === $base ) {
+			return '';
+		}
+
+		$product    = '';
+		$base_host  = strtolower( (string) wp_parse_url( $base, PHP_URL_HOST ) );
+		// Only a real product of THIS shop: an id that names a page or a post here would show
+		// something else entirely. The post-type test needs WooCommerce's 'product' to be
+		// registered — where it is not, the `?p=` form below answers with the same post anyway.
+		if ( 'product' === get_post_type( $product_id ) ) {
+			$permalink = get_permalink( $product_id );
+			if ( is_string( $permalink ) && '' !== $permalink ) {
+				$link_host = strtolower( (string) wp_parse_url( $permalink, PHP_URL_HOST ) );
+				if ( '' !== $link_host && $link_host === $base_host ) {
+					$product = $permalink;
+				}
+			}
+		}
+		if ( '' === $product ) {
+			// A foreign shop keeps its own prefix (a subdirectory install included); `?p=` is
+			// WordPress' own address form, not an invention of this file.
+			$product = $base . '?p=' . $product_id;
+		}
+
+		$keep_query = trim( (string) $keep_query );
+		if ( '' !== $keep_query ) {
+			$product .= ( false === strpos( $product, '?' ) ) ? '?' : '&';
+			$product .= $keep_query;
+		}
+		return $product . (string) $fragment;
+	}
+
+	/**
+	 * Scheme, host and path of a URL — everything the query and the fragment are not.
+	 *
+	 * @param string $url URL.
+	 * @return string '' when the URL carries no scheme/host.
+	 */
+	private static function commerce_url_base( $url ) {
+		$url   = trim( (string) $url );
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) || empty( $parts['scheme'] ) || empty( $parts['host'] ) ) {
+			return '';
+		}
+		return $parts['scheme'] . '://' . $parts['host'] . ( isset( $parts['port'] ) ? ':' . (int) $parts['port'] : '' )
+			. ( isset( $parts['path'] ) ? (string) $parts['path'] : '' );
+	}
+
+	/**
+	 * The frame name one offer block buys into (#A-ADD2CART).
+	 *
+	 * Deterministic and per product, so the button of a block always names its own frame — also
+	 * when the same stored offer is rendered twice on one page (overlay + sidebar). Plain
+	 * alphanumerics only: the Advanced iFrame shortcode runs its own sanitiser over `name` and
+	 * would turn a dash into an underscore.
+	 *
+	 * @param int $product_id Product id of this block (0 = no product list).
+	 * @return string
+	 */
+	private static function commerce_buy_frame_name( $product_id ) {
+		return 'wibuy' . absint( $product_id );
+	}
+
+	/**
+	 * Live-room CTA markup for one ready checkout URL — an iframe shortcode, or a plain link
+	 * when the target cannot be embedded (#P122).
+	 *
+	 * @param string $src              Final checkout URL (may still carry WI placeholders).
+	 * @param bool   $recommend_button True = plain link.
+	 * @param int    $product_id       Product id of this block (0 = none), only used to name the
+	 *                                 frame the offer's own button buys into (#A-ADD2CART) and to
+	 *                                 build the PRODUCT page the frame shows (#A-PRODUKTSEITE).
+	 * @param string $provider         Provider tag ('woo' gets the product page as the shown
+	 *                                 address; every other provider keeps today's behaviour).
+	 * @param bool   $offer_card_short True = the host asked for the compact card (#K2-offer-card):
+	 *                                 the shown address carries the marker the shop reads.
+	 * @return string
+	 */
+	private static function commerce_cta_html_for_src( $src, $recommend_button, $product_id = 0, $provider = '', $offer_card_short = false, $offer_sticky = false ) {
+		if ( $recommend_button ) {
+			// Provider is known to send X-Frame-Options: DENY (or equivalent) — an
+			// iframe would leave the participant looking at an empty box, so a plain
+			// link goes into the live room instead.
+			return self::build_commerce_button_html( $src );
+		}
+
+		// #A-ADD2CART (2026-09-29, Tobias): the frame must never BUY by itself. The add-to-cart
+		// parameter is therefore stripped out of the shipped src and carried by the block's own
+		// button, whose `target` is the frame's own name — one click, no JavaScript, and it works
+		// the same in the live room, on the replay page and in an evergreen offer box. An offer
+		// URL without the parameter (a provider that carries no product id) goes out exactly as
+		// it always did.
+		$parts = self::commerce_offer_view_buy( $src, $product_id, $provider, $offer_card_short );
+		if ( '' === $parts['buy'] ) {
+			return sprintf(
+				'[advanced_iframe src="%s" width="100%%" height="100%%" transparency="true" scrolling="auto"]',
+				// Do not esc_url() the full src — it strips {EMAIL}/{FIRSTNAME}/{LASTNAME}/{WI_AT}.
+				esc_attr( $src )
+			);
+		}
+
+		$frame = self::commerce_buy_frame_name( $product_id );
+		// §9 (Tobias 2026-09-29): the green "Go to checkout" button was written BEFORE the frame,
+		// so it sat ABOVE the product/checkout the participant is looking at — the click target
+		// belongs where the decision happens, at the BOTTOM. Same block, same z-index lift (the
+		// room's loading shell lies over the whole box, and in the overlay it keeps pointer-events
+		// — measured on the demo replay page: the shell (z-index 1) lay over the button and
+		// swallowed every click. The block therefore lifts itself above that layer: one click
+		// target the participant really has), only the order inside it changed.
+		return sprintf(
+			'<div class="wi-commerce-cta-embed wi-commerce-cta-ours%5$s" data-wi-buy-src="%1$s" data-wi-view-src="%2$s" style="position:relative;z-index:6;">[advanced_iframe src="%2$s" name="%4$s" width="100%%" height="100%%" transparency="true" scrolling="auto"]%3$s</div>',
+			// The buy URL is a data attribute here (never a preloaded src) and the button href is
+			// the same string — esc_attr() leaves {WI_AT} intact in both, esc_url() would not.
+			esc_attr( $parts['buy'] ),
+			esc_attr( $parts['view'] ),
+			self::build_commerce_button_html( $parts['buy'], $frame ),
+			esc_attr( $frame ),
+			// #CTA-zwei Teil 2: the pinned-button switch (empty = today's behaviour).
+			$offer_sticky ? ' wi-commerce-cta-sticky' : ''
+		);
+	}
+
+	/**
+	 * What the frame may show and what really buys, for one offer URL (#A-ADD2CART/#A-PRODUKTSEITE).
+	 *
+	 * One reader for both shapes: the plain block (commerce_cta_html_for_src) and the staged block
+	 * (commerce_stages_html). Kept apart so the two can never drift into different addresses.
+	 *
+	 * @param string $src        Final offer URL (may still carry WI placeholders).
+	 * @param int    $product_id Product id of this offer block.
+	 * @param string $provider   Provider tag.
+	 * @param bool   $offer_card_short True = compact card (#K2-offer-card) — the shown address then
+	 *                                 carries the marker the shop reads.
+	 * @return array{view:string,buy:string} buy: '' when there is nothing to defer (then the
+	 *               caller keeps today's behaviour: the src goes out as it is).
+	 */
+	private static function commerce_offer_view_buy( $src, $product_id, $provider, $offer_card_short = false ) {
+		$split = self::commerce_split_buy_src( $src );
+		if ( '' === $split['buy'] ) {
+			return array( 'view' => (string) $src, 'buy' => '' );
+		}
+
+		// #A-PRODUKTSEITE (2026-09-29, Tobias): the shown address is the PRODUCT, not the bare
+		// checkout the stripped parameter left behind ("Your cart is currently empty" — measured
+		// on the demo shop). The frame shows what can be bought and the cart stays empty; the
+		// click still buys into this same frame. Without a product id nothing changes.
+		$view         = $split['view'];
+		$product_view = self::commerce_product_view_url( $src, $provider, $product_id, $split['keep'], $split['frag'] );
+		if ( '' !== $product_view ) {
+			$view = $product_view;
+		}
+
+		// #K1/#K2-offer-card (2026-09-30, Tobias): the SHOWN address carries the two markers the
+		// shop reads — "this page stands inside an offer frame" (wi_offer, K1: no "Related
+		// products" below the offer) and, only when the host asked for it, "show the short card"
+		// (wi_card, K2: the long description stays hidden). They belong to the shown address ONLY:
+		// the buy URL goes out byte-identical, because that is the address the voucher gate and the
+		// order are built from, and a marker there could reach a URL the shop compares.
+		$view = self::commerce_offer_view_marker( $view, $offer_card_short );
+
+		return array( 'view' => $view, 'buy' => $split['buy'] );
+	}
+
+	/**
+	 * The offer-frame markers on the SHOWN address (#K1/#K2-offer-card, 2026-09-30, Tobias).
+	 *
+	 * The shop (`inc/wi-woo-cta-coupon.php`, wi_offer_card_*) reads them back and does exactly two
+	 * things with them: inside an offer frame the product page shows no "Related products" block,
+	 * and with `wi_card=short` it also hides the long description. A shop WITHOUT WebinarIgnition
+	 * ignores both parameters — the offer then looks exactly as it did before, nothing breaks.
+	 *
+	 * The fragment stays LAST (a `#tab-description` deep link would otherwise become part of a query
+	 * value and the browser would never scroll): the markers are inserted before it, never after.
+	 *
+	 * @param string $url          The address the frame shows.
+	 * @param bool   $card_short   Add the compact marker too?
+	 * @return string
+	 */
+	private static function commerce_offer_view_marker( $url, $card_short = false ) {
+		$url = (string) $url;
+		if ( '' === $url ) {
+			return $url;
+		}
+
+		$fragment = '';
+		$hash     = strpos( $url, '#' );
+		if ( false !== $hash ) {
+			$fragment = substr( $url, $hash );
+			$url      = substr( $url, 0, $hash );
+		}
+
+		$url .= ( false === strpos( $url, '?' ) ) ? '?' : '&';
+		$url .= 'wi_offer=1';
+		if ( ! empty( $card_short ) ) {
+			$url .= '&wi_card=short';
+		}
+
+		return $url . $fragment;
+	}
+
+	/**
+	 * One frame, several stages — the sales ladder in the room (#A-STUFEN, Tobias 2026-09-29).
+	 *
+	 * Built only for the frame path of a multi-product WooCommerce offer (see $offer_is_staged in
+	 * apply_commerce_frame()). The shape, and why it is this shape:
+	 *
+	 *   • ONE [advanced_iframe] carries every stage. The stage buttons are plain links whose
+	 *     `target` is that frame's name, so a click loads the next product INTO the frame the
+	 *     participant already has — the element is never replaced, and the cart he filled stays
+	 *     filled. (A hidden second frame per stage was the other candidate; it loads N product
+	 *     pages at once and Tobias decided against it: "Ein Iframe, ein Warenkorb, mehrere Stufen.")
+	 *   • The stage links work WITHOUT JavaScript — the target attribute alone navigates the frame.
+	 *     JavaScript only keeps the block's own "Go to checkout" button in step with the stage on
+	 *     screen (assets/webinarignition-cta-live-frontend-a312.js, wiCommerceStages) and shows the
+	 *     veil while a stage loads.
+	 *   • The button comes LAST, after the frame — the §9 rule (where the decision happens) holds
+	 *     for a staged block exactly as it does for a single one.
+	 *   • Stage labels come from the product's own title, and only from THIS site's product: a
+	 *     foreign shop's id may name anything here, so the host of the shown address has to be this
+	 *     site's host (same guard as commerce_product_view_url()). Otherwise "Offer N".
+	 *
+	 * @param array  $offer_plan array of array{url:string,product_id:int}.
+	 * @param string $provider   Provider tag.
+	 * @param bool   $offer_card_short True = compact card (#K2-offer-card); every stage's shown
+	 *                                 address then carries the shop's marker.
+	 * @return string Markup, '' when fewer than two stages really defer a buy (caller falls back).
+	 */
+	private static function commerce_stages_html( $offer_plan, $provider, $offer_card_short = false, $offer_sticky = false ) {
+		$stages = array();
+		foreach ( (array) $offer_plan as $index => $one_offer ) {
+			$product_id = isset( $one_offer['product_id'] ) ? (int) $one_offer['product_id'] : 0;
+			$parts      = self::commerce_offer_view_buy( isset( $one_offer['url'] ) ? $one_offer['url'] : '', $product_id, $provider, $offer_card_short );
+			if ( '' === $parts['buy'] ) {
+				continue;
+			}
+			$stages[] = array(
+				'view'       => $parts['view'],
+				'buy'        => $parts['buy'],
+				'product_id' => $product_id,
+				'label'      => self::commerce_stage_label( $product_id, (int) $index, $parts['view'] ),
+			);
+		}
+		if ( count( $stages ) < 2 ) {
+			return '';
+		}
+
+		$frame = self::commerce_buy_frame_name( $stages[0]['product_id'] );
+
+		// #CTA-zwei (2026-10-02, Tobias): "Der Teilnehmer sieht NUR den einen Angebotsrahmen + den
+		// Warenkorb darunter — keine Pfeile, keine Chips im Angebotsblock. Pfeile UND Chips leben in
+		// der HOST-Werkstatt (#cta-controls-bar)." The CHIP RING therefore leaves the participant's
+		// row: he gets the shown stage's plain LABEL between the two arrows. The chips are NOT
+		// deleted — they ride in a separate, host-only copy ($host_nav below) whose visibility is
+		// decided at RENDER time by the room's own role signal (#is-user-admin), never here (§FUND1).
+		//
+		// The middle of the row is a LABEL, never an <a>: commerce_html_is_only_our_buttons()
+		// (part2.php:14289) fails a block whose anchors are not ALL our button signature, and a
+		// green "Go to checkout" anchor in the middle would make the CTA unrecognisable on the next
+		// run. A <span> carries no such risk and needs no wp_kses whitelist entry.
+		$nav = sprintf(
+			'<span class="wi-commerce-stage-label">%s</span>',
+			esc_html( $stages[0]['label'] )
+		);
+
+		// #K3-pfeile (2026-09-30, Tobias): "von einem Offer zum nächsten durchschalten, statt dem
+		// Neuladen. Einfach ein Next — und vielleicht auch ein Zurück. Zwei Pfeile, einer links,
+		// einer rechts." The two arrows step ONE offer forward/backward through the SAME frame
+		// (their `target` is the frame's name) — so a click on them never reloads the room and never
+		// adds anything to the cart; the participant's cart stays filled.
+		//
+		// #CTA-zwei (2026-10-02, Tobias): "Beide Nachbarn stehen zur Bauzeit fest, kein
+		// Zwischenspeicher, kein Kettenschlüssel nötig." Each arrow therefore carries the stage it
+		// really steps to — data-wi-stage-view (its address) AND data-wi-stage-buy (its buy URL).
+		// The first stage's "back" arrow has no neighbour and the last stage's "forward" arrow none:
+		// both attributes stay PRESENT but EMPTY (same principle as `target`), so the structure is
+		// identical wherever the role cut lands and the script has a stable home for its data.
+		// #CTA-zwei Teil 1b (2026-10-02, Tobias): the arrows are HOST tooling too. The participant
+		// sees ONLY the offer (label + frame + green button); the arrows ride in the same
+		// render-time role cut as the chip ring. Both are emitted once and carry data-wi-host-nav="1"
+		// + hidden — the room's front script reveals them for the host and REMOVES them for everyone
+		// else (js: applyHostNavVisibility). Same string for both roles (the result is SAVED).
+		$arrow_prev = self::commerce_stage_arrow_html( 'prev', $frame, '', '', '', true );
+		$arrow_next = self::commerce_stage_arrow_html( 'next', $frame, (string) $stages[1]['view'], (string) $stages[1]['view'], (string) $stages[1]['buy'], true );
+		$nav        = $arrow_prev . $nav . $arrow_next;
+
+		// #CTA-zwei: the chip ring in its own nav, built exactly as it always was (class names,
+		// href, target, data-wi-stage-buy) — it lives on ONLY inside the host-only copy below, so a
+		// CTA saved through the console keeps its object and the host keeps his jump-to-stage ring.
+		$host_nav = '';
+		foreach ( $stages as $index => $stage ) {
+			$is_active = ( 0 === $index );
+			$host_nav .= sprintf(
+				'<a class="wi-commerce-stage-btn%1$s" href="%2$s" target="%3$s" rel="noopener noreferrer" role="tab" aria-selected="%4$s" data-wi-stage-buy="%5$s"><span class="wi-commerce-stage-num">%6$d</span><span class="wi-commerce-stage-name">%7$s</span></a>',
+				$is_active ? ' is-active' : '',
+				esc_attr( $stage['view'] ),
+				esc_attr( $frame ),
+				$is_active ? 'true' : 'false',
+				// The stage's own buy URL travels with the chip: it is what the block's button has
+				// to point at once this stage is the one on screen. esc_attr() keeps {WI_AT} whole.
+				esc_attr( $stage['buy'] ),
+				(int) $index + 1,
+				esc_html( $stage['label'] )
+			);
+		}
+		$host_copy = '';
+		// #CTA-zwei (2026-10-02, Tobias): the participant gets the ONE offer + its button and
+		// nothing else — no chip ring, no jump-to-stage. The chips live in the HOST's view only.
+		//
+		// #FUND1 (2026-10-02): the role is NOT decided here. This method runs on the WRITE path (a
+		// console/AJAX build by an admin) and its result is SAVED (additional_cta_html,
+		// auto_action_copy, live_ctas[slot]['response']) — a current_user_can() test here would bake
+		// the host's chips into the string and serve them to every participant. The role is therefore
+		// decided at RENDER time by the room itself: the chip ring is emitted ONCE, inside the block,
+		// and carries data-wi-host-nav="1" + hidden. The room's own front script (which already knows
+		// #is-user-admin, inc/lp/webinar-modern.php:563) reveals it for the host and drops it for
+		// everyone else. Same string for both roles; the viewer's role decides.
+		$host_copy = sprintf(
+			'<div class="wi-commerce-stage-hostnav" data-wi-host-nav="1" hidden><div class="wi-commerce-stage-nav" role="tablist" aria-label="%s">%s</div></div>',
+			esc_attr__( 'Offers in this webinar', 'webinar-ignition' ),
+			$host_nav
+		);
+
+		// #CTA-zwei: the label of the shown stage travels with the block, one "view|label" line per
+		// stage. The participant's row carries ONE label, so the script needs to know what every
+		// other stage is called once its arrow is followed — the arrows themselves only name the
+		// address, not the human title. Newlines separate the pairs; a label never contains one
+		// (wp_strip_all_tags + trim in commerce_stage_label()).
+		$label_map = array();
+		// #CTA-zwei Teil 1b (2026-10-02, Tobias): the participant's block carries NO arrows any more,
+		// so the script can no longer read "the next stage's address" off an arrow. The ordered stage
+		// chain therefore travels with the block: one "view|buy" line per stage (the labels already
+		// travel in data-wi-stage-labels). With both maps the front script can apply ANY stage the
+		// host sets over the live connection — label, buy URL and the address the frame loads — for a
+		// participant block that has neither chips nor arrows of its own. esc_attr() keeps {WI_AT}
+		// whole; newlines separate rows and a URL never contains one.
+		$stage_map = array();
+		foreach ( $stages as $stage ) {
+			$label_map[] = $stage['view'] . '|' . $stage['label'];
+			$stage_map[] = $stage['view'] . '|' . $stage['buy'];
+		}
+
+		return sprintf(
+			'<div class="wi-commerce-cta-embed wi-commerce-cta-ours wi-commerce-cta-stages%10$s" data-wi-buy-src="%1$s" data-wi-view-src="%2$s" data-wi-stage-labels="%3$s" data-wi-stages="%9$s" style="position:relative;z-index:6;"><div class="wi-commerce-stage-nav" role="group" aria-label="%4$s">%5$s</div>[advanced_iframe src="%2$s" name="%6$s" width="100%%" height="100%%" transparency="true" scrolling="auto"]%7$s%8$s</div>',
+			esc_attr( $stages[0]['buy'] ),
+			esc_attr( $stages[0]['view'] ),
+			esc_attr( implode( "\n", $label_map ) ),
+			esc_attr__( 'Offers in this webinar', 'webinar-ignition' ),
+			$nav,
+			esc_attr( $frame ),
+			// The same green button as a single offer carries — it buys the stage on screen.
+			self::build_commerce_button_html( $stages[0]['buy'], $frame ),
+			// #CTA-zwei / #FUND2: the host-only chip ring lives INSIDE the block (so the front
+			// script binds it) and is hidden until the room reveals it for the host role.
+			$host_copy,
+			// #CTA-zwei Teil 1b: the ordered stage chain (view|buy per line) — see $stage_map above.
+			esc_attr( implode( "\n", $stage_map ) ),
+			// #CTA-zwei Teil 2: the pinned-button switch (empty = today's behaviour).
+			$offer_sticky ? ' wi-commerce-cta-sticky' : ''
+		);
+	}
+
+	/**
+	 * One arrow of the staged offer block (#K3-pfeile, 2026-09-30, Tobias).
+	 *
+	 * Always an `<a>` element, even while it has no neighbour: the script has to be able to give it
+	 * a target later (moving from the first stage back), and a dead click must never go anywhere —
+	 * an arrow without a neighbour is therefore rendered WITHOUT `href` and marked `is-disabled`.
+	 * Its `target` is the offer frame's name, so a click loads the neighbouring product INTO the
+	 * frame the participant already has: no page reload, no second frame, nothing added to the cart.
+	 *
+	 * @param string $direction  'prev'|'next'.
+	 * @param string $frame_name The offer frame's name.
+	 * @param string $href       Address of the neighbouring stage ('' = none yet).
+	 * @param string $stage_view Address the arrow steps to — written into data-wi-stage-view.
+	 * @param string $stage_buy  Buy URL of the stage the arrow steps to — data-wi-stage-buy.
+	 * @param bool   $host_only  #CTA-zwei Teil 1b: true = the arrow carries data-wi-host-nav="1" +
+	 *                           hidden, so the room's front script reveals it for the host and
+	 *                           REMOVES it for a participant (an arrow never controls a participant).
+	 * @return string
+	 */
+	private static function commerce_stage_arrow_html( $direction, $frame_name, $href = '', $stage_view = '', $stage_buy = '', $host_only = false ) {
+		$is_prev = ( 'prev' === $direction );
+		$label   = $is_prev
+			? __( 'Previous offer', 'webinar-ignition' )
+			: __( 'Next offer', 'webinar-ignition' );
+		// The glyphs are entities on purpose: they belong to the markup, not to a translation file.
+		$glyph   = $is_prev ? '&#8249;' : '&#8250;';
+		$class   = 'wi-commerce-stage-arrow ' . ( $is_prev ? 'wi-commerce-stage-prev' : 'wi-commerce-stage-next' );
+		$href    = (string) $href;
+
+		// #CTA-zwei Teil 1b: the same host-only marker the chip ring uses (data-wi-host-nav + hidden),
+		// so ONE render-time role cut covers both. empty string when the arrow is for everyone (the
+		// pre-Teil-1b shape is never produced any more, but the parameter keeps the function honest).
+		$host_attr = $host_only ? ' data-wi-host-nav="1" hidden' : '';
+
+		// #CTA-zwei (2026-10-02, Tobias): the arrow carries the neighbour's TWO addresses itself —
+		// data-wi-stage-view (where it loads) and data-wi-stage-buy (what the participant buys once
+		// it is there). Both are written for a dead arrow too, only empty: the structure never
+		// changes with the role, and the button no longer has to wait for a click to know its stage.
+		$stage_view = (string) $stage_view;
+		$stage_buy  = (string) $stage_buy;
+
+		if ( '' === $href ) {
+			// The arrow carries its `target` even while it cannot step anywhere: the script turns a
+			// dead arrow into a live one by giving it the neighbour's `href`, and a link that lost
+			// its `target` would open in the ROOM itself — the participant would be navigated out
+			// of the webinar by a "back" click (measured on the demo room, 2026-09-30).
+			return sprintf(
+				'<a class="%1$s is-disabled" target="%2$s" role="button" aria-disabled="true"%7$s data-wi-stage-view="%3$s" data-wi-stage-buy="%4$s" aria-label="%5$s" title="%5$s"><span aria-hidden="true">%6$s</span></a>',
+				esc_attr( $class ),
+				esc_attr( $frame_name ),
+				esc_attr( $stage_view ),
+				esc_attr( $stage_buy ),
+				esc_attr( $label ),
+				$glyph,
+				$host_attr
+			);
+		}
+
+		return sprintf(
+			'<a class="%1$s" href="%2$s" target="%3$s" rel="noopener noreferrer" role="button"%8$s data-wi-stage-view="%4$s" data-wi-stage-buy="%5$s" aria-label="%6$s" title="%6$s"><span aria-hidden="true">%7$s</span></a>',
+			esc_attr( $class ),
+			esc_attr( $href ),
+			esc_attr( $frame_name ),
+			esc_attr( $stage_view ),
+			esc_attr( $stage_buy ),
+			esc_attr( $label ),
+			$glyph,
+			$host_attr
+		);
+	}
+
+	/**
+	 * The human label of one offer stage (#A-STUFEN).
+	 *
+	 * The product's own title, but only when that title really belongs to the product being shown:
+	 * the id must be a 'product' HERE and the shown address must live on THIS site's host. A foreign
+	 * shop's product id 1321 may well name a page of a completely different subject here — a chip
+	 * reading that wrong title would be worse than no title at all, so the honest fallback is the
+	 * plain stage number.
+	 *
+	 * @param int    $product_id Product id of this stage.
+	 * @param int    $index      Zero-based stage index.
+	 * @param string $view_url   The address this stage shows.
+	 * @return string
+	 */
+	private static function commerce_stage_label( $product_id, $index, $view_url = '' ) {
+		$product_id = (int) $product_id;
+		$view_host  = strtolower( (string) wp_parse_url( (string) $view_url, PHP_URL_HOST ) );
+		$own_host   = strtolower( (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST ) );
+		if ( $product_id > 0 && '' !== $view_host && $view_host === $own_host && 'product' === get_post_type( $product_id ) ) {
+			$title = trim( wp_strip_all_tags( (string) get_the_title( $product_id ) ) );
+			if ( '' !== $title ) {
+				return $title;
+			}
+		}
+		return sprintf(
+			/* translators: %d: offer stage number in the webinar room */
+			__( 'Offer %d', 'webinar-ignition' ),
+			(int) $index + 1
+		);
+	}
+
+	/**
+	 * The window a webinar voucher is actually held to (#woo-cta-window).
+	 *
+	 * The host's own window wins, field by field. What he left empty is filled from the
+	 * campaign's own live run — that IS the promise ("the webinar price holds while the
+	 * webinar runs") and it needs no extra step from the host. An evergreen campaign has no
+	 * wall-clock run, so nothing is invented for it: the END stays 0 and the caller refuses
+	 * the voucher instead of letting it live as long as the token does (30 days).
+	 *
+	 * @param int   $campaign_id Campaign id.
+	 * @param mixed $window      Sanitized frame window ('start'/'end' in site time).
+	 * @return array{start_ts:int,end_ts:int,source:string} source: host|webinar|host+webinar|''
+	 */
+	private static function commerce_coupon_window( $campaign_id, $window ) {
+		// The window may arrive as the stored field too (object on demo campaign 15) — read it
+		// through the one form reader, never through a bare `is_array` that would drop it.
+		$window    = self::commerce_field_to_array( $window );
+		$host      = self::commerce_window_timestamps( $window );
+		$start     = isset( $host['start_ts'] ) ? (int) $host['start_ts'] : 0;
+		$end       = isset( $host['end_ts'] ) ? (int) $host['end_ts'] : 0;
+		$host_set  = ( $start > 0 || $end > 0 );
+		$filled    = false;
+
+		if ( $start < 1 || $end < 1 ) {
+			$run = self::commerce_coupon_campaign_run( $campaign_id );
+			if ( $start < 1 && $run['start_ts'] > 0 ) {
+				$start  = (int) $run['start_ts'];
+				$filled = true;
+			}
+			if ( $end < 1 && $run['end_ts'] > 0 ) {
+				$end    = (int) $run['end_ts'];
+				$filled = true;
+			}
+		}
+
+		if ( $host_set ) {
+			$source = $filled ? 'host+webinar' : 'host';
+		} else {
+			$source = $filled ? 'webinar' : '';
+		}
+
+		return array(
+			'start_ts' => $start,
+			'end_ts'   => $end,
+			'source'   => $source,
+		);
+	}
+
+	/**
+	 * The voucher code this campaign already carries for these products (#CTA-neu).
+	 *
+	 * wi_woo_cta_coupon_generate_code() promises "re-applying the same preset reuses the code
+	 * already stored on the campaign" — but the generator itself can only invent a NEW one. The
+	 * reuse therefore happens here, where the stored preset is readable: without it every single
+	 * "put the offer in the room" click left another coupon in the host's shop (a list that grows
+	 * per click is exactly what this round removes on the CTA side too).
+	 *
+	 * Only a code the campaign itself holds is returned: the map written by the last run
+	 * ('codes' = product id => code) and the host's own code, if he named one.
+	 *
+	 * #FUND-KLON (2026-09-28): "the campaign itself holds" was read as "the campaign's option
+	 * contains it" — and a KLONE inherits the parent's whole object, so the clone handed the
+	 * PARENT's code over while naming ITSELF as the campaign. The shop refuses that code
+	 * ('code_not_ours': it belongs to the parent) and the clone's CTA carried no voucher at all.
+	 * The stored voucher therefore carries which campaign it was created for
+	 * ('code_campaign', written by apply_commerce_frame()) and it is checked here: a code that
+	 * belongs to ANOTHER campaign is not reused — the caller mints a new one instead, and the
+	 * report says so in one sentence. Without the marker (presets written before this field
+	 * existed) the shop's own verdict catches it: see the retry in sync_commerce_coupon().
+	 *
+	 * @param int   $campaign_id Campaign id.
+	 * @param int[] $products    Product ids the code would belong to.
+	 * @return array{code:string,foreign:string,owner:int} code: reusable code or ''; foreign: the
+	 *               stored code that belongs to ANOTHER campaign ('' otherwise); owner: the campaign
+	 *               the stored codes were created for (0 = not recorded).
+	 */
+	private static function commerce_stored_coupon_code_for_run( $campaign_id, $products ) {
+		$out         = array( 'code' => '', 'foreign' => '', 'owner' => 0 );
+		$campaign_id = absint( $campaign_id );
+		if ( $campaign_id < 1 ) {
+			return $out;
+		}
+		$webinar = get_option( 'webinarignition_campaign_' . $campaign_id );
+		if ( ! is_object( $webinar ) || empty( $webinar->wi_commerce_coupon ) ) {
+			return $out;
+		}
+		// #FUND1 (2026-09-28): through the ONE form reader. The stored voucher came back as an
+		// object on the demo (stdClass, 'codes' with it) while this method demanded an array — so
+		// it answered '' for a campaign that carried FUND3WOO50, and the next run minted a SECOND
+		// coupon in the shop. Both forms are the same field.
+		$coupon = self::commerce_field_to_array( $webinar->wi_commerce_coupon );
+		// #FUND-KLON: the ONE question "does this preset belong to THIS campaign?" — the same
+		// reader the console panel asks (wi_commerce_stored_code_may_be_reused()).
+		$owner = function_exists( 'wi_commerce_stored_code_owner' ) ? wi_commerce_stored_code_owner( $coupon ) : 0;
+		$out['owner'] = $owner;
+		$may_reuse = function_exists( 'wi_commerce_stored_code_may_be_reused' )
+			? wi_commerce_stored_code_may_be_reused( $coupon, $campaign_id )
+			: ( $owner < 1 || $owner === $campaign_id );
+		$map    = self::commerce_field_to_array( isset( $coupon['codes'] ) ? $coupon['codes'] : array() );
+		$reuse  = '';
+		foreach ( (array) $products as $product_id ) {
+			$product_id = (int) $product_id;
+			if ( isset( $map[ $product_id ] ) && is_scalar( $map[ $product_id ] ) && '' !== trim( (string) $map[ $product_id ] ) ) {
+				$reuse = trim( (string) $map[ $product_id ] );
+				break;
+			}
+		}
+		if ( '' === $reuse && empty( $products ) && isset( $map[0] ) && is_scalar( $map[0] ) && '' !== trim( (string) $map[0] ) ) {
+			$reuse = trim( (string) $map[0] );
+		}
+		if ( '' === $reuse ) {
+			$single = ( isset( $coupon['code'] ) && is_scalar( $coupon['code'] ) ) ? trim( (string) $coupon['code'] ) : '';
+			if ( '' !== $single ) {
+				$reuse = $single;
+			}
+		}
+		if ( '' === $reuse ) {
+			// Last resort, and the reason commerce_own_codes() exists at all: ANY code this campaign
+			// already carries (a code map keyed differently, a code the host keeps in his shop). Reuse
+			// beats a new code — a new code means a new coupon in the host's shop.
+			$own   = self::commerce_own_codes( $webinar );
+			$reuse = empty( $own ) ? '' : (string) reset( $own );
+		}
+		if ( '' === $reuse ) {
+			return $out;
+		}
+		if ( ! $may_reuse ) {
+			// Stored here, but created for another webinar (the parent of a clone). Never reuse.
+			$out['foreign'] = $reuse;
+			return $out;
+		}
+		$out['code'] = $reuse;
+		return $out;
+	}
+
+	/**
+	 * The stored code this campaign may reuse — the code half of
+	 * commerce_stored_coupon_code_for_run().
+	 *
+	 * @param int   $campaign_id Campaign id.
+	 * @param int[] $products    Product ids the code would belong to.
+	 * @return string '' when this campaign has no code of its own to reuse.
+	 */
+	private static function commerce_stored_coupon_code( $campaign_id, $products ) {
+		$found = self::commerce_stored_coupon_code_for_run( $campaign_id, $products );
+		return (string) $found['code'];
+	}
+
+	/**
+	 * Is this campaign an automated (evergreen) webinar? Used only to name the reason a voucher
+	 * could not be held to a window — the same reader the placement uses (commerce_engine()).
+	 *
+	 * @param int $campaign_id Campaign id.
+	 * @return bool
+	 */
+	private static function commerce_campaign_is_evergreen( $campaign_id ) {
+		$campaign_id = absint( $campaign_id );
+		if ( $campaign_id < 1 ) {
+			return false;
+		}
+		$webinar = get_option( 'webinarignition_campaign_' . $campaign_id );
+		if ( ! is_object( $webinar ) ) {
+			return false;
+		}
+		return 'evergreen' === self::commerce_engine( $webinar );
+	}
+
+	/**
+	 * The campaign's own live run as unix timestamps: planned start → planned end.
+	 *
+	 * Same authorities as the countdown and the room auto-close (WiEventSchedule +
+	 * wi_auto_close_live_end_unix), never a second date parser. A run that is already over is not
+	 * a window for today, so it comes back as 0 — the caller then refuses rather than inventing a
+	 * deadline.
+	 *
+	 * #Recurring-Voucher (2026-10-08, Tobias): "Ich habe ja Recurring Live Webinare, wo der Coupon
+	 * immer wieder gültig sein soll."
+	 *
+	 * Gemessen: der Lauf eines WIEDERKEHRENDEN Webinars ist nach dem ersten Termin vorbei. Der
+	 * alte Code machte daraus "kein Fenster" — der Gutschein galt danach NIE wieder, und die Kasse
+	 * sagte dem Käufer "This coupon is only valid during the webinar window." Genau das ist die
+	 * Meldung aus dem Screenshot.
+	 *
+	 * Ein wiederkehrendes Webinar hat keinen EINEN Lauf: es hat einen nächsten. Deshalb wird hier
+	 * nicht mehr aufgegeben, sondern der NAECHSTE Termin gesucht (WiEventSchedule kennt die
+	 * Serien-Zeiten; ein Evergreen liefert sie über seine Blöcke). Erst wenn wirklich kein
+	 * kommender Termin existiert, bleibt es bei 0.
+	 *
+	 * @param int $campaign_id Campaign id.
+	 * @return array{start_ts:int,end_ts:int}
+	 */
+	private static function commerce_coupon_campaign_run( $campaign_id ) {
+		$out         = array( 'start_ts' => 0, 'end_ts' => 0 );
+		$campaign_id = absint( $campaign_id );
+		if ( $campaign_id < 1 || ! class_exists( 'WiEventSchedule' ) ) {
+			return $out;
+		}
+		$webinar = get_option( 'webinarignition_campaign_' . $campaign_id );
+		if ( ! is_object( $webinar ) ) {
+			return $out;
+		}
+		$start = WiEventSchedule::from_campaign_live( $webinar );
+		if ( $start instanceof DateTimeImmutable ) {
+			$out['start_ts'] = (int) $start->getTimestamp();
+		}
+		if ( function_exists( 'wi_auto_close_live_end_unix' ) ) {
+			$out['end_ts'] = (int) wi_auto_close_live_end_unix( $webinar );
+		}
+		if ( $out['end_ts'] < 1 && $out['start_ts'] > 0 ) {
+			// A live run with no stored duration: the room's own minimum (60 min, the same
+			// default prepare_live_event() uses) keeps the fallback from becoming "forever".
+			$duration = isset( $webinar->webinar_start_duration ) ? absint( $webinar->webinar_start_duration ) : 0;
+			if ( $duration < 1 ) {
+				$duration = 60;
+			}
+			$out['end_ts'] = $out['start_ts'] + ( $duration * 60 );
+		}
+		if ( $out['end_ts'] < 1 || $out['end_ts'] < time() ) {
+			// Der Lauf ist vorbei (oder es gab keinen). Bei einem WIEDERKEHRENDEN Webinar ist das
+			// kein Grund aufzugeben: es gibt einen NAECHSTEN Termin, und der ist das Fenster.
+			$next = self::commerce_coupon_next_recurring_run( $webinar );
+			if ( $next['end_ts'] > time() ) {
+				return $next;
+			}
+			// Kein kommender Termin: nie einen erfundenen Stichtag setzen.
+			return array( 'start_ts' => 0, 'end_ts' => 0 );
+		}
+		return $out;
+	}
+
+	/**
+	 * Der NAECHSTE Termin eines wiederkehrenden Webinars als Fenster (#Recurring-Voucher, 2026-10-08).
+	 *
+	 * Liest die Serien-Zeiten, die das Webinar selbst schon kennt — nie eine zweite Zeitrechnung.
+	 * Zwei Quellen, in dieser Reihenfolge:
+	 *
+	 *   1. WiEventSchedule: die Serien-Bloecke (`schedule`-Feld der Kampagne). Das ist die
+	 *      Autoritaet, die auch die Anmeldeseite und der Countdown lesen.
+	 *   2. Der naechste Air-Time-Block aus den Blöcken der Kampagne, wenn WiEventSchedule keine
+	 *      Antwort hat (aeltere Kampagne, fremder Aufbau).
+	 *
+	 * Ein kommender Termin wird als start→end geliefert. Findet sich keiner, bleibt es bei 0/0 —
+	 * der Aufrufer verweigert dann, statt einen Stichtag zu erfinden.
+	 *
+	 * @param object $webinar Campaign.
+	 * @return array{start_ts:int,end_ts:int}
+	 */
+	private static function commerce_coupon_next_recurring_run( $webinar ) {
+		$none = array( 'start_ts' => 0, 'end_ts' => 0 );
+		if ( ! is_object( $webinar ) ) {
+			return $none;
+		}
+		// Nur wiederkehrende Webinare haben einen "naechsten" Lauf. Ein einmaliger Termin, der
+		// vorbei ist, ist wirklich vorbei — dann gilt weiterhin: kein Fenster.
+		//
+		// #Recurring-Voucher (2026-10-08): WI kennt zwei Schreibweisen fuer "wiederkehrend":
+		//   - ein EVERGREEN/Auto-Webinar (webinar_date = 'AUTO'): es laeuft immer wieder, das ist
+		//     seine Natur. Gemessen: 74 solche Kampagnen auf der QA, keine einzige trug
+		//     schedule_kind.
+		//   - ein festes Webinar mit schedule_kind = 'recurring'.
+		// Beide bekommen hier den naechsten Termin — sonst waere der Gutschein nach dem ersten
+		// Lauf fuer immer tot, und die Kasse sagte "only valid during the webinar window".
+		$kind = '';
+		if ( isset( $webinar->schedule_kind ) ) {
+			$kind = strtolower( trim( (string) $webinar->schedule_kind ) );
+		}
+		if ( '' === $kind && 'evergreen' === self::commerce_engine( $webinar ) ) {
+			$kind = 'recurring';
+		}
+		if ( 'recurring' !== $kind ) {
+			return $none;
+		}
+
+		$tz_name = '';
+		if ( isset( $webinar->webinar_timezone ) && '' !== trim( (string) $webinar->webinar_timezone ) ) {
+			$tz_name = trim( (string) $webinar->webinar_timezone );
+		} elseif ( isset( $webinar->timezone ) && '' !== trim( (string) $webinar->timezone ) ) {
+			$tz_name = trim( (string) $webinar->timezone );
+		}
+		try {
+			$tz = ( '' !== $tz_name ) ? new DateTimeZone( $tz_name ) : new DateTimeZone( 'UTC' );
+		} catch ( Exception $e ) {
+			$tz = new DateTimeZone( 'UTC' );
+		}
+
+		// Die Bloecke: WebinarIgnition speichert sie als Liste mit 'time' und 'weekdays'.
+		$blocks = array();
+		if ( isset( $webinar->schedule ) ) {
+			$blocks = maybe_unserialize( $webinar->schedule );
+		}
+		if ( ! is_array( $blocks ) || empty( $blocks ) ) {
+			// Die aeltere Ablage: die Bloecke stehen als JSON in einem Feld.
+			foreach ( array( 'webinar_recurring_schedule', 'schedule_blocks', 'auto_action_schedule' ) as $key ) {
+				if ( isset( $webinar->$key ) && '' !== trim( (string) $webinar->$key ) ) {
+					$try = json_decode( (string) $webinar->$key, true );
+					if ( is_array( $try ) && ! empty( $try ) ) {
+						$blocks = $try;
+						break;
+					}
+				}
+			}
+		}
+		// #Recurring-Voucher: die WI-eigene Ablage wiederkehrender Air-Times. Gemessen auf
+		// Kampagne 10 (Evergreen): auto_time_1/2/3 = "16:00", "18:00", "20:00" — taeglich, ohne
+		// Wochentage. Das ist die Form, die die Anmeldeseite selbst anbietet, also die Autoritaet.
+		if ( ! is_array( $blocks ) || empty( $blocks ) ) {
+			$times = array();
+			for ( $i = 1; $i <= 10; $i++ ) {
+				$key = 'auto_time_' . $i;
+				if ( isset( $webinar->$key ) && '' !== trim( (string) $webinar->$key ) ) {
+					$times[] = array( 'time' => trim( (string) $webinar->$key ), 'weekdays' => array() );
+				}
+			}
+			if ( ! empty( $times ) ) {
+				$blocks = $times;
+			}
+		}
+		if ( ! is_array( $blocks ) || empty( $blocks ) ) {
+			return $none;
+		}
+
+		$duration = isset( $webinar->webinar_start_duration ) ? absint( $webinar->webinar_start_duration ) : 0;
+		if ( $duration < 1 ) {
+			$duration = 60;
+		}
+
+		$now  = time();
+		$best = 0;
+		foreach ( $blocks as $block ) {
+			if ( ! is_array( $block ) ) {
+				continue;
+			}
+			$time = isset( $block['time'] ) ? trim( (string) $block['time'] ) : '';
+			if ( '' === $time || ! preg_match( '/^(\d{1,2}):(\d{2})$/', $time, $m ) ) {
+				continue;
+			}
+			$hour   = min( 23, (int) $m[1] );
+			$minute = min( 59, (int) $m[2] );
+			$days   = isset( $block['weekdays'] ) && is_array( $block['weekdays'] ) ? $block['weekdays'] : array();
+			$map    = array( 'sun' => 0, 'mon' => 1, 'tue' => 2, 'wed' => 3, 'thu' => 4, 'fri' => 5, 'sat' => 6 );
+
+			// Die naechsten 8 Tage ab heute pruefen: deckt jeden Wochentag genau einmal ab.
+			for ( $add = 0; $add <= 7; $add++ ) {
+				$candidate = new DateTimeImmutable( 'now', $tz );
+				$candidate = $candidate->modify( '+' . $add . ' day' )->setTime( $hour, $minute );
+				$dow       = (int) $candidate->format( 'w' );
+				if ( ! empty( $days ) ) {
+					$ok = false;
+					foreach ( $days as $d ) {
+						$key = strtolower( substr( trim( (string) $d ), 0, 3 ) );
+						if ( isset( $map[ $key ] ) && $map[ $key ] === $dow ) {
+							$ok = true;
+							break;
+						}
+						// Numerische Wochentage (0-6) ebenfalls akzeptieren.
+						if ( is_numeric( $d ) && (int) $d === $dow ) {
+							$ok = true;
+							break;
+						}
+					}
+					if ( ! $ok ) {
+						continue;
+					}
+				}
+				$ts = (int) $candidate->getTimestamp();
+				// Der Lauf muss noch kommen (oder gerade laufen) — sonst ist er kein Fenster.
+				if ( $ts + ( $duration * 60 ) > $now && ( 0 === $best || $ts < $best ) ) {
+					$best = $ts;
+				}
+				break; // pro Block nur der naechste passende Tag
+			}
+		}
+
+		if ( $best < 1 ) {
+			return $none;
+		}
+		return array( 'start_ts' => $best, 'end_ts' => $best + ( $duration * 60 ) );
+	}
+
+	/**
+	 * The voucher part of the report when the offer was NOT placed (#woo-cta-coupon-place).
+	 *
+	 * Nothing was sent to the shop and nothing was created there — that is the whole point: a
+	 * coupon in the host's WooCommerce is a real object, and an offer that never reached the
+	 * participant must not leave one behind. The report keeps the SAME shape as
+	 * sync_commerce_coupon(), so every caller and every surface reads it identically: empty
+	 * 'codes'/'usable_codes' (no code may reach a URL) and the honest reason why none exists.
+	 *
+	 * A preset that asked for no voucher keeps the untouched answer ('no voucher in the preset'),
+	 * so no notice ever talks about a voucher nobody wanted.
+	 *
+	 * @param array $frame           Sanitized commerce frame.
+	 * @param bool  $room_cta_off    The live room's CTA core is off (live_stats = 'disabled').
+	 * @param bool  $blocked_by_host The visible slot belongs to the host.
+	 * @return array Same shape as sync_commerce_coupon().
+	 */
+	private static function commerce_coupon_not_placed( $frame, $room_cta_off, $blocked_by_host ) {
+		$out = array(
+			'attempted'     => false,
+			'sent'          => false,
+			'ok'            => false,
+			'handled'       => false,
+			'bridge_ok'     => false,
+			'error_code'    => '',
+			'codes'         => array(),
+			'usable_codes'  => array(),
+			'window_source' => '',
+			'window_start_ts' => 0,
+			'window_end_ts' => 0,
+			// #FUND-KLON: nothing was sent, so no code of another webinar was touched — the shape
+			// stays the same as sync_commerce_coupon()'s for every caller and every surface.
+			'code_replaced' => '',
+			'foreign_owner' => 0,
+			// Deliberately '': sync_commerce_coupon() uses this field for its OWN refusals
+			// ('no_window' / 'foreign_shop'), and the surfaces map those to their own sentences.
+			// Here the placement IS the reason, and the notice already names it — 'reason' below
+			// carries it into the voucher sentence.
+			'refused'       => '',
+			'results'       => array(),
+			'payloads'      => array(),
+			'reason'        => 'no voucher in the preset',
+		);
+		if ( ! is_array( $frame ) || empty( $frame['coupon'] ) || ! is_array( $frame['coupon'] ) ) {
+			return $out;
+		}
+		if ( $room_cta_off ) {
+			$out['reason'] = 'the offer was NOT placed: the live room shows no CTA while "Live participant statistics" is set to "disabled"';
+		} elseif ( $blocked_by_host ) {
+			$out['reason'] = 'the offer was NOT placed because the visible offer is your own';
+		} else {
+			$out['reason'] = 'the offer was NOT placed, so no voucher was created';
+		}
+		return $out;
+	}
+
+	/**
+	 * Hand the webinar voucher(s) to the shop side (S) over the bridge and report back the
+	 * code(s) the CTA URL must carry (#woo-cta-coupon).
+	 *
+	 * Never blocks, never fatals. Every missing piece — no bridge at all, bridge not
+	 * connected, a transport that refuses to hand the request over — degrades to "nothing
+	 * created", and the CTA still stands (simply without a voucher parameter). Coupons are
+	 * never deleted anywhere here; only created or refreshed.
+	 *
+	 * The report carries a real verdict per coupon (contract §3b): 'handled' is true only
+	 * when the shop confirmed that a receiver created the code, 'sent' means the same thing
+	 * now. A dispatched-but-unanswered request never sets either — the console must be able
+	 * to say "the shop did not create the code" instead of claiming it did.
+	 *
+	 * Two lists come back, and they mean different things:
+	 *   'codes'        — what the preset asked for (the pairing product → code as configured).
+	 *   'usable_codes' — the subset that may go into the CTA URL: confirmed by the shop
+	 *                    (ok + handled), or a code the host keeps in his own shop (no value
+	 *                    set, so nothing was ever created here).
+	 * A code that is not in 'usable_codes' is never written into a URL — that is the whole
+	 * point: no silent voucher that only fails at the checkout.
+	 *
+	 * #woo-cta-window: a coupon needs a bounded window. The host's own window wins; what he
+	 * left empty is filled from the campaign's live run (start → planned end). If no END can
+	 * be determined (an evergreen campaign with no window), nothing is created at all: a code
+	 * without an end would stay valid for as long as the token, which is the opposite of "the
+	 * webinar price".
+	 *
+	 * #FUND-KLON (2026-09-28): the code that is handed over must be THIS campaign's. A clone
+	 * inherits the parent's stored voucher, so the stored code is checked against its recorded
+	 * campaign ('code_campaign') before it is reused — and for presets written before that field
+	 * existed, the shop's own answer ('code_foreign_campaign' plus the owner it names) triggers ONE
+	 * retry with a freshly minted code. 'code_replaced' carries the code that was not reused, so the
+	 * surfaces can say it in one sentence. A coupon of the HOST's own (no campaign on it) and an
+	 * explicit takeover are never repaired this way.
+	 *
+	 * @param int   $campaign_id Campaign id (payload field 'campaign_id').
+	 * @param array $frame       Sanitized commerce frame.
+	 * @return array{attempted:bool,sent:bool,ok:bool,handled:bool,reason:string,codes:array<int,string>,usable_codes:array<int,string>,results:array,payloads:array,window_source:string,window_start_ts:int,window_end_ts:int,refused:string,code_replaced:string,foreign_owner:int}
+	 *               refused: '' | 'no_window' (no end to hold the price) | 'foreign_shop' |
+ *                        'no_shop_configured' (no paired shop, so no voucher anywhere) |
+ *                        'invalid_shop_url' (no host name at all — a relative address such as
+ *                        "/checkout/" cannot be checked out anywhere)
+	 *               (the offer points at a shop this site cannot create a voucher in).
+	 *               code_replaced: the stored code that belongs to ANOTHER webinar and was therefore
+	 *               not reused ('' otherwise); foreign_owner: that campaign's id, as the shop named it.
+	 */
+	public static function sync_commerce_coupon( $campaign_id, $frame ) {
+		$out = array(
+			'attempted' => false,
+			'sent'      => false,
+			'ok'        => false,
+			'handled'   => false,
+			'bridge_ok' => false,
+			'reason'    => '',
+			'error_code' => '',
+			'codes'     => array(),
+			'usable_codes' => array(),
+			'window_source' => '',
+			'window_start_ts' => 0,
+			'window_end_ts' => 0,
+			'refused'   => '',
+			// #FUND-KLON: the code that was stored here but belongs to ANOTHER webinar and was
+			// therefore not reused ('' = nothing was replaced). The notice tells the host in one
+			// sentence; 'foreign_owner' names the campaign the shop reported.
+			'code_replaced' => '',
+			'foreign_owner' => 0,
+			'results'   => array(),
+			'payloads'  => array(),
+		);
+		if ( ! is_array( $frame ) || empty( $frame['coupon'] ) || ! is_array( $frame['coupon'] ) ) {
+			$out['reason'] = 'no voucher in the preset';
+			return $out;
+		}
+		// A voucher is only handled for WooCommerce: this file creates a Woo coupon, and only
+		// the 'woo' URL knows the parameter that applies it. A Digistore/URL preset carrying a
+		// coupon would otherwise mint a shop coupon nothing ever uses.
+		if ( ! empty( $frame['provider'] ) && 'woo' !== $frame['provider'] ) {
+			$out['reason'] = 'voucher is only handled for WooCommerce';
+			return $out;
+		}
+		$coupon   = $frame['coupon'];
+		$products = ( isset( $frame['products'] ) && is_array( $frame['products'] ) ) ? $frame['products'] : array();
+		$amount   = isset( $coupon['amount'] ) ? (float) $coupon['amount'] : 0.0;
+		$type     = isset( $coupon['type'] ) ? (string) $coupon['type'] : 'percent';
+		$mode     = isset( $coupon['mode'] ) ? (string) $coupon['mode'] : 'all';
+		$code     = isset( $coupon['code'] ) ? (string) $coupon['code'] : '';
+		$given    = ( isset( $coupon['codes'] ) && is_array( $coupon['codes'] ) ) ? $coupon['codes'] : array();
+
+		// Which code sits on which product? ('all' → the same code everywhere; 'per_product'
+		// → one per product, so a leaked code cannot discount the whole shop.)
+		$by_product = array();
+		if ( 'per_product' === $mode && ! empty( $products ) ) {
+			foreach ( $products as $product_id ) {
+				$product_id = (int) $product_id;
+				$one        = isset( $given[ $product_id ] ) ? (string) $given[ $product_id ] : '';
+				if ( '' === $one && '' !== $code ) {
+					$one = $code . '-' . $product_id;
+				}
+				if ( '' === $one ) {
+					// #CTA-neu: the code this campaign already created for this product is reused —
+					// a second run must not mint a second coupon in the host's shop. #FUND-KLON: only
+					// when it really belongs to THIS campaign; otherwise a new one is minted below.
+					$stored = self::commerce_stored_coupon_code_for_run( $campaign_id, array( $product_id ) );
+					$one    = (string) $stored['code'];
+					if ( '' !== $stored['foreign'] ) {
+						$out['code_replaced'] = (string) $stored['foreign'];
+						$out['foreign_owner'] = (int) $stored['owner'];
+					}
+				}
+				if ( '' === $one && function_exists( 'wi_woo_cta_coupon_generate_code' ) ) {
+					$one = (string) wi_woo_cta_coupon_generate_code( $campaign_id, array( $product_id ) );
+				}
+				if ( '' !== $one ) {
+					$by_product[ $product_id ] = $one;
+				}
+			}
+		} else {
+			$one = $code;
+			if ( '' === $one && $amount > 0 ) {
+				// #CTA-neu: same rule for the one-code preset — the campaign's own code is reused.
+				// #FUND-KLON: a code stored here that belongs to ANOTHER campaign is not reused; the
+				// new code is minted just below, and the report names the one that was not reused.
+				$stored = self::commerce_stored_coupon_code_for_run( $campaign_id, $products );
+				$one    = (string) $stored['code'];
+				if ( '' !== $stored['foreign'] ) {
+					$out['code_replaced'] = (string) $stored['foreign'];
+					$out['foreign_owner'] = (int) $stored['owner'];
+				}
+			}
+			if ( '' === $one && $amount > 0 && function_exists( 'wi_woo_cta_coupon_generate_code' ) ) {
+				$one = (string) wi_woo_cta_coupon_generate_code( $campaign_id, $products );
+			}
+			if ( '' !== $one ) {
+				if ( empty( $products ) ) {
+					$by_product[0] = $one; // no product list → one code for the whole shop
+				} else {
+					foreach ( $products as $product_id ) {
+						$by_product[ (int) $product_id ] = $one;
+					}
+				}
+			}
+		}
+		$out['codes'] = $by_product;
+		if ( empty( $by_product ) ) {
+			$out['reason'] = 'no voucher code';
+			return $out;
+		}
+		if ( $amount <= 0 ) {
+			// A code without a value is a coupon the host manages himself in the shop —
+			// reference it in the URL, but never invent one on the far side.
+			$out['reason']       = 'code only (host-managed) — nothing created';
+			$out['usable_codes'] = $by_product;
+			$out['window_source'] = 'host-managed';
+			return $out;
+		}
+
+		// #FUND3-honest (2026-09-28): the bridge reaches exactly ONE shop — the configured
+		// origin (wi_bridge_origin_shop(): WI_BRIDGE_SHOP_URL or the `wi_bridge_shop_url` option).
+		// There is deliberately NO factory default any more (a site that only set the secret must
+		// not silently trust a third-party domain), so the origin can be empty. That case must be
+		// said out loud instead of falling through: with '' the comparison below would never match
+		// and the host would get a misleading "created" path for a voucher this site cannot issue.
+		// An offer that points at a FOREIGN shop must therefore not send anything: the coupon would
+		// be created in OUR shop while the buyer checks out in his — a voucher that does not
+		// exist where it is needed, reported as "created". Refuse it and say so; the offer still
+		// stands, simply without a voucher. (A code the host keeps in his own shop never reaches
+		// this point — that path returned above and sends nothing either way.)
+		$frame_host  = self::commerce_url_host( isset( $frame['url'] ) ? (string) $frame['url'] : '' );
+		$bridge_host = function_exists( 'wi_bridge_origin_shop' )
+			? self::commerce_url_host( (string) wi_bridge_origin_shop() )
+			: '';
+		// #FUND-ohne-host (2026-09-29): an address WITHOUT a host is not a shop. The two guards
+		// below used to hang on `'' !== $frame_host`, so a relative value such as "/checkout/"
+		// (esc_url_raw() leaves it untouched — wp_parse_url() then finds no host) slipped past
+		// BOTH of them: no 'foreign_shop', no 'no_shop_configured', and a voucher was created in
+		// the paired shop although the link can never apply it — while the console's own
+		// conditioning block said "without a voucher". A missing or relative address now grips
+		// exactly as hard as a foreign one, and it says WHY.
+		if ( '' === $frame_host ) {
+			$out['refused'] = 'invalid_shop_url';
+			$out['reason']  = __( 'the offer does not name a shop address with a host name — a relative address such as "/checkout/" cannot be checked out anywhere, so no voucher was created for it', 'webinar-ignition' );
+			return $out;
+		}
+		if ( '' === $bridge_host ) {
+			// No paired shop configured: no voucher can be created anywhere. name it.
+			$out['refused'] = 'no_shop_configured';
+			$out['reason']  = __( 'this site has no paired shop configured, so no voucher can be created for this offer', 'webinar-ignition' );
+			return $out;
+		}
+		if ( $frame_host !== $bridge_host ) {
+			$out['refused'] = 'foreign_shop';
+			$out['reason']  = sprintf(
+				/* translators: 1: the shop the offer points at, 2: the shop this site can create vouchers in */
+				__( 'the offer points at %1$s, but this site can only create vouchers in %2$s', 'webinar-ignition' ),
+				$frame_host,
+				$bridge_host
+			);
+			return $out;
+		}
+
+		// #woo-cta-window: the price is held by a window, never by the token alone. Host window
+		// first; the campaign's own run fills what he left empty.
+		$window_ts = self::commerce_coupon_window( $campaign_id, isset( $frame['window'] ) ? $frame['window'] : array() );
+		$out['window_source']   = (string) $window_ts['source'];
+		$out['window_start_ts'] = (int) $window_ts['start_ts'];
+		$out['window_end_ts']   = (int) $window_ts['end_ts'];
+		if ( $out['window_end_ts'] < 1 ) {
+			// No end = the code would stay usable for as long as the token (30 days). Refuse to
+			// create it and say why: the offer goes out without a voucher, and the host is told
+			// that no discount applies instead of being told the offer "still works".
+			// #woo-cta-window (2026-09-28, Tobias): this is the ONLY case left in which no
+			// voucher appears — an automated webinar has no end of its own. The sentence says
+			// WHY (and names the one thing that would change it) instead of blaming the host.
+			$out['refused'] = 'no_window';
+			$out['reason']  = self::commerce_campaign_is_evergreen( $campaign_id )
+				? 'this is an automated webinar: it has no end of its own to hold the price to — enter a "Valid until" on the offer if the webinar price should stay valid'
+				: 'this campaign has no webinar end to fall back to and no "Valid until" was given';
+			return $out;
+		}
+		$expires_ts = (int) $window_ts['end_ts'];
+
+		$grouped = array();
+		foreach ( $by_product as $product_id => $one_code ) {
+			if ( ! isset( $grouped[ $one_code ] ) ) {
+				$grouped[ $one_code ] = array();
+			}
+			if ( (int) $product_id > 0 ) {
+				$grouped[ $one_code ][] = (int) $product_id;
+			}
+		}
+		foreach ( $grouped as $one_code => $product_ids ) {
+			$out['payloads'][] = self::commerce_coupon_payload( $campaign_id, $one_code, $product_ids, $amount, $type, $window_ts, $frame, $mode, ! empty( $coupon['takeover'] ) );
+		}
+
+		$out['attempted'] = true;
+		if ( ! function_exists( 'wi_bridge_send' ) ) {
+			$out['reason'] = 'bridge not loaded';
+			return $out;
+		}
+		if ( function_exists( 'wi_bridge_is_connected' ) && ! wi_bridge_is_connected() ) {
+			$out['reason'] = 'bridge not connected';
+			return $out;
+		}
+
+		// One call per coupon (mode 'all' → exactly one) and a PER-COUPON verdict, because
+		// "the request went out" is not "the shop created the code" (contract §3b).
+		foreach ( $out['payloads'] as $payload ) {
+			$answer = self::commerce_coupon_send( $payload );
+			$out['results'][] = array(
+				'code'    => (string) $payload['code'],
+				'ok'      => ! empty( $answer['ok'] ),
+				'handled' => ! empty( $answer['handled'] ),
+				'transport_ok' => ! empty( $answer['transport_ok'] ),
+				'result'  => isset( $answer['result'] ) ? $answer['result'] : null,
+				'error'   => (string) $answer['error'],
+				// The shop's own verdict word (#FUND1: 'code_not_ours' = the code belongs to the
+				// host's own coupon and was left untouched). Kept apart from the human 'error'
+				// text so the surfaces can name the state instead of parsing a sentence.
+				'error_code' => (string) $answer['error_code'],
+				// #FUND-KLON: the campaign the existing coupon belongs to, as the shop named it
+				// (0 = no campaign on it, i.e. a coupon of the host's own).
+				'owner_campaign' => (int) $answer['owner_campaign'],
+				'replaced_code'  => '',
+			);
+		}
+
+		// #FUND-KLON (2026-09-28): a code that lives in the shop as ANOTHER webinar's voucher is
+		// NOT reused. The shop names the owner ('owner_campaign'), so a NEW code for THIS campaign
+		// is created and sent once instead — the clone gets its own voucher, and the parent's
+		// coupon stays exactly as it is. Two things are deliberately NOT repaired here:
+		//   · a coupon of the HOST's own (no campaign on it, owner 0) — his verdict stands, his
+		//     coupon is never rewritten, and the offer goes out without a voucher as before;
+		//   · an explicit "Use my existing coupon with this code" (takeover): a foreign campaign's
+		//     voucher is refused, not silently exchanged for a new code.
+		if ( empty( $coupon['takeover'] ) && function_exists( 'wi_woo_cta_coupon_generate_code' ) ) {
+			foreach ( $out['results'] as $index => $one_result ) {
+				$word = (string) $one_result['error_code'];
+				if ( 'code_not_ours' !== $word && 'code_foreign_campaign' !== $word ) {
+					continue;
+				}
+				if ( (int) $one_result['owner_campaign'] < 1 ) {
+					continue; // a coupon of the host's own: not ours to replace
+				}
+				$old_code = (string) $one_result['code'];
+				$new_code = (string) wi_woo_cta_coupon_generate_code(
+					$campaign_id,
+					isset( $grouped[ $old_code ] ) ? $grouped[ $old_code ] : array()
+				);
+				if ( '' === $new_code || $new_code === $old_code ) {
+					continue;
+				}
+				$product_ids = isset( $grouped[ $old_code ] ) ? $grouped[ $old_code ] : array();
+				$retry_payload = self::commerce_coupon_payload( $campaign_id, $new_code, $product_ids, $amount, $type, $window_ts, $frame, $mode, false );
+				$out['payloads'][] = $retry_payload;
+				$answer = self::commerce_coupon_send( $retry_payload );
+				$out['results'][ $index ] = array(
+					'code'    => $new_code,
+					'ok'      => ! empty( $answer['ok'] ),
+					'handled' => ! empty( $answer['handled'] ),
+					'transport_ok' => ! empty( $answer['transport_ok'] ),
+					'result'  => isset( $answer['result'] ) ? $answer['result'] : null,
+					'error'   => (string) $answer['error'],
+					'error_code' => (string) $answer['error_code'],
+					'owner_campaign' => (int) $answer['owner_campaign'],
+					'replaced_code'  => $old_code,
+				);
+				// The one sentence for the host, and the code the URL has to carry: both follow the
+				// NEW code — the old one exists in the shop, just for a different webinar.
+				$out['code_replaced'] = $old_code;
+				$out['foreign_owner'] = (int) $one_result['owner_campaign'];
+				foreach ( $by_product as $one_product_id => $one_product_code ) {
+					if ( (string) $one_product_code === $old_code ) {
+						$by_product[ (int) $one_product_id ] = $new_code;
+					}
+				}
+				$grouped[ $new_code ] = $product_ids;
+				unset( $grouped[ $old_code ] );
+			}
+			$out['codes'] = $by_product;
+		}
+
+		// The verdicts are read AFTER the retry: a replaced result must not leave its old refusal
+		// standing (that would report 'code_taken' for a voucher that now exists).
+		$ok_all      = true;
+		$handled_all = true;
+		$bridge_all  = true;
+		$first_error = '';
+		$first_error_code = '';
+		foreach ( $out['results'] as $one_result ) {
+			if ( empty( $one_result['ok'] ) ) {
+				$ok_all = false;
+			}
+			if ( empty( $one_result['handled'] ) ) {
+				$handled_all = false;
+			}
+			if ( empty( $one_result['transport_ok'] ) ) {
+				$bridge_all = false;
+			}
+			if ( '' === $first_error && '' !== (string) $one_result['error'] ) {
+				$first_error = (string) $one_result['error'];
+			}
+			if ( '' === $first_error_code && '' !== (string) $one_result['error_code'] ) {
+				$first_error_code = (string) $one_result['error_code'];
+			}
+		}
+
+		$out['ok']       = $ok_all;
+		$out['handled']  = $handled_all;
+		// Machine-readable reason of the FIRST refusal — 'code_not_ours' lets the console and
+		// the agent tell "your own coupon was left alone" from every other failure (#FUND1).
+		$out['error_code'] = $first_error_code;
+		// Did the bridge reach a shop that answered? Separates "nobody created it" from
+		// "we could not even ask" — two different sentences in front of the host.
+		$out['bridge_ok'] = $bridge_all;
+		// 'sent' keeps its old name but now means exactly what it always should have meant:
+		// the shop CONFIRMED that the code was created. Never set from "request dispatched".
+		$out['sent'] = $ok_all && $handled_all;
+
+		// Only a code the shop confirmed reaches the URL (#woo-cta-coupon). Per code, not
+		// all-or-nothing: in a per-product preset the shop may have answered for one code and
+		// failed the other — the confirmed one still applies.
+		$usable = array();
+		foreach ( $out['results'] as $one_result ) {
+			if ( empty( $one_result['ok'] ) || empty( $one_result['handled'] ) ) {
+				continue;
+			}
+			foreach ( $by_product as $one_product_id => $one_code ) {
+				if ( (string) $one_code === (string) $one_result['code'] ) {
+					$usable[ (int) $one_product_id ] = $one_code;
+				}
+			}
+		}
+		$out['usable_codes'] = $usable;
+
+		if ( $out['sent'] ) {
+			$out['reason'] = 'the shop created the code';
+		} elseif ( ! $handled_all ) {
+			$out['reason'] = ( '' !== $first_error )
+				? $first_error
+				: 'no receiver on the shop answered (nothing created it)';
+		} elseif ( ! $ok_all ) {
+			$out['reason'] = ( '' !== $first_error ) ? $first_error : 'the shop reported a failure';
+		}
+		return $out;
+	}
+
+	/**
+	 * The bare host of a URL, for the one comparison that decides whether the bridge may send
+	 * anything at all (see the foreign-shop guard in sync_commerce_coupon()).
+	 *
+	 * Only the host is compared: the same shop may serve its checkout under any path
+	 * (/checkout/, /shop/checkout/, …), and a scheme difference (http vs https) says nothing
+	 * about WHICH shop it is. 'www.' is ignored for the same reason. '' when the URL carries no
+	 * readable host — the caller then makes no claim either way.
+	 *
+	 * @param string $url URL.
+	 * @return string lowercase host without a leading 'www.', or ''.
+	 */
+	private static function commerce_url_host( $url ) {
+		$url  = trim( (string) $url );
+		if ( '' === $url ) {
+			return '';
+		}
+		$host = function_exists( 'wp_parse_url' )
+			? wp_parse_url( $url, PHP_URL_HOST )
+			: parse_url( $url, PHP_URL_HOST );
+		$host = strtolower( trim( (string) $host ) );
+		if ( 0 === strpos( $host, 'www.' ) ) {
+			$host = substr( $host, 4 );
+		}
+		return $host;
+	}
+
+	/**
+	 * ONE create_coupon payload for the shop (contract keys + the additive window keys).
+	 *
+	 * The ONE place a payload is built: the first call and the #FUND-KLON retry with a new code
+	 * therefore cannot describe two different vouchers (same amount, same window, same products).
+	 *
+	 * @param int    $campaign_id Campaign id.
+	 * @param string $code        Coupon code.
+	 * @param int[]  $product_ids Product ids the code applies to (empty = any cart).
+	 * @param float  $amount      Discount value.
+	 * @param string $type        'percent' | 'fixed'.
+	 * @param array  $window_ts   {start_ts,end_ts,source} from commerce_coupon_window().
+	 * @param array  $frame       Commerce frame (its 'window' travels along for the far side).
+	 * @param string $mode        'all' | 'per_product'.
+	 * @param bool   $takeover    The host's explicit "take my existing coupon" switch.
+	 * @return array
+	 */
+	private static function commerce_coupon_payload( $campaign_id, $code, $product_ids, $amount, $type, $window_ts, $frame, $mode, $takeover ) {
+		return array(
+			'campaign_id' => (int) $campaign_id,
+			'code'        => (string) $code,
+			'amount'      => $amount,
+			'type'        => ( 'fixed' === $type ) ? 'fixed' : 'percent',
+			'product_ids' => array_values( array_map( 'intval', (array) $product_ids ) ),
+			'expires_ts'  => (int) $window_ts['end_ts'],
+			// Additive keys: Strang B's own shop-side executor reads them to hold the
+			// window on the minute; a handler that ignores them still gets the contract
+			// fields above and works.
+			'starts_ts'   => (int) $window_ts['start_ts'],
+			'window'      => isset( $frame['window'] ) ? $frame['window'] : array(),
+			// Additive: says where the window came from ('host' / 'webinar' / 'host+webinar')
+			// so the far side can log why a price is held — the shop itself only needs the
+			// two timestamps.
+			'window_source' => (string) $window_ts['source'],
+			'mode'        => (string) $mode,
+			// #FUND1: the host's explicit confirmation that a coupon of HIS with this code
+			// may be taken over. Without it the shop leaves his coupon exactly as it is and
+			// answers 'code_not_ours'.
+			'takeover'    => ! empty( $takeover ),
+		);
+	}
+
+	/**
+	 * Hand ONE create_coupon payload to the shop and bring back a verdict.
+	 *
+	 * Contract §3b makes wi_bridge_send() synchronous for create_coupon and gives it
+	 * {ok, handled, result, error} — that is the primary path and it carries the real
+	 * verdict. Only a bridge that still answers the old bool shape (a mixed-version window
+	 * during a deploy) has no verdict to give; then the blocking variant A provides
+	 * (wi_bridge_post_signed, which returns the receiver's JSON) is asked once. create_coupon
+	 * is idempotent by code (create-or-update, never delete), so that second call cannot
+	 * produce a second coupon. If neither answer carries a verdict, this reports "the bridge
+	 * cannot report a result" — never a claim that the code exists.
+	 *
+	 * @param array $payload create_coupon payload (contract keys + Strang B's additive ones).
+	 * @return array{ok:bool,handled:bool,result:mixed,error:string,error_code:string,owner_campaign:int,mode:string}
+	 */
+	private static function commerce_coupon_send( $payload ) {
+		$out = array(
+			'ok'      => false,
+			'handled' => false,
+			'result'  => null,
+			'error'   => '',
+			// The shop's own machine-readable verdict word (e.g. 'code_not_ours', #FUND1), kept
+			// apart from the human sentence in 'error' so a caller can name the state.
+			'error_code' => '',
+			// #FUND-KLON: the campaign the existing coupon belongs to, as the shop reported it
+			// (0 = the coupon carries no campaign, i.e. it is the host's own).
+			'owner_campaign' => 0,
+			'mode'    => 'send',
+			// Did the bridge get an answer at all? Only the blocking fallback can know.
+			'transport_ok' => false,
+		);
+
+		$sent = null;
+		try {
+			$sent = wi_bridge_send( 'create_coupon', $payload );
+		} catch ( Throwable $e ) {
+			// A transport that throws must not take the CTA down with it.
+			$out['error'] = 'bridge threw';
+			return $out;
+		}
+
+		// §3b shape: {ok, handled, result, error} — the verdict is right here.
+		if ( is_array( $sent ) && ( array_key_exists( 'handled', $sent ) || array_key_exists( 'result', $sent ) ) ) {
+			$result  = array_key_exists( 'result', $sent ) ? $sent['result'] : null;
+			$error   = isset( $sent['error'] ) ? (string) $sent['error'] : '';
+			$created = ! empty( $sent['handled'] );
+			// 'handled' says a receiver ANSWERED; the receiver's own 'ok' says whether it
+			// could create the code (a shop without WooCommerce answers handled:true,
+			// ok:false). Only both together mean "the code exists".
+			if ( is_array( $result ) && array_key_exists( 'ok', $result ) && empty( $result['ok'] ) ) {
+				$created = false;
+				if ( '' === $error && ! empty( $result['error'] ) ) {
+					$error = (string) $result['error'];
+				}
+			}
+			return array(
+				'ok'          => ! empty( $sent['ok'] ) && $created,
+				'handled'     => $created,
+				// The bridge's OWN verdict: did the request get an answer at all? Kept
+				// separately, because "nobody created it" and "we could not even ask" need
+				// different words in front of the host.
+				'transport_ok' => ! empty( $sent['ok'] ),
+				'result'      => $result,
+				'error'       => $error,
+				'error_code'  => ( is_array( $result ) && ! empty( $result['error'] ) ) ? (string) $result['error'] : '',
+				// #FUND-KLON: the campaign the existing coupon belongs to (0 = the host's own).
+				'owner_campaign' => ( is_array( $result ) && ! empty( $result['owner_campaign'] ) ) ? absint( (string) $result['owner_campaign'] ) : 0,
+				'mode'        => 'send',
+			);
+		}
+		if ( is_wp_error( $sent ) ) {
+			$out['error'] = 'transport failed';
+			return $out;
+		}
+		if ( false === $sent ) {
+			$out['error'] = 'the bridge refused to send';
+			return $out;
+		}
+
+		// Pre-§3b bridge (mixed-version window): the bool answer carried no verdict. Ask the
+		// blocking variant once — the coupon is idempotent by code, so nothing doubles.
+		if ( ! function_exists( 'wi_bridge_post_signed' ) ) {
+			$out['error'] = 'the bridge cannot report a result';
+			return $out;
+		}
+		try {
+			// Same timeout §3b uses for a synchronous action, so the fallback cannot block
+			// longer than the primary path would.
+			$timeout  = function_exists( 'wi_bridge_sync_timeout' ) ? (int) wi_bridge_sync_timeout() : null;
+			$blocking = wi_bridge_post_signed( 'create_coupon', $payload, $timeout );
+		} catch ( Throwable $e ) {
+			$out['error'] = 'bridge threw';
+			return $out;
+		}
+		if ( ! is_array( $blocking ) ) {
+			$out['error'] = 'the bridge cannot report a result';
+			return $out;
+		}
+		$body = ( isset( $blocking['response'] ) && is_array( $blocking['response'] ) ) ? $blocking['response'] : array();
+		$out['mode']         = 'post_signed';
+		$out['result']       = isset( $body['result'] ) ? $body['result'] : null;
+		$out['transport_ok'] = ! empty( $blocking['ok'] );
+		// 'handled' is only true when the shop itself says a receiver filled the result AND
+		// that receiver reported success — handled:true + ok:false means "answered, could not
+		// create it" (e.g. no WooCommerce on the shop).
+		$out['handled'] = ! empty( $body['handled'] );
+		if ( $out['handled'] && is_array( $out['result'] ) && array_key_exists( 'ok', $out['result'] ) && empty( $out['result']['ok'] ) ) {
+			$out['handled'] = false;
+		}
+		$out['ok'] = $out['transport_ok'] && ! empty( $out['handled'] );
+		if ( ! empty( $blocking['error'] ) ) {
+			$out['error'] = (string) $blocking['error'];
+		} elseif ( ! empty( $body['error'] ) ) {
+			$out['error'] = (string) $body['error'];
+		} elseif ( ! $out['handled'] && empty( $body['handled'] ) ) {
+			$out['error'] = 'no receiver on the shop answered (nothing created it)';
+		} elseif ( ! $out['handled'] && is_array( $out['result'] ) ) {
+			// The receiver answered but could not create the coupon (e.g. no WooCommerce).
+			$out['error'] = ! empty( $out['result']['error'] ) ? (string) $out['result']['error'] : 'the receiver reported a failure';
+		}
+		if ( is_array( $out['result'] ) && ! empty( $out['result']['error'] ) ) {
+			$out['error_code'] = (string) $out['result']['error'];
+		}
+		if ( is_array( $out['result'] ) && ! empty( $out['result']['owner_campaign'] ) ) {
+			// #FUND-KLON: the campaign the existing coupon belongs to (0 = the host's own).
+			$out['owner_campaign'] = absint( (string) $out['result']['owner_campaign'] );
+		}
+		return $out;
 	}
 
 	/**
@@ -12526,11 +16689,29 @@ trait WI_Capability_Kernel_Part2 {
 	 * (#P122 — a provider sending X-Frame-Options: DENY would otherwise leave the
 	 * participant looking at an empty box in the live room).
 	 *
-	 * @param string $url Final checkout URL (may still carry WI placeholders).
+	 * @param string $url    Final checkout URL (may still carry WI placeholders).
+	 * @param string $target Browsing context the click goes to. '_blank' (the default) is the
+	 *                       plain button; an iFrame NAME loads the URL INTO that frame instead,
+	 *                       so the one-click checkout happens inside the room (see
+	 *                       commerce_cta_html_for_src()). An unknown name — an older Advanced
+	 *                       iFrame that ignores the shortcode's name attribute — falls back to
+	 *                       the browser's own "open it in a new window", exactly as today.
 	 * @return string HTML anchor markup.
 	 */
-	private static function build_commerce_button_html( $url ) {
-		$has_placeholder = ( false !== strpos( $url, '{EMAIL}' ) || false !== strpos( $url, '{FIRSTNAME}' ) || false !== strpos( $url, '{LASTNAME}' ) );
+	private static function build_commerce_button_html( $url, $target = '_blank' ) {
+		// {WI_AT} belongs in this list for the same reason as the name/email placeholders:
+		// esc_url() runs the URL through a character allowlist that does NOT contain '{' or
+		// '}', so a button CTA silently turned the token into the literal "WI_AT" and every
+		// attributed purchase was lost without a single error (FUND Tor-1, 2026-09-28 —
+		// measured on demo: offers[] carried '{WI_AT}', the rendered <a href> carried 'WI_AT').
+		// #FUND3: rather than growing that name list every time a token is added, ask the
+		// general question — "does this URL still carry ANY {PLACEHOLDER}?" A Woo checkout URL
+		// carries no e-mail placeholder at all, so a list-only test is exactly how the trap
+		// stays reachable for the next token.
+		$has_placeholder = (bool) preg_match( '/\{[A-Z0-9_:]+\}/', (string) $url )
+			|| false !== strpos( $url, '{EMAIL}' )
+			|| false !== strpos( $url, '{FIRSTNAME}' )
+			|| false !== strpos( $url, '{LASTNAME}' );
 		// Same reasoning as the iframe src above — esc_url() would strip the placeholders.
 		$href = $has_placeholder ? esc_attr( $url ) : esc_url( $url );
 		// The plan asks for a button, not a bare link, and no stylesheet carries this class
@@ -12539,9 +16720,14 @@ trait WI_Capability_Kernel_Part2 {
 		$style = 'display:inline-block;padding:14px 28px;background:#6BBA40;color:#fff;'
 			. 'font-weight:600;font-size:16px;line-height:1.3;text-decoration:none;'
 			. 'border-radius:6px;text-align:center;max-width:100%;box-sizing:border-box;';
+		$target = trim( (string) $target );
+		if ( '' === $target ) {
+			$target = '_blank';
+		}
 		return sprintf(
-			'<a href="%1$s" target="_blank" rel="noopener noreferrer" class="wi-commerce-cta-btn" style="%2$s">%3$s</a>',
+			'<a href="%1$s" target="%2$s" rel="noopener noreferrer" class="wi-commerce-cta-btn" style="%3$s">%4$s</a>',
 			$href,
+			esc_attr( $target ),
 			esc_attr( $style ),
 			esc_html__( 'Go to checkout', 'webinar-ignition' )
 		);
@@ -12841,6 +17027,9 @@ trait WI_Capability_Kernel_Part2 {
 			'wi_improve_webinar'   => true,
 			'wi_master_switch'     => true,
 			'wi_room_switch'       => true,
+			// #FUND3-honest: the one-step offer writes campaign fields like the two configure
+			// tools do, so it must not run against a legacy HardCoded campaign either.
+			'wi_woo_offer_in_room' => true,
 		);
 	}
 
@@ -12857,7 +17046,16 @@ trait WI_Capability_Kernel_Part2 {
 		// Since this run also lifts a failing step's reason to the top level, that wrong sentence is
 		// now something the host actually reads. Say the true thing instead. A real HC campaign
 		// (staging #8, 1 row, type 'hc') still gets the HardCoded wording.
-		if ( class_exists( 'WebinarignitionManager' ) && ! is_object( WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id ) ) ) {
+		// Prüfer Runde 3, FUND 2 (2026-09-29, niedrig): existence is "object OR non-empty array",
+		// the SAME definition the tool guard (campaign_has_data) and the prompt gate use — one
+		// meaning of "exists" in one message. An array-stored campaign must not read as "does not
+		// exist" while the same turn's system prompt offers its migration.
+		$wi_hc_exists = false;
+		if ( class_exists( 'WebinarignitionManager' ) ) {
+			$wi_hc_data  = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
+			$wi_hc_exists = ( is_object( $wi_hc_data ) || ( is_array( $wi_hc_data ) && ! empty( $wi_hc_data ) ) );
+		}
+		if ( ! $wi_hc_exists ) {
 			return self::error(
 				sprintf(
 					/* translators: %d: webinar campaign id */
@@ -12867,12 +17065,49 @@ trait WI_Capability_Kernel_Part2 {
 				'not_found'
 			);
 		}
+		// #HC-Migration-Angebot (Tobias 2026-09-29): the block message used to end at "open the
+		// classic dashboard" — the host was sent away from the agent that could actually help.
+		// The campaign is unambiguous here (the editor/settings context names it, and the error
+		// carries its id). The migration tool wi_import_hc_campaign exists and is NOT part of
+		// hc_agent_blocked_tools().
+		//
+		// Prüfer FUND 1 (2026-09-29, hoch): THIS TEXT IS HOST-VISIBLE, verbatim — invoke() returns
+		// this envelope (wi-capability-kernel.php ~2190) and wi-agent-chat.php:9706-9714 pastes
+		// $res['error'] into the host's speech bubble ("I could not do that… Reason: …"). So this
+		// string carries HOST LANGUAGE ONLY: what happened, and the question the host may answer.
+		// The model-side directions (ask ONE question, never import before the answer, call
+		// wi_import_hc_campaign with mode …) live in the system-prompt block
+		// wi_agent_chat_hc_migration_section() and must NEVER be repeated here.
+		//
+		// Whether way (c) adopt_pages can be offered is read from the ONE truth
+		// (campaign_has_adoptable_pages()) — a hard-coded legacy page carries nothing over and the
+		// server refuses that mode, so promising it would be a hollow question.
+		/* translators: %1$d: webinar campaign id. Replaced below, never used as a sprintf format string. */
+		$offer = __( 'Webinar #%1$d uses the legacy HardCoded editor, so I cannot change its settings or pages. I can migrate it to a Gutenberg webinar instead — that makes it AI-editable and future-proof.', 'webinar-ignition' );
+		$ways  = array(
+			__( 'a) Delete the old HardCoded webinar and reuse its URL — its old registration link redirects permanently to the new webinar, and nothing stops working.', 'webinar-ignition' ),
+			__( 'b) Keep both — the new Gutenberg webinar is created and the old HardCoded one stays as it is.', 'webinar-ignition' ),
+		);
+		// Same check the migration question uses in wi-agent-chat.php and the adopt step itself —
+		// ONE truth, never re-implemented here (§19). The part2 file is a trait used by
+		// WI_Capability_Kernel; the method is public static there (method_exists guards load order).
+		$adoptable = ( method_exists( 'WI_Capability_Kernel', 'campaign_has_adoptable_pages' ) )
+			? (bool) WI_Capability_Kernel::campaign_has_adoptable_pages( $campaign_id )
+			: false;
+		if ( $adoptable ) {
+			$ways[] = __( 'c) Adopt my existing pages — the new webinar uses this campaign\'s own registration and thank-you pages instead of fresh base templates.', 'webinar-ignition' );
+		} else {
+			$ways[] = __( 'Adopting this campaign\'s own pages is not possible: they carry no WebinarIgnition shortcode, so there is nothing to carry over.', 'webinar-ignition' );
+		}
+		// Prüfer FUND 4 (2026-09-29, niedrig): the format string is now assembled from FIVE
+		// translations. A bare "%" in any of them would turn a valid message into a ValueError
+		// (or silently corrupt the text). The only real placeholder is added AFTER the join, on
+		// the id we control, so no translated string is ever used as a format string.
+		$message = $offer . "\n" . implode( "\n", $ways ) . "\n"
+			. __( 'Which way do you want it?', 'webinar-ignition' );
+		$message = str_replace( '%1$d', (string) $campaign_id, $message );
 		return self::error(
-			sprintf(
-				/* translators: %d: webinar campaign id */
-				__( 'Webinar #%1$d uses the legacy HardCoded editor. The AI agent only works with Gutenberg webinars. Open the classic webinar dashboard to edit settings and pages.', 'webinar-ignition' ),
-				$campaign_id
-			),
+			$message,
 			'hc_not_supported'
 		);
 	}
@@ -13074,8 +17309,30 @@ trait WI_Capability_Kernel_Part2 {
 				'wi_sample_brand_colors' => array( 'kind' => 'enum:logo|icon' ),
 				'wi_configure_webinar'   => array( 'id' => 'id_or_created' ),
 				'wi_reg_page_edit'       => array( 'path' => 'block_path', 'text' => 'html:20000', 'surface' => 'enum:registration|thankyou|webinar', 'page_title' => 'text:300' ),
+				// #wi_replace_text (Tobias 2026-10-03): "target" would otherwise fall to the GLOBAL
+				// 'url' rule ("page_block" is no URL) and refuse every call; "surface" is the same
+				// three-value enum wi_reg_page_edit already uses. find/value carry no rule — they are
+				// free text, sanitized per field inside the callback (no new restriction at the gate).
+				'wi_replace_text'        => array( 'target' => 'enum:page_block|journey_field|page_heading|notes', 'surface' => 'enum:registration|thankyou|webinar' ),
+				// #Animationstexte (Tobias 2026-09-25): the two kicker labels are plain text;
+				// without a rule the generic gate would still pass them, but an explicit rule
+				// keeps the refusal message honest about the expected shape. host_name/host_role/
+				// host_line deliberately carry NO per-tool rule here: the global text gate already
+				// accepts them, and a length rule added with #Geltungsbereich (2026-09-27) would
+				// have been a NEW restriction on texts that previously passed (Prüfer FUND 6d).
+				// #Geltungsbereich (Tobias 2026-09-27): apply_to_all und overwrite_edited sind
+				// KEINE Textfelder — sie laufen ueber die globalen bool-Regeln (Schalter-Wortliste),
+				// damit "alle Seiten"/"geaenderte Seite auch" nie aus einem beliebigen String
+				// gelesen wird.
+				'wi_reg_use_animation'   => array( 'eyebrow' => 'text:200', 'host_label' => 'text:200' ),
 				// 0 is a real value for these: "no campaign named" falls back to the latest one.
 				'wi_100ms_status'        => array( 'id' => 'int:0:*' ),
+				// #Daily (2026-09-23): the global 'video' rule is the 100ms|embed|youtube enum, which
+				// would refuse the very "video: daily" this tool documents. Kept to the Daily values
+				// only — the gate stays no wider than what this tool actually writes (other sources
+				// belong to wi_configure_webinar).
+				'wi_configure_daily'     => array( 'video' => 'enum:daily|daily_integration' ),
+				'wi_daily_status'        => array( 'id' => 'int:0:*' ),
 				// #funnel-stats (Prüfer 2026-09-14): id 0 means "compare all of the host's webinars"
 				// — the tool's documented comparison mode. Without this entry the global rule
 				// (id => int:1:*) refused the very call the description promises.
@@ -13085,6 +17342,16 @@ trait WI_Capability_Kernel_Part2 {
 				// enum live|evergreen|auto, which would wrongly refuse "leads"/"mail_waves").
 				'wi_get_reports'         => array( 'id' => 'int:0:*', 'type' => 'enum:funnel|mail_waves|leads', 'range' => 'enum:7_days|30_days|this_month|all' ),
 				'wi_media_search'        => array( 'limit' => 'int:1:50' ),
+				// #Hostfoto (Tobias 2026-09-25): the ONE user tool both searches and lists, so it
+				// documents the higher cap (max 100); the global 'limit' rule (int:1:200) would
+				// accept more than the tool returns. An empty 'term' needs no value rule (the
+				// global gate allows plain text) and lists the users alphabetically.
+				'wi_wp_user_search'      => array( 'limit' => 'int:1:100' ),
+				// #Hostfoto (Tobias 2026-09-25): 'media_url' is the same shape the
+				// wi_update_settings writer keeps (http(s), protocol-relative or an absolute
+				// path) — the global 'url' rule, not 'url_http'. media_id/wp_user_id allow 0
+				// (0 = none / resolve from URL). clear is a switch.
+				'wi_set_host_photo'      => array( 'media_url' => 'url', 'media_id' => 'int:0:*', 'wp_user_id' => 'int:0:*', 'clear' => 'bool' ),
 				// #HC-Import-Dropdown (2026-09-17): the Studio target dropdown loads the FULL
 				// campaign list in one call, and a legacy HC campaign can sit far below the newest
 				// 200 (staging: 261 campaigns, HC #8 fell out of `LIMIT 200`, so it was not
@@ -13144,7 +17411,23 @@ trait WI_Capability_Kernel_Part2 {
 			'mirror_to_site_palette'  => 'bool',
 			'instant_access'          => 'bool',
 			'text_conversion_booster' => 'bool',
+			// #Fakten-und-Neugenerieren (Tobias 2026-10-14): the explicit yes for re-writing the
+			// campaign's existing copy on wi_improve_webinar. A switch, so the same strict word
+			// list as confirm/force — an unknown word is refused, never read as "yes".
+			'confirm_copy'            => 'bool',
 			'video_switch_confirm'    => 'bool',
+			// #Geltungsbereich (Tobias 2026-09-27): zwei Zusagen auf wi_reg_use_animation —
+			// "wirklich ALLE Seiten" und "auch die vom Host selbst geaenderte Seite". Beide sind
+			// Schalter, also dieselbe strenge Wortliste wie confirm/force; ein unbekanntes Wort
+			// wird abgelehnt statt als "an" geraten.
+			'apply_to_all'            => 'bool',
+			'overwrite_edited'        => 'bool',
+			// #FUND2 (2026-09-28): the "Replace the visible offer" switch was NOT gated at all,
+			// and every reader tested it with `! empty()` — so "no", "false" and "off" were a
+			// YES and a plain re-run overwrote a text the host had written himself. As a switch
+			// it now gets the same strict word list as confirm/force: on/off, yes/no, true/false,
+			// 1/0, enable/disable (an unknown word is refused instead of guessed).
+			'replace_visible'         => 'bool',
 			// Schedule / language / format.
 			'language'                => 'language',
 			'start_timezone'          => 'timezone',
@@ -13588,14 +17871,26 @@ trait WI_Capability_Kernel_Part2 {
 		if ( ! is_array( $value ) ) {
 			return 'expected a list of sources';
 		}
-		$allowed = array( 'channel', 'label', 'word', 'count' );
+		$allowed = array( 'channel', 'label', 'word', 'count', 'fields' );
 		foreach ( $value as $src ) {
 			if ( ! is_array( $src ) ) {
-				return 'expected each source to be an object like {channel, label?, word?, count?}';
+				return 'expected each source to be an object like {channel, label?, word?, count?, fields?}';
 			}
 			$unknown = array_values( array_diff( array_keys( $src ), $allowed ) );
 			if ( ! empty( $unknown ) ) {
 				return 'expected only these source fields: ' . implode( ', ', $allowed );
+			}
+			// #wi_field: optional form-field values this source's link carries. Must be a flat
+			// map of scalars (query params); the create path validates each key/value itself.
+			if ( isset( $src['fields'] ) ) {
+				if ( ! is_array( $src['fields'] ) ) {
+					return 'fields: expected an object of {param: value}';
+				}
+				foreach ( $src['fields'] as $wi_vs_fv ) {
+					if ( ! is_scalar( $wi_vs_fv ) ) {
+						return 'fields: every field value must be plain text';
+					}
+				}
 			}
 			if ( isset( $src['channel'] ) && '' !== (string) $src['channel'] ) {
 				$check = self::validate_value( 'free_channel', $src['channel'] );

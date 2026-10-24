@@ -66,7 +66,45 @@ if ( !function_exists( 'webinarignition_storefront_renders_wi_funnel_in_native_t
 
 }
 /**
+ * Wide width of the active theme (TT5: 1340px). The WI registration template sets this value as
+ * BOTH contentSize and wideSize, so the editor's "None" is labelled "Max 1340px wide" and
+ * rows/columns/text start out wide. Text measure is the theme's own; no CSS width mechanic.
+ *
+ * wp_get_global_settings( array( 'layout', 'wideSize' ) ) returns the whole settings array on
+ * themes without a wideSize — hence the is_string() guard (that shape caused the earlier array bug).
+ *
+ * @return string A CSS length ("1340px"); falls back to the WordPress default wideSize.
+ */
+if ( !function_exists( 'wi_get_theme_wide_size' ) ) {
+    function wi_get_theme_wide_size() {
+        $wide = '';
+        if ( function_exists( 'wp_get_global_settings' ) ) {
+            $candidate = wp_get_global_settings( array('layout', 'wideSize') );
+            if ( is_string( $candidate ) ) {
+                $wide = trim( $candidate );
+            }
+        }
+        if ( '' === $wide && class_exists( 'WP_Theme_JSON_Resolver' ) ) {
+            $data = WP_Theme_JSON_Resolver::get_theme_data();
+            if ( $data && is_callable( array($data, 'get_settings') ) ) {
+                $settings = $data->get_settings();
+                $wide = ( isset( $settings['layout']['wideSize'] ) ? trim( (string) $settings['layout']['wideSize'] ) : '' );
+            }
+        }
+        if ( '' === $wide || !preg_match( '~^\\d*\\.?\\d+(px|rem|em|vw|%|ch)$~', $wide ) ) {
+            $wide = '1340px';
+        }
+        return $wide;
+    }
+
+}
+/**
  * Default block markup for page-webinar-registration (file + DB wp_template).
+ *
+ * Two layout nodes (main shell, post-content) are seeded as bare {"type":"constrained"} and then
+ * rewritten to the theme's wide pair (contentSize = wideSize = theme wideSize) — so Gutenberg "None"
+ * already means the wide landing width. The footer group stays layout "default", exactly as it is in
+ * the stored template, so seed and repair agree on the same three nodes.
  *
  * When the page body uses a two-column “video | form” row (often `.wi-register-page-wrapper`),
  * Site Editor: use the **same** horizontal padding on **both** columns (e.g. preset `spacing--40`) so the
@@ -76,14 +114,19 @@ if ( !function_exists( 'webinarignition_storefront_renders_wi_funnel_in_native_t
  * @return string
  */
 function webinarignition_get_block_page_webinar_registration_markup() {
-    return '<!-- wp:group {"tagName":"main","style":{"spacing":{"margin":{"top":"0"},"padding":{"right":"var:preset|spacing|30","left":"var:preset|spacing|30"}}},"layout":{"type":"constrained"}} -->
+    $markup = '<!-- wp:group {"tagName":"main","style":{"spacing":{"margin":{"top":"0"},"padding":{"right":"var:preset|spacing|30","left":"var:preset|spacing|30"}}},"layout":{"type":"constrained"}} -->
 <main class="wp-block-group" style="margin-top:0;padding-right:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)"><!-- wp:post-content {"align":"full","style":{"spacing":{"blockGap":"0","padding":{"top":"0","bottom":"var:preset|spacing|30"}}},"layout":{"type":"constrained"}} /-->
-<!-- wp:group {"style":{"spacing":{"padding":{"top":"0","bottom":"var:preset|spacing|30"}}},"layout":{"type":"constrained"}} -->
+<!-- wp:group {"style":{"spacing":{"padding":{"top":"0","bottom":"var:preset|spacing|30"}}},"layout":{"type":"default"}} -->
 <div class="wp-block-group" style="padding-top:0;padding-bottom:var(--wp--preset--spacing--30)"><!-- wp:shortcode -->
 [webinarignition_footer]
 <!-- /wp:shortcode --></div>
 <!-- /wp:group --></main>
 <!-- /wp:group -->';
+    // Layout: contentSize = wideSize = theme wideSize (TT5 1340px) on the two constrained nodes above
+    // (main shell + post-content). The footer group above stays "default" — same as the stored template.
+    $wide = wi_get_theme_wide_size();
+    $layout = '{"type":"constrained","contentSize":"' . $wide . '","wideSize":"' . $wide . '"}';
+    return str_replace( '{"type":"constrained"}', $layout, $markup );
 }
 
 /**
@@ -110,23 +153,23 @@ function webinarignition_get_ty_default_page_markup() {
 <!-- /wp:shortcode -->
 
 <!-- wp:heading {"level":2} -->
-<h2 class="wp-block-heading">' . esc_html__( 'You are registered. We are glad you are joining us', 'webinar-ignition' ) . '</h2>
+<h2 class="wp-block-heading">[wi_label key="registered"]</h2>
 <!-- /wp:heading -->
 
 <!-- wp:paragraph -->
-<p>' . esc_html__( 'Everything you need is below. Save your link and add the date to your calendar.', 'webinar-ignition' ) . '</p>
+<p>[wi_label key="everything"]</p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph -->
-<p><strong>' . esc_html__( 'Session:', 'webinar-ignition' ) . '</strong> [webinarignition_ty_ticket_webinar_inline]</p>
+<p><strong>[wi_label key="session"]</strong> [webinarignition_ty_ticket_webinar_inline]</p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph -->
-<p><strong>' . esc_html__( 'Date:', 'webinar-ignition' ) . '</strong> [webinarignition_ty_date_time_inline] ([webinarignition_ty_timezone_inline])</p>
+<p><strong>[wi_label key="date"]</strong> [webinarignition_ty_date_time_inline] ([webinarignition_ty_timezone_inline])</p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph -->
-<p><strong>' . esc_html__( 'Host:', 'webinar-ignition' ) . '</strong> [webinarignition_ty_ticket_host_inline]</p>
+<p><strong>[wi_label key="host"]</strong> [webinarignition_ty_ticket_host_inline]</p>
 <!-- /wp:paragraph -->
 
 <!-- wp:shortcode -->
@@ -142,15 +185,15 @@ function webinarignition_get_ty_default_page_markup() {
 <!-- /wp:shortcode -->
 
 <!-- wp:paragraph -->
-<p>' . esc_html__( 'Your join link:', 'webinar-ignition' ) . ' [webinarignition_ty_webinar_url_inline]</p>
+<p>[wi_label key="join_link"] [webinarignition_ty_webinar_url_inline]</p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph -->
-<p>' . esc_html__( 'Bookmark this page so you can find your link easily on the day.', 'webinar-ignition' ) . '</p>
+<p>[wi_label key="bookmark"]</p>
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph -->
-<p>' . esc_html__( 'Add this to your calendar so you do not miss the start:', 'webinar-ignition' ) . '</p>
+<p>[wi_label key="calendar_hint"]</p>
 <!-- /wp:paragraph -->
 
 <!-- wp:shortcode -->
@@ -1000,9 +1043,10 @@ function webinarignition_ensure_registration_template(  $post_id, $post = null  
  *
  * Safety (hart): an empty / "default" meta is the ONLY thing that is ever filled. A template the
  * admin deliberately picked (theme template, Elementor Canvas, …) is never touched. Pages that own
- * their layout on purpose are skipped with the same guards as
- * webinarignition_ensure_registration_template(): page-builder pages, gb_sc_custom pages and
- * high-capacity room pages.
+ * their layout on purpose are skipped: real third-party page builders
+ * (wi_post_uses_real_third_party_builder()) and high-capacity room pages. A hand-built WI shortcode
+ * page (including one carrying `_wi_page_mode = gb_sc_custom` / `webinarignition_has_sc_page`) is NOT
+ * a builder page and DOES get the landing template (Weg A, Tobias 2026-09-27).
  *
  * @param int          $post_id Page id.
  * @param WP_Post|null $post    Page object.
@@ -1043,11 +1087,13 @@ function webinarignition_ensure_default_landing_template_on_wi_page(  $post_id, 
     if ( '1' === (string) get_post_meta( $post_id, '_wi_high_capacity_gb_room', true ) ) {
         return;
     }
-    // Real third-party page builders (Elementor, Divi, …) own the layout. The "excluding sc link
-    // meta" variant deliberately does NOT treat gb_sc_custom / SC-link flags alone as a builder, so a
-    // fresh WI funnel page still gets the landing template by default (Tobias 2026-09-13: every
-    // registration / thank-you / webinar-ended page starts as a landing page; the admin may change it).
-    if ( function_exists( 'webinarignition_post_built_with_layout_builder_excluding_sc_link_meta' ) && webinarignition_post_built_with_layout_builder_excluding_sc_link_meta( $post_id ) ) {
+    // Only a REAL third-party page builder (Elementor, Divi, Oxygen, Thrive, …) owns the layout.
+    // wi_post_uses_real_third_party_builder() deliberately ignores the `gb_sc_custom` /
+    // `webinarignition_has_sc_page` flags and the "has WI shortcode & not WI-created" heuristic, so a
+    // hand-built WI shortcode page still gets the landing template by default (Tobias 2026-09-13:
+    // every registration / thank-you / webinar-ended page starts as a landing page; the admin may
+    // change it).
+    if ( function_exists( 'wi_post_uses_real_third_party_builder' ) && wi_post_uses_real_third_party_builder( $post_id ) ) {
         return;
     }
     if ( function_exists( 'webinarignition_set_registration_page_template' ) ) {
@@ -1107,7 +1153,7 @@ if ( !function_exists( 'webinarignition_keep_applied_landing_template' ) ) {
         if ( '1' === (string) get_post_meta( $post_id, '_wi_high_capacity_gb_room', true ) ) {
             return;
         }
-        if ( function_exists( 'webinarignition_post_built_with_layout_builder_excluding_sc_link_meta' ) && webinarignition_post_built_with_layout_builder_excluding_sc_link_meta( $post_id ) ) {
+        if ( function_exists( 'wi_post_uses_real_third_party_builder' ) && wi_post_uses_real_third_party_builder( $post_id ) ) {
             return;
         }
         if ( '1' !== (string) get_post_meta( $post_id, '_wi_landing_template_applied', true ) ) {
@@ -1694,10 +1740,31 @@ function webinarignition_registration_landing_hide_theme_header_noise() {
 /* Footer SC + main content: never hardcode text/link color here — TT5 style variations invert light/dark; inherit theme foreground like native blocks. */
 .wi-wb-registration-landing .wi-webinarignition-footer.wi-registration-global-footer a{color:inherit!important;text-decoration:none!important;text-underline-offset:.12em;white-space:normal!important}
 .wi-wb-registration-landing .wi-webinarignition-footer.wi-registration-global-footer a:hover,.wi-wb-registration-landing .wi-webinarignition-footer.wi-registration-global-footer a:focus-visible{text-decoration:underline!important}
-.wi-wb-registration-landing .wp-site-blocks{display:flex!important;flex-direction:column!important;min-height:100dvh;min-height:100vh}
-.wi-wb-registration-landing main.wp-block-group{flex:1 1 auto;display:flex!important;flex-direction:column!important;min-height:unset!important}
-.wi-wb-registration-landing .entry-content.wp-block-post-content,.wi-wb-registration-landing .wp-block-post-content{flex:1 1 auto;display:flex!important;flex-direction:column!important;min-height:unset!important}
-/* #A1201: keep GB None=content-size; only make alignwide (Wide) fill theme wide-size inside Landing template. */
+/* Landing vertical layout (sticky footer, min viewport height). Deliberately NOT applied to the
+   thank-you pages (wi-ty-native / page-thankyou_cp): there the same display:flex on the post
+   content turned the alignfull child into a flex item that shrank to content width on mobile
+   (measured 390→140→100→60px, #5291). TY keeps the normal theme block layout. */
+body.wi-wb-registration-landing:not(.wi-ty-native):not(.page-thankyou_cp) .wp-site-blocks{display:flex!important;flex-direction:column!important;min-height:100dvh;min-height:100vh}
+body.wi-wb-registration-landing:not(.wi-ty-native):not(.page-thankyou_cp) main.wp-block-group{flex:1 1 auto;display:flex!important;flex-direction:column!important;min-height:unset!important}
+body.wi-wb-registration-landing:not(.wi-ty-native):not(.page-thankyou_cp) .entry-content.wp-block-post-content,body.wi-wb-registration-landing:not(.wi-ty-native):not(.page-thankyou_cp) .wp-block-post-content{flex:1 1 auto;display:flex!important;flex-direction:column!important;min-height:unset!important}
+/* Fix (Tobias 2026-09-25): the flex column above turned every CONSTRAINED child that
+   carries the theme auto inline margins into a shrink-to-fit flex item (auto margins
+   disable align-items:stretch). A Gutenberg Columns/Group child collapsed to min-content
+   (measured 50px wide, columns 0px), so the WI shortcodes inside rendered one-word-wide and
+   a page built with the shortcodes nested in Group/Row/Columns showed almost nothing.
+   width:100% (capped by the theme own max-width) restores the normal constrained width.
+   alignfull/alignwide keep their own width rules. */
+body.wi-wb-registration-landing:not(.wi-ty-native):not(.page-thankyou_cp) .wp-block-post-content>:where(:not(.alignfull):not(.alignwide):not(.alignleft):not(.alignright):not(.aligncenter)){width:100%!important}
+/* #SC-Breite (Tobias 2026-09-25): the WI registration block renders its OWN two-column
+   layout (video | form) and needs room to show. On a landing page it gets the theme WIDE
+   width — unless it sits inside a Gutenberg Column/Row, where the column width governs
+   (so a deliberate 2/3/4-column row is respected, not broken). */
+body.wi-wb-registration-landing:not(.wi-ty-native):not(.page-thankyou_cp) .wp-block-post-content .wi-sc-hosted{width:100%;max-width:min(100%,var(--wp--style--global--wide-size,1340px));margin-left:auto;margin-right:auto;box-sizing:border-box}
+body.wi-wb-registration-landing:not(.wi-ty-native):not(.page-thankyou_cp) .wp-block-post-content .wp-block-column .wi-sc-hosted{max-width:100%;margin-left:0;margin-right:0}
+/* #A1201 (2026-09-27, now a redundant safety net): the WI landing template carries contentSize == wideSize
+   (theme wideSize), so Gutenberg "None" and "Wide" already resolve to the SAME wide value there. This rule
+   only re-asserts that width for alignwide; it changes nothing for None. Kept as a guard for older stored
+   templates that still have contentSize = theme content-size. */
 .wi-wb-registration-landing .wp-block-post-content.is-layout-constrained>.alignwide{
 width:min(100%,var(--wp--style--global--wide-size,1340px))!important;
 max-width:min(100%,var(--wp--style--global--wide-size,1340px))!important;
@@ -1976,15 +2043,82 @@ function webinarignition_repair_registration_footer_template_json() {
 }
 
 /**
- * Revert accidental contentSize=1340 on Landing template (#A1200).
- * GB None stays theme content-size; Wide (alignwide) uses theme wide-size. CSS fills alignwide only.
- * Updates DB wp_template for active theme and the theme file if present.
+ * Rewrite the layout of the WI landing template's OWN template blocks — parsed, not string-matched.
+ *
+ * Written: a node counts as "unmeasured constrained" when its layout type is "constrained" AND it carries
+ * neither contentSize nor wideSize (either order) — that is the state our seed and the stored template are in.
+ *
+ * Touched:
+ *  - every core/post-content block in the template tree. In the stored template it sits one level BELOW
+ *    the main group (the main group wraps post-content and the footer group — measured, see the depth
+ *    walk in the proof), so a top-level-only walk would never reach it. A template never contains page
+ *    content: post-content is self-closing there, so its inner blocks are not part of this tree.
+ *  - top-level core/group blocks with that unmeasured constrained layout — that is the main shell.
+ *
+ * Never touched: any node that already carries its own contentSize or wideSize (the Site Editor host's
+ * value, and equally our own wide pair — hence repeat runs are no-ops), the footer group
+ * (layout "default"), nested groups, and every other block.
+ *
+ * @param string $content Template markup (wp_template post_content or theme template file).
+ * @param array  $layout  Layout attribute to apply, e.g. array( 'type' => 'constrained', 'contentSize' => '1340px', 'wideSize' => '1340px' ).
+ * @return string Rewritten markup, or $content unchanged when nothing needs rewriting.
+ */
+if ( !function_exists( 'wi_repair_registration_template_layout' ) ) {
+    function wi_repair_registration_template_layout(  $content, $layout  ) {
+        $content = (string) $content;
+        if ( '' === $content || !is_array( $layout ) || !function_exists( 'parse_blocks' ) || !function_exists( 'serialize_blocks' ) ) {
+            return $content;
+        }
+        $blocks = parse_blocks( $content );
+        $changed = false;
+        /**
+         * @param array $list       Block list (by reference so rewritten attrs stick).
+         * @param bool  $top_level  True for the template's outermost block list.
+         */
+        $repair = function ( &$list, $top_level ) use(&$repair, &$changed, $layout) {
+            foreach ( $list as &$block ) {
+                if ( !is_array( $block ) || empty( $block['blockName'] ) ) {
+                    continue;
+                    // freeform whitespace between blocks
+                }
+                $name = $block['blockName'];
+                $attrs = ( isset( $block['attrs'] ) && is_array( $block['attrs'] ) ? $block['attrs'] : array() );
+                $current = ( isset( $attrs['layout'] ) && is_array( $attrs['layout'] ) ? $attrs['layout'] : array() );
+                // The host's own measure wins: never overwrite an explicitly set contentSize/wideSize.
+                $has_own_measure = isset( $current['contentSize'] ) && '' !== (string) $current['contentSize'] || isset( $current['wideSize'] ) && '' !== (string) $current['wideSize'];
+                $is_target = 'core/post-content' === $name || $top_level && 'core/group' === $name;
+                if ( $is_target && !$has_own_measure && isset( $current['type'] ) && 'constrained' === $current['type'] ) {
+                    $attrs['layout'] = $layout;
+                    $block['attrs'] = $attrs;
+                    $changed = true;
+                }
+                if ( !empty( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) {
+                    $repair( $block['innerBlocks'], false );
+                }
+            }
+            unset($block);
+        };
+        $repair( $blocks, true );
+        return ( $changed ? serialize_blocks( $blocks ) : $content );
+    }
+
+}
+/**
+ * Set the theme-wide layout on the Landing template: contentSize = wideSize = theme wideSize (TT5 1340px).
+ * Gutenberg "None" on a WI landing therefore already is the wide width; no CSS width mechanic fills alignwide.
+ * Updates DB wp_template for the active theme and the theme file if present.
+ *
+ * Robust against older stored variants (different padding, footer group with layout "default"):
+ * the template is parsed and its own template blocks are rewritten by block type, not by exact strings.
+ * Only unmeasured constrained nodes are written (main shell + post-content); the footer group stays
+ * "default" and a contentSize/wideSize the host set by hand is never overwritten — not even on the next
+ * plugin update, because a node carrying its own measure is left alone (see the helper).
  */
 function webinarignition_repair_registration_landing_content_width() {
-    $replacements = array(
-        '<!-- wp:group {"tagName":"main","style":{"spacing":{"margin":{"top":"0"},"padding":{"right":"var:preset|spacing|30","left":"var:preset|spacing|30"}}},"layout":{"type":"constrained","contentSize":"1340px"}} -->' => '<!-- wp:group {"tagName":"main","style":{"spacing":{"margin":{"top":"0"},"padding":{"right":"var:preset|spacing|30","left":"var:preset|spacing|30"}}},"layout":{"type":"constrained"}} -->',
-        '<!-- wp:post-content {"align":"full","style":{"spacing":{"blockGap":"0","padding":{"top":"0","bottom":"var:preset|spacing|30"}}},"layout":{"type":"constrained","contentSize":"1340px"}} /-->'                     => '<!-- wp:post-content {"align":"full","style":{"spacing":{"blockGap":"0","padding":{"top":"0","bottom":"var:preset|spacing|30"}}},"layout":{"type":"constrained"}} /-->',
-        '<!-- wp:group {"style":{"spacing":{"padding":{"top":"0","bottom":"var:preset|spacing|30"}}},"layout":{"type":"constrained","contentSize":"1340px"}} -->'                                                           => '<!-- wp:group {"style":{"spacing":{"padding":{"top":"0","bottom":"var:preset|spacing|30"}}},"layout":{"type":"constrained"}} -->',
+    $layout = array(
+        'type'        => 'constrained',
+        'contentSize' => wi_get_theme_wide_size(),
+        'wideSize'    => wi_get_theme_wide_size(),
     );
     $theme = get_stylesheet();
     if ( $theme ) {
@@ -2004,7 +2138,7 @@ function webinarignition_repair_registration_landing_content_width() {
             if ( $raw === '' ) {
                 continue;
             }
-            $updated = str_replace( array_keys( $replacements ), array_values( $replacements ), $raw );
+            $updated = wi_repair_registration_template_layout( $raw, $layout );
             if ( $updated === $raw ) {
                 continue;
             }
@@ -2021,7 +2155,7 @@ function webinarignition_repair_registration_landing_content_width() {
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_get_contents
             $raw = file_get_contents( $path );
             if ( is_string( $raw ) && $raw !== '' ) {
-                $updated = str_replace( array_keys( $replacements ), array_values( $replacements ), $raw );
+                $updated = wi_repair_registration_template_layout( $raw, $layout );
                 if ( $updated !== $raw ) {
                     // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
                     file_put_contents( $path, $updated );
@@ -2361,3 +2495,261 @@ if ( !function_exists( 'webinarignition_https_template_asset_urls' ) ) {
 }
 add_filter( 'the_content', 'webinarignition_https_template_asset_urls', 8 );
 add_action( 'wp', 'webinarignition_repair_footer_template_json_on_wi_landing', -1 );
+/**
+ * Once-only stock backfill: give EXISTING WI funnel pages the WI landing template.
+ *
+ * Why: the save-time net (webinarignition_ensure_default_landing_template_on_wi_page() plus the
+ * `webinarignitionx_webinar_id` meta hook) only reaches pages created, edited or linked AFTER it
+ * shipped. A funnel page that already existed before — inserted by an older build, an import or a
+ * manual attach — can still sit on an empty / "default" `_wp_page_template` and render with the bare
+ * theme shell instead of the WI landing layout. This migration closes that gap for the STOCK.
+ *
+ * Per page EVERY guard below must hold; otherwise the page is left alone:
+ *  - it is a `page` linked to a campaign — `webinarignitionx_webinar_id` or the legacy
+ *    `webinarignition_webinar_id`, neither empty nor '0' (a real WI funnel page);
+ *  - `_wp_page_template` is empty / "default" / missing — a deliberately picked template
+ *    (theme template, Elementor Canvas, …) is NEVER touched;
+ *  - it is not a high-capacity room page: neither the legacy `_wi_high_capacity_gb_room` marker, nor
+ *    an HC campaign (wi_campaign_is_hc()), nor `_wi_page_mode = gb_high_capacity`;
+ *  - no REAL third-party layout builder owns the page (wi_post_uses_real_third_party_builder(), built
+ *    on webinarignition_page_full_page_builder_meta() and additionally knowing Avada/Fusion,
+ *    Cornerstone and Brizy); the fuzzy "has WI shortcode & not WI-created" / gb_sc_custom signals
+ *    never exclude a page;
+ *  - the active theme does not deny the WI template offer;
+ *  - the page actually carries WI markup ("ohne jedes WI-Markup = keine WI-Seite"): either the
+ *    Theme_Manager finds WI shortcodes/blocks in post content or builder storage, or the raw post
+ *    content carries the `wp:webinarignition/` block signature / a WI shortcode
+ *    (`[wi_webinar_block]`, `[wi_grid]`, `[webinarignition_…]`).
+ *
+ * Once-only: gated by the option `wi_landing_template_backfill_v3` (set to '1' after a full pass;
+ * v1/v2 already ran on staging — v1 blocked the hand-built WI pages, v2 knew no WPBakery/Avada/
+ * Cornerstone/Brizy and no HC-campaign guard). Runs only in wp-admin for `manage_options` users and
+ * not on AJAX requests; `$force = true` re-runs it. It writes through
+ * webinarignition_set_registration_page_template(), which also sets `_wi_landing_template_applied` —
+ * the admin keeps the last word afterwards: they may pick any other page template later and neither
+ * this backfill nor the save-time net forces the WI template back (reversible).
+ *
+ * @package WebinarIgnition
+ */
+if ( !defined( 'WI_LANDING_TEMPLATE_BACKFILL_FLAG' ) ) {
+    define( 'WI_LANDING_TEMPLATE_BACKFILL_FLAG', 'wi_landing_template_backfill_v3' );
+}
+if ( !function_exists( 'wi_post_uses_real_third_party_builder' ) ) {
+    /**
+     * True only when a REAL third-party page builder owns this page's layout.
+     *
+     * Built on webinarignition_page_full_page_builder_meta() — the project's newer META view, which
+     * already knows Elementor, Divi, Thrive, Beaver, Oxygen, Breakdance, Bricks, WPBakery
+     * (`_wpb_vc_js_status`) and OptimizePress 2+3. On top of that this adds the builders the view does
+     * not cover yet (Avada/Fusion, Cornerstone, Brizy) so a real builder page is never mistaken for a
+     * hand-built WI page.
+     *
+     * Deliberately WITHOUT the two fuzzy signals of
+     * webinarignition_post_built_with_layout_builder_excluding_sc_link_meta():
+     *  - `_wi_page_mode = gb_sc_custom` / `webinarignition_has_sc_page = 1` (flags of a linked Custom SC
+     *    registration page, not a builder), and
+     *  - "has a `[wi_webinar_block]` shortcode and is not `_wi_created_by_wi`" — a heuristic that
+     *    mislabelled every hand-built WI shortcode page as builder-owned.
+     * Read-only — no meta is written.
+     *
+     * @param int $post_id Post ID.
+     * @return bool
+     */
+    function wi_post_uses_real_third_party_builder(  $post_id  ) {
+        $post_id = (int) $post_id;
+        if ( $post_id < 1 ) {
+            return false;
+        }
+        if ( function_exists( 'webinarignition_page_full_page_builder_meta' ) && '' !== (string) webinarignition_page_full_page_builder_meta( $post_id ) ) {
+            return true;
+        }
+        // WPBakery (belt for builds that predate the meta view above).
+        $vc_status = (string) get_post_meta( $post_id, '_wpb_vc_js_status', true );
+        if ( 'true' === $vc_status || '1' === $vc_status ) {
+            return true;
+        }
+        // Avada / Fusion Builder: `fusion_builder_status = active` is the documented per-page flag.
+        foreach ( array('fusion_builder_status', '_fusion_builder_status') as $fusion_key ) {
+            if ( 'active' === strtolower( trim( (string) get_post_meta( $post_id, $fusion_key, true ) ) ) ) {
+                return true;
+            }
+        }
+        // Cornerstone (X / Pro theme): the layout tree lives in `_cornerstone_data`.
+        foreach ( array('_cornerstone_data', '_cornerstone_content') as $cs_key ) {
+            $cs = get_post_meta( $post_id, $cs_key, true );
+            if ( is_array( $cs ) ) {
+                if ( !empty( $cs ) ) {
+                    return true;
+                }
+                continue;
+            }
+            $cs = trim( (string) $cs );
+            if ( '' !== $cs && '[]' !== $cs && '{}' !== $cs ) {
+                return true;
+            }
+        }
+        // Brizy: per-page uid (compiled layout data lives next to it).
+        foreach ( array('brizy_post_uid', '_brizy_post_uid') as $brizy_key ) {
+            $bz = get_post_meta( $post_id, $brizy_key, true );
+            if ( ( is_string( $bz ) ? '' !== trim( $bz ) : !empty( $bz ) ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+}
+if ( !function_exists( 'wi_landing_template_backfill_eligible' ) ) {
+    /**
+     * Whether the stock backfill may give this page the WI landing template.
+     *
+     * Read-only for post meta — nothing is written here. (The HC check calls wi_campaign_is_hc(),
+     * which may refresh the persisted campaign-type OPTION when a genuine re-classification is due;
+     * it never writes post meta.) See the block comment above for the full guard list.
+     *
+     * @param int $post_id Page id.
+     * @return bool
+     */
+    function wi_landing_template_backfill_eligible(  $post_id  ) {
+        $post_id = (int) $post_id;
+        if ( $post_id < 1 ) {
+            return false;
+        }
+        // 1. A real WI funnel page: a `page` linked to a campaign — either the current
+        //    `webinarignitionx_webinar_id` or the legacy `webinarignition_webinar_id`, and neither
+        //    empty nor '0'. This is the ONLY place the campaign binding is established: the candidate
+        //    query no longer carries it in SQL (that nested OR was the staging performance killer).
+        if ( 'page' !== get_post_type( $post_id ) ) {
+            return false;
+        }
+        $campaign_id = 0;
+        foreach ( array('webinarignitionx_webinar_id', 'webinarignition_webinar_id') as $id_key ) {
+            $candidate = (int) get_post_meta( $post_id, $id_key, true );
+            if ( $candidate > 0 ) {
+                $campaign_id = $candidate;
+                break;
+            }
+        }
+        if ( $campaign_id < 1 ) {
+            return false;
+        }
+        // 2. No deliberate template choice — only empty / "default" / missing is filled.
+        $current_template = (string) get_post_meta( $post_id, '_wp_page_template', true );
+        if ( '' !== $current_template && 'default' !== $current_template ) {
+            return false;
+        }
+        // 3. A high-capacity room page owns its own template.
+        if ( '1' === (string) get_post_meta( $post_id, '_wi_high_capacity_gb_room', true ) ) {
+            return false;
+        }
+        // 3b. HC campaign: `_wi_high_capacity_gb_room` no longer has a writer, so the campaign's
+        //     persisted HC type (or the page mode) is the current truth for "this is a room page".
+        if ( function_exists( 'wi_campaign_is_hc' ) && wi_campaign_is_hc( $campaign_id ) ) {
+            return false;
+        }
+        if ( 'gb_high_capacity' === (string) get_post_meta( $post_id, '_wi_page_mode', true ) ) {
+            return false;
+        }
+        // 4. A REAL third-party layout builder owns the layout. The fuzzy "has WI shortcode &
+        //    not WI-created" and gb_sc_custom / has_sc_page signals are deliberately ignored here —
+        //    those are exactly the hand-built WI shortcode pages this stock backfill is meant to reach.
+        if ( function_exists( 'wi_post_uses_real_third_party_builder' ) && wi_post_uses_real_third_party_builder( $post_id ) ) {
+            return false;
+        }
+        // 5. The active theme denies the WI template offer.
+        if ( function_exists( 'webinarignition_page_template_offer_denied_for_active_theme' ) && webinarignition_page_template_offer_denied_for_active_theme() ) {
+            return false;
+        }
+        // 6. Only pages that actually carry WI markup are WI pages. The Theme_Manager also scans
+        //    builder storage (Elementor JSON, Thrive meta, …); the raw-content path uses the project
+        //    signature helper (`wp:webinarignition/`, `[webinarignition…]`, `[wi_webinar_block]`) plus
+        //    the `[wi_grid]` shortcode it does not cover.
+        $has_wi_markup = false;
+        if ( class_exists( 'WebinarIgnition_Theme_Manager' ) && is_callable( array('WebinarIgnition_Theme_Manager', 'post_has_wi_shortcode_markup') ) ) {
+            $has_wi_markup = (bool) WebinarIgnition_Theme_Manager::post_has_wi_shortcode_markup( $post_id );
+        }
+        if ( !$has_wi_markup ) {
+            $raw_content = (string) get_post_field( 'post_content', $post_id, 'raw' );
+            if ( '' !== $raw_content ) {
+                $has_wi_markup = function_exists( 'wi_gb_content_has_wi_signature' ) && wi_gb_content_has_wi_signature( $raw_content ) || false !== stripos( $raw_content, 'wp:webinarignition/' ) || (bool) preg_match( '/\\[\\s*(wi_webinar_block|wi_grid)\\b/i', $raw_content ) || (bool) preg_match( '/\\[\\s*webinarignition[a-z0-9_]*/i', $raw_content );
+            }
+        }
+        if ( !$has_wi_markup ) {
+            return false;
+        }
+        return true;
+    }
+
+}
+if ( !function_exists( 'wi_landing_template_backfill_run' ) ) {
+    /**
+     * Run the once-only landing-template backfill over existing WI pages.
+     *
+     * SQL candidates: every published page without a deliberate `_wp_page_template` (missing, '' or
+     * 'default') — deliberately minimal, see the comment at the query. The campaign binding plus the
+     * builder / HC / theme / WI-markup guards are applied per page in PHP by
+     * wi_landing_template_backfill_eligible().
+     *
+     * @param bool $force Skip the option-flag guard (re-run).
+     * @return int Number of pages that received the WI landing template.
+     */
+    function wi_landing_template_backfill_run(  $force = false  ) {
+        if ( !is_admin() || defined( 'DOING_AJAX' ) && DOING_AJAX ) {
+            return 0;
+        }
+        if ( !current_user_can( 'manage_options' ) ) {
+            return 0;
+        }
+        if ( !$force && get_option( WI_LANDING_TEMPLATE_BACKFILL_FLAG ) ) {
+            return 0;
+        }
+        if ( !function_exists( 'webinarignition_set_registration_page_template' ) ) {
+            // Flag stays unset so a later admin request re-runs once the writer is available.
+            return 0;
+        }
+        // Candidates: the LIGHTEST possible SQL — all published pages that carry no deliberate
+        // `_wp_page_template` (missing, '' or 'default'). The campaign binding is NOT part of the
+        // query: the nested OR over the two campaign keys with EXISTS + NOT IN ('' / '0') exploded
+        // into five postmeta joins and blew the admin request timeout (measured on staging: a
+        // `wp eval` run hit its 240s limit, so the flag was never set). The WI-page / builder / HC /
+        // markup decision now happens in PHP, in wi_landing_template_backfill_eligible() — the single
+        // place that establishes the campaign binding.
+        $page_ids = get_posts( array(
+            'post_type'      => 'page',
+            'post_status'    => 'publish',
+            'posts_per_page' => -1,
+            'fields'         => 'ids',
+            'no_found_rows'  => true,
+            'meta_query'     => array(
+                'relation' => 'OR',
+                array(
+                    'key'     => '_wp_page_template',
+                    'compare' => 'NOT EXISTS',
+                ),
+                array(
+                    'key'     => '_wp_page_template',
+                    'value'   => array('', 'default'),
+                    'compare' => 'IN',
+                ),
+            ),
+        ) );
+        // Cheap insurance against duplicate IDs; with the single-key query there is nothing to
+        // de-duplicate in practice.
+        $page_ids = array_values( array_unique( array_map( 'intval', (array) $page_ids ) ) );
+        $applied = 0;
+        foreach ( $page_ids as $page_id ) {
+            if ( $page_id < 1 ) {
+                continue;
+            }
+            if ( !wi_landing_template_backfill_eligible( $page_id ) ) {
+                continue;
+            }
+            webinarignition_set_registration_page_template( $page_id );
+            $applied++;
+        }
+        update_option( WI_LANDING_TEMPLATE_BACKFILL_FLAG, '1', false );
+        return $applied;
+    }
+
+}
+add_action( 'admin_init', 'wi_landing_template_backfill_run', 26 );

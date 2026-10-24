@@ -1283,14 +1283,19 @@ class WI_AI_Generator {
 	}
 
 	/**
-	 * Steuerzeilen aus einem abgesegneten Einladungstext entfernen (#Stufe2, 2026-09-18).
+	 * Steuerzeilen aus einem abgesegneten Einladungstext entfernen (#Stufe2, 2026-09-18;
+	 * um Link-Platzhalterzeile, Host-Aufforderung und weitere Sprachen erweitert, Tobias 2026-09-24).
 	 *
 	 * Der Prompter gibt Betreff, Anleser (Preview) und die Button-Zeile als eigene Zeilen aus —
 	 * das sind Anweisungen fuer den Gastgeber, kein Mailtext. Wird der abgesegnete Text 1:1 als
 	 * Bestaetigungsmail an Teilnehmer gesetzt (O1), duerfen diese Zeilen nicht mitreisen.
-	 * Abgetrennt werden nur Zeilen, die GENAU mit einem der bekannten Marker beginnen (auch
-	 * fett markiert, in den Sprachen, die der Prompter zulaesst); der uebrige Text bleibt
-	 * Zeichen fuer Zeichen erhalten.
+	 * Zusaetzlich entfernt werden die sichtbare Link-Platzhalterzeile ('[DEIN ANMELDE-LINK HIER
+	 * EINFÜGEN]' / '[INSERT YOUR REGISTRATION LINK HERE]', in jeder Sprache) und die kurze
+	 * Host-Aufforderung direkt darueber ('Trag hier deinen Anmelde-Link ein …') — auch sie ist
+	 * eine Anweisung an den Gastgeber, kein Teilnehmer-Text. Den echten Zugangslink ergaenzt
+	 * danach ensure_signup_body_placeholders(). Abgetrennt werden nur Zeilen, die GENAU mit einem
+	 * der bekannten Marker beginnen (auch fett markiert, in den Sprachen, die der Prompter
+	 * zulaesst); der uebrige Text bleibt Zeichen fuer Zeichen erhalten.
 	 *
 	 * @param string $text Der abgesegnete Einladungstext.
 	 * @return string Text ohne Steuerzeilen.
@@ -1300,25 +1305,158 @@ class WI_AI_Generator {
 		if ( '' === trim( $text ) ) {
 			return $text;
 		}
-		$markers = 'betreff|subject|asunto|objet|oggetto|onderwerp|temat|konu|тема|anleser|preview|preheader|vorschau|button|botón|boton|bouton|pulsante|knop|buton|кнопка';
-		$out     = array();
+		// Kopf-/Steuerzeilen in den Sprachen, die der Prompter zulaesst (Preview auch ES/FR/IT/PT/NL/PL/TR/RU).
+		$markers = 'betreff|subject|asunto|objet|oggetto|onderwerp|temat|konu|тема|'
+			. 'anleser|preview|preheader|vorschau|vista previa|vista-previa|aperçu|apercu|anteprima|prévia|previa|voorbeeld|podgląd|podglad|önizleme|onizleme|превью|предпросмотр|'
+			. 'button|botón|boton|bouton|pulsante|knop|buton|кнопка';
+		$lower    = function ( $s ) {
+			return function_exists( 'mb_strtolower' ) ? mb_strtolower( (string) $s, 'UTF-8' ) : strtolower( (string) $s );
+		};
+		// Markdown-/HTML-Verpackungen des Modells ("**Betreff:**", "- **Anleser:**",
+		// "<p>Button: …") nur fuer den VERGLEICH loesen — ausgegeben wird die Originalzeile.
+		$plain_of = function ( $line ) {
+			$p = trim( (string) $line );
+			$p = preg_replace( '/^(?:<p[^>]*>|<\/?(?:strong|b|em|i)>)\s*/i', '', $p );
+			$p = preg_replace( '/^(?:[-*>#]+\s*|\d+[.)]\s*)/', '', $p );
+			$p = trim( preg_replace( '/^\*{1,2}\s*/', '', $p ) );
+			$p = trim( preg_replace( '/\s*<\/?(?:strong|b|em|i|p)>$/i', '', $p ) );
+			$p = trim( preg_replace( '/\*{1,2}$/', '', $p ) );
+			return $p;
+		};
+		// Fuer die Aufforderung: ALLE Auszeichnung (HTML + Markdown) zu Leerzeichen normalisieren,
+		// damit ein Satzende mit klebender Auszeichnung ("**Willkommen!** Trag …") erkannt wird.
+		$norm_of = function ( $line ) use ( $plain_of ) {
+			$s = $plain_of( $line );
+			if ( function_exists( 'wp_strip_all_tags' ) ) {
+				$s = wp_strip_all_tags( $s );
+			} else {
+				$s = strip_tags( $s );
+			}
+			$s = str_replace( array( '**', '__', '~~' ), ' ', $s );
+			$s = preg_replace( '/\s+/u', ' ', $s );
+			return trim( (string) $s );
+		};
+		// Die Link-Platzhalterzeile — ENG erkannt (nicht jede Klammer-Zeile, Tobias 2026-09-24).
+		$ph_strong = array( 'anmelde-link', 'anmeldelink', 'anmelde link', 'registration link', 'registration-link', 'enlace de registro', 'enlace de inscripci', 'lien d\'inscription', 'lien d inscription', 'link di registrazione', 'link de inscri', 'registratielink', 'link rejestracyjny', 'kayıt linki', 'ссылка для регистрации', 'ссылка на регистрацию' );
+		$is_link_placeholder = function ( $plain ) use ( $ph_strong, $lower ) {
+			if ( ! preg_match( '/^\[(.+)\]$/u', $plain, $m ) ) {
+				return false;
+			}
+			$inner = $lower( $m[1] );
+			foreach ( $ph_strong as $w ) {
+				if ( false !== strpos( $inner, $w ) ) {
+					return true;
+				}
+			}
+			// Fallback: Link-Wort UND Einfuege-Wort (z. B. "[INSERTA TU ENLACE … AQUÍ]").
+			$has_link = ( false !== strpos( $inner, 'link' ) || false !== strpos( $inner, 'enlace' ) || false !== strpos( $inner, 'lien' ) || false !== strpos( $inner, 'ссылка' ) );
+			if ( ! $has_link ) {
+				return false;
+			}
+			foreach ( array( 'einfügen', 'einfuegen', 'insert', 'insér', 'inser', 'insertar', 'inserir', 'inserisci', 'wstaw', 'ekle', 'встав' ) as $v ) {
+				if ( false !== strpos( $inner, $v ) ) {
+					return true;
+				}
+			}
+			return false;
+		};
+		// Aufforderungs-Woerter der Host-Zeile (bewusst eng — kein generisches 'link'/'lien',
+		// sonst faellt z. B. 'linked' oder 'LinkedIn' faelschlich mit).
+		$cue_words = array( 'anmelde-link', 'anmeldelink', 'anmelde link', 'registration link', 'registration-link', 'registrierungslink', 'enlace de registro', 'lien d\'inscription', 'link di registrazione', 'link de inscri', 'registratielink', 'link rejestracyjny', 'kayıt linki', 'ссылка для регистрации', 'ссылка на регистрацию' );
+		// Einen abschliessenden Aufforderungs-SATZ aus einer Zeile entfernen — der Rest der Zeile
+		// bleibt erhalten (der echte Prompter-Text haengt die Aufforderung oft an einen Satz an).
+		$strip_cue_sentence = function ( $line ) use ( $cue_words, $lower, $norm_of ) {
+			// Auf der normalisierten Zeile pruefen (Auszeichnung -> Leerzeichen), damit die
+			// Aufforderung auch fett/HTML umhuellt erkannt wird; sonst die Originalzeile zurueckgeben.
+			$plain    = $norm_of( $line );
+			$segments = preg_split( '/(?<=[.!?])\s+/u', (string) $plain );
+			if ( ! is_array( $segments ) || count( $segments ) < 1 ) {
+				return $line;
+			}
+			$last = trim( (string) end( $segments ) );
+			if ( '' === $last || ':' !== substr( $last, -1 ) ) {
+				return $line;
+			}
+			$low = $lower( $last );
+			$hit = false;
+			foreach ( $cue_words as $w ) {
+				if ( false !== strpos( $low, $w ) ) {
+					$hit = true;
+					break;
+				}
+			}
+			if ( ! $hit ) {
+				return $line;
+			}
+			array_pop( $segments );
+			return rtrim( implode( ' ', $segments ) );
+		};
+		// Steht ueberhaupt eine Platzhalterzeile im Text? Nur dann werden Aufforderung und
+		// Inline-Platzhalter entfernt — ein Text ohne Platzhalter bleibt unveraendert.
+		$saw_placeholder = false;
+		if ( preg_match_all( '/\[[^\]]{0,140}\]/u', $text, $ph_matches ) ) {
+			foreach ( $ph_matches[0] as $ph_token ) {
+				if ( $is_link_placeholder( $ph_token ) ) {
+					$saw_placeholder = true;
+					break;
+				}
+			}
+		}
+		$keep = array();
 		foreach ( preg_split( '/\r\n|\r|\n/', $text ) as $line ) {
-			// Markdown-/HTML-Verpackungen des Modells ("**Betreff:**", "- **Anleser:**",
-			// "<p>Button: …") nur fuer den VERGLEICH loesen — ausgegeben wird die Originalzeile.
-			$plain = trim( (string) $line );
-			$plain = preg_replace( '/^(?:<p[^>]*>|<\/?(?:strong|b|em|i)>)\s*/i', '', $plain );
-			$plain = preg_replace( '/^(?:[-*>#]+\s*|\d+[.)]\s*)/', '', $plain );
-			$plain = trim( preg_replace( '/^\*{1,2}\s*/', '', $plain ) );
-			$plain = trim( preg_replace( '/\s*<\/?(?:strong|b|em|i|p)>$/i', '', $plain ) );
-			$plain = trim( preg_replace( '/\*{1,2}$/', '', $plain ) );
+			$keep[] = array( $line, $plain_of( $line ) );
+		}
+		$out = array();
+		foreach ( $keep as $pair ) {
+			$line  = $pair[0];
+			$plain = $pair[1];
 			if ( '' !== $plain && preg_match( '/^(' . $markers . ')\s*:/iu', $plain ) ) {
 				continue;
 			}
-			$out[] = $line;
+			if ( '' !== $plain && $is_link_placeholder( $plain ) ) {
+				// Die Host-Aufforderung gehoert ebenfalls nicht in die Teilnehmer-Mail: sie steht
+				// direkt darueber (auch als letzter Satz dieser Zeile); Leerzeilen dazwischen
+				// werden uebersprungen.
+				for ( $j = count( $out ) - 1; $j >= 0; $j-- ) {
+					if ( '' === $out[ $j ][1] ) {
+						continue;
+					}
+					$stripped  = $strip_cue_sentence( $out[ $j ][0 ] );
+					$out[ $j ] = array( trim( $stripped ), $plain_of( $stripped ) );
+					break;
+				}
+				continue;
+			}
+			$out[] = $pair;
 		}
-		$clean = trim( implode( "\n", $out ) );
-		// Nur Steuerzeilen im Text (Randfall): lieber das Original behalten als eine leere Mail.
-		return ( '' === $clean ) ? $text : $clean;
+		$flat = array();
+		foreach ( $out as $pair ) {
+			$flat[] = $pair[0];
+		}
+		$clean = trim( preg_replace( "/\n{3,}/", "\n\n", implode( "\n", $flat ) ) );
+		if ( $saw_placeholder ) {
+			// Sicherung gegen einen INLINE stehenden Platzhalter (Modell-Ausrutscher): die
+			// Platzhalter-Markierung auch mitten in einer Zeile entfernen.
+			$clean = preg_replace_callback(
+				'/\[[^\]]{0,140}\]/u',
+				function ( $m ) use ( $is_link_placeholder ) {
+					return $is_link_placeholder( $m[0] ) ? '' : $m[0];
+				},
+				$clean
+			);
+			$clean = trim( preg_replace( "/\n{3,}/", "\n\n", (string) $clean ) );
+			// Sicherung: eine verbliebene Aufforderung (z. B. nach Inline-Entfernung des
+			// Platzhalters) satzgenau entfernen — der Rest der Zeile bleibt erhalten.
+			$lines2 = array();
+			foreach ( preg_split( '/\r\n|\r|\n/', (string) $clean ) as $ln ) {
+				$lines2[] = $strip_cue_sentence( $ln );
+			}
+			$clean = trim( preg_replace( "/\n{3,}/", "\n\n", implode( "\n", $lines2 ) ) );
+		}
+		// Randfall: bestand der Text NUR aus Steuer-/Aufforderungs-/Platzhalterzeilen, bleibt ein
+		// leerer Text. Das ist richtig — lieber leer als eine Host-Anweisung samt Platzhalter an
+		// Teilnehmer (der Ziel-Bug) zurueckzugeben. (Ein echter Einladungstext hat immer Inhalt.)
+		return $clean;
 	}
 
 	/**
@@ -1950,13 +2088,40 @@ class WI_AI_Generator {
 			// #E-147: host photo in, portrait address remembered — same helper as the build path.
 			$wi_host_photo_applied = $this->apply_host_photo_to_registration_content( $template_key, $content, $data );
 			$content               = $wi_host_photo_applied['content'];
-			wp_update_post(
+			// #Geltungsbereich (Tobias 2026-09-27, Prüfer FUND 1): the animation this run placed is
+			// marker-less — while the template was built the campaign did not exist yet. NOW the
+			// campaign and the page are both at hand: stamp the marker and remember the hash, so the
+			// animation belongs to THIS campaign (wi_reg_hero_swap_host_portrait finds its portrait)
+			// and a later host edit stays detectable (wi_reg_hero_may_replace_animation).
+			if ( $campaign_id > 0 && function_exists( 'wi_reg_hero_stamp_campaign_marker' ) ) {
+				$content = wi_reg_hero_stamp_campaign_marker( $content, $campaign_id );
+			}
+			$wi_written = wp_update_post(
 				array(
 					'ID'           => $page_id,
 					'post_content' => $content,
-				)
+				),
+				true
 			);
+			if ( is_wp_error( $wi_written ) ) {
+				// A page that could not be written is never reported as changed.
+				continue;
+			}
 			$this->remember_host_portrait_on_page( $page_id, $wi_host_photo_applied['portrait_src'] );
+			// Remember what THIS run placed — the same no-clobber memory
+			// wi_reg_hero_apply_animation_to_page() keeps.
+			if ( $campaign_id > 0
+				&& function_exists( 'wi_reg_hero_content_animation_hash' )
+				&& function_exists( 'wi_reg_hero_hash_meta_key' ) ) {
+				$wi_fresh = (string) get_post_field( 'post_content', $page_id, 'raw' );
+				$wi_hash  = wi_reg_hero_content_animation_hash( $wi_fresh, $campaign_id );
+				if ( '' === $wi_hash ) {
+					$wi_hash = wi_reg_hero_content_animation_hash( $wi_fresh, 0 );
+				}
+				if ( '' !== $wi_hash ) {
+					update_post_meta( $page_id, wi_reg_hero_hash_meta_key( $campaign_id ), $wi_hash );
+				}
+			}
 			$merged_pages[ $template_key ]['page_id'] = $page_id;
 			$merged_pages[ $template_key ]['content'] = wp_json_encode( $content );
 			if ( ! empty( $merged_pages[ $template_key ]['title'] ) ) {
@@ -3550,7 +3715,7 @@ class WI_AI_Generator {
 	 */
 	private function run_audience_brief_phase( &$wizard_session, $override_language, $override_language_name ) {
 		$brief_request  = "Create the audience brief for this webinar. Return ONLY a valid JSON object, no markdown, no explanations, exactly this schema:\n";
-		$brief_request .= '{"pain":"One short sentence: their strongest current struggle","desire":"One short sentence: the outcome they want","language":"3-5 words or phrases this audience really uses","objections":"One short sentence: why they might not show up","scenes":["2 short concrete everyday scenes from this audience\'s daily life"],"open_loops":["1-2 curiosity hooks the webinar can open"],"aha_tips":["2 short concrete actionable micro-tips this audience can use immediately, one per reminder email"],"culture":"country + register in one short line (e.g. Germany, direct, informal; decide from the material — distinguish big-city vs rural, formal vs informal)","tone":"one line: the right tone for THIS audience (direct/bold vs calm/trustworthy vs formal)","address":"one word: the form of address that matches the host\'s own material (informal or formal)","voice_patterns":["2-3 concrete phrasing patterns the host themselves uses, taken from their material"]}' . "\n\n";
+		$brief_request .= '{"pain":"One short sentence: their strongest current struggle","desire":"One short sentence: the outcome they want","language":"3-5 words or phrases this audience really uses","objections":"One short sentence: why they might not show up","scenes":["2 short everyday scenes from this audience\'s daily life — each a TRUE general observation or an honest possibility for the group, never an invented detail (no times of day, no numbers, no objects)"],"open_loops":["1-2 curiosity hooks the webinar can open"],"aha_tips":["2 short concrete actionable micro-tips this audience can use immediately, one per reminder email"],"culture":"country + register in one short line (e.g. Germany, direct, informal; decide from the material — distinguish big-city vs rural, formal vs informal)","tone":"one line: the right tone for THIS audience (direct/bold vs calm/trustworthy vs formal)","address":"one word: the form of address that matches the host\'s own material (informal or formal)","voice_patterns":["2-3 concrete phrasing patterns the host themselves uses, taken from their material"]}' . "\n\n";
 		$brief_request .= "WEBINAR DETAILS:\n";
 		$brief_request .= 'Title: ' . addslashes( $wizard_session['webinar_title'] ) . "\n";
 		$brief_request .= 'Target Audience: ' . addslashes( $wizard_session['target_audience'] ) . "\n";
@@ -4057,8 +4222,9 @@ class WI_AI_Generator {
 		// #A1224 Deepened with Master-Prompt craft: audience-first brief, psychology ladder, per-email goals, anti-hype.
 		if ( $this->tc_booster_from_session( $wizard_session ) ) {
 			$prompt .= "TEXT CONVERSION BOOSTER / JOURNEY COPY (REQUIRED):\n";
+			$prompt .= "- TRUTH ABOUT THE READER (hard, overrides every scene and anecdote): every statement about the reader is TRUE for this group or honestly soft ('many', 'often', 'perhaps') — or it stands in the FACTS. NEVER invent facts about their life: numbers, dates, times of day, events, experiences, concrete objects. Interpretation and bridging are allowed and wanted ('A full day is not automatically a productive day') — the only error is the invented fact. A scene is allowed when it is a true general observation or an honest possibility; no invented detail (no 'at 11 o'clock', no invented number, no invented object).\n";
 			$prompt .= "- AUDIENCE FIRST: before writing any copy, fill audience_brief (first key in the JSON schema):\n";
-			$prompt .= "  pain (their strongest current struggle), desire (the outcome they want), language (words/phrases this audience really uses), objections (why they might not show up), scenes (2 short concrete everyday scenes from their daily life), open_loops (1-2 curiosity hooks the webinar can open), aha_tips (2 short concrete actionable micro-tips this audience can use immediately, one for each reminder email).\n";
+			$prompt .= "  pain (their strongest current struggle), desire (the outcome they want), language (words/phrases this audience really uses), objections (why they might not show up), scenes (2 short everyday scenes from their daily life — each a TRUE observation for this group or an honest possibility, never an invented detail), open_loops (1-2 curiosity hooks the webinar can open), aha_tips (2 short concrete actionable micro-tips this audience can use immediately, one for each reminder email).\n";
 			$prompt .= "  Then write EVERY text from that brief — mirror their words, answer their objections.\n";
 			if ( is_array( $two_phase_brief ) ) {
 				// #A1226 P2: brief already created in phase 1 and injected as prior context below.
@@ -4084,7 +4250,7 @@ class WI_AI_Generator {
 			$prompt .= "  email_replay (after): relief + second chance — no guilt, invite to watch the replay.\n";
 			// #A1229 slot 5 (day after, replay-expiry) gets the same goal depth as slots 1-4.
 			$prompt .= "  system_strings email_notiff_5 (1 day after — replay comes down soon): honest last call — the replay really goes offline soon; gentle nudge, no guilt, no invented scarcity.\n";
-			$prompt .= "- SCENE OPENINGS: email_live_body_html, email_replay_body_html and system_strings email_notiff_body_5 each open — right after the greeting paragraph — with ONE concrete scene from the audience_brief scenes, a different scene or moment per email, 1-2 sentences, then bridge to that email's goal. In email_live keep it to one short sentence so the join-now push stays first.\n";
+			$prompt .= "- SCENE OPENINGS: email_live_body_html, email_replay_body_html and system_strings email_notiff_body_5 each open — right after the greeting paragraph — with ONE scene from the audience_brief scenes, a different scene or moment per email, 1-2 sentences, then bridge to that email's goal. In email_live keep it to one short sentence so the join-now push stays first. Each scene is a TRUE general observation or an honest possibility for this audience — never an invented detail (no clock time, no invented number, no invented object).\n";
 			$prompt .= "- One clear next step per touchpoint — match where the participant already is (registered before live; attended or no-show after). Sentence case. No ALL-CAPS hype, fake urgency, or spammy scarcity.\n";
 			$prompt .= "- PRE-WEBINAR REMINDERS: they already opted in — next step is show up, stay curious, or save to calendar (ics is in the mail), not register again.\n";
 			$prompt .= "- POST-WEBINAR / CONDITION MAILS: no-show = re-engage or one-click re-register; attended-no-purchase = offer link; replay mail = watch again — never a cold registration LP unless the host explicitly asked for re-acquisition.\n";
@@ -4111,7 +4277,7 @@ class WI_AI_Generator {
 			$prompt .= "- KEINE WOLKENWÖRTER (hart): forbidden: 'Transformationsreise', 'Transformation', 'Potenzial', 'Schwingung', 'Energie' (as filler), 'innere Balance', 'Mindset', 'Journey', 'Game-Changer', 'nächstes Level', 'höchste Version deiner selbst' — and in English campaigns the same: 'transformation', 'transformation journey', 'potential', 'vibration', 'inner balance', 'journey', 'next level', 'highest version of yourself'. Instead use ONE concrete everyday image (the cold coffee cup, the half-typed email, the envelope with documents, six open browser tabs). Abstractions only as transitions, never as a list of benefits.\n";
 			$prompt .= "- OPEN LOOP (Cliffhanger), mail-fitting: each email opens ONE open thought-loop — something concrete to be seen in the webinar without revealing it (\"Which of the three steps comes first, shows itself in the webinar.\"). It lands near the end, right before the CTA/link — never after; the button stays the last step. In the very short live-reminder mail the open loop is OMITTED so that short hint stays short. No invented numbers, no announcing a date, no \"details to follow\".\n";
 			$prompt .= "- PACING & LEADING: open with 1-2 sentences that are simply true (what the reader is experiencing right now), then lead.\n";
-			$prompt .= "- ZIELGRUPPE & KULTUR (reminder; the existing culture rules above apply unchanged): fit word choice and examples to the target audience and culture — the audience decides HOW something sounds, not just WHAT is said.\n";
+			$prompt .= "- KULTUR UND REGION DES ZIELPUBLIKUMS (hart): if the FACTS name a culture/region, then tone, examples, place names, holidays, currencies and references follow it. The text stays in the webinar's language — the culture says WHO it sounds for, not which language it is in (e.g. culture 'Germany' + language 'Spanish' = Spanish copy with German references). NEVER invent a culture that is not in the FACTS; if it is missing, stay neutral and place-open. Mind the difference between big-city and rural. The audience decides HOW something sounds, not just WHAT is said.\n";
 			}
 			$prompt .= "- SENTENCE SPACING: after every period, question mark, or exclamation mark there MUST be a space before the next word (\". In der Session\", never \".In der Session\").\n";
 			if ( $want_landing ) {
@@ -4130,7 +4296,7 @@ class WI_AI_Generator {
 			// the storage path now keeps those line breaks and the frontend renders them as <p>.
 			$prompt .= "- webinar_desc PARAGRAPHS: write the description in 3-5 short paragraphs (1-3 sentences each), each separated by a BLANK LINE — use a real line break (\\n\\n) between paragraphs, never one unbroken block and never HTML bullet lists.\n";
 			// #A1229 Melanie feedback: copy must feel like real scenes from the audience's life.
-			$prompt .= "- webinar_desc OPENING SCENE: the first 1-2 sentences paint ONE concrete scene from the audience_brief scenes — a recognizable moment from the reader's day ('that's me') — before any webinar talk.\n";
+			$prompt .= "- webinar_desc OPENING SCENE: the first 1-2 sentences paint ONE scene from the audience_brief scenes — a recognizable moment from the reader's day ('that's me') — before any webinar talk. The scene is a TRUE general observation or an honest possibility for this audience — never an invented detail (no clock time, no invented number, no invented object).\n";
 			}
 			$prompt .= $this->get_text_conversion_booster_surface_prompt();
 			$prompt .= "\n";
@@ -4144,7 +4310,7 @@ class WI_AI_Generator {
 		$prompt .= '{';
 		if ( $this->tc_booster_from_session( $wizard_session ) ) {
 			// #A1224 Audience brief first: forces audience reasoning before any copy. Not mapped to the template.
-			$prompt .= '"audience_brief":{"pain":"One short sentence: their strongest struggle","desire":"One short sentence: the outcome they want","language":"3-5 words or phrases this audience really uses","objections":"One short sentence: why they might not show up","scenes":["2 short concrete everyday scenes from this audience\'s daily life"],"open_loops":["1-2 curiosity hooks the webinar can open"],"aha_tips":["2 short concrete actionable micro-tips this audience can use immediately, one per reminder email"]},';
+			$prompt .= '"audience_brief":{"pain":"One short sentence: their strongest struggle","desire":"One short sentence: the outcome they want","language":"3-5 words or phrases this audience really uses","objections":"One short sentence: why they might not show up","scenes":["2 short everyday scenes from this audience\'s daily life — each a TRUE general observation or an honest possibility for the group, never an invented detail (no times of day, no numbers, no objects)"],"open_loops":["1-2 curiosity hooks the webinar can open"],"aha_tips":["2 short concrete actionable micro-tips this audience can use immediately, one per reminder email"]},';
 		}
 		$prompt .= '"detected_language":"de_DE",';
 		$prompt .= '"detected_tone":"balanced",';
@@ -4295,7 +4461,7 @@ class WI_AI_Generator {
 			$style_system['email_notiff_5_heading'] = 'Aufzeichnung wird bald entfernt';
 			$style_system['email_notiff_5_preview'] = 'Nur noch kurze Zeit';
 			$style_system['email_notiff_sbj_5']     = 'Aufzeichnung bald weg — schau sie dir an';
-			$style_system['email_notiff_body_5']    = '<p>Hallo {FULLNAME},</p><p>Die Aufzeichnung von {TITLE} wird bald entfernt.</p><p>Schau sie dir an, solange sie noch da ist.</p><p><a href="{LINK}">Zur Aufzeichnung</a></p><p>Viele Grüße</p><p>{HOST}</p>';
+			$style_system['email_notiff_body_5']    = '<p>Hallo {FULLNAME},</p><p>Die Aufzeichnung von {TITLE} wird bald entfernt.</p><p>Schau sie dir an, solange sie noch da ist.</p><p><a href="{WEBINARURL}">Zur Aufzeichnung</a></p><p>Viele Grüße</p><p>{HOST}</p>';
 		}
 		if ( ! empty( $style_system ) ) {
 			$style_ref['system_strings'] = $style_system;
@@ -4341,7 +4507,13 @@ class WI_AI_Generator {
 		Example:
 		<a href=\"{WEBINARURL}\">Join the Webinar</a>
 		or
-		<a href=\"{WEBINARURL}\" style=\"background:#4CAF50;color:#fff;padding:14px 28px;text-decoration:none;border-radius:5px;display:inline-block;\">Watch Now</a>\n";
+		<a href=\"{WEBINARURL}\" style=\"background:#4CAF50;color:#fff;padding:14px 28px;text-decoration:none;border-radius:5px;display:inline-block;\">Watch Now</a>
+
+		{LINK} IS NOT A URL — NEVER PUT IT IN href (hard, 2026-09-29):
+		{WEBINARURL} is the URL tag; {LINK} is a ready-made BUTTON BLOCK (it renders as a styled table + button). So href ALWAYS takes {WEBINARURL}, never {LINK}.
+		NEVER write <a href=\"{LINK}\">{LINK}</a> or <a href=\"{LINK}\">Any text</a>. {LINK} in an href tears the tag apart: the participant sees a doubled button plus a leaked '\">' as visible text (this actually happened — campaign 9403).
+		Correct: <a href=\"{WEBINARURL}\">Webinar beitreten!</a>  — or, if you want the built-in styled button, just place {LINK} or {LINK:Webinar beitreten!} in the text.
+		Never write {LINK} in the SAME mail as an href anchor for the same room — pick ONE of the two, not both.\n";
 
 		$prompt .= "- REPLAY MAILS ONLY WITH A RECORDING (2026-09-12): email_replay_body_html (and any after-webinar mail that links {WEBINARURL}/{LINK}) is only delivered when a replay recording exists. If no recording is planned, do NOT write a replay mail that links the room — write the follow-up so it points DIRECTLY at the offer or another webinar URL (a real URL, never a placeholder). Recommend ending the live webinar and inviting everyone to an EVERGREEN webinar afterwards: it runs always and carries the full automation and all CTAs, while a replay has only one CTA.\n";
 
@@ -4351,7 +4523,7 @@ class WI_AI_Generator {
 		$prompt .= "- PLACEHOLDER RULES (STRICT — WI allowlist):
 		Use ONLY these placeholders if needed:
 		{FULLNAME}, {FIRSTNAME}, {LASTNAME}, {EMAIL}, {DATE}, {TITLE}, {HOST}, {WEBINARURL}, {LINK}, {SUBLINK}
-		{LINK} and {SUBLINK} are join/registration links (same family as {WEBINARURL}).
+		{LINK} is the join BUTTON BLOCK (place it as visible text, e.g. {LINK:Webinar beitreten!}); {SUBLINK} is the thank-you/countdown link. {WEBINARURL} is the plain URL and the ONLY tag for an href.
 		DO NOT invent placeholders. DO NOT use {WEBINARDESC} in emails.
 		DO NOT invent GDPR/privacy consent wording — leave site privacy settings untouched.\n";
 
@@ -4823,6 +4995,11 @@ class WI_AI_Generator {
 		$prompt .= "- webinar_includes: exactly 4 topic-specific value bullets — each names a concrete outcome, number, tool, or checklist from the webinar topic (e.g. tax webinar: \"7 Abzüge, die Freelancer meist vergessen — als Checkliste\"). BANNED in webinar_includes/features/key_learnings: registration/email link, email reminders, calendar invite, live Q&A, replay/recording, mobile access, host setup, reminder schedules, Sprachmagier or agent/plan wording.\n";
 		$prompt .= "- Logistics (reminders, join link, replay, calendar) may appear ONLY in FAQ answers — never as a benefit bullet.\n";
 		$prompt .= "- BENEFIT LANGUAGE: Write every webinar_includes/features/key_learnings bullet in " . $lang_name . " using that language's natural words for the topic outcome — never translate platform logistics (join link, reminder email, calendar file, live room Q&A) as if they were benefits; express real value for this audience in their language instead.\n";
+		// SHORT COMPLETE BULLETS (Tobias 2026-09-25): key_learnings feed the registration
+		// animation. They must be COMPLETE one-liners — never a sentence cut in the middle —
+		// and short enough to stand on ONE line. A longer thought is reworded shorter or
+		// split, never truncated afterwards. The three lines should read as one matching set.
+		$prompt .= "- SHORT COMPLETE BULLETS (hard, key_learnings): each key_learnings bullet is ONE COMPLETE outcome line of at most ~6 words / ~45 characters, sentence case, no ellipsis, NEVER a sentence cut in the middle. If an idea needs more room, reword it shorter or split it into its own bullet — a short true sentence beats a long half sentence. These three lines feed the registration animation and must each stand complete. Keep all three roughly the same short length.\n";
 		$prompt .= "- HOST CONVERSATION Agent-role or technical-setup lines are internal instructions; never quote them in participant-facing fields.\n";
 		$prompt .= "- Testimonials: believable attendee quotes; mark invented authors with (Example — please replace).\n";
 		// SOG STATT DRUCK (Tobias 2026-08-26): the CTA button label must stay short and clear about
@@ -4835,6 +5012,7 @@ class WI_AI_Generator {
 		// webinar language. The long one may carry the free-price anchor; the short one never does.
 		$prompt .= "- CTA BUTTON HAS TWO LABELS: cta_button_short = ONE native action word of " . $lang_name . ", max ~9 characters, no price (e.g. DE \"Anmelden\", EN \"Register\", ES \"Reservar\", FR \"S'inscrire\"). cta_button_text = the long desktop label, 2-5 words. The long label MAY carry the free-price anchor (\"kostenlos\", \"gratis\", \"free\") when it fits this language and culture — you decide freely; the short label NEVER carries a price. Both must be in " . $lang_name . ".\n";
 		if ( $this->tc_booster_from_session( $wizard_session ) ) {
+			$prompt .= "- TRUTH ABOUT THE READER (hard, overrides every scene and anecdote): every statement about the reader is TRUE for this group or honestly soft ('many', 'often', 'perhaps') — or it stands in the FACTS. NEVER invent facts about their life: numbers, dates, times of day, events, experiences, concrete objects. Interpretation and bridging are allowed and wanted ('A full day is not automatically a productive day') — the only error is the invented fact. A scene is allowed when it is a true general observation or an honest possibility; no invented detail (no 'at 11 o'clock', no invented number, no invented object).\n";
 			$prompt .= "- SPRACHMAGIER: Make the landing page feel like the first step of a guided journey toward joining live. Benefit-led headlines, calm confidence, invite — not hard sell.\n";
 			// #A1224 Master-Prompt registration-page craft.
 			$prompt .= "- SPRACHMAGIER ORDER: open with resonance (visitor feels understood) → name the problem → relief and hope (the outcome is reachable) → orientation (what the webinar covers) → one clear next step — an invitation in SOG language, never a commanding imperative.\n";
@@ -4842,7 +5020,8 @@ class WI_AI_Generator {
 			// #A1229 LP opens with a lived scene; reuse the phase-1 brief so LP and emails share one world.
 			// Das Zielgruppen-Bild selbst liegt im GEMEINSAMEN Prefix (STYLE PROFILE-Abschnitt,
 			// wi_ai_campaign_shared_prefix) — hier bleibt nur die Szene-Regel, die es benutzt.
-			$prompt .= "- SPRACHMAGIER SCENE: hero_subheadline or the first sentence of about_description opens with ONE concrete everyday scene from this audience's life (use an audience-brief scene when given) — a recognizable moment, before any webinar talk.\n";
+			$prompt .= "- SPRACHMAGIER SCENE: hero_subheadline or the first sentence of about_description opens with ONE everyday scene from this audience's life (use an audience-brief scene when given) — a recognizable moment, before any webinar talk. Each scene is a TRUE general observation or an honest possibility for this audience — never an invented detail (no clock time, no invented number, no invented object).\n";
+			$prompt .= "- KULTUR UND REGION DES ZIELPUBLIKUMS (hart): if the FACTS name a culture/region, then tone, examples, place names, holidays, currencies and references follow it. The text stays in the webinar's language — the culture says WHO it sounds for, not which language it is in (e.g. culture 'Germany' + language 'Spanish' = Spanish copy with German references). NEVER invent a culture that is not in the FACTS; if it is missing, stay neutral and place-open. Mind the difference between big-city and rural. The audience decides HOW something sounds, not just WHAT is said.\n";
 		}
 		$prompt .= "\n";
 
@@ -4889,7 +5068,7 @@ class WI_AI_Generator {
 		$prompt .= '"about_title":"About This Webinar",';
 		$prompt .= '"about_description":"2-3 sentences about learning outcomes",';
 		$prompt .= '"key_learnings_label":"Key Learnings (or translated equivalent)",';
-		$prompt .= '"key_learnings":["Learning point 1","Learning point 2","Learning point 3"],';
+		$prompt .= '"key_learnings":["Short complete outcome line (max ~6 words)","Second complete outcome line","Third complete outcome line"],';
 		$prompt .= '"instructor_label":"Instructor (or translated equivalent)",';
 		$prompt .= '"instructor_name":"Instructor Name or Expert",';
 		$prompt .= '"instructor_title":"Title/Role (e.g. Marketing Expert)",';
@@ -6539,7 +6718,19 @@ class WI_AI_Generator {
 			// Registration hero animation: a Gutenberg block next to the (empty) video
 			// block, filled from the same facts. Kept as real blocks so the Mini-Agent /
 			// MCP can address every text (wi_reg_page_blocks / wi_reg_page_edit).
-			$this->wi_fill_reg_hero_animation( $template, $lp_copy_for_pages, $images, $wi_host_for_images );
+			// #Prüfer FUND 1: when this run already carries a campaign (rebuild of an existing
+			// one), its id rides along so the marker is stamped at placement; a fresh build has
+			// none here and is stamped when the markup meets its campaign.
+			$wi_hero_campaign_id = 0;
+			if ( is_array( $wizard_session ) ) {
+				foreach ( array( 'existing_webinar_id', 'campaign_id', 'webinar_id', 'id' ) as $wi_hero_cid_key ) {
+					if ( ! empty( $wizard_session[ $wi_hero_cid_key ] ) ) {
+						$wi_hero_campaign_id = absint( $wizard_session[ $wi_hero_cid_key ] );
+						break;
+					}
+				}
+			}
+			$this->wi_fill_reg_hero_animation( $template, $lp_copy_for_pages, $images, $wi_host_for_images, $wi_hero_campaign_id );
 		}
 
 		if ( isset( $ai_content['host_video'] ) && is_array( $ai_content['host_video'] ) ) {
@@ -7037,21 +7228,66 @@ class WI_AI_Generator {
 	 * The animation stands next to the video block; it hides itself on the page as
 	 * soon as a CTA video is set, so both can safely be in the page.
 	 *
-	 * @param array  $template Campaign template (by ref).
-	 * @param array  $lp_copy  AI landing-page copy.
-	 * @param array  $images   Fetched images.
-	 * @param string $host_name Host name.
+	 * #Prüfer FUND 1 (2026-10-05): the builder normally writes the TEMPLATE, before the
+	 * campaign exists, so it cannot stamp a marker yet. When a campaign id IS known
+	 * ($campaign_id > 0 — e.g. a rebuild of an existing campaign), the marker is stamped
+	 * right at placement: the markup carries it and the content is scoped to THIS campaign,
+	 * so a later host edit stays detectable and the portrait swap finds its block. For a
+	 * fresh build the marker + the no-clobber hash are stamped the moment markup and
+	 * campaign meet (wi_ai_create_webinar_from_json / persist_campaign_landing_pages_from_template),
+	 * and the single marker-less animation is protected meanwhile by the fallback in
+	 * wi_reg_hero_animation_span().
+	 *
+	 * @param array  $template    Campaign template (by ref).
+	 * @param array  $lp_copy     AI landing-page copy.
+	 * @param array  $images      Fetched images.
+	 * @param string $host_name   Host name.
+	 * @param int    $campaign_id Known campaign id (0 while the campaign does not exist yet).
 	 * @return void
 	 */
-	private function wi_fill_reg_hero_animation( &$template, $lp_copy, $images, $host_name ) {
+	private function wi_fill_reg_hero_animation( &$template, $lp_copy, $images, $host_name, $campaign_id = 0 ) {
 		if ( ! function_exists( 'wi_reg_hero_pattern_markup' ) || ! function_exists( 'wi_reg_hero_ensure_block' ) ) {
 			return;
+		}
+		$campaign_id = absint( $campaign_id );
+		if ( $campaign_id > 0 && ! function_exists( 'wi_reg_hero_stamp_campaign_marker' ) ) {
+			$campaign_id = 0; // cannot stamp -> never place a marker-less animation that claims to be scoped
 		}
 		if ( empty( $template['custom_registration_pages'] ) || ! is_array( $template['custom_registration_pages'] ) ) {
 			return;
 		}
 
-		$markup = wi_reg_hero_pattern_markup( $this->wi_reg_hero_args_from_copy( $lp_copy, $images, $host_name ) );
+		$hero_args = $this->wi_reg_hero_args_from_copy( $lp_copy, $images, $host_name );
+		// Slide-1 kicker: true for live AND evergreen (Tobias 2026-09-24/25). The builder knows
+		// the type from the template ("AUTO" = evergreen); wording goes through __() so it shows
+		// in the participant language once translated.
+		$wi_hero_is_eg = ( 'AUTO' === strtoupper( (string) ( isset( $template['webinar_date'] ) ? $template['webinar_date'] : '' ) ) );
+		$wi_hero_locale = '';
+		if ( class_exists( 'WebinarignitionManager' ) && method_exists( 'WebinarignitionManager', 'webinarignition_resolve_participant_locale' ) ) {
+			$wi_hero_lang = ( isset( $template['webinar_lang'] ) && '' !== (string) $template['webinar_lang'] )
+				? (string) $template['webinar_lang']
+				: ( isset( $lp_copy['language'] ) ? (string) $lp_copy['language'] : '' );
+			if ( '' !== $wi_hero_lang ) {
+				$wi_hero_locale = (string) WebinarignitionManager::webinarignition_resolve_participant_locale( $wi_hero_lang );
+			}
+		}
+		if ( function_exists( 'wi_reg_hero_labels_for_locale' ) ) {
+			$wi_hero_labels       = wi_reg_hero_labels_for_locale( $wi_hero_locale, $wi_hero_is_eg );
+			$hero_args['eyebrow'] = $wi_hero_labels['eyebrow'];
+			if ( '' === trim( (string) ( isset( $hero_args['host_label'] ) ? $hero_args['host_label'] : '' ) ) ) {
+				$hero_args['host_label'] = $wi_hero_labels['host_label'];
+			}
+			if ( '' === trim( (string) ( isset( $hero_args['cta_label'] ) ? $hero_args['cta_label'] : '' ) ) ) {
+				$hero_args['cta_label'] = $wi_hero_labels['cta'];
+			}
+		}
+		// A known campaign id rides into the markup itself (wi_reg_hero_pattern_markup) so the
+		// animation is born scoped; without one the markup stays marker-less and is stamped the
+		// moment the page meets its campaign (see the docblock).
+		if ( $campaign_id > 0 ) {
+			$hero_args['campaign_id'] = $campaign_id;
+		}
+		$markup = wi_reg_hero_pattern_markup( $hero_args );
 
 		foreach ( array( 'template_1', 'template_2', 'template_3' ) as $key ) {
 			if ( ! isset( $template['custom_registration_pages'][ $key ]['content'] ) ) {
@@ -7067,7 +7303,18 @@ class WI_AI_Generator {
 			$is_json = ( is_string( $decoded ) && '' !== $decoded );
 			$html    = $is_json ? $decoded : $content;
 
-			$html = wi_reg_hero_ensure_block( $html, $markup );
+			// The generator replaces the base template's OWN demo animation (a marker-less seed);
+			// it must be replaced, never kept. With a KNOWN campaign id the marker goes on right
+			// here (Prüfer FUND 1) and the replacement is scoped to THIS campaign's block. Without
+			// one — a fresh build, campaign does not exist yet — the marker and the no-clobber hash
+			// are stamped the moment the markup meets its campaign:
+			// persist_campaign_landing_pages_from_template() below (and the kernel's create flow).
+			// Until then the single marker-less animation is served by the fallback in
+			// wi_reg_hero_animation_span()/wi_reg_hero_swap_host_portrait().
+			$html = wi_reg_hero_ensure_block( $html, $markup, $campaign_id, false, true );
+			if ( $campaign_id > 0 && function_exists( 'wi_reg_hero_stamp_campaign_marker' ) ) {
+				$html = wi_reg_hero_stamp_campaign_marker( $html, $campaign_id );
+			}
 
 			$template['custom_registration_pages'][ $key ]['content'] = $is_json ? wp_json_encode( $html ) : $html;
 		}
@@ -7138,13 +7385,22 @@ class WI_AI_Generator {
 
 		// ANIMATIONSTEXT (Tobias 2026-09-18): Titel und Unterzeile stehen auf der
 		// Registrierungsseite schon ueber der Animation. Sie hier NICHT wiederholen —
-		// der Nutzer liest sonst zweimal dasselbe. Slide 1 startet mit den kurzen
-		// Nutzen-Zeilen; alle Saetze werden gekuerzt.
+		// der Nutzer liest sonst zweimal dasselbe. Slide 1 startet mit den kurzen,
+		// VOLLSTAENDIGEN Nutzen-Zeilen (kein Kappen mitten im Satz, Tobias 2026-09-25).
 		$short_benefits = array();
 		foreach ( $benefits as $wi_benefit ) {
-			$wi_short = $this->wi_reg_hero_shorten_text( $wi_benefit, 9 );
+			// VOLLSTAENDIG, nie gekappt (#Animation, Tobias 2026-09-25): der Prompt liefert
+			// kurze, ganze Zeilen; der gemeinsame Helfer (wi-reg-hero.php) entfernt nur die
+			// Schlusspunkte — kein Wortlimit, kein Auslassungszeichen, kein Satzsplit.
+			// Eine zu lange Zeile bricht auf zwei Zeilen um statt mitten im Satz zu enden.
+			$wi_short = function_exists( 'wi_reg_hero_complete_line' )
+				? wi_reg_hero_complete_line( $wi_benefit )
+				: trim( wp_strip_all_tags( (string) $wi_benefit ) );
 			if ( '' !== $wi_short ) {
 				$short_benefits[] = $wi_short;
+			}
+			if ( count( $short_benefits ) >= 3 ) {
+				break;
 			}
 		}
 
@@ -7215,6 +7471,37 @@ class WI_AI_Generator {
 	}
 
 	/**
+	 * The mail address of the WordPress user this host name belongs to (strict token equality,
+	 * same rule as the host-user harvest). Empty when nobody matches — then the animation falls
+	 * back to the transparent placeholder / monogram, never a stranger's face.
+	 *
+	 * @param string $host_name Host name (wizard host_name or instructor name).
+	 * @return string
+	 */
+	private function wi_resolve_host_email_for_name( $host_name ) {
+		$host_name = trim( (string) $host_name );
+		if ( '' === $host_name && is_user_logged_in() ) {
+			$host_name = (string) wp_get_current_user()->display_name;
+		}
+		if ( '' === $host_name || ! function_exists( 'webinarignition_normalize_host_name_tokens' ) ) {
+			return '';
+		}
+		$tokens = implode( ' ', webinarignition_normalize_host_name_tokens( $host_name ) );
+		if ( '' === $tokens ) {
+			return '';
+		}
+		foreach ( get_users( array( 'number' => 200 ) ) as $wi_cand ) {
+			$wi_display = implode( ' ', webinarignition_normalize_host_name_tokens( $wi_cand->display_name ) );
+			$wi_full    = implode( ' ', webinarignition_normalize_host_name_tokens( trim( (string) $wi_cand->first_name . ' ' . (string) $wi_cand->last_name ) ) );
+			if ( ( $tokens === $wi_display || $tokens === $wi_full )
+				&& ! empty( $wi_cand->user_email ) && is_email( $wi_cand->user_email ) ) {
+				return (string) $wi_cand->user_email;
+			}
+		}
+		return '';
+	}
+
+	/**
 	 * Update only the example text inside Gutenberg registration templates,
 	 * preserving all Gutenberg block structure and attributes.
 	 *
@@ -7234,7 +7521,16 @@ class WI_AI_Generator {
 		// Only a *verified* Gravatar is used: the URL carries default=404 and would otherwise
 		// bake a broken image into the saved markup. Settle the verdict first (one HEAD request,
 		// admin action, once per install) — a later cron answer cannot correct a saved page.
-		$wi_ai_host_obj = (object) array( 'lp_host_image' => '', 'host_questions_notifications_email' => '' );
+		// Resolve the real host Gravatar when the host can be pinned to a WordPress user by
+		// name (same rule as the content harvest). A fresh AI build then already carries the
+		// host's face instead of the monogram; a later campaign save still puts a photo stored
+		// afterwards into the page (wi_sync_host_photo_into_registration_pages). No match → the
+		// mail stays empty → placeholder / monogram, never a stock face.
+		$wi_ai_host_email = $this->wi_resolve_host_email_for_name( $host_name );
+		$wi_ai_host_obj   = (object) array(
+			'lp_host_image'                      => '',
+			'host_questions_notifications_email' => $wi_ai_host_email,
+		);
 		if ( function_exists( 'webinarignition_prime_host_gravatar_verdict' ) ) {
 			webinarignition_prime_host_gravatar_verdict( $wi_ai_host_obj );
 		}

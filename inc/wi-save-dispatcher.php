@@ -120,6 +120,11 @@ final class WI_Save_Dispatcher {
 	private static function detect_surfaces( $post_id, WP_Post $post, $haystack ) {
 		unset( $post_id, $post );
 		$surfaces = array();
+		// #Builder-Escape: decode builder-escaped quotes once so the block= matchers below
+		// (and any JSON/entity form) see plain quotes.
+		if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+			$haystack = wi_normalize_shortcode_quotes( (string) $haystack );
+		}
 		if ( false !== stripos( $haystack, 'wi_grid' ) || preg_match( '/\[\s*wi_grid\b/i', $haystack ) ) {
 			$surfaces[] = 'grid';
 		}
@@ -131,13 +136,13 @@ final class WI_Save_Dispatcher {
 		}
 		if ( false !== stripos( $haystack, 'wi_webinar_block' ) || preg_match( '/\[\s*wi_webinar_block\b/i', $haystack ) ) {
 			$surfaces[] = 'shortcode';
-			if ( preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bblock=["\']reg_/i', $haystack ) ) {
+			if ( preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bblock=\\\\?["\']reg_/i', $haystack ) ) {
 				$surfaces[] = 'reg';
 			}
-			if ( preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bblock=["\']ty_/i', $haystack ) ) {
+			if ( preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bblock=\\\\?["\']ty_/i', $haystack ) ) {
 				$surfaces[] = 'ty';
 			}
-			if ( preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bblock=["\'](?:webinar|live|replay)/i', $haystack ) ) {
+			if ( preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bblock=\\\\?["\'](?:webinar|live|replay)/i', $haystack ) ) {
 				$surfaces[] = 'room';
 			}
 		}

@@ -489,6 +489,85 @@ function wi_launch_kit_all_parts_ok( $kit ) {
 }
 
 /**
+ * Den doppelten Anfang entfernen (Tobias 2026-10-06).
+ *
+ * BEOBACHTET: Das Modell schreibt den `opening`-Satz noch einmal als ersten Satz von section[0].
+ * Der Gastgeber liest den Einstieg dann zweimal, bevor der Vortrag überhaupt losgeht — gemessen
+ * an Kampagne 9403 ("Der Cursor blinkt in der LinkedIn-Nachricht. … Kennst du das?" stand wörtlich
+ * im opening UND als erster Blocksatz von Abschnitt 1).
+ *
+ * Die Normalform: `opening` trägt den Einstieg, section[0] beginnt mit dem NÄCHSTEN Satz. Steht
+ * der opening-Text (oder sein erster Satz) wörtlich am Anfang von section[0], wird er dort
+ * abgeschnitten. Reine Textpflege auf dem fertigen Kit — keine Inhalte gehen verloren, nur die
+ * Wiederholung. Nur der ERSTE Abschnitt wird angefasst.
+ *
+ * @param array $kit Kit.
+ * @return array Kit mit entdoppeltem Anfang.
+ */
+function wi_launch_kit_dedupe_opening( $kit ) {
+	if ( ! is_array( $kit ) || empty( $kit['teleprompter'] ) || ! is_array( $kit['teleprompter'] ) ) {
+		return $kit;
+	}
+	$tele    = $kit['teleprompter'];
+	$opening = isset( $tele['opening'] ) ? trim( (string) $tele['opening'] ) : '';
+	if ( '' === $opening || empty( $tele['sections'][0]['script'] ) ) {
+		return $kit;
+	}
+	$first = (string) $tele['sections'][0]['script'];
+
+	// Ein Präfix-Finder: liefert die BYTE-Länge des Vorkommens von $needle am Anfang von $hay,
+	// wenn sie sich nur in Whitespace unterscheiden — sonst 0.
+	//
+	// ZWEI HARTE GRENZEN (Prüfer-Fund 1+2, 2026-10-06): Der Vergleich endet an einer WORT-GRENZE.
+	// Ohne die Grenze matchte "Kennst du das" auch "Kennst du das Buch?" und der Schnitt fraß
+	// "das Buch" mit (Über-Schnitt). Und preg_quote MUSS den Delimiter '/' kennen, sonst bricht
+	// jedes "/" im Text (z. B. "1/3") die Regex und der Fix fällt still aus.
+	$prefix_len = static function ( $hay, $needle ) {
+		$needle = trim( (string) $needle );
+		if ( '' === $needle || '' === trim( (string) $hay ) ) {
+			return 0;
+		}
+		$parts = preg_split( '/\s+/u', $needle );
+		$parts = array_map(
+			static function ( $p ) {
+				return preg_quote( $p, '/' );
+			},
+			$parts
+		);
+		// Nach dem letzten Wort MUSS eine Wort-Grenze liegen (Whitespace, Satzzeichen oder Ende).
+		$re = '/^\s*' . implode( '\s+', $parts ) . '(?=[\s\.,;:!\?""„“\-—…]|$)/u';
+		if ( preg_match( $re, (string) $hay, $m ) ) {
+			return strlen( $m[0] );
+		}
+		return 0;
+	};
+
+	// 1) Ganzer opening-Text am Anfang von section[0]? NUR wenn der opening als GANZER Satz endet
+	//    (Textende = Satzzeichen, Ellipse oder Doppelpunkt einer Überschrift) — sonst würde ein
+	//    Fragment wie "Kennst du das" mitten in einen längeren Satz schneiden ("Kennst du das
+	//    Buch?" → "Buch?", Prüfer-Fund 1). Die Zeichenklasse MUSS dieselben Zeichen kennen wie die
+	//    Wortgrenze/der Strip unten (Prüfer-Nachfund: `…` fehlte → Dedupe fiel bei "Es ist soweit…" aus).
+	$opening_complete = (bool) preg_match( '/[\.\!\?…]\s*$/u', $opening );
+	$len = $opening_complete ? $prefix_len( $first, $opening ) : 0;
+	// 2) Sonst: nur der erste Satz des opening (Modell kürzt gern) — nur wenn lang genug.
+	if ( 0 === $len && preg_match( '/^(.*?[\.\!\?…])(\s|$)/u', $opening, $m ) && mb_strlen( trim( $m[1] ) ) >= 15 ) {
+		$len = $prefix_len( $first, $m[1] );
+	}
+	// 3) Letzter Fall: opening ist GENAU der ganze section-Text (ohne Satzzeichen-Verlust) — nichts
+	//    zu kürzen, sonst wäre section[0] leer. Der Guard greift unten ohnehin; hier nur Klarheit.
+	if ( $len > 0 ) {
+		$cut = substr( $first, $len );
+		// Führende Satz-/Whitespace-Zeichen der Wiederholung entfernen — inkl. Komma/Semikolon
+		// (Prüfer-Nachfund: "Kennst du das Gefühl, dass …" ließ sonst ein führendes Komma stehen).
+		$cut = preg_replace( '/^[\s\.\!\?,;:"“”„“\-—–]+/u', '', (string) $cut );
+		if ( '' !== trim( (string) $cut ) ) {
+			$kit['teleprompter']['sections'][0]['script'] = trim( $cut );
+		}
+	}
+	return $kit;
+}
+
+/**
  * Was der Gastgeber lesen soll, wenn der Lauf nicht durchkam.
  *
  * Bis 4.17.208 verschwand ein Fehlschlag spurlos: der WP_Error wurde weggeworfen, die
@@ -750,7 +829,7 @@ function wi_launch_kit_messages( $brief, $part = 'invitations' ) {
 	// leerem Wert: die Sprache des Themas.
 	$lang = ! empty( $brief['language'] ) ? $brief['language'] : 'the language of the topic below';
 
-	$interactive = ( function_exists( 'wi_interactive_webinar_enabled' ) && wi_interactive_webinar_enabled() );
+	$interactive = ( function_exists( 'wi_host_teleprompter_enabled' ) && wi_host_teleprompter_enabled() );
 
 	/**
 	 * Lessons learned from past host ratings (WI-INTERACTIVE). Returns a short instruction list or ''.
@@ -1502,6 +1581,11 @@ function wi_launch_kit_build_from_brief( $campaign_id, $brief ) {
 			'ok'       => true,
 		);
 	}
+
+	// Doppelten Anfang entfernen (Tobias 2026-10-06): das Modell wiederholt den opening-Satz gern
+	// als ersten Satz von Abschnitt 1 — der Gastgeber läse den Einstieg zweimal. Reine Textpflege
+	// auf dem fertigen Kit, nur Abschnitt 1; kein Inhalt außer der Wiederholung geht verloren.
+	$kit = wi_launch_kit_dedupe_opening( $kit );
 
 	// P6b — FOLIEN ALS NACHZUEGLER, und nur wenn das fertige Skript wirklich welche verlangt.
 	//

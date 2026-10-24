@@ -28,7 +28,10 @@ if (
 	'' === $video_source
 	&& 'image' !== (string) ( $webinar_data->ty_cta_type ?? '' )
 	&& isset( $webinar_data->lp_cta_type, $webinar_data->lp_cta_video_url )
-	&& 'video' === (string) $webinar_data->lp_cta_type
+	// `video_and_animation` (Tobias 2026-09-30) carries a video on the registration page too, so
+	// the thank-you page reuses it exactly like the `video` type. Name: wi_cta_type_is_video_and_animation().
+	&& ( 'video' === (string) $webinar_data->lp_cta_type
+		|| ( function_exists( 'wi_cta_type_is_video_and_animation' ) && wi_cta_type_is_video_and_animation( $webinar_data->lp_cta_type ) ) )
 	&& '' !== trim( (string) $webinar_data->lp_cta_video_url )
 ) {
 	$video_source = esc_url( $webinar_data->lp_cta_video_url );
@@ -212,7 +215,9 @@ style="text-align: center;">
 				'' === trim( $wi_ty_embed )
 				&& 'image' !== (string) ( $webinar_data->ty_cta_type ?? '' )
 				&& isset( $webinar_data->lp_cta_type, $webinar_data->lp_cta_video_code )
-				&& 'video' === (string) $webinar_data->lp_cta_type
+				// Same reuse for the combined type as for `video` (Tobias 2026-09-30).
+				&& ( 'video' === (string) $webinar_data->lp_cta_type
+					|| ( function_exists( 'wi_cta_type_is_video_and_animation' ) && wi_cta_type_is_video_and_animation( $webinar_data->lp_cta_type ) ) )
 				&& '' !== trim( (string) $webinar_data->lp_cta_video_code )
 			) {
 				$wi_ty_embed = (string) $webinar_data->lp_cta_video_code;

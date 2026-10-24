@@ -11219,9 +11219,16 @@ table.free_license_table.license_registration_table.free a {
 	position: relative;
 	padding: 9px 0;
 	color: #fff;
-	/* The WP admin-bar (#wpadminbar, z-index 99999) user dropdown opens over the page and
-	 * buried the Save button. Keep the save strip above it so Save & Update stays clickable. */
-	z-index: 100000;
+	/* Formerly 100000 with the note "keep the save strip above the WP admin bar so Save & Update
+	 * stays clickable" — that overtake was the visible bug (Tobias 2026-09-27): this strip painted
+	 * over the left WP menu, over its fly-out AND over the admin bar.
+	 * Now 9990: still above our own dashboard content (the next tier down is 1070, the sticky
+	 * toolbar rules) and still covered by the WI modal overlay as before (.wi_mdl_ovl, 9999), but
+	 * UNDER WordPress' chrome, which is lifted by the ceiling in css/wi-wp-chrome-ceiling.css.
+	 * Save & Update stays clickable because the strip no longer paints over the bar/menu; the WP
+	 * user dropdown still covers page content while it is open — that is stock WP behaviour on
+	 * every admin screen and was never the bug. */
+	z-index: 9990;
 }
 
 .editTop .appinfo {
@@ -12854,7 +12861,7 @@ ul.webinarStatusGroup li{
 
 .weDashSectionIcon {
 	float: right;
-	color: #979595;
+	color: var(--wi-color-black-light);
 }
 
 /* #HostWPUser: host name + WP-user pick sit side by side. On small screens the
@@ -12924,6 +12931,145 @@ ul.webinarStatusGroup li{
 	display: flex;
 	align-items: center;
 	gap: 8px;
+}
+
+/* #HostUser: searchable WP-user picker. The results drop below the search field, the
+ * current user is pinned on top. */
+.weDashSection .wi-host-user-pick {
+	position: relative;
+}
+.weDashSection .wi-host-user-search {
+	width: 100%;
+}
+.weDashSection .wi-host-user-results {
+	position: absolute;
+	top: 100%;
+	left: 0;
+	right: 0;
+	z-index: 30;
+	max-height: 240px;
+	overflow-y: auto;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+	margin-top: 2px;
+}
+.weDashSection .wi-host-user-result {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	padding: 6px 10px;
+	border: 0;
+	background: transparent;
+	text-align: left;
+	cursor: pointer;
+	font-size: 0.8125rem;
+	line-height: 1.4;
+	color: #1d2327;
+}
+.weDashSection .wi-host-user-result:hover,
+.weDashSection .wi-host-user-result:focus {
+	background: #f0f0f1;
+	outline: none;
+}
+.weDashSection .wi-host-user-result-avatar {
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	flex: 0 0 auto;
+}
+.weDashSection .wi-host-user-result-name {
+	font-weight: 600;
+}
+.weDashSection .wi-host-user-result-email {
+	color: #787c82;
+}
+.weDashSection .wi-host-user-result-me .wi-host-user-result-name {
+	color: #2271b1;
+}
+.weDashSection .wi-host-user-hints {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-top: 4px;
+}
+.weDashSection .wi-host-user-hints .button-link {
+	font-size: 0.75rem;
+	color: #2271b1;
+}
+
+/* #HostPhoto source: names what the preview actually resolves (own photo / Gravatar). */
+.weDashSection .wi-host-photo-source {
+	font-size: 0.75rem;
+	color: #787c82;
+}
+.weDashSection .wi-host-photo-gravatar a {
+	font-size: 0.75rem;
+}
+
+/* #HostCompact: one-line host row (avatar + name + WP chip + pencil) once a name and a
+ * photo exist. The pencil expands to the full fields. */
+.weDashSection .wi-host-compact {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+.weDashSection .wi-host-compact-avatar {
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+	overflow: hidden;
+	flex: 0 0 auto;
+	background: #f0f0f1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: #787c82;
+}
+.weDashSection .wi-host-compact-avatar img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+.weDashSection .wi-host-compact-text {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+	min-width: 0;
+}
+.weDashSection .wi-host-compact-name {
+	font-weight: 600;
+	color: var(--wi-color-black-light);
+}
+.weDashSection .wi-host-compact-chip {
+	display: inline-block;
+	padding: 1px 8px;
+	border-radius: 10px;
+	background: #f0f0f1;
+	color: #50575e;
+	font-size: 0.6875rem;
+	line-height: 1.6;
+}
+.weDashSection .wi-host-expand,
+.weDashSection .wi-host-collapse {
+	margin-left: auto;
+	font-size: 0.75rem;
+	color: #2271b1;
+}
+.weDashSection .wi-host-full-head {
+	display: flex;
+	justify-content: flex-end;
+	margin-bottom: 4px;
+}
+.weDashSection .wi-host-compact[hidden],
+.weDashSection .wi-host-full[hidden],
+.weDashSection .wi-host-user-results[hidden] {
+	display: none;
 }
 
 .weDashSectionTitle {

@@ -3,9 +3,9 @@
 /**
  * Plugin Name: WebinarIgnition
  * Description: WebinarIgnition is a premium webinar solution that allows you to create, run and manage webinars. Build and fully customize, professional webinar registration, confirmation, live webinar and replay pages with ease.
- * Version: 4.20.01
+ * Version: 4.24.0
  * Requires at least: 6.1
- * Tested up to: 7.1.1
+ * Tested up to: 7.1
  * Requires PHP: 7.4
  * Author: Saleswonder Team
  * License: GPLv2 or later
@@ -262,7 +262,7 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         define( 'WEBINARIGNITION_ORG_LAST_PUBLIC_FREE', '4.06.07' );
     }
     if ( !defined( 'WEBINARIGNITION_VERSION' ) ) {
-        define( 'WEBINARIGNITION_VERSION', '4.20.01' );
+        define( 'WEBINARIGNITION_VERSION', '4.24.0' );
     }
     if ( !defined( 'WI_LEGACY_ROOM_QUERY_UNTIL' ) ) {
         // Readers still accept legacy live/webinar/watch_type until this date (mail/ICS inbox lifespan).
@@ -309,11 +309,12 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-iis-canonical.php' );
     }
     // Action Scheduler — load bundled lib early using AS native version-negotiation guard.
-    // AS itself uses function_exists( 'action_scheduler_register_3_dot_9_dot_3' ) to skip
-    // re-registration when another plugin (FluentCRM, Uncanny Automator, WooCommerce…)
-    // has already loaded an equal-or-newer copy. Top-level load is required so
-    // ActionScheduler_Versions::register() can collect us before plugins_loaded priority 1.
-    if ( !function_exists( 'action_scheduler_register_3_dot_9_dot_3' ) ) {
+    // Bundled version is 4.2.0, so AS defines action_scheduler_register_4_dot_2_dot_0.
+    // AS itself uses function_exists() on that symbol to skip re-registration when another
+    // plugin (FluentCRM, Uncanny Automator, WooCommerce…) has already loaded an equal-or-newer
+    // copy. Top-level load is required so ActionScheduler_Versions::register() can collect us
+    // before plugins_loaded priority 1.
+    if ( !function_exists( 'action_scheduler_register_4_dot_2_dot_0' ) ) {
         $wi_as_bootstrap = WEBINARIGNITION_PATH . 'inc/lib/action-scheduler/action-scheduler.php';
         if ( is_readable( $wi_as_bootstrap ) ) {
             wi_safe_require_once( $wi_as_bootstrap );
@@ -411,11 +412,41 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-short-links.php' );
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-usage-insights.php' );
     }
+    // WI Bridge (Strang A) + Woo one-click CTA (Strang B): the shared secret, the {WI_AT}
+    // CTA token and the two signed wi-bridge/v1 endpoints, plus the shop side and the sale
+    // storage. wi_safe_require_once() already skips an unreadable file (it logs once), so the
+    // Strang-B file that may not exist yet cannot fatal — it just does nothing until it ships.
+    if ( defined( 'WEBINARIGNITION_PATH' ) ) {
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-bridge.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-bridge-shop.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-bridge-sales.php' );
+        // Stufe 2: der bestehende Kunde an der Kasse (wi_at-Token + Lead-Adresse = Besitz).
+        // Muss nach wi-bridge-shop.php geladen werden (nutzt wi_bridge_shop_session_token()).
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-kunden-kopplung.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-woo-cta-coupon.php' );
+        // Cross-site framing of the shop's checkout, scoped to a WI-driven request (replaces the
+        // demo-only `wi-iframe-checkout` plugin). Needs both bridge files above.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-iframe-checkout.php' );
+        // #CTA-zwei Teil 3: a checkout a webinar drove is cleaned for the participant — empty cart
+        // reloads the offered product, the shop's other products go, the header/footer shell is
+        // reduced. Reads wi_iframe_checkout_context() (above) — the ONE accepted origin (signed
+        // token / verified session), so it must come after it.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-checkout-clean.php' );
+    }
     // Large-video upload (video tab): real server-limit notice + chunked uploader that works
     // around a small upload_max_filesize / post_max_size. Registered on every admin request so
     // the admin-ajax endpoint is reachable too.
     if ( defined( 'WEBINARIGNITION_PATH' ) && !function_exists( 'wi_video_upload_limit_bytes' ) ) {
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-video-chunk-upload.php' );
+    }
+    // Explainer clip ("Erklärvideo", Tobias 2026-10-14): the host presses one button in the
+    // console and gets a short clip that SHOWS what the WooCommerce upsell CTA in the live room
+    // looks like — MiniMax-H3 through engy, an asynchronous task API. Loaded on every request
+    // because it registers the panel's two admin-ajax endpoints. Without an engy key every
+    // function degrades quietly (wi_explainer_video_provider_available() = false) and the panel
+    // says one honest sentence instead of calling anything.
+    if ( defined( 'WEBINARIGNITION_PATH' ) && !function_exists( 'wi_explainer_video_provider_available' ) ) {
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-explainer-video.php' );
     }
     // ✅ FIX #2: Register the custom 'five_minutes' cron interval BEFORE it is used
     // in wp_schedule_event(). The filter must be added prior to the scheduling call.

@@ -69,7 +69,14 @@ body.wi-agent-admin-embed .wi-agent-focus-restore {
 @media (min-width: 561px) {
 	[data-wi-focus-root].wi-agent-focus {
 		position: fixed;
-		left: 0;
+		/* FIX #focus-left (Kunde Michael Blömeke, 2026-10-02): Die Fokusfläche stand bei
+		   left: 0 auf x=0 und lief damit unter das WordPress-Menü (der Deckel in
+		   css/wi-wp-chrome-ceiling.css kehrt die Schichtung um: #adminmenumain z-index
+		   2147483646 liegt über dem Fokus, z-index 99998). Ein position:fixed-Kind ignoriert
+		   außerdem den padding-left seines Elternknotens (.wi-agent-wrap), deshalb half der
+		   alte #leftedge-Gutter dort nicht. Die Fläche spiegelt jetzt den echten Core-Offset
+		   von #wpcontent: 160px bei aufgeklapptem Menü (>960px). */
+		left: 160px;
 		right: 0;
 		top: 0;
 		bottom: 0;
@@ -80,6 +87,18 @@ body.wi-agent-admin-embed .wi-agent-focus-restore {
 		box-sizing: border-box;
 		background: #fff;
 		overflow: hidden;
+	}
+	/* M3 (Tobias 2026-10-02): die Fokusfläche sperrt den Viewport (position: fixed,
+	   overflow: hidden) — gescrollt wird INNEN, und zwar in DERSELBEN Fläche wie außerhalb
+	   des Fokus: .wi-agent-stream. Kein zweiter Scroller. Kopfzeile (Toolbar) und Composer
+	   (Dock) sind eigene flex-Kinder und bleiben stehen. Die Regel steht hier nur zur
+	   Absicherung/Klarheit; die eigentliche Ursache (unerreichbarer Anfang durch
+	   justify-content:center) ist in assets/wi-agent-admin.css behoben. */
+	[data-wi-focus-root].wi-agent-focus .wi-agent-stream {
+		overflow-y: auto;
+		-webkit-overflow-scrolling: touch;
+		overscroll-behavior: contain;
+		min-height: 0;
 	}
 	/* Skip the WP admin bar on the standalone page (32px; 46px on narrow screens). */
 	body.admin-bar [data-wi-focus-root].wi-agent-focus {
@@ -95,6 +114,32 @@ body.wi-agent-admin-embed .wi-agent-focus-restore {
 	html:has([data-wi-focus-root].wi-agent-focus),
 	body:has([data-wi-focus-root].wi-agent-focus) {
 		overflow: hidden;
+	}
+}
+
+/* Fokusfläche folgt Cores #wpcontent-Offset (gemessen an wp-admin/css/common.css Zeile 10-22
+   und wp-admin/css/admin-menu.css Zeile 539-660): 160px bei aufgeklapptem Menü (>960px),
+   36px bei eingeklapptem Menü (.folded), 36px bei auto-fold (<=960px, body.auto-fold setzt
+   wp-admin/js/common.js), 0px ab <=782px (dort ist das Menü ein verstecktes Drawer,
+   #wpcontent bekommt margin-left:0/padding-left:10px). Der Folded-Fall wird in der
+   <=782px-Regel erneut auf 0 gesetzt, weil `body.folded …` sonst spezifischer bliebe. */
+@media (min-width: 561px) {
+	body.folded [data-wi-focus-root].wi-agent-focus {
+		left: 36px;
+	}
+}
+
+@media (min-width: 561px) and (max-width: 960px) {
+	body.auto-fold [data-wi-focus-root].wi-agent-focus {
+		left: 36px;
+	}
+}
+
+@media (min-width: 561px) and (max-width: 782px) {
+	[data-wi-focus-root].wi-agent-focus,
+	body.folded [data-wi-focus-root].wi-agent-focus,
+	body.auto-fold [data-wi-focus-root].wi-agent-focus {
+		left: 0;
 	}
 }
 

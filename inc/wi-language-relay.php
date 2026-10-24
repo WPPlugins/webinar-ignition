@@ -61,6 +61,21 @@ if ( ! function_exists( 'wi_l10n_sanitize' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_l10n_version_key' ) ) {
+	/** Option name remembering the relay SHA-256 of the cached .mo (for revalidation). */
+	function wi_l10n_version_key( $domain, $locale ) {
+		return 'wi_l10n_ver_' . md5( wi_l10n_sanitize( $domain ) . '|' . wi_l10n_sanitize( $locale ) );
+	}
+}
+
+if ( ! function_exists( 'wi_l10n_relay_url' ) ) {
+	/** The relay URL for one domain/locale .mo (single source for fetch + revalidate). */
+	function wi_l10n_relay_url( $domain, $locale ) {
+		$base = apply_filters( 'wi_l10n_relay_base', WI_L10N_RELAY_BASE, $domain, $locale );
+		return trailingslashit( $base ) . 'l10n/' . rawurlencode( $domain ) . '/' . rawurlencode( $locale ) . '.mo';
+	}
+}
+
 if ( ! function_exists( 'wi_l10n_ensure' ) ) {
 	/**
 	 * Make sure the .mo for $domain/$locale exists locally; fetch once from the relay if not.
@@ -94,8 +109,7 @@ if ( ! function_exists( 'wi_l10n_ensure' ) ) {
 		}
 		set_transient( $lock_key, 1, 20 );
 
-		$base = apply_filters( 'wi_l10n_relay_base', WI_L10N_RELAY_BASE, $domain, $locale );
-		$url  = trailingslashit( $base ) . 'l10n/' . rawurlencode( $domain ) . '/' . rawurlencode( $locale ) . '.mo';
+		$url  = wi_l10n_relay_url( $domain, $locale );
 		$resp = wp_remote_get( $url, array( 'timeout' => 5, 'redirection' => 3 ) );
 
 		delete_transient( $lock_key );
@@ -123,6 +137,9 @@ if ( ! function_exists( 'wi_l10n_ensure' ) ) {
 			@unlink( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.unlink_unlink
 			return '';
 		}
+		// Remember the relay SHA so the periodic revalidation can ask "still current?"
+		// without downloading the file again.
+		update_option( wi_l10n_version_key( $domain, $locale ), strtolower( $expected ), false );
 		return ( file_exists( $path ) && filesize( $path ) > 0 ) ? $path : '';
 	}
 }
@@ -137,22 +154,190 @@ if ( ! function_exists( 'wi_l10n_filter_mofile' ) ) {
 		if ( ! in_array( $domain, array( 'webinar-ignition', 'wi-prompter' ), true ) ) {
 			return $mofile;
 		}
-		if ( is_string( $mofile ) && '' !== $mofile && file_exists( $mofile ) ) {
+		// A file the host edited himself (Loco Translate) or one the plugin ships itself is
+		// HIS wording — the relay catalogue must never overwrite it (Grundregel 6 „Bestehendes
+		// erhalten"; measured 2026-10-05: without this guard an explicit load in the same
+		// request swapped a host Loco file for the relay copy, so a host edit silently
+		// disappeared). Only the generic WordPress paths (WP_LANG_DIR, wp.org packages) are
+		// redirected below.
+		if ( is_string( $mofile ) && '' !== $mofile && wi_l10n_is_host_owned_mofile( $mofile ) ) {
 			return $mofile;
 		}
 		$locale = '';
-		if ( is_string( $mofile ) && preg_match( '/-([A-Za-z0-9_\-]+)\.mo$/', $mofile, $m ) ) {
+		// Parse the locale from the BASENAME after the known domain prefix. A greedy regex
+		// on the full path used to capture "ignition-de_DE" (the domain's own hyphen!) and
+		// asked the relay for a locale that does not exist — so the standard WP textdomain
+		// path stayed English even when the relay had the file (found live 2026-09-25).
+		$base   = ( is_string( $mofile ) && '' !== $mofile ) ? basename( $mofile ) : '';
+		$prefix = $domain . '-';
+		if ( '' !== $base && '.mo' === substr( $base, -3 ) && 0 === strpos( $base, $prefix ) ) {
+			$locale = substr( $base, strlen( $prefix ), -3 );
+		} elseif ( is_string( $mofile ) && preg_match( '/-([a-z]{2,3}(?:_[A-Za-z0-9]{2,6})?)\.mo$/', $mofile, $m ) ) {
 			$locale = $m[1];
 		}
 		if ( '' === $locale ) {
 			$locale = function_exists( 'determine_locale' ) ? determine_locale() : get_locale();
 		}
 		$locale = apply_filters( 'plugin_locale', $locale, $domain );
-		$alt    = wi_l10n_ensure( $domain, $locale );
-		return ( '' !== $alt ) ? $alt : $mofile;
+		// Everything else is a WordPress-managed path: the wp.org language pack (which shares our
+		// text domain and is stale/smaller — measured 1318 vs 6236 entries) or WP_LANG_DIR. The
+		// relay-backed cache is AUTHORITATIVE there (Tobias 2026-09-25 "Updates fahren"): letting
+		// the wp.org pack win would freeze the participant language forever. ensure() is a plain
+		// file check while the cache exists and only hits the network when it does not. When the
+		// relay has nothing (or is down) the original path is kept, so English / a still-working
+		// local file is never lost.
+		$alt = wi_l10n_ensure( $domain, $locale );
+		if ( '' !== $alt ) {
+			return $alt;
+		}
+		return $mofile;
+	}
+
+	/**
+	 * Whether a .mo path is the host's own or the plugin's own — never to be swapped for the relay.
+	 *
+	 * TRUE for the Loco Translate locations (wp-content/languages/loco, plugin/languages/loco) and
+	 * for the plugin's own languages/ directory. FALSE for everything WordPress manages: WP_LANG_DIR
+	 * (wp-content/languages/plugins, wp-content/languages/themes) and any other path. Deliberately
+	 * mirrors the first three entries of webinarignition_mofile_paths_for_locale_slug().
+	 *
+	 * @param string $mofile Absolute .mo path from load_textdomain_mofile.
+	 * @return bool
+	 */
+	function wi_l10n_is_host_owned_mofile( $mofile ) {
+		$mofile = wp_normalize_path( (string) $mofile );
+		$plugin = defined( 'WEBINARIGNITION_PATH' ) ? wp_normalize_path( WEBINARIGNITION_PATH ) : '';
+		if ( '' !== $plugin && 0 === strpos( $mofile, trailingslashit( $plugin ) . 'languages/' ) ) {
+			return true;
+		}
+		$content = defined( 'WP_CONTENT_DIR' ) ? wp_normalize_path( WP_CONTENT_DIR ) : '';
+		if ( '' !== $content ) {
+			$content = trailingslashit( $content );
+			if ( 0 === strpos( $mofile, $content . 'languages/loco/plugins/' ) ) {
+				return true;
+			}
+			// The prompter keeps its own Loco/managed files inside the plugin folder — covered above.
+		}
+		return false;
 	}
 }
 add_filter( 'load_textdomain_mofile', 'wi_l10n_filter_mofile', 20, 2 );
+
+if ( ! function_exists( 'wi_l10n_revalidate' ) ) {
+	/**
+	 * Pick up a translation-only update (new .mo on the relay, same plugin version).
+	 *
+	 * A version bump already refetches (the cache dir is per version). This covers the
+	 * other case: the Loco batch finished and republished, the plugin version stayed the
+	 * same. It asks the relay conditionally (If-None-Match) so an unchanged file costs
+	 * almost nothing. Fail-safe: any error/odd answer keeps the working cache.
+	 *
+	 * @param string $domain Textdomain.
+	 * @param string $locale Locale.
+	 * @return bool True when a newer .mo was written.
+	 */
+	function wi_l10n_revalidate( $domain, $locale ) {
+		$domain = wi_l10n_sanitize( $domain );
+		$locale = wi_l10n_sanitize( $locale );
+		if ( '' === $domain || '' === $locale || wi_l10n_is_source_locale( $locale ) ) {
+			return false;
+		}
+		if ( ! apply_filters( 'wi_l10n_enabled', true, $domain, $locale ) ) {
+			return false;
+		}
+		$path = wi_l10n_cache_path( $domain, $locale );
+		if ( ! file_exists( $path ) || filesize( $path ) <= 0 ) {
+			// Nothing cached yet — the normal ensure() path fetches it.
+			return false;
+		}
+		$etag = (string) get_option( wi_l10n_version_key( $domain, $locale ), '' );
+		$args = array( 'timeout' => 2, 'redirection' => 3 );
+		if ( '' !== $etag ) {
+			$args['headers'] = array( 'If-None-Match' => '"' . $etag . '"' );
+		}
+		$resp = wp_remote_get( wi_l10n_relay_url( $domain, $locale ), $args );
+		if ( is_wp_error( $resp ) ) {
+			return false;
+		}
+		$code = (int) wp_remote_retrieve_response_code( $resp );
+		if ( 304 === $code ) {
+			return false;
+		}
+		if ( 200 !== $code ) {
+			return false;
+		}
+		$body = (string) wp_remote_retrieve_body( $resp );
+		if ( strlen( $body ) < 20 || strlen( $body ) > 5 * MB_IN_BYTES ) {
+			return false;
+		}
+		$expected = (string) wp_remote_retrieve_header( $resp, 'x-wi-sha256' );
+		if ( '' === $expected || ! hash_equals( strtolower( $expected ), hash( 'sha256', $body ) ) ) {
+			return false;
+		}
+		if ( is_string( $etag ) && '' !== $etag && hash_equals( strtolower( $expected ), $etag ) ) {
+			return false; // unchanged
+		}
+		$tmp = $path . '.tmp-' . wp_generate_password( 8, false, false );
+		if ( false === file_put_contents( $tmp, $body ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			return false;
+		}
+		if ( ! @rename( $tmp, $path ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			@unlink( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.unlink_unlink
+			return false;
+		}
+		update_option( wi_l10n_version_key( $domain, $locale ), strtolower( $expected ), false );
+		return true;
+	}
+}
+
+if ( ! function_exists( 'wi_l10n_maybe_revalidate' ) ) {
+	/**
+	 * Cheap periodic check on admin requests (never on a participant page, so it adds
+	 * no participant latency). At most once per locale every 6 hours.
+	 */
+	function wi_l10n_maybe_revalidate() {
+		// Revalidate every language that is REALLY cached — participant locales too, not just
+		// the admin locale. Otherwise a translation-only update would never reach a page that
+		// runs in de_DE while the admin works in en_US.
+		//
+		// Throttling is PER PAIR, not a single global gate: a fixed "first N" cursor under one
+		// 6h transient starved everything after the first few files (Prüfer 2026-09-25). Each
+		// pair gets its own 6h transient, so a later admin request continues with the pairs
+		// whose transient is still missing — every language is reached, none forever.
+		$dir   = wi_l10n_cache_dir();
+		$files = ( '' !== $dir && is_dir( $dir ) ) ? (array) glob( $dir . '/*.mo' ) : array();
+		$seen  = array();
+		// Bound the work per admin request: a broken relay must never stall wp-admin for
+		// dozens of locales. Typical sites cache 1-3; the rest follow on the next request.
+		$budget = 5;
+		foreach ( $files as $file ) {
+			if ( $budget <= 0 ) {
+				break;
+			}
+			$base = basename( (string) $file, '.mo' );
+			foreach ( array( 'webinar-ignition', 'wi-prompter' ) as $domain ) {
+				$prefix = $domain . '-';
+				if ( 0 !== strpos( $base, $prefix ) ) {
+					continue;
+				}
+				$locale = substr( $base, strlen( $prefix ) );
+				$pair   = $domain . '|' . $locale;
+				if ( '' === $locale || isset( $seen[ $pair ] ) ) {
+					continue;
+				}
+				$seen[ $pair ] = 1;
+				$key = 'wi_l10n_recheck_' . md5( $pair . '|' . wi_l10n_version() );
+				if ( get_transient( $key ) ) {
+					continue;
+				}
+				set_transient( $key, 1, 6 * HOUR_IN_SECONDS );
+				$budget--;
+				wi_l10n_revalidate( $domain, $locale );
+			}
+		}
+	}
+}
+add_action( 'admin_init', 'wi_l10n_maybe_revalidate', 6 );
 
 if ( ! function_exists( 'wi_l10n_prewarm_current' ) ) {
 	/** Pull the current site/admin locale once per version so the first page is not delayed. */

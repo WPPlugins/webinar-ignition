@@ -182,6 +182,12 @@ function wi_ai_texts_write_campaign_fields( $campaign_id, $fields, $nur_wenn = a
 		if ( $rows ) {
 			wi_ai_texts_forget_caches( $name );
 			do_action( 'updated_option', $name, $old, $data );
+			// THEMA-wi-approved-texts (Tobias 2026-10-05): die hier real geschriebenen Mailtexte
+			// (Erinnerungen/Nachfass) zusaetzlich als Besitz der Kampagne nachziehen. Nur die
+			// angefassten Achsen; ein reiner Status-Schreibvorgang loest nichts aus.
+			if ( function_exists( 'wi_approved_texts_sync_fields' ) ) {
+				wi_approved_texts_sync_fields( $campaign_id, array_keys( $fields ), $data );
+			}
 			return true;
 		}
 	}

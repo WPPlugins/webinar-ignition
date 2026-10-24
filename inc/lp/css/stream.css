@@ -1934,3 +1934,43 @@ input[type="color"] {
     align-items: center;
     margin-top: 20px;
 }
+
+/* ── #font-normal (2026-09-29, Tobias): the console in the house measure ──────────────
+   "Do normal font size, at the moment looks ugly big. Make the whole console in nice
+   default font size — like the dashboard."
+
+   Measured on demo.webinarignition.com (console campaign 34 against
+   admin.php?page=webinarignition-dashboard&id=34): the console <body> carried font-size
+   22px, the WP-admin dashboard 13px. The cause is not a rule of this plugin and not
+   ".wi-console" either — the console is rendered through wp_head() of the active theme, and
+   the theme's global styles (theme.json) put `body { font-size:
+   var(--wp--preset--font-size--large) }` (= 22px) on every page. Because everything in
+   foundation.css and this file is em-based, that ONE inherited size blew up paragraphs,
+   labels, buttons and inputs with it.
+
+   The console therefore pins its own base measure — the same one the dashboard uses,
+   13px / 1.4 — and every em-based rule above scales back down with it. Deliberate
+   exceptions stay deliberate: the section headlines (.statsDashbord h2), the counter
+   numbers (.leadStatTop), the icons and the small 12px status lines keep the sizes they
+   were given here.
+   ──────────────────────────────────────────────────────────────────────────────────── */
+body#webinarignition_console {
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+/* The WP-admin form measure: 14px fields on a 13px page (measured on the dashboard).
+   Without this, the em-based 0.875em of foundation would leave every field at 11px —
+   smaller than the house measure and harder to type in than before. */
+body#webinarignition_console input[type="text"],
+body#webinarignition_console input[type="search"],
+body#webinarignition_console input[type="email"],
+body#webinarignition_console input[type="url"],
+body#webinarignition_console input[type="number"],
+body#webinarignition_console input[type="tel"],
+body#webinarignition_console input[type="password"],
+body#webinarignition_console input[type="datetime-local"],
+body#webinarignition_console textarea,
+body#webinarignition_console select {
+    font-size: 14px;
+}

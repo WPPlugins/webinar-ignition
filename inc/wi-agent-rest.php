@@ -655,14 +655,20 @@ function wi_agent_learn_node_ingest_url() {
  * Fehler darf den Chatzug nie blockieren. Read-only Richtung — der Host kann hier NICHTS am
  * Master-Prompt aendern, nur einen Vorschlag mit Kontext abgeben (Tobias prueft und entscheidet).
  *
- * Aufruf nur, wenn das Modell in diesem Zug facts.system_feedback gesetzt hat — NIEMALS fuer
- * Webinar-Inhalt oder normales Text-Feedback.
+ * Aufruf mit Default-kind 'prompt_rule' nur, wenn das Modell in diesem Zug facts.system_feedback
+ * gesetzt hat — NIEMALS fuer Webinar-Inhalt. Fuer den Host-Knopf "das war nicht gut" wird kind 'ux'
+ * gesetzt (eine markierte Antwort ist ein UX-Signal, kein Regel-Vorschlag).
  *
  * @param string $suggestion Der Vorschlag in den Worten des Hosts.
  * @param string $context    Kurzer Kontext (Rolle, Sprache, ggf. Session) fuer die Pruefung.
+ * @param string $kind       optional: 'prompt_rule' (Default, System-/Regel-Feedback des Modells),
+ *                           'ux' (ein Host markiert eine Agent-Antwort als nicht gut — NICHT
+ *                           prompt_rule, sonst landete eine normale Chat-Antwort als
+ *                           Regel-Vorschlag in der Learn-Pipeline, Prüfer-Fund 2026-10-03),
+ *                           'copy' | 'technical' | 'other'. Der Relay-Store kennt diese Arten.
  * @return void
  */
-function wi_agent_feedback_send( $suggestion, $context = '' ) {
+function wi_agent_feedback_send( $suggestion, $context = '', $kind = 'prompt_rule' ) {
 	$suggestion = trim( (string) $suggestion );
 	if ( '' === $suggestion || mb_strlen( $suggestion ) < 3 ) {
 		return;
@@ -684,7 +690,7 @@ function wi_agent_feedback_send( $suggestion, $context = '' ) {
 		$headers = array_merge( $headers, wi_ai_relay_auth_headers() );
 	}
 	$payload = array(
-		'kind'       => 'prompt_rule',
+		'kind'       => $kind,
 		'message'    => mb_substr( $suggestion, 0, 4000 ),
 		'context'    => mb_substr( $context, 0, 2000 ),
 		'language'   => function_exists( 'wi_agent_chat_language' ) ? wi_agent_chat_language() : '',
@@ -2119,6 +2125,97 @@ function wi_agent_rest_rate_output( $request ) {
 }
 
 /**
+ * REST #hostfeedback (Tobias 2026-10-03, Michael Blömeke): der Host meldet aus dem Mini-Agenten
+ * direkt auf seiner Seite eine schwache Antwort ("Das war nicht gut"). Zwei Wege, wie entschieden:
+ *  - Kanal B: wi_agent_feedback_send() leitet den Fall an den BESTEHENDEN Feedback-Store weiter
+ *    (POST /v1/feedback, data/feedback.jsonl auf dem Relay) — fire-and-forget, kein neuer Kanal.
+ *  - Kanal C: zusaetzlich eine kurze interne Betriebs-Mail an die Betreiber-Adresse, damit der
+ *    Fall ohne Chat-Kopie bei uns ankommt.
+ * Der Aufruf blockiert den Chat nicht; faellt ein Kanal aus, laeuft der andere und der Chatfluss
+ * unveraendert weiter. Kein Teilnehmer-Versand — die Mail ist interne Betriebs-Mail.
+ *
+ * @param WP_REST_Request $request Request.
+ * @return WP_REST_Response
+ */
+function wi_agent_rest_host_feedback( $request ) {
+	$body = $request->get_json_params();
+	if ( ! is_array( $body ) ) {
+		$body = array();
+	}
+	$last_user   = isset( $body['last_user'] ) ? trim( (string) $body['last_user'] ) : '';
+	$last_agent  = isset( $body['last_agent'] ) ? trim( (string) $body['last_agent'] ) : '';
+	$campaign_id = isset( $body['campaign_id'] ) ? absint( $body['campaign_id'] ) : 0;
+	$page        = isset( $body['page'] ) ? sanitize_key( (string) $body['page'] ) : '';
+	$page_url    = isset( $body['page_url'] ) ? esc_url_raw( (string) $body['page_url'] ) : '';
+	// #Verlauf (Tobias 2026-10-14): der zuletzt geaenderte Stand reist mit der Meldung. Damit
+	// laesst sich der gemeldete Fall rekonstruieren, ohne beim Host nachzufragen. Kurz halten —
+	// es ist ein Kontext-Hinweis, keine Textkopie.
+	$last_change = isset( $body['last_change'] ) ? trim( (string) $body['last_change'] ) : '';
+	if ( '' !== $last_change ) {
+		$last_change = ( function_exists( 'mb_substr' ) ? mb_substr( $last_change, 0, 500 ) : substr( $last_change, 0, 500 ) );
+	}
+
+	$campaign_title = '';
+	if ( $campaign_id > 0 && function_exists( 'wi_agent_facts_from_campaign' ) ) {
+		$facts = wi_agent_facts_from_campaign( $campaign_id );
+		if ( is_array( $facts ) && isset( $facts['title'] ) && is_scalar( $facts['title'] ) ) {
+			$campaign_title = (string) $facts['title'];
+		}
+	}
+
+	// Kanal B: den vorhandenen Feedback-Weg benutzen (kein zweiter Kanal erfinden). Die gemeldete
+	// Agent-Antwort ist die Suggestion, der Kontext beschreibt Kampagne und Seite.
+	$suggestion = '' !== $last_agent ? $last_agent : $last_user;
+	$context    = sprintf(
+		'host marked an answer as not good; campaign:%d %s; page:%s; url:%s%s',
+		$campaign_id,
+		$campaign_title,
+		$page,
+		$page_url,
+		( '' !== $last_change ) ? ( '; last_change:' . $last_change ) : ''
+	);
+	if ( function_exists( 'wi_agent_feedback_send' ) ) {
+		// kind 'ux' (nicht 'prompt_rule'): eine als schlecht markierte Agent-Antwort ist ein
+		// UX-Signal des Hosts, kein Regel-Vorschlag des Modells. Sonst würde eine normale
+		// Chat-Antwort als Prompt-Regel-Kandidat in die Learn-Pipeline gespeist (Prüfer-Fund 2026-10-03).
+		wi_agent_feedback_send( mb_substr( $suggestion, 0, 4000 ), mb_substr( $context, 0, 2000 ), 'ux' );
+	}
+
+	// Kanal C: kurze interne Mail an die Betreiber-Adresse (Filter wie beim Learn-Digest, damit
+	// ein Betreiber sie umlenken kann). Kein Teilnehmer-Versand; kein Impressum/Abmeldelink noetig.
+	$to      = apply_filters( 'wi_agent_host_feedback_email', get_option( 'admin_email' ) );
+	$subject = sprintf(
+		/* translators: %d: campaign id */
+		__( 'WebinarIgnition Agent feedback: answer marked as not good (campaign %d)', 'webinar-ignition' ),
+		$campaign_id
+	);
+	$lines = array(
+		__( 'Internal note: a host marked an Agent answer as not good.', 'webinar-ignition' ),
+		'',
+		__( 'Campaign', 'webinar-ignition' ) . ': ' . $campaign_id . ( '' !== $campaign_title ? ' (' . $campaign_title . ')' : '' ),
+		__( 'Page', 'webinar-ignition' ) . ': ' . ( '' !== $page ? $page : '-' ),
+		__( 'URL', 'webinar-ignition' ) . ': ' . ( '' !== $page_url ? $page_url : '-' ),
+		__( 'Time', 'webinar-ignition' ) . ': ' . current_time( 'mysql' ),
+		'',
+		__( 'Last host message', 'webinar-ignition' ) . ':',
+		( '' !== $last_user ? $last_user : '-' ),
+		'',
+		__( 'Last Agent answer', 'webinar-ignition' ) . ':',
+		( '' !== $last_agent ? $last_agent : '-' ),
+	);
+	$sent = wp_mail( $to, $subject, implode( "\n", $lines ) );
+
+	return rest_ensure_response(
+		array(
+			'success' => true,
+			'stored'  => true,
+			'mailed'  => (bool) $sent,
+			'to'      => $to,
+		)
+	);
+}
+
+/**
  * REST permission: Node batch notify via shared API key.
  *
  * @param WP_REST_Request $request Request.
@@ -2590,6 +2687,15 @@ function wi_agent_rest_register_routes() {
 	register_rest_route( 'wi/v1', '/agent/rate-output', array(
 		'methods'             => 'POST',
 		'callback'            => 'wi_agent_rest_rate_output',
+		'permission_callback' => $perm,
+	) );
+
+	// #hostfeedback (Tobias 2026-10-03, Michael Blömeke): der Host meldet aus dem Mini-Agenten
+	// direkt auf seiner Seite eine schwache Agent-Antwort ("Das war nicht gut"). Dieselbe
+	// Berechtigung wie der Rest des Agenten (manage_options) — kein Teilnehmer erreicht die Route.
+	register_rest_route( 'wi/v1', '/agent/feedback', array(
+		'methods'             => 'POST',
+		'callback'            => 'wi_agent_rest_host_feedback',
 		'permission_callback' => $perm,
 	) );
 
@@ -3457,6 +3563,15 @@ function wi_agent_rest_campaign_facts( $request ) {
 		return new WP_Error( 'wi_agent_campaign_not_found', __( 'This webinar was not found.', 'webinar-ignition' ), array( 'status' => 404 ) );
 	}
 	$facts     = wi_agent_facts_from_campaign( $id );
+	// #turn-budget (Prüfer 2026-10-05): wi_agent_facts_from_campaign deckelt facts.approved_texts
+	// fuer den TURN. Die Seitenleiste ist ein reiner Lese-Aufruf ohne Turn-Kosten und soll den
+	// VOLLEN Text zeigen (sonst kopiert der Host Gekuerztes). Darum hier die volle Fassung.
+	if ( function_exists( 'wi_approved_texts_for_facts' ) ) {
+		$wi_full_approved = wi_approved_texts_for_facts( $id );
+		if ( ! empty( $wi_full_approved['title'] ) || ! empty( $wi_full_approved['registration'] ) || ! empty( $wi_full_approved['mails'] ) ) {
+			$facts['approved_texts'] = $wi_full_approved;
+		}
+	}
 	$published = empty( $d->webinar_status ) || 'draft' !== (string) $d->webinar_status;
 	// #E-013 Teil 1 (2026-07-29): same ground truth the chat turn hands the model
 	// (wi_agent_target_campaign_state — time/timezone/duration_minutes/…), so the panel already
@@ -4446,6 +4561,22 @@ function wi_agent_admin_enqueue( $hook ) {
 					'last_call'    => __( 'Last call', 'webinar-ignition' ),
 					'missed_it'    => __( 'Missed it', 'webinar-ignition' ),
 				),
+				// THEMA-wi-approved-texts (Tobias 2026-10-05): das Akkordeon mit den fertigen,
+				// abgesegneten Texten der Kampagne (facts.approved_texts) in der Seitenleiste.
+				'approvedTextsTitle'      => __( 'Webinar title', 'webinar-ignition' ),
+				'approvedTextsRegistration' => __( 'Registration page', 'webinar-ignition' ),
+				'approvedTextsHeadline'   => __( 'Headline', 'webinar-ignition' ),
+				'approvedTextsDescription' => __( 'Description', 'webinar-ignition' ),
+				'approvedTextsBullets'    => __( 'Bullets', 'webinar-ignition' ),
+				'approvedTextsMails'      => __( 'Emails', 'webinar-ignition' ),
+				'approvedTextsMailSignup' => __( 'Confirmation email', 'webinar-ignition' ),
+				/* translators: %s: reminder number (1-5) */
+				'approvedTextsMailReminder' => __( 'Email %s', 'webinar-ignition' ),
+				'approvedTextsSubject'    => __( 'Subject', 'webinar-ignition' ),
+				'approvedTextsCopy'       => __( 'Copy', 'webinar-ignition' ),
+				'approvedTextsCopied'     => __( 'Copied', 'webinar-ignition' ),
+				'approvedTextsCopyAll'    => __( 'Copy all', 'webinar-ignition' ),
+				'approvedTextsInvitationRef' => __( 'Invitation texts per channel exist.', 'webinar-ignition' ),
 				'pickChange'   => __( 'Select a webinar above, then describe what should change.', 'webinar-ignition' ),
 				'loadingWebinars' => __( 'Loading webinars…', 'webinar-ignition' ),
 				'webinarsFailed' => __( 'Could not load webinars. Type “Improve webinar 123 …” in the box instead.', 'webinar-ignition' ),
@@ -4591,6 +4722,7 @@ function wi_agent_admin_enqueue( $hook ) {
 				'editTypeLive'       => __( 'Change the format to a live webinar', 'webinar-ignition' ),
 				'editTypeEvergreen'  => __( 'Change the format to an evergreen (auto) webinar', 'webinar-ignition' ),
 				'editVideo100ms'     => __( 'Use the 100ms live studio for the video', 'webinar-ignition' ),
+				'editVideoDaily'     => __( 'Use the Daily.co live room for the video', 'webinar-ignition' ),
 				'editVideoEmbed'     => __( 'Use my own stream or a recorded video', 'webinar-ignition' ),
 				'editVideoLater'     => __( 'Decide the video setup later', 'webinar-ignition' ),
 				/* translators: %s: mood value */
@@ -4651,6 +4783,9 @@ function wi_agent_admin_enqueue( $hook ) {
 				'factsDrawerOpen'    => __( 'Your webinar', 'webinar-ignition' ),
 				'factsDrawerClose'   => __( 'Close', 'webinar-ignition' ),
 				'busyWorking'        => __( 'We’re on it…', 'webinar-ignition' ),
+				// #Ausweich-Chip (Tobias 2026-09-30): leerer Klick auf "Hab ich unten geschrieben"
+				// im Backend-Agenten — nur die Einladung, jetzt zu tippen, kein Modell-Zug.
+				'typeItBelow'        => __( 'Sure, just type it below.', 'webinar-ignition' ),
 				'applyRetry'         => __( 'That didn’t go through. Let’s try that again.', 'webinar-ignition' ),
 				'chatRetry'          => __( 'Try again', 'webinar-ignition' ),
 				// X: the campaign state belongs next to the webinar title, in brackets — the old
@@ -5148,12 +5283,10 @@ function wi_agent_admin_page() {
 							<button type="button" class="button button-primary wi-agent-choice__btn" id="wi-agent-choice-existing"><?php esc_html_e( 'Improve an existing one', 'webinar-ignition' ); ?></button>
 						</div>
 					</div>
-					<div id="wi-agent-shortpath" class="wi-agent-shortpath">
-						<p class="wi-agent-shortpath__title"><?php esc_html_e( 'Short and done today', 'webinar-ignition' ); ?></p>
-						<p class="wi-agent-shortpath__body"><?php esc_html_e( 'Ten minutes of video, one offer, running by itself from tomorrow. Three questions, then I write your script and build the registration page, the thank-you page and the emails.', 'webinar-ignition' ); ?></p>
-						<button type="button" class="button button-primary wi-agent-shortpath__btn" id="wi-agent-shortpath-btn"><?php esc_html_e( 'Start the short way', 'webinar-ignition' ); ?></button>
-						<p class="wi-agent-shortpath__classic"><?php esc_html_e( 'Rather the classic route. 45 to 60 minutes, with preparation? Then just start below.', 'webinar-ignition' ); ?></p>
-					</div>
+					<?php /* B1 (Tobias 2026-10-05): "Schnellstart / Kurz und heute erledigt" entfernt — der Knopf hatte
+					        nichts dahinter und drehte sich im Kreis mit den Fragen. Es gibt keinen Shortcut-Knopf.
+					        Der einzige Schnellstart ist: die Daten sind fertig, dann geht es schnell. Beweis:
+					        im Backend-Agent sichtbar gemacht. Siehe syncShortPath()-Entfernung in wi-agent-admin.js. */ ?>
 					<p class="wi-agent-empty-start" id="wi-agent-empty-start"><?php esc_html_e( 'Easiest start: tell me what your webinar is about and who you help. Or hand me something you already wrote.', 'webinar-ignition' ); ?></p>
 					<div id="wi-agent-empty-openers" class="wi-agent-empty-openers" aria-label="<?php esc_attr_e( 'Ways to start', 'webinar-ignition' ); ?>"></div>
 					<div id="wi-agent-empty-chips" class="wi-agent-empty-chips" aria-label="<?php esc_attr_e( 'Example prompts', 'webinar-ignition' ); ?>"></div>
@@ -5367,6 +5500,21 @@ function wi_agent_admin_page() {
 					</summary>
 					<div class="wi-agent-facts-acc__body">
 						<div class="wi-agent-facts-panel__invites" id="wi-agent-invites" hidden></div>
+					</div>
+				</details>
+				<!--
+				THEMA-wi-approved-texts (Tobias 2026-10-05): die FERTIGEN, ABGESEGNETEN Texte der
+				Kampagne (facts.approved_texts) als eigenes Akkordeon, gefuellt von
+				renderApprovedTexts() in assets/wi-agent-admin.js. Startet hidden, bis Texte da sind.
+				Nachbar des Einladungs-Akkordeons, gleiches Muster.
+				-->
+				<details class="wi-agent-facts-acc wi-agent-facts-acc--approved" id="wi-agent-approved-acc">
+					<summary class="wi-agent-facts-acc__head">
+						<span class="wi-agent-facts-acc__label"><?php esc_html_e( 'Approved texts', 'webinar-ignition' ); ?></span>
+						<span class="wi-agent-facts-acc__caret" aria-hidden="true"></span>
+					</summary>
+					<div class="wi-agent-facts-acc__body">
+						<div class="wi-agent-facts-panel__approved" id="wi-agent-approved" hidden></div>
 					</div>
 				</details>
 			</div>

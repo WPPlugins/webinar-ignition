@@ -101,7 +101,7 @@
 	height: 2px;
 	margin-top: -18px;
 	margin-bottom: 16px;
-	background: #2271b1;
+	background: #e64f1d;
 	opacity: .9;
 	pointer-events: none;
 	z-index: 5;
@@ -131,8 +131,8 @@
 /* A beat = one [TRIGGER:...] marker rendered as a card. */
 .wi-prompter-beat {
 	background: #fff;
-	border: 1px solid #2271b1;
-	border-left: 4px solid #2271b1;
+	border: 1px solid #e64f1d;
+	border-left: 4px solid #e64f1d;
 	border-radius: 6px;
 	padding: 10px 12px;
 	margin: 14px 0;
@@ -157,7 +157,7 @@
 	letter-spacing: .04em;
 	text-transform: uppercase;
 	color: #fff;
-	background: #2271b1;
+	background: #e64f1d;
 	border-radius: 3px;
 	padding: 2px 7px;
 	margin-right: 8px;
@@ -205,7 +205,7 @@
 	width: 8px;
 	height: 8px;
 	border-radius: 50%;
-	background: #2271b1;
+	background: #e64f1d;
 	transition: width .3s ease, height .3s ease, background .3s ease;
 	vertical-align: middle;
 }
@@ -330,8 +330,9 @@
 	/* stays "Edit" in reading, "Read" in editing */
 }
 
-/* Follow-mode toggle */
-.wi-prompter-follow-toggle {
+/* Follow-mode toggle + Wort-Markierung toggle (same switch look, Prüfer-Fund 3 2026-10-06) */
+.wi-prompter-follow-toggle,
+.wi-prompter-wordmark-toggle {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -339,7 +340,8 @@
 	cursor: pointer;
 	user-select: none;
 }
-.wi-prompter-follow-toggle input[type="checkbox"] {
+.wi-prompter-follow-toggle input[type="checkbox"],
+.wi-prompter-wordmark-toggle input[type="checkbox"] {
 	appearance: none;
 	-webkit-appearance: none;
 	position: relative;
@@ -353,7 +355,8 @@
 	transition: background .15s ease;
 	flex: none;
 }
-.wi-prompter-follow-toggle input[type="checkbox"]::after {
+.wi-prompter-follow-toggle input[type="checkbox"]::after,
+.wi-prompter-wordmark-toggle input[type="checkbox"]::after {
 	content: '';
 	position: absolute;
 	top: 2px;
@@ -365,15 +368,136 @@
 	box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
 	transition: transform .15s ease;
 }
-.wi-prompter-follow-toggle input[type="checkbox"]:checked {
+.wi-prompter-follow-toggle input[type="checkbox"]:checked,
+.wi-prompter-wordmark-toggle input[type="checkbox"]:checked {
 	background: #46b450;
 }
-.wi-prompter-follow-toggle input[type="checkbox"]:checked::after {
+.wi-prompter-follow-toggle input[type="checkbox"]:checked::after,
+.wi-prompter-wordmark-toggle input[type="checkbox"]:checked::after {
 	transform: translateX(14px);
 }
-.wi-prompter-follow-toggle input[type="checkbox"]:focus-visible {
-	outline: 2px solid #2271b1;
+.wi-prompter-follow-toggle input[type="checkbox"]:focus-visible,
+.wi-prompter-wordmark-toggle input[type="checkbox"]:focus-visible {
+	outline: 2px solid #e64f1d;
 	outline-offset: 2px;
+}
+
+/* Mobile Leiste (Tobias 2026-10-09): nur auf dem Telefon sichtbar. Start / Pause / zwei Menüs. */
+.wi-prompter-mobilebar {
+	display: none;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 8px;
+}
+.wi-prompter-mbtn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: 40px;
+	min-width: 44px;
+	padding: 0 12px;
+	font-size: 14px;
+	font-weight: 600;
+	color: #1d2327;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 8px;
+	cursor: pointer;
+}
+.wi-prompter-mbtn--start {
+	background: #e64f1d;
+	border-color: #e64f1d;
+	color: #fff;
+	padding: 0 16px;
+}
+.wi-prompter-mbtn--start.is-on {
+	background: #46b450;
+	border-color: #46b450;
+}
+.wi-prompter-mbtn--start .wi-prompter-mbtn-icon {
+	width: 14px; height: 14px; border-radius: 50%; background: currentColor; display: inline-block;
+}
+/* Pause-Symbol: zwei kleine senkrechte Striche (reines CSS, kein Icon-Font nötig). */
+.wi-prompter-mbtn-icon--pause {
+	display: inline-block;
+	width: 12px;
+	height: 14px;
+	border-left: 4px solid currentColor;
+	border-right: 4px solid currentColor;
+	box-sizing: border-box;
+}
+.wi-prompter-mbtn.is-paused {
+	background: #f0b429; border-color: #f0b429; color: #fff;
+}
+.wi-prompter-mbar-spacer { flex: 1 1 auto; }
+.wi-prompter-mbtn--menu { font-size: 20px; line-height: 1; padding: 0; width: 44px; }
+
+/* Erkannt-Zeile: grüner Schieber rechts (Tobias 2026-10-09). */
+.wi-prompter-heard-meter {
+	flex: 0 0 auto;
+	width: 70px;
+	height: 8px;
+	border-radius: 999px;
+	background: #dfe3e6;
+	overflow: hidden;
+	align-self: center;
+}
+.wi-prompter-heard-meter-fill {
+	display: block;
+	height: 100%;
+	width: 8%;
+	background: #46b450;
+	transition: width .18s ease;
+}
+.wi-prompter-heard-meter-fill.is-hot { background: #35a04a; }
+.wi-prompter-heard-hide {
+	flex: 0 0 auto;
+	border: 0;
+	background: transparent;
+	color: #8d3011;
+	font-size: 16px;
+	line-height: 1;
+	cursor: pointer;
+	padding: 0 2px;
+}
+
+/* Schriftgröße (Tobias 2026-10-08): − / Schieber / + neben den Schaltern. */
+.wi-prompter-fontsize {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 32px;
+}
+.wi-prompter-fontsize-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 30px;
+	height: 30px;
+	min-width: 30px;
+	padding: 0;
+	font-size: 18px;
+	line-height: 1;
+	font-weight: 700;
+	color: #1d2327;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 6px;
+	cursor: pointer;
+}
+.wi-prompter-fontsize-btn:hover {
+	border-color: #e64f1d;
+	color: #8d3011;
+}
+.wi-prompter-fontsize-btn:focus-visible {
+	outline: 2px solid #e64f1d;
+	outline-offset: 2px;
+}
+.wi-prompter-fontsize-range {
+	width: 96px;
+	accent-color: #e64f1d;
+	cursor: pointer;
 }
 
 /* STT status indicator */
@@ -384,6 +508,67 @@
 	margin-bottom: 6px;
 	color: #646970;
 	transition: color .3s ease;
+}
+
+/* Lesefenster-Wrapper + Griffe (Tobias 2026-10-07): Breite/Höhe zieht der Host selbst. */
+.wi-prompter-readbox {
+	position: relative;
+	display: block;
+	min-width: 0;
+}
+.wi-prompter-resize {
+	position: absolute;
+	z-index: 4;
+	opacity: 0;
+	transition: opacity .15s ease;
+	background: #e64f1d;
+}
+.wi-prompter-readbox:hover .wi-prompter-resize,
+.wi-prompter-resize.is-dragging {
+	opacity: .85;
+}
+.wi-prompter-resize-e {
+	top: 0; right: -3px; width: 6px; height: 100%; cursor: ew-resize; border-radius: 3px;
+}
+.wi-prompter-resize-s {
+	left: 0; bottom: -3px; height: 6px; width: 100%; cursor: ns-resize; border-radius: 3px;
+}
+.wi-prompter-resize-se {
+	right: -3px; bottom: -3px; width: 14px; height: 14px; cursor: nwse-resize;
+	border-radius: 3px;
+}
+body.wi-prompter-resizing { user-select: none; }
+body.wi-prompter-resizing iframe { pointer-events: none; }
+
+/* Live-Erkennungsanzeige (Tobias 2026-10-07): wörtlich, was das Web Speech gerade hört — zum
+   Vergleichen beim Testen (falsch gelesen vs. falsch erkannt). Host-Fläche, read-only. */
+.wi-prompter-heard {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 13px;
+	line-height: 1.35;
+	margin: 2px 0 8px;
+	padding: 4px 8px;
+	min-height: 0;
+	background: #f6f7f7;
+	border: 1px dashed #c3c4c7;
+	border-radius: 4px;
+}
+/* Standardmäßig AN (Tobias 2026-10-09): die Zeile bleibt sichtbar, auch wenn gerade nichts erkannt
+   wurde — man soll immer sehen, ob es ankommt. Ausblenden geht über das ×. */
+.wi-prompter-heard-text {
+	flex: 1 1 auto;
+	min-width: 0;
+	color: #1d2327;
+}
+.wi-prompter-heard-label {
+	flex: 0 0 auto;
+	font-size: 11px;
+	text-transform: uppercase;
+	letter-spacing: .03em;
+	color: #8d3011;
+	font-weight: 600;
 }
 .wi-prompter-stt-status.is-active {
 	color: #46b450;
@@ -398,7 +583,7 @@
 	font-weight: 600;
 }
 .wi-prompter-stt-status.is-loading {
-	color: #2271b1;
+	color: #e64f1d;
 	font-weight: 600;
 }
 
@@ -410,14 +595,19 @@
 	position: relative;
 }
 .wi-prompter-mode-reading .wi-prompter-view {
-	height: 4.5rem;
-	min-height: 3.5rem;
-	max-height: 4.5rem;
-	overflow: hidden;
+	/* KONSOLE = RAUM (Tobias 2026-10-09): gleiche Höhe, gleicher Umbruch, gleiches Aussehen.
+	   Vorher war die Konsole nur 4.5rem hoch und schnitt jede Zeile mit "…" ab. */
+	height: 190px;
+	min-height: 96px;
+	max-height: 60vh;
+	overflow-y: auto;
+	overflow-x: hidden;
 	padding: 6px 14px;
 	font-size: 20px;
 	line-height: 1.5;
-	border: 2px solid #2271b1;
+	word-wrap: break-word;
+	overflow-wrap: anywhere;
+	border: 2px solid #e64f1d;
 	background: #fff;
 	cursor: pointer;
 	transition: height .3s ease, border-color .3s ease;
@@ -429,9 +619,12 @@
 	font-size: 20px;
 	line-height: 1.5;
 	margin: 0 0 4px;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	/* Kein "…" mehr (Tobias 2026-10-09) — der Text bricht um, wie im Raum. */
+	white-space: normal;
+	overflow: visible;
+	text-overflow: clip;
+	word-wrap: break-word;
+	overflow-wrap: anywhere;
 }
 .wi-prompter-mode-reading .wi-prompter-view .wi-prompter-beat {
 	font-size: 16px;
@@ -463,6 +656,97 @@
 	background: #e8f4fd;
 	border-radius: 3px;
 	padding: 0 2px;
+}
+
+/* ── KONSOLE = RAUM (Tobias 2026-10-09) ─────────────────────────────────────────────────────
+   Dieselbe Anordnung wie im Raum: Werkzeuge links, Lesetext als feste Spalte in der MITTE,
+   Prev/Trigger/Next rechts. Damit sieht der Prompter in der Live-Konsole genau so aus wie im
+   Webinar — "gleicher Code, nur gespiegelt". Nur die Konsolen-Tür (nicht der Raum-Streifen). */
+/* Konsole: DASSELBE saubere 2-Zeilen-Muster wie der Raum. Zeile 1 = Steuerleiste (flach),
+   Zeile 2 = Text (mittig, so hoch wie möglich). Vorher lag der Text in einer eigenen Rasterspalte
+   und schob sich über die Schalter (Screenshot-Fund 2026-10-09). */
+.wi-prompter-tab:not(.wi-prompter-tab--room).wi-prompter-mode-reading .wi-prompter-stage {
+	position: relative;
+	display: grid;
+	grid-template-columns: auto auto;
+	grid-template-rows: auto minmax(0, 1fr) auto auto;
+	justify-content: center;
+	align-content: start;
+	column-gap: 12px;
+	row-gap: 6px;
+}
+.wi-prompter-tab:not(.wi-prompter-tab--room).wi-prompter-mode-reading .wi-prompter-toolbar {
+	grid-column: 1;
+	grid-row: 1;
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 8px;
+	width: auto;
+	max-width: none;
+	margin: 0;
+}
+.wi-prompter-tab:not(.wi-prompter-tab--room).wi-prompter-mode-reading .wi-prompter-touch-controls {
+	grid-column: 2;
+	grid-row: 1;
+	align-self: center;
+	justify-self: start;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	width: auto;
+	margin: 0;
+}
+.wi-prompter-tab:not(.wi-prompter-tab--room).wi-prompter-mode-reading .wi-prompter-editor-area {
+	grid-column: 1 / -1;
+	grid-row: 2;
+	justify-self: center;
+	width: min(100%, 1000px);
+	min-width: 0;
+}
+.wi-prompter-tab:not(.wi-prompter-tab--room).wi-prompter-mode-reading #wiPrompterSttStatus {
+	grid-column: 1 / -1;
+	grid-row: 3;
+	justify-self: center;
+	width: min(100%, 1000px);
+	margin: 0;
+}
+.wi-prompter-tab:not(.wi-prompter-tab--room).wi-prompter-mode-reading #wiPrompterHeard {
+	grid-column: 1 / -1;
+	grid-row: 4;
+	justify-self: center;
+	width: min(100%, 1000px);
+	margin: 4px 0 0;
+}
+
+/* Word mark (Tobias 2026-10-06): every word the speech recognition already matched is painted
+   green, so the host sees at a glance what was heard — and how far along he is. The current line
+   keeps its light background (above); the words inside it carry the stronger reading colour. */
+.wi-prompter-view .wi-word {
+	transition: background-color .12s ease, color .12s ease;
+	border-radius: 3px;
+	/* Lange Tokens (URLs, [TRIGGER:…]) dürfen die Zeile nicht breiter machen — immer umbrechen
+	   (Tobias 2026-10-09: kein Links-Rechts-Scrollen). */
+	overflow-wrap: anywhere;
+	word-break: break-word;
+}
+.wi-prompter-view .wi-word.wi-stt-done {
+	color: #1a7f37;
+}
+.wi-prompter-mode-reading .wi-prompter-view .wi-prompter-line.wi-stt-current .wi-word.wi-stt-done {
+	color: #0a3622;
+	font-weight: 600;
+}
+/* Toggle off: word spans stay (stable layout) but never show the paint. The selector must at
+   least match the reading-mode rule above (Prüfer-Fund 7) — keep the same depth. */
+.wi-prompter-mode-reading .wi-prompter-view.wi-no-wordmark .wi-prompter-line.wi-stt-current .wi-word.wi-stt-done,
+.wi-prompter-view.wi-no-wordmark .wi-word.wi-stt-done {
+	color: inherit;
+	font-weight: inherit;
 }
 .wi-prompter-mode-reading .wi-prompter-view .wi-prompter-beat.wi-stt-current {
 	border-left-color: #46b450;
@@ -621,14 +905,16 @@
 	position: relative;
 }
 
-/* ── Room strip: full-width reading bar, controls left and right (Tobias 18.09.) ──────────
+/* ── Room strip: full-width reading bar, controls around the script (Tobias 18.09.) ───────
  * The room panel is a bar pinned to the very top of the window (webinar-modern.css owns the
- * fixed/100% positioning), not a floating card. The script is the middle column and the tallest
- * element; the toolbar sits LEFT of it, the touch bar RIGHT of it, and the video/participants stay
- * visible below the bar.
+ * fixed/100% positioning), not a floating card. Layout, top to bottom:
+ *   row 1: browser notice (only when shown)
+ *   row 2: the control toolbar — Load kit, mic + language, Follow, Fire line (full width)
+ *   row 3: the speech status line (only when it has text)
+ *   row 4: the script (left) and the touch Prev/Fire/Next bar (right)
+ * The video/participants stay visible below the bar.
  * The room therefore:
  *   - drops the empty rail TRACK (the engagement rail stays off exactly as before),
- *   - lays the stage out as a 3-column grid: toolbar | script | touch bar,
  *   - keeps every control at >= 32px height (touch target); the script stays a fixed low window
  *     that scrolls internally, so the bar cannot grow with the window.
  * Scoped to .wi-prompter-tab--room, so the WP-admin console tab is untouched. */
@@ -641,41 +927,132 @@
 	display: none;
 }
 
+/* Der Prompter steht IMMER mittig (Tobias 2026-10-07: "egal welche Größe"). Deshalb kein
+   Raster mit ungleichen Randspalten mehr, sondern: die Mitte ist ein zentrierter Block
+   (.wi-prompter-mid), die Werkzeuge und die Knöpfe stehen ABSOLUT links und rechts daneben.
+   Absolute Seitenleisten verschieben die Mitte nie — die Mitte bleibt bei jeder Fensterbreite
+   in der Fenstermitte. */
+/* Drei Spalten, Mitte zentriert: `1fr | Text | 1fr` hält die Mitte IMMER in der Panelmitte,
+   weil die beiden Randspalten gleich breit sind — egal wie groß das Fenster ist. Unter 900px
+   fällt alles in EINE Spalte und der Text bleibt trotzdem zentriert (margin auto). */
+/* ── ZWEI ZEILEN, SAUBER (Tobias 2026-10-09, Korrektur) ────────────────────────────────────
+   Zeile 1: ALLE Steuerung zusammen in EINER flachen waagerechten Leiste (Werkzeuge links,
+            darunter/neben ihnen Prev/Trigger/Next) — bricht bei engem Platz um, nie überlappend.
+   Zeile 2: der Teleprompter — feste, MITTIGE Spalte, so hoch wie möglich.
+   Ein 2-Zeilen-Raster hält die beiden strikt getrennt: nichts schiebt sich mehr übereinander,
+   und die Steuerzeile bleibt flach (so wenig Höhe wie möglich). */
 .wi-prompter-tab--room .wi-prompter-stage {
+	position: relative;
 	display: grid;
-	grid-template-columns: auto minmax(0, 1fr) auto;
-	align-items: center;
+	/* Zwei Spalten: Zeile 1 hat links die Werkzeuge, rechts die Prev/Trigger/Next (beide in EINER
+	   flachen Zeile). Zeile 2 = der Prompter über die volle Breite, so hoch wie möglich. */
+	grid-template-columns: auto auto;
+	grid-template-rows: auto minmax(0, 1fr) auto auto;
+	justify-content: center;
+	align-content: stretch;
 	column-gap: 12px;
-	row-gap: 8px;
-	/* Clears the panel's ×, which is pinned to the bar's top-right corner. */
-	padding-right: 34px;
+	row-gap: 6px;
 	overflow: visible;
+	min-height: 0;
+}
+/* Die Leiste (layout) füllt die Panelfläche, damit der Prompter „maximale Höhe“ bekommt. */
+.wi-prompter-tab--room .wi-prompter-layout {
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr);
+	min-height: 0;
+	height: 100%;
 }
 
-/* A browser notice (if ever shown) is its own full-width row above the controls. */
-.wi-prompter-tab--room .wi-prompter-browser-notice-wrap {
-	grid-column: 1 / -1;
-	grid-row: 1;
-	min-width: 0;
-}
-
-/* Left column: Load kit + Fire line. */
+/* Zeile 1, Spalte 1: die Werkzeuge (waagerecht, flach). */
 .wi-prompter-tab--room .wi-prompter-toolbar {
 	grid-column: 1;
-	grid-row: 2;
-	flex-wrap: nowrap;
-	gap: 10px;
+	grid-row: 1;
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 8px;
 	margin: 0;
-	padding-right: 0;
+	padding: 0;
+	max-width: none;
 }
 
-/* Right column: Prev / Trigger / Next. */
+/* Zeile 1, Spalte 2: Prev/Trigger/Next (waagerecht). Beide zusammen = die flache Steuerzeile. */
 .wi-prompter-tab--room .wi-prompter-touch-controls {
-	grid-column: 3;
-	grid-row: 2;
-	flex-wrap: nowrap;
+	grid-column: 2;
+	grid-row: 1;
+	align-self: center;
+	justify-self: start;
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
 	gap: 6px;
+	width: auto;
 	margin: 0;
+}
+
+/* Zeile 2 (volle Breite): der Teleprompter, mittig, so hoch wie möglich. */
+.wi-prompter-tab--room .wi-prompter-readbox {
+	grid-column: 1 / -1;
+	grid-row: 2;
+	justify-self: center;
+	width: min(100%, 1000px);
+	min-width: 0;
+}
+.wi-prompter-tab--room #wiPrompterSttStatus  { grid-column: 1 / -1; grid-row: 3; justify-self: center; width: min(100%, 1000px); margin: 4px 0 0; }
+.wi-prompter-tab--room #wiPrompterSttStatus:empty { display: none; }
+.wi-prompter-tab--room #wiPrompterHeard      { grid-column: 1 / -1; grid-row: 4; justify-self: center; width: min(100%, 1000px); margin: 4px 0 0; }
+.wi-prompter-tab--room .wi-prompter-browser-notice-wrap { grid-column: 1 / -1; grid-row: 5; }
+
+/* ── TELEFON (Tobias 2026-10-09) ────────────────────────────────────────────────────────────
+   Oben steht NUR die mobile Leiste (Start / Pause / zwei Menüs). Die volle Werkzeugleiste ist
+   eingeklappt, bis Menü A sie öffnet. Der Text ist flach, damit die Leute darunter sichtbar
+   bleiben. Eine Spalte, alles zentriert. */
+@media (max-width: 900px) {
+	.wi-prompter-tab--room .wi-prompter-mobilebar { display: flex; }
+
+	/* Text-Spalte unter der mobilen Leiste (Raster bleibt, nur schmaler). */
+	.wi-prompter-tab--room .wi-prompter-stage {
+		row-gap: 6px;
+	}
+	/* Werkzeugleiste: standardmäßig ZU auf dem Telefon. Menü A klappt sie auf. */
+	.wi-prompter-tab--room .wi-prompter-toolbar {
+		grid-row: 1;
+		display: none;
+		max-width: none;
+		flex-direction: row;
+		flex-wrap: wrap;
+		justify-content: center;
+	}
+	.wi-prompter-tab--room.wi-mbar-open-tools .wi-prompter-toolbar { display: flex; }
+	/* Schriftgröße: standardmäßig ZU. Menü B klappt sie auf. */
+	.wi-prompter-tab--room .wi-prompter-fontsize { display: none; }
+	.wi-prompter-tab--room.wi-mbar-open-size .wi-prompter-fontsize { display: inline-flex; }
+
+	.wi-prompter-tab--room .wi-prompter-readbox { width: min(100%, 760px); }
+	.wi-prompter-tab--room #wiPrompterSttStatus { width: min(100%, 760px); }
+	.wi-prompter-tab--room #wiPrompterHeard     { width: min(100%, 760px); }
+	.wi-prompter-tab--room .wi-prompter-touch-controls {
+		grid-row: 1;
+		justify-self: center;
+		flex-direction: row;
+	}
+	/* FLACH auf dem Telefon (Tobias: "man muss die Leute darunter sehen"). */
+	.wi-prompter-tab--room.wi-prompter-mode-reading .wi-prompter-view {
+		height: 132px;
+		max-height: 38vh;
+	}
+	.wi-prompter-tab--room #wiPrompterHeard {
+		font-size: 12px;
+	}
+	.wi-prompter-tab--room .wi-prompter-heard-meter { width: 54px; }
+}
+
+/* Desktop: mobile Leiste aus. */
+@media (min-width: 901px) {
+	.wi-prompter-mobilebar { display: none !important; }
 }
 
 .wi-prompter-tab--room .wi-prompter-touch-btn {
@@ -687,24 +1064,43 @@
 	font-size: 13px;
 }
 
-/* Reading mode: the script is the middle column — two 20px lines fit exactly (2 × 20 × 1.4 = 56
-   + 12 padding = 68), anything more scrolls inside. Height is fixed (the mode's own 4.5rem is
-   overridden) so the bar cannot grow with the window. */
+/* Reading mode: the script is the left column. Four 20px lines fit (4 × 20 × 1.4 = 112 + 12
+   padding ≈ 124), anything more scrolls inside. Height is fixed (the mode's own 4.5rem is
+   overridden) so the bar cannot grow with the window. Tobias 2026-10-01: two lines were too few
+   to read along during a live webinar — four give enough context without covering the stage. */
+/* Die view füllt die (zentrierte) readbox und scrollt innen. Breite/Höhe bestimmt der Host per
+   Griff (Inline-Styles) — hier nur die Grundwerte. */
 .wi-prompter-tab--room.wi-prompter-mode-reading .wi-prompter-view {
-	grid-column: 2;
-	grid-row: 2;
 	min-width: 0;
-	height: 68px;
-	min-height: 0;
-	max-height: 68px;
-	overflow: auto;
+	width: 100%;
+	/* HÖHE = MAXIMAL (Tobias 2026-10-09: "Der Teleprompter ist die maximale Höhe, alles andere
+	   links und rechts drumherum"). Der Prompter füllt seine Rasterzeile ganz aus; die Steuerung
+	   oben kostet nur ihre flache Zeile. */
+	height: 100%;
+	min-height: 96px;
+	max-height: 72vh;
+	/* NUR senkrecht scrollen (Tobias 2026-10-09: "Es gibt kein Links-Rechts-Scrollen beim
+	   Teleprompter"). overflow-x:hidden verhindert den waagerechten Balken; der Text bricht um. */
+	overflow-y: auto;
+	overflow-x: hidden;
 	padding: 6px 12px;
-	line-height: 1.4;
+	line-height: 1.5;
+	word-wrap: break-word;
+	overflow-wrap: anywhere;
 }
 
 .wi-prompter-tab--room.wi-prompter-mode-reading .wi-prompter-view .wi-prompter-line {
-	line-height: 1.4;
+	line-height: 1.5;
 	margin: 0;
+	/* KEIN "…" (Tobias 2026-10-07): Die Basis-Regel setzt white-space:nowrap + text-overflow:ellipsis.
+	   Beim Vorlesen ist ein abgeschnittener Satz ("Der Cur…") wertlos — man kann ihn nicht lesen.
+	   Der Raum bricht stattdessen um und scrollt; die feste Fensterhöhe bleibt, es geht kein Text
+	   verloren. */
+	white-space: normal;
+	overflow: visible;
+	text-overflow: clip;
+	word-wrap: break-word;
+	overflow-wrap: anywhere;
 }
 
 /* Editing fallback (the room has no edit toggle, but a leftover console mode must not overlap):
@@ -717,21 +1113,20 @@
 	resize: vertical;
 }
 
-.wi-prompter-tab--room.wi-prompter-mode-editing #wiPrompterSource {
-	grid-column: 1 / -1;
-	grid-row: 3;
+.wi-prompter-tab--room #wiPrompterSource {
+	order: 2;                 /* im Flex-Stage: unter der Steuerung, volle Breite */
+	flex: 0 0 100%;
+	width: min(100%, 900px);
+	margin: 0 auto 6px;
 }
 
-.wi-prompter-tab--room .wi-prompter-view {
-	max-height: 34vh;
-}
+/* (Lesehöhe setzt die Regel im Lesemodus oben; hier kein zweiter Deckel mehr, der ihn wieder
+   klein machte — Tobias 2026-10-07: der Text soll nach unten wachsen dürfen.) */
 
 .wi-prompter-tab--room.wi-prompter-mode-editing .wi-prompter-view {
-	grid-column: 1 / -1;
-	grid-row: 4;
 	height: auto;
 	min-height: 0;
-	max-height: 34vh;
+	max-height: 60vh;
 }
 
 /* ── Panel close icon (top right) ────────────────────────────────────────
@@ -770,44 +1165,25 @@
 }
 
 .wi-prompter-tab--room .wi-prompter-close:hover {
-	color: #135e96;
+	color: #8d3011;
 	background: #f0f6fc;
-	border-color: #2271b1;
+	border-color: #e64f1d;
 }
 
 .wi-prompter-tab--room .wi-prompter-close:focus-visible {
-	outline: 2px solid #2271b1;
+	outline: 2px solid #e64f1d;
 	outline-offset: 2px;
 }
 
 @media (max-width: 782px) {
-	/* Phones: no room for three columns — the script stays on top, the controls wrap below it. */
-	.wi-prompter-tab--room .wi-prompter-stage {
-		grid-template-columns: minmax(0, 1fr);
+	/* Phones: everything already stacks via the 900px rule above (one column, text centered).
+	   Only the touch bar and the reading height need small phone tweaks here. */
+	.wi-prompter-tab--room .wi-prompter-touch-controls {
+		flex-wrap: wrap;
 	}
 	.wi-prompter-tab--room.wi-prompter-mode-reading .wi-prompter-view {
-		grid-column: 1;
-		grid-row: 2;
-	}
-	.wi-prompter-tab--room .wi-prompter-toolbar {
-		grid-column: 1;
-		grid-row: 3;
-		flex-wrap: wrap;
-	}
-	.wi-prompter-tab--room .wi-prompter-touch-controls {
-		grid-column: 1;
-		grid-row: 4;
-		flex-wrap: wrap;
-	}
-	/* Editing on a phone: the textarea and the preview get their own rows AFTER the controls,
-	   otherwise they would land in the same cells as the toolbar/touch rows and overlap. */
-	.wi-prompter-tab--room.wi-prompter-mode-editing #wiPrompterSource {
-		grid-column: 1;
-		grid-row: 5;
-	}
-	.wi-prompter-tab--room.wi-prompter-mode-editing .wi-prompter-view {
-		grid-column: 1;
-		grid-row: 6;
+		height: 180px;
+		max-height: 50vh;
 	}
 }
 
@@ -826,6 +1202,8 @@
 /* Unified control height + baseline so the row never looks ragged. */
 .wi-prompter-toolbar .wi-prompter-speech,
 .wi-prompter-toolbar .wi-prompter-fireline-toggle,
+.wi-prompter-toolbar .wi-prompter-follow-toggle,
+.wi-prompter-toolbar .wi-prompter-wordmark-toggle,
 .wi-prompter-toolbar > .button,
 .wi-prompter-toolbar > button {
 	min-height: 32px;
@@ -840,14 +1218,14 @@
 	font-size: 13px;
 	font-weight: 600;
 	color: #fff;
-	background: #2271b1;
-	border: 1px solid #1e5f97;
+	background: #e64f1d;
+	border: 1px solid #ba3f17;
 	border-radius: 6px;
 	cursor: pointer;
 	transition: background .15s ease;
 }
 .wi-prompter-toolbar #wiPrompterLoadKit:hover {
-	background: #1e5f97;
+	background: #ba3f17;
 }
 
 /* Voice mic: square icon control, same height as the rest. */
@@ -859,7 +1237,7 @@
 	background: #fff;
 }
 .wi-prompter-toolbar .wi-prompter-mic:hover {
-	border-color: #2271b1;
+	border-color: #e64f1d;
 	background: #f0f6fc;
 }
 
@@ -876,7 +1254,7 @@
 	cursor: pointer;
 }
 .wi-prompter-toolbar .wi-prompter-lang:hover {
-	border-color: #2271b1;
+	border-color: #e64f1d;
 }
 
 /* "Fire line" — promote the raw checkbox to a clean on/off switch. */
@@ -913,7 +1291,7 @@
 	transform: translateX(14px);
 }
 .wi-prompter-fireline-toggle input[type="checkbox"]:focus-visible {
-	outline: 2px solid #2271b1;
+	outline: 2px solid #e64f1d;
 	outline-offset: 2px;
 }
 .wi-prompter-fireline-toggle span {
@@ -923,7 +1301,7 @@
 /* Mic states: loading, active, error, unavailable */
 .wi-prompter-mic.is-loading {
 	background: #f0f6fc !important;
-	border-color: #2271b1 !important;
+	border-color: #e64f1d !important;
 	animation: wiMicPulse 1s ease-in-out infinite;
 }
 @keyframes wiMicPulse {
@@ -956,14 +1334,14 @@
 	font-size: 13px;
 	font-weight: 600;
 	color: #fff;
-	background: #2271b1;
-	border: 1px solid #1e5f97;
+	background: #e64f1d;
+	border: 1px solid #ba3f17;
 	border-radius: 6px;
 	cursor: pointer;
 	transition: background .15s ease;
 }
 .wi-prompter-rating #wiPrompterRateSubmit:hover {
-	background: #1e5f97;
+	background: #ba3f17;
 }
 
 /* Beat actions ("Trigger again" / "Skip") inside each beat card. */
@@ -981,11 +1359,11 @@
 }
 .wi-prompter-beat-actions .wi-prompter-fire-btn {
 	color: #fff;
-	background: #2271b1;
-	border: 1px solid #1e5f97;
+	background: #e64f1d;
+	border: 1px solid #ba3f17;
 }
 .wi-prompter-beat-actions .wi-prompter-fire-btn:hover {
-	background: #1e5f97;
+	background: #ba3f17;
 }
 .wi-prompter-beat-actions .wi-prompter-skip-btn {
 	color: #50575e;
@@ -1023,7 +1401,7 @@
 	transition: background .15s ease, border-color .15s ease;
 }
 .wi-prompter-touch-btn:hover {
-	border-color: #2271b1;
+	border-color: #e64f1d;
 	background: #f0f6fc;
 }
 .wi-prompter-touch-btn:active {
@@ -1031,9 +1409,9 @@
 }
 .wi-prompter-touch-btn.wi-prompter-touch-fire {
 	color: #fff;
-	background: #2271b1;
-	border-color: #1e5f97;
+	background: #e64f1d;
+	border-color: #ba3f17;
 }
 .wi-prompter-touch-btn.wi-prompter-touch-fire:hover {
-	background: #1e5f97;
+	background: #ba3f17;
 }

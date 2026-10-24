@@ -258,12 +258,15 @@ if ( ! function_exists( 'wi_page_role' ) ) {
 			}
 		} else {
 			$content = (string) get_post_field( 'post_content', $page_id, 'raw' );
+			if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+				$content = wi_normalize_shortcode_quotes( $content ); // #Builder-Escape.
+			}
 			if ( '' !== $content ) {
 				if ( preg_match( '/\[\s*webinarignition_ty_[a-z0-9_]+\b/i', $content )
-					|| preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bblock=["\']ty_/is', $content ) ) {
+					|| preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bblock=\\\\?["\']ty_/is', $content ) ) {
 					return 'thankyou';
 				}
-				if ( preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bblock=["\']reg_/is', $content ) ) {
+				if ( preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bblock=\\\\?["\']reg_/is', $content ) ) {
 					return 'registration';
 				}
 			}
@@ -346,6 +349,53 @@ if ( ! function_exists( 'wi_page_role_blocks_registration_use' ) ) {
 			return false;
 		}
 		return true;
+	}
+}
+
+if ( ! function_exists( 'wi_participant_utm_forward_args' ) ) {
+	/**
+	 * The incoming UTM values, ready to be carried onto another page of the same funnel.
+	 *
+	 * Both rescue redirects in this file set (draft registration page → default registration
+	 * page) and in inc/wi-thankyou-routing.php (TY page without a lead → registration page)
+	 * are *source* hops: the visitor is sent on with a bare permalink, and every UTM value
+	 * that made the routing pick the page for his audience is lost on the way. Once the
+	 * destination is reached, nothing remembers which audience it was — the routing cannot
+	 * act and the attribution columns stay empty on a following registration. Measured
+	 * 2026-09-29: this is the historic defect the routing was built around, and it exists on
+	 * these two hops as well.
+	 *
+	 * Deliberately UTM only: these are rescues of an address that *used* to exist, not
+	 * one-click links, so nothing personal (name, address, login, readonly) is carried along.
+	 * The registration page must not inherit a prefill from a link nobody wrote.
+	 *
+	 * Values are rawurlencode()d because add_query_arg() does not encode (a "+" in a value
+	 * would arrive as a space).
+	 *
+	 * @param array|null $request Optional request array; $_GET when omitted.
+	 * @return array<string,string> Key => encoded value.
+	 */
+	function wi_participant_utm_forward_args( $request = null ) {
+		if ( null === $request ) {
+			$request = $_GET; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		}
+		if ( ! is_array( $request ) ) {
+			return array();
+		}
+
+		$out = array();
+		foreach ( array( 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content' ) as $key ) {
+			if ( ! isset( $request[ $key ] ) || ! is_scalar( $request[ $key ] ) ) {
+				continue;
+			}
+			$value = sanitize_text_field( wp_unslash( (string) $request[ $key ] ) );
+			if ( '' === $value ) {
+				continue;
+			}
+			$out[ $key ] = rawurlencode( $value );
+		}
+
+		return $out;
 	}
 }
 
@@ -507,6 +557,14 @@ if ( ! function_exists( 'wi_registration_page_offline_redirect' ) ) {
 				}
 				$target = esc_url_raw( add_query_arg( $wi_forward, $target ) );
 			}
+		}
+
+		// The UTM values that picked this funnel's audience for the visitor are carried on, so
+		// the page he lands on can still be routed and attributed (see
+		// wi_participant_utm_forward_args() for why this was missing and what it cost).
+		$wi_utm_forward = wi_participant_utm_forward_args();
+		if ( ! empty( $wi_utm_forward ) ) {
+			$target = esc_url_raw( add_query_arg( $wi_utm_forward, $target ) );
 		}
 
 		// 302, not 301: the host can switch the page back on at any moment, and a browser that

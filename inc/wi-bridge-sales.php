@@ -1,0 +1,482 @@
+<?php
+/**
+ * WI Bridge (Strang A): the money per campaign — sales, refunds, one line per currency.
+ *
+ * One row per order and one row per refund, each as its own `no-autoload` option
+ * (`wi_bridge_sale_<campaign>_<order>`, `wi_bridge_refund_<campaign>_<order>_<refund>`), so the
+ * options table's unique index on option_name IS the idempotency guard: add_option() returns
+ * false the second time. Two things are deliberately idempotent at different grains —
+ * a sale once per ORDER (contract "idempotent je order_id"), a refund once per REFUND, so a
+ * second partial refund adds up while a repeat of the first stays a no-op.
+ *
+ * What counts (contract 5): only paid sales. `total <= 0` is refused here as a second net
+ * (the receiver logs it and never reaches this function). Refunds subtract; an order whose net
+ * reaches zero drops out of the count and the sum. Currencies are NEVER added across —
+ * `wi_bridge_sales_lines()` returns one line per currency.
+ *
+ * @package WebinarIgnition
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Option name for one order's sale. Short by construction (option_name limit is 191).
+ *
+ * @param int    $campaign_id Campaign id.
+ * @param string $order_id    Shop order id.
+ * @return string
+ */
+function wi_bridge_sales_key( $campaign_id, $order_id ) {
+	$campaign_id = absint( $campaign_id );
+	$order_id    = function_exists( 'wi_bridge_sanitize_order_id' )
+		? wi_bridge_sanitize_order_id( $order_id )
+		: (string) preg_replace( '/[^A-Za-z0-9_\-]/', '', (string) $order_id );
+	if ( $campaign_id < 1 || '' === $order_id ) {
+		return '';
+	}
+	return 'wi_bridge_sale_' . $campaign_id . '_' . $order_id;
+}
+
+/**
+ * Store one sale. Returns true only when this order was not yet stored (the idempotency gate).
+ * A sale of 0 (or less) is refused: contract 5 counts only paid sales.
+ *
+ * @param int    $campaign_id  Campaign id.
+ * @param string $order_id     Shop order id.
+ * @param float  $total        Order total.
+ * @param string $currency     Currency code.
+ * @param string $lead_hash    Lead hash from the token (may be empty).
+ * @param array  $coupon_codes Coupon codes used (may be empty).
+ * @return bool True when newly stored, false on duplicate, unpaid or bad input.
+ */
+function wi_bridge_sales_record( $campaign_id, $order_id, $total, $currency = '', $lead_hash = '', $coupon_codes = array(), $paid = false ) {
+	$key = wi_bridge_sales_key( $campaign_id, $order_id );
+	if ( '' === $key ) {
+		return false;
+	}
+	if ( (float) $total <= 0 ) {
+		return false; // Not a purchase (contract 5). The receiver logs this case.
+	}
+
+	$row = array(
+		'order_id'  => function_exists( 'wi_bridge_sanitize_order_id' )
+			? wi_bridge_sanitize_order_id( $order_id )
+			: (string) preg_replace( '/[^A-Za-z0-9_\-]/', '', (string) $order_id ),
+		'campaign'  => absint( $campaign_id ),
+		'total'     => round( (float) $total, 2 ),
+		'currency'  => strtoupper( substr( preg_replace( '/[^A-Za-z]/', '', (string) $currency ), 0, 8 ) ),
+		'lead_hash' => preg_replace( '/[^A-Za-z0-9]/', '', (string) $lead_hash ),
+		'coupons'   => array_values( array_filter( array_map( 'strval', (array) $coupon_codes ), 'strlen' ) ),
+		// Tobias 2026-10-02: the two worths are stored side by side. `paid` is true only once the
+		// order reached processing/completed; on-hold/pending/cancelled/failed stay open. The
+		// total keeps the full sum (the "overall worth"), `paid` the money that really came in.
+		'paid'      => (bool) $paid,
+		'created'   => time(),
+	);
+
+	// add_option() is the atomic guard: the options table rejects a duplicate option_name.
+	if ( ! add_option( $key, $row, '', 'no' ) ) {
+		return false; // Already counted — a retry must not count twice.
+	}
+
+	wi_bridge_sales_invalidate( $campaign_id );
+	return true;
+}
+
+/**
+ * Option name for one refund.
+ *
+ * @param int    $campaign_id Campaign id.
+ * @param string $order_id    Shop order id.
+ * @param string $refund_key  Refund id (or a stable fallback).
+ * @return string
+ */
+function wi_bridge_refund_key_name( $campaign_id, $order_id, $refund_key ) {
+	$campaign_id = absint( $campaign_id );
+	$order_id    = function_exists( 'wi_bridge_sanitize_order_id' )
+		? wi_bridge_sanitize_order_id( $order_id )
+		: (string) preg_replace( '/[^A-Za-z0-9_\-]/', '', (string) $order_id );
+	$refund_key  = function_exists( 'wi_bridge_sanitize_order_id' )
+		? wi_bridge_sanitize_order_id( $refund_key )
+		: (string) preg_replace( '/[^A-Za-z0-9_\-]/', '', (string) $refund_key );
+	if ( $campaign_id < 1 || '' === $order_id || '' === $refund_key ) {
+		return '';
+	}
+	return 'wi_bridge_refund_' . $campaign_id . '_' . $order_id . '_' . $refund_key;
+}
+
+/**
+ * Store one refund. Returns true only when THIS refund was not yet stored — the idempotency is
+ * per refund, not per order (contract: a second partial refund must not overwrite the first).
+ *
+ * @param int    $campaign_id Campaign id.
+ * @param string $order_id    Shop order id.
+ * @param string $refund_key  Refund id (or a stable fallback).
+ * @param float  $amount      Refunded amount.
+ * @param string $currency    Currency code.
+ * @param string $lead_hash   Lead hash (may be empty).
+ * @return bool True when newly stored, false on duplicate or bad input.
+ */
+function wi_bridge_refunds_record( $campaign_id, $order_id, $refund_key, $amount, $currency = '', $lead_hash = '' ) {
+	$key = wi_bridge_refund_key_name( $campaign_id, $order_id, $refund_key );
+	if ( '' === $key || (float) $amount <= 0 ) {
+		return false;
+	}
+
+	$row = array(
+		'order_id'   => function_exists( 'wi_bridge_sanitize_order_id' )
+			? wi_bridge_sanitize_order_id( $order_id )
+			: (string) preg_replace( '/[^A-Za-z0-9_\-]/', '', (string) $order_id ),
+		'campaign'   => absint( $campaign_id ),
+		'refund_key' => (string) $refund_key,
+		'refunded'   => round( (float) $amount, 2 ),
+		'currency'   => strtoupper( substr( preg_replace( '/[^A-Za-z]/', '', (string) $currency ), 0, 8 ) ),
+		'lead_hash'  => preg_replace( '/[^A-Za-z0-9]/', '', (string) $lead_hash ),
+		'created'    => time(),
+	);
+
+	if ( ! add_option( $key, $row, '', 'no' ) ) {
+		return false; // Same refund again — nothing moves.
+	}
+
+	wi_bridge_sales_invalidate( $campaign_id );
+	return true;
+}
+
+/**
+ * Drop the cached totals (called whenever a sale or a refund lands).
+ *
+ * @param int $campaign_id Campaign id.
+ * @return void
+ */
+function wi_bridge_sales_invalidate( $campaign_id ) {
+	delete_transient( wi_bridge_sales_totals_transient_key( $campaign_id ) );
+}
+
+/**
+ * Transient key for the per-campaign totals cache.
+ *
+ * @param int $campaign_id Campaign id.
+ * @return string
+ */
+function wi_bridge_sales_totals_transient_key( $campaign_id ) {
+	return 'wi_bridge_sales_totals_' . absint( $campaign_id );
+}
+
+/**
+ * All stored rows for one campaign under an option prefix.
+ *
+ * @param string $prefix Option name prefix (already campaign-scoped).
+ * @return array[] Decoded rows.
+ */
+function wi_bridge_sales_rows( $prefix ) {
+	global $wpdb;
+
+	if ( ! is_object( $wpdb ) || '' === (string) $prefix ) {
+		return array();
+	}
+	$like = $wpdb->esc_like( (string) $prefix ) . '%';
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	$raw = $wpdb->get_col( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name LIKE %s", $like ) );
+
+	$rows = array();
+	if ( is_array( $raw ) ) {
+		foreach ( $raw as $value ) {
+			$row = maybe_unserialize( $value );
+			if ( is_array( $row ) ) {
+				$rows[] = $row;
+			}
+		}
+	}
+	return $rows;
+}
+
+/**
+ * Refunded amount per order for one campaign, keyed by order id.
+ *
+ * @param int $campaign_id Campaign id.
+ * @return array<string,float>
+ */
+function wi_bridge_refunds_by_order( $campaign_id ) {
+	$campaign_id = absint( $campaign_id );
+	if ( $campaign_id < 1 ) {
+		return array();
+	}
+	$out = array();
+	foreach ( wi_bridge_sales_rows( 'wi_bridge_refund_' . $campaign_id . '_' ) as $row ) {
+		$order_id = isset( $row['order_id'] ) ? (string) $row['order_id'] : '';
+		if ( '' === $order_id ) {
+			continue;
+		}
+		$out[ $order_id ] = ( isset( $out[ $order_id ] ) ? (float) $out[ $order_id ] : 0.0 )
+			+ ( isset( $row['refunded'] ) ? (float) $row['refunded'] : 0.0 );
+	}
+	return $out;
+}
+
+/**
+ * Flip one stored sale to paid (idempotent). Tobias 2026-10-02: when a formerly open order
+ * reaches processing/completed, its worth moves from the open bucket to the paid bucket without
+ * counting the order twice. Returns true only when the flag really changed.
+ *
+ * @param int    $campaign_id Campaign id.
+ * @param string $order_id    Shop order id.
+ * @return bool
+ */
+function wi_bridge_sales_mark_paid( $campaign_id, $order_id ) {
+	$key = wi_bridge_sales_key( $campaign_id, $order_id );
+	if ( '' === $key ) {
+		return false;
+	}
+	$row = get_option( $key, null );
+	if ( ! is_array( $row ) || ! empty( $row['paid'] ) ) {
+		return false; // Nothing stored, or already paid.
+	}
+	$row['paid']    = true;
+	$row['paid_at'] = time();
+	update_option( $key, $row, 'no' );
+	wi_bridge_sales_invalidate( $campaign_id );
+	return true;
+}
+
+/**
+ * One order's net amount (total minus every refund). Null when the order was never counted.
+ *
+ * @param int    $campaign_id Campaign id.
+ * @param string $order_id    Shop order id.
+ * @return float|null
+ */
+function wi_bridge_sales_order_net( $campaign_id, $order_id ) {
+	$campaign_id = absint( $campaign_id );
+	$order_id    = function_exists( 'wi_bridge_sanitize_order_id' )
+		? wi_bridge_sanitize_order_id( $order_id )
+		: (string) preg_replace( '/[^A-Za-z0-9_\-]/', '', (string) $order_id );
+	if ( $campaign_id < 1 || '' === $order_id ) {
+		return null;
+	}
+	$row = get_option( wi_bridge_sales_key( $campaign_id, $order_id ), false );
+	if ( ! is_array( $row ) ) {
+		return null;
+	}
+	$refunds = wi_bridge_refunds_by_order( $campaign_id );
+	$refund  = isset( $refunds[ $order_id ] ) ? (float) $refunds[ $order_id ] : 0.0;
+	return round( (float) ( isset( $row['total'] ) ? $row['total'] : 0 ) - $refund, 2 );
+}
+
+/**
+ * Count + sum for one campaign, grouped by currency. Cached for a minute; dropped whenever a
+ * sale or a refund lands.
+ *
+ * The top-level `count` / `total` / `currency` mirror the PRIMARY currency bucket (most
+ * purchases, then most money) for callers that only want one number; `by_currency` carries all
+ * of them and `mixed` says whether more than one exists. Currencies are never added together.
+ *
+ * Two worths per currency (Tobias 2026-10-02): `count`/`total` are the PAID worth (processing/
+ * completed, refunds subtracted); `pending_count`/`pending_total` are the open worth (on-hold,
+ * pending, cancelled, failed — no money in yet). A formerly open order moves into the paid
+ * bucket when its status changes, without ever being counted twice.
+ *
+ * @param int $campaign_id Campaign id.
+ * @return array{count:int,total:float,currency:string,by_currency:array<string,array{count:int,total:float,pending_count:int,pending_total:float}>,mixed:bool,refunded_total:float,pending_total:float,pending_count:int}
+ */
+function wi_bridge_sales_totals( $campaign_id ) {
+	$campaign_id = absint( $campaign_id );
+	$empty       = array(
+		'count'          => 0,
+		'total'          => 0.0,
+		'currency'       => '',
+		'by_currency'    => array(),
+		'mixed'          => false,
+		'refunded_total' => 0.0,
+		'pending_total'  => 0.0,
+		'pending_count'  => 0,
+	);
+	if ( $campaign_id < 1 ) {
+		return $empty;
+	}
+
+	$cache_key = wi_bridge_sales_totals_transient_key( $campaign_id );
+	$cached    = get_transient( $cache_key );
+	if ( is_array( $cached ) && isset( $cached['by_currency'] ) ) {
+		return $cached;
+	}
+
+	$refunds = wi_bridge_refunds_by_order( $campaign_id );
+	$out     = $empty;
+	$seen    = array();
+
+	foreach ( wi_bridge_sales_rows( 'wi_bridge_sale_' . $campaign_id . '_' ) as $row ) {
+		$order_id = isset( $row['order_id'] ) ? (string) $row['order_id'] : '';
+		if ( '' === $order_id || isset( $seen[ $order_id ] ) ) {
+			continue;
+		}
+		$seen[ $order_id ] = true;
+
+		$total   = isset( $row['total'] ) ? (float) $row['total'] : 0.0;
+		$refund  = isset( $refunds[ $order_id ] ) ? (float) $refunds[ $order_id ] : 0.0;
+		$net     = round( $total - $refund, 2 );
+		$out['refunded_total'] += $refund;
+
+		// Old rows (before this change) have no `paid` flag: they were always stored on a paid
+		// status, so they count as paid — a past campaign's number must not change retroactively.
+		// A refunded order stays out of both buckets (no money in, nothing open).
+		$paid = ! array_key_exists( 'paid', $row ) || ! empty( $row['paid'] );
+
+		$code = ! empty( $row['currency'] ) ? (string) $row['currency'] : '-';
+		if ( ! isset( $out['by_currency'][ $code ] ) ) {
+			$out['by_currency'][ $code ] = array(
+				'count'         => 0,
+				'total'         => 0.0,
+				'pending_count' => 0,
+				'pending_total' => 0.0,
+			);
+		}
+
+		if ( $net > 0 && $paid ) {
+			// Money that really came in.
+			$out['by_currency'][ $code ]['count']++;
+			$out['by_currency'][ $code ]['total'] += $net;
+		} elseif ( $net > 0 ) {
+			// Order placed but not paid yet: the open worth (shown in brackets on the dashboard).
+			$out['by_currency'][ $code ]['pending_count']++;
+			$out['by_currency'][ $code ]['pending_total'] += $net;
+			$out['pending_count']++;
+			$out['pending_total'] += $net;
+		}
+	}
+
+	$out['pending_total'] = round( $out['pending_total'], 2 );
+	foreach ( $out['by_currency'] as $code => $bucket ) {
+		$out['by_currency'][ $code ]['total']         = round( $bucket['total'], 2 );
+		$out['by_currency'][ $code ]['pending_total'] = round( $bucket['pending_total'], 2 );
+	}
+	$out['refunded_total'] = round( $out['refunded_total'], 2 );
+	$out['mixed']          = count( $out['by_currency'] ) > 1;
+
+	// Primary bucket: most purchases, then most money, then alphabetically (deterministic).
+	if ( $out['by_currency'] ) {
+		$codes = array_keys( $out['by_currency'] );
+		sort( $codes, SORT_STRING );
+		$primary = $codes[0];
+		foreach ( $codes as $code ) {
+			$b = $out['by_currency'][ $code ];
+			$p = $out['by_currency'][ $primary ];
+			if ( $b['count'] > $p['count'] || ( $b['count'] === $p['count'] && $b['total'] > $p['total'] ) ) {
+				$primary = $code;
+			}
+		}
+		$out['currency'] = $primary;
+		$out['count']    = $out['by_currency'][ $primary ]['count'];
+		$out['total']    = $out['by_currency'][ $primary ]['total'];
+	}
+
+	set_transient( $cache_key, $out, MINUTE_IN_SECONDS );
+	return $out;
+}
+
+/**
+ * Format an amount with a currency hint. Falls back to the code for anything unknown.
+ *
+ * @param float  $amount   Amount.
+ * @param string $currency Currency code.
+ * @return string
+ */
+function wi_bridge_sales_money( $amount, $currency = '' ) {
+	$symbols = array(
+		'EUR' => '€',
+		'USD' => '$',
+		'GBP' => '£',
+		'CHF' => 'CHF',
+	);
+	$code    = strtoupper( (string) $currency );
+	$number  = number_format_i18n( (float) $amount, 2 );
+	if ( isset( $symbols[ $code ] ) ) {
+		return $number . ' ' . $symbols[ $code ];
+	}
+	return ( '' === $code || '-' === $code ) ? $number : $number . ' ' . $code;
+}
+
+/**
+ * The dashboard lines for one campaign: ONE line per currency ("3 purchases · 447.00 €" and,
+ * underneath, "1 purchase · 199.00 $"). Never two currencies in one number (contract 5).
+ *
+ * Two values per currency (Tobias 2026-10-02): the **paid** worth (orders that reached
+ * processing/completed, refunds subtracted) stands large and first, the **pending** worth
+ * (orders that are neither paid nor refunded: on-hold, pending, cancelled, failed) follows in
+ * brackets. So a webinar shows "1 purchase · 99.00 € (1 open · 400.00 €)" while the second
+ * order still waits for payment, and the paid number rises by itself when the order is paid.
+ *
+ * @param int $campaign_id Campaign id.
+ * @return string[]
+ */
+function wi_bridge_sales_lines( $campaign_id ) {
+	$totals = wi_bridge_sales_totals( $campaign_id );
+	if ( empty( $totals['by_currency'] ) ) {
+		return array();
+	}
+
+	// Most purchases first, then most money, then alphabetically. Sort on the PAID value.
+	$buckets = $totals['by_currency'];
+	uasort(
+		$buckets,
+		function ( $a, $b ) {
+			if ( (int) $a['count'] !== (int) $b['count'] ) {
+				return (int) $b['count'] - (int) $a['count'];
+			}
+			if ( (float) $a['total'] !== (float) $b['total'] ) {
+				return ( (float) $a['total'] < (float) $b['total'] ) ? 1 : -1;
+			}
+			return 0;
+		}
+	);
+
+	$lines = array();
+	foreach ( $buckets as $code => $bucket ) {
+		$paid_count    = (int) $bucket['count'];
+		$pending_count = (int) ( $bucket['pending_count'] ?? 0 );
+		$pending_total = (float) ( $bucket['pending_total'] ?? 0.0 );
+		if ( $paid_count < 1 && $pending_count < 1 ) {
+			continue;
+		}
+
+		// The paid worth stands large and first — but only when there IS paid money. A campaign
+		// with only open orders shows just the bracket, never "0 purchases · 0.00 €".
+		$text = '';
+		if ( $paid_count > 0 ) {
+			$text = sprintf(
+				/* translators: 1: number of purchases, 2: formatted money amount */
+				_n( '%1$s purchase · %2$s', '%1$s purchases · %2$s', $paid_count, 'webinar-ignition' ),
+				number_format_i18n( $paid_count ),
+				wi_bridge_sales_money( (float) $bucket['total'], (string) $code )
+			);
+		}
+		// The open amount follows in brackets — only when there IS an open order.
+		if ( $pending_count > 0 && $pending_total > 0 ) {
+			$bracket = sprintf(
+				/* translators: 1: number of open (not yet paid) orders, 2: formatted money amount */
+				_n( '(%1$s open · %2$s)', '(%1$s open · %2$s)', $pending_count, 'webinar-ignition' ),
+				number_format_i18n( $pending_count ),
+				wi_bridge_sales_money( $pending_total, (string) $code )
+			);
+			$text = ( '' === $text ) ? $bracket : $text . ' ' . $bracket;
+		}
+		if ( '' !== $text ) {
+			$lines[] = $text;
+		}
+	}
+	return $lines;
+}
+
+/**
+ * The single primary line (back-compat helper): the first of wi_bridge_sales_lines(), '' when
+ * nothing counts.
+ *
+ * @param int $campaign_id Campaign id.
+ * @return string
+ */
+function wi_bridge_sales_line( $campaign_id ) {
+	$lines = wi_bridge_sales_lines( $campaign_id );
+	return empty( $lines ) ? '' : (string) $lines[0];
+}

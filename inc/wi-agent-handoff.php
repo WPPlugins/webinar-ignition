@@ -771,7 +771,6 @@ function wi_agent_handoff_maybe_apply( $hook ) {
 	}
 
 	// EIN LEERES BÜNDEL IST KEINE ÜBERGABE (Tobias 2026-08-05, Befund 1).
-	//
 	// Er hat den Link auf einer echten Seite eingelöst und bekam dort „Noch nichts gesammelt" —
 	// den Satz, den der Agent zeigt, wenn niemand etwas übergeben hat. Genau das ist die Falle:
 	// dieser Satz beschreibt einen leeren Anfang, nicht eine gescheiterte Übergabe, und wer den
@@ -783,6 +782,20 @@ function wi_agent_handoff_maybe_apply( $hook ) {
 	// sonst überschriebe ein leeres Bündel den Stand, den der Gastgeber vielleicht schon hat.
 	// Stattdessen ein ehrlicher Satz, der sagt, was er tun kann.
 	$session = wi_agent_handoff_to_session( $bundle, $source );
+
+	// Die Übergabe hat getragen (der Gastgeber hat seinen Plan wirklich hergebracht): ab hier ist
+	// gesichert, dass er über die KI auf dieser Installation angekommen ist. Nur beim ersten Mal
+	// merken — siehe wi_agent_handoff_remember_first_source().
+	wi_agent_handoff_remember_first_source();
+
+	// Und dem Opt-in sagen, dass es seine frühere Meldung (Impression/Connect) jetzt ERNEUT
+	// schicken soll — mit der Herkunft. So wird der erste Opt-in dieser Installation RÜCKWIRKEND
+	// zuordenbar, obwohl er vor der MCP-Berührung lag (Tobias 2026-10-02). Die Site wiederholt nur,
+	// was sie ohnehin schon gemeldet hatte.
+	if ( function_exists( 'wi_optin_ab_first_source_sync' ) ) {
+		wi_optin_ab_first_source_sync( 'impression' );
+		wi_optin_ab_first_source_sync( 'connect' );
+	}
 
 	$wi_ho_has_facts = ! empty( $session['fluidFacts'] ) && is_array( $session['fluidFacts'] );
 	$wi_ho_has_text  = ( isset( $bundle['text'] ) && '' !== trim( (string) $bundle['text'] ) );
@@ -918,6 +931,69 @@ function wi_agent_handoff_record_arrival( $session, $bundle, $source, $key ) {
 
 	$seen[ $hash ] = $now;
 	update_option( 'wi_agent_handoff_seen', $seen, false );
+}
+
+/**
+ * Erste-Herkunft-Spur (Teil B, Tobias wählte „Token + Abgleich" 2026-10-02).
+ *
+ * Wenn diese Installation per Handoff vom MCP-Server angekommen ist, wissen wir EINMALIG, woher
+ * der Gastgeber kam. Das merken wir uns still in einer Option — nur beim ERSTEN Mal, damit der
+ * ehrliche „erste Kontakt" stehen bleibt und nicht von späteren Aufrufen überschrieben wird.
+ *
+ * Es wird NICHTS übertragen: kein Kanal, keine Domain, keine Kennung. Nur der Grund („kam über
+ * die KI") und der Installations-Abdruck (`wi_node_get_site_key`, sha256 der Home-URL) — der
+ * denselben Wert hat wie auf dem Server, damit der Abgleich installationsscharf ist.
+ *
+ * @return void
+ */
+function wi_agent_handoff_remember_first_source() {
+	if ( '' !== (string) get_option( 'wi_first_source', '' ) ) {
+		return; // schon gesetzt — der erste Kontakt bleibt der erste.
+	}
+	update_option( 'wi_first_source', 'mcp', false );
+	if ( function_exists( 'wi_node_get_site_key' ) ) {
+		$sk = (string) wi_node_get_site_key();
+		if ( '' !== $sk ) {
+			update_option( 'wi_first_source_site_key', $sk, false );
+
+			// Zuerst SCHAUEN, ob der Server die Herkunft schon kennt: dann ist die Site nicht die
+			// einzige Quelle, und wir können uns den Melde-Aufruf sparen (Teil B, 2026-10-02).
+			$already = false;
+			$server  = (string) apply_filters( 'wi_optin_ab_first_source_server', 'https://mcp.webinarignition.com' );
+			if ( '' !== $server && 0 === strpos( $server, 'https://' ) ) {
+				$probe = wp_remote_get(
+					trailingslashit( $server ) . 'api/funnel/source?sk=' . rawurlencode( preg_replace( '/[^a-z0-9:]/', '', strtolower( $sk ) ) ),
+					array( 'timeout' => 2 )
+				);
+				if ( ! is_wp_error( $probe ) && 200 === (int) wp_remote_retrieve_response_code( $probe ) ) {
+					$body = json_decode( (string) wp_remote_retrieve_body( $probe ), true );
+					$already = ( is_array( $body ) && ! empty( $body['ok'] ) && ! empty( $body['via'] ) );
+				}
+			}
+
+			// Dem Server sagen: „diese Installation kam über die KI". Er merkt sich das je Abdruck
+			// und ordnet damit die früheren Opt-ins dieser Installation RÜCKWIRKEND zu.
+			// Fire-and-forget — scheitert es, bleibt es bei der lokalen Spur.
+			if ( ! $already ) {
+				wp_remote_post(
+					trailingslashit( $server ) . 'api/funnel/source',
+					array(
+						'timeout'  => 2,
+						'blocking' => false,
+						'headers'  => array( 'Content-Type' => 'application/json' ),
+						'body'     => wp_json_encode(
+							array(
+								'sk'    => substr( preg_replace( '/[^a-z0-9:]/', '', strtolower( $sk ) ), 0, 40 ),
+								'via'   => 'mcp',
+								'event' => 'handoff',
+							)
+						),
+					)
+				);
+			}
+		}
+	}
+	update_option( 'wi_first_source_at', time(), false );
 }
 
 /**

@@ -31,6 +31,8 @@ if ( ! function_exists( 'wi_icon_registry' ) ) {
 		return array(
 			'check'          => 'Confirmation / done',
 			'arrow-right'    => 'Forward, call to action',
+			'chevron-left'   => 'One step back (offer navigation)',
+			'chevron-right'  => 'One step forward (offer navigation)',
 			'external-link'  => 'Opens in a new tab',
 			'video'          => 'Video, recording',
 			'lightbulb'      => 'Tip, hint',

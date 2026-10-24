@@ -111,8 +111,136 @@ if ( ! function_exists( 'wi_lead_lookup_canonical' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_lid_is_external_request_value' ) ) {
+	/**
+	 * Is $lid exactly a lid value supplied by THIS request (GET ?lid / ?lead_id, POST lead/lid/lead_id)?
+	 *
+	 * Used by the raw-lookup hash gate so an internal caller that hands over a DB-derived id
+	 * (cron, import, mail, an email-derived numeric id) is never mistaken for an external link.
+	 *
+	 * @param string $lid Value about to be looked up.
+	 * @return bool
+	 */
+	function wi_lid_is_external_request_value( $lid ) {
+		$lid = trim( (string) $lid );
+		if ( '' === $lid ) {
+			return false;
+		}
+		$candidates = array();
+		foreach ( array( 'lid', 'lead_id' ) as $key ) {
+			if ( isset( $_GET[ $key ] ) && is_scalar( $_GET[ $key ] ) ) {
+				$candidates[] = (string) $_GET[ $key ];
+			}
+		}
+		foreach ( array( 'lead', 'lid', 'lead_id' ) as $key ) {
+			if ( isset( $_POST[ $key ] ) && is_scalar( $_POST[ $key ] ) ) {
+				$candidates[] = (string) $_POST[ $key ];
+			}
+		}
+		foreach ( $candidates as $raw ) {
+			$raw = trim( rawurldecode( (string) $raw ) );
+			if ( '' !== $raw && $raw === $lid ) {
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'wi_lid_request_context_allows_numeric' ) ) {
+	/**
+	 * Contexts in which a NON-hash request lid may legitimately resolve (host preview).
+	 *
+	 * @return bool
+	 */
+	function wi_lid_request_context_allows_numeric() {
+		if ( function_exists( 'wi_is_host_preview_request' ) && wi_is_host_preview_request() ) {
+			return true;
+		}
+		if ( function_exists( 'wi_participant_request_is_host_preview' ) && wi_participant_request_is_host_preview() ) {
+			return true;
+		}
+		if ( function_exists( 'wi_live_room_host_preview_identity_active' ) && wi_live_room_host_preview_identity_active() ) {
+			return true;
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'wi_lid_matches_current_participant_cookie' ) ) {
+	/**
+	 * Is $lid the numeric lead id of THIS visitor's OWN signed campaign cookie?
+	 *
+	 * Reads the cookie payload directly (no lead lookup) so the hash gate cannot recurse.
+	 *
+	 * @param string $lid Numeric lead id.
+	 * @return bool
+	 */
+	function wi_lid_matches_current_participant_cookie( $lid ) {
+		if ( ! ctype_digit( (string) $lid ) || ! defined( 'WI_WEBINAR_COOKIE_NAME' ) || ! function_exists( 'wi_webinar_cookie_unpack' ) ) {
+			return false;
+		}
+		foreach ( (array) $_COOKIE as $name => $value ) {
+			if ( 0 !== strpos( (string) $name, WI_WEBINAR_COOKIE_NAME . '_' ) ) {
+				continue;
+			}
+			$payload = wi_webinar_cookie_unpack( (string) $value );
+			if ( is_array( $payload ) && ! empty( $payload['lead_id'] ) && (string) absint( $payload['lead_id'] ) === (string) $lid ) {
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'wi_external_lid_lookup_is_denied' ) ) {
+	/**
+	 * Hash gate for the RAW lookup path (FUND C follow-up, 2026-10-02).
+	 *
+	 * A personal participant link ALWAYS carries a 40-hex hash; a bare numeric/other lead id
+	 * arriving as a request value (?lid=, POST lead=, ?lead_id=) is NEVER proof of identity.
+	 * Many raw readers passed the request lid straight into webinarignition_get_lead_info(), so
+	 * the gate lives here ONCE and denies exactly that case — a stranger's name/e-mail can no
+	 * longer be resolved from a guessed numeric id.
+	 *
+	 * Allowed, by design:
+	 *   - a 40-hex hash (identity) and the merge placeholder [lead_id],
+	 *   - host preview (wi_is_host_preview_request / wi_participant_request_is_host_preview /
+	 *     wi_live_room_host_preview_identity_active),
+	 *   - the participant's OWN numeric id echoed from their own signed wi_wcx cookie.
+	 *
+	 * Internal callers hand over a DB-derived id, so wi_lid_is_external_request_value() is false
+	 * and they are untouched (e.g. the DOI/email TY path resolves a numeric id it just looked up).
+	 *
+	 * @param string $lid Value about to be looked up.
+	 * @return bool True when the raw lookup must be denied.
+	 */
+	function wi_external_lid_lookup_is_denied( $lid ) {
+		$lid = trim( (string) $lid );
+		if ( '' === $lid || 0 === strcasecmp( $lid, '[lead_id]' ) ) {
+			return false;
+		}
+		if ( 40 === strlen( $lid ) && preg_match( '/^[a-f0-9]{40}$/i', $lid ) ) {
+			return false;
+		}
+		if ( ! wi_lid_is_external_request_value( $lid ) ) {
+			return false;
+		}
+		if ( wi_lid_request_context_allows_numeric() ) {
+			return false;
+		}
+		if ( wi_lid_matches_current_participant_cookie( $lid ) ) {
+			return false;
+		}
+		return true;
+	}
+}
+
 function webinarignition_get_lead_info( $leadId, $webinar_data, $protected = true ) {
 	if ( ! $webinar_data ) {
+		return null;
+	}
+	if ( function_exists( 'wi_external_lid_lookup_is_denied' ) && wi_external_lid_lookup_is_denied( $leadId ) ) {
 		return null;
 	}
 	return wi_lead_lookup_canonical( $leadId, $webinar_data, true );

@@ -1292,6 +1292,109 @@ if ( ! function_exists( 'wi_admin_template_structure_suffix' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_router_gb_main_page_without_wi_surface' ) ) {
+	/**
+	 * Whether a GB campaign's MAIN page is an empty container WI renders no surface on.
+	 *
+	 * This is the "HC artifact" shape: a modern (GB) campaign whose main page is mode
+	 * none/'' — no [wi_webinar_block], no layout builder. The legacy HC registration
+	 * fallback (registration-tpl-01) must never run on it, whether or not the campaign
+	 * has a separate registration page to send visitors to.
+	 *
+	 * Lives here, in always-loaded wi-router.php, because THREE callers need it in different
+	 * request contexts: the frontend renderer (inc/lp/class-wi-router-gb.php, frontend only),
+	 * wi_render_registration() (safety net) and the admin dashboard alarm
+	 * (wi_setup_checklist_registration_artifact(), wp-admin — where class-wi-router-gb.php is
+	 * NOT loaded). Read-only, repeats the wi_is_gb check itself.
+	 *
+	 * @param int $post_id     Page ID.
+	 * @param int $campaign_id Campaign ID.
+	 * @return bool
+	 */
+	function wi_router_gb_main_page_without_wi_surface( $post_id, $campaign_id ) {
+		$post_id     = absint( $post_id );
+		$campaign_id = absint( $campaign_id );
+		if ( $post_id < 1 || $campaign_id < 1 ) {
+			return false;
+		}
+		if ( ! function_exists( 'wi_is_gb' ) || ! wi_is_gb( $campaign_id ) ) {
+			return false;
+		}
+		if ( ! function_exists( 'wi_page_is_campaign_main_page' ) || ! wi_page_is_campaign_main_page( $post_id, $campaign_id ) ) {
+			return false;
+		}
+		if ( ! function_exists( 'wi_get_page_mode_for_post' ) ) {
+			return false;
+		}
+		$mode = (string) wi_get_page_mode_for_post( $post_id, $campaign_id );
+		if ( function_exists( 'wi_hc_lp_coerce_registration_context_mode' ) ) {
+			$mode = (string) wi_hc_lp_coerce_registration_context_mode( $post_id, $campaign_id, $mode );
+		}
+		if ( ! in_array( $mode, array( 'none', '' ), true ) ) {
+			return false;
+		}
+		$raw = (string) get_post_field( 'post_content', $post_id, 'raw' );
+		if ( preg_match( '/\\[\\s*wi_webinar_block\\b/i', $raw ) ) {
+			return false;
+		}
+		if ( function_exists( 'webinarignition_post_built_with_layout_builder' ) && webinarignition_post_built_with_layout_builder( $post_id ) ) {
+			return false;
+		}
+		return true;
+	}
+}
+
+if ( ! function_exists( 'wi_router_gb_main_page_registration_target' ) ) {
+	/**
+	 * Where a GB main container without any WI surface should send the participant (0 = nowhere).
+	 *
+	 * Same resolution order the rest of the system already uses for the opt-in URL, so the main
+	 * page can never disagree with the link the host shares:
+	 *   1. the explicitly stored default_registration_page (98 of 99 staging GB main pages),
+	 *   2. wi_get_default_registration_page_id_for_campaign() (gated: role, status, ownership),
+	 *   3. wi_campaign_linked_registration_page_id() (first selected custom page).
+	 *
+	 * A candidate that IS the main page itself, is not a page, or does not exist is skipped, so
+	 * this can never redirect a page to itself. Read-only.
+	 *
+	 * @param int         $post_id      Main page id.
+	 * @param int         $campaign_id  Campaign id.
+	 * @param object|null $webinar_data Optional pre-loaded campaign object.
+	 * @return int Target page id, 0 when there is nothing to send the participant to.
+	 */
+	function wi_router_gb_main_page_registration_target( $post_id, $campaign_id, $webinar_data = null ) {
+		$post_id     = absint( $post_id );
+		$campaign_id = absint( $campaign_id );
+		if ( $post_id < 1 || $campaign_id < 1 ) {
+			return 0;
+		}
+		$is_separate_page = static function ( $candidate_id ) use ( $post_id ) {
+			$candidate_id = absint( $candidate_id );
+			return $candidate_id > 0 && $candidate_id !== $post_id && 'page' === get_post_type( $candidate_id );
+		};
+
+		$def = ( is_object( $webinar_data ) && isset( $webinar_data->default_registration_page ) )
+			? absint( $webinar_data->default_registration_page )
+			: 0;
+		if ( $is_separate_page( $def ) ) {
+			return $def;
+		}
+		if ( function_exists( 'wi_get_default_registration_page_id_for_campaign' ) ) {
+			$resolved = (int) wi_get_default_registration_page_id_for_campaign( $campaign_id );
+			if ( $is_separate_page( $resolved ) ) {
+				return $resolved;
+			}
+		}
+		if ( function_exists( 'wi_campaign_linked_registration_page_id' ) ) {
+			$linked = (int) wi_campaign_linked_registration_page_id( $campaign_id, $webinar_data );
+			if ( $is_separate_page( $linked ) ) {
+				return $linked;
+			}
+		}
+		return 0;
+	}
+}
+
 if ( ! function_exists( 'wi_render_registration' ) ) {
 	/**
 	 * Include registration body template. Call from webinarignition_display_registration_page() only.
@@ -1310,8 +1413,11 @@ if ( ! function_exists( 'wi_render_registration' ) ) {
 
 		extract( $scope, EXTR_SKIP ); // phpcs:ignore WordPress.PHP.DontExtract.extract_extract
 
-		// HC off for this campaign: never include the legacy registration body (tpl-01/02/03).
-		if ( function_exists( 'wi_hc_legacy_blocked' ) && wi_hc_legacy_blocked( $webinar_id ) ) {
+		// Safety net: the legacy registration body (tpl-01/02/03) belongs to the HC special path
+		// only — HC-typed campaign with the legacy pipeline on (same truth as the body and asset
+		// gate). A GB/native page must never receive it, even when a caller reaches this renderer
+		// directly.
+		if ( function_exists( 'wi_hc_legacy_should_render' ) && ! wi_hc_legacy_should_render( $webinar_id ) ) {
 			return;
 		}
 
@@ -1339,6 +1445,14 @@ if ( ! function_exists( 'wi_render_registration' ) ) {
 
 		if ( 'gutenberg' === $_wi_render_mode ) {
 			include WEBINARIGNITION_PATH . 'inc/lp/blocks/registration-gutenberg.php';
+			return;
+		}
+
+		// Safety net for the HC artifact: a GB main container that is an empty page (mode
+		// none/'') must never receive the legacy HC registration body, even when a caller
+		// reaches this renderer directly. The router already stops it; this is the second gate.
+		if ( function_exists( 'wi_router_gb_main_page_without_wi_surface' )
+			&& wi_router_gb_main_page_without_wi_surface( (int) get_the_ID(), $webinar_id ) ) {
 			return;
 		}
 
@@ -1434,6 +1548,13 @@ if ( ! function_exists( 'wi_render_thankyou' ) ) {
 		if ( empty( $webinar_data ) ) {
 			return false;
 		}
+
+		// DANKE-FLÄCHE IN DER KAMPAGNEN-SPRACHE (Tobias 2026-10-02): dieser Renderer wird von
+		// mehreren Stellen gerufen, von denen nicht jede die Sprache vorher setzt. Der vorhandene,
+		// idempotente Arm garantiert, dass jede Danke-Fläche (HC-Shell wie Gutenberg-Shell) in der
+		// Webinar-Sprache rendert — unabhängig vom Aufrufer und ohne URL-Parameter. Ist bereits
+		// eine Teilnehmer-Sprache gesetzt, bleibt sie unverändert.
+		WebinarignitionManager::webinarignition_arm_participant_campaign_locale( $webinar_data );
 
 		if ( is_singular( 'page' ) && function_exists( 'wi_ty_redirect_to_admin_custom_thankyou_if_needed' ) ) {
 			wi_ty_redirect_to_admin_custom_thankyou_if_needed( $webinar_data, $webinar_id );

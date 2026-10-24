@@ -274,6 +274,7 @@ function wi_agent_fact_value_map() {
 		),
 		'video' => array(
 			'100ms' => __( '100ms Studio (talk with people)', 'webinar-ignition' ),
+			'daily' => __( 'Daily.co room (talk with people)', 'webinar-ignition' ),
 			'embed' => __( 'Own stream (broadcast to people)', 'webinar-ignition' ),
 			'later' => __( 'Decide later', 'webinar-ignition' ),
 		),

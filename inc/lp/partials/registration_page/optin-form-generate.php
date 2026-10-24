@@ -28,6 +28,17 @@ $user_salutation = '';
 $user_reason = '';
 $webinar_user_email = '';
 $applang = $webinar_data->webinar_lang;
+
+// KAMPAGNEN-SPRACHE ZUERST (Tobias 2026-10-02): Diese Datei gibt gleich ihre festen Texte aus
+// (Pflichtfeld-Hinweis ab ~Zeile 377, Feld-Labels, Datenschutz-Label, Fehlermeldungen). Die
+// Aufrufer armen die Sprache zwar über webinarignition_get_lp_block_template(), aber dieser
+// Partial kann auch direkt (Builder, Direkt-Render) erreicht werden. Der vorhandene, idempotente
+// Arm setzt die Kampagnen-Sprache hier genau einmal und lädt die .mo, bevor das erste Wort
+// erscheint — kein englisches Restwort. Er maßt sich nichts an: ist bereits eine
+// Teilnehmer-Sprache gesetzt, bleibt sie unverändert (kein zweiter Frame, kein Überschreiben).
+if ( ! empty( $webinar_data ) && class_exists( 'WebinarignitionManager' ) ) {
+	WebinarignitionManager::webinarignition_arm_participant_campaign_locale( $webinar_data );
+}
 global $webinarignition_shortcode_params;
 // intl-tel-input (frontend.js) wartet auf data-wi-country am .wi_phone_number als Fallback,
 // wenn der ipinfo-Lookup scheitert. Nur gesetzt, wenn die Webinar-Sprache eindeutig ein Land
@@ -41,21 +52,55 @@ $wi_admin_registration_test_prefill = is_user_logged_in()
 $wi_host_profile_registration_prefill = is_user_logged_in()
 	&& function_exists( 'wi_is_host_wp_profile_cta_context' )
 	&& wi_is_host_wp_profile_cta_context( $webinar_data );
-$wi_registration_query_prefill_allowed = isset( $_GET['register-now'] ) || $wi_admin_registration_test_prefill || $wi_host_profile_registration_prefill;
+// Post-payment return from the Stripe checkout: ?<paidcode>&payment=success&sremail=<email>
+// (&sname=<name>&slname=<last>). The participant just paid, so name + e-mail are known and must
+// be pre-filled instead of making them type everything again (#238).
+// Guard is deliberately strict: paid_check='yes' alone is NOT enough — it is also the normal state
+// of every FREE campaign. Only a paid Stripe campaign on the already-paid URL (paid code present,
+// paid_check='yes') with a valid e-mail unlocks the prefill. A forged marker on the still-unpaid
+// checkout page or on any free campaign changes nothing.
+$wi_paid_payment_success_prefill = isset( $paid_check ) && 'yes' === $paid_check
+	&& isset( $webinar_data->paid_status ) && 'paid' === $webinar_data->paid_status
+	&& function_exists( 'webinarignition_usingStripePaymentOption' ) && webinarignition_usingStripePaymentOption( $webinar_data )
+	&& isset( $_GET['payment'] ) && 'success' === sanitize_text_field( wp_unslash( $_GET['payment'] ) ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	&& isset( $_GET['sremail'] ) && is_email( trim( sanitize_text_field( wp_unslash( $_GET['sremail'] ) ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+$wi_registration_query_prefill_allowed = isset( $_GET['register-now'] ) || $wi_admin_registration_test_prefill || $wi_host_profile_registration_prefill || $wi_paid_payment_success_prefill;
 
 // Only get the required values from INPUT_GET
-if ( $wi_registration_query_prefill_allowed && isset( $_GET['login'] )&& isset( $_GET['e'] ) && wp_validate_boolean( $_GET['login'] ) ) { // phpcs:ignore
-    $maybe_email = trim( sanitize_text_field( wp_unslash( $_GET['e'] ) ) );
+// #PREFILL (2026-10-05, Tobias): the address is filled from `e` when the link is a prefill link
+// (?register-now&e=…) — it does NOT require login=true. login=true used to be demanded here as
+// well, so a prefill link arrived on the page with the name filled and the address empty. The
+// address is only taken when it really is one (is_email), which is stricter than the old login
+// branch; login=true keeps working exactly as before.
+$wi_prefill_login_ok = isset( $_GET['login'] ) && wp_validate_boolean( wp_unslash( $_GET['login'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+// The address may also be filled WITHOUT login=true — but only on a real prefill link
+// (?register-now&e=…). The other three flags (admin test, host profile, paid-success return)
+// keep their old rule: they still need login=true to fill `e`, so nothing about them changes.
+$wi_prefill_register_now_link = isset( $_GET['register-now'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+$wi_prefill_email_ok = $wi_registration_query_prefill_allowed && isset( $_GET['e'] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+    && ( $wi_prefill_login_ok || ( $wi_prefill_register_now_link && is_email( trim( sanitize_text_field( wp_unslash( $_GET['e'] ) ) ) ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+if ( $wi_prefill_email_ok ) {
+    $maybe_email = trim( sanitize_text_field( wp_unslash( $_GET['e'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
     if ( ! function_exists( 'wi_is_cta_placeholder_literal' ) || ! wi_is_cta_placeholder_literal( $maybe_email ) ) {
         $email = $maybe_email;
     }
 }
 
 $webinar_user_email = ( $wi_registration_query_prefill_allowed && isset( $_GET['email'] ) && ! empty( $_GET['email'] ) ) ? trim( sanitize_text_field( $_GET['email'] ) ) : '';
+// #EMPTY (2026-09-30): auch hier erst der rohe Wert — `email=EMAIL` würde sonst als base64
+// dekodiert und als Datenmüll ins Feld laufen. Kein Wert → Feld leer, nie das Wort.
+if ( function_exists( 'wi_is_cta_placeholder_literal' ) && wi_is_cta_placeholder_literal( $webinar_user_email ) ) {
+	$webinar_user_email = '';
+}
 $user_last_name = ( $wi_registration_query_prefill_allowed && isset( $_GET['ln'] ) && ! empty( $_GET['ln'] ) ) ? trim( sanitize_text_field( $_GET['ln'] ) ) : '';
 $user_salutation = ( $wi_registration_query_prefill_allowed && isset( $_GET['sal'] ) && ! empty( $_GET['sal'] ) ) ? trim( sanitize_text_field( $_GET['sal'] ) ) : '';
 $user_reason = ( $wi_registration_query_prefill_allowed && isset( $_GET['r'] ) && ! empty( $_GET['r'] ) ) ? trim( sanitize_text_field( $_GET['r'] ) ) : '';
 $user_full_name = ( $wi_registration_query_prefill_allowed && isset( $_GET['first'] ) && ! empty( $_GET['first'] ) ) ? trim( sanitize_text_field( $_GET['first'] ) ) : '';
+// #EMPTY (2026-09-30): erst der rohe Wert — ein unaufgelöstes `first=FULLNAME` würde sonst
+// base64-dekodiert und als Datenmüll im Feld landen (Tobias: "niemals ein Platzhalter-Wort").
+if ( function_exists( 'wi_is_cta_placeholder_literal' ) && wi_is_cta_placeholder_literal( $user_full_name ) ) {
+	$user_full_name = '';
+}
 $user_full_name = is_email( $webinar_user_email ) ? $user_full_name : base64_decode( $user_full_name );
 $webinar_user_email = is_email( $webinar_user_email ) ? $webinar_user_email : base64_decode( $webinar_user_email );
 $wi_maybe_name = ( $wi_registration_query_prefill_allowed && isset( $_GET['n'] ) ) ? trim( sanitize_text_field( wp_unslash( (string) $_GET['n'] ) ) ) : '';
@@ -68,6 +113,16 @@ if ( function_exists( 'wi_is_cta_placeholder_literal' ) ) {
 	}
 	if ( wi_is_cta_placeholder_literal( $webinar_user_email ) ) {
 		$webinar_user_email = '';
+	}
+	// #EMPTY (2026-09-30): Nachname und Anrede wurden als Einzige nicht geprüft — ein
+	// `ln=LASTNAME` / `sal=SALUTATION` (die klickbare 1-Klick-Adresse aus der Konsole, die
+	// erst ein fremdes Mail-Programm füllt) landete deshalb als WORT im Formular und von dort
+	// in die Rechnung des Zahlungsanbieters. Gleiche Regel wie oben: kein Wert → Feld leer.
+	if ( wi_is_cta_placeholder_literal( $user_last_name ) ) {
+		$user_last_name = '';
+	}
+	if ( wi_is_cta_placeholder_literal( $user_salutation ) ) {
+		$user_salutation = '';
 	}
 }
 
@@ -103,6 +158,33 @@ if ( function_exists( 'wi_lead_row_from_participant_session' ) ) {
 				}
 			}
 		}
+	}
+}
+
+// Post-payment prefill: the just-paid e-mail (and the name carried on the return URL) beat an
+// empty form. Only fills what is still empty — an existing lead/session prefill keeps priority.
+if ( $wi_paid_payment_success_prefill ) {
+	if ( '' === $webinar_user_email ) {
+		$webinar_user_email = trim( sanitize_text_field( wp_unslash( $_GET['sremail'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$email              = $webinar_user_email;
+	}
+	if ( '' === $user_full_name && isset( $_GET['sname'] ) ) {
+		$user_full_name = trim( sanitize_text_field( wp_unslash( $_GET['sname'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	}
+	if ( '' === $user_last_name && isset( $_GET['slname'] ) ) {
+		$user_last_name = trim( sanitize_text_field( wp_unslash( $_GET['slname'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	}
+}
+
+// All values the participant filled before paying (phone, salutation, reason, custom fields and
+// the GDPR/TC/ML consent) are read back from the short-lived transient written by the
+// PaymentIntent call, through the random one-time token that came back on the URL. Whitelisted +
+// sanitised again on read.
+$wi_paid_prefill = array();
+if ( $wi_paid_payment_success_prefill && function_exists( 'wi_paid_reg_prefill_key' ) && function_exists( 'wi_paid_reg_prefill_sanitize' ) && ! empty( $_GET['prefill_token'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	$wi_paid_prefill_token = preg_replace( '/[^A-Za-z0-9]/', '', (string) wp_unslash( $_GET['prefill_token'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	if ( '' !== $wi_paid_prefill_token ) {
+		$wi_paid_prefill = wi_paid_reg_prefill_sanitize( get_transient( wi_paid_reg_prefill_key( $wi_paid_prefill_token ) ) );
 	}
 }
 
@@ -149,8 +231,11 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 		// Build inline style dynamically
 		$inline_style = '';
 
-		// Hide if paid_check is 'no'
-		if ( isset( $paid_check ) && $paid_check === 'no' ) {
+		// Hide the registration form while the visitor still has to pay — the old model showed a
+		// separate Stripe form above and hid this one. Stripe now lives INSIDE this form (the
+		// price + card sit under the fields), so it must stay visible and becomes the checkout.
+		$wi_form_is_stripe = function_exists( 'webinarignition_usingStripePaymentOption' ) && webinarignition_usingStripePaymentOption( $webinar_data );
+		if ( isset( $paid_check ) && $paid_check === 'no' && ! $wi_form_is_stripe ) {
 			$inline_style .= 'display:none;';
 		}
 
@@ -177,8 +262,12 @@ $wi_link_lid          = isset( $_GET['lid'] ) ? trim( sanitize_text_field( wp_un
 if ( '' !== $wi_link_lid
 	&& ( isset( $_GET['confirmed'] ) || isset( $_GET['thankyou'] ) || isset( $_GET['live'] ) || isset( $_GET['webinar'] ) || isset( $_GET['wi_state'] ) ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 	&& ( ! function_exists( 'wi_participant_lid_is_placeholder' ) || ! wi_participant_lid_is_placeholder( $wi_link_lid ) )
-	&& function_exists( 'webinarignition_get_lead_info' ) ) {
-	$wi_link_lead = webinarignition_get_lead_info( $wi_link_lid, $webinar_data, false );
+	&& ( function_exists( 'webinarignition_get_lead_info' ) || function_exists( 'wi_resolve_participant_lead' ) ) ) {
+	// Hash-gate: a numeric ?lid is not identity — the guarded resolver answers null and the
+	// stale-link notice shows instead of silently pretending the link is fine.
+	$wi_link_lead = function_exists( 'wi_resolve_participant_lead' )
+		? wi_resolve_participant_lead( $wi_link_lid, $webinar_data, false )
+		: webinarignition_get_lead_info( $wi_link_lid, $webinar_data, false );
 	if ( ! is_object( $wi_link_lead ) ) {
 		$wi_stale_link_notice = true;
 	}
@@ -190,8 +279,19 @@ if ( $wi_stale_link_notice ) :
 	</div>
 	<?php
 endif;
+
+// Evergreen post-payment: only the slot picker is left to do — name/e-mail are pre-filled and
+// the remaining field rows are hidden (display:none keeps the values in the form, so they are
+// still submitted). Live keeps the full form visible. Stripe-only is guaranteed by the prefill
+// gate above (PayPal/Woo never match it).
+$wi_post_payment_eg_hide = $wi_paid_payment_success_prefill
+	&& isset( $webinar_data->webinar_date ) && webinarignition_is_auto( $webinar_data );
+if ( $wi_post_payment_eg_hide && empty( $GLOBALS['wi_post_payment_eg_hide_css_printed'] ) ) {
+	$GLOBALS['wi_post_payment_eg_hide_css_printed'] = true;
+	echo '<style id="wi-post-payment-eg-hide">.wi-post-payment-eg .wiFormGroup,.wi-post-payment-eg .wiFormCheckbox,.wi-post-payment-eg .customFieldDiv,.wi-post-payment-eg .wi-required-text{display:none!important}</style>';
+}
 ?>
-<form class="wi-optin-form" action="#" method="post" novalidate="novalidate"<?php echo ! empty( $webinar_data->webinar_lang ) ? ' lang="' . esc_attr( str_replace( '_', '-', (string) $webinar_data->webinar_lang ) ) . '"' : ''; ?>>
+<form class="wi-optin-form<?php echo $wi_post_payment_eg_hide ? ' wi-post-payment-eg' : ''; ?>"<?php echo ! empty( $wi_paid_prefill ) ? ' data-wi-prefill="' . esc_attr( wp_json_encode( $wi_paid_prefill ) ) . '"' : ''; ?> action="#" method="post" novalidate="novalidate"<?php echo ! empty( $webinar_data->webinar_lang ) ? ' lang="' . esc_attr( str_replace( '_', '-', (string) $webinar_data->webinar_lang ) ) . '"' : ''; ?>>
 <?php
 // Add hidden fields for webinar ID and type so each form can work independently
 $webinar_type = ( isset( $webinar_data->webinar_date ) && webinarignition_is_auto( $webinar_data ) ) ? 'evergreen' : 'live';
@@ -282,6 +382,12 @@ if ( $wi_registration_query_prefill_allowed && isset( $_GET['n'] ) && ! empty( $
 } elseif ( $wi_registration_query_prefill_allowed && isset( $_GET['first'] ) && ! empty( $_GET['first'] ) ) {
     $user_full_name = trim( sanitize_text_field( $_GET['first'] ) );
 }
+// #EMPTY (2026-09-30): dieselbe Zuweisung gibt es oben schon (Zeile ~79) — dort wird der
+// Token geprüft, hier wurde er es nicht, und `n=FIRSTNAME` / `first=FULLNAME` überschrieb den
+// geprüften Wert wieder mit dem WORT. Gleiche Regel: kein Wert → Feld leer.
+if ( function_exists( 'wi_is_cta_placeholder_literal' ) && wi_is_cta_placeholder_literal( $user_full_name ) ) {
+    $user_full_name = '';
+}
 ?>
 <p
 	class="wi-required-text"
@@ -291,11 +397,31 @@ if ( $wi_registration_query_prefill_allowed && isset( $_GET['n'] ) && ! empty( $
 			echo 'style="' . esc_attr( $wi_shortcode_contrast_color ) . '"';
 		}
 	?>
-><?php esc_html_e( 'Please fill the required fields *', 'webinar-ignition' ); ?></p>
+><?php
+	// KAMPAGNEN-OVERRIDE (Tobias 2026-10-03): diese Formularzeile wird als EINZIGE der
+	// Standard-Labels direkt hier gerendert (nicht in den Seitenspeicher geschrieben, also
+	// greift der the_content-Ersatz nicht). Deshalb laeuft sie ueber dieselbe Quelle wie die
+	// uebrigen Labels: ein pro Kampagne gesetzter Wert schlaegt die Uebersetzung; ohne Override
+	// bleibt die Uebersetzung unveraendert.
+	if ( function_exists( 'wi_get_participant_default_label' ) ) {
+		echo esc_html( wi_get_participant_default_label( 'required_fields', isset( $webinar_data->id ) ? (int) $webinar_data->id : 0 ) );
+	} else {
+		esc_html_e( 'Please fill the required fields *', 'webinar-ignition' );
+	}
+	?></p>
 
 
 <?php
 $webinar_user_email = ( $wi_registration_query_prefill_allowed && isset( $_GET['e'] ) && ! empty( $_GET['e'] ) ) ? trim( sanitize_text_field( $_GET['e'] ) ) : $webinar_user_email;
+// #EMPTY (2026-09-30, Tobias): "Fehlt ein Wert, bleibt das Feld LEER — niemals ein
+// Platzhalter-Wort oder ein Rest ({EMAIL}, EMAIL, TITLE, 0)." Hier wurde `e` bis heute OHNE
+// Prüfung übernommen: der 1-Klick-Link aus der Konsole (`&e=EMAIL`, damit ein fremdes
+// Mail-Programm ihn füllt) setzte bei einem Teilnehmer, der ihn vorher öffnete, das WORT
+// "EMAIL" in das E-Mail-Feld — und von dort in die Rechnung des Zahlungsanbieters.
+// Vorher/Nachher auf Staging gemessen: ?register-now&e=EMAIL → Feld "EMAIL" (vorher) / leer (jetzt).
+if ( function_exists( 'wi_is_cta_placeholder_literal' ) && wi_is_cta_placeholder_literal( $webinar_user_email ) ) {
+	$webinar_user_email = '';
+}
 if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fields_order ) ) {
     $alreadyAddedFields = array();
     $wi_showingGDPRHeading = false;
@@ -1210,6 +1336,50 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 					break;
 
             default:
+                // #wi_set_registration_fields (Tobias 2026-10-08): the hidden assignment slots
+                // (ar_custom_8..ar_custom_14) used to fall through to "break" — the editor called
+                // them "Custom Hidden Field", but nothing was drawn, so a slot in ar_fields_order
+                // changed NOTHING on the page (Michael's exact case: "Eingeladen von" never
+                // appeared). They now render a real hidden <input> carrying the visible title as
+                // its label/name. A value can be prefilled later (link parameter / server), so
+                // the field is a genuine receiver instead of a dead entry.
+                if ( preg_match( '/^ar_custom_(\d{1,2})$/', (string) $_field, $wi_hidden_m ) ) {
+                    $wi_hidden_n = (int) $wi_hidden_m[1];
+                    if ( $wi_hidden_n >= 8 && $wi_hidden_n <= 14 ) {
+                        $wi_hidden_title_key = 'lp_optin_custom_' . $wi_hidden_n;
+                        $wi_hidden_title     = isset( $webinar_data->{$wi_hidden_title_key} ) ? (string) $webinar_data->{$wi_hidden_title_key} : '';
+                        if ( '' !== trim( $wi_hidden_title ) ) {
+                            // The value is filled from a link parameter ("wi_8", "wi_9", … or the
+                            // field's own optCustom_N) on the SAME prefill gate every other
+                            // prefill uses ($wi_registration_query_prefill_allowed) — a naked
+                            // parameter on a normal link changes nothing, exactly like `e`/`first`.
+                            $wi_hidden_name  = 'optCustom_' . $wi_hidden_n;
+                            $wi_hidden_value = '';
+                            $wi_hidden_param = 'wi_' . $wi_hidden_n;
+                            if ( $wi_registration_query_prefill_allowed ) {
+                                foreach ( array( $wi_hidden_param, $wi_hidden_name ) as $wi_hidden_key ) {
+                                    if ( isset( $_GET[ $wi_hidden_key ] ) && is_scalar( $_GET[ $wi_hidden_key ] ) ) {
+                                        $wi_hidden_candidate = trim( sanitize_text_field( wp_unslash( (string) $_GET[ $wi_hidden_key ] ) ) );
+                                        if ( '' !== $wi_hidden_candidate
+                                            && ( ! function_exists( 'wi_is_cta_placeholder_literal' ) || ! wi_is_cta_placeholder_literal( $wi_hidden_candidate ) ) ) {
+                                            $wi_hidden_value = $wi_hidden_candidate;
+                                        }
+                                        break;
+                                    }
+                                }
+                            }
+                            ?>
+                <input
+                    type="hidden"
+                    id="<?php echo esc_attr( $wi_hidden_name ); ?>"
+                    name="<?php echo esc_attr( $wi_hidden_name ); ?>"
+                    value="<?php echo esc_attr( $wi_hidden_value ); ?>"
+                    data-wi-hidden-label="<?php echo esc_attr( wp_strip_all_tags( $wi_hidden_title ) ); ?>"
+                />
+                            <?php
+                        }
+                    }
+                }
                 break;
         }
     }
@@ -1220,6 +1390,43 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 // if ($rowOpen) {
 //     echo '</div>';
 // }
+
+// Paid Stripe checkout lives INSIDE this one registration form (Tobias 2026-09-20): name and
+// e-mail are the same fields the participant already filled in (#optEmail carries the receipt),
+// the price and the card field sit under the fields, directly above the submit button. The old
+// separate #stripepayment form in optin-form.php / optin-section.php was removed — one form,
+// one validation, exactly like a free registration, only with a payment step (Stripe Elements).
+if (
+	isset( $webinar_data->paid_status ) && 'paid' === $webinar_data->paid_status
+	&& function_exists( 'webinarignition_usingStripePaymentOption' ) && webinarignition_usingStripePaymentOption( $webinar_data )
+	&& ( ! isset( $paid_check ) || 'no' === $paid_check )
+) :
+	$wi_stripe_currency = ! empty( $webinar_data->stripe_currency ) ? (string) $webinar_data->stripe_currency : 'usd';
+	$wi_stripe_price    = function_exists( 'wi_format_price' )
+		? wi_format_price( isset( $webinar_data->stripe_charge ) ? $webinar_data->stripe_charge : 0, $wi_stripe_currency )
+		: '';
+	?>
+	<div class="wi-paid-checkout" data-wi-paid-checkout="stripe">
+		<div class="wiFormGroup wiFormGroup-lg wi-paid-amount-group">
+			<span class="wi-label"><?php esc_html_e( 'Amount', 'webinar-ignition' ); ?></span>
+			<strong class="wi-paid-amount"><?php echo esc_html( $wi_stripe_price ); ?></strong>
+		</div>
+
+		<div class="wiFormGroup wiFormGroup-lg">
+			<label class="wi-label" for="wi-stripe-card"><?php esc_html_e( 'Card details', 'webinar-ignition' ); ?><span aria-hidden="true">*</span></label>
+			<div class="wi-stripe-card-element"></div>
+		</div>
+
+		<p class="payment-errors" role="alert" aria-live="polite" style="color: #EE3B3B; padding: 1em 1em 0 1em; font-size: .9em; text-align:center; display:none;"></p>
+		<p class="payment-success" style="color: #659D32; padding: 1em 1em 0 1em; font-size: .9em; text-align:center; display:none;"></p>
+
+		<div class="ccCards" style="margin-top: 10px; font-size: 12px; background-color: #F9F9F9; padding: 10px; color: #878787; padding-right: 20px; padding-left: 0px; padding-bottom: 20px; border-radius: 6px; text-align: right;">
+			<span style="float: left;"><?php echo wi_fa3_icon( 'lock', array( 'attrs' => array( 'style' => 'margin-right: 10px;' ) ) ); ?><?php esc_html_e( 'Powered by Stripe', 'webinar-ignition' ); ?></span>
+		</div>
+	</div>
+	<?php
+endif;
+
 $wi_btn_switched = false;
 if ( empty( $webinar_data->lp_optin_button ) || 'color' === trim( $webinar_data->lp_optin_button ) ) {
 	$wi_btn_locale = class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_resolve_participant_locale( $webinar_data->webinar_lang ) : (string) $webinar_data->webinar_lang;
@@ -1261,11 +1468,20 @@ if ( empty( $webinar_data->lp_optin_button ) || 'color' === trim( $webinar_data-
 		$button_onmouseout  = 'onmouseout="this.style.backgroundColor=\'' . esc_attr( $btn_color ) . '\' !important;"';
 	}
 
+	// Paid Stripe: the submit becomes the checkout button — "pay first, then register", one
+	// single form. The host's Stripe button copy wins; when it is empty the button still says
+	// what it does (checkout), never the free-registration label.
+	$wi_paid_stripe_btn = (
+		isset( $webinar_data->paid_status ) && 'paid' === $webinar_data->paid_status
+		&& function_exists( 'webinarignition_usingStripePaymentOption' ) && webinarignition_usingStripePaymentOption( $webinar_data )
+		&& ( ! isset( $paid_check ) || 'no' === $paid_check )
+	);
+
 	// Mobile short label (Tobias 2026-09-14): the long desktop label ran under the chevron strip on
 	// phones. A second, one-word label is shown on narrow widths (CSS toggles the two spans); an
 	// empty field falls back to the per-language short imperative in wi_registration_short_button_default().
 	$wi_optin_short = isset( $webinar_data->lp_optin_btn_short ) ? trim( (string) $webinar_data->lp_optin_btn_short ) : '';
-	if ( '' === $wi_optin_short && function_exists( 'wi_registration_short_button_default' ) ) {
+	if ( '' === $wi_optin_short && ! $wi_paid_stripe_btn && function_exists( 'wi_registration_short_button_default' ) ) {
 		$wi_optin_short = wi_registration_short_button_default( isset( $webinar_data->webinar_lang ) ? (string) $webinar_data->webinar_lang : '' );
 	}
     ?>
@@ -1273,12 +1489,20 @@ if ( empty( $webinar_data->lp_optin_button ) || 'color' === trim( $webinar_data-
 	<?php echo wp_kses_post($button_style); ?>
     <?php echo wp_kses_post($button_onmouseover); ?>
     <?php echo wp_kses_post($button_onmouseout); ?> ><span id="optinBTNText"><span class="wi-optin-label-long"><?php
-	if ( isset( $webinar_data->lp_optin_btn ) ) {
+	if ( $wi_paid_stripe_btn ) {
+		webinarignition_display( $webinar_data->stripe_paid_btn_copy, esc_html_x( 'Complete checkout to join', 'user_journey', 'webinar-ignition' ) );
+	} elseif ( isset( $webinar_data->lp_optin_btn ) ) {
 		webinarignition_display( $webinar_data->lp_optin_btn, esc_html( _x( 'Reserve my spot', 'user_journey', 'webinar-ignition' ) ) );
 	} else {
 		echo esc_html_x( 'Reserve my spot', 'user_journey', 'webinar-ignition' );
 	}
-	?></span><span class="wi-optin-label-short"><?php echo esc_html( $wi_optin_short ); ?></span></span><span id="optinBTNLoading" style="display: none;"><img src="<?php echo esc_url( WEBINARIGNITION_URL . 'inc/lp/images/loading_dots_cropped_small.gif' ); ?>" style="width: auto; height: 20px;"/></span></button>
+	?></span><span class="wi-optin-label-short"><?php
+	if ( $wi_paid_stripe_btn ) {
+		echo esc_html_x( 'Checkout', 'user_journey', 'webinar-ignition' );
+	} else {
+		echo esc_html( $wi_optin_short );
+	}
+	?></span></span><span id="optinBTNLoading" style="display: none;"><img src="<?php echo esc_url( WEBINARIGNITION_URL . 'inc/lp/images/loading_dots_cropped_small.gif' ); ?>" style="width: auto; height: 20px;"/></span></button>
 
     <?php
 } else {
@@ -1326,7 +1550,20 @@ if ( ! $wi_privacy_note_in_page_content ) :
 			esc_html_x( 'Your details stay private. We only use them for your link and reminders.', 'user_journey', 'webinar-ignition' )
 		);
 	} else {
-		echo esc_html_x( 'Your details stay private. We only use them for your link and reminders.', 'user_journey', 'webinar-ignition' );
+		// #P6 (Tobias 2026-10-14, Michael Blömeke): the standard privacy line is changeable per
+		// campaign. The host's own wording in lp_optin_spam still wins (above); when that field is
+		// empty this line now honours the campaign's standard-label override — the SAME one source
+		// every other participant label uses (wi_set_participant_label key "privacy_note", stored on
+		// the campaign, beating the translation on every render, surviving a language switch). On a
+		// page that carries the sentence as finished words, the the_content arm replaces it with the
+		// same override. No catalogue entry is touched.
+		$wi_privacy_note_text = function_exists( 'wi_get_participant_default_label' )
+			? (string) wi_get_participant_default_label( 'privacy_note', isset( $webinar_data->id ) ? (int) $webinar_data->id : 0 )
+			: '';
+		if ( '' === trim( $wi_privacy_note_text ) ) {
+			$wi_privacy_note_text = esc_html_x( 'Your details stay private. We only use them for your link and reminders.', 'user_journey', 'webinar-ignition' );
+		}
+		echo esc_html( $wi_privacy_note_text );
 	}
 	?>
 </div>

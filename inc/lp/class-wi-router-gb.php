@@ -187,27 +187,30 @@ if ( ! function_exists( 'wi_router_gb_try_main_webinar_passthrough' ) ) {
 		}
 		$_wi_main_pm = wi_get_page_mode_for_post( (int) $post->ID, (int) $webinar_id );
 		if ( 'gutenberg' !== (string) $_wi_main_pm && ! wi_is_gb_sc_mode( $_wi_main_pm ) ) {
-			// P1 (Prüfer, 2026-09-13): mode 'none'/'' is the empty container form — no WI
-			// shortcode, no builder page, nothing on it is meant to render. The legacy HC
-			// registration fallback the caller would run after handled=false is therefore NOT a
-			// surface for it when the campaign has a separate default registration page. Send the
-			// participant to that page instead (same shape as the gutenberg branch below).
-			// Deliberately only with a SEPARATE page: a container whose own def is itself
-			// (staging 158/3364) keeps rendering legacy exactly as before.
-			if ( in_array( (string) $_wi_main_pm, array( 'none', '' ), true )
-				&& function_exists( 'wi_is_gb' ) && wi_is_gb( (int) $webinar_id ) ) {
-				$_wi_main_raw     = (string) get_post_field( 'post_content', (int) $post->ID, 'raw' );
-				$_wi_main_builder = function_exists( 'webinarignition_post_built_with_layout_builder' )
-					&& webinarignition_post_built_with_layout_builder( (int) $post->ID );
-				if ( ! preg_match( '/\\[\\s*wi_webinar_block\\b/i', $_wi_main_raw ) && ! $_wi_main_builder ) {
-					$_wi_main_def = isset( $webinar_data->default_registration_page ) ? absint( $webinar_data->default_registration_page ) : 0;
-					if ( $_wi_main_def > 0 && (int) $post->ID !== $_wi_main_def
-						&& function_exists( 'wi_user_can_bypass_wi_funnel_guest_redirects' )
-						&& ! wi_user_can_bypass_wi_funnel_guest_redirects( (int) $post->ID ) ) {
-						wp_safe_redirect( get_permalink( $_wi_main_def ) );
-						exit;
-					}
+			// mode 'none'/'' on a GB main container is an empty page: no WI shortcode, no
+			// builder, nothing meant to render. The legacy HC registration fallback the caller
+			// would run after handled=false is NOT a surface for it, so never fall through.
+			//
+			// With a registration page anywhere (stored default OR the resolver the rest of the
+			// system uses): send the participant there (same shape as the gutenberg branch below).
+			// Only when there is truly nothing to send them to: render nothing (handled=true) and
+			// let the dashboard alarm offer the repair.
+			//
+			// Carve-out lifted (Tobias 2026-09-27): the earlier "def='' keeps rendering legacy"
+			// exception is gone — staging 158/3364 changes with it.
+			if ( function_exists( 'wi_router_gb_main_page_without_wi_surface' )
+				&& wi_router_gb_main_page_without_wi_surface( (int) $post->ID, (int) $webinar_id ) ) {
+				$_wi_main_target = function_exists( 'wi_router_gb_main_page_registration_target' )
+					? (int) wi_router_gb_main_page_registration_target( (int) $post->ID, (int) $webinar_id, $webinar_data )
+					: 0;
+				// No editor/preview exception: this page has no WI surface, so there is nothing to
+				// look at. Everyone — guest and logged-in host alike — goes to the registration page
+				// when one exists; only truly no-target pages fall through to handled=true (alarm).
+				if ( $_wi_main_target > 0 ) {
+					wp_safe_redirect( get_permalink( $_wi_main_target ) );
+					exit;
 				}
+				return array( 'handled' => true, 'template' => $template );
 			}
 			return array( 'handled' => false, 'template' => $template );
 		}

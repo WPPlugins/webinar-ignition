@@ -3311,6 +3311,8 @@ jQuery(document).ready(function ($) {
 				input.val(attachment.url);
 				preview.removeAttr('data-wi-empty').html('<img src="' + attachment.url + '" alt="" />');
 				deleteBtn.show();
+				row.find('#wi_host_photo_source').text((row.data('wi-src-own') || '').toString());
+				wiHostCompactRefresh();
 			}).open();
 		});
 
@@ -3320,6 +3322,139 @@ jQuery(document).ready(function ($) {
 			row.find('input[name="lp_host_image"]').val('');
 			row.find('.wi-host-photo-preview').attr('data-wi-empty', '1').html('<span class="wi-host-photo-empty">' + (window.webinarignitionTranslations && webinarignitionTranslations.noPhotoYet ? webinarignitionTranslations.noPhotoYet : 'No photo yet') + '</span>');
 			$(this).hide();
+			var fallback = (String(row.data('wi-gravatar-ok')) === '1') ? row.data('wi-src-gravatar') : row.data('wi-src-none');
+			row.find('#wi_host_photo_source').text((fallback || '').toString());
+			wiHostCompactRefresh();
+		});
+
+		// #HostUser: searchable WP-user picker for the "Webinar Host(s)" section. Replaces the
+		// old 200-user <select>: search by name/email/username, pin the current user, and keep
+		// the compact host row (name, avatar, WP chip) in sync live — no reload needed.
+		function wiHostChipPrefix() {
+			var $pick = $('.wi-host-user-pick').first();
+			return ($pick.data('wi-chip-prefix') || 'WP: %s').toString();
+		}
+
+		function wiHostCompactRefresh() {
+			var $compact = $('#wi_host_compact');
+			if (!$compact.length) return;
+
+			$('#wi_host_compact_name').text(($('#webinar_host').val() || '').toString().trim());
+
+			var label = ($('#webinar_host_wp_user_id').data('wi-label') || '').toString();
+			var $chip = $('#wi_host_compact_chip');
+			if (label) {
+				$chip.text(wiHostChipPrefix().replace('%s', label)).prop('hidden', false);
+			} else {
+				$chip.prop('hidden', true).text('');
+			}
+
+			var $img = $('#wi_host_photo_preview img').first();
+			var $avatar = $('#wi_host_compact_avatar');
+			if ($img.length && $img.attr('src')) {
+				$avatar.html('<img src="' + $img.attr('src') + '" alt="" />');
+			} else {
+				$avatar.html('<i class="icon-user" aria-hidden="true"></i>');
+			}
+		}
+
+		function wiHostPickUser(id, label) {
+			id = parseInt(id, 10) || 0;
+			label = (label || '').toString();
+			$('#webinar_host_wp_user_id').val(id).data('wi-label', label);
+			$('#wi_host_wp_user_search').val(label);
+			$('#wi_host_wp_user_results').prop('hidden', true).empty();
+			wiHostCompactRefresh();
+		}
+
+		function wiHostRenderResults(items) {
+			var $box = $('#wi_host_wp_user_results');
+			$box.empty();
+
+			// Pin the logged-in user first: one click assigns a campaign whose host name
+			// does not match any user yet.
+			var $me = $('.wi-host-user-me').first();
+			if ($me.length) {
+				$box.append(
+					$('<button type="button" class="wi-host-user-result wi-host-user-result-me"></button>')
+						.data('wi-user-id', $me.data('wi-host-user-id'))
+						.data('wi-user-label', ($me.data('wi-host-user-label') || '').toString())
+						.append($('<span class="wi-host-user-result-name"></span>').text(($me.text() || '').trim()))
+				);
+			}
+
+			(items || []).forEach(function (item) {
+				var label = (item.name || '') + (item.email ? ' (' + item.email + ')' : '');
+				var $item = $('<button type="button" class="wi-host-user-result"></button>')
+					.data('wi-user-id', item.id)
+					.data('wi-user-label', label);
+				if (item.avatar) {
+					$item.append($('<img class="wi-host-user-result-avatar" alt="" />').attr('src', item.avatar));
+				}
+				$item.append($('<span class="wi-host-user-result-name"></span>').text(item.name || ''));
+				if (item.email) {
+					$item.append($('<span class="wi-host-user-result-email"></span>').text(item.email));
+				}
+				$box.append($item);
+			});
+
+			$box.prop('hidden', $box.children().length === 0);
+		}
+
+		var wiHostSearchTimer = null;
+		function wiHostSearch(term) {
+			if (typeof ajaxurl === 'undefined' || !ajaxurl) return;
+			$.post(ajaxurl, {
+				action: 'webinarignition_search_wp_users',
+				security: ($('.wi-host-user-pick').first().data('wi-nonce') || (window.webinarignitionTranslations && webinarignitionTranslations.ajax_nonce) || '').toString(),
+				term: term || ''
+			}, function (response) {
+				if (response && response.success) {
+					wiHostRenderResults(response.data);
+				}
+			});
+		}
+
+		$(document.body).on('input focus', '#wi_host_wp_user_search', function () {
+			var term = $(this).val();
+			window.clearTimeout(wiHostSearchTimer);
+			wiHostSearchTimer = window.setTimeout(function () {
+				wiHostSearch(term);
+			}, 250);
+		});
+
+		$(document.body).on('click', '.wi-host-user-result', function () {
+			wiHostPickUser($(this).data('wi-user-id'), ($(this).data('wi-user-label') || '').toString());
+		});
+
+		$(document.body).on('click', '.wi-host-user-me', function () {
+			wiHostPickUser($(this).data('wi-host-user-id'), ($(this).data('wi-host-user-label') || '').toString());
+		});
+
+		$(document.body).on('click', '.wi-host-user-reset', function () {
+			wiHostPickUser(0, '');
+		});
+
+		$(document.body).on('click', function (e) {
+			if (!$(e.target).closest('.wi-host-user-pick').length) {
+				$('#wi_host_wp_user_results').prop('hidden', true);
+			}
+		});
+
+		$(document.body).on('input', '#webinar_host', function () {
+			wiHostCompactRefresh();
+		});
+
+		$(document.body).on('click', '.wi-host-expand', function () {
+			$('#wi_host_compact').prop('hidden', true);
+			$('#wi_host_full').prop('hidden', false);
+			$(this).attr('aria-expanded', 'true');
+		});
+
+		$(document.body).on('click', '.wi-host-collapse', function () {
+			$('#wi_host_full').prop('hidden', true);
+			$('#wi_host_compact').prop('hidden', false);
+			$('#wi_host_expand').attr('aria-expanded', 'false');
 		});
 
 		// Option Selectors - On Load
@@ -8217,7 +8352,7 @@ jQuery(document).ready(function ($) {
 				if (!$panel.length || !$list.length) {
 					return;
 				}
-				var $block = $panel.find('.wi-reg-pages-panel__notreg');
+				var $block = $panel.find('.wi-reg-pages-panel__notreg:not(.wi-reg-pages-panel__notreg--missing):not(.wi-reg-pages-panel__notreg--shortcodes)');
 				if (!html) {
 					$block.remove();
 					return;
@@ -8519,6 +8654,54 @@ jQuery(document).ready(function ($) {
 				}
 				var defaultId = parseInt($panel.find('.wi-reg-pages-panel__default-pick:checked').val(), 10) || 0;
 				wiDefaultRegistrationUi.save(defaultId, wiDefaultRegistrationUi.collectActiveIds(), $note, { op: 'publish', page_id: pageId });
+			});
+
+			// "Create default pages" from the HC-artifact alarm: the host's explicit repair click.
+			// One request that provisions the standard pages and repaints the panel from the answer.
+			$panel.on('click', '.wi-reg-pages-panel__provision-defaults', function (e) {
+				e.preventDefault();
+				var $btn = $(this);
+				// Read straight from the panel / global: getWebinarId(), getNonce() and ajaxUrl
+				// live inside the wiDefaultRegistrationUi IIFE and are NOT in scope here.
+				var webinarId = parseInt($btn.data('webinar-id'), 10) || parseInt($panel.data('webinar-id'), 10) || 0;
+				var nonce = String($panel.data('nonce') || '');
+				var postUrl = (window.WEBINARIGNITION && window.WEBINARIGNITION.ajaxurl) ? window.WEBINARIGNITION.ajaxurl : (window.ajaxurl || '');
+				if (!postUrl || !webinarId || !nonce) {
+					return;
+				}
+				$btn.prop('disabled', true);
+				wiDefaultRegistrationUi.setNote($note, 'saving', wiGetTranslation('reg_provision_saving', 'Creating pages…'));
+				$.post(postUrl, {
+					action: 'wi_registration_pages_provision_defaults',
+					webinar_id: webinarId,
+					nonce: nonce
+				}).done(function (resp) {
+					var created = (resp && resp.data) ? (parseInt(resp.data.created, 10) || 0) : 0;
+					// Only a real creation is success. created=0 comes back with success:true and an
+					// explanatory message — painting that green and dropping the alarm block would
+					// hide the repair hint until the next reload.
+					if (resp && resp.success && resp.data && created > 0) {
+						wiDefaultRegistrationUi.updatePanelRows(resp.data.pages || [], resp.data.attachable || []);
+						if (resp.data.default) {
+							wiDefaultRegistrationUi.applyDefault(resp.data.default);
+						}
+						if (resp.data.share_url) {
+							$('#custom_registration_page-shareUrl-1').val(decodeURI(resp.data.share_url));
+						}
+						$panel.find('.wi-reg-pages-panel__notreg--artifact').remove();
+						wiDefaultRegistrationUi.setNote($note, 'ok', resp.data.message || wiGetTranslation('reg_provision_done', 'Standard pages created.'));
+					} else {
+						wiDefaultRegistrationUi.setNote($note, 'error', (resp && resp.data && resp.data.message) ? resp.data.message : 'Could not create the pages.');
+					}
+				}).fail(function (xhr) {
+					var msg = 'Could not create the pages.';
+					if (xhr && xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message) {
+						msg = xhr.responseJSON.data.message;
+					}
+					wiDefaultRegistrationUi.setNote($note, 'error', msg);
+				}).always(function () {
+					$btn.prop('disabled', false);
+				});
 			});
 
 			$panel.on('click', '.wi-reg-pages-panel__attach-btn', function (e) {

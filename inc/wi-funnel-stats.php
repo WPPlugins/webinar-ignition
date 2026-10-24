@@ -51,6 +51,11 @@ function wi_funnel_steps() {
 		// daily rows, now visible.
 		'cta_impression',
 		'cta_click',
+		// Human-only twin of "cta_click": at most ONE click per participant and campaign, and
+		// only after a real interaction (see inc/wi-human-clicks.php). The old row keeps
+		// counting exactly as before — the two numbers stand side by side on purpose, so the
+		// gap between "someone knocked" and "a person meant it" is visible instead of guessed.
+		'cta_click_human',
 		'offer_view',
 		'replay',
 		'purchased',
@@ -74,6 +79,7 @@ function wi_funnel_stage_labels() {
 		'watch_ok'        => __( 'Watched enough', 'webinar-ignition' ),
 		'cta_impression'  => __( 'Offer shown', 'webinar-ignition' ),
 		'cta_click'       => __( 'Offer CTA click', 'webinar-ignition' ),
+		'cta_click_human' => __( 'Offer CTA click (people only)', 'webinar-ignition' ),
 		'offer_view'      => __( 'Offer page view', 'webinar-ignition' ),
 		'replay'          => __( 'Watched replay', 'webinar-ignition' ),
 		'purchased'       => __( 'Purchased', 'webinar-ignition' ),
@@ -484,6 +490,32 @@ function wi_funnel_bump( $webinar_id, $step, $page_id = 0, $day = null, $is_admi
 		$utm_key = wi_funnel_request_utm_key( $webinar_id );
 	}
 	$utm_key = is_string( $utm_key ) ? substr( $utm_key, 0, 255 ) : '';
+
+	// #A1UTMCOOKIE: persist the campaign UTM for this browser for 30 days. The GDPR notice and
+	// wi_funnel_request_utm_key() both describe this cookie as "set by the funnel beacon", but
+	// nothing ever wrote it — so form POSTs, lead inserts and the registered event had no way
+	// to attribute a source the visitor carried in the page URL. Every beacon that learns an
+	// explicit utm_* now stores it (first party, path /, SameSite=Lax, 30 days).
+	if ( '' !== $utm_key && ! headers_sent() ) {
+		$wi_utm_cookie_key = 'wi_utm_' . $webinar_id;
+		$wi_utm_map        = function_exists( 'wi_lead_utm_columns_from_request' )
+			? wi_lead_utm_columns_from_request( array_merge( (array) $_GET, (array) $_POST ) ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			: array();
+		if ( ! empty( $wi_utm_map ) ) {
+			$wi_utm_cookie_val = http_build_query( $wi_utm_map );
+			if ( (string) ( isset( $_COOKIE[ $wi_utm_cookie_key ] ) ? wp_unslash( $_COOKIE[ $wi_utm_cookie_key ] ) : '' ) !== $wi_utm_cookie_val ) {
+				setcookie(
+					$wi_utm_cookie_key,
+					$wi_utm_cookie_val,
+					array(
+						'expires'  => time() + ( 30 * DAY_IN_SECONDS ),
+						'path'     => '/',
+						'samesite' => 'Lax',
+					)
+				);
+			}
+		}
+	}
 
 	$table     = wi_funnel_daily_table();
 	$has_admin = function_exists( 'wi_funnel_daily_has_admin_test_col' ) && wi_funnel_daily_has_admin_test_col();
@@ -1242,7 +1274,30 @@ function wi_funnel_on_lead_added_registered( $webinar_id, $lead_id, $lead_info =
 	if ( function_exists( 'wi_funnel_request_is_admin_test' ) && wi_funnel_request_is_admin_test() ) {
 		return;
 	}
-	wi_funnel_bump( $webinar_id, 'registered' );
+
+	// #A1UTMLEAD: the lead row already carries the UTMs captured at registration. Prefer them
+	// over the request/cookie chain — a form POST, an async queue or a server-side registration
+	// has no UTM in its own request, and then the opt-in would never match the UTM filter.
+	// Campaigns live in the options table (webinarignition_campaign_<id>), so use the plugin's
+	// own loader — wi_lead_async_utm_columns() reads the live or evergreen leads table from it.
+	$utm_key = null;
+	if ( function_exists( 'wi_lead_async_utm_columns' ) && function_exists( 'wi_funnel_utm_key_normalize' ) ) {
+		$wi_campaign = null;
+		if ( class_exists( 'WebinarignitionManager' ) && method_exists( 'WebinarignitionManager', 'webinarignition_get_webinar_data' ) ) {
+			$wi_campaign = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
+		} elseif ( function_exists( 'webinarignition_get_webinar_data' ) ) {
+			$wi_campaign = webinarignition_get_webinar_data( $webinar_id );
+		}
+		$wi_utm_cols = is_object( $wi_campaign ) ? wi_lead_async_utm_columns( $wi_campaign, $lead_id ) : array();
+		if ( ! empty( $wi_utm_cols ) ) {
+			$wi_utm_key = wi_funnel_utm_key_normalize( array_values( $wi_utm_cols ) );
+			if ( '' !== $wi_utm_key ) {
+				$utm_key = $wi_utm_key;
+			}
+		}
+	}
+
+	wi_funnel_bump( $webinar_id, 'registered', 0, null, null, $utm_key );
 }
 add_action( 'webinarignition_lead_added', 'wi_funnel_on_lead_added_registered', 25, 3 );
 
@@ -1380,6 +1435,7 @@ function wi_funnel_counts( $webinar_id, $mode = 'lifetime', $utm_tokens = array(
 	// Soft-exclude leads tagged as admin/self-test from Lifetime KPI merge (#A1203).
 	// Only for the unfiltered totals: admin-test seeds carry no UTM, so under a UTM filter
 	// they are simply not part of the matching rows to begin with.
+	$admin_leads = 0;
 	if ( empty( $utm_tokens ) && function_exists( 'wi_funnel_admin_test_lead_count' ) ) {
 		$camtype_for_meta = ( $webinar && function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar ) ) ? 'evergreen' : 'live';
 		$admin_leads      = wi_funnel_admin_test_lead_count( $webinar_id, $camtype_for_meta );
@@ -1404,6 +1460,14 @@ function wi_funnel_counts( $webinar_id, $mode = 'lifetime', $utm_tokens = array(
 	if ( 0 === $counts['watch_ok'] ) {
 		$counts['watch_ok'] = $counts['live'];
 	}
+
+	// #A1203fix. Lead rows and visitor rows come from different writers and are counted in
+	// different units, so the self-test *lead* count must never be subtracted from the visitor
+	// series: `registered` is the number of lead rows, `reg_unique` is a deduplicated visitor
+	// count whose own reader already restricts to is_admin_test = 0. Subtracting leads would
+	// double-count the exclusion and make "Unique visitors" wrong — and, through the floor above,
+	// pin it to exactly `registered`. Visitor rows are cleaned where they live: flagged rows by
+	// is_admin_test = 0, mis-bucketed legacy rows via wi_funnel_purge_admin_test_days().
 
 	return $counts;
 }
@@ -1554,14 +1618,28 @@ function wi_funnel_counts_batch( $campaign_tables ) {
 	// #A1370: the two rules wi_funnel_counts() applies before merging leads, in bulk (one query each).
 	$cleared = wi_funnel_lifetime_cleared_bulk( $ids );
 
+	// #A1203fix: self-test lead counts per campaign, summed across BOTH lead tables (live +
+	// evergreen). Kept outside the loop — inside it, the second kind would overwrite the first
+	// and the evergreen self-test leads would silently survive the `registered` reduction below.
+	$admin_leads = array();
+	if ( function_exists( 'wi_funnel_admin_test_lead_count_bulk' ) ) {
+		foreach ( $table_map as $kind_for_admin => $unused_leads_table ) { // phpcs:ignore Generic.CodeAnalysis.UnusedVariable
+			$kind_ids = array_values( array_unique( array_map( 'absint', $by_table[ $kind_for_admin ] ) ) );
+			if ( empty( $kind_ids ) ) {
+				continue;
+			}
+			foreach ( wi_funnel_admin_test_lead_count_bulk( $kind_ids, $kind_for_admin ) as $kind_wid => $kind_count ) {
+				$kind_wid                 = absint( $kind_wid );
+				$admin_leads[ $kind_wid ] = ( $admin_leads[ $kind_wid ] ?? 0 ) + (int) $kind_count;
+			}
+		}
+	}
+
 	foreach ( $table_map as $kind => $leads_table ) {
 		$bucket_ids = array_values( array_unique( array_map( 'absint', $by_table[ $kind ] ) ) );
 		if ( empty( $bucket_ids ) ) {
 			continue;
 		}
-		$admin_leads = function_exists( 'wi_funnel_admin_test_lead_count_bulk' )
-			? wi_funnel_admin_test_lead_count_bulk( $bucket_ids, $kind )
-			: array();
 		$ph = implode( ',', array_fill( 0, count( $bucket_ids ), '%d' ) );
 		// #A1362: one missing column must not fail the whole bucket's query (evergreen predates ar_delivered).
 		$mail_expr = wi_funnel_leads_has_ar_delivered_col( $leads_table )
@@ -1890,7 +1968,7 @@ function wi_funnel_site_series( $from, $to, $steps = null, $is_admin_test = 0, $
  * @param string   $to         YYYY-MM-DD.
  * @param string   $preset     Preset key (lifetime triggers lead merge).
  * @param string[] $utm_tokens Optional UTM filter tokens (AND).
- * @return array{registered:int,attended:int,sold:int}
+ * @return array{unique:int,registered:int,attended:int,sold:int}
  */
 function wi_funnel_site_kpis( $from, $to, $preset = '30', $utm_tokens = array() ) {
 	global $wpdb;
@@ -1900,7 +1978,7 @@ function wi_funnel_site_kpis( $from, $to, $preset = '30', $utm_tokens = array() 
 	if ( 'lifetime' !== (string) $preset ) {
 		$is_date = is_string( $from ) && is_string( $to ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $from ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $to ) && $from <= $to;
 		if ( ! $is_date ) {
-			return array( 'registered' => 0, 'attended' => 0, 'sold' => 0 );
+			return array( 'unique' => 0, 'registered' => 0, 'attended' => 0, 'sold' => 0 );
 		}
 		$daily = wi_funnel_daily_table();
 		list( $utm_sql, $utm_args ) = wi_funnel_utm_daily_condition( $utm_tokens );
@@ -1910,18 +1988,21 @@ function wi_funnel_site_kpis( $from, $to, $preset = '30', $utm_tokens = array() 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT step, SUM(count) AS c FROM `{$daily}` WHERE day BETWEEN %s AND %s{$admin_filter}{$utm_sql} AND step IN ('registered','live','purchased') GROUP BY step",
+				"SELECT step, SUM(count) AS c FROM `{$daily}` WHERE day BETWEEN %s AND %s{$admin_filter}{$utm_sql} AND step IN ('registered','live','purchased','reg_unique') GROUP BY step",
 				array_merge( array( $from, $to ), $utm_args )
 			),
 			ARRAY_A
 		);
+		$uniq = 0;
 		$reg  = 0;
 		$att  = 0;
 		$sold = 0;
 		if ( is_array( $rows ) ) {
 			foreach ( $rows as $r ) {
 				$c = (int) $r['c'];
-				if ( 'registered' === $r['step'] ) {
+				if ( 'reg_unique' === $r['step'] ) {
+					$uniq += $c;
+				} elseif ( 'registered' === $r['step'] ) {
 					$reg += $c;
 				} elseif ( 'live' === $r['step'] ) {
 					$att += $c;
@@ -1931,6 +2012,7 @@ function wi_funnel_site_kpis( $from, $to, $preset = '30', $utm_tokens = array() 
 			}
 		}
 		return array(
+			'unique'     => $uniq,
 			'registered' => $reg,
 			'attended'   => $att,
 			'sold'       => $sold,
@@ -1942,9 +2024,24 @@ function wi_funnel_site_kpis( $from, $to, $preset = '30', $utm_tokens = array() 
 	$att  = 0;
 	$sold = 0;
 
+	// Visitors are bounded by time and consent: the daily aggregates only hold the events of
+	// the retention window, so "unique" is summed from wi_funnel_daily inside [from,to]
+	// (real visitors, same UTM filter) — while registered/attended/sold stay all-time below.
+	$uniq = 0;
+	if ( function_exists( 'wi_funnel_site_series' ) ) {
+		$uniq_pack = wi_funnel_site_series( $from, $to, array( 'reg_unique' ), 0, 0, $utm_tokens );
+		if ( isset( $uniq_pack['series']['reg_unique'] ) && is_array( $uniq_pack['series']['reg_unique'] ) ) {
+			$uniq = (int) array_sum( array_map( 'intval', $uniq_pack['series']['reg_unique'] ) );
+		}
+	}
+
 	list( $utm_sql, $utm_args ) = wi_funnel_utm_leads_condition( $utm_tokens );
 
-	foreach ( array( $wpdb->prefix . 'webinarignition_leads', $wpdb->prefix . 'webinarignition_leads_evergreen' ) as $leads_table ) {
+	$wi_lead_tables = array(
+		'live'      => $wpdb->prefix . 'webinarignition_leads',
+		'evergreen' => $wpdb->prefix . 'webinarignition_leads_evergreen',
+	);
+	foreach ( $wi_lead_tables as $wi_kind => $leads_table ) {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $leads_table ) );
 		if ( ! $exists ) {
@@ -1959,12 +2056,31 @@ function wi_funnel_site_kpis( $from, $to, $preset = '30', $utm_tokens = array() 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$sql_sold = "SELECT COUNT(*) FROM `{$leads_table}` WHERE LOWER(trk2) = 'yes' AND email_bounced = 0{$utm_sql}";
 		$lead_sold = (int) $wpdb->get_var( $wpdb->prepare( $sql_sold, $utm_args ) );
+
+		// #A1203: admin/self-test leads are real rows in the exact lead table, so the site KPI
+		// must soft-exclude them too — the same rule the per-campaign readers apply. Only for the
+		// unfiltered totals: tester seeds carry no UTM, so under a UTM filter they are not part of
+		// the matching rows to begin with. One bulk query per lead-table kind, never per campaign.
+		if ( empty( $utm_tokens ) && function_exists( 'wi_funnel_admin_test_lead_count_bulk' ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wi_ids = $wpdb->get_col( "SELECT DISTINCT app_id FROM `{$leads_table}` WHERE email_bounced = 0" );
+			$wi_map = wi_funnel_admin_test_lead_count_bulk( is_array( $wi_ids ) ? $wi_ids : array(), $wi_kind );
+			if ( ! empty( $wi_map ) ) {
+				$lead_reg = max( 0, $lead_reg - array_sum( array_map( 'intval', $wi_map ) ) );
+			}
+		}
+
 		$reg  += $lead_reg;
 		$att  += $lead_live;
 		$sold += $lead_sold;
 	}
 
+	// #A1203: the self-test *lead* count is excluded from the lead-table ground truth above.
+	// It is deliberately NOT subtracted from the visitor series — see the note at the end of
+	// wi_funnel_counts(): leads and visitors are different units from different writers.
+
 	return array(
+		'unique'     => $uniq,
 		'registered' => $reg,
 		'attended'   => $att,
 		'sold'       => $sold,
@@ -2013,6 +2129,10 @@ require_once __DIR__ . '/wi-funnel-purchase.php';
 // P1b: middle events + ITM-parity writers.
 require_once __DIR__ . '/wi-funnel-events.php';
 
+// Mensch-Zählung: "cta_click_human" neben "cta_click" — Honeypot, Interaktions-Nachweis,
+// Mindestzeit, eine Antwort je Teilnehmer und Kampagne. Nichts Altes wird ersetzt.
+require_once __DIR__ . '/wi-human-clicks.php';
+
 // P2: ITM transfer-only bridge.
 require_once __DIR__ . '/wi-funnel-itm.php';
 
@@ -2030,6 +2150,9 @@ require_once __DIR__ . '/wi-ai-funnel-dashboard.php';
 require_once __DIR__ . '/wi-dashboard-overview.php';
 // Karte "Webinar-Idee" — Webinar-Beschreibung als Start in den KI-Agenten (WP-Dashboard).
 require_once __DIR__ . '/wi-dashboard-idea.php';
+// #A1DASHASYNC: unsere Dashboard-Kacheln laden erst ihre reservierte Größe, dann die Inhalte
+// (sequenziell) — damit steht das Dashboard sofort, egal wie kalt der Cache ist.
+require_once __DIR__ . '/wi-dashboard-async.php';
 
 // P3: host admin-bar strip.
 require_once __DIR__ . '/wi-funnel-host-strip.php';

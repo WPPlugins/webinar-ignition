@@ -1200,11 +1200,37 @@ $translations = array_merge( array(
         'native_name' => __( 'English', 'webinar-ignition' ),
     ),
 ), $translations );
+// KAMPAGNEN-SPRACHE ZUERST (Tobias 2026-09-29): Die Sprache des Webinars ist die
+// Sprache seiner Teilnehmer (Registrierung, Danke-Seite, Live-Raum, Replay, Mails) —
+// sie kommt aus der Kampagne, nie aus get_locale() der Seite. Ein englisches Webinar
+// auf einer deutschen Seite startete hier bislang still als Deutsch, weil blind die
+// Seitensprache vorbelegt war. Vorbelegt wird jetzt die Sprache, die der Host schon
+// festgelegt hat: im Free-Modus lässt genau EINE Sprache veröffentlichen, und sie
+// steht als Entscheidung in webinarignition_free_active_lang (has_decision trennt
+// eine echte Wahl von einem alten Lese-Zeit-Wert).
+// Nur wenn niemand eine Sprache genannt hat, bleibt get_locale() der Vorschlag.
+// Wichtig: Die Teilnehmer-Seite liest NICHT dieses Formular, sondern ausschließlich
+// webinar_lang der Kampagne — applang wird beim Anlegen übernommen
+// (inc/callback2.php schreibt es in webinar_lang/settings_language).
 $selected_language = get_locale();
+if ( function_exists( 'wi_free_language_has_decision' ) && wi_free_language_has_decision() && function_exists( 'wi_free_language_get_active' ) ) {
+    $wi_decided_language = trim( (string) wi_free_language_get_active() );
+    if ( '' !== $wi_decided_language ) {
+        $selected_language = $wi_decided_language;
+    }
+}
+$all_wp_languages = array_keys( wp_get_available_translations() );
+// Die Vorbelegung muss eine der angebotenen Optionen sein: ein Wert ohne eigene Option
+// wählt nichts vor, und der nächste Absenden-Klick postet dann still die erste Option
+// (en_US) — genau die stille Sprachumstellung, die hier behoben wird. Ein Wert, den
+// diese Liste nicht kennt, fällt auf get_locale() zurück.
+if ( !in_array( $selected_language, $available_languages, true ) && !in_array( $selected_language, $all_wp_languages, true ) ) {
+    $selected_language = get_locale();
+}
 ?>
 							<select class="inputField inputFieldDash2" id="applang" name="applang" autocomplete="off">
 								<?php 
-$all_wp_languages = array_keys( wp_get_available_translations() );
+// $all_wp_languages wird oben gesetzt (Sprach-Vorbelegung).
 ?>
 
 

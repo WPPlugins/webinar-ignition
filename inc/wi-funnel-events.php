@@ -351,7 +351,35 @@ function wi_funnel_events_enqueue() {
 			'webinarId' => $webinar_id,
 			'leadId'    => $lead_cookie,
 			'watchMs'   => $watch_mins * 60 * 1000,
+			'human'     => array(
+				'token' => function_exists( 'wi_human_click_page_token' ) ? wi_human_click_page_token( $webinar_id ) : '',
+				'minMs' => 1200,
+			),
 		)
 	);
+
+	// Mensch-Zählung neben der rohen: das Gate holt den Interaktions-Nachweis, der Honeypot
+	// fängt Link-Sammler. Beide sind rein zusätzlich — ohne sie zählt die alte Zeile weiter.
+	if ( function_exists( 'wi_human_click_arm_honeypot' ) ) {
+		wi_human_click_arm_honeypot();
+		// Datei-Fingerprint im Haus-Format `<version>-<mtime>`: genau das lässt
+		// wi_script_loader_src_use_plugin_header_version() (inc/assets/class-common-scripts.php)
+		// stehen, weil eine geänderte Datei eine geänderte URL braucht. Gemessen am 2026-09-30
+		// auf der Demo: mit unveränderter Version lieferte Cloudflare 9,8 h lang die alte
+		// JS-Datei aus (`cf-cache-status: HIT`, `max-age=31536000`) — die alte Zählung lief
+		// weiter, die neue kam nie an.
+		$wi_hc_gate_fs  = WEBINARIGNITION_PATH . 'assets/wi-human-gate.js';
+		$wi_hc_gate_ver = defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1';
+		if ( is_readable( $wi_hc_gate_fs ) ) {
+			$wi_hc_gate_ver .= '-' . filemtime( $wi_hc_gate_fs );
+		}
+		wp_enqueue_script(
+			'wi-human-gate',
+			WEBINARIGNITION_URL . 'assets/wi-human-gate.js',
+			array( 'wi-funnel-events' ),
+			$wi_hc_gate_ver,
+			true
+		);
+	}
 }
 add_action( 'wp_enqueue_scripts', 'wi_funnel_events_enqueue', 40 );

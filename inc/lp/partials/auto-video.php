@@ -11,6 +11,10 @@ $main = false;
 $timeover = false;
 if ( isset( $_GET['lid'] ) ) {
     $lead_id = sanitize_text_field( wp_unslash( $_GET['lid'] ) );
+    // Hash-gate: a numeric ?lid must not touch another lead's watch counters.
+    if ( function_exists( 'wi_external_lid_lookup_is_denied' ) && wi_external_lid_lookup_is_denied( $lead_id ) ) {
+        $lead_id = '';
+    }
     // Plan watch caps (Essential/Ultimate) apply only to 100ms rooms — not evergreen MP4 embeds.
     $wi_apply_plan_watch_cap = function_exists( 'wi_webinar_uses_100ms_video_integration' ) && wi_webinar_uses_100ms_video_integration( $webinar_data );
 }

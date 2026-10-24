@@ -139,6 +139,54 @@ if ( ! function_exists( 'wi_optin_ab_placement' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_optin_ab_first_source_read' ) ) {
+	/**
+	 * Die gespeicherte erste Herkunft dieser Installation (Teil B, 2026-10-02).
+	 *
+	 * Zwei Quellen, in dieser Reihenfolge:
+	 *   1. `wi_first_source` — wurde lokal gemerkt, weil das Opt-in zuerst kam und der Handoff
+	 *      (aus dem Chat) danach: der erste Opt-in wird damit RÜCKWIRKEND zuordenbar (Tobias
+	 *      2026-10-02).
+	 *   2. sonst: noch einmal beim Server fragen — der führt die Herkunft je Installations-Abdruck
+	 *      (sha256 der Home-URL) und kann sie auch dann nennen, wenn die Site neu aufgesetzt wurde
+	 *      oder die Option verloren ging. Damit steht die Zuordnung auch dann, wenn sie lokal nie
+	 *      ankam, und der SERVER ist die eine Quelle (kein zweites Gedächtnis auf der Site).
+	 *
+	 * @return array{via:string,sk:string} leere Werte = nichts bekannt.
+	 */
+	function wi_optin_ab_first_source_read() {
+		$via = (string) get_option( 'wi_first_source', '' );
+		$sk  = (string) get_option( 'wi_first_source_site_key', '' );
+		if ( function_exists( 'wi_node_get_site_key' ) ) {
+			$derived = (string) wi_node_get_site_key();
+			if ( '' !== $derived && '' === $sk ) {
+				$sk = $derived;
+			}
+		}
+		if ( '' !== $via ) {
+			return array( 'via' => $via, 'sk' => $sk );
+		}
+		if ( '' === $sk ) {
+			return array( 'via' => '', 'sk' => '' );
+		}
+		$server = (string) apply_filters( 'wi_optin_ab_first_source_server', 'https://mcp.webinarignition.com' );
+		if ( '' === $server || 0 !== strpos( $server, 'https://' ) ) {
+			return array( 'via' => '', 'sk' => $sk );
+		}
+		$res = wp_remote_get(
+			trailingslashit( $server ) . 'api/funnel/source?sk=' . rawurlencode( $sk ),
+			array( 'timeout' => 2 )
+		);
+		if ( ! is_wp_error( $res ) && 200 === (int) wp_remote_retrieve_response_code( $res ) ) {
+			$body = json_decode( (string) wp_remote_retrieve_body( $res ), true );
+			if ( is_array( $body ) && ! empty( $body['ok'] ) && ! empty( $body['via'] ) ) {
+				$via = sanitize_key( (string) $body['via'] );
+			}
+		}
+		return array( 'via' => $via, 'sk' => $sk );
+	}
+}
+
 if ( ! function_exists( 'wi_optin_ab_should_track' ) ) {
 	function wi_optin_ab_should_track() {
 		if ( wi_optin_ab_is_disabled() || ! is_admin() ) {
@@ -175,7 +223,75 @@ if ( ! function_exists( 'wi_optin_ab_payload' ) ) {
 			$payload['dt'] = absint( $decision_ms );
 		}
 
+		// Teil B (Tobias 2026-10-02, „Token + Abgleich"): die ERSTE Herkunft mitgeben, wenn diese
+		// Installation über die KI (Handoff vom MCP-Server) angekommen ist. Rein additiv — ist
+		// nichts gemerkt, bleibt der Aufruf Zeichen für Zeichen wie vorher (kein neues Feld).
+		// `via` = Grund („mcp"), `sk` = Installations-Abdruck (sha256 der Home-URL), derselbe Wert
+		// wie serverseitig — so ist der Abgleich installationsscharf, ohne Personenbezug.
+		if ( function_exists( 'wi_optin_ab_first_source_read' ) ) {
+			$first = wi_optin_ab_first_source_read();
+			if ( ! empty( $first['via'] ) ) {
+				$payload['via'] = sanitize_key( (string) $first['via'] );
+				$sk             = preg_replace( '/[^a-z0-9:]/', '', strtolower( (string) $first['sk'] ) );
+				if ( '' !== (string) $sk ) {
+					$payload['sk'] = substr( (string) $sk, 0, 40 );
+				}
+			}
+		}
+
 		return $payload;
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_first_source_sync' ) ) {
+	/**
+	 * Diesen Opt-in an den MCP-Server melden (nur Installation + Ereignis, keine Person).
+	 *
+	 * Warum: der erste Opt-in passiert VOR jeder MCP-Berührung. Erst wenn der Gastgeber danach
+	 * im Chat auftaucht und den Handoff öffnet, weiß der Server „diese Installation kam über die
+	 * KI". Über den geteilten Installations-Abdruck (`sk`) kann er dann GENAU dieses frühere
+	 * Opt-in nachträglich zuordnen — ohne dass die Site etwas über Personen verrät.
+	 *
+	 * Es wird nur gesendet, wenn ein Abdruck da ist; scheitert es, passiert nichts (§45-Stil:
+	 * nichts wird durch ein Scheitern schlechter).
+	 *
+	 * @param string $outcome impression|skip|connect.
+	 * @return void
+	 */
+	function wi_optin_ab_first_source_sync( $outcome ) {
+		$outcome = sanitize_key( (string) $outcome );
+		if ( ! in_array( $outcome, array( 'impression', 'skip', 'connect' ), true ) ) {
+			return;
+		}
+		if ( ! function_exists( 'wi_node_get_site_key' ) ) {
+			return;
+		}
+		$sk = preg_replace( '/[^a-z0-9:]/', '', strtolower( (string) wi_node_get_site_key() ) );
+		if ( '' === (string) $sk ) {
+			return;
+		}
+		$iid = function_exists( 'wi_optin_ab_iid' ) ? (string) wi_optin_ab_iid() : '';
+		$server = (string) apply_filters( 'wi_optin_ab_first_source_server', 'https://mcp.webinarignition.com' );
+		if ( '' === $server || 0 !== strpos( $server, 'https://' ) ) {
+			return;
+		}
+		wp_remote_post(
+			trailingslashit( $server ) . 'api/funnel/source',
+			array(
+				'timeout'  => 2,
+				'blocking' => false,
+				'headers'  => array( 'Content-Type' => 'application/json' ),
+				'body'     => wp_json_encode(
+					array(
+						'sk'      => substr( (string) $sk, 0, 40 ),
+						'event'   => 'optin_' . $outcome,
+						'iid_hash' => '' !== $iid ? substr( hash( 'sha256', $iid ), 0, 16 ) : '',
+						'version' => defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '',
+						'locale'  => function_exists( 'determine_locale' ) ? determine_locale() : get_locale(),
+					)
+				),
+			)
+		);
 	}
 }
 
@@ -260,6 +376,14 @@ if ( ! function_exists( 'wi_optin_ab_send_server' ) ) {
 		}
 
 		wi_optin_ab_count_local( $outcome );
+
+		// Teil B (2026-10-02): den eigenen Opt-in-Zähler UND die anonyme Kennung (iid) hierher
+		// melden. Kommt der Handoff (aus dem Chat) später, findet die Site das Opt-in-Ereignis
+		// über den geteilten Installations-Abdruck wieder und trägt die Herkunft RÜCKWIRKEND nach.
+		// Fire-and-forget, blockiert nichts; scheitert es, ist alles wie vorher.
+		if ( function_exists( 'wi_optin_ab_first_source_sync' ) ) {
+			wi_optin_ab_first_source_sync( $outcome );
+		}
 
 		$endpoint = wi_optin_ab_endpoint();
 		if ( '' === $endpoint ) {

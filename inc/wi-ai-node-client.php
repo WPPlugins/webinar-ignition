@@ -237,6 +237,56 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 	if ( isset( $args['units_estimate'] ) ) {
 		$body['units_estimate'] = max( 0, (int) $args['units_estimate'] );
 	}
+	// DER FLUSS (Phase 2a, Tobias 2026-10-06): der Relay rechnet die Position aus dem, was
+	// jede Tuer bei jedem Zug ohnehin mitschickt. `facts`/`locale` reisen schon in den
+	// messages; hier kommen die zwei Klick-Signale und die Strecken-Wahl dazu. Rein
+	// additiv — ein Relay ohne Fluss kennt die Felder nicht und ignoriert sie.
+	if ( isset( $args['flow_step'] ) && '' !== (string) $args['flow_step'] ) {
+		$body['flow_step'] = sanitize_key( (string) $args['flow_step'] );
+	}
+	if ( isset( $args['flow_choice'] ) && '' !== (string) $args['flow_choice'] ) {
+		// Chip-Label, kein Schluessel: bewusst nur gekappt, nicht sanitize_key — der
+		// Relay vergleicht ihn mit seinem eigenen Chip-Wortlaut.
+		$body['flow_choice'] = substr( sanitize_text_field( (string) $args['flow_choice'] ), 0, 120 );
+	}
+	if ( isset( $args['flow_facts'] ) && is_array( $args['flow_facts'] ) ) {
+		$body['facts'] = $args['flow_facts'];
+	}
+	// Die letzte Host-Nachricht, ausdruecklich als eigenes Feld. Sie steht zwar auch als
+	// letzte user-Message in `messages`, aber der Fluss liest sie direkt (getippte Wege wie
+	// "zur webseite bitte", Bild 4) und die Sprach-Erkennung ebenso. Ohne dieses Feld sieht
+	// der Relay den getippten Satz nie — Pruefer-Fund 1, gemessen.
+	if ( isset( $args['flow_message'] ) && '' !== (string) $args['flow_message'] ) {
+		$body['message'] = substr( (string) $args['flow_message'], 0, 2000 );
+	}
+	// Signale (Tobias 2026-10-06): was eine Tuer WEISS, aber nicht in den Fakten steht —
+	// texts_ready, handoff_shown, connected, source_read. Ohne sie kann der Fluss `texte`
+	// nie als erledigt sehen und bleibt dort stehen (Pruefer-Fund 2, gemessen).
+	if ( isset( $args['flow_signals'] ) && is_array( $args['flow_signals'] ) ) {
+		$signals = array();
+		foreach ( $args['flow_signals'] as $sig_key => $sig_val ) {
+			$sig_key = sanitize_key( (string) $sig_key );
+			if ( '' === $sig_key ) { continue; }
+			$signals[ $sig_key ] = is_bool( $sig_val ) ? $sig_val : ( '' !== (string) $sig_val );
+		}
+		if ( ! empty( $signals ) ) {
+			$body['signals'] = $signals;
+		}
+	}
+	if ( isset( $args['flow_strecke'] ) && '' !== (string) $args['flow_strecke'] ) {
+		$body['strecke'] = sanitize_key( (string) $args['flow_strecke'] );
+	}
+	if ( isset( $args['flow_locale'] ) && '' !== (string) $args['flow_locale'] ) {
+		$body['locale'] = sanitize_key( (string) $args['flow_locale'] );
+	}
+	// Die Sitzungs-Kennung: der Relay erinnert darunter die Position, damit eine Wahl
+	// ueber den Zug hinaus gilt (Tobias 2026-10-06). Nur Hex, wie store.js erwartet.
+	if ( isset( $args['flow_session'] ) && '' !== (string) $args['flow_session'] ) {
+		$sid = preg_replace( '/[^a-f0-9]/i', '', (string) $args['flow_session'] );
+		if ( strlen( (string) $sid ) >= 8 ) {
+			$body['session_id'] = substr( (string) $sid, 0, 32 );
+		}
+	}
 	$body['request_id'] = function_exists( 'wp_generate_uuid4' ) ? wp_generate_uuid4() : uniqid( 'wi_ai_', true );
 
 	$url = wi_ai_node_chat_url();
@@ -370,6 +420,13 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 						// zaehlt als other, nie als stop — stop ist nur belegt, wenn der Relay
 						// es selbst sagt.
 						'finish_reason' => isset( $data['finish_reason'] ) ? (string) $data['finish_reason'] : 'other',
+						// DER FLUSS (Phase 2a, Tobias 2026-10-06): `flow` und `sprache` reisen
+						// additiv im Relay-Umschlag. Ohne diese zwei Zeilen verwirft die
+						// Weissliste sie still und der Browser entscheidet wieder selbst —
+						// genau das Doppelgleis, das abgeschafft wird.
+						'flow'     => isset( $data['flow'] ) && is_array( $data['flow'] ) ? $data['flow'] : array(),
+						'sprache'  => isset( $data['sprache'] ) && is_array( $data['sprache'] ) ? $data['sprache'] : array(),
+		'oberflaeche' => isset( $data['oberflaeche'] ) && is_array( $data['oberflaeche'] ) ? $data['oberflaeche'] : array(),
 					);
 				}
 				$msg = is_array( $data ) && ! empty( $data['error'] ) ? (string) $data['error'] : 'relay_error_http_' . $code;
@@ -411,6 +468,10 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 						// zaehlt als other, nie als stop — stop ist nur belegt, wenn der Relay
 						// es selbst sagt.
 						'finish_reason' => isset( $data['finish_reason'] ) ? (string) $data['finish_reason'] : 'other',
+						// DER FLUSS (Phase 2a, Tobias 2026-10-06): additiv, siehe oben.
+						'flow'     => isset( $data['flow'] ) && is_array( $data['flow'] ) ? $data['flow'] : array(),
+						'sprache'  => isset( $data['sprache'] ) && is_array( $data['sprache'] ) ? $data['sprache'] : array(),
+						'oberflaeche' => isset( $data['oberflaeche'] ) && is_array( $data['oberflaeche'] ) ? $data['oberflaeche'] : array(),
 					);
 				}
 				$msg = is_array( $data ) && ! empty( $data['error'] ) ? (string) $data['error'] : 'relay_error_http_' . $code;
@@ -441,6 +502,12 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 		// finish_reason: siehe oben — ob das Modell fertig war oder am max_tokens-Deckel
 		// abschnitt. Unbekannt/fehlend => other, nie stop.
 		'finish_reason' => isset( $data['finish_reason'] ) ? (string) $data['finish_reason'] : 'other',
+		// DER FLUSS (Phase 2a, Tobias 2026-10-06): additiv, siehe oben. Der dritte
+		// Rueckgabeort dieser Funktion — ohne ihn verliert der Normalfall (kein
+		// temperature-Fallback) den Fluss still.
+		'flow'     => isset( $data['flow'] ) && is_array( $data['flow'] ) ? $data['flow'] : array(),
+		'sprache'  => isset( $data['sprache'] ) && is_array( $data['sprache'] ) ? $data['sprache'] : array(),
+		'oberflaeche' => isset( $data['oberflaeche'] ) && is_array( $data['oberflaeche'] ) ? $data['oberflaeche'] : array(),
 	);
 }
 

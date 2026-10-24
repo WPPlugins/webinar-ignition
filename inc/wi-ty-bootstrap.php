@@ -10,6 +10,56 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 
+if ( ! function_exists( 'wi_get_custom_thankyou_reverse_map' ) ) {
+	/**
+	 * Reverse map [thankyou_post_id => campaign_id] for custom_thankyou_page slots.
+	 *
+	 * Cached per request (static) and across requests via the WP object cache
+	 * (group "wi_ty_map"). Invalidated whenever a webinarignition_campaign_* option
+	 * changes: wi_invalidate_custom_thankyou_reverse_map_cache() lives in the always-loaded
+	 * wi-live-over-native.php, deletes the object cache and bumps $GLOBALS['wi_ty_reverse_map_version'].
+	 *
+	 * @return array<int,int>
+	 */
+	function wi_get_custom_thankyou_reverse_map() {
+		static $map         = null;
+		static $map_version = null;
+		$current_version = isset( $GLOBALS['wi_ty_reverse_map_version'] ) ? (int) $GLOBALS['wi_ty_reverse_map_version'] : 0;
+		if ( null !== $map && $map_version === $current_version ) {
+			return $map;
+		}
+		$map_version = $current_version;
+		$cache_key   = 'wi_custom_thankyou_reverse_map';
+		$cached      = wp_cache_get( $cache_key, 'wi_ty_map' );
+		if ( is_array( $cached ) ) {
+			$map = $cached;
+			return $map;
+		}
+		// #A1133 P1: build reverse map once per request (was LIKE+loop per permalink).
+		$map = array();
+		global $wpdb;
+		$rows = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			"SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'webinarignition_campaign_%'"
+		);
+		foreach ( (array) $rows as $option_name ) {
+			$data = get_option( $option_name );
+			if ( is_array( $data ) ) {
+				$data = json_decode( wp_json_encode( $data ), false );
+			}
+			if ( ! is_object( $data ) || empty( $data->custom_thankyou_page ) ) {
+				continue;
+			}
+			$ty_id = (int) $data->custom_thankyou_page;
+			if ( $ty_id <= 0 || isset( $map[ $ty_id ] ) ) {
+				continue;
+			}
+			$map[ $ty_id ] = isset( $data->id ) ? (int) $data->id : (int) str_replace( 'webinarignition_campaign_', '', $option_name );
+		}
+		wp_cache_set( $cache_key, $map, 'wi_ty_map', HOUR_IN_SECONDS );
+		return $map;
+	}
+}
+
 if ( ! function_exists( 'wi_lookup_campaign_id_for_custom_thankyou_page' ) ) {
 	/**
 	 * Campaign id that lists this page as custom_thankyou_page.
@@ -22,29 +72,7 @@ if ( ! function_exists( 'wi_lookup_campaign_id_for_custom_thankyou_page' ) ) {
 		if ( $post_id <= 0 ) {
 			return 0;
 		}
-		// #A1133 P1: build reverse map once per request (was LIKE+loop per permalink).
-		static $map = null;
-		if ( null === $map ) {
-			$map = array();
-			global $wpdb;
-			$rows = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-				"SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'webinarignition_campaign_%'"
-			);
-			foreach ( (array) $rows as $option_name ) {
-				$data = get_option( $option_name );
-				if ( is_array( $data ) ) {
-					$data = json_decode( wp_json_encode( $data ), false );
-				}
-				if ( ! is_object( $data ) || empty( $data->custom_thankyou_page ) ) {
-					continue;
-				}
-				$ty_id = (int) $data->custom_thankyou_page;
-				if ( $ty_id <= 0 || isset( $map[ $ty_id ] ) ) {
-					continue;
-				}
-				$map[ $ty_id ] = isset( $data->id ) ? (int) $data->id : (int) str_replace( 'webinarignition_campaign_', '', $option_name );
-			}
-		}
+		$map = wi_get_custom_thankyou_reverse_map();
 		return isset( $map[ $post_id ] ) ? (int) $map[ $post_id ] : 0;
 	}
 }

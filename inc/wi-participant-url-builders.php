@@ -84,7 +84,9 @@ if ( ! function_exists( 'wi_ty_build_live_join_url' ) ) {
 			return '';
 		}
 		if ( isset( $webinar_data->ty_webinar_url ) && 'custom' === (string) $webinar_data->ty_webinar_url && ! empty( $webinar_data->ty_werbinar_custom_url ) ) {
-			return esc_url_raw( (string) $webinar_data->ty_werbinar_custom_url );
+			// C-1: never let a tab handle leak into a link a participant forwards.
+			$_wi_custom = esc_url_raw( (string) $webinar_data->ty_werbinar_custom_url );
+			return function_exists( 'wi_participant_strip_tab_token' ) ? wi_participant_strip_tab_token( $_wi_custom ) : $_wi_custom;
 		}
 		$room = function_exists( 'wi_resolve_webinar_room_base_url' )
 			? wi_resolve_webinar_room_base_url( $webinar_data )
@@ -121,7 +123,10 @@ if ( ! function_exists( 'wi_ty_build_live_join_url' ) ) {
 		if ( WebinarignitionManager::webinarignition_is_paid_webinar( $webinar_data ) && ! empty( $webinar_data->paid_code ) ) {
 			$room = add_query_arg( md5( (string) $webinar_data->paid_code ), '', $room );
 		}
-		return $room;
+		// C-1: the join/room link must never carry the tab handle (?wi_ptab) — otherwise the room
+		// would be entered tab-bound instead of becoming browser-wide (Stufe C), and a forwarded
+		// link would carry the handle.
+		return function_exists( 'wi_participant_strip_tab_token' ) ? wi_participant_strip_tab_token( $room ) : $room;
 	}
 }
 
@@ -183,6 +188,8 @@ if ( ! function_exists( 'webinarignition_get_thankyou_confirmed_url' ) ) {
 			$_wi_ty_args['webinar'] = $webinar;
 		}
 
-		return add_query_arg( $_wi_ty_args, (string) $ty_url );
+		$wi_ty_url = add_query_arg( $_wi_ty_args, (string) $ty_url );
+		// C-1: a TY link (mail + redirects) must never carry a tab handle.
+		return function_exists( 'wi_participant_strip_tab_token' ) ? wi_participant_strip_tab_token( $wi_ty_url ) : $wi_ty_url;
 	}
 }

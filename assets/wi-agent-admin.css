@@ -11,22 +11,28 @@ body.wp-admin #wi-qa-switcher-right {
 }
 
 body.wi-agent-admin-page {
-	height: calc(100vh - var(--wp-admin--admin-bar--height, 32px));
-	height: calc(100dvh - var(--wp-admin--admin-bar--height, 32px));
-	/* B7 (2026-07-27 test): `overflow: hidden` on <body> also blocked the WP admin left menu
-	   from scrolling into view (e.g. "Collapse menu" below a long open submenu), because core
-	   relies on the document scrolling when the menu is taller than the viewport. `overflow-y:
-	   auto` keeps our own layout scroll-free in normal use (it already fits the viewport height
-	   above) while letting the page scroll when the WP menu needs the extra room. */
-	overflow-y: auto;
-	overflow-x: hidden;
+	/* FIX #menuscroll (Tobias 2026-09-29, screenshot "Settings" cut off, menu cannot scroll):
+	   the viewport lock must NEVER sit on <body>. WP core lays the left menu out as a FLOATED
+	   column (`#adminmenuwrap { position: relative; float: left }` in core's admin-menu.css;
+	   `position: absolute` only inside the <=782px auto-fold, display:none <=600px) with a
+	   `position: fixed` backdrop (`#adminmenuback { top: 0; bottom: -120px }`). An out-of-flow /
+	   fixed menu column is scrolled by the DOCUMENT, so a height + `overflow-x: hidden` lock on
+	   <body> froze it: everything below the fold ("Collapse menu", the lower entries) could not be
+	   reached, and the page itself had nothing to scroll either. The height lock now lives on the
+	   element that actually belongs to the agent (#wpbody-content below); <body> stays a normal,
+	   scrollable document, so the menu scrolls exactly as in stock WP. */
+	min-height: 100%;
 }
 
 body.wi-agent-admin-page #wpbody-content {
-	overflow: hidden;
+	/* The one height owner: it fills the space under the admin bar so the inner shell can
+	   scroll itself. NO `overflow: hidden` here — that was the second half of the trap: it
+	   clipped the absolutely positioned menu column instead of letting the document scroll. */
 	padding-bottom: 0;
-	height: 100%;
-	min-height: 0;
+	height: calc(100vh - var(--wp-admin--admin-bar--height, 32px));
+	height: calc(100dvh - var(--wp-admin--admin-bar--height, 32px));
+	min-height: 320px;
+	box-sizing: border-box;
 }
 
 .wi-agent-wrap {
@@ -185,7 +191,14 @@ body.wi-agent-admin-page #wpfooter {
 
 .wi-agent-popover {
 	position: absolute;
-	z-index: 30;
+	/* M1 (Tobias 2026-10-02, Handy-Screenshot): der Verlauf/Toolbar-Popover lag HINTER dem
+	   Chat-Dock. Gemessen auf Staging (390px, embed + standalone): Popover z-index 30,
+	   .wi-agent-dock z-index 50 (mobil, @media <=1024px Z. 2979); der Popover-Boden (bei
+	   maxTop geklemmt auf shell.height - popHeight - 8) überlappt den Composer, und
+	   elementFromPoint im Überlappungspunkt traf die TEXTAREA des Docks, nicht den Popover.
+	   Neue Ebene 60 sitzt über dem mobilen Dock (50) und unter der bereits vorhandenen
+	   Fakten-Schublade (99999) bzw. dem Settings-Modal (100000) — kein 999999 nötig. */
+	z-index: 60;
 	min-width: 220px;
 	max-width: min(420px, calc(100vw - 48px));
 	padding: 12px 14px;
@@ -212,12 +225,14 @@ body.wi-agent-admin-page #wpfooter {
 	min-width: 320px;
 	max-width: min(420px, calc(100vw - 32px));
 	overflow: visible;
-	z-index: 40;
+	/* M1: gleiche Anhebung wie .wi-agent-popover (60), damit die relative Ordnung erhalten
+	   bleibt (target 70 > base 60, geöffnetes select2 80 > target 70). */
+	z-index: 70;
 }
 
 .wi-agent-popover--target.select2-container--open,
 .wi-agent-popover--target:has(.select2-container--open) {
-	z-index: 50;
+	z-index: 80;
 }
 
 .wi-agent-popover--target select {
@@ -256,7 +271,8 @@ body.wi-agent-admin-page #wpfooter {
 	border: 1px solid #c3c4c7;
 	border-radius: 8px;
 	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-	z-index: 51;
+	/* M1: muss über dem (jetzt 70/80 hohen) Target-Popover liegen. */
+	z-index: 81;
 }
 
 .wi-agent-target-select2-dropdown .select2-results__options {
@@ -564,11 +580,24 @@ option.wi-agent-target-hc {
 	margin: 0 auto;
 }
 
+/* M3 (Tobias 2026-10-02, Handy-Screenshot): im Fokus (und mobil) kam man nicht an den
+   ganzen Inhalt. Ursache war NICHT ein fehlender Scroller — .wi-agent-stream scrollt
+   (overflow-y: auto) in jeder Ansicht — sondern die Zentrierung: der Empty-State war
+   höher als der Stream, und `justify-content: center` schiebt den Anfang oben aus dem
+   Scrollbereich heraus, wo er nicht erreichbar ist. Gemessen (390px): Empty top 150 vs
+   Stream top 203 → oberste 53px unerreichbar; 844x390 Landschaft/Fokus: Empty top -23.
+   Jetzt zentrieren automatische Außenabstände: bei Platz wird zentriert, bei Überlauf
+   fallen sie auf 0 und der Stream scrollt vom echten Anfang. EINE Mechanik — der Stream
+   ist überall der Scroller, die Toolbar/das Dock bleiben stehen. */
 .wi-agent-shell:not(.wi-agent-shell--chat-active) .wi-agent-stream {
 	display: flex;
 	flex-direction: column;
-	justify-content: center;
+	justify-content: flex-start;
 	min-height: 0;
+}
+.wi-agent-shell:not(.wi-agent-shell--chat-active) .wi-agent-empty {
+	margin-top: auto;
+	margin-bottom: auto;
 }
 
 .wi-agent-empty.is-hidden {
@@ -1237,6 +1266,9 @@ option.wi-agent-target-hc {
 	border: 1px solid #c3d4e0;
 	border-radius: 12px;
 	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+	/* M4: Anker für das schwebende Icon + Clip für das nach links wegfahrende Panel. */
+	position: relative;
+	overflow: hidden;
 }
 
 .wi-agent-actionbar[hidden] {
@@ -1250,11 +1282,193 @@ option.wi-agent-target-hc {
 	color: #50575e;
 }
 
+/* M2 (Tobias 2026-10-02, Handy-Screenshot): die CTA-Knöpfe der Aktionsleiste
+   ("Registrierungsseite", "Danke-Seite", "Webinarraum öffnen" …) standen auf schmalen
+   Displays untereinander (flex-wrap: wrap) und liefen ineinander. Gemessen vorher
+   (390px): 3 Knöpfe auf 3 Zeilen (y 491/543/595), overflow-x: visible, scroll-snap: none.
+   Sie sind jetzt EINE horizontal scrollbare Reihe — dieselbe Mechanik wie die Admin-CTAs,
+   ein Wisch statt Umbruch. Inhalte behalten ihre natürliche Breite (flex: 0 0 auto, kein
+   Umbruch im Knopf), die Leiste selbst scrollt mit dezenter Scrollbar. */
 .wi-agent-actionbar__row {
 	display: flex;
-	flex-wrap: wrap;
+	flex-wrap: nowrap;
 	align-items: center;
 	gap: 8px;
+	overflow-x: auto;
+	overflow-y: hidden;
+	-webkit-overflow-scrolling: touch;
+	overscroll-behavior-x: contain;
+	scroll-snap-type: x proximity;
+	scrollbar-width: thin;
+	scrollbar-color: rgba(0, 0, 0, 0.25) transparent;
+	padding-bottom: 2px;
+}
+
+.wi-agent-actionbar__row > * {
+	flex: 0 0 auto;
+	min-width: 0;
+	scroll-snap-align: start;
+}
+
+.wi-agent-actionbar__row .button {
+	white-space: nowrap;
+}
+
+/* Der "Settings"-Link sitzt in der Reihe; sein margin-left: auto (Basis-Regel Z. 1318)
+   würde ihn bei freiem Platz an den Rand drücken und die Reihe auseinanderreißen. */
+.wi-agent-actionbar__row .wi-agent-actionstep--settings {
+	margin-left: 0;
+}
+
+/* Dezent sichtbare Scrollbar (WebKit/Blink) — sichtbar, aber leise. */
+.wi-agent-actionbar__row::-webkit-scrollbar {
+	height: 6px;
+}
+.wi-agent-actionbar__row::-webkit-scrollbar-track {
+	background: transparent;
+}
+.wi-agent-actionbar__row::-webkit-scrollbar-thumb {
+	background: rgba(0, 0, 0, 0.22);
+	border-radius: 3px;
+}
+
+/* M4 (Tobias 2026-10-02, Handy-Screenshot): "Die großen CTA-Buttons sollen weg — sie sollen
+   sich einklappen lassen, und statt ihrer bleibt links ein schwebendes Icon."
+   Links an der Reihe sitzt ein kleiner Griff (Winkel). Ein Tipp darauf zieht Satz + Reihe
+   sanft nach links weg; an ihrer Stelle bleibt links ein rundes, schwebendes Icon (Weltkugel),
+   das die Reihe per Tipp zurückholt. Der Zustand wird pro Chat/Kampagne in localStorage
+   gemerkt (wi-agent-cta-row-collapsed_…, siehe wiActionbarApplyCollapsed in
+   assets/wi-agent-admin.js), damit die Reihe nach einem Neuladen so bleibt.
+   Kein Knopf wird entfernt — die Reihe wird nur ein- und ausgeklappt. */
+
+/* Griff + Reihe nebeneinander; die Reihe bleibt der horizontale Scroller und schrumpft mit. */
+.wi-agent-actionbar__strip {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.wi-agent-actionbar__strip .wi-agent-actionbar__row {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+/* Der Griff: klein und leise, immer am linken Rand der Reihe — er scrollt nicht mit. */
+.wi-agent-actionbar__grip {
+	flex: 0 0 auto;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 1px solid #c3d4e0;
+	border-radius: 8px;
+	background: #fff;
+	color: #2271b1;
+	cursor: pointer;
+	line-height: 1;
+}
+
+.wi-agent-actionbar__grip:hover,
+.wi-agent-actionbar__grip:focus-visible {
+	background: #f0f6fc;
+	border-color: #2271b1;
+	color: #135e96;
+}
+
+.wi-agent-actionbar__grip svg {
+	width: 16px;
+	height: 16px;
+}
+
+/* Das Panel (Satz + Griff + Reihe) fährt nach links weg und blendet dabei aus. */
+.wi-agent-actionbar__panel {
+	max-height: 480px;
+	transition: opacity 0.26s ease, transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
+		max-height 0.3s ease, visibility 0s linear 0s;
+}
+
+.wi-agent-actionbar.is-cta-collapsed .wi-agent-actionbar__panel {
+	opacity: 0;
+	transform: translateX(-18px);
+	max-height: 0;
+	visibility: hidden;
+	pointer-events: none;
+	transition: opacity 0.22s ease, transform 0.3s ease, max-height 0.3s ease,
+		visibility 0s linear 0.3s;
+}
+
+/* Das schwebende Icon: rund, 46×46 Tipp-Fläche, links über dem Composer. Nur eingeklappt
+   sichtbar und tippbar (visibility: hidden nimmt es auch aus der Tab-Reihenfolge). */
+.wi-agent-actionbar__bubble {
+	position: absolute;
+	left: 4px;
+	bottom: 4px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 46px;
+	height: 46px;
+	padding: 0;
+	border: 1px solid #c3d4e0;
+	border-radius: 50%;
+	background: #fff;
+	color: #2271b1;
+	cursor: pointer;
+	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+	opacity: 0;
+	visibility: hidden;
+	pointer-events: none;
+	transform: scale(0.55) translateX(-10px);
+	transition: opacity 0.2s ease, transform 0.28s ease, visibility 0s linear 0.3s;
+}
+
+.wi-agent-actionbar__bubble:hover,
+.wi-agent-actionbar__bubble:focus-visible {
+	background: #f0f6fc;
+	border-color: #2271b1;
+	color: #135e96;
+}
+
+.wi-agent-actionbar__bubble svg {
+	width: 24px;
+	height: 24px;
+}
+
+.wi-agent-actionbar.is-cta-collapsed .wi-agent-actionbar__bubble {
+	opacity: 1;
+	visibility: visible;
+	pointer-events: auto;
+	transform: scale(1) translateX(0);
+	transition: opacity 0.24s ease 0.18s,
+		transform 0.32s cubic-bezier(0.22, 0.61, 0.36, 1) 0.18s,
+		visibility 0s linear 0s;
+}
+
+/* Eingeklappt: die leere Karte verschwindet, ein schmaler Streifen bleibt stehen — das Icon
+   schwebt links darin, der Composer darunter bleibt frei. */
+.wi-agent-actionbar.is-cta-collapsed {
+	padding: 4px;
+	min-height: 54px;
+	background: transparent;
+	border-color: transparent;
+	box-shadow: none;
+}
+
+/* Ein offenes "Weitere Impulse"-Häkchen gehört zur Reihe — eingeklappt verschwindet es mit. */
+.wi-agent-actionbar.is-cta-collapsed > .wi-agent-ask {
+	display: none;
+}
+
+/* Wer Bewegung ablehnt, bekommt denselben Wechsel ohne Animation. */
+@media ( prefers-reduced-motion: reduce ) {
+	.wi-agent-actionbar__panel,
+	.wi-agent-actionbar__bubble,
+	.wi-agent-actionbar.is-cta-collapsed .wi-agent-actionbar__panel,
+	.wi-agent-actionbar.is-cta-collapsed .wi-agent-actionbar__bubble {
+		transition: none;
+	}
 }
 
 .wi-agent-actionstep.is-visited:not(.button-primary) {
@@ -1887,6 +2101,29 @@ option.wi-agent-target-hc {
 /* #A1294 Fluid chat: two-column layout with a persistent right-side facts panel. */
 .wi-agent-wrap {
 	max-width: 1240px;
+	/* FIX #leftedge (Tobias 2026-09-29, screenshot on a host install: the chat text began at the
+	   very left, behind the WordPress menu). In NORMAL flow core already gives the content its
+	   own gutter (`#wpcontent { padding-left: 20px; margin-left: 160px }`), so the exact cause on
+	   that install was NOT a missing offset: with the menu folded/auto-folded (core switches
+	   `#adminmenuwrap` to `position: absolute; width: 190px` at <=782px, which does overlay the
+	   content) or while its fly-out is open, the menu column can paint over the first content pixels, and the
+	   agent page started hard against that edge with no clearance of its own. This gutter is that
+	   clearance: it is deliberately modest (20px, inside the max-width box, so the right facts
+	   panel keeps its 340px) — it is a safety margin, not a claim to out-paint the menu. The
+	   admin menu stays above the content (see css/wi-wp-chrome-ceiling.css). */
+	padding-left: 20px;
+	padding-right: 20px;
+	box-sizing: border-box;
+}
+
+/* Core's own narrow-content rule (`#wpcontent { padding-left: 10px; margin-left: 0 }`) applies
+   from 782px down, so the layout already carries a gutter there and this one must not stack on
+   top of it. Only the desktop layout gets the extra 20px. */
+@media (max-width: 782px) {
+	.wi-agent-wrap {
+		padding-left: 0;
+		padding-right: 0;
+	}
 }
 .wi-agent-layout {
 	display: flex;
@@ -2230,6 +2467,54 @@ option.wi-agent-target-hc {
 	color: #1d2327;
 	font-weight: 600;
 	white-space: nowrap;
+}
+/* THEMA-wi-approved-texts (Tobias 2026-10-05): Akkordeon "Freigegebene Texte" im Faktenpanel. */
+.wi-agent-facts-panel__approved[hidden],
+.wi-agent-facts-acc--approved[hidden] {
+	display: none;
+}
+.wi-agent-approved__group {
+	padding: 12px 16px 0;
+}
+.wi-agent-approved__group-title {
+	font-size: 12px;
+	font-weight: 600;
+	color: #2271b1;
+	margin-bottom: 6px;
+}
+.wi-agent-approved__block {
+	margin: 0 0 12px;
+	padding: 8px 10px;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	background: #fff;
+}
+.wi-agent-approved__block-label {
+	font-size: 11px;
+	font-weight: 600;
+	color: #50575e;
+	margin-bottom: 4px;
+}
+.wi-agent-approved__block-text {
+	white-space: pre-wrap;
+	word-break: break-word;
+	color: #1d2327;
+	font-size: 13px;
+	line-height: 1.55;
+	margin-bottom: 8px;
+	max-height: 40vh;
+	overflow-y: auto;
+}
+.wi-agent-approved__actions {
+	display: flex;
+	gap: 8px;
+	padding: 0 16px 12px;
+}
+.wi-agent-approved__ref {
+	margin: 0;
+	padding: 0 16px 12px;
+	font-size: 12px;
+	color: #646970;
 }
 /* Display-only-Zeile im Chatfenster: gross, kopierbar, kein KI-Versand. */
 .wi-agent-msg--invite {
@@ -2981,9 +3266,8 @@ option.wi-agent-target-hc {
 	.wi-agent-composer-actions #wi-agent-send {
 		flex: 0 0 44px;
 	}
-	.wi-agent-actionbar__row {
-		flex-wrap: wrap;
-	}
+	/* M2: die Aktionsleiste bleibt EINE horizontal scrollbare Reihe (Basis-Regel) —
+	   der frühere flex-wrap: wrap hier wird bewusst NICHT mehr gesetzt. */
 
 	/* Top row stays ONE row (Tobias 2026-07-26): the icons were dropping onto a second
 	   line, which pushed the chat down and made the header look broken. Icons keep their
@@ -3019,20 +3303,20 @@ option.wi-agent-target-hc {
 
 	/* Bottom row: nothing may be clipped. Every child wraps, not just .button — the
 	   confirm button carries its own class and was being cut off mid-word. */
+	/* M2: .wi-agent-actionbar__row bleibt hier bewusst AUSgenommen — sie ist der
+	   horizontale Scroller (Basis-Regel) und darf nicht auf overflow-x: visible /
+	   flex: 0 1 auto / white-space: normal zurückfallen. Composer bleibt wie bisher. */
 	.wi-agent-dock,
 	.wi-agent-composer-bar,
-	.wi-agent-composer-actions,
-	.wi-agent-actionbar__row {
+	.wi-agent-composer-actions {
 		min-width: 0;
 		overflow-x: visible;
 	}
-	.wi-agent-composer-actions > *,
-	.wi-agent-actionbar__row > * {
+	.wi-agent-composer-actions > * {
 		flex: 0 1 auto;
 		min-width: 0;
 	}
-	.wi-agent-composer-actions .button,
-	.wi-agent-actionbar__row .button {
+	.wi-agent-composer-actions .button {
 		white-space: normal;
 	}
 }
@@ -3193,6 +3477,18 @@ option.wi-agent-target-hc {
 .wi-agent-empty--awaiting-choice #wi-agent-shortpath,
 .wi-agent-empty--awaiting-choice #wi-agent-empty-openers,
 .wi-agent-empty--awaiting-choice #wi-agent-empty-chips {
+	display: none;
+}
+
+/* B2/B3 (Tobias 2026-10-05): "Was sollen wir gestalten?" und die beiden Buttons gehören NUR
+   auf den ersten Screen. Sobald der Host entschieden hat (Knopf gedrückt / ein Zug gelaufen),
+   fällt der obere Pitch weg — dann steht das Neue sofort oben, statt dass er den schon
+   gelesenen Text nochmal überfliegt und sich im Scrollen verliert. */
+.wi-agent-empty--decided .wi-agent-empty-kicker,
+.wi-agent-empty--decided .wi-agent-empty-title,
+.wi-agent-empty--decided .wi-agent-empty-lead,
+.wi-agent-empty--decided .wi-agent-empty-scope,
+.wi-agent-empty--decided #wi-agent-choice {
 	display: none;
 }
 

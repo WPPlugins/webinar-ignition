@@ -39,6 +39,36 @@
 	var wiAskedLiveDate = false;
 	var previewInFlight = false;
 	var previewAbortCtrl = null;
+	// FIX #sendhang (Tobias 2026-09-29: "es schickt nicht ab, wenn etwas bei Create eingegeben
+	// wurde"). Measured cause: doChatTurn() never sends while wiAgentBusy() is true — it QUEUES
+	// the message and only prints a note. wiAgentBusy() reads previewInFlight, and that flag was
+	// reset in exactly one place: doChatTurn()'s .finally, and there only `if ( previewAbortCtrl
+	// === myCtrl )`. Every path that clears/overwrites previewAbortCtrl first (an early return, a
+	// second turn replacing the controller, a browser without AbortController) left the flag TRUE
+	// forever: the arrow appeared, typing worked, and every send was silently swallowed into the
+	// queue. The stamp below lets the SAME flag heal itself instead of trusting every path to
+	// remember the reset — the turn that owns it also owns the release.
+	var wiChatTurnStartedAt = 0;
+	// Upper bound for one chat turn. MUST sit behind the request's own deadline below
+	// (chatDeadline = WI_BUILDING_HARD_CAP_MS + 10000), or a perfectly healthy long turn would be
+	// declared dead while it is still running — and the next send would start a SECOND request in
+	// parallel. The value is assigned only AFTER WI_BUILDING_HARD_CAP_MS is defined (see there);
+	// a `var` assignment up here would read `undefined` (hoisting) and the net would never fire.
+	var WI_CHAT_TURN_MAX_MS = 0;
+	function wiChatTurnIsStale() {
+		return !! previewInFlight && wiChatTurnStartedAt > 0 && ( Date.now() - wiChatTurnStartedAt ) > WI_CHAT_TURN_MAX_MS;
+	}
+	// Releases the turn. `ctrl` is the controller that owns the flag: without it (or with a
+	// matching one) the release always happens — a missing/foreign controller must never keep
+	// the composer locked.
+	function wiReleaseChatTurn( ctrl ) {
+		if ( ctrl && previewAbortCtrl && previewAbortCtrl !== ctrl ) { return false; }
+		if ( ! previewInFlight && ! previewAbortCtrl ) { return false; }
+		previewInFlight = false;
+		previewAbortCtrl = null;
+		wiChatTurnStartedAt = 0;
+		return true;
+	}
 	var threadLog = [];
 	var sessionRestoring = false;
 	// Set while restoreAgentSessionFromServerIfEmpty()'s async server GET is in flight, so an
@@ -114,6 +144,10 @@
 	var WI_BUILDING_HARD_CAP_MS = 1200000; // 20 min
 	// #task1: how often the watchdog re-checks a build that is still legitimately running.
 	var WI_BUILDING_CHECK_MS = 30000; // 30 s
+	// FIX #sendhang: the chat turn's own safety net, DERIVED from the request deadline so it can
+	// never fire while the request is still alive (wiAgentBusy's stale check reads this).
+	// chatDeadline = WI_BUILDING_HARD_CAP_MS + 10000; +30s keeps a margin behind it.
+	WI_CHAT_TURN_MAX_MS = WI_BUILDING_HARD_CAP_MS + 30000;
 	// #task1 (2026-08-28, Prüfer-Befund 1): the marker hangs on the REAL lifecycle of the build
 	// requests, not on wiBuilding. wiBuildFetch() increments it right before each build fetch
 	// (wi_preview_plan, then wi_apply_plan) and decrements it in .finally(), so it is reliably
@@ -127,6 +161,16 @@
 	// button that starts a new generation is gated on this (see wiSyncBusyState), so a click
 	// during a running turn/build can never start a second one.
 	function wiAgentBusy() {
+		// FIX #sendhang: a previewInFlight nobody released must not lock the composer forever —
+		// the same "stuck flag" idea the build watchdog above already uses. Checked here (the one
+		// place every gate reads) so it heals for the button, Enter and the chip handlers alike.
+		// The dead request is ABORTED first (#FUND-1, Prüfer 2026-09-29): releasing the flag alone
+		// would let a zombie turn land its reply after the next one, or even fire a second
+		// build handoff. Abort, then release.
+		if ( wiChatTurnIsStale() ) {
+			try { if ( previewAbortCtrl ) { previewAbortCtrl.abort(); } } catch ( e ) {}
+			wiReleaseChatTurn( previewAbortCtrl );
+		}
 		return !! wiBuilding || !! previewInFlight || wiBuildInFlightCount > 0;
 	}
 	// #task3 (2026-08-28): the host's parked (generated, not yet approved) text pack, read once on
@@ -369,6 +413,7 @@
 			{ btn: 'wi-agent-ideas-pill', pop: 'wi-agent-popover-ideas' },
 			{ btn: 'wi-agent-toolbar-help', pop: 'wi-agent-popover-help' },
 			{ btn: 'wi-agent-toolbar-more', pop: 'wi-agent-popover-more' },
+			{ btn: 'wi-agent-toolbar-history', pop: 'wi-agent-popover-history' },
 			{ btn: 'wi-agent-target-pill', pop: 'wi-agent-popover-target' }
 		];
 		map.forEach( function ( row ) {
@@ -393,6 +438,12 @@
 					return;
 				}
 				toggleAgentPopover( row.pop, btn );
+				// Verlauf: Der Popover geht sofort auf (wie das Frage-Icon). Die Liste lädt
+				// erst danach — schlägt das Laden fehl, bleibt der Popover offen und zeigt
+				// im catch den Leer-Zustand (siehe loadHistorySessionsList).
+				if ( 'wi-agent-toolbar-history' === row.btn && openPopoverId === row.pop ) {
+					loadHistorySessionsList();
+				}
 			} );
 		} );
 		document.addEventListener( 'click', function () {
@@ -1981,7 +2032,6 @@
 	}
 
 	function initAgentHistoryUi() {
-		var btn = $( 'wi-agent-toolbar-history' );
 		// Starting a new webinar is its own toolbar affordance (the "+" next to the clock),
 		// matching the WP admin-bar "+ New" and the "new chat" plus icon in every major AI tool.
 		// The history (clock) dropdown now lists only past sessions.
@@ -2034,41 +2084,9 @@
 				}
 			} );
 		}
-		if ( ! btn ) {
-			return;
-		}
-		var hoverTimer = null;
-		btn.addEventListener( 'mouseenter', function () {
-			if ( ! window.matchMedia( '(hover: hover) and (pointer: fine)' ).matches ) {
-				return;
-			}
-			if ( hoverTimer ) {
-				window.clearTimeout( hoverTimer );
-			}
-			hoverTimer = window.setTimeout( function () {
-				loadHistorySessionsList().then( function () {
-					if ( openPopoverId !== 'wi-agent-popover-history' ) {
-						toggleAgentPopover( 'wi-agent-popover-history', btn );
-					}
-				} );
-			}, 180 );
-		} );
-		btn.addEventListener( 'mouseleave', function () {
-			if ( hoverTimer ) {
-				window.clearTimeout( hoverTimer );
-				hoverTimer = null;
-			}
-		} );
-		btn.addEventListener( 'click', function ( ev ) {
-			ev.stopPropagation();
-			if ( openPopoverId === 'wi-agent-popover-history' ) {
-				closeAgentPopover();
-				return;
-			}
-			loadHistorySessionsList().then( function () {
-				toggleAgentPopover( 'wi-agent-popover-history', btn );
-			} );
-		} );
+		// Der Klick auf den Verlauf läuft seit 2026-10-02 über initAgentPopovers(), damit er
+		// sich genau wie das Frage-Icon verhält: Klick auf → zu, Klick wieder → auf. Kein
+		// Hover-Öffnen mehr (vorher öffnete 180 ms Hover und hing zusätzlich am Laden).
 	}
 
 	function logThreadEntry( entry ) {
@@ -3486,6 +3504,58 @@
 		}
 	}
 
+	// M4 (Tobias 2026-10-02, Handy-Screenshot): "Die großen CTA-Buttons sollen weg — sie sollen
+	// sich einklappen lassen, und statt ihrer bleibt links ein schwebendes Icon." Der Zustand
+	// liegt in localStorage, pro Chat bzw. Kampagne (fe<id>) — damit die Reihe nach einem
+	// Neuladen so bleibt, wie der Host sie verlassen hat. Nichts wird still entfernt: die
+	// Knöpfe bleiben voll funktionsfähig, sie sind nur ein- bzw. ausgeklappt.
+	function wiActionbarCollapsedStorageKey() {
+		return 'wi-agent-cta-row-collapsed_u' + ( cfg.userId || 0 ) + '_' + ( getActiveSessionId() || '' );
+	}
+
+	function wiActionbarReadCollapsed() {
+		try {
+			return '1' === localStorage.getItem( wiActionbarCollapsedStorageKey() );
+		} catch ( e ) {
+			return false;
+		}
+	}
+
+	function wiActionbarWriteCollapsed( collapsed ) {
+		try {
+			if ( collapsed ) {
+				localStorage.setItem( wiActionbarCollapsedStorageKey(), '1' );
+			} else {
+				localStorage.removeItem( wiActionbarCollapsedStorageKey() );
+			}
+		} catch ( e ) {
+			/* quota / private mode */
+		}
+	}
+
+	// Setzt nur die Anzeige + die ARIA-Zustände. `persist` schreibt zusätzlich nach localStorage —
+	// beim Wiederherstellen nach einem Render absichtlich NICHT, sonst würde ein gemerkter
+	// Zustand als frische Nutzer-Entscheidung neu geschrieben.
+	function wiActionbarApplyCollapsed( bar, collapsed, persist ) {
+		if ( ! bar ) { return; }
+		collapsed = !! collapsed;
+		bar.classList.toggle( 'is-cta-collapsed', collapsed );
+		var grip = bar.querySelector( '.wi-agent-actionbar__grip' );
+		var bubble = bar.querySelector( '.wi-agent-actionbar__bubble' );
+		if ( grip ) { grip.setAttribute( 'aria-expanded', collapsed ? 'false' : 'true' ); }
+		if ( bubble ) { bubble.setAttribute( 'aria-expanded', collapsed ? 'true' : 'false' ); }
+		if ( persist ) { wiActionbarWriteCollapsed( collapsed ); }
+	}
+
+	// Vom Host ausgelöst (Tipp/Tastatur). Der Fokus darf nicht ins Nichts fallen: eingeklappt
+	// wandert er auf das Icon, aufgeklappt zurück auf den Griff.
+	function wiActionbarSetCollapsed( bar, collapsed ) {
+		wiActionbarApplyCollapsed( bar, collapsed, true );
+		if ( ! bar ) { return; }
+		var target = bar.querySelector( collapsed ? '.wi-agent-actionbar__bubble' : '.wi-agent-actionbar__grip' );
+		if ( target ) { target.focus(); }
+	}
+
 	// #0o "Mehr Impulse: Erledigtes raus, Fehlendes rein" — the server derives the REAL open work
 	// for this campaign (wi-capability-kernel.php open_tasks_for_campaign()) and ships it as
 	// built.open_tasks. Kept at module scope because wiOpenMorePulsesAsk() runs later, on the
@@ -3515,8 +3585,17 @@
 		} else if ( changed && changed.any ) {
 			lead = cfg.i18n.actionbarChangedHere || 'Applied. This is where it changed:';
 		}
-		var html = '<p class="wi-agent-actionbar__lead">' + esc( lead ) + '</p>';
-		html += '<div class="wi-agent-actionbar__row">';
+		// M4: Griff (einklappen) + schwebendes Icon (aufklappen). Bewusst Inline-SVGs statt einer
+		// neuen Icon-Bibliothek — currentColor, damit die WP-Blautöne aus dem CSS greifen.
+		var wiActionbarChevronSvg = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5"></path></svg>';
+		var wiActionbarGlobeSvg = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3c2.5 2.7 2.5 15.3 0 18"></path><path d="M12 3c-2.5 2.7-2.5 15.3 0 18"></path></svg>';
+		var collapseLabel = cfg.i18n.actionbarCollapse || 'Buttons einklappen';
+		var expandLabel   = cfg.i18n.actionbarExpand || 'Buttons einblenden';
+		var html = '<div class="wi-agent-actionbar__panel">';
+		html += '<p class="wi-agent-actionbar__lead">' + esc( lead ) + '</p>';
+		html += '<div class="wi-agent-actionbar__strip">';
+		html += '<button type="button" class="wi-agent-actionbar__grip" aria-expanded="true" aria-controls="wi-agent-actionbar-row" aria-label="' + escAttr( collapseLabel ) + '" title="' + escAttr( collapseLabel ) + '">' + wiActionbarChevronSvg + '</button>';
+		html += '<div class="wi-agent-actionbar__row" id="wi-agent-actionbar-row">';
 		pages.forEach( function ( s, i ) {
 			var isChanged = !! ( changed && changed[ s.key ] );
 			var cls = 'button wi-agent-actionstep wi-agent-actionstep--page' + ( isChanged ? ' is-changed' : '' );
@@ -3529,9 +3608,23 @@
 		if ( built.edit_url ) {
 			html += '<a class="wi-agent-actionstep--settings" href="' + escAttr( built.edit_url ) + '" target="_blank" rel="noopener">' + esc( cfg.i18n.openSettings || 'Settings' ) + '</a>';
 		}
-		html += '</div>';
+		html += '</div>'; // .wi-agent-actionbar__row
+		html += '</div>'; // .wi-agent-actionbar__strip
+		html += '</div>'; // .wi-agent-actionbar__panel
+		html += '<button type="button" class="wi-agent-actionbar__bubble" aria-expanded="false" aria-controls="wi-agent-actionbar-row" aria-label="' + escAttr( expandLabel ) + '" title="' + escAttr( expandLabel ) + '">' + wiActionbarGlobeSvg + '</button>';
 		bar.innerHTML = html;
 		bar.hidden = false;
+		// Der gemerkte Zustand wird nach JEDEM Render wiederhergestellt (auch wenn danach ein
+		// neues Build-Ergebnis dieselbe Leiste neu füllt) — aber ohne erneut zu speichern.
+		wiActionbarApplyCollapsed( bar, wiActionbarReadCollapsed(), false );
+		var gripBtn = bar.querySelector( '.wi-agent-actionbar__grip' );
+		if ( gripBtn ) {
+			gripBtn.addEventListener( 'click', function () { wiActionbarSetCollapsed( bar, true ); } );
+		}
+		var bubbleBtn = bar.querySelector( '.wi-agent-actionbar__bubble' );
+		if ( bubbleBtn ) {
+			bubbleBtn.addEventListener( 'click', function () { wiActionbarSetCollapsed( bar, false ); } );
+		}
 		// Start the walkthrough on the page that actually moved, not blindly on page 1 —
 		// that is the page the host wants to check after an apply.
 		var startIdx = 0;
@@ -3631,8 +3724,26 @@
 			empty.classList.remove( 'is-hidden' );
 			wiSyncResumedEmptyState( empty );
 		}
+		wiSyncEmptyDecided( empty );
 		wiSyncEmptyChoice();
 		syncDockLayout();
+	}
+
+	/**
+	 * B2/B3 (Tobias 2026-10-05): Der obere Pitch ("Was sollen wir gestalten?" + Buttons) gehört
+	 * nur auf den ersten Screen. Sobald der Host entschieden hat, blenden wir ihn aus — das Neue
+	 * steht dann oben. Zwei Signale für "entschieden": (a) ein Zug ist gelaufen (Thread hat
+	 * Nachrichten), (b) der Ziel-Knopf ist gesperrt/gesetzt (Knopf gedrückt oder Deep-Link).
+	 * Kein Fremdzustand: wir lesen nur, was die Seite schon führt.
+	 */
+	function wiSyncEmptyDecided( empty ) {
+		if ( ! empty ) { return; }
+		var thread = $( 'wi-agent-thread' );
+		var hasMsgs = ! ! ( thread && thread.children && thread.children.length > 0 );
+		var sel = $( 'wi-agent-target' );
+		var targetChosen = ! ! ( sel && sel.value );
+		var decided = hasMsgs || targetChosen || !! wiTargetLocked;
+		empty.classList.toggle( 'wi-agent-empty--decided', decided );
 	}
 
 	/**
@@ -3742,9 +3853,13 @@
 		var show = wiShouldShowEmptyChoice();
 		block.hidden = ! show;
 		empty.classList.toggle( 'wi-agent-empty--awaiting-choice', show );
+		// B2/B3 (Tobias 2026-10-05): Der obere Pitch fällt weg, sobald entschieden wurde — auch
+		// wenn nur der Ziel-Knopf gesetzt wurde (Knopf "Neues Webinar"). Deshalb hier mitziehen.
+		wiSyncEmptyDecided( empty );
 		if ( ! hasWebinars ) {
 			// Nothing to improve yet — no choice to make, go straight to "create new".
 			wiLockTargetPill();
+			wiSyncEmptyDecided( empty );
 		}
 	}
 	function wiInitEmptyChoice() {
@@ -4150,8 +4265,8 @@
 				// then produces a fresh turn in its place, so the draft cart reflects the update.
 				if ( previewInFlight && previewAbortCtrl ) {
 					try { previewAbortCtrl.abort(); } catch ( e ) {}
-					previewAbortCtrl = null;
-					previewInFlight = false;
+					// FIX #sendhang: release through the one helper so the stamp is cleared too.
+					wiReleaseChatTurn( null );
 					wiSyncBusyState();
 				}
 				var tgt = ( typeof turnIndex === 'number' ) ? threadLog[ turnIndex ] : null;
@@ -4782,23 +4897,13 @@
 			host.appendChild( b );
 		} );
 	}
-	// P131/2 "Short and done today" — its own way in, not a fourth opener.
-	// The three openers ask how much material the host already has; this asks what
-	// kind of webinar they want. Two different questions, so two separate blocks.
+	// B1 (Tobias 2026-10-05): Der "Schnellstart / Kurz und heute erledigt"-Block wurde ENTFERNT.
+	// Er hatte nichts dahinter und drehte sich im Kreis mit den Fragen. Es gibt keinen
+	// Shortcut-Knopf mehr; schnell wird es erst, wenn die Daten fertig sind.
+	// Die frühere Funktion syncShortPath() und ihr Aufruf sind mit dem Block entfallen.
 	function syncShortPath() {
-		var box = $( 'wi-agent-shortpath' );
-		if ( ! box ) { return; }
-		// Only when a NEW webinar is being built — "start short" makes no sense as
-		// an answer to improving a webinar that already exists.
-		box.hidden = !! ( effectiveSessionWebinarId() > 0 || sessionDraftTitle() );
-		if ( box.__wiBound ) { return; }
-		box.__wiBound = true;
-		var btn = $( 'wi-agent-shortpath-btn' );
-		if ( ! btn ) { return; }
-		btn.addEventListener( 'click', function () {
-			var msg = cfg.i18n.shortPathMsg || '';
-			if ( msg ) { doChatTurn( msg ); }
-		} );
+		// absichtlich leer — der Block existiert nicht mehr. Bleibt als No-op stehen, damit
+		// ein alter Aufruf an keiner Stelle einen ReferenceError wirft.
 	}
 	// "It feels stuck" — the conversation is tangled, the facts are not (#A1268).
 	// Start a clean thread but carry everything the host already told us.
@@ -5942,6 +6047,49 @@
 			return ! ( o && WI_PAGE_STEP_OPTION_RE.test( String( o ) ) );
 		} );
 	}
+	// #Ausweich-Chip (Tobias 2026-09-30): der Relay haengt an jede inhaltliche Frage den
+	// Ausweich-Chip "Hab ich unten geschrieben". Wer ihn antippt, HAT schon getippt — der Klick
+	// muss also den Feldinhalt absenden, nicht das Chip-Label ans Modell schicken (sonst stirbt
+	// der getippte Text im geleerten Feld und das Modell fragt erneut). Das Web-Frontend
+	// (wi-prompter.js, wipIsLocalOnlyOption/wipHandleLocalOnlyOption) loest das laengst; hier wird
+	// dasselbe Muster wortgleich uebernommen. Nur EXAKTE Labels (kein Teilstring-Treffer) — eine
+	// echte inhaltliche Antwort darf nie versehentlich lokal beantwortet werden.
+	var WI_LOCAL_ONLY_OPTION_PATTERNS = [
+		/^hab(e)?\s+ich\s+(unten\s+)?(schon\s+)?(rein)?geschrieben$/,
+		/^steht\s+(schon\s+)?unten$/,
+		/^(it'?s\s+|i'?ve\s+)?(already\s+)?(written|typed)\s+(it\s+)?(below|in the box)$/,
+		// Pruefer-Befund 2026-09-30: die Vergangenheitsform "I wrote it below" ist die im Prompt
+		// genannte englische Fassung und fehlte (nur "written/typed" traf) — ein englischer Host
+		// verlor damit seinen getippten Text.
+		/^i\s+(?:have\s+)?(?:already\s+)?(?:wrote|typed)\s+(?:it\s+)?(?:below|in the box)$/,
+		/^ich\s+erg[äa]nze\s+(noch\s+)?(etwas|was)( dazu)?$/,
+		/^ich\s+schreib(e)?\s+(noch\s+)?(etwas|was)\s+dazu$/,
+		/^ich\s+formuliere\s+(das|es)\s+anders$/,
+		/^ich\s+tippe\s+(das|es)?\s*(unten\s+)?selbst$/,
+		/^ich\s+schreib'?s\s+(unten\s+)?selbst$/,
+		/^i'?ll\s+add\s+something$/,
+		/^i'?ll\s+write\s+(that|it)\s+myself$/,
+		/^i'?ll\s+(rephrase|reword|formulate)\s+(that|it)\s+differently$/,
+		/^i'?ll\s+type\s+it\s+(below\s+)?myself$/
+	];
+	function wiIsLocalOnlyOption( label ) {
+		var t = String( label || '' ).trim().toLowerCase().replace( /[.!]+$/, '' );
+		if ( ! t ) { return false; }
+		return WI_LOCAL_ONLY_OPTION_PATTERNS.some( function ( re ) { return re.test( t ); } );
+	}
+	// Feld hat Text -> diesen absenden (doChatTurn raeumt das Feld selbst auf und rendert die
+	// Host-Bubble). Feld leer -> nur fokussieren + EINE kurze Statuszeile, KEIN Modell-Zug, die
+	// Chips bleiben stehen (damit "tippen, dann Chip" funktioniert).
+	function wiHandleLocalOnlyOption() {
+		var ta = $( 'wi-agent-intent' );
+		if ( ta && String( ta.value || '' ).trim() ) {
+			var text = String( ta.value || '' ).trim();
+			doChatTurn( text );
+			return;
+		}
+		if ( ta ) { ta.focus(); }
+		setStatus( cfg.i18n.typeItBelow || 'Sure, just type it below.' );
+	}
 	// Tobias 2026-09-15: ein optionaler empfohlener nächster Schritt (res.next_step, neues
 	// Server-Feld) wird als EIN hervorgehobener Chip an den Anfang der Options-Zeile gestellt
 	// (WP-Admin-Primary). Fehlt das Feld, bleibt alles exakt wie zuvor (Rückwärtskompatibilität).
@@ -5962,7 +6110,7 @@
 			ns.className = 'button button-primary wi-fluid-optrow__next';
 			ns.style.cssText = 'border-radius:16px;white-space:normal;height:auto;padding:6px 14px;box-shadow:0 1px 0 rgba(0,0,0,.1);font-weight:600;';
 			ns.textContent = step;
-			ns.addEventListener( 'click', function () { doChatTurn( step ); } );
+			ns.addEventListener( 'click', function () { doChatTurn( step, { flowChoice: step } ); } );
 			row.appendChild( ns );
 		}
 		opts.forEach( function ( o ) {
@@ -5972,10 +6120,58 @@
 			b.className = 'button';
 			b.style.cssText = 'border-radius:16px;white-space:normal;height:auto;padding:6px 14px;';
 			b.textContent = o;
-			b.addEventListener( 'click', function () { doChatTurn( o ); } );
+			b.addEventListener( 'click', function () {
+				if ( wiIsLocalOnlyOption( o ) ) { wiHandleLocalOnlyOption(); return; }
+				// DER FLUSS-RUECKWEG (Tobias 2026-10-06): der Chip meldet sich als Wahl —
+				// welcher Schritt war offen (wiChatFlowStep aus der letzten Antwort), welcher
+				// Chip wurde gedrueckt. Der Relay rechnet damit exakt statt zu raten.
+				doChatTurn( o, { flowChoice: o } );
+			} );
 			row.appendChild( b );
 		} );
 		thread.appendChild( row );
+	}
+
+	// S9 (Tobias 2026-10-08): die dezente Positions-Zeile — DASSELBE Muster wie der Prompter
+	// (wipFlowHintText/.wip-flow-hint), hier fuer das Studio. Sie zeigt, wo im Fluss der Host
+	// steht (flow.jetzt) und was schon fertig ist (flow.fertig); die Werte sind Slugs und werden
+	// ueber `oberflaeche.schritte` zu Namen. Reine Funktion ohne DOM/Netz, damit sie aus dem
+	// Datei-Text pruefbar bleibt (scripts/wi-mini-flow-wire-test.php). '' heisst: nichts zeigen.
+	function wiFlowHintText( flow, stepLabel, doneLabel, namen ) {
+		if ( ! flow ) { return ''; }
+		var stepWord = stepLabel ? String( stepLabel ) : 'Schritt';
+		var doneWord = doneLabel ? String( doneLabel ) : 'fertig';
+		var tabelle = ( namen && typeof namen === 'object' ) ? namen : {};
+		var nameOf = function ( id ) {
+			var s = String( id || '' );
+			return ( tabelle[ s ] && String( tabelle[ s ] ) ) ? String( tabelle[ s ] ) : s;
+		};
+		var parts = [];
+		if ( flow.jetzt ) { parts.push( stepWord + ': ' + nameOf( flow.jetzt ) ); }
+		if ( flow.fertig && flow.fertig.length && typeof flow.fertig.join === 'function' ) {
+			parts.push( doneWord + ': ' + flow.fertig.map( nameOf ).join( ', ' ) );
+		}
+		return parts.join( ' \u00b7 ' );
+	}
+	// Setzt die Positions-Zeile unter die letzte Antwort. Leer (kein flow.jetzt) = keine Zeile;
+	// eine alte Zeile wird vorher entfernt, damit sie nicht stapelt (Muster: wip-flow-hint).
+	function wiRenderFlowHint( flow, oberflaeche ) {
+		var thread = $( 'wi-agent-thread' );
+		if ( ! thread ) { return; }
+		var old = thread.querySelector( '.wi-flow-hint' );
+		if ( old ) { old.remove(); }
+		var o = ( oberflaeche && typeof oberflaeche === 'object' ) ? oberflaeche : {};
+		var texte = ( o.texte && typeof o.texte === 'object' ) ? o.texte : {};
+		var schritte = ( o.schritte && typeof o.schritte === 'object' ) ? o.schritte : {};
+		var text = wiFlowHintText( flow, texte.step, texte.done, schritte );
+		if ( ! text ) { return; }
+		var hint = document.createElement( 'div' );
+		hint.className = 'wi-flow-hint';
+		// Dieselbe dezente Optik wie .wip-flow-hint (Prompter), inline — Studio/Mini tragen
+		// dieses Stylesheet nicht, so bleibt die Zeile unabhaengig vom Theme ruhig.
+		hint.style.cssText = 'font-size:11px;line-height:1.4;color:#8a8f98;margin:-8px 0 12px;';
+		hint.textContent = text;
+		thread.appendChild( hint );
 	}
 
 	// WP-3 (2026-09-05): persistenter Datenschutz-Banner. While a privacy question is open
@@ -6271,6 +6467,41 @@
 	// wird angehalten und der Zähler zurückgesetzt. Eine echte Host-Nachricht (doChatTurn ohne
 	// { hidden }) setzt den Zähler ohnehin sofort zurück — siehe Kopf von doChatTurn.
 	var wiTaskLoopCount = 0;
+	// DER FLUSS (Tobias 2026-10-06): der zuletzt offene Register-Schritt. Ein Chip-Klick
+	// meldet ihn zusammen mit dem Chip als flow_step/flow_choice — dann rechnet der Relay
+	// exakt, statt den Weg aus dem Chip-Text zu erraten.
+	var wiChatFlowStep = '';
+	// DIE STRECKE (Tobias 2026-10-08): welche Route (standard/evergreen) laeuft — aus
+	// res.flow.strecke der letzten Antwort, genau wie wiChatFlowStep. Reist als flow_strecke;
+	// ohne Strecke in der Antwort wird der alte Stand GELOESCHT (wie beim Schritt).
+	var wiChatFlowStrecke = '';
+	// DIE SITZUNGS-KENNUNG (Tobias 2026-10-08): dasselbe Muster wie im Prompter
+	// (inc/wi-prompter/wi-prompter.js wipFlowSessionId): 16 Byte aus crypto, Hex, einmal
+	// erzeugt und in localStorage gemerkt. Der Schlüssel ist je Tuer eigener (der Relay
+	// erinnert die Position unter EINER Kennung). Ohne localStorage: keine Kennung — der
+	// Relay faellt dann auf die reine Ableitung aus den Fakten zurueck.
+	function wiChatFlowSessionId() {
+		try {
+			var k = 'wiStudioFlowSid_v1';
+			var v = localStorage.getItem( k );
+			if ( v && /^[a-f0-9]{8,32}$/i.test( v ) ) { return v; }
+			var neu = '';
+			try {
+				if ( window.crypto && window.crypto.getRandomValues ) {
+					var buf = new Uint8Array( 16 );
+					window.crypto.getRandomValues( buf );
+					for ( var i = 0; i < buf.length; i++ ) { neu += ( '0' + buf[ i ].toString( 16 ) ).slice( -2 ); }
+				}
+			} catch ( e ) { /* Rueckfall unten */ }
+			if ( ! neu ) {
+				neu = ( Date.now().toString( 16 ) + Math.random().toString( 16 ).slice( 2 ) ).slice( 0, 32 );
+			}
+			localStorage.setItem( k, neu );
+			return neu;
+		} catch ( e ) {
+			return '';
+		}
+	}
 	var WI_TASK_LOOP_CAP = 6;
 	function doChatTurn( message, opts ) {
 		message = ( message || '' ).replace( /^\s+|\s+$/g, '' );
@@ -6280,6 +6511,15 @@
 		// [[wi-task-continue]] (hidden) läuft weiter, ohne den Zähler zurückzusetzen.
 		var hidden = !! ( opts && opts.hidden );
 		if ( ! hidden ) { wiTaskLoopCount = 0; }
+		// DER FLUSS (Tobias 2026-10-06): ein Chip-Klick meldet den offenen Schritt + den
+		// gedrueckten Chip. Getippter Text bleibt unveraendert.
+		var flowChoice = ( opts && opts.flowChoice ) ? String( opts.flowChoice ) : '';
+		var flowStep = ( flowChoice && wiChatFlowStep ) ? String( wiChatFlowStep ) : '';
+		// DIE STRECKE + SITZUNG (Tobias 2026-10-08): die Strecke aus der letzten Antwort,
+		// die Sitzung stabil je Browser (Muster wie im Prompter). Beide reisen in JEDEM Zug
+		// mit — leere Werte ignoriert der Server (additiv).
+		var flowStrecke = wiChatFlowStrecke || '';
+		var flowSession = wiChatFlowSessionId();
 		// B8 (2026-07-27 test): without the learning-hint checkbox the send/confirm buttons were
 		// only greyed out — the message still got echoed into the thread and the box still cleared
 		// before the (async) consent gate ran further down. Stop here, before any visible side
@@ -6340,6 +6580,9 @@
 		ensureConsent().then( function ( ok ) {
 			if ( ! ok ) { return; }
 			previewInFlight = true;
+			// FIX #sendhang: stamp the owning turn so a flag nobody releases can be recognised as
+			// stale by wiAgentBusy() instead of locking the composer for the rest of the session.
+			wiChatTurnStartedAt = Date.now();
 			wiSyncBusyState();
 			var myCtrl = ( typeof AbortController !== 'undefined' ) ? new AbortController() : null;
 			previewAbortCtrl = myCtrl;
@@ -6368,9 +6611,17 @@
 			// are different acts, so they must never show the same busy line — otherwise
 			// the host cannot tell whether anything is actually being written.
 			wiShowThinking( cfg.i18n.statusChatThinking || '' );
-			api( '/chat', 'POST', { message: message, facts: wiFluidFacts, recent: wiRecentForRequest(), target_id: seededId, source_id: srcId, protected: wiProtectedList().filter( function ( k ) { return k !== wiEditKey; } ), images: wiPendingImages.map( function ( im ) { return { media_type: im.media_type, data: im.data }; } ) }, myCtrl ? myCtrl.signal : undefined ).then( function ( res ) {
+			api( '/chat', 'POST', { message: message, facts: wiFluidFacts, recent: wiRecentForRequest(), target_id: seededId, source_id: srcId, protected: wiProtectedList().filter( function ( k ) { return k !== wiEditKey; } ), images: wiPendingImages.map( function ( im ) { return { media_type: im.media_type, data: im.data }; } ), flow_step: flowStep, flow_choice: flowChoice, flow_strecke: flowStrecke, flow_session: flowSession }, myCtrl ? myCtrl.signal : undefined ).then( function ( res ) {
 				wiHideThinking();
 			if ( res && res.ok ) {
+				// DER FLUSS (Tobias 2026-10-06): den offenen Schritt dieser Antwort merken —
+				// der naechste Chip-Klick meldet ihn zurueck. KEIN flow in der Antwort heisst
+				// "kein Register-Schritt" — dann wird der alte Stand GELOESCHT, sonst reiste
+				// er bei einem spaeteren Chip faelschlich mit (Pruefer-Fund 5).
+				wiChatFlowStep = ( res.flow && res.flow.jetzt ) ? String( res.flow.jetzt ) : '';
+				// DIE STRECKE aus derselben Antwort merken — der naechste Zug meldet sie als
+				// flow_strecke zurueck. Kein flow => alter Stand wird geleert (wie beim Schritt).
+				wiChatFlowStrecke = ( res.flow && res.flow.strecke ) ? String( res.flow.strecke ) : '';
 				// Images rode along with THIS message — but only clear them when the turn
 				// actually reached the model. Hold turns (privacy_hold, capacity_notice,
 				// license_notice, gentle_pause) return ok:true without ever seeing the
@@ -6464,6 +6715,10 @@
 							wiRenderChatOptions( res.options || [], res.next_step );
 						}
 					}
+					// S9 (Tobias 2026-10-08): die Positions-Zeile aus DIESER Antwort — unter der
+					// letzten Antwort und den Chips. Kein res.flow.jetzt => keine Zeile (ehrlich,
+					// nie geraten); die Namen kommen aus oberflaeche.schritte (Relay).
+					wiRenderFlowHint( res.flow, res.oberflaeche );
 					// #E-081, second half: the model had a different wording for a field the host set
 					// himself. It was NOT applied — it is offered once, in his own view, with a yes.
 					// Rendered AFTER the option chips on purpose: both live in the same thread, and
@@ -6510,12 +6765,19 @@
 					wiChatFailure( message, ( res && res.error ) ? new Error( String( res.error ) ) : null );
 				}
 			} ).catch( function ( err ) {
-				if ( myCtrl && myCtrl.signal && myCtrl.signal.aborted ) { return; }
+				if ( myCtrl && myCtrl.signal && myCtrl.signal.aborted ) {
+					// FIX #sendhang: an aborted turn still owns the flag — release it here too.
+					// Previously only the .finally touched it, so any path that ended without a
+					// matching controller left previewInFlight true and swallowed every later send.
+					if ( wiReleaseChatTurn( myCtrl ) ) { wiSyncBusyState(); }
+					return;
+				}
 				wiChatFailure( message, err );
 			} ).finally( function () {
 				wiHideThinking();
 				if ( chatDeadline ) { clearTimeout( chatDeadline ); }
-				if ( previewAbortCtrl === myCtrl ) { previewInFlight = false; previewAbortCtrl = null; }
+				// FIX #sendhang: one release, every path (resolve, reject, abort, no AbortController).
+				wiReleaseChatTurn( myCtrl );
 				wiSyncBusyState();
 				// #busy: a message queued while a plain turn (not a build) was running must still
 				// go out once it is done — wiSetBuilding() only drains after a build. The
@@ -7059,6 +7321,9 @@
 		// F4: invite_texts ist ein Objekt (Kanal-Map), kein Skalar — nie als Fakten-Zeile rendern;
 		// es erscheint einzig im Akkordeon "Invitation texts" (renderInvites liest es direkt).
 		seen[ 'invite_texts' ] = 1;
+		// THEMA-wi-approved-texts: approved_texts ist ein Objekt (Einheiten-Map), kein Skalar —
+		// erscheint einzig im Akkordeon "Approved texts" (renderApprovedTexts liest es direkt).
+		seen[ 'approved_texts' ] = 1;
 		Object.keys( labels ).forEach( function ( k ) {
 			if ( seen[ k ] || ! present( k ) ) { return; }
 			html += wiFactRowHtml( k, facts[ k ], labels, 'wi-agent-fact-row--full' );
@@ -7091,6 +7356,7 @@
 		renderAudienceInstinct( facts );
 		renderTasks( facts );
 		renderInvites( facts );
+		renderApprovedTexts( facts );
 	}
 
 	// P6 (2026-09-08) + F4 (THEMA-wi-einladungstexte-speichern-verbessern): das Akkordeon
@@ -7156,6 +7422,140 @@
 		legacy.className = 'wi-agent-invites-legacy';
 		legacy.textContent = text;
 		body.appendChild( legacy );
+		body.hidden = false;
+		acc.hidden = false;
+	}
+
+	// THEMA-wi-approved-texts (Tobias 2026-10-05): das Akkordeon "Freigegebene Texte". Zeigt den
+	// dauerhaften Besitz der Kampagne (facts.approved_texts) — Titel, Registrierung (Ueberschrift,
+	// Beschreibung, ggf. Bullets) und die Mails (Bestaetigung + Erinnerungen). Je Einheit ein
+	// Copy-Knopf, dazu "Alles kopieren". Alles ueber textContent, nie ungepruefte Werte ins
+	// innerHTML. Erscheint nur, wenn facts.approved_texts da ist.
+	function renderApprovedTexts( facts ) {
+		var body = $( 'wi-agent-approved' );
+		var acc = $( 'wi-agent-approved-acc' );
+		if ( ! body || ! acc ) { return; }
+		var at = ( facts && facts.approved_texts && 'object' === typeof facts.approved_texts ) ? facts.approved_texts : null;
+		if ( ! at ) {
+			body.innerHTML = '';
+			body.hidden = true;
+			acc.hidden = true;
+			return;
+		}
+		var i18n = cfg.i18n || {};
+		var groups = [];
+
+		if ( at.title ) {
+			groups.push( { label: i18n.approvedTextsTitle || 'Webinar title', blocks: [ { text: String( at.title ) } ] } );
+		}
+
+		var reg = ( at.registration && 'object' === typeof at.registration ) ? at.registration : null;
+		if ( reg ) {
+			var rblocks = [];
+			if ( reg.headline ) { rblocks.push( { label: i18n.approvedTextsHeadline || 'Headline', text: String( reg.headline ) } ); }
+			if ( reg.description ) { rblocks.push( { label: i18n.approvedTextsDescription || 'Description', text: String( reg.description ) } ); }
+			if ( Array.isArray( reg.bullets ) && reg.bullets.length ) {
+				rblocks.push( {
+					label: i18n.approvedTextsBullets || 'Bullets',
+					text: reg.bullets.map( function ( b ) { return '• ' + String( b ); } ).join( '\n' )
+				} );
+			}
+			if ( rblocks.length ) { groups.push( { label: i18n.approvedTextsRegistration || 'Registration page', blocks: rblocks } ); }
+		}
+
+		var mails = ( at.mails && 'object' === typeof at.mails ) ? at.mails : null;
+		if ( mails ) {
+			var order = [ 'signup' ].concat( [ '1', '2', '3', '4', '5' ].filter( function ( k ) { return mails[ k ]; } ) );
+			var mblocks = [];
+			order.forEach( function ( kind ) {
+				var m = mails[ kind ];
+				if ( ! m || ( ! m.subject && ! m.body ) ) { return; }
+				var label = ( 'signup' === kind )
+					? ( i18n.approvedTextsMailSignup || 'Confirmation email' )
+					: ( i18n.approvedTextsMailReminder || 'Email %s' ).replace( '%s', kind );
+				var text = '';
+				if ( m.subject ) { text += ( i18n.approvedTextsSubject || 'Subject' ) + ': ' + String( m.subject ) + '\n'; }
+				if ( m.body ) { text += ( m.subject ? '\n' : '' ) + String( m.body ); }
+				mblocks.push( { label: label, text: text } );
+			} );
+			if ( mblocks.length ) { groups.push( { label: i18n.approvedTextsMails || 'Emails', blocks: mblocks } ); }
+		}
+
+		if ( ! groups.length ) {
+			body.innerHTML = '';
+			body.hidden = true;
+			acc.hidden = true;
+			return;
+		}
+
+		var copyBtn = function ( text ) {
+			var b = document.createElement( 'button' );
+			b.type = 'button';
+			b.className = 'button button-secondary wi-agent-approved__copy';
+			b.textContent = i18n.approvedTextsCopy || 'Copy';
+			b.addEventListener( 'click', function () {
+				wiCopyText( text );
+				var old = b.textContent;
+				b.textContent = i18n.approvedTextsCopied || 'Copied';
+				setTimeout( function () { b.textContent = old; }, 1600 );
+			} );
+			return b;
+		};
+
+		body.innerHTML = '';
+		var full = '';
+		groups.forEach( function ( group ) {
+			var gEl = document.createElement( 'div' );
+			gEl.className = 'wi-agent-approved__group';
+			var gTitle = document.createElement( 'div' );
+			gTitle.className = 'wi-agent-approved__group-title';
+			gTitle.textContent = group.label;
+			gEl.appendChild( gTitle );
+
+			var groupText = '';
+			group.blocks.forEach( function ( block ) {
+				groupText += ( groupText ? '\n\n' : '' ) + ( block.label ? block.label + '\n' : '' ) + block.text;
+				var bEl = document.createElement( 'div' );
+				bEl.className = 'wi-agent-approved__block';
+				if ( block.label ) {
+					var bLabel = document.createElement( 'div' );
+					bLabel.className = 'wi-agent-approved__block-label';
+					bLabel.textContent = block.label;
+					bEl.appendChild( bLabel );
+				}
+				var pre = document.createElement( 'div' );
+				pre.className = 'wi-agent-approved__block-text';
+				pre.textContent = block.text;
+				bEl.appendChild( pre );
+				bEl.appendChild( copyBtn( block.text ) );
+				gEl.appendChild( bEl );
+			} );
+			full += ( full ? '\n\n' : '' ) + group.label + '\n' + groupText;
+			body.appendChild( gEl );
+		} );
+
+		var actions = document.createElement( 'div' );
+		actions.className = 'wi-agent-approved__actions';
+		var all = document.createElement( 'button' );
+		all.type = 'button';
+		all.className = 'button wi-agent-approved__copyall';
+		all.textContent = i18n.approvedTextsCopyAll || 'Copy all';
+		all.addEventListener( 'click', function () {
+			wiCopyText( full );
+			var old = all.textContent;
+			all.textContent = i18n.approvedTextsCopied || 'Copied';
+			setTimeout( function () { all.textContent = old; }, 1600 );
+		} );
+		actions.appendChild( all );
+		body.appendChild( actions );
+
+		if ( at.invitation_ref ) {
+			var ref = document.createElement( 'p' );
+			ref.className = 'wi-agent-approved__ref';
+			ref.textContent = i18n.approvedTextsInvitationRef || '';
+			body.appendChild( ref );
+		}
+
 		body.hidden = false;
 		acc.hidden = false;
 	}
@@ -7547,6 +7947,7 @@
 				] };
 			case 'video':
 				return { chips: [
+					{ label: videoVals.daily || 'Daily.co', msg: i.editVideoDaily || 'Use the Daily.co live room for the video' },
 					{ label: videoVals['100ms'] || '100ms', msg: i.editVideo100ms || 'Use the 100ms live studio for the video' },
 					{ label: videoVals.embed || 'Own stream', msg: i.editVideoEmbed || 'Use my own stream or a recorded video' },
 					{ label: videoVals.later || 'Decide later', msg: i.editVideoLater || 'Decide the video setup later' }
@@ -8524,12 +8925,29 @@
 	// or woo URL without its keyword silently downgraded to the generic "url" provider (and a non-digistore
 	// URL was rejected outright unless the sentence also said sell/offer/checkout/etc.). Spell the provider
 	// keyword back in so the host's chosen CTA actually survives into the built webinar.
+	//
+	// #Chat-Weg (§1, 2026-10-05): the free prompt sentence did not name the host's AFFILIATE ID, although
+	// the panel asks for it and stores it (wi_commerce_affiliate). The sentence is what the planner reads,
+	// so his answer travels with it now — under the same name the panel and the kernel use. Only when he
+	// really gave one: an empty fact adds nothing to the sentence. A value that is not a plain word is
+	// dropped rather than spelled into a prompt (the kernel strips what cannot stand in a query parameter
+	// anyway — commerce_affiliate_id()).
+	function wiCommerceAffiliateText( c ) {
+		if ( ! c ) { return ''; }
+		var raw = ( c.affiliate != null && '' !== String( c.affiliate ) ) ? c.affiliate
+			: ( ( c.affiliate_id != null && '' !== String( c.affiliate_id ) ) ? c.affiliate_id : '' );
+		if ( '' === String( raw ) ) { return ''; }
+		var id = String( raw ).replace( /\s+/g, '' ).slice( 0, 100 );
+		if ( ! /^[A-Za-z0-9._\-]+$/.test( id ) ) { return ''; }
+		return ' with affiliate ID ' + id;
+	}
 	function wiCommerceIntentText( f ) {
 		var c = f.commerce;
 		if ( ! c || ! c.url ) { return ''; }
-		if ( 'digistore' === c.provider ) { return 'digistore offer link ' + c.url; }
-		if ( 'woo' === c.provider ) { return 'woocommerce offer link ' + c.url; }
-		return 'offer link ' + c.url;
+		var aff = wiCommerceAffiliateText( c );
+		if ( 'digistore' === c.provider ) { return 'digistore offer link ' + c.url + aff; }
+		if ( 'woo' === c.provider ) { return 'woocommerce offer link ' + c.url + aff; }
+		return 'offer link ' + c.url + aff;
 	}
 
 	// f.cta_timing is free host chat text ("nach 20 Minuten", "mid", "20 minutes in") that was never sent
@@ -9418,8 +9836,8 @@
 			// #A1288: a new or edited message supersedes the one still planning —
 			// abort the in-flight request and run this one instead of blocking it.
 			try { previewAbortCtrl.abort(); } catch ( e ) {}
-			previewAbortCtrl = null;
-			previewInFlight = false;
+			// FIX #sendhang: release through the one helper so the stamp is cleared too.
+			wiReleaseChatTurn( null );
 			wiSyncBusyState();
 		}
 		ensureConsent().then( function ( ok ) {
@@ -9429,6 +9847,8 @@
 			var myCtrl = ( typeof AbortController !== 'undefined' ) ? new AbortController() : null;
 			previewAbortCtrl = myCtrl;
 			previewInFlight = true;
+			// FIX #sendhang: stamp this turn as well (see wiAgentBusy).
+			wiChatTurnStartedAt = Date.now();
 			wiSyncBusyState();
 			setStatus( cfg.i18n.statusSending || cfg.i18n.planning );
 			var resultEl = $( 'wi-agent-result' );

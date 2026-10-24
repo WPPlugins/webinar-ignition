@@ -22,10 +22,12 @@
 </head>
 <body class="webinar_closed">
 	<?php
-		if ( isset( $_GET['lid'] ) || isset( $_GET['lid'] )) {
-			$lead_id = isset( $_GET['lid'] );
-		}
-		$lead_id = sanitize_text_field($_GET['lid']);
+		$lead_id = isset( $_GET['lid'] ) && is_scalar( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) : '';
+		// Hash-gate: a personal unsubscribe link always carries a 40-hex hash. A bare numeric
+		// ?lid must not resolve a stranger's name/e-mail here, nor toggle their unsubscribe.
+		$wi_unsub_lid_blocked = ( '' === $lead_id )
+			? true
+			: ( function_exists( 'wi_external_lid_lookup_is_denied' ) && wi_external_lid_lookup_is_denied( $lead_id ) );
 		global $wpdb;
 		$webinar_id = $webinar_data->id;
 		$table_db_name = $wpdb->prefix . (WebinarignitionManager::webinarignition_is_auto_webinar($webinar_data) ? 'webinarignition_leads_evergreen' : 'webinarignition_leads');
@@ -36,26 +38,29 @@
 
 		$saved_registration_page = empty($webinar_data->default_registration_page) || get_post_type( $webinar_data->default_registration_page ) != 'page' ? absint( $default_registration_page_id ) :absint($webinar_data->default_registration_page);
 		$registration_url = get_permalink( $saved_registration_page );
-		$lead = $wpdb->get_row($wpdb->prepare(
-			"SELECT app_id, name, email 
-			FROM {$table_db_name} 
-			WHERE ID = %d AND app_id = %d", 
-			$lead_id, $webinar_id
-		), OBJECT); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		if ( empty( $lead ) ) {
-			// Sanitize input values
-			
-
-			// Prepare and execute the query
-
+		$lead = null;
+		if ( ! $wi_unsub_lid_blocked ) {
 			$lead = $wpdb->get_row($wpdb->prepare(
 				"SELECT app_id, name, email 
 				FROM {$table_db_name} 
-				WHERE hash_ID = %s AND app_id = %d", 
+				WHERE ID = %d AND app_id = %d", 
 				$lead_id, $webinar_id
-			), OBJECT);// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			), OBJECT); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			if ( empty( $lead ) ) {
+				// Sanitize input values
+				
+
+				// Prepare and execute the query
+
+				$lead = $wpdb->get_row($wpdb->prepare(
+					"SELECT app_id, name, email 
+					FROM {$table_db_name} 
+					WHERE hash_ID = %s AND app_id = %d", 
+					$lead_id, $webinar_id
+				), OBJECT);// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			}
 		}
-		if ( isset( $_GET['unsubnextwebinar'] ) ) {
+		if ( ! $wi_unsub_lid_blocked && is_object( $lead ) && isset( $_GET['unsubnextwebinar'] ) ) {
 			
 			$lead_email = $lead->email;
 			$webinar_id = $webinar_data->id;
@@ -93,7 +98,7 @@
 				</div>
 			<?php
 				
-		}elseif ( isset( $_GET['unsuballwebinar'] ) ) {
+		}elseif ( ! $wi_unsub_lid_blocked && is_object( $lead ) && isset( $_GET['unsuballwebinar'] ) ) {
 			
 			$lead_email = $lead->email;
 			

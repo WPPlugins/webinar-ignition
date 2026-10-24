@@ -582,6 +582,31 @@ function wi_admin_body_class_webinars_list(  $classes  ) {
 }
 
 add_filter( 'admin_body_class', 'wi_admin_body_class_webinars_list' );
+/**
+ * Body class on EVERY WebinarIgnition admin screen (Tobias 2026-10-05).
+ *
+ * This is the single switch between "inside WI" and "rest of wp-admin":
+ * inside a WI screen the brand colours apply immediately, everywhere else only
+ * when the user picked the "WebinarIgnition" colour scheme in their profile
+ * (registered in inc/wi-admin-functions.php). Without this class the colour
+ * rules cannot stay off the WordPress screens — which is exactly what the
+ * previous global override did wrong.
+ *
+ * @param string $classes Space-prefixed body classes.
+ * @return string
+ */
+function wi_admin_body_class_brand_screen(  $classes  ) {
+    if ( !is_admin() || !function_exists( 'get_current_screen' ) ) {
+        return $classes;
+    }
+    $screen = get_current_screen();
+    if ( $screen instanceof WP_Screen && false !== strpos( (string) $screen->id, 'webinarignition' ) ) {
+        $classes .= ' wi-admin-screen';
+    }
+    return $classes;
+}
+
+add_filter( 'admin_body_class', 'wi_admin_body_class_brand_screen' );
 if ( !function_exists( 'wi_settings_admin_default_tab_redirect' ) ) {
     /**
      * Settings submenu slug must stay webinarignition_settings (WP capability map).

@@ -428,13 +428,16 @@ if ( ! function_exists( 'wi_sync_host_photo_into_registration_pages' ) ) {
 	 * reaches a visitor unless the saved markup is rewritten, which is what this does.
 	 *
 	 * Without a stored photo nothing happens at all: the Gravatar fallback (and "no photo",
-	 * which is a deliberate answer, not a gap) stays exactly as it is.
+	 * which is a deliberate answer, not a gap) stays exactly as it is. On an explicit clear
+	 * ($clear = true, lp_host_image = '' AND no host WP user) the pages DO lose the baked portrait
+	 * and fall back to the chain's monogram/placeholder pixel (Prüfer FUND 2).
 	 *
 	 * @param int         $campaign_id  Campaign id.
 	 * @param object|null $webinar_data Optional pre-loaded campaign (fresh save path).
+	 * @param bool        $clear        The host removed the photo — write the placeholder, not "do nothing".
 	 * @return int Number of registration pages actually rewritten.
 	 */
-	function wi_sync_host_photo_into_registration_pages( $campaign_id, $webinar_data = null ) {
+	function wi_sync_host_photo_into_registration_pages( $campaign_id, $webinar_data = null, $clear = false ) {
 		$campaign_id = absint( $campaign_id );
 		if ( $campaign_id < 1 ) {
 			return 0;
@@ -464,7 +467,15 @@ if ( ! function_exists( 'wi_sync_host_photo_into_registration_pages' ) ) {
 		}
 		$host_photo = is_string( $host_photo ) ? esc_url_raw( $host_photo ) : '';
 		if ( '' === $host_photo ) {
-			return 0;
+			if ( ! $clear ) {
+				return 0;
+			}
+			// Explicit clear (Tobias 2026-09-27, Prüfer FUND 2): the chain resolved no photo, so
+			// the pages fall back to the monogram/placeholder — that is a real write, not "nothing".
+			$host_photo = function_exists( 'wi_reg_hero_placeholder_pixel' ) ? (string) wi_reg_hero_placeholder_pixel() : '';
+			if ( '' === $host_photo ) {
+				return 0;
+			}
 		}
 		$page_ids = array();
 		if ( ! empty( $webinar_data->custom_registration_page ) ) {
@@ -479,6 +490,12 @@ if ( ! function_exists( 'wi_sync_host_photo_into_registration_pages' ) ) {
 					$page_ids[] = absint( $wi_slot['page_id'] );
 				}
 			}
+		}
+		// The DEFAULT registration page is a registration page too — it can carry the animation
+		// (and the host portrait) exactly like the custom ones. Without it the campaign's main
+		// page kept the monogram after a host photo was connected (measured 2026-09-25, #9403).
+		if ( ! empty( $webinar_data->default_registration_page ) ) {
+			$page_ids[] = absint( $webinar_data->default_registration_page );
 		}
 		$page_ids = array_values( array_unique( array_filter( $page_ids ) ) );
 		if ( empty( $page_ids ) ) {
@@ -498,6 +515,31 @@ if ( ! function_exists( 'wi_sync_host_photo_into_registration_pages' ) ) {
 			}
 		}
 		$synced = 0;
+
+		// #HostPhoto (Tobias 2026-09-25): the registration ANIMATION bakes its portrait in, too.
+		// Refresh it BEFORE the scoped portrait swap below, so the no-clobber hash stays valid: for
+		// an animation that is provably OURS the refresh re-renders it and re-baselines ITS hash.
+		// A page the HOST changed by hand is NOT re-rendered (the guard skips it); the animation
+		// portrait there is served by the campaign-scoped swap below, so the wording stays.
+		if ( function_exists( 'wi_reg_hero_content_has_animation' )
+			&& function_exists( 'wi_reg_hero_args_from_campaign' )
+			&& function_exists( 'wi_reg_hero_apply_animation_to_page' ) ) {
+			foreach ( $page_ids as $page_id ) {
+				if ( 'page' !== get_post_type( $page_id ) ) {
+					continue;
+				}
+				$fresh_content = (string) get_post_field( 'post_content', $page_id, 'raw' );
+				if ( '' === $fresh_content || ! wi_reg_hero_content_has_animation( $fresh_content ) ) {
+					continue;
+				}
+				$hero_args = wi_reg_hero_args_from_campaign( $campaign_id, $fresh_content );
+				$res       = wi_reg_hero_apply_animation_to_page( (int) $page_id, $hero_args, $campaign_id, false );
+				if ( ! empty( $res['ok'] ) && ! empty( $res['changed'] ) ) {
+					$synced++;
+				}
+			}
+		}
+
 		foreach ( $page_ids as $page_id ) {
 			if ( 'page' !== get_post_type( $page_id ) ) {
 				continue;
@@ -509,18 +551,33 @@ if ( ! function_exists( 'wi_sync_host_photo_into_registration_pages' ) ) {
 			$stored     = (string) get_post_meta( $page_id, '_wi_host_portrait_src', true );
 			$candidates = ( '' !== $stored ) ? array( $stored ) : $wi_builder_fallbacks;
 			// Kommt das Host-Bild nur aus dem Gravatar-Fallback (kein eigenes lp_host_image),
-			// darf es ein echtes, bereits eingebackenes Seitenfoto NIE ueberschreiben.
-			if ( ! $wi_explicit && '' !== $stored
+			// darf es ein echtes, bereits eingebackenes Seitenfoto NIE ueberschreiben. Beim
+			// ausdruecklichen Loeschen ($clear) gilt das Gegenteil: gerade das eingebackene Foto
+			// soll weichen (Monogramm), also greift der Schutz dort nicht.
+			if ( ! $clear && ! $wi_explicit && '' !== $stored
 				&& 0 !== strpos( $stored, 'data:' )
 				&& false === strpos( $stored, 'gravatar.com/avatar/' ) ) {
 				continue;
 			}
-			$updated    = $content;
-			foreach ( $candidates as $candidate ) {
-				if ( '' === $candidate || $candidate === $host_photo ) {
-					continue;
-				}
-				$updated = str_replace( $candidate, $host_photo, $updated );
+			// #Geltungsbereich (Tobias 2026-09-27, Prüfer FUND 3): never a blanket str_replace()
+			// over the whole page — that would also rewrite a NEIGHBOUR campaign's animation on a
+			// shared page and any visible text that happens to quote the old URL. Only two places
+			// are touched, each through the helper the rest of the build uses, and both are gated
+			// by the allowed current sources $old_srcs (never a picture the host chose himself):
+			//   1) the animation portrait — marker-scoped to THIS campaign;
+			//   2) the plain registration portrait (wi_reg_optin_profile_img) — block-scoped.
+			// On an explicit CLEAR ($clear) the source allow-list is dropped: "remove the photo"
+			// must reach the portrait even when the page never recorded its address
+			// (_wi_host_portrait_src empty) — otherwise the old picture would silently survive.
+			$updated   = $content;
+			$host_src  = function_exists( 'wi_reg_hero_img_src' ) ? (string) wi_reg_hero_img_src( $host_photo ) : $host_photo;
+			$old_srcs  = $clear ? array() : $candidates;
+			if ( '' !== $host_src && function_exists( 'wi_reg_hero_swap_host_portrait' ) ) {
+				$allow_placeholder = function_exists( 'wi_reg_hero_page_resolves_to' ) && wi_reg_hero_page_resolves_to( (int) $page_id, $campaign_id );
+				$updated = wi_reg_hero_swap_host_portrait( $updated, $host_src, $campaign_id, $allow_placeholder, $old_srcs );
+			}
+			if ( function_exists( 'wi_reg_hero_swap_portrait_blocks' ) ) {
+				$updated = wi_reg_hero_swap_portrait_blocks( $updated, $host_src, array( 'wi_reg_optin_profile_img' ), $old_srcs );
 			}
 			if ( $updated === $content ) {
 				continue; // Nothing of ours in there — a page the host built himself stays untouched.
@@ -537,14 +594,24 @@ if ( ! function_exists( 'wi_sync_host_photo_into_registration_pages' ) ) {
 			if ( $wi_had_kses ) {
 				remove_filter( 'content_save_pre', 'wp_filter_post_kses' );
 			}
-			wp_update_post(
+			$wi_written = wp_update_post(
 				array(
 					'ID'           => $page_id,
 					'post_content' => $updated,
-				)
+				),
+				true
 			);
 			if ( $wi_had_kses ) {
 				add_filter( 'content_save_pre', 'wp_filter_post_kses' );
+			}
+			// Prüfer FUND 5: evaluate the write instead of assuming it landed. A WP_Error, or a
+			// read-back that differs, means THIS page did not take the photo — it is never counted
+			// as synced (and never gets a fresh _wi_host_portrait_src memory that would lie).
+			if ( is_wp_error( $wi_written ) ) {
+				continue;
+			}
+			if ( (string) get_post_field( 'post_content', $page_id, 'raw' ) !== $updated ) {
+				continue;
 			}
 			update_post_meta( $page_id, '_wi_host_portrait_src', $host_photo );
 			$synced++;

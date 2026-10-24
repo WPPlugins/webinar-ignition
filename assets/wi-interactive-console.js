@@ -22,18 +22,34 @@
 	var scores = {}; // segmentKey -> { thumbs_up, thumbs_down, poll_votes, poll_choices, cta_clicks, hovers, clicks }
 	var beatsOrder = []; // [{seg,kind,arg}] in script order
 	var autoFire = true;
+	// Prev/Next step without firing, but the step scrolls the beat into view — and onViewScroll
+	// fires any beat that crosses the 40% line. Without a guard the programmatic scroll of a plain
+	// step reads as "the host scrolled onto this beat" and sets it off (live measured 2026-09-20:
+	// next1/next2 fired). The guard is armed for the exact duration of our own animate and cleared
+	// when it finishes, so genuine user scrolling is never suppressed — scroll-to-fire keeps working.
+	var stepping = false;
+	var stepGuardTimer = null;
 	var sttRec = null;
 	var sttOn = false;
+	var sttStream = null; // mic MediaStream held for the active STT session — stopped in stopStt()
+	var sttStarting = false; // true while a start is pending — blocks a second start
+	var sttSession = 0; // bumps on every start/stop — a late begin() of an abandoned start is ignored
+	var sttRestartTimer = null; // pending recognizer restart (browser-side silence end)
+	var sttLastError = ''; // last recognizer error code — blocks the restart loop while set
 	var lastTranscript = '';
 
 	// ── Reading mode / follow mode state ──
 	var isReading = true;
 	var followMode = true;
-	var sttPosition = 0; // character index in script text where speech matching resumes
+	// sttWordCursor (declared with the word index above) is the word-level resume point.
 	var lastSpeechTime = 0; // timestamp of last final result
 	var silenceTimeout = null;
 	var sttWords = []; // array of {word, index} for each word in the script
 	var sttLinePositions = []; // array of {lineEl, startIdx, endIdx} per line element
+	var sttWordCursor = 0; // index of the last matched script word (word-level follow)
+	var wordMarkOn = true; // "Wort-Markierung": paint recognized words green (toggle in the toolbar)
+	var $sttMarked = null; // last painted word spans (for fast un-paint)
+	var sourceRenderTimer = null; // debounce timer for the typing re-render (editing mode)
 
 	// ── Marker parsing ──
 	var TRIGGER_RE = /^\[TRIGGER:(CTA|POLL|THUMBS|SLIDE|SKIP)(?:\s+"([^"]*)")?\]\s*$/i;
@@ -69,41 +85,117 @@
 		return { lines: out, beats: beatIndex };
 	}
 
-	// ── Build a word-index from script text for STT matching ──
-	function buildSttIndex(scriptText) {
-		sttWords = [];
-		sttLinePositions = [];
-		var lines = String(scriptText || '').split(/\r?\n/);
-		var globalIdx = 0;
-		lines.forEach(function (line) {
-			var trimmed = line.trim();
-			if (!trimmed) return;
-			var words = trimmed.split(/\s+/);
-			var startIdx = globalIdx;
-			words.forEach(function (w) {
-				if (!w) return;
-				sttWords.push({ word: w.toLowerCase().replace(/[^a-zäöüß0-9-]/g, ''), index: globalIdx });
-				globalIdx++;
-			});
+	// ── Word helpers (one tokenizer for matching + rendering) ──
+	// Normalize one token the same way everywhere: lowercase, keep umlauts/digits/hyphen.
+	function normWord(w) {
+		return String(w || '').toLowerCase().replace(/[^a-zäöüß0-9-]/g, '');
+	}
+	// Zerlegt einen Absatz in SÄTZE (Tobias 2026-10-08): Satzende = . ! ? … oder ; gefolgt von
+	// Leerzeichen. Jeder Satz wird eine eigene Prompter-Zeile, damit der Text Satz für Satz
+	// mitläuft und der nächste Satz immer als Vorlauf darunter steht. Sehr kurze Reste werden an
+	// den vorigen Satz gehängt, damit keine Ein-Wort-Zeilen entstehen.
+	function splitSentences(text) {
+		var raw = String(text == null ? '' : text).trim();
+		if (raw === '') return [];
+		// Ohne Lookbehind (ältere Browser): manuell durchlaufen und am Satzzeichen + Lehrzeichen
+		// trennen, das Satzzeichen bleibt am Satz.
+		var parts = [];
+		var buf = '';
+		for (var i = 0; i < raw.length; i++) {
+			var ch = raw.charAt(i);
+			buf += ch;
+			if ('!.?…'.indexOf(ch) !== -1) {
+				// nur trennen, wenn danach Leerzeichen oder Ende kommt (nicht bei "z.B.")
+				var next = raw.charAt(i + 1);
+				if (next === '' || /\s/.test(next)) {
+					parts.push(buf);
+					buf = '';
+					// das trennende Leerzeichen überspringen
+					while (/\s/.test(raw.charAt(i + 1))) { i++; }
+				}
+			}
+		}
+		if (buf.trim() !== '') { parts.push(buf); }
+
+		var out = [];
+		parts.forEach(function (p) {
+			p = p.trim();
+			if (p === '') return;
+			// Zu kurze Reste (< 3 Wörter) an die vorige Zeile hängen.
+			if (out.length && p.split(/\s+/).length < 3) {
+				out[out.length - 1] = out[out.length - 1] + ' ' + p;
+			} else {
+				out.push(p);
+			}
 		});
+		return out.length ? out : [raw];
 	}
 
-	function render(scriptText) {
+	// Render a body line word by word, each word its own <span data-wi="<global index>">.
+	// Punctuation stays in the visible text (we keep the raw token), only the index is normalized.
+	function appendWords($el, text, startIndex) {
+		var raw = String(text == null ? '' : text);
+		// Split keeping the separators so spacing/punctuation is preserved verbatim.
+		var parts = raw.split(/(\s+)/);
+		var idx = startIndex;
+		parts.forEach(function (part) {
+			if (part === '') return;
+			if (/^\s+$/.test(part)) {
+				$el.append(document.createTextNode(part));
+				return;
+			}
+			var $w = $('<span class="wi-word"></span>');
+			$w.text(part);
+			if (normWord(part) !== '') {
+				$w.attr('data-wi', idx);
+				idx++;
+			}
+			$el.append($w);
+		});
+		return idx;
+	}
+
+	function render(scriptText, opts) {
+		opts = opts || {};
 		// Beat-state belongs to the script: a rebuilt script can shift/remove beats, so the
 		// positional seg-keys of the old script must not survive (fired stayed set before →
 		// nextUnfired() returned an index of the *old* script, so Fire could trigger the wrong
 		// beat or silently nothing). Scores are engagement data, not script state — keep them.
+		// keepBeatState (live typing): only when the beat-seg order is unchanged may fired/
+		// skipped carry over — any added/removed/reordered beat must still clear (F1 must not
+		// come back), so compare the old order to the freshly parsed one before keeping.
+		var keepBeatState = opts.keepBeatState === true;
+		var prevBeats = keepBeatState ? beatsOrder.slice() : null;
+		var prevFired = keepBeatState ? fired : null;
+		var prevSkipped = keepBeatState ? skipped : null;
 		beatsOrder = [];
-		fired = {};
-		skipped = {};
 		var parsed = parseScript(scriptText);
+		// Same number of beats AND in the same seg order → the script was only edited in place
+		// (typing body text), so the positional seg-keys still point at the same beats. Keep
+		// fired/skipped; beatsOrder itself is the freshly parsed one (carries the updated arg).
+		var sameOrder = false;
+		if (keepBeatState && prevBeats && prevBeats.length === parsed.beats) {
+			sameOrder = true;
+			for (var bi = 0; bi < prevBeats.length; bi++) {
+				if (prevBeats[bi].seg !== beatsOrder[bi].seg) { sameOrder = false; break; }
+			}
+		}
+		if (sameOrder) {
+			fired = prevFired;
+			skipped = prevSkipped;
+		} else {
+			fired = {};
+			skipped = {};
+		}
 		segments = segments.slice(0, parsed.beats);
 		var $view = $('#wiPrompterView');
 		$view.empty();
 
-		buildSttIndex(scriptText);
+		sttWords = [];
+		sttLinePositions = [];
 
 		var seen = 0;
+		var seenWordIdx = 0; // running global word index — the DOM assigns data-wi from it
 		parsed.lines.forEach(function (line) {
 			if (line.type === 'beat') {
 				seen++;
@@ -116,10 +208,37 @@
 				$view.append($ts);
 				return;
 			}
-			var $p = $('<div class="wi-prompter-line"></div>').text(line.text);
-			$view.append($p);
+			// Body lines werden in SÄTZE zerlegt (Tobias 2026-10-08): jede Zeile im Prompter ist EIN
+			// Satz. Grund: die ganze Zeile "ganz oben" funktioniert nur, wenn sich die Zeile auch
+			// bewegt — war der ganze Absatz EIN Element, blieb das Scrollen stehen. Ein Satz pro
+			// Zeile heißt auch: kurze, gut lesbare Zeilen und klares Satz-für-Satz-Mitlaufen.
+			// Jede Zeile wird WORT FÜR WORT gerendert (ein <span data-wi> pro Wort), damit der
+			// Prompter genau die erkannten Wörter färben kann; der Index ist der globale Wortzähler,
+			// den rebuildLinePositions() zurückliest.
+			var sentences = splitSentences(line.text);
+			sentences.forEach(function (sentence) {
+				var $p = $('<div class="wi-prompter-line"></div>');
+				seenWordIdx = appendWords($p, sentence, seenWordIdx);
+				$view.append($p);
+			});
 		});
 
+		// Reading mode paints word spans; when the word-mark toggle is off the paint is simply
+		// suppressed (see paintSttProgress) — the spans themselves stay for a stable layout.
+		if (!wordMarkOn) $view.addClass('wi-no-wordmark'); else $view.removeClass('wi-no-wordmark');
+
+		// buildBeat creates fresh beats with no fired/skipped marks. When keepBeatState carried
+		// the state over (typing), paint it back onto the new DOM so a fired beat still shows
+		// "Triggered" and stays out of nextUnfired() — otherwise the kept JS state was invisible
+		// and the next scroll/step would re-fire it (measured 2026-09-20).
+		if (sameOrder) {
+			Object.keys(fired).forEach(function (seg) {
+				markFired(seg);
+				$('.wi-prompter-beat[data-seg="' + seg + '"] .wi-prompter-beat-status')
+					.text(T.fired || 'Triggered');
+			});
+			Object.keys(skipped).forEach(function (seg) { markSkipped(seg); });
+		}
 		renderBeatRail();
 		$('.wi-prompter-beat').each(function () {
 			setHeatEl($(this).find('.wi-prompter-heat'), heatFor($(this).data('seg')));
@@ -136,26 +255,31 @@
 		updateTouchBar();
 	}
 
+	// Rebuild sttWords + sttLinePositions FROM THE DOM: the body-line word spans carry data-wi
+	// (assigned by appendWords in render order). Reading the index back from the very elements
+	// that get painted makes a drift between "match index" and "paint index" impossible.
 	function rebuildLinePositions() {
+		sttWords = [];
 		sttLinePositions = [];
 		var $view = $('#wiPrompterView');
 		var lineEls = $view.children('.wi-prompter-line, .wi-prompter-beat');
-		var wordIdx = 0;
 		lineEls.each(function () {
 			var $el = $(this);
-			var text = $el.text() || '';
-			var words = text.trim().split(/\s+/);
-			var wc = words.length;
-			if ($el.hasClass('wi-prompter-beat') || $el.hasClass('wi-prompter-timestamp')) {
-				wc = 0; // don't track STT position inside beats/timestamps
-			}
-			if (wc > 0) {
-				sttLinePositions.push({ el: this, startIdx: wordIdx, endIdx: wordIdx + wc });
-				wordIdx += wc;
-			} else {
+			var $words = $el.find('.wi-word[data-wi]');
+			if ($el.hasClass('wi-prompter-beat') || $el.hasClass('wi-prompter-timestamp') || $words.length === 0) {
 				sttLinePositions.push({ el: this, startIdx: -1, endIdx: -1 });
+				return;
 			}
+			var first = parseInt($words.first().attr('data-wi'), 10);
+			var last = parseInt($words.last().attr('data-wi'), 10);
+			$words.each(function () {
+				var wi = parseInt(this.getAttribute('data-wi'), 10);
+				var w = normWord($(this).text());
+				if (w !== '') { sttWords[wi] = { word: w, index: wi }; }
+			});
+			sttLinePositions.push({ el: this, startIdx: first, endIdx: last + 1 });
 		});
+		// sttWords is sparse-safe (indices come from data-wi): the length is one past the max.
 	}
 
 	function buildBeat(beat, n) {
@@ -279,8 +403,28 @@
 	}
 
 	// ── Auto fire on scroll ──
+	// While a Prev/Next step is scrolling itself into view, "scroll" events are ours, not the
+	// host's — suppress auto-fire until the view has stopped moving. The guard is released by
+	// scroll-settle (no scroll event for 150ms) with a hard 1.5s ceiling; genuine scrolling after
+	// that fires exactly as before.
+	function armStepGuard() {
+		stepping = true;
+		if (stepGuardTimer) { clearTimeout(stepGuardTimer); }
+		stepGuardTimer = setTimeout(releaseStepGuard, 1500);
+	}
+	function noteStepScrollSettle() {
+		if (!stepping) return;
+		if (stepGuardTimer) { clearTimeout(stepGuardTimer); }
+		stepGuardTimer = setTimeout(releaseStepGuard, 150);
+	}
+	function releaseStepGuard() {
+		stepping = false;
+		if (stepGuardTimer) { stepGuardTimer = null; }
+	}
+
 	function onViewScroll() {
 		if (!autoFire) return;
+		if (stepping) { noteStepScrollSettle(); return; } // our own step-scroll must not fire
 		var $view = $('#wiPrompterView');
 		var viewRect = $view[0].getBoundingClientRect();
 		var lineY = viewRect.top + viewRect.height * 0.4;
@@ -347,12 +491,37 @@
 		$('.wi-prompter-score-item[data-seg="' + seg + '"]').addClass('wi-prompter-current');
 	}
 
+	// Setzt den Mitlauf-Cursor an die Stelle des Beats (Tobias 2026-10-08), damit manuelles
+	// Weitergehen nicht vom automatischen Mitlaufen überschrieben wird.
+	function snapSttCursorToBeat(seg) {
+		var $view = $('#wiPrompterView');
+		if (!$view.length) return;
+		var $beat = $view.find('.wi-prompter-beat[data-seg="' + seg + '"]');
+		if (!$beat.length) return;
+		// alle Wörter im Baum durchgehen; das erste Wort NACH dem Beat ist die neue Position
+		var words = $view.find('.wi-word[data-wi]').toArray();
+		var found = 0;
+		for (var i = 0; i < words.length; i++) {
+			var wi = parseInt(words[i].getAttribute('data-wi'), 10);
+			// liegt das Wort nach dem Beat? (compareDocumentPosition)
+			if ($beat[0].compareDocumentPosition(words[i]) & Node.DOCUMENT_POSITION_FOLLOWING) {
+				found = wi;
+				break;
+			}
+		}
+		sttWordCursor = found;
+	}
+
 	function scrollBeatIntoView(seg) {
 		var $beat = $('.wi-prompter-beat[data-seg="' + seg + '"]');
-		if ($beat.length) {
-			var $view = $('#wiPrompterView');
-			$view.animate({ scrollTop: $view[0].scrollTop + $beat[0].offsetTop - $view[0].offsetTop - 20 }, 120);
-		}
+		if (!$beat.length) return;
+		var $view = $('#wiPrompterView');
+		if (!$view.length) return;
+		// WEICH scrollen statt springen (Tobias 2026-10-08: "alles ein durchgehender Fluss … auch
+		// bei den Pfeiltasten nicht springen"). Dieselbe Schleife wie beim Mitlaufen zieht den Text
+		// sanft zur Beat-Zeile — Oberkante oben, damit der Beat-Text von oben gelesen werden kann.
+		var y = $view[0].scrollTop + $beat[0].offsetTop - $view[0].offsetTop - 6;
+		smoothScrollTo(y);
 	}
 
 	function nextUnfired() {
@@ -362,13 +531,26 @@
 		return null;
 	}
 
-	function goToIndex(i) {
+	function goToIndex(i, fire) {
 		if (i < 0) i = 0;
 		if (i >= beatsOrder.length) i = beatsOrder.length - 1;
 		var beat = beatsOrder[i];
+		if (fire === false) {
+			// Arm the guard BEFORE the scroll starts (a scroll event before this point would still
+			// fire), and release it only once our animate has settled AND the view has stopped
+			// moving for a moment — jQuery emits trailing scroll events around the callback, so a
+			// fixed timer or a single frame would let one slip through and fire the beat.
+			armStepGuard();
+		}
 		setCurrent(beat.seg);
+		// STT-Cursor auf den Beat setzen (Tobias 2026-10-08): springt der Gastgeber mit Prev/Next,
+		// darf das Mitlaufen ihn nicht gleich wieder zurückreißen. Der Beat wird zur neuen Position.
+		snapSttCursorToBeat(beat.seg);
 		scrollBeatIntoView(beat.seg);
 		updateTouchBar();
+		if (fire === false) {
+			return beat;
+		}
 		if (fired[beat.seg]) return beat;
 		fireBeat(beat);
 		return beat;
@@ -409,7 +591,7 @@
 			.on('click', function () {
 				if (!beatsOrder.length) return;
 				var i = touchCurrentIndex();
-				goToIndex(i < 0 ? 0 : i - 1);
+				goToIndex(i < 0 ? 0 : i - 1, false);
 				updateTouchBar();
 			})
 			.appendTo($bar);
@@ -426,93 +608,328 @@
 			.on('click', function () {
 				if (!beatsOrder.length) return;
 				var i = touchCurrentIndex();
-				goToIndex(i < 0 ? 0 : i + 1);
+				goToIndex(i < 0 ? 0 : i + 1, false);
 				updateTouchBar();
 			})
 			.appendTo($bar);
-		$view.before($bar);
+		// Als GESCHWISTER des Lesefensters einhängen, nicht darin (Tobias 2026-10-07): die view
+		// steckt jetzt in `.wi-prompter-readbox`; $view.before() hätte die Knopfleiste IN der Box
+		// geparkt. Sie gehört als eigene Rasterspalte (rechts) in `.wi-prompter-stage`.
+		var $anchor = $view.closest('.wi-prompter-readbox');
+		if (!$anchor.length) { $anchor = $view; }
+		$anchor.after($bar);
 		updateTouchBar();
 	}
 
-	// ── STT Auto-Scroll: follow speaker by matching words ──
+	// ── STT Auto-Scroll: follow the speaker WORD BY WORD ──
+	//
+	// WARUM NEU (Tobias 2026-10-06): Die alte Fassung verlangte ZWEI aufeinanderfolgende EXAKTE
+	// Wörter aus dem erkannten Text. Die Spracherkennung liefert aber zerhackte, umgestellte und
+	// leicht falsche Wörter — der strenge Treffer scheiterte, die Position blieb stehen, es scrollte
+	// nicht, und man sah nicht, WAS erkannt wurde. Jetzt: unscharfer Vergleich (Abstand ≤1 bei
+	// längeren Wörtern zählt), Einzelwort-Fortschritt als Rückfall, und die erkannten Wörter werden
+	// sichtbar markiert.
+	function wordsClose(a, b) {
+		if (a === b) return true;
+		if (a.length < 4 || b.length < 4) return false; // short words: only exact (sonst zu viel Rauschen)
+		if (Math.abs(a.length - b.length) > 1) return false;
+		return editDistance(a, b) <= 1;
+	}
+	function editDistance(a, b) {
+		var m = a.length, n = b.length;
+		if (m === 0) return n;
+		if (n === 0) return m;
+		var prev = new Array(n + 1), cur = new Array(n + 1);
+		for (var j = 0; j <= n; j++) prev[j] = j;
+		for (var i = 1; i <= m; i++) {
+			cur[0] = i;
+			for (j = 1; j <= n; j++) {
+				var cost = (a[i - 1] === b[j - 1]) ? 0 : 1;
+				cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+			}
+			var tmp = prev; prev = cur; cur = tmp;
+		}
+		return prev[n];
+	}
+
 	function sttFollowText(transcript) {
 		if (!followMode || !sttOn) return;
 		var t = (transcript || '').toLowerCase().replace(/[^a-zäöüß0-9\s-]/g, '');
 		var spokenWords = t.split(/\s+/).filter(function (w) { return w.length > 0; });
-		if (spokenWords.length < 2) return;
+		if (spokenWords.length < 1) return;
 
-		// Greedy match from sttPosition forward
-		var bestMatch = -1;
-		var matchLen = 0;
-		for (var si = 0; si < spokenWords.length; si++) {
-			var found = -1;
-			for (var wi = sttPosition; wi < sttWords.length; wi++) {
-				if (sttWords[wi].word === spokenWords[si]) {
-					found = wi;
-					break;
-				}
-			}
-			if (found >= 0) {
-				// Count consecutive matches
-				var consec = 1;
-				for (var k = 1; k + si < spokenWords.length && found + k < sttWords.length; k++) {
-					if (sttWords[found + k].word === spokenWords[si + k]) {
-						consec++;
+		var total = sttWords.length;
+		if (!total) return;
+
+		// ── AM CURSOR ANKERN (Tobias 2026-10-08: "Du springst noch zu viel") ─────────────────────
+		//
+		// Der alte Ansatz suchte VORWÄRTS und nahm den ERSTEN Treffer irgendwo im Text. Bei
+		// Allerweltswörtern ("der", "und", "die") griff er weit vorne zu und riss den Marker
+		// mehrere Sätze nach vorn. Genau das war das Springen.
+		//
+		// Jetzt wird JEDER Startpunkt nahe am Cursor geprüft und der LÄNGSTE ununterbrochene Lauf
+		// gewertet — der Marker wandert nur so weit, wie die Erkennung wirklich zusammenhängt.
+		//
+		// Grenzen (bewusst eng):
+		//   LAUF_MIN   = 3   — erst drei Wörter in Folge gelten als "sicher"; darunter (1-2) nur,
+		//                      wenn sie direkt am Cursor sitzen (kleiner Vorlauf, siehe LOCAL_BACK).
+		//   LOCAL_BACK = 4   — ein Lauf darf höchstens 4 Wörter hinter dem Cursor beginnen (Resync
+		//                      nach einem Fehlwort), nie weiter.
+		//   REACH      = 60  — der Lauf darf höchstens 60 Wörter vor dem Cursor enden. Das deckt
+		//                      sogar ein zügig vorgelesenes Stück ab, ohne ans Textende zu springen.
+		//   GAP        = 6   — innerhalb eines Laufs dürfen höchstens 6 Wörter übersprungen werden
+		//                      (ein verschlucktes/fehlerkanntes Wort), dann bricht der Lauf.
+		// SUCHE IM GANZEN VORLAUF, nicht nur am Cursor (Tobias 2026-10-09: "ich hatte einen Satz
+		// schneller gelesen … du hast es nicht als nächsten Text erkannt"). Liest der Sprecher
+		// schneller, springt seine erkannte Phrase weiter voraus — ein Lauf, der nur am Cursor
+		// startet, findet sie dann nicht. Deshalb:
+		//   * Suche an JEDEM Startpunkt von (Cursor − LOCAL_BACK) bis (Cursor + REACH).
+		//   * Nimm den LÄNGSTEN Lauf — das ist die sicherste Übereinstimmung.
+		//   * Bei gleich langen Läufen den Cursor-nächsten (kein unnötiges Springen).
+		//   * Ein weit voraus liegender Lauf zählt nur, wenn er LANG genug ist (echter Text, kein
+		//     Zufallstreffer eines Allerweltswortes).
+		var LOCAL_BACK = 8;
+		// REACH: wie weit voraus überhaupt gesucht wird. Tobias 2026-10-09: "ich habe schneller
+		// gesprochen und das hat nicht mehr funktioniert." Bei zügigem Lesen ist man schnell >80
+		// Wörter voraus — dann fand die Suche nichts mehr. Jetzt ein ganzes Stück weiter (200 Wörter
+		// ≈ zwei Minuten Text). Das Springen verhindert NICHT die Reichweite, sondern die Längen-
+		// Bremse unten (kurze Treffer ziehen nur kurz).
+		var REACH      = 200;
+		var GAP        = 6;
+		var startLow   = Math.max(0, sttWordCursor - LOCAL_BACK);
+		var startHigh  = Math.min(total - 1, sttWordCursor + REACH);
+
+		var bestEnd = -1;   // Cursor-Position (Wortindex+1) nach dem besten Lauf
+		var bestLen = 0;    // Länge des besten Laufs (in Trefferwörtern)
+		var bestStartDist = 1e9;
+
+		for (var start = startLow; start <= startHigh; start++) {
+			var wi = start;
+			var si = 0;
+			var len = 0;
+			var end = start;
+			var skipScript = 0; // übersprungene SKRIPT-Wörter (verschluckt beim Lesen)
+			var skipSpoken = 0; // übersprungene GESPROCHENE Wörter (falsch erkannt/gehört)
+			while (si < spokenWords.length && wi < total) {
+				if (wi > sttWordCursor + REACH) { break; }
+				if (sttWords[wi] && wordsClose(sttWords[wi].word, spokenWords[si])) {
+					len++;
+					wi++;
+					si++;
+					end = wi;
+					skipScript = 0;
+					skipSpoken = 0;
+				} else {
+					// Kein Treffer: ein Wörtchen entweder im Skript ODER beim Gesprochenen
+					// überspringen. Beides bis GAP — so bricht ein einzelnes falsch erkanntes Wort
+					// ("bringt" statt "blinkt") den Lauf NICHT ab (Tobias 2026-10-09). Wir überspringen
+					// das SKRIPT-Wort zuerst, weil das der häufigere Fall beim Vorlesen ist.
+					if (skipScript < GAP) {
+						skipScript++;
+						wi++;
+					} else if (skipSpoken < GAP) {
+						skipSpoken++;
+						si++;
+						skipScript = 0;
 					} else {
 						break;
 					}
 				}
-				if (consec >= 2 && found + consec > bestMatch + matchLen) {
-					bestMatch = found;
-					matchLen = consec;
-				}
-				if (consec >= 3) break; // good enough
+			}
+			if (end <= sttWordCursor) { continue; } // Lauf liegt ganz hinter dem Cursor
+			var dist = Math.abs(start - sttWordCursor);
+			if (len > bestLen || (len === bestLen && len > 0 && dist < bestStartDist)) {
+				bestLen = len;
+				bestEnd = end;
+				bestStartDist = dist;
 			}
 		}
 
-		if (bestMatch >= 0 && matchLen >= 2) {
-			var newPos = bestMatch + matchLen;
-			if (newPos > sttPosition) {
-				sttPosition = newPos;
-				scrollToSttPosition();
-			}
+		// VORTRITT-BREMSE, NEU (Tobias 2026-10-09: "ich habe schneller gesprochen und das hat dann
+		// nicht mehr funktioniert"). Die Erkennung liefert den flüssig gelesenen Text oft in
+		// KLEINEN HÄPPCHEN (viele kurze "gehört"-Zeilen) — nie ein langer Lauf. Eine reine
+		// Längen-Bremse ließ den Marker dann stehen.
+		//
+		// Jetzt zählt: WIE VIELE WÖRTER des Skripts deckt der Lauf ab (nicht nur seine Trefferzahl)?
+		// Ein Lauf, der beim Cursor beginnt, aber über 30 Wörter bis zum Ende reicht, heißt: du
+		// hast diese 30 Wörter gelesen (mit ein paar Fehlern drin). Das ist echtes Weiterlesen und
+		// darf durchgehen.
+		var reach = bestEnd - sttWordCursor;   // wie weit der Lauf vom Cursor ausreicht (Skript-Wörter)
+		var plausible = false;
+		if (bestLen >= 5) {
+			// Fünf saubere Treffer in Folge: sicher genug, egal wie weit — das ist echter Text.
+			plausible = true;
+		} else if (bestLen >= 3 && bestStartDist <= LOCAL_BACK && reach <= 25) {
+			// Kurzer Treffer (3-4), der DIREKT am Cursor beginnt und nicht weit reicht: der normale
+			// Fall beim stockenden Lesen. Kleines Stück, sicher.
+			plausible = true;
 		}
+		// Sonst: kurzer Lauf, der weit reicht = die Erkennung ist gesprungen. NICHT springen.
+
+		// WEITERLAUF-MOTOR (Tobias 2026-10-09: "viele Teile nicht erkannt — und dann soll es ja
+		// trotzdem weitergehen. Muss ich dann wieder fangen?"). Trifft die Erkennung schlecht, soll
+		// der Text TROTZDEM weiterlaufen, damit der Sprecher nicht selbst nachschieben muss. Solange
+		// Sprache ankommt (frische finale Ergebnisse), rückt der Cursor ein kleines Stück weiter —
+		// angetrieben davon, WIE VIEL du sprichst, nicht nur davon, ob es genau passt.
+		//
+		// Grenzen: nur wenn in der letzten Sekunde Sprache kam, höchstens so viele Wörter, wie du
+		// gerade gesprochen hast (nie mehr), und immer nur vorwärts an der Cursor-Stelle.
+		var before = sttWordCursor;
+		if (bestEnd > sttWordCursor && plausible) {
+			sttWordCursor = bestEnd;
+			paintSttProgress();
+			scrollToSttPosition();
+		} else if (spokenWords.length === 1 && sttWords[sttWordCursor] && wordsClose(sttWords[sttWordCursor].word, spokenWords[0])) {
+			// Einzelwort exakt am Cursor (nicht irgendwo vorne) — höchstens ein Wort weiter.
+			sttWordCursor = sttWordCursor + 1;
+			paintSttProgress();
+			scrollToSttPosition();
+		} else if (Date.now() - lastSpeechTime < 1500 && spokenWords.length >= 2) {
+			// Kein sicherer Treffer, aber es wird gerade gesprochen: sanft weiterlaufen, höchstens
+			// so weit wie gesprochen wurde (gedeckelt, damit ein langer Satz nicht weiterspringt).
+			var nudge = Math.max(1, Math.min(6, Math.round(spokenWords.length * 0.6)));
+			sttWordCursor = Math.min(total, sttWordCursor + nudge);
+			paintSttProgress();
+			scrollToSttPosition();
+		}
+		// TRACKING (Tobias 2026-10-08): jede Runde festhalten — gehört / Trefferlauf / Cursor vorher
+		// und nachher. So sieht man später Zeile für Zeile, ob und wie das Mitlaufen griff.
+		logFollow(spokenWords.join(' '), bestScore, before, sttWordCursor, currentLineText());
 	}
 
-	function scrollToSttPosition() {
+	// Der sichtbare Text der Zeile, in der der Cursor gerade steht (für das Log).
+	function currentLineText() {
+		for (var i = 0; i < sttLinePositions.length; i++) {
+			var lp = sttLinePositions[i];
+			if (lp.startIdx >= 0 && sttWordCursor > lp.startIdx && sttWordCursor <= lp.endIdx) {
+				return (lp.el && lp.el.textContent) ? lp.el.textContent.trim() : '';
+			}
+		}
+		return '';
+	}
+
+	// Paint every recognized word (green) and highlight the current line. Toggle-gated.
+	function paintSttProgress() {
 		var $view = $('#wiPrompterView');
 		if (!$view.length) return;
+		if ($sttMarked && $sttMarked.length) { $sttMarked.removeClass('wi-stt-done'); }
+		$sttMarked = $view.find('.wi-word[data-wi]').filter(function () {
+			return parseInt(this.getAttribute('data-wi'), 10) < sttWordCursor;
+		});
+		if (wordMarkOn && $sttMarked.length) { $sttMarked.addClass('wi-stt-done'); }
+	}
 
-		// Find which line contains the current position
+	// ── KONTINUIERLICHES SCROLLEN (Tobias 2026-10-08) ────────────────────────────────────────
+	//
+	// Vorher: die view wurde bei jedem Treffer mit animate() auf eine neue Zeile "geworfen" — das
+	// wirkte wie Springen. Best practice (PromptSmart VoiceTrack, Speakflow Flow): der Text läuft
+	// WEICH mit, angetrieben von der erkannten Position, und HÄLT AN, wenn der Sprecher pausiert.
+	//
+	// So läuft es jetzt: eine requestAnimationFrame-Schleife zieht die aktuelle Scrollposition mit
+	// einer GESCHWINDIGKEIT auf die Zielposition zu — schneller, wenn der Marker weiter vorne ist
+	// (der Sprecher ist voraus), langsamer, wenn er nah dran ist. Ohne neuen erkannten Input hält
+	// sie an (Pause), und fährt wieder an, sobald Sprache kommt.
+	var scrollRAF = null;
+	var scrollTargetY = null;
+
+	function sttTargetScrollY() {
+		var $view = $('#wiPrompterView');
+		if (!$view.length) return null;
+		// Zeile am Cursor bestimmen.
 		var targetLine = null;
 		for (var i = 0; i < sttLinePositions.length; i++) {
 			var lp = sttLinePositions[i];
-			if (lp.startIdx >= 0 && sttPosition >= lp.startIdx && sttPosition < lp.endIdx) {
+			if (lp.startIdx >= 0 && sttWordCursor > lp.startIdx && sttWordCursor <= lp.endIdx) {
 				targetLine = lp.el;
 				break;
 			}
 		}
-
-		// Clear previous STT highlight
+		if (!targetLine) { return $view[0].scrollHeight; }
 		$view.find('.wi-stt-current').removeClass('wi-stt-current');
-
-		if (!targetLine) {
-			// Position is past the end - scroll to bottom
-			$view.scrollTop($view[0].scrollHeight);
-			return;
-		}
-
 		$(targetLine).addClass('wi-stt-current');
-
-		// Scroll so the target line is at ~20% from the bottom
+		// DIE AKTUELLE ZEILE STEHT GANZ OBEN (Tobias 2026-10-08). Grund: der Sprecher liest die
+		// folgende Zeile voraus, bevor er sie sagt — so kann er betonen, statt Wort für Wort
+		// abzulesen. Deshalb ist die gerade gelesene Zeile die OBERSTE sichtbare Zeile, der weiter
+		// unten stehende Text ist der Vorlauf.
 		var lineRect = targetLine.getBoundingClientRect();
 		var viewRect = $view[0].getBoundingClientRect();
 		var targetY = lineRect.top - viewRect.top + $view[0].scrollTop;
-		var desiredY = targetY - (viewRect.height * 0.7);
+		// Wenige Pixel Luft über der Zeile, damit ihre Oberkante nicht am Rahmen klebt.
+		return Math.max(0, targetY - 6);
+	}
 
-		if (desiredY > $view[0].scrollTop + 10 || desiredY < $view[0].scrollTop - 10) {
-			$view.animate({ scrollTop: Math.max(0, desiredY) }, 80);
+	function scrollToSttPosition() {
+		// Nur die ZIELPOSITION neu setzen; die Schleife fährt weich dorthin. Kein animate() mehr,
+		// kein harter Sprung.
+		scrollTargetY = sttTargetScrollY();
+		startScrollLoop();
+	}
+
+	function stopScrollLoop() {
+		if (scrollRAF) { cancelAnimationFrame(scrollRAF); scrollRAF = null; }
+	}
+
+	// ── Weiches Scrollen für JEDE Bewegung (Tobias 2026-10-08) ────────────────────────────────
+	// Pfeiltasten, Prev/Next und Beat-Wechsel sollen NICHT springen, sondern wie mit der Maus sanft
+	// scrollen — ein durchgehender Fluss. Eine eigene Easing-Schleife, damit sie auch ohne Mikrofon
+	// läuft (die STT-Schleife ist ans Zuhören gebunden).
+	var manualRAF = null;
+	var manualTargetY = null;
+	function smoothScrollTo(y) {
+		var el = document.getElementById('wiPrompterView');
+		if (!el) return;
+		var maxY = Math.max(0, el.scrollHeight - el.clientHeight);
+		manualTargetY = Math.max(0, Math.min(maxY, y));
+		if (manualRAF) return;
+		function step() {
+			manualRAF = null;
+			var cur = el.scrollTop;
+			var diff = manualTargetY - cur;
+			if (Math.abs(diff) < 0.5) { manualTargetY = null; return; }
+			var stepPx = Math.max(0.5, Math.min(12, Math.abs(diff) * 0.18));
+			el.scrollTop = cur + (diff > 0 ? stepPx : -stepPx);
+			manualRAF = requestAnimationFrame(step);
 		}
+		manualRAF = requestAnimationFrame(step);
+	}
+	// Pfeiltasten: um sanft eine Zeile weiter/ zurück (nicht 90px-Sprung).
+	function smoothScrollBy(deltaPx) {
+		var el = document.getElementById('wiPrompterView');
+		if (!el) return;
+		var base = (manualTargetY == null) ? el.scrollTop : manualTargetY;
+		smoothScrollTo(base + deltaPx);
+	}
+
+	// Die Schleife läuft, SOLANGE das Mikrofon an ist (Tobias 2026-10-08: "Das Mikrofon bleibt die
+	// ganze Zeit an"). Sie bewegt nur dann nichts, wenn gerade KEIN neuer erkannter Text kam
+	// (Pause/Suchen) — und fährt von selbst wieder an, sobald Sprache kommt. Kein Neustart nötig.
+	function startScrollLoop() {
+		if (scrollRAF) { return; }
+		var $view = $('#wiPrompterView');
+		if (!$view.length) { return; }
+		var el = $view[0];
+
+		function step() {
+			scrollRAF = null;
+			if (!sttOn || !followMode) { return; } // Mikro aus / Follow aus -> Schleife endet ganz
+			// Ohne neuen erkannten Text: nichts tun, aber die Schleife am Leben lassen (idle), damit
+			// sie beim nächsten Input sofort wieder weich weiterzieht — kein harter Neustart.
+			var idle = Date.now() - lastSpeechTime;
+			if (scrollTargetY != null && idle <= 1200) {
+				var cur = el.scrollTop;
+				var diff = scrollTargetY - cur;
+				if (Math.abs(diff) < 1) {
+					scrollTargetY = null;
+				} else {
+					// Adaptive Geschwindigkeit: weiter weg -> größerer Schritt (aufholen), nah dran
+					// -> sanft. Gedeckelt, damit es nie "springt" (max ~9 px/Bild) und nie kriecht.
+					var stepPx = Math.max(0.5, Math.min(9, Math.abs(diff) * 0.10));
+					el.scrollTop = cur + (diff > 0 ? stepPx : -stepPx);
+				}
+			}
+			scrollRAF = requestAnimationFrame(step);
+		}
+		scrollRAF = requestAnimationFrame(step);
 	}
 
 	function updateSttSilence() {
@@ -538,8 +955,13 @@
 	}
 
 	function resetSttPosition() {
-		sttPosition = 0;
-		$('#wiPrompterView').find('.wi-stt-current').removeClass('wi-stt-current');
+		sttWordCursor = 0;
+		scrollTargetY = null;
+		stopScrollLoop();
+		var $view = $('#wiPrompterView');
+		$view.find('.wi-stt-current').removeClass('wi-stt-current');
+		$view.find('.wi-word.wi-stt-done').removeClass('wi-stt-done');
+		$sttMarked = null;
 	}
 
 	// ── Speech-to-Text ──
@@ -578,6 +1000,8 @@
 		} else if (state === 'error') {
 			$btn.addClass('is-error');
 		}
+		// Den Start-Knopf der mobilen Leiste mitziehen (Tobias 2026-10-09): an/aus sichtbar.
+		try { $(window).trigger('wi:prompter:stt', [state === 'active']); } catch (e) {}
 	}
 
 	function setSttStatus(msg, cls) {
@@ -587,103 +1011,302 @@
 		$status.text(msg);
 	}
 
+	// LIVE-ANZEIGE der Erkennung (Tobias 2026-10-07): das, was das Web Speech gerade als Text
+	// liefert — wörtlich, inkl. Zwischenergebnisse. Nur eine Anzeige; schreibt nichts ins Skript.
+	function showHeard(text) {
+		var el = document.getElementById('wiPrompterHeardText');
+		if (el) { el.textContent = text || ''; }
+		// GRÜNER SCHIEBER (Tobias 2026-10-09): zeigt dem Sprecher, ob er gut ankommt. Grün = es kam
+		// gerade Text an (gut erkannt), Grau = kurze Pause. So sieht man ohne Fachwissen, ob das
+		// Sprechen "trägt".
+		var fill = document.getElementById('wiPrompterHeardMeterFill');
+		if (fill) {
+			if (text && text.length) {
+				fill.style.width = Math.min(100, 30 + text.length * 4) + '%';
+				fill.classList.add('is-hot');
+			} else {
+				fill.style.width = '8%';
+				fill.classList.remove('is-hot');
+			}
+		}
+	}
+
+	// TRACKING-LOG (Tobias 2026-10-08: "Du musst noch mehr tracken … was ich sage UND wie dein
+	// Scrollen ist"). Jede Zeile hält BEIDE Seiten fest: was die Erkennung gehört hat, und wie der
+	// Prompter darauf reagiert hat — Cursor vorher/nachher, Trefferlauf, Fortschritt in Wörtern,
+	// die aktuelle Zeile. Nur so kann man nebeneinanderlegen, ob der Gastgeber falsch liest oder das
+	// Mitlaufen hängt. Gedrosselt (~1/2 s) an den Server; immer auch in die Browser-Konsole.
+	var heardLog = [];
+	var heardLogTimer = null;
+	var sttDiag = { lastHeard: '', lastAdvance: 0, stalls: 0, jumps: 0, ticks: 0, startedAt: Date.now() };
+
+	function logHeard(text) {
+		heardLog.push(text);
+		if (heardLogTimer) { return; }
+		heardLogTimer = setTimeout(function () {
+			heardLogTimer = null;
+			var batch = heardLog.splice(0, heardLog.length);
+			if (!batch.length) { return; }
+			postSttLog({ kind: 'heard', lines: batch });
+			try { if (window.console && console.log) { console.log('[WI Prompter · gehört]', batch.join(' | ')); } } catch (e) {}
+		}, 500);
+	}
+
+	// Eine Treffer-Zeile: HÖRTE x -> Trefferlauf n Wörter -> Cursor a→b (Fortschritt +d) -> Zeile z.
+	function logFollow(heard, matched, before, after, lineText) {
+		sttDiag.ticks++;
+		if (after > before) { sttDiag.lastAdvance = Date.now(); } else { sttDiag.stalls++; }
+		if (after - before > 40) { sttDiag.jumps++; }
+		var rec = {
+			kind: 'follow',
+			heard: String(heard || '').slice(0, 200),
+			matched: matched,
+			from: before,
+			to: after,
+			delta: after - before,
+			word: (sttWords[after - 1] && sttWords[after - 1].word) ? sttWords[after - 1].word : '',
+			line: String(lineText || '').slice(0, 80),
+			total: sttWords.length
+		};
+		postSttLog({ kind: 'follow', lines: [JSON.stringify(rec)] });
+		try {
+			if (window.console && console.log) {
+				console.log('[WI Prompter · scroll]', 'hörte=' + rec.heard, '| Treffer=' + matched,
+					'| Cursor ' + before + '→' + after + ' (+' + rec.delta + ')',
+					'| Wort="' + rec.word + '"');
+			}
+		} catch (e) {}
+	}
+
+	function postSttLog(payload) {
+		if (!C.stt_log_url) { return; }
+		var body = { action: 'wi_prompter_stt_log', webinar_id: C.webinar_id || 0 };
+		if (payload.kind === 'follow') {
+			body.follow = (payload.lines || []).slice(0, 20);
+		} else {
+			body.lines = (payload.lines || []).slice(0, 50);
+		}
+		try {
+			// X-WP-Nonce ist PFLICHT (Tobias 2026-10-08): ohne ihn beantwortet WordPress den
+			// REST-Aufruf mit 401 (im Log sichtbar als "Failed to load resource: 401"), und das
+			// Tracking kam nie an. Derselbe wp_rest-Nonce wie beim Admin-Presence-Aufruf.
+			var headers = { 'Content-Type': 'application/json' };
+			if (C.admin_presence_nonce) { headers['X-WP-Nonce'] = C.admin_presence_nonce; }
+			fetch(C.stt_log_url, {
+				method: 'POST',
+				headers: headers,
+				body: JSON.stringify(body),
+				credentials: 'same-origin',
+				keepalive: true
+			});
+		} catch (e) {}
+	}
+
+	function releaseSttStream() {
+		if (sttStream) {
+			try { sttStream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); } catch (e) {}
+			sttStream = null;
+		}
+	}
+
 	function stopStt() {
 		if (silenceTimeout) {
 			clearInterval(silenceTimeout);
 			silenceTimeout = null;
 		}
+		if (sttRestartTimer) {
+			clearTimeout(sttRestartTimer);
+			sttRestartTimer = null;
+		}
 		if (sttRec) {
 			try { sttRec.onresult = null; } catch (e) {}
+			try { sttRec.onerror = null; } catch (e) {}
+			try { sttRec.onend = null; } catch (e) {}
 			try { sttRec.stop(); } catch (e) {}
 			sttRec = null;
 		}
+		// Kontinuierliches Scrollen anhalten, wenn das Mikrofon aus geht (Tobias 2026-10-08).
+		scrollTargetY = null;
+		stopScrollLoop();
+		// Release the microphone: without this every prompter-mic start leaves a live track
+		// (the browser keeps showing "recording"), one per start.
+		releaseSttStream();
+		// Abandon any start whose getUserMedia promise is still pending (session token).
+		sttSession++;
+		sttStarting = false;
 		sttOn = false;
+		sttLastError = '';
 		showMicState('off');
 		setSttStatus('', '');
 	}
 
+	// One recognizer session. The recognizer is rebuilt for every restart: an ended
+	// SpeechRecognition object throws InvalidStateError on a second start(), and the old code
+	// called start() again on the very same object — the session then died silently while the
+	// mic button stayed green. lastTranscript/lastSpeechTime live on the module, so no text is
+	// lost when the object is replaced.
+	function startSttRecognizer() {
+		var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+		if (!SR) {
+			showMicState('error');
+			setSttStatus((T.stt_unavailable || 'Speech recognition not supported'), 'is-error');
+			releaseSttStream();
+			return;
+		}
+		var rec;
+		try {
+			rec = new SR();
+		} catch (e) {
+			showMicState('error');
+			setSttStatus((T.stt_denied || 'Microphone blocked'), 'is-error');
+			sttOn = false;
+			releaseSttStream();
+			return;
+		}
+		// Sprache der Erkennung (Tobias 2026-10-07): Ein deutsches Webinar MUSS deutsch erkannt
+		// werden — der alte Rückfall auf die Admin-Sprache (C.lang, z. B. en_US) ließ Sprache auf
+		// Englisch laufen ("Mexicans list of storage of English"). Neue Reihenfolge:
+		//   1) die ausdrückliche Wahl im Dropdown,
+		//   2) die Sprache des WEBINARS (C.webinar_lang, z. B. "de"),
+		//   3) die Admin-/Browsersprache als letzter Notnagel.
+		var selLang = $('#wiPrompterLang').val();
+		var webinarLang = (C.webinar_lang || '').trim();
+		rec.lang = selLang || webinarLang || C.lang || (navigator.language || 'en-US');
+		rec.continuous = true;
+		rec.interimResults = true;
+		sttRec = rec;
+
+		rec.onresult = function (e) {
+			var s = '';
+			var live = ''; // interim + final, for the on-screen readout
+			for (var i = e.resultIndex; i < e.results.length; i++) {
+				live += e.results[i][0].transcript + ' ';
+				if (e.results[i].isFinal) {
+					s += e.results[i][0].transcript + ' ';
+					lastSpeechTime = Date.now();
+				}
+			}
+			// LIVE-ANZEIGE (Tobias 2026-10-07): zeige wörtlich, was erkannt wurde — auch die
+			// Zwischenergebnisse. Nur zum Vergleichen beim Testen (falsch gelesen vs. falsch erkannt).
+			showHeard((live || '').trim());
+			lastTranscript = s;
+			if (s) { logHeard(s.trim()); }
+			sttMatchTranscript();
+			sttFollowText(lastTranscript);
+		};
+		rec.onerror = function (e) {
+			var code = (e && e.error) ? e.error : '';
+			// aborted = we stopped it ourselves (stopStt) or the recognizer was replaced — not an error.
+			if (code === 'aborted') { return; }
+			if (code === 'no-speech') {
+				// Transient silence: the recognizer ends itself, onend restarts it. Not an error.
+				updateSttSilence();
+				return;
+			}
+			if (code === 'not-allowed' || code === 'service-not-allowed') {
+				// Permission denied or the browser refuses the service outright. Stay off until the
+				// host clicks again — restarting would only produce the same refusal in a loop.
+				sttOn = false;
+				sttLastError = code;
+				showMicState('error');
+				setSttStatus((T.stt_denied || 'Microphone blocked'), 'is-error');
+				releaseSttStream();
+				return;
+			}
+			// network / audio-capture / anything else: without this the onend handler restarted the
+			// recognizer immediately and forever — a silent start→error→end→start loop while the
+			// button looked healthy. Remember the failure so onend stops instead of looping.
+			sttOn = false;
+			sttLastError = code || 'error';
+			showMicState('error');
+			setSttStatus((T.stt_unavailable || 'Speech recognition not available'), 'is-error');
+			releaseSttStream();
+		};
+		rec.onend = function () {
+			if (sttRec !== rec) { return; }
+			// Restart only when the host still wants it AND the last run did not fail — the error
+			// path above owns the message, this path owns the normal browser-side silence end.
+			if (sttOn && !sttLastError) {
+				if (sttRestartTimer) { clearTimeout(sttRestartTimer); }
+				sttRestartTimer = setTimeout(function () {
+					sttRestartTimer = null;
+					if (sttOn && !sttLastError) { startSttRecognizer(); }
+				}, 250);
+			}
+		};
+		try {
+			rec.start();
+		} catch (e) {
+			sttOn = false;
+			sttLastError = 'start';
+			showMicState('error');
+			setSttStatus((T.stt_denied || 'Microphone blocked'), 'is-error');
+			sttRec = null;
+			releaseSttStream();
+		}
+	}
+
 	function startStt() {
+		// A second start while a start is still pending would open a second recognizer and orphan
+		// the first. Ignore it until the first one settles.
+		if (sttStarting) { return; }
 		stopStt();
 
-		// Phase 4: Permission check + transition state
 		showMicState('loading');
 		setSttStatus((T.stt_starting || 'Starting microphone...'), 'is-loading');
 
-		if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+		if (!speechSupported()) {
 			showMicState('error');
-			setSttStatus((T.stt_unavailable || 'Microphone not available'), 'is-error');
-			$('#wiPrompterMic').attr('disabled', 'disabled');
+			setSttStatus((T.stt_unavailable || 'Speech recognition not supported'), 'is-error');
 			return;
 		}
 
+		// sttOn is set only in begin(), NOT here: between now and then lies the getUserMedia
+		// permission dialog, which can stay open for seconds. sttOn=true in that window made the
+		// next click take the "stop" branch (stopStt), while the still-pending promise resolved
+		// afterwards and started a recognizer anyway — green button, "Listening…", but sttOn=false:
+		// no auto-scroll and no restart, i.e. a silent dead mic. The session token closes that hole:
+		// every start gets a number, stopStt() bumps it, and a late begin() of an abandoned start
+		// sees a stale number and does nothing.
+		var session = ++sttSession;
+		sttLastError = '';
+		sttStarting = true;
+
+		var begin = function () {
+			// Abandoned by a stop/restart while getUserMedia was pending — drop this start whole.
+			if (session !== sttSession) {
+				releaseSttStream();
+				return;
+			}
+			sttStarting = false;
+			sttLastError = '';
+			sttOn = true;
+			showMicState('active');
+			setSttStatus((T.stt_listening || 'Listening...'), 'is-active');
+			startSttRecognizer();
+			if (silenceTimeout) { clearInterval(silenceTimeout); }
+			silenceTimeout = setInterval(updateSttSilence, 1000);
+		};
+
+		// The recognizer opens the microphone itself — requiring getUserMedia FIRST aborted the
+		// whole feature whenever that permission was denied, even though SpeechRecognition would
+		// have worked. So: when getUserMedia is available we ask for the stream only to keep the
+		// browser's "recording" indicator honest; when it is missing or refused we still start the
+		// recognizer. Its own onerror then reports the truth (denied → blocked, network → unavailable).
+		if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+			begin();
+			return;
+		}
 		navigator.mediaDevices.getUserMedia({ audio: true })
-			.then(function () {
-				var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-				if (!SR) {
-					showMicState('error');
-					setSttStatus((T.stt_unavailable || 'Speech recognition not supported'), 'is-error');
-					return;
-				}
-				try {
-					var rec = new SR();
-				} catch (e) {
-					showMicState('error');
-					setSttStatus((T.stt_denied || 'Microphone blocked'), 'is-error');
-					return;
-				}
-				var selLang = $('#wiPrompterLang').val();
-				rec.lang = selLang || C.lang || (navigator.language || 'en-US');
-				rec.continuous = true;
-				rec.interimResults = true;
-				sttRec = rec;
-				sttOn = true;
-				showMicState('active');
-				setSttStatus((T.stt_listening || 'Listening...'), 'is-active');
-
-				rec.onresult = function (e) {
-					var s = '';
-					for (var i = e.resultIndex; i < e.results.length; i++) {
-						if (e.results[i].isFinal) {
-							s += e.results[i][0].transcript + ' ';
-							lastSpeechTime = Date.now();
-						}
-					}
-					lastTranscript = s;
-					sttMatchTranscript();
-					sttFollowText(lastTranscript);
-				};
-				rec.onerror = function (e) {
-					if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-						showMicState('error');
-						setSttStatus((T.stt_denied || 'Microphone blocked'), 'is-error');
-						sttOn = false;
-					}
-					if (e.error === 'no-speech') {
-						// transient — update silence indicator
-						updateSttSilence();
-					}
-				};
-				rec.onend = function () {
-					if (sttOn && sttRec === rec) {
-						try { rec.start(); } catch (e) {}
-					}
-				};
-				try { rec.start(); } catch (e) {
-					showMicState('error');
-					setSttStatus((T.stt_denied || 'Microphone blocked'), 'is-error');
-					sttOn = false;
-				}
-
-				// Start silence detection interval
-				silenceTimeout = setInterval(updateSttSilence, 1000);
+			.then(function (stream) {
+				// Held so stopStt() can release the microphone again.
+				sttStream = stream;
+				begin();
 			})
-			.catch(function (err) {
-				showMicState('error');
-				if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-					setSttStatus((T.stt_denied || 'Microphone permission denied'), 'is-error');
-				} else {
-					setSttStatus((T.stt_unavailable || 'Microphone not available'), 'is-error');
-				}
+			.catch(function () {
+				// Permission refused or no device: let the recognizer try anyway — it reports the
+				// real reason itself, and a working recognizer must not be blocked by this.
+				begin();
 			});
 	}
 
@@ -808,23 +1431,212 @@
 			$('#wiPrompterFollow').prop('checked', followMode);
 		}
 
+		// Persist the choice only for the console tab — the room strip has no toggle, so it must not
+		// overwrite the host's console preference either (toggling "Read" in the room would
+		// otherwise flip the console to reading on its next load).
+		if (!$tab.data('room-prompter')) {
+			try {
+				window.localStorage.setItem('wiPrompterMode_' + (C.webinar_id || ''), reading ? 'reading' : 'editing');
+			} catch (e) {}
+		}
+	}
+
+	// ── Größe vom Host (Tobias 2026-10-07) ──
+	// Drei Griffe (rechts, unten, unten-rechts) ändern Breite/Höhe des Lesefensters. Gespeichert
+	// per Kampagne; beim Öffnen wiederhergestellt. Kein Eingriff in Text/Modus/Beats.
+	function setupPrompterResize() {
+		var box = document.getElementById('wiPrompterReadBox');
+		if (!box) return;
+		var vp = document.getElementById('wiPrompterView');
+		if (!vp) return;
+		var lsKey = 'wiPrompterSize_' + (C.webinar_id || '');
+		var fontPx = 20; // aktuelle Schriftgröße (px), Standard 20
+
+		// Schriftgröße anwenden: die view erbt sie an die Zeilen (CSS: font-size der .wi-prompter-line
+		// folgt der view, wenn sie per Inline gesetzt wird — wir setzen sie auf die view UND die
+		// Zeilen, weil die Zeilen eine eigene font-size-Regel haben).
+		function applyFont(px) {
+			fontPx = Math.max(14, Math.min(48, Math.round(px)));
+			vp.style.fontSize = fontPx + 'px';
+			// Auch der Container der Wort-Spans erbt; die Zeilen-Regel überschreibt sonst.
+			$('#wiPrompterView .wi-prompter-line').css('font-size', fontPx + 'px');
+			var $r = document.getElementById('wiPrompterFontRange');
+			if ($r) { $r.value = fontPx; }
+		}
+
+		// Gespeicherte Größe + Schrift anwenden (Tobias 2026-10-08: Breite, Höhe UND Schriftgröße
+		// merken — "für gute und für schlechte Augen"). Die Breite setzt AUCH die readbox (und damit
+		// die Mittelspalte), sonst würde die 720px-Spalte eine breitere Wahl abschneiden.
+		var savedState = null;
 		try {
-			window.localStorage.setItem('wiPrompterMode_' + (C.webinar_id || ''), reading ? 'reading' : 'editing');
+			savedState = JSON.parse(window.localStorage.getItem(lsKey) || 'null');
+		} catch (e) { savedState = null; }
+		if (savedState) {
+			if (savedState.w > 0) { vp.style.width = savedState.w + 'px'; box.style.width = savedState.w + 'px'; }
+			if (savedState.h > 0) { vp.style.height = savedState.h + 'px'; vp.style.maxHeight = savedState.h + 'px'; }
+			if (savedState.f > 0) { applyFont(savedState.f); }
+		}
+
+		function saveSize() {
+			try {
+				window.localStorage.setItem(lsKey, JSON.stringify({
+					w: Math.round(vp.getBoundingClientRect().width),
+					h: Math.round(vp.getBoundingClientRect().height),
+					f: fontPx
+				}));
+			} catch (e) {}
+		}
+
+		// Der Griff rechts zieht die readbox (= Mittelspalte) mit, damit die Breite wirklich wächst.
+		function applyWidth(px) {
+			px = Math.max(240, Math.min(1600, px));
+			vp.style.width = px + 'px';
+			box.style.width = px + 'px';
+		}
+
+		// Schriftgröße-Schieber + / - (Tobias 2026-10-08). Live anwenden, am Ende speichern.
+		var $range = $('#wiPrompterFontRange');
+		if ($range.length) {
+			$range.val(fontPx);
+			$range.off('input.wiFont').on('input.wiFont', function () { applyFont(parseFloat(this.value)); });
+			$range.off('change.wiFont').on('change.wiFont', saveSize);
+		}
+		$('#wiPrompterFontMinus').off('click.wiFont').on('click.wiFont', function () {
+			applyFont(fontPx - 2); saveSize();
+		});
+		$('#wiPrompterFontPlus').off('click.wiFont').on('click.wiFont', function () {
+			applyFont(fontPx + 2); saveSize();
+		});
+
+		function drag($h, axis) {
+			$h.off('mousedown.wiResize').on('mousedown.wiResize', function (ev) {
+				ev.preventDefault();
+				var startX = ev.clientX, startY = ev.clientY;
+				var rect = vp.getBoundingClientRect();
+				var startW = rect.width, startH = rect.height;
+				$h.addClass('is-dragging');
+				$(document.body).addClass('wi-prompter-resizing');
+
+				function move(e2) {
+					if (axis === 'e' || axis === 'se') {
+						applyWidth(startW + (e2.clientX - startX));
+					}
+					if (axis === 's' || axis === 'se') {
+						var h = Math.max(80, Math.min(900, startH + (e2.clientY - startY)));
+						vp.style.height = h + 'px';
+						vp.style.maxHeight = h + 'px';
+					}
+					window.dispatchEvent(new Event('resize'));
+				}
+				function up() {
+					$(document).off('mousemove.wiResize mouseup.wiResize');
+					$h.removeClass('is-dragging');
+					$(document.body).removeClass('wi-prompter-resizing');
+					saveSize();
+				}
+				$(document).on('mousemove.wiResize', move).on('mouseup.wiResize', up);
+			});
+		}
+		drag($('#wiPrompterResizeE'), 'e');
+		drag($('#wiPrompterResizeS'), 's');
+		drag($('#wiPrompterResizeSE'), 'se');
+	}
+
+	// ── MOBILE LEISTE (Tobias 2026-10-09) ─────────────────────────────────────────────────────
+	// Auf dem Telefon ist oben nur: Start (Mikrofon an/aus), Pause, und zwei Burger-Menüs, hinter
+	// denen der seltene Kram liegt (Load kit/Sprache/Follow/Words/Fire line · Schriftgröße).
+	// Der Start-Knopf spiegelt den Mikrofon-Zustand; Pause hält das Mitlaufen an, ohne das Mikro
+	// auszuschalten (Tobias: "das Mikrofon bleibt die ganze Zeit an").
+	function setupPrompterMobileBar() {
+		var $start = $('#wiPrompterMobileStart');
+		if ($start.length) {
+			$start.off('click.wiMobile').on('click.wiMobile', function () {
+				// Denselben Weg wie der Mikrofon-Knopf — eine Wahrheit.
+				$('#wiPrompterMic').trigger('click');
+			});
+		}
+		$('#wiPrompterMobilePause').off('click.wiMobile').on('click.wiMobile', function () {
+			// Pause = Mitlaufen aus, Mikrofon bleibt. Nochmal = wieder an.
+			var $b = $(this);
+			var paused = $b.toggleClass('is-paused').hasClass('is-paused');
+			if (paused) {
+				followMode = false;
+				scrollTargetY = null;
+				setSttStatus((T.stt_paused || 'Paused'), 'is-paused');
+			} else {
+				followMode = true;
+				$('#wiPrompterFollow').prop('checked', true);
+				if (sttOn) { setSttStatus((T.stt_listening || 'Listening…'), 'is-active'); }
+			}
+			$b.attr('aria-pressed', paused ? 'true' : 'false');
+		});
+		// Burger-Menüs: klappen die Werkzeugleiste bzw. die Schriftgröße ein/aus (nur die Anzeige).
+		$('#wiPrompterMobileMenuA').off('click.wiMobile').on('click.wiMobile', function () {
+			var open = $tab.toggleClass('wi-mbar-open-tools').hasClass('wi-mbar-open-tools');
+			$(this).attr('aria-expanded', open ? 'true' : 'false');
+		});
+		$('#wiPrompterMobileMenuB').off('click.wiMobile').on('click.wiMobile', function () {
+			var open = $tab.toggleClass('wi-mbar-open-size').hasClass('wi-mbar-open-size');
+			$(this).attr('aria-expanded', open ? 'true' : 'false');
+		});
+		// Start-Knopf an den echten Mikrofon-Zustand koppeln (Start <-> Stop).
+		$(window).off('wi:prompter:stt.wiMobile').on('wi:prompter:stt.wiMobile', function (e, on) {
+			var on2 = !!on;
+			$('#wiPrompterMobileStart').toggleClass('is-on', on2).attr('aria-pressed', on2 ? 'true' : 'false');
+			var $lbl = $('#wiPrompterMobileStart .wi-prompter-mbtn-label');
+			if ($lbl.length) {
+				$lbl.text(on2 ? ($lbl.data('label-on') || 'Stop') : ($lbl.data('label-off') || 'Start'));
+			}
+		});
+	}
+
+	// ── ERKANNT-ZEILE (Tobias 2026-10-09) ────────────────────────────────────────────────────
+	// Standardmäßig AN (man sieht, was man spricht). Das × blendet sie aus; die Wahl wird gemerkt.
+	function setupHeardBar() {
+		var $bar = $('#wiPrompterHeard');
+		if (!$bar.length) return;
+		var key = 'wiPrompterHeardOn_' + (C.webinar_id || '');
+		var on = true;
+		try {
+			var v = window.localStorage.getItem(key);
+			if (v === '0') { on = false; }
 		} catch (e) {}
+		$bar.toggle(on);
+		$('#wiPrompterHeardHide').off('click.wiHeard').on('click.wiHeard', function () {
+			$bar.hide();
+			try { window.localStorage.setItem(key, '0'); } catch (e) {}
+		});
 	}
 
 	// ── Bootstrap ──
 	function init() {
-		// Restore mode preference
-		try {
-			var saved = window.localStorage.getItem('wiPrompterMode_' + (C.webinar_id || ''));
-			if (saved === 'reading') isReading = true;
-			else if (saved === 'editing') isReading = false;
-		} catch (e) {}
+		// The room strip has no reading/editing toggle, so it always reads — never inherit an
+		// "editing" choice the host made in the console tab: the room renders `data-room-prompter`
+		// and would otherwise start with the textarea open and no way back (no #wiPrompterModeToggle
+		// there). The console tab keeps its remembered preference.
+		if ($tab.data('room-prompter')) {
+			isReading = true;
+		} else {
+			// Restore mode preference
+			try {
+				var saved = window.localStorage.getItem('wiPrompterMode_' + (C.webinar_id || ''));
+				if (saved === 'reading') isReading = true;
+				else if (saved === 'editing') isReading = false;
+			} catch (e) {}
+		}
 		setReadingMode(isReading);
 
-		$('#wiPrompterSource').off('input.wiPrompter').on('input.wiPrompter', function () {
-			render($(this).val());
+		// Typing re-render is DEBOUNCED (Prüfer-Fund 4, 2026-10-06): render() now builds one span
+		// per word, so re-rendering on every keystroke made a long script lag while editing. Wait
+		// for a short typing pause instead. The final value is always rendered (trailing call).
+		var $source = $('#wiPrompterSource');
+		if (sourceRenderTimer) { clearTimeout(sourceRenderTimer); sourceRenderTimer = null; }
+		$source.off('input.wiPrompter').on('input.wiPrompter', function () {
+			if (sourceRenderTimer) { clearTimeout(sourceRenderTimer); }
+			sourceRenderTimer = setTimeout(function () {
+				sourceRenderTimer = null;
+				render($('#wiPrompterSource').val(), { keepBeatState: true });
+			}, 300);
 		});
 		$('#wiPrompterLoadKit').off('click.wiPrompter').on('click.wiPrompter', function () {
 			$('#wiPrompterSource').val(C.initial_script || '');
@@ -842,9 +1654,25 @@
 				setSttStatus((T.stt_on || 'Voice triggers on'), 'is-active');
 			}
 			if (!followMode) {
+				scrollTargetY = null;
+				stopScrollLoop();
 				$('#wiPrompterView').find('.wi-stt-current').removeClass('wi-stt-current');
 			}
 		});
+		// Wort-Markierung (Tobias 2026-10-06): an = erkannte Worte grün + aktuelle Zeile;
+		// aus = nur die aktuelle Zeile. Reine Anzeige — das Mikrofon bleibt unberührt.
+		$('#wiPrompterWordMark').off('change.wiPrompter').on('change.wiPrompter', function () {
+			wordMarkOn = !!$(this).prop('checked');
+			var $view = $('#wiPrompterView');
+			if (wordMarkOn) {
+				$view.removeClass('wi-no-wordmark');
+				paintSttProgress();
+			} else {
+				$view.addClass('wi-no-wordmark');
+				$view.find('.wi-word.wi-stt-done').removeClass('wi-stt-done');
+			}
+		});
+		$('#wiPrompterWordMark').prop('checked', wordMarkOn);
 		$('#wiPrompterModeToggle').off('click.wiPrompter').on('click.wiPrompter', function () {
 			setReadingMode(!isReading);
 		});
@@ -852,7 +1680,9 @@
 		$('#wiPrompterMic').off('click.wiPrompter').on('click.wiPrompter', function () {
 			var $btn = $(this);
 			if ($btn.attr('disabled')) return;
-			if (sttOn) { stopStt(); }
+			// sttStarting counts as "on" too: during the pending getUserMedia the host's click means
+			// "stop" — otherwise the button felt dead until the permission dialog was answered.
+			if (sttOn || sttStarting) { stopStt(); }
 			else if (!speechSupported()) { $btn.attr('disabled', 'disabled'); }
 			else { startStt(); }
 		});
@@ -860,10 +1690,29 @@
 			$('#wiPrompterMic').attr('disabled', 'disabled');
 		}
 
+		// SPRACHWECHSEL WIRKT SOFORT (Tobias 2026-10-07): rec.lang wird nur beim Start gesetzt —
+		// im Dropdown auf Deutsch stellen, während das Mikro läuft, änderte bisher NICHTS (die
+		// Erkennung lief weiter auf Englisch). Jetzt startet die Erkennung mit der neuen Sprache
+		// neu, sobald das Dropdown wechselt und das Mikrofon an ist.
+		$('#wiPrompterLang').off('change.wiPrompter').on('change.wiPrompter', function () {
+			if (!sttOn && !sttStarting) { return; } // Mikro aus: wirkt beim nächsten Start sowieso
+			stopStt();
+			// Kurz warten, damit der alte Recognizer sauber endet, dann mit neuer Sprache neu starten.
+			setTimeout(function () { startStt(); }, 250);
+		});
+
 		var $browserNotice = $('#wiPrompterBrowserNotice');
 		if ($browserNotice.length && !speechSupported()) {
 			$browserNotice.show();
 		}
+
+		// Closing the room strip must silence the microphone: otherwise the host closes the panel,
+		// the recognizer keeps listening and can still fire beats into the room, and the browser
+		// keeps its "recording" indicator. Only the room dispatches this event (the console tab
+		// stays open), so nothing changes on the console.
+		$(window).off('wi:prompter:close.wiPrompterMic').on('wi:prompter:close.wiPrompterMic', function () {
+			stopStt();
+		});
 
 		// Output rating barometer
 		var rating = 0;
@@ -909,11 +1758,21 @@
 				if (nxt >= 0 && nxt < beatsOrder.length) goToIndex(nxt);
 				e.preventDefault();
 			} else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-				var $v = document.getElementById('wiPrompterView');
-				if ($v) $v.scrollTop += (e.key === 'ArrowDown' ? 90 : -90);
+				// WEICH scrollen, nicht springen (Tobias 2026-10-08): eine Schrittweite in sanfter
+				// Bewegung. ArrowRight/Left bleiben für die Beat-Sprünge (Feuern).
+				smoothScrollBy(e.key === 'ArrowDown' ? 120 : -120);
 				e.preventDefault();
 			}
 		});
+
+		// GRÖSSE VOM HOST (Tobias 2026-10-07): Breite und Höhe des Lesefensters per Ziehen
+		// einstellen; die Wahl wird je Kampagne gemerkt. So bestimmt der Sprecher selbst, wie
+		// breit und hoch sein Text steht. Nur Größe — Inhalt und Modus bleiben unberührt.
+		setupPrompterResize();
+
+		// ── MOBILE LEISTE, ERKANNT-ZEILE, BURGER-MENÜS (Tobias 2026-10-09) ──────────────────────
+		setupPrompterMobileBar();
+		setupHeardBar();
 
 		render($('#wiPrompterSource').val());
 		buildTouchControls();

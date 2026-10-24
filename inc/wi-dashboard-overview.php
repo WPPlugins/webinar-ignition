@@ -85,6 +85,45 @@ function wi_dashboard_overview_layout_once() {
 add_action( 'wp_dashboard_setup', 'wi_dashboard_overview_layout_once', 9 );
 
 /**
+ * Enqueue the Overview peek script on index.php.
+ *
+ * #A1DBOPEEK: the peek handler must live in an external file — dashboard widgets are injected
+ * by wi-dashboard-async via innerHTML, and <script> inside injected HTML never runs.
+ *
+ * @param string $hook Current admin page hook.
+ * @return void
+ */
+function wi_dashboard_overview_assets( $hook ) {
+	if ( 'index.php' !== $hook || ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+	if ( ! defined( 'WEBINARIGNITION_URL' ) || ! defined( 'WEBINARIGNITION_VERSION' ) ) {
+		return;
+	}
+	wp_enqueue_script(
+		'wi-dashboard-overview',
+		WEBINARIGNITION_URL . 'assets/wi-dashboard-overview.js',
+		array(),
+		function_exists( 'wi_fingerprint_asset_version' ) ? wi_fingerprint_asset_version( 'assets/wi-dashboard-overview.js' ) : WEBINARIGNITION_VERSION,
+		array(
+			'in_footer' => false,
+			'strategy'  => 'defer',
+		)
+	);
+	wp_localize_script(
+		'wi-dashboard-overview',
+		'wiDashOverview',
+		array(
+			'i18n' => array(
+				'showMore' => __( 'Show more', 'webinar-ignition' ),
+				'showLess' => __( 'Show less', 'webinar-ignition' ),
+			),
+		)
+	);
+}
+add_action( 'admin_enqueue_scripts', 'wi_dashboard_overview_assets' );
+
+/**
  * Render the "WebinarIgnition Overview" dashboard widget.
  *
  * @return void
@@ -413,86 +452,5 @@ function wi_dashboard_overview_render() {
 		margin: 0;
 	}
 	</style>
-	<script>
-	(function () {
-		var root = document.getElementById( 'wi_dashboard_overview' );
-		if ( ! root ) { return; }
-		var btn = root.querySelector( '.wi-dbo-peek' );
-		var label = root.querySelector( '.wi-dbo-peek-label' );
-		var labelMore = <?php echo wp_json_encode( __( 'Show more', 'webinar-ignition' ) ); ?>;
-		var labelLess = <?php echo wp_json_encode( __( 'Show less', 'webinar-ignition' ) ); ?>;
-		var pinned = false;
-		var dwellMs = 600;
-		var moveTolerance = 8;
-		var hoverTimer = null;
-		var suppressed = false;
-		var lastX = 0;
-		var lastY = 0;
-		function setOpen( open ) {
-			root.classList.toggle( 'is-expanded', !! open );
-			if ( btn ) {
-				btn.setAttribute( 'aria-expanded', open ? 'true' : 'false' );
-			}
-			if ( label ) {
-				label.textContent = open ? labelLess : labelMore;
-			}
-		}
-		function clearDwell() {
-			if ( hoverTimer ) {
-				window.clearTimeout( hoverTimer );
-				hoverTimer = null;
-			}
-		}
-		function restartDwell() {
-			clearDwell();
-			if ( suppressed || root.classList.contains( 'is-hover-open' ) ) {
-				return;
-			}
-			hoverTimer = window.setTimeout( function () {
-				hoverTimer = null;
-				root.classList.add( 'is-hover-open' );
-			}, dwellMs );
-		}
-		setOpen( false );
-		if ( btn ) {
-			btn.addEventListener( 'click', function ( e ) {
-				e.preventDefault();
-				e.stopPropagation();
-				pinned = ! pinned;
-				setOpen( pinned );
-				clearDwell();
-				if ( ! pinned ) {
-					suppressed = true;
-					root.classList.remove( 'is-hover-open' );
-				}
-			} );
-		}
-		if ( ! window.matchMedia || ! window.matchMedia( '(hover: hover) and (pointer: fine)' ).matches ) {
-			return;
-		}
-		root.addEventListener( 'mouseenter', function ( e ) {
-			suppressed = false;
-			lastX = e.clientX;
-			lastY = e.clientY;
-			restartDwell();
-		} );
-		root.addEventListener( 'mousemove', function ( e ) {
-			if ( Math.abs( e.clientX - lastX ) < moveTolerance && Math.abs( e.clientY - lastY ) < moveTolerance ) {
-				return;
-			}
-			lastX = e.clientX;
-			lastY = e.clientY;
-			restartDwell();
-		} );
-		root.addEventListener( 'wheel', function () {
-			restartDwell();
-		}, { passive: true } );
-		root.addEventListener( 'mouseleave', function () {
-			clearDwell();
-			suppressed = false;
-			root.classList.remove( 'is-hover-open' );
-		} );
-	})();
-	</script>
 	<?php
 }

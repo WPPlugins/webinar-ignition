@@ -223,10 +223,32 @@
         }
 
         wiCtaConsoleTinymceBroken() {
-            var nodes = document.querySelectorAll('script[src*="_jb_static"], link[href*="_jb_static"]');
+            // (1) Ein Buendel-/Cache-Plugin hat die TinyMCE-Assets unter einen Cache-Pfad gelegt.
+            //     Autoptimize nutzt `_jb_static`, WP-Optimize `wpo-minify`. Ein Script/Link, das
+            //     dort auf tinymce/editor/theme/skin/plugin zeigt, ist der belegte Hinweis.
+            var nodes = document.querySelectorAll('script[src*="_jb_static"], link[href*="_jb_static"], script[src*="wpo-minify"], link[href*="wpo-minify"]');
             for (var i = 0; i < nodes.length; i++) {
                 var src = nodes[i].src || nodes[i].href || '';
 				if (/tinymce|editor\.min|theme\.js|skins\/|plugins\//i.test(src)) {
+                    return true;
+                }
+            }
+            // (2) TinyMCE selbst hat seine Basis-URL in einen Minify-/Cache-Pfad verschoben.
+            //     Genau das tut WP-Optimize: es setzt tinymce.baseURL auf
+            //     /wp-content/cache/wpo-minify/<hash>/assets. Danach laedt der Editor Theme, Skin
+            //     und Plugins aus dem Cache und wp.editor.initialize() bricht STILL ab — kein
+            //     JS-Fehler, kein Editor, nur ein totes <textarea>. Gemessen am 2026-10-06 auf
+            //     lebedeinenlebenstraum.com. Nur enge Muster, damit ein normaler WP-Host
+            //     (/wp-includes/js/tinymce) unberuehrt bleibt.
+            var wiTinymceBases = [];
+            if (typeof tinymce !== 'undefined' && tinymce && tinymce.baseURL) {
+                wiTinymceBases.push(String(tinymce.baseURL));
+            }
+            if (window.tinyMCEPreInit && window.tinyMCEPreInit.baseURL) {
+                wiTinymceBases.push(String(window.tinyMCEPreInit.baseURL));
+            }
+            for (var b = 0; b < wiTinymceBases.length; b++) {
+                if (/(\/cache\/|wpo-minify|_jb_static|minify)/i.test(wiTinymceBases[b])) {
                     return true;
                 }
             }
@@ -318,6 +340,29 @@
             }
 
             const savedContent = $editor.val() || '';
+
+            // #CTA-code-view (2026-10-07, Tobias): "solltest du nur die WOO Editoren reduzieren auf
+            // den Code. Und die anderen sollten natürlich so bleiben. Also woo flag heißt nur
+            // normalen Code Editor. Sonst geht code da unter und wird gekürzt."
+            //
+            // NUR der Woo-Offer-Block bekommt den reinen Code-View. Der Grund: Sein Inhalt ist
+            // langer Markup-Code (Stufen, advanced_iframe, wi_at-Platzhalter, data-Attribute), den
+            // der visuelle Editor beim Umschalten zerkürzt und umformatiert — gemessen an CTA 14
+            // ("Manual WOO"): aus einem 4146-Zeichen-Block wurde dreimal der nackte
+            // advanced_iframe-Shortcode, das Offer war kaputt.
+            //
+            // Erkannt wird er an seiner eigenen Marke: 'wi-commerce-cta-ours' schreiben
+            // ausschließlich die beiden Generatoren des Woo-Weges. Ein CTA des Hosts (Text, Bild,
+            // Poll, Kalender) trägt sie nicht und geht den unveränderten Rich-Text-Weg weiter —
+            // dort ist der visuelle Editor hilfreich und nichts geht verloren.
+            const isWooOffer = savedContent.indexOf('wi-commerce-cta-ours') !== -1;
+            if (isWooOffer) {
+                this.setupPlainCtaEditor($block);
+                $editor.val(savedContent);
+                $block.data('wi-editor-mode', 'plain');
+                return true;
+            }
+
             $editor.addClass('wi-lazy-wpeditor').attr('data-wi-editor-profile', 'cta');
 
             if (this.wiCtaConsoleTinymceBroken() && window.wiRichTextLite && window.wiRichTextLite.init) {
@@ -341,19 +386,7 @@
                 }
                 const self = this;
                 window.setTimeout(function () {
-                    const ed = typeof tinymce !== 'undefined' ? tinymce.get(editorId) : null;
-                    const broken = !ed && self.wiCtaConsoleTinymceBroken();
-                    if (broken && window.wiRichTextLite && window.wiRichTextLite.init) {
-                        try { wp.editor.remove(editorId); } catch (removeErr) {}
-                        $('#wp-' + editorId + '-wrap').remove();
-                        $editor.removeAttr('data-wi-editor-inited');
-                        window.wiRichTextLite.init(editorId, {
-                            profile: 'cta',
-                            placeholderItems: self.getCtaPlaceholderDropdownItems()
-                        });
-                        $editor.val(savedContent);
-                        $block.data('wi-editor-mode', 'lite');
-                    }
+                    self.wiCtaConsoleEnsureEditorOrLite($block, editorId, savedContent, true);
                 }, 600);
                 $block.data('wi-editor-mode', 'inplace');
                 $block.data('editorId', editorId);
@@ -374,6 +407,59 @@
             this.setupPlainCtaEditor($block);
             $editor.val(savedContent);
             return false;
+        }
+
+        /**
+         * Nach dem Versuch, den echten WP-Editor zu bauen, ehrlich nachsehen, ob er wirklich da
+         * ist. "Kein Editor da" ist der BEWEIS (nicht die Vermutung), dass wp.editor.initialize()
+         * still abgebrochen ist — dann uebernimmt der bewaehrte Lite-Editor (window.wiRichTextLite).
+         *
+         * Gemessen am 2026-10-06 auf lebedeinenlebenstraum.com gibt es zwei Ausfall-Formen:
+         *   (a) tinymce.get(id) ist null (Aufbau still abgebrochen), und
+         *   (b) tinymce.get(id) liefert ein Editor-Objekt, aber das Eingabe-iframe
+         *       (id + '_ifr') wird nie gebaut — man sieht nur Leiste und leere Flaeche.
+         * Beide sind tot, beide werden hier erkannt. Ein gesunder Host hat beides.
+         *
+         * Warum zwei Blicke: Es gibt einen legitimen Zustand, in dem `!ed` gilt und TinyMCE
+         * trotzdem noch korrekt nachkommt — wenn ein Buendel-/Defer-Plugin (z. B. WP-Optimize
+         * mit enable_defer_js) die TinyMCE-Skripte erst kurz nach dem Klick ausliefert. Dann
+         * waere ein sofortiges Umschalten das Wegwerfen eines guten Editors. Deshalb: erster Blick
+         * nach 600 ms, zweiter nach weiteren 600 ms, erst dann Lite. So bleibt ein gesunder Host
+         * byte-gleich (dort steht der Editor beim ersten Blick schon) und ein gebrochener Host
+         * bekommt spaetestens nach ~1,2 s ein schreibbares Feld.
+         */
+        wiCtaConsoleEnsureEditorOrLite($block, editorId, savedContent, firstLook) {
+            if (!window.wiRichTextLite || typeof window.wiRichTextLite.init !== 'function') {
+                return;
+            }
+            if ($block.data('wi-editor-mode') === 'lite') {
+                return;
+            }
+            const ed = typeof tinymce !== 'undefined' ? tinymce.get(editorId) : null;
+            const hasEditorFrame = !!document.getElementById(editorId + '_ifr');
+            if (ed && hasEditorFrame) {
+                return; // Der echte Editor steht — alles gut, nichts umschalten.
+            }
+            if (firstLook) {
+                const self = this;
+                window.setTimeout(function () {
+                    self.wiCtaConsoleEnsureEditorOrLite($block, editorId, savedContent, false);
+                }, 600);
+                return;
+            }
+            const $editor = $block.find('#' + editorId);
+            if (!$editor.length) {
+                return;
+            }
+            try { wp.editor.remove(editorId); } catch (removeErr) {}
+            $('#wp-' + editorId + '-wrap').remove();
+            $editor.removeAttr('data-wi-editor-inited');
+            window.wiRichTextLite.init(editorId, {
+                profile: 'cta',
+                placeholderItems: this.getCtaPlaceholderDropdownItems()
+            });
+            $editor.val(savedContent);
+            $block.data('wi-editor-mode', 'lite');
         }
 
         ensureWpEditor($block, retries) {
@@ -556,22 +642,292 @@
 
             console.log(data);
 
-            if (this.isPremium == true) {
-                data = data;
-            } else {
-                // Get first key
-                const firstKey = Object.keys(data)[0];
-
-                // Get the value
-                const firstValue = data[firstKey];
-
-                // Combine both key and value
-                data = {
-                    [firstKey]: firstValue
-                };
-            }
+            // §7 (Tobias 2026-09-29): hier wurde der Datensatz still auf das ERSTE CTA gekuerzt,
+            // wenn der Plan das Mehrfach-CTA nicht darf. Der Host sah danach "Saved" und sein
+            // zweites CTA war weg — ohne ein Wort. Jetzt geht der volle Stand an den Server (er
+            // entscheidet und antwortet mit `restricted` + `dropped`), und diese Antwort wird
+            // angezeigt statt verschwiegen. Das Hinzufuegen selbst bleibt fuer Plaene ohne das
+            // Merkmal gesperrt (bindEvents → showProNotice), also aendert sich am Weg nichts.
 
             // Save the data
+            // ARCHIVIERT 2026-10-01 (Tobias): die Warnung vor dem Speichern ist stillgelegt.
+            // Gemessen (plans/abnahme-beweise/2026-09-30-cta-live-warnung-wortlaut/BEWEIS.md): der
+            // Inhalts-Speichern laedt den Rahmen NICHT neu, der Warenkorb bleibt byte-gleich, die
+            // Aenderung steht sofort im Raum — die Nachfrage war ueberfluessig. Nicht wieder
+            // anschliessen: die (archivierten) Methoden weiter unten bleiben nur zur Nachvollziehbarkeit.
+            this.postCtaData(data);
+        }
+
+        /**
+         * ARCHIVIERT 2026-10-01 (Tobias) — NICHT MEHR AUFGERUFEN. Der Speichern-Knopf ruft direkt
+         * `this.postCtaData(data)` (siehe saveCtaData()). Erhalten statt geloescht (Haus-Regel:
+         * archivieren statt loeschen).
+         *
+         * Tobias 2026-09-30 — die Warnung im Live-Moment, vor dem Speichern.
+         *
+         * Warum genau hier: der Speichern-Knopf ist die einzige Stelle, an der der Host weiss, was
+         * er gerade tut. Er sitzt in der Live-Konsole (inc/lp/console/air.php); der Backend-Editor
+         * hat keinen eigenen Speichern-Knopf fuer die Live-CTAs (gemessen 2026-09-30: `#save-cta`
+         * kommt nur dort vor).
+         *
+         * Gemessen (Demo, 30.09.2026), und das ist die Wahrheit, die in der Frage stehen muss:
+         *   - Der Inhalts-Speichern laedt den Rahmen NICHT neu. Die Aenderung wird an Ort und Stelle
+         *     nachgezogen (patchCtaCopyHtmlKeepingFrames, webinarignition-cta-live-frontend-a312.js)
+         *     und steht ~2 s spaeter im Raum.
+         *   - Der Warenkorb bleibt IMMER — er liegt in der Woo-Sitzung, nicht im Rahmen.
+         *   - Verloren gehen kann nur ein halb ausgefuelltes Kassenformular, und auch das nur, wenn
+         *     das Angebot wirklich neu geladen werden muss.
+         *
+         * Gezeigt wird sie nur, wenn wirklich etwas auf dem Spiel steht:
+         *   - Das Webinar laeuft nicht -> keine Frage (der Server entscheidet das, siehe
+         *     wi_cta_live_guard_switch_is_live() in inc/callback.php: nur der Master-Schalter `live`).
+         *   - Es laeuft und NIEMAND ist im Raum -> keine Frage (dann ist nichts zu verlieren).
+         *   - Es laeuft und der Server kann nicht sagen, ob jemand da ist -> Frage (ein ueberfluessiger
+         *     Klick wiegt weniger als eine geloeschte Bestellung).
+         *   - Der Speichervorgang aendert nichts, was im Raum ankommt -> keine Frage (Tobias'
+         *     Wortlaut: "der die CTA ... aendern will"; ein Klick auf Speichern ohne Aenderung ist
+         *     keine Aenderung).
+         * Antwortet die Nachfrage selbst nicht (Endpunkt/Netz kaputt), wird gespeichert wie bisher:
+         * eine Zutat darf das Arbeiten nie blockieren.
+         *
+         * @param {Object}   data    Datensatz aus generateData() — das, was gespeichert werden soll.
+         * @param {Function} proceed Wird ausgefuehrt, wenn gespeichert werden soll.
+         */
+        confirmCtaSaveWhileLive(data, proceed) {
+            const done = () => {
+                try {
+                    proceed();
+                } catch (err) {
+                    console.error('CTA save proceed failed', err);
+                    $("#saveAirText").text((WEBINARIGNITION.translations || {}).save_on_air || 'Save');
+                }
+            };
+            // Erst die billige Frage: kommt ueberhaupt etwas anderes in den Raum? Nein -> speichern
+            // wie sonst auch, ohne Nachfrage. Bei Zweifel (kein Vergleich moeglich) wird gefragt.
+            if (!this.ctaSaveChangesRoom(data)) {
+                done();
+                return;
+            }
+            $.ajax({
+                url: this.getAjaxUrl(),
+                type: 'POST',
+                dataType: 'json',
+                data: {
+                    action: 'webinarignition_cta_live_guard',
+                    id: this.webinarId,
+                    nonce: this.getAjaxNonce()
+                }
+            }).done((resp) => {
+                const state = (resp && resp.success && resp.data) ? resp.data : null;
+                if (!state || !state.live) {
+                    done();
+                    return;
+                }
+                const people = (state.participants === null || typeof state.participants === 'undefined')
+                    ? null
+                    : parseInt(state.participants, 10);
+                if (people === 0) {
+                    done();
+                    return;
+                }
+                this.showCtaLiveSaveDialog(state, done);
+            }).fail(() => {
+                done();
+            });
+        }
+
+        /**
+         * ARCHIVIERT 2026-10-01 (Tobias) — NICHT MEHR AUFGERUFEN. Nur noch von der ebenfalls
+         * archivierten confirmCtaSaveWhileLive() benutzt. Erhalten statt geloescht (Haus-Regel).
+         *
+         * Aendert dieser Speichervorgang ueberhaupt etwas, das im Raum ankommt? (Tobias 2026-09-30:
+         * "der die CTA waehrend des Webinars live ist und waehrenddessen Teilnehmer drin sind")
+         *
+         * Verglichen wird der Stand, mit dem die Konsole geladen wurde (`this.existingCTAs`, genau
+         * die Zeilen aus der Datenbank), gegen das, was jetzt gespeichert werden soll. Gleich heisst:
+         * die Nachfrage kommt nicht — es gibt nichts zu verlieren.
+         *
+         * Bewusst grosszuegig in beide Richtungen:
+         *   - Ist kein Vergleich moeglich (kein Ausgangsstand), wird GEFRAGT — ein ueberfluessiger
+         *     Klick wiegt weniger als eine stille Aenderung im laufenden Verkauf.
+         *   - Ein neuer oder entfernter CTA zaehlt immer als Aenderung.
+         *
+         * @param {Object} data Datensatz aus generateData().
+         * @return {boolean} True = es aendert sich etwas (oder es ist nicht zu beurteilen).
+         */
+        ctaSaveChangesRoom(data) {
+            if (!data || typeof data !== 'object') {
+                return true;
+            }
+            if (!this.existingCTAs || typeof this.existingCTAs !== 'object') {
+                return true;
+            }
+            const want = Object.keys(data);
+            const have = Object.keys(this.existingCTAs);
+            if (want.length !== have.length) {
+                return true;
+            }
+            for (let i = 0; i < want.length; i++) {
+                const id = want[i];
+                if (!this.existingCTAs[id]) {
+                    return true;
+                }
+                if (this.ctaRoomFingerprint(data[id]) !== this.ctaRoomFingerprint(this.existingCTAs[id])) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * Der Fingerabdruck eines CTA: alles, was der Teilnehmer sehen oder anklicken kann.
+         *
+         * Zwei Werte werden dabei auf die DATENBANK-Form gebracht, sonst waere jedes Speichern eine
+         * "Aenderung" (gemessen auf der Demo am 30.09.2026):
+         *   - `isAdvaceIframeActive` / `air_amelia_toggle`: das Formular liefert '1'/'0', gespeichert
+         *     liegt 'on'/'off' (der Server normalisiert beim Speichern).
+         *   - `bg_transparency`: leer und '0' sind derselbe Wert.
+         * Reihenfolge und Leerraum im HTML werden ebenfalls eingeebnet (der Editor darf
+         * umformatieren, ohne dass daraus eine "Aenderung" wird).
+         *
+         * @param {Object} cta CTA-Zeile.
+         * @return {string}
+         */
+        ctaRoomFingerprint(cta) {
+            if (!cta || typeof cta !== 'object') {
+                return '';
+            }
+            const html = String(cta.response === undefined || cta.response === null ? '' : cta.response)
+                .replace(/\s+/g, ' ')
+                .trim();
+            const flat = (v) => String(v === undefined || v === null ? '' : v).trim().toLowerCase();
+            const onOff = (v) => {
+                const s = flat(v);
+                return (s === '1' || s === 'on' || s === 'yes' || s === 'true') ? 'on' : 'off';
+            };
+            const num = (v) => {
+                const raw = String(v === undefined || v === null ? '' : v).trim();
+                if ('' === raw) {
+                    return '0';
+                }
+                const n = parseFloat(raw);
+                return isNaN(n) ? '' : String(n);
+            };
+            return JSON.stringify([
+                html,
+                flat(cta.air_toggle),
+                flat(cta.cta_position),
+                flat(cta.tab_text),
+                flat(cta.isTabNameAvailable === undefined ? '0' : cta.isTabNameAvailable),
+                flat(cta.button_text),
+                flat(cta.button_url),
+                flat(cta.button_color),
+                flat(cta.box_width),
+                num(cta.bg_transparency),
+                flat(cta.box_alignment),
+                onOff(cta.isAdvaceIframeActive),
+                onOff(cta.air_amelia_toggle),
+                onOff(cta.iframe_user_set)
+            ]);
+        }
+
+        /**
+         * ARCHIVIERT 2026-10-01 (Tobias) — NICHT MEHR AUFGERUFEN. Der Dialog erschien am
+         * Speichern-Knopf; der ruft jetzt direkt `this.postCtaData(data)`. Erhalten statt geloescht
+         * (Haus-Regel). Die Wortlaut-Schluessel `cta_live_save_*` sind in allen drei Text-Orten
+         * ebenfalls archiviert (auskommentiert).
+         *
+         * Die Rueckfrage selbst. "Abbrechen" ist die Vorauswahl: sie hat den Fokus und damit die
+         * Eingabetaste, der Klick auf den Hintergrund und Escape schliessen ebenfalls ab.
+         *
+         * @param {Object}   state Server-Antwort (reason, participants, participants_source).
+         * @param {Function} onConfirm Ausgefuehrt bei "Trotzdem speichern".
+         */
+        showCtaLiveSaveDialog(state, onConfirm) {
+            const T = (WEBINARIGNITION.translations || {});
+            const title = T.cta_live_save_title || 'You are live right now';
+            const body = T.cta_live_save_body || 'The change is in the room right away — nobody loses their cart, only a half-filled checkout form can start over if the offer has to be reloaded. Fatal error: save anyway. Cosmetic detail: it can wait.';
+            const cancelText = T.cta_live_save_cancel || 'Cancel';
+            const confirmText = T.cta_live_save_confirm || 'Save anyway';
+
+            $('#wi-cta-live-save-guard').remove();
+            const $overlay = $('<div id="wi-cta-live-save-guard"></div>').css({
+                position: 'fixed', inset: '0', background: 'rgba(0,0,0,0.55)',
+                zIndex: 100000, display: 'flex', alignItems: 'center', justifyContent: 'center'
+            });
+            const $box = $('<div role="dialog" aria-modal="true" aria-labelledby="wi-cta-live-save-guard-title"></div>').css({
+                background: '#fff', color: '#111', maxWidth: '520px', width: 'calc(100% - 40px)',
+                borderRadius: '8px', padding: '20px 22px', boxShadow: '0 12px 40px rgba(0,0,0,0.35)',
+                fontFamily: 'inherit', textAlign: 'left'
+            });
+            $('<div id="wi-cta-live-save-guard-title"></div>')
+                .css({ fontWeight: '700', fontSize: '17px', marginBottom: '10px', color: '#b32d0f' })
+                .text(title)
+                .appendTo($box);
+            $('<div></div>').css({ fontSize: '14px', lineHeight: '1.55', marginBottom: '16px' }).text(body).appendTo($box);
+
+            // Die Zahl, wenn der Server sie kennt — sie macht die Warnung greifbar.
+            if (state.participants !== null && typeof state.participants !== 'undefined' && parseInt(state.participants, 10) > 0) {
+                $('<div></div>')
+                    .css({ fontSize: '13px', color: '#555', marginBottom: '16px' })
+                    .text(
+                        (T.cta_live_save_count_prefix || 'In the room right now:') + ' ' + parseInt(state.participants, 10)
+                    )
+                    .appendTo($box);
+            }
+
+            const $row = $('<div></div>').css({ display: 'flex', gap: '10px', justifyContent: 'flex-end', flexWrap: 'wrap' }).appendTo($box);
+            const $cancel = $('<button type="button"></button>')
+                .attr('id', 'wi-cta-live-save-cancel')
+                .text(cancelText)
+                .css({
+                    padding: '9px 16px', borderRadius: '5px', border: '1px solid #b32d0f',
+                    background: '#b32d0f', color: '#fff', fontWeight: '700', cursor: 'pointer'
+                });
+            const $confirm = $('<button type="button"></button>')
+                .attr('id', 'wi-cta-live-save-confirm')
+                .text(confirmText)
+                .css({
+                    padding: '9px 16px', borderRadius: '5px', border: '1px solid #ccc',
+                    background: '#f4f4f4', color: '#333', cursor: 'pointer'
+                });
+            $row.append($cancel).append($confirm);
+
+            const close = () => {
+                $(document).off('keydown.wiCtaLiveSaveGuard');
+                $overlay.remove();
+                // Abgebrochen: der Speichern-Knopf steht wieder auf "Save", gespeichert wird nichts.
+                $("#saveAirText").text(T.save_on_air || 'Save');
+            };
+            $cancel.on('click', close);
+            $overlay.on('click', (e) => {
+                if (e.target === $overlay[0]) {
+                    close();
+                }
+            });
+            $confirm.on('click', () => {
+                $(document).off('keydown.wiCtaLiveSaveGuard');
+                $overlay.remove();
+                $("#saveAirText").text(T.text_saving || 'Save');
+                onConfirm();
+            });
+            $(document).on('keydown.wiCtaLiveSaveGuard', (e) => {
+                if (e.key === 'Escape') {
+                    close();
+                }
+            });
+
+            $('body').append($overlay.append($box));
+            // Vorauswahl = Abbrechen (Tobias 2026-09-30).
+            $cancel.trigger('focus');
+        }
+
+        /**
+         * Der eigentliche Speicher-Request (unveraendert der Weg von vorher).
+         *
+         * @param {Object} data CTA-Datensatz aus generateData().
+         */
+        postCtaData(data) {
             $.ajax({
                 url: this.getAjaxUrl(),
                 type: 'POST',
@@ -582,18 +938,36 @@
                     nonce: this.getAjaxNonce()
                 },
                 success: (response) => {
-                    var message = WEBINARIGNITION.translations.save_broadcast;
+                    var restricted = (response && response.data && response.data.restricted) ? response.data.restricted : '';
+                    var dropped    = (response && response.data && response.data.dropped) ? parseInt(response.data.dropped, 10) : 0;
+                    var message    = WEBINARIGNITION.translations.save_broadcast;
 
-                    $("#wi-notification-message").text(message);
-                    $("#wi-notification-message").css("color", "black");
-                    $("#wi-close-notification").css("background-color", "#457a1a");
-                    $("#wi-close-notification").css("color", "#fff");
+                    if (restricted === 'multi_cta' && dropped > 0) {
+                        // Die Wahrheit statt "Saved": der Server hat nur das erste CTA behalten.
+                        message = (response.data && response.data.message) ? response.data.message : message;
+                        $("#wi-notification-message").text(message);
+                        $("#wi-notification-message").css("color", "#8a1f11");
+                        $("#wi-close-notification").css("background-color", "#e64f1d");
+                        $("#wi-close-notification").css("color", "#fff");
+                    } else {
+                        $("#wi-notification-message").text(message);
+                        $("#wi-notification-message").css("color", "black");
+                        $("#wi-close-notification").css("background-color", "#457a1a");
+                        $("#wi-close-notification").css("color", "#fff");
+                    }
 
 
                     $("#wi-notification-box").removeClass("wi-hidden").fadeIn();
 
                     $("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
                     this.scheduleNotificationAutoHide();
+
+                    // Der gespeicherte Stand ist ab jetzt der Vergleichsmassstab fuer die naechste
+                    // Nachfrage (ctaSaveChangesRoom, Tobias 2026-09-30) — sonst gaelte der eben
+                    // gespeicherte Inhalt weiter als "anders als gespeichert".
+                    if (response && response.data && response.data.ctas && typeof response.data.ctas === 'object') {
+                        this.existingCTAs = response.data.ctas;
+                    }
 
                     $("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
                 },
@@ -708,20 +1082,21 @@
                     $("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
                     return;
                 }
-                if (!hasWiWebinarBlock && shortcodes.includes("advanced_iframe") && !hasFreemiusAdvancedIframe && shortcodes.length > 1) {
-                    var message = WEBINARIGNITION.translations.adv_ifram_plus_another_shortcode;
-                    errors.push(`CTA ${ctaId}: ${message}`);
-                    isValid = false;
-                    $("#wi-notification-message").text(`CTA ${ctaId}: ` + message);
-                    $("#wi-notification-message").css("color", "red");
-                    $("#wi-close-notification").css("background-color", "red");
-                    $("#wi-close-notification").css("color", "#fff");
-
-                    $("#wi-notification-box").removeClass("wi-hidden").fadeIn();
-                    $("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
-                    $("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
-                    return;
-                }
+                // The old "mix of iframe and non-iframe shortcodes" gate is gone (Tobias 2026-09-29).
+                // It fired on shortcode COUNT, so it blocked every CTA with two shortcodes — even
+                // two identical [advanced_iframe …] where no mix exists — and because WI's own Woo
+                // CTA already ships one [advanced_iframe … name="wibuy…"], every addition beside
+                // it was refused.
+                //
+                // It guarded nothing real:
+                //  - The CTA body is rendered through do_shortcode() in one pass
+                //    (inc/lp/partials/print_cta.php:168), so an iframe shortcode and a countdown
+                //    shortcode next to each other both render, like any other two shortcodes.
+                //  - The advice in the old message ("add it via a second CTA") cannot be followed
+                //    on Free and Essential: multi_cta is false there (inc/wi-plan-matrix.php), and
+                //    the save silently drops the second CTA (inc/callback.php:3433).
+                // The real gates stay untouched: an [advanced_iframe] without the required licence
+                // is still refused below with the upgrade link, and so is a raw <iframe>.
 
                 // Check for specific Freemius checkout iframe tag
                 const hasFreemiusIframe = /<iframe[^>]*src="https:\/\/checkout\.freemius\.com\/[^"]*"[^>]*>/i.test(contenta_lower);
@@ -750,20 +1125,8 @@
                     $("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
                     return;
                 }
-                if (!hasWiWebinarBlock && contains_iframe && !hasFreemiusIframe && shortcodes.length > 0) {
-                    var message = WEBINARIGNITION.translations.adv_ifram_plus_another_shortcode;
-                    errors.push(`CTA ${ctaId}: ${message}`);
-                    isValid = false;
-                    $("#wi-notification-message").text(`CTA ${ctaId}: ` + message);
-                    $("#wi-notification-message").css("color", "red");
-                    $("#wi-close-notification").css("background-color", "red");
-                    $("#wi-close-notification").css("color", "#fff");
-
-                    $("#wi-notification-box").removeClass("wi-hidden").fadeIn();
-                    $("#wi-notification-overlay").removeClass("wi-hidden").fadeIn();
-                    $("#saveAirText").text(WEBINARIGNITION.translations.save_on_air);
-                    return;
-                }
+                // Same false gate for a raw <iframe> plus a shortcode (see the note above): the
+                // mixed content renders, so it is no longer blocked here.
 
                 if (show_alert && !hasWiWebinarBlock) {
                     if (isAdvaceIframeActive === "0") {

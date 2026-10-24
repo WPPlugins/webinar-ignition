@@ -1291,9 +1291,12 @@ class WI_CLI_Role_Migration_Command {
 			}
 		} else {
 			$content = (string) get_post_field( 'post_content', $page_id, 'raw' );
+			if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+				$content = wi_normalize_shortcode_quotes( $content ); // #Builder-Escape.
+			}
 			if ( '' !== $content
 				&& ( preg_match( '/\[\s*webinarignition_ty_[a-z0-9_]+\b/i', $content )
-					|| preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bblock=["\'](?:ty|reg)_/is', $content ) ) ) {
+					|| preg_match( '/\[\s*wi_webinar_block\b[^\]]*\bblock=\\\\?["\'](?:ty|reg)_/is', $content ) ) ) {
 				return 'shortcode';
 			}
 		}

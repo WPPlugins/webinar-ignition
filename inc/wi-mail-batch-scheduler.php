@@ -259,7 +259,7 @@ function wi_mail_batch_run_due_in_request() {
  * Load Action Scheduler when bundled under lib/ (legacy bootstrap).
  *
  * @deprecated since 4.12.127 — AS is now loaded top-level from webinarignition.php
- * using AS's native version-negotiation guard (`action_scheduler_register_3_dot_9_dot_3`).
+ * using AS's native version-negotiation guard (`action_scheduler_register_4_dot_2_dot_0`).
  * This stub stays as a no-op to keep any external callers safe.
  */
 function wi_mail_batch_bootstrap_action_scheduler() {

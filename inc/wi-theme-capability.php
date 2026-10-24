@@ -383,10 +383,14 @@ if ( ! function_exists( 'wi_post_content_has_linkable_wi_shortcode' ) ) {
 		if ( '' === $raw ) {
 			return false;
 		}
+		// #Builder-Escape: decode builder-escaped quotes first.
+		if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+			$raw = wi_normalize_shortcode_quotes( $raw );
+		}
 		if ( preg_match( '/\[\s*webinarignition_ty_countdown\b/i', $raw ) ) {
 			return true;
 		}
-		if ( preg_match( '/\[\s*wi_webinar_block\b.*?\bblock=["\'](?:reg_optin_section|reg_optin_form|reg_optin_form_compact|ty_countdown)["\']/is', $raw ) ) {
+		if ( preg_match( '/\[\s*wi_webinar_block\b.*?\bblock=\\\\?["\'](?:reg_optin_section|reg_optin_form|reg_optin_form_compact|ty_countdown)\\\\?["\']/is', $raw ) ) {
 			return true;
 		}
 		return false;
@@ -835,9 +839,13 @@ if ( ! function_exists( 'wi_collect_campaign_ids_from_post_content' ) ) {
 	function wi_collect_campaign_ids_from_post_content( $raw ) {
 		$raw = (string) $raw;
 		$ids = array();
+		// #Builder-Escape: decode builder-escaped quotes first.
+		if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+			$raw = wi_normalize_shortcode_quotes( $raw );
+		}
 		if ( preg_match_all( '/\[wi_webinar_block\b([^\]]+)\]/', $raw, $matches ) ) {
 			foreach ( $matches[1] as $attrs ) {
-				if ( preg_match( '/\bid=["\']?(\d+)["\']?/i', $attrs, $m ) ) {
+				if ( preg_match( '/\bid=\\\\?["\']?(\d+)\\\\?["\']?/i', $attrs, $m ) ) {
 					$ids[] = (int) $m[1];
 				}
 			}

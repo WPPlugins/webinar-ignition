@@ -526,6 +526,23 @@ if ( !function_exists( 'wi_script_loader_src_use_plugin_header_version' ) ) {
         if ( 'wi-prompter' === $handle ) {
             return $src;
         }
+        // wi-builder-panel likewise: its enqueue carries a filemtime fingerprint so an editor
+        // fix reaches the browser without waiting for a plugin-header version bump (the
+        // shortcodes panel sat on a stale JS for this exact reason).
+        if ( 'wi-builder-panel' === $handle ) {
+            return $src;
+        }
+        // A real file fingerprint (…?ver=4.20.8-1790483239) already changes whenever the file
+        // changes — that is what a cached browser or Cloudflare edge needs. Overwriting it with
+        // the plugin header version made every JS/CSS fix invisible until the next release
+        // (an unchanged URL is served from the edge cache for up to a year).
+        $wi_query = (string) wp_parse_url( $src, PHP_URL_QUERY );
+        if ( '' !== $wi_query ) {
+            parse_str( $wi_query, $wi_args );
+            if ( !empty( $wi_args['ver'] ) && preg_match( '/-\\d{6,}$/', (string) $wi_args['ver'] ) ) {
+                return $src;
+            }
+        }
         unset($handle);
         static $ver = null;
         if ( null === $ver ) {

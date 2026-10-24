@@ -173,6 +173,20 @@ $wi_mod_class = ( $wi_compact ? ' wi-funnel-chart--compact' : '' ) . ' is-collap
 	</div>
 
 	<div class="wi-funnel-chart__body">
+		<?php
+		// Strang A: the campaign's money lines — ONE line per currency ("3 purchases · 447.00 €",
+		// underneath "1 purchase · 199.00 $"), never two currencies added into one number
+		// (inc/wi-bridge-sales.php, contract 5). Deliberately separate lines, not part of
+		// .wi-funnel-chart__sub: that span is replaced by the 20-second AJAX refresh, which
+		// would silently drop the amount again.
+		$wi_bridge_sales_lines = function_exists( 'wi_bridge_sales_lines' ) ? wi_bridge_sales_lines( $wi_funnel_campaign_id ) : array();
+		foreach ( (array) $wi_bridge_sales_lines as $wi_bridge_sales_text ) :
+			if ( '' === (string) $wi_bridge_sales_text ) {
+				continue;
+			}
+			?>
+		<p class="wi-funnel-chart__sales" role="note" style="margin:0 0 4px;font-weight:600;"><?php echo esc_html( $wi_bridge_sales_text ); ?></p>
+		<?php endforeach; ?>
 		<?php if ( ! $wi_compact ) : ?>
 		<div class="wi-funnel-chart__modes" role="group" aria-label="<?php esc_attr_e( 'Funnel range', 'webinar-ignition' ); ?>">
 			<button type="button" class="wi-funnel-chart__mode is-active" data-mode="lifetime" title="<?php esc_attr_e( 'All time for this campaign', 'webinar-ignition' ); ?>"><?php esc_html_e( 'Lifetime', 'webinar-ignition' ); ?></button>
@@ -249,8 +263,8 @@ $wi_mod_class = ( $wi_compact ? ' wi-funnel-chart--compact' : '' ) . ' is-collap
 				}
 			}
 			?>
-		<div class="wi-funnel-chart__timeseries" aria-label="<?php esc_attr_e( 'Opt-ins last 30 days', 'webinar-ignition' ); ?>">
-			<p class="wi-funnel-chart__timeseries-label"><?php esc_html_e( 'Opt-ins · last 30 days', 'webinar-ignition' ); ?></p>
+		<div class="wi-funnel-chart__timeseries" aria-label="<?php esc_attr_e( 'Registered last 30 days', 'webinar-ignition' ); ?>">
+			<p class="wi-funnel-chart__timeseries-label"><?php esc_html_e( 'Registered · last 30 days', 'webinar-ignition' ); ?></p>
 			<?php if ( $wi_ts_sum < 1 ) : ?>
 				<p class="wi-funnel-chart__timeseries-empty"><?php esc_html_e( 'No opt-ins in the last 30 days yet.', 'webinar-ignition' ); ?></p>
 			<?php else : ?>
