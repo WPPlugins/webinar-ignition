@@ -4,7 +4,7 @@ Tags: live webinar, meeting, webinar, webinar registration, video conference, ev
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.26.1
+Stable tag: 4.26.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -347,6 +347,10 @@ No participant data is sent to any external service without your explicit config
 WebinarIgnition may connect to: freemius.com and checkout.freemius.com (required), 100ms.live (optional), googleapis.com and youtube.com/youtube-nocookie.com (optional), stripe.com and paypal.com (optional), digistore24.com (optional), challenges.cloudflare.com (optional), images.pexels.com (optional), mail-tester.com (optional), tawk.to (optional), social login provider domains (optional), wi-node-ai-relay.fly.dev, relay.webinarignition.com, rt.webinarignition.com and mcp.webinarignition.com (WebinarIgnition services -- AI wizard/agents, live updates and the MCP connector; optional), and cdn.jsdelivr.net for the interactive prompter (Bootstrap, Video.js, jQuery, Moment.js and Luxon ship inside the plugin).
 
 == CHANGELOG ==
+
+= 4.26.2, 25 October 2026 =
+
+* **Who is in the room and the cadence of a series survive a turn again.** Release 4.25.1 announced both facts, and the 4.26.1 build went out with the list of known facts without them, so a turn could lose them once more. Both are on the list again.
 
 = 4.26.1, 25 October 2026 =
 

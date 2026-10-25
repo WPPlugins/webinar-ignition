@@ -1,3 +1,7 @@
+= 4.26.2 =
+
+* **Who is in the room and the cadence of a series survive a turn again.** Release 4.25.1 announced both facts, and the 4.26.1 build went out with the list of known facts without them, so a turn could lose them once more. Both are on the list again.
+
 = 4.26.1 =
 
 * **A webinar built in the chat answers in seconds.** A full build was measured at 46 seconds on a host whose PHP workers were cold and whose cache is purged per page, and no chat client waits that long. The create now writes the campaign, its main page and its settings in the request and returns, while the pages are finished in the background. The wp-admin wizard, the import and the assistant panel keep the single-step build, because there a finished campaign is expected when the call returns.
