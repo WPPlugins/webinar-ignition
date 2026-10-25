@@ -61,12 +61,6 @@ function wi_agent_fact_registry() {
 		'accepted_invitation' => array( 'arg' => null, 'handoff' => true, 'error' => false, 'label' => __( 'Accepted invitation', 'webinar-ignition' ), 'display' => 'text' ),
 		// WAS und FUER WEN das Webinar ist.
 		'audience'         => array( 'arg' => 'target_audience', 'handoff' => true, 'error' => true, 'label' => __( 'Audience', 'webinar-ignition' ), 'display' => 'text' ),
-		// Die Rolle VOR dem Niveau (Tobias 2026-10-24): Patienten, Kunden, Kursteilnehmer, Kollegen.
-		// Ohne diesen Eintrag verliert ein Modellzug den Wert, weil die Allowlist ihn nicht kennt.
-		'audience_role'    => array( 'arg' => null, 'handoff' => true, 'error' => false, 'label' => __( 'Who is in the room', 'webinar-ignition' ), 'display' => 'text' ),
-		// Der Takt einer Evergreen-Serie (2x oder 3x pro Woche). Eigener Schluessel, damit er
-		// nicht als Termin missverstanden wird.
-		'evergreen_cadence'=> array( 'arg' => null, 'handoff' => false, 'error' => false, 'label' => __( 'Evergreen cadence', 'webinar-ignition' ), 'display' => 'text' ),
 		'topic'            => array( 'arg' => null, 'handoff' => true, 'error' => true, 'label' => __( 'Topic', 'webinar-ignition' ), 'display' => 'text' ),
 		'title'            => array( 'arg' => null, 'handoff' => true, 'error' => true, 'label' => __( 'Title', 'webinar-ignition' ), 'display' => 'text' ),
 		// FORMAT reist mit (Tobias 2026-09-11, Entscheidung 1): wer live/evergreen schon

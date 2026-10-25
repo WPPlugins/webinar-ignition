@@ -457,15 +457,6 @@ function wi_usage_insights_session_flush( $user_id, array $session, $flush_reaso
 		$payload = array_merge( $payload, wi_usage_insights_campaign_profile( $primary_campaign_id ) );
 	}
 
-	// Etappe 10: derselbe Kanal wie in wi-usage-insights.php, damit auch der Session-Summary
-	// (der eigentliche Kauf-/Nutzungsbeleg) sagt, ueber welchen Weg der Gastgeber kam.
-	$wi_channel = function_exists( 'wi_usage_insights_channel' )
-		? wi_usage_insights_channel()
-		: sanitize_key( (string) get_option( 'wi_mcp_channel', '' ) );
-	if ( '' !== $wi_channel ) {
-		$payload['wi_channel'] = $wi_channel;
-	}
-
 	wp_remote_post(
 		$url,
 		array(

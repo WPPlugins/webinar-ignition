@@ -1186,6 +1186,10 @@ final class WebinarIgnition {
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-turnstile.php' );
         include_once wi_premium_path( 'inc/callback.php' );
         include_once wi_premium_path( 'inc/callback2.php' );
+        // Build progress (2026-10-25): the state option, the card and the background worker
+        // that finishes a webinar build after the request already answered. Loaded after
+        // callback2.php because it calls the page builders defined there.
+        include_once wi_premium_path( 'inc/wi-build-progress.php' );
         include_once WEBINARIGNITION_PATH . 'inc/callback3.php';
         include_once WEBINARIGNITION_PATH . 'inc/class.WebinarignitionGdprNotice.php';
         if ( class_exists( 'WebinarignitionGdprNotice' ) ) {

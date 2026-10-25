@@ -630,21 +630,6 @@ function wi_mcp_outbound_execute( array $message ) {
 		);
 	}
 
-	// Derselbe Kanal-Waechter wie auf dem HTTP-Weg (Prüfbericht 2026-10-24).
-	//
-	// Der ausgehende Weg bekommt die Anfrage vom Connector, also kommt `wi_channel` hier
-	// genauso an wie ueber wi-mcp/v1. Behandelt wird er an dieser Stelle, weil hier aus dem
-	// ausgehenden Weg ein Aufruf wird: ein Wert, der kein Kanal ist (`site-<vid>` von der
-	// Landingpage, Tippfehler, leer), wird auf '' gesetzt, bevor irgendetwas ihn sieht. Die
-	// Site merkt sich nur den ersten Kanal und behaelt ihn fuer immer, deshalb darf ein
-	// unbrauchbarer Wert gar nicht erst in die Naehe von wi_mcp_channel kommen.
-	//
-	// Die Regel selbst steht genau einmal in wi_mcp_server_usable_channel() (wi-mcp-server.php,
-	// dort geladen vor dieser Datei), damit beide Tueren nicht auseinanderlaufen.
-	if ( array_key_exists( 'wi_channel', $message ) ) {
-		$message['wi_channel'] = wi_mcp_server_usable_channel( $message['wi_channel'] );
-	}
-
 	return wi_mcp_server_dispatch( $message );
 }
 

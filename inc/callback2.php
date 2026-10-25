@@ -2868,9 +2868,18 @@ function wi_create_search_pages_callback() {
  * 
  * @param int $campaignID The ID of the webinar to associate with the pages
  * @param string $force_lang Optional. Force a specific locale.
+ * @param array $template_names Optional. Per-layout page titles from the campaign JSON.
+ * @param int $only Optional. Build only this layout number (1, 2 or 3). 0 builds all three,
+ *                  which is what every existing caller gets. The background build uses it to
+ *                  write one page per step and to report progress between them.
  * @return array Array of created page IDs
  */
-function webinarignition_create_registration_pages(  $campaignID, $force_lang = null, $template_names = array()  ) {
+function webinarignition_create_registration_pages(
+    $campaignID,
+    $force_lang = null,
+    $template_names = array(),
+    $only = 0
+) {
     $campaignID = absint( $campaignID );
     if ( $campaignID < 1 ) {
         return array();
@@ -2901,6 +2910,11 @@ function webinarignition_create_registration_pages(  $campaignID, $force_lang = 
     }
     // Create three registration pages
     for ($i = 1; $i <= 3; $i++) {
+        // $only: build exactly one layout (background build, 2026-10-25). 0, the default,
+        // keeps the original behaviour: all three in this one call.
+        if ( $only > 0 && (int) $only !== $i ) {
+            continue;
+        }
         $page_title = ( $template_names && isset( $template_names['template_' . $i . '_title'] ) ? $template_names['template_' . $i . '_title'] : 'Webinar Registration Page ' . $i );
         // Get template content
         $template_path = $page_templates[$i];
@@ -3066,6 +3080,93 @@ function webinarignition_create_thank_you_page(  $campaignID, $force_lang = null
 }
 
 /**
+ * Merge one themed registration layout's content into one page (2026-10-25).
+ *
+ * This is the body of the loop that used to sit inline in
+ * wi_ai_create_webinar_from_json(): privacy line, host photo, hero marker, the remembered
+ * animation hash. It is a function of its own because the build can now run in two places,
+ * the synchronous create and the background worker (wi_build_run_step() in
+ * inc/wi-build-progress.php), and both must write a page the same way.
+ *
+ * @param int    $campaignID Campaign id.
+ * @param int    $page_id    The page to write.
+ * @param int    $index      Layout number 1..3.
+ * @param array  $slot       The layout's entry from `custom_registration_pages`.
+ * @param object $webinar    Campaign object (language, host photo come from it).
+ * @return array The layout entry, with page_id (and content, when it was written).
+ */
+function wi_ai_merge_registration_page_content(
+    $campaignID,
+    $page_id,
+    $index,
+    $slot,
+    $webinar
+) {
+    $campaignID = absint( $campaignID );
+    $page_id = absint( $page_id );
+    $slot = ( is_array( $slot ) ? $slot : array() );
+    $template_key = 'template_' . (int) $index;
+    $imported_content_encoded = ( isset( $slot['content'] ) ? $slot['content'] : '' );
+    $imported_content = json_decode( $imported_content_encoded, true );
+    if ( empty( $imported_content ) && !empty( $imported_content_encoded ) ) {
+        $imported_content = $imported_content_encoded;
+    }
+    $imported_content = preg_replace( '/(\\[wi_webinar_block\\b[^]]*?\\bid=\\\\?")(\\d+|\\[WEBINAR_ID\\])(\\\\?")/', '${1}' . $campaignID . '${3}', $imported_content );
+    // Base-template fixtures ship the privacy line as {PRIVACY_NOTE} — translate it under the campaign language.
+    if ( function_exists( 'wi_registration_content_apply_privacy_note' ) ) {
+        $imported_content = wi_registration_content_apply_privacy_note( $imported_content, ( is_object( $webinar ) && isset( $webinar->webinar_lang ) ? (string) $webinar->webinar_lang : '' ) );
+    }
+    // #E-147: the host photo is baked into the markup, never read at render time. This is
+    // the moment where markup and campaign are both at hand — put lp_host_image in (when
+    // the campaign carries one) and keep the portrait address on the page, so a photo
+    // stored later still finds the slot.
+    $wi_host_portrait_src = '';
+    if ( class_exists( 'WI_AI_Generator' ) ) {
+        $wi_host_photo_applied = WI_AI_Generator::get_instance()->apply_host_photo_to_registration_content( $template_key, (string) $imported_content, $webinar );
+        $imported_content = $wi_host_photo_applied['content'];
+        $wi_host_portrait_src = $wi_host_photo_applied['portrait_src'];
+    }
+    if ( !empty( $imported_content ) && false === strpos( $imported_content, '{HERO_HEADLINE}' ) ) {
+        // #Geltungsbereich (Tobias 2026-09-27, Prüfer FUND 1): the animation travels
+        // marker-less out of the template (the campaign did not exist while it was
+        // built). NOW page and campaign are both at hand — stamp THIS campaign's marker
+        // onto it, so a later host edit stays detectable and the portrait swap finds its
+        // block. This is the CREATE path (wi_ai_create_webinar_from_json); the improve/
+        // rebuild path stamps in wi-ai-generator.php the same way.
+        if ( $campaignID > 0 && function_exists( 'wi_reg_hero_stamp_campaign_marker' ) ) {
+            $imported_content = wi_reg_hero_stamp_campaign_marker( $imported_content, $campaignID );
+        }
+        $wi_written = wp_update_post( array(
+            'ID'           => $page_id,
+            'post_content' => $imported_content,
+        ), true );
+        if ( is_wp_error( $wi_written ) ) {
+            // A page that could not be written is never remembered as done.
+            $slot['page_id'] = $page_id;
+            return $slot;
+        }
+        if ( class_exists( 'WI_AI_Generator' ) ) {
+            WI_AI_Generator::get_instance()->remember_host_portrait_on_page( $page_id, $wi_host_portrait_src );
+        }
+        // Remember what THIS run placed — the same no-clobber memory
+        // wi_reg_hero_apply_animation_to_page() keeps.
+        if ( $campaignID > 0 && function_exists( 'wi_reg_hero_content_animation_hash' ) && function_exists( 'wi_reg_hero_hash_meta_key' ) ) {
+            $wi_fresh = (string) get_post_field( 'post_content', $page_id, 'raw' );
+            $wi_hash = wi_reg_hero_content_animation_hash( $wi_fresh, $campaignID );
+            if ( '' === $wi_hash ) {
+                $wi_hash = wi_reg_hero_content_animation_hash( $wi_fresh, 0 );
+            }
+            if ( '' !== $wi_hash ) {
+                update_post_meta( $page_id, wi_reg_hero_hash_meta_key( $campaignID ), $wi_hash );
+            }
+        }
+        $slot['content'] = json_encode( $imported_content );
+    }
+    $slot['page_id'] = $page_id;
+    return $slot;
+}
+
+/**
  * Create a webinar campaign from an already-generated AI campaign JSON (#A1130).
  *
  * Same end result as the `ailive`/`aievergreen` branch of webinarignition_create_callback()
@@ -3073,17 +3174,33 @@ function webinarignition_create_thank_you_page(  $campaignID, $force_lang = null
  * callable in-process with a decoded JSON array instead of round-tripping through $_POST.
  * Used by the AI wizard's confirm/generate step and by the capability-kernel agent tool.
  *
+ * Since 2026-10-25 the caller can ask for the build to be SPLIT (`$opts['defer']`): this
+ * function then writes the campaign row, its main page and the complete campaign option and
+ * returns, while the pages (three registration layouts, thank-you page, room step) are built
+ * by wi_build_run_step() in inc/wi-build-progress.php. That is what turns a 46 second wait
+ * into an answer within seconds. Without the flag nothing changes: the same function builds
+ * everything here, in one go, exactly as before.
+ *
  * @param array       $json  Decoded campaign JSON (assoc array), e.g. from
  *                           WI_AI_Generator::generate_campaign_json().
  * @param string      $clone 'ailive' or 'aievergreen'.
  * @param string|null $title Optional title override; defaults to the JSON's webinarURLName2/appname.
+ * @param array       $opts  Optional. array( 'defer' => true ) builds the pages in the background.
  * @return int Campaign ID on success, 0 on failure.
  */
-function wi_ai_create_webinar_from_json(  $json, $clone, $title = null  ) {
+function wi_ai_create_webinar_from_json(
+    $json,
+    $clone,
+    $title = null,
+    $opts = array()
+) {
     global $wpdb;
     if ( !is_array( $json ) || !in_array( $clone, array('ailive', 'aievergreen'), true ) ) {
         return 0;
     }
+    // Split build (2026-10-25): only when the caller asks for it AND the background is really
+    // there. A site without inc/wi-build-progress.php keeps the fully synchronous build.
+    $wi_build_defer = !empty( $opts['defer'] ) && function_exists( 'wi_build_queue_start' );
     if ( function_exists( 'webinarignition_ensure_twentytwentyfive_theme' ) ) {
         webinarignition_ensure_twentytwentyfive_theme();
     }
@@ -3153,7 +3270,25 @@ function wi_ai_create_webinar_from_json(  $json, $clone, $title = null  ) {
     if ( function_exists( 'wi_sanitize_ai_page_output_path' ) && !empty( $json['wi_page_output_path'] ) ) {
         $wi_ai_page_output_path = wi_sanitize_ai_page_output_path( $json['wi_page_output_path'] );
     }
-    $create_gb_pages = 'page_builder' !== $wi_ai_page_output_path;
+    // Split build: the queue and the first state mark go out HERE, right after the campaign row
+    // and its main page exist, not at the end of the function. A client that asks three seconds
+    // later already sees the campaign step instead of "there is no build": the earliest honest
+    // sign of life this request can give. The page steps may start at once (they write no
+    // campaign option); the last step reads back what it wrote, so a later write from this
+    // request can never leave a "finished" build without pages (inc/wi-build-progress.php).
+    if ( $wi_build_defer ) {
+        wi_build_queue_start( $campaignID, array(
+            'json'             => $json,
+            'clone'            => $clone,
+            'title'            => $title,
+            'maintitle'        => $maintitle,
+            'applang'          => $applang,
+            'template_names'   => $template_names,
+            'page_output_path' => $wi_ai_page_output_path,
+            'post_id'          => $getPostID,
+        ) );
+    }
+    $create_gb_pages = 'page_builder' !== $wi_ai_page_output_path && !$wi_build_defer;
     $created_registration_page_ids = ( $create_gb_pages ? wi_sanitize_created_post_ids( webinarignition_create_registration_pages( $campaignID, $applang, $template_names ) ) : array() );
     $all_registration_page_ids = ( !empty( $created_registration_page_ids ) && is_array( $created_registration_page_ids ) ? wi_sanitize_created_post_ids( $created_registration_page_ids ) : array() );
     $default_registration_page_id = 0;
@@ -3168,11 +3303,13 @@ function wi_ai_create_webinar_from_json(  $json, $clone, $title = null  ) {
     update_option( 'webinarignition_campaign_' . $campaignID, '' );
     $webinar = webinarignition_array_to_object( $json );
     $webinar->webinarURLName2 = $maintitle;
-    $created_thank_you_page_id = wi_created_post_id( webinarignition_create_thank_you_page( $campaignID, ( !empty( $webinar->webinar_lang ) ? $webinar->webinar_lang : $applang ), sprintf( 
+    // In the split build the thank-you page belongs to the background (step 6), so the
+    // campaign option is written here without it and the worker writes the page id in.
+    $created_thank_you_page_id = ( $wi_build_defer ? 0 : wi_created_post_id( webinarignition_create_thank_you_page( $campaignID, ( !empty( $webinar->webinar_lang ) ? $webinar->webinar_lang : $applang ), sprintf( 
         /* translators: %s: webinar title */
         __( '%s Thank You', 'webinar-ignition' ),
         $maintitle
-     ) ) );
+     ) ) ) );
     $webinar->webinar_permalink = get_permalink( $getPostID );
     $webinar->id = (string) $campaignID;
     $wi_lang_source = '';
@@ -3196,63 +3333,16 @@ function wi_ai_create_webinar_from_json(  $json, $clone, $title = null  ) {
                 if ( !isset( $imported_custom_pages[$template_key] ) ) {
                     continue;
                 }
-                $imported_content_encoded = $imported_custom_pages[$template_key]['content'] ?? '';
-                $imported_content = json_decode( $imported_content_encoded, true );
-                if ( empty( $imported_content ) && !empty( $imported_content_encoded ) ) {
-                    $imported_content = $imported_content_encoded;
-                }
-                $imported_content = preg_replace( '/(\\[wi_webinar_block\\b[^]]*?\\bid=\\\\?")(\\d+|\\[WEBINAR_ID\\])(\\\\?")/', '${1}' . $campaignID . '${3}', $imported_content );
-                // Base-template fixtures ship the privacy line as {PRIVACY_NOTE} — translate it under the campaign language.
-                if ( function_exists( 'wi_registration_content_apply_privacy_note' ) ) {
-                    $imported_content = wi_registration_content_apply_privacy_note( $imported_content, ( isset( $webinar->webinar_lang ) ? (string) $webinar->webinar_lang : '' ) );
-                }
-                // #E-147: the host photo is baked into the markup, never read at render time. This is
-                // the moment where markup and campaign are both at hand — put lp_host_image in (when
-                // the campaign carries one) and keep the portrait address on the page, so a photo
-                // stored later still finds the slot.
-                $wi_host_portrait_src = '';
-                if ( class_exists( 'WI_AI_Generator' ) ) {
-                    $wi_host_photo_applied = WI_AI_Generator::get_instance()->apply_host_photo_to_registration_content( $template_key, (string) $imported_content, $webinar );
-                    $imported_content = $wi_host_photo_applied['content'];
-                    $wi_host_portrait_src = $wi_host_photo_applied['portrait_src'];
-                }
-                if ( !empty( $imported_content ) && false === strpos( $imported_content, '{HERO_HEADLINE}' ) ) {
-                    // #Geltungsbereich (Tobias 2026-09-27, Prüfer FUND 1): the animation travels
-                    // marker-less out of the template (the campaign did not exist while it was
-                    // built). NOW page and campaign are both at hand — stamp THIS campaign's marker
-                    // onto it, so a later host edit stays detectable and the portrait swap finds its
-                    // block. This is the CREATE path (wi_ai_create_webinar_from_json); the improve/
-                    // rebuild path stamps in wi-ai-generator.php the same way.
-                    if ( $campaignID > 0 && function_exists( 'wi_reg_hero_stamp_campaign_marker' ) ) {
-                        $imported_content = wi_reg_hero_stamp_campaign_marker( $imported_content, $campaignID );
-                    }
-                    $wi_written = wp_update_post( array(
-                        'ID'           => $page_id,
-                        'post_content' => $imported_content,
-                    ), true );
-                    if ( is_wp_error( $wi_written ) ) {
-                        // A page that could not be written is never remembered as done.
-                        $imported_custom_pages[$template_key]['page_id'] = $page_id;
-                        continue;
-                    }
-                    if ( class_exists( 'WI_AI_Generator' ) ) {
-                        WI_AI_Generator::get_instance()->remember_host_portrait_on_page( $page_id, $wi_host_portrait_src );
-                    }
-                    // Remember what THIS run placed — the same no-clobber memory
-                    // wi_reg_hero_apply_animation_to_page() keeps.
-                    if ( $campaignID > 0 && function_exists( 'wi_reg_hero_content_animation_hash' ) && function_exists( 'wi_reg_hero_hash_meta_key' ) ) {
-                        $wi_fresh = (string) get_post_field( 'post_content', $page_id, 'raw' );
-                        $wi_hash = wi_reg_hero_content_animation_hash( $wi_fresh, $campaignID );
-                        if ( '' === $wi_hash ) {
-                            $wi_hash = wi_reg_hero_content_animation_hash( $wi_fresh, 0 );
-                        }
-                        if ( '' !== $wi_hash ) {
-                            update_post_meta( $page_id, wi_reg_hero_hash_meta_key( $campaignID ), $wi_hash );
-                        }
-                    }
-                    $imported_custom_pages[$template_key]['content'] = json_encode( $imported_content );
-                }
-                $imported_custom_pages[$template_key]['page_id'] = $page_id;
+                // One page's themed content. The body lives in
+                // wi_ai_merge_registration_page_content() above, because the background
+                // worker writes the same page the same way (wi_build_run_step()).
+                $imported_custom_pages[$template_key] = wi_ai_merge_registration_page_content(
+                    $campaignID,
+                    (int) $page_id,
+                    (int) $index + 1,
+                    $imported_custom_pages[$template_key],
+                    $webinar
+                );
             }
             $webinar->custom_registration_pages = webinarignition_array_to_object( $imported_custom_pages );
         }
@@ -3371,10 +3461,17 @@ function wi_ai_create_webinar_from_json(  $json, $clone, $title = null  ) {
     if ( $wi_dataset_ok && function_exists( 'wi_campaign_dataset_matches' ) ) {
         $wi_dataset_ok = wi_campaign_dataset_matches( $campaignID, $wi_expected );
     }
-    if ( !$wi_dataset_ok || $getPostID < 1 ) {
+    // In the split build the pages do not exist yet, so there is nothing to compare them
+    // with: the page fields are checked by the background worker (wi_build_step_finish())
+    // once it has written them. Everything this request itself wrote is still checked.
+    if ( $getPostID < 1 || !$wi_build_defer && !$wi_dataset_ok ) {
         $wi_rollback_pages = wi_sanitize_created_post_ids( $created_registration_page_ids );
         $wi_rollback_pages[] = wi_created_post_id( $created_thank_you_page_id );
         wi_campaign_rollback_incomplete( $campaignID, wi_created_post_id( $getPostID ), $wi_rollback_pages );
+        // The queue and the state belong to a campaign that no longer exists.
+        if ( $wi_build_defer && function_exists( 'wi_build_discard' ) ) {
+            wi_build_discard( $campaignID );
+        }
         return 0;
     }
     if ( function_exists( 'wi_campaign_type_sync_after_campaign_save' ) ) {
@@ -3402,6 +3499,8 @@ function wi_ai_create_webinar_from_json(  $json, $clone, $title = null  ) {
     // E-053: the imported campaign gets a public link identity of its own — never the one baked
     // into the template JSON it was built from.
     wi_campaign_mint_own_public_hash( $campaignID );
+    // The queue for the remaining steps was already handed over right after the campaign row
+    // (see the split-build block above); the background worker takes it from there.
     return $campaignID;
 }
 
@@ -5738,6 +5837,11 @@ function webinarignition_delete_campaign_core(  $ID  ) {
     $wpdb->query( $wpdb->prepare( "DELETE FROM {$table_db_name} WHERE id = %d", $ID ) );
     delete_option( 'webinarignition_campaign_' . $ID );
     delete_option( 'wi_webinar_post_id_' . $ID );
+    // Der Bau-Fortschritt gehoert zur Kampagne (2026-10-25): bleibt er stehen, meldet der
+    // Status einem nachfragenden Client "fertig" fuer ein Webinar, das es nicht mehr gibt.
+    if ( function_exists( 'wi_build_discard' ) ) {
+        wi_build_discard( $ID );
+    }
     // #Axxx orphan-option fix: these three were never cleaned up here, so every manual delete
     // left behind persistent options for an ID that no longer has a DB row or page.
     delete_option( 'wi_campaign_type_' . $ID );

@@ -359,6 +359,21 @@ function wi_mcp_server_ability_for_tool( $tool_name ) {
 	return '';
 }
 
+/**
+ * Is this tool the one that builds a webinar on the site? (2026-10-25)
+ *
+ * Used to arm the split build for this single call: over an MCP door the create answers
+ * after the campaign and builds its pages in the background, everywhere else it stays
+ * synchronous. One predicate so both doors (ability and kernel fallback) answer the same.
+ *
+ * @param string $tool_name Tool name as the client sent it, or an ability name.
+ * @return bool
+ */
+function wi_mcp_server_is_build_ability( $tool_name ) {
+	$flat = wi_mcp_server_tool_name( $tool_name );
+	return 'webinarignition_create_webinar' === $flat || 'wi_create_webinar' === $flat;
+}
+
 /* -------------------------------------------------------------------------
  * JSON-RPC
  * ---------------------------------------------------------------------- */
@@ -666,7 +681,20 @@ function wi_mcp_server_call_ability( $id, $ability_name, array $arguments ) {
 		return wi_mcp_server_tool_failure( $id, $why );
 	}
 
+	// Geteilter Bau (2026-10-25): ein Chat wartet nicht 46 Sekunden. Ueber diese Tuer darf
+	// das Anlegen nach der Kampagne antworten und die Seiten im Hintergrund bauen; der
+	// Gastgeber sieht eine Fortschrittskarte (wi_get_build_status). Andere Tueren (wp-admin,
+	// Mini) bleiben unveraendert synchron, weil dort eine fertige Kampagne erwartet wird.
+	$wi_defer_build = wi_mcp_server_is_build_ability( $ability_name );
+	if ( $wi_defer_build && method_exists( 'WI_Capability_Kernel', 'set_defer_build' ) ) {
+		WI_Capability_Kernel::set_defer_build( true );
+	}
+
 	$result = $ability->execute( $arguments );
+
+	if ( $wi_defer_build && method_exists( 'WI_Capability_Kernel', 'set_defer_build' ) ) {
+		WI_Capability_Kernel::set_defer_build( false );
+	}
 
 	if ( is_wp_error( $result ) ) {
 		return wi_mcp_server_tool_failure( $id, $result->get_error_message() );
@@ -732,7 +760,16 @@ function wi_mcp_server_call_kernel( $id, $tool, array $arguments ) {
 		);
 	}
 
+	$wi_defer_build = wi_mcp_server_is_build_ability( $tool );
+	if ( $wi_defer_build && method_exists( 'WI_Capability_Kernel', 'set_defer_build' ) ) {
+		WI_Capability_Kernel::set_defer_build( true );
+	}
+
 	$result = WI_Capability_Kernel::invoke( sanitize_key( $tool ), $arguments );
+
+	if ( $wi_defer_build && method_exists( 'WI_Capability_Kernel', 'set_defer_build' ) ) {
+		WI_Capability_Kernel::set_defer_build( false );
+	}
 
 	// Same two honest gates as wi_mcp_server_call_ability() above.
 	if ( wi_mcp_server_result_is_failure( $result ) ) {

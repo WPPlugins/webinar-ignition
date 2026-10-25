@@ -351,7 +351,16 @@ function wi_mcp_handle_tools_call( array $params ) {
 	// Sache ueber seine eigene KI baute. Ein Werkzeug, das je nach Tuer anders handelt,
 	// ist kein Werkzeug, dem man traut.
 	WI_Capability_Kernel::set_require_text_approval( true );
+	// Split build (2026-10-25): same arming as the site's own MCP door, so a client that
+	// arrives through WordPress's MCP adapter waits seconds instead of a minute too.
+	$wi_defer_build = function_exists( 'wi_mcp_server_is_build_ability' ) && wi_mcp_server_is_build_ability( $name );
+	if ( $wi_defer_build ) {
+		WI_Capability_Kernel::set_defer_build( true );
+	}
 	$result = WI_Capability_Kernel::invoke( $name, $arguments );
+	if ( $wi_defer_build ) {
+		WI_Capability_Kernel::set_defer_build( false );
+	}
 	WI_Capability_Kernel::set_require_text_approval( false );
 
 	if ( function_exists( 'wi_agent_learn_emit' ) ) {

@@ -287,6 +287,31 @@ if ( defined( 'WEBINARIGNITION_URL' ) && defined( 'WEBINARIGNITION_VERSION' ) &&
 	<span class="wi-webinars-page-heading__text"><?php esc_html_e( 'MANAGE ALL OF YOUR WEBINARS:', 'webinar-ignition' ); ?></span>
 </div>
 
+<?php
+/* KI-Hinweis fuer Betreiber, die schon Webinare haben (Tobias 2026-10-20).
+ *
+ * Der Leerzustand weiter unten hat laengst einen KI-Einstieg; wer aber Webinare hat, sieht ihn
+ * nie — und genau die 140+ Freemius- und 80+ wp.org-Installationen sind die Zielgruppe: sie
+ * kennen die Oberflaeche, ihre Daten liegen hier. Der Link traegt denselben UTM-Satz wie die
+ * Seite "AI connection", zusaetzlich utm_content=dashboard, damit die Platzierung messbar ist.
+ * Einmal ausblendbar (User-Meta), damit er nicht nervt.
+ */
+$wi_mcp_hint_hidden = (bool) get_user_meta( get_current_user_id(), 'wi_mcp_hint_dismissed', true );
+if ( current_user_can( 'manage_options' ) && ! $wi_mcp_hint_hidden && (int) $count_all > 0 ) :
+	$wi_mcp_hint_url = 'https://mcp.webinarignition.com/?utm_source=plugin&utm_medium=wp_admin&utm_campaign=mcp&src=plugin&utm_content=dashboard';
+	?>
+	<div class="notice notice-info inline wi-ai-hint" style="margin:12px 0 16px;padding:10px 12px">
+		<p style="margin:0 0 6px">
+			<strong><?php esc_html_e( 'Build your next webinar in your own AI chat.', 'webinar-ignition' ); ?></strong>
+			<?php esc_html_e( 'The assistant asks, you answer — the webinar lands on this site. Claude and ChatGPT both work; no password is shared.', 'webinar-ignition' ); ?>
+		</p>
+		<p style="margin:0">
+			<a class="button button-secondary" href="<?php echo esc_url( $wi_mcp_hint_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Connect Claude or ChatGPT', 'webinar-ignition' ); ?></a>
+			<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=wi_mcp_hint_dismiss' ), 'wi_mcp_hint_dismiss' ) ); ?>" style="margin-left:10px;vertical-align:middle"><?php esc_html_e( 'Don’t show again', 'webinar-ignition' ); ?></a>
+		</p>
+	</div>
+<?php endif; ?>
+
 <?php if ( function_exists( 'wi_free_language_is_free' ) && wi_free_language_is_free() ) : ?>
 <?php
 $wi_active_lang     = wi_free_language_get_active();
@@ -605,20 +630,8 @@ $wi_list_locked = function_exists( 'wi_free_language_decision_pending' ) && wi_f
 			</button>
 		</div>
 		<div class="wi-onboarding-hero__mcp" id="wi-onboarding-hero-mcp" hidden>
-			<p style="margin:0 0 8px;">
-				<?php esc_html_e( 'Two ways, both fine. In your own AI chat you describe the webinar in one sentence and the assistant writes the invitation, the registration page and the room with you. In the plugin you build it step by step. Nothing is created until you confirm.', 'webinar-ignition' ); ?>
-			</p>
-			<p style="margin:0 0 4px;"><strong><?php esc_html_e( 'In ChatGPT', 'webinar-ignition' ); ?></strong></p>
-			<p style="margin:0 0 10px;">
-				<a class="button" href="https://chatgpt.com/plugins/plugin_asdk_app_6ad54476e09c8191b4efbf5b9e0ff96c" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Open WebinarIgnition in ChatGPT', 'webinar-ignition' ); ?></a>
-			</p>
-			<p style="margin:0 0 4px;"><strong><?php esc_html_e( 'In Claude or any other assistant', 'webinar-ignition' ); ?></strong></p>
-			<p style="margin:0 0 10px;">
-				<a href="https://mcp.webinarignition.com/?src=plugin-hero" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Open mcp.webinarignition.com and add the connector', 'webinar-ignition' ); ?></a>
-			</p>
-			<p style="margin:0;">
-				<a href="https://wordpress.org/plugins/webinar-ignition/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Plugin on WordPress.org', 'webinar-ignition' ); ?></a>
-			</p>
+			<?php esc_html_e( 'You can also connect WebinarIgnition to your own AI chat over MCP: your site stays on WordPress, and the assistant builds and edits the webinar for you from your chat. Note on ChatGPT: MCP works only on paid plans, and write access there is not clearly available — Claude is the clean path.', 'webinar-ignition' ); ?>
+			<a href="https://mcp.webinarignition.com/?utm_source=plugin&utm_medium=wp_admin&utm_campaign=mcp&src=plugin&utm_content=first-run" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'See mcp.webinarignition.com for details', 'webinar-ignition' ); ?></a>
 		</div>
 		<script>
 		(function () {

@@ -227,12 +227,6 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 	if ( ! empty( $args['model'] ) ) {
 		$body['model'] = (string) $args['model'];
 	}
-	// Kanal "minichat" (2026-10-24): der Frontend-Chat ist eine eigene Quelle, nicht "direkt".
-	// Der Relay reicht den Wert durch und der MCP-Server zaehlt ihn als Kanal. Ohne diesen
-	// Parameter landen alle Mini-Agent-Aufrufe unter src="" und damit als "direkt".
-	if ( $task === 'agent_chat' ) {
-		$body['wi_channel'] = 'minichat';
-	}
 	if ( function_exists( 'wi_node_get_site_key' ) ) {
 		$body['site_key'] = wi_node_get_site_key();
 	}
@@ -502,8 +496,6 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 		'provider' => isset( $data['provider'] ) ? (string) $data['provider'] : '',
 		'model'    => isset( $data['model'] ) ? (string) $data['model'] : '',
 		'via'      => 'node',
-		// Der Relay gibt den Kanal zurueck, den der Aufrufer geschickt hat (2026-10-24).
-		'channel'  => isset( $data['channel'] ) ? sanitize_key( (string) $data['channel'] ) : '',
 		'quota'    => isset( $data['quota'] ) && is_array( $data['quota'] ) ? $data['quota'] : array(),
 		// #P1d: siehe oben — usage fuer den Caching-Nachweis durchreichen.
 		'usage'    => isset( $data['usage'] ) && is_array( $data['usage'] ) ? $data['usage'] : array(),

@@ -135,6 +135,19 @@ class WI_Capability_Kernel {
 	private static $async_build = false;
 
 	/**
+	 * Split build (2026-10-25): may this request hand the page building to the background?
+	 *
+	 * Only the two MCP doors set this (inc/wi-mcp-server.php and inc/wi-mcp-adapter.php).
+	 * Why only them: a connector answers a chat and a 46 second wait there is a broken
+	 * feature, while the wp-admin wizard and the Mini build their pages in one screen and
+	 * expect a finished campaign when the call returns. The kernel passes the flag down to
+	 * wi_ai_create_webinar_from_json(), which builds everything here when it is off.
+	 *
+	 * @var bool
+	 */
+	private static $defer_build = false;
+
+	/**
 	 * #verifikation (Tobias 2026-09-03, Stufe 2): auto-retry depth for a silent no-op.
 	 *
 	 * apply_plan() may, once, re-plan with a sharper intent and re-apply when the first
@@ -165,6 +178,25 @@ class WI_Capability_Kernel {
 	 */
 	public static function set_async_build( $on ) {
 		self::$async_build = (bool) $on;
+	}
+
+	/**
+	 * Arm (or disarm) the split build for the current request (2026-10-25).
+	 *
+	 * @param bool $on Whether a create may answer after the campaign and build the pages after.
+	 * @return void
+	 */
+	public static function set_defer_build( $on ) {
+		self::$defer_build = (bool) $on;
+	}
+
+	/**
+	 * Whether the current request may answer before the pages are built (2026-10-25).
+	 *
+	 * @return bool
+	 */
+	public static function defer_build_armed() {
+		return self::$defer_build;
 	}
 
 	/**
@@ -6569,7 +6601,15 @@ class WI_Capability_Kernel {
 		$generated['template']['wi_reminder_frame']  = $reminder_frame;
 		$generated['template']['wi_page_output_path'] = $page_path;
 
-		$campaignID = wi_ai_create_webinar_from_json( $generated['template'], $clone, $title );
+		// Split build (2026-10-25): a create that comes through an MCP door answers after the
+		// campaign and lets the background build its pages. wi_ai_create_webinar_from_json()
+		// keeps its old behaviour for every other caller (wp-admin wizard, import, Mini).
+		$wi_create_opts = array();
+		if ( self::defer_build_armed() && function_exists( 'wi_build_defer_supported' ) && wi_build_defer_supported() ) {
+			$wi_create_opts['defer'] = true;
+		}
+
+		$campaignID = wi_ai_create_webinar_from_json( $generated['template'], $clone, $title, $wi_create_opts );
 		if ( $campaignID < 1 ) {
 			self::agent_debug_log( 'H3', 'create_webinar_via_ai', 'json_create_fail', array( 'clone' => $clone ) );
 			return self::error( __( 'Could not create the webinar from AI content.', 'webinar-ignition' ), 'ai_create_failed' );

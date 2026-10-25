@@ -4,7 +4,7 @@ Tags: live webinar, meeting, webinar, webinar registration, video conference, ev
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.25.1
+Stable tag: 4.26.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -347,6 +347,13 @@ No participant data is sent to any external service without your explicit config
 WebinarIgnition may connect to: freemius.com and checkout.freemius.com (required), 100ms.live (optional), googleapis.com and youtube.com/youtube-nocookie.com (optional), stripe.com and paypal.com (optional), digistore24.com (optional), challenges.cloudflare.com (optional), images.pexels.com (optional), mail-tester.com (optional), tawk.to (optional), social login provider domains (optional), wi-node-ai-relay.fly.dev, relay.webinarignition.com, rt.webinarignition.com and mcp.webinarignition.com (WebinarIgnition services -- AI wizard/agents, live updates and the MCP connector; optional), and cdn.jsdelivr.net for the interactive prompter (Bootstrap, Video.js, jQuery, Moment.js and Luxon ship inside the plugin).
 
 == CHANGELOG ==
+
+= 4.26.1, 25 October 2026 =
+
+* **A webinar built in the chat answers in seconds.** A full build was measured at 46 seconds on a host whose PHP workers were cold and whose cache is purged per page, and no chat client waits that long. The create now writes the campaign, its main page and its settings in the request and returns, while the pages are finished in the background. The wp-admin wizard, the import and the assistant panel keep the single-step build, because there a finished campaign is expected when the call returns.
+* **A card shows which step the build is on.** A status read names the running step out of seven, how far the build has come and, once two steps are measured, how long the rest will take. Before that it says the duration is still open instead of guessing a number, and a build that stops moving says so and names the dashboard link. Where cron is switched off or loopback is blocked, every status read advances exactly one step, so progress never waits on a scheduler.
+* **A second run creates no second page.** Every step looks for the page it would create and reuses it, and the last step reads back the page ids it wrote. A build whose pages were lost runs again instead of reporting itself finished.
+* **The site keeps the channel you really came through.** A visit to our landing page can no longer store its own visit id in your site as the channel it was reached through. Only a real channel name is written, and only the first one, so the source of a site stays readable.
 
 = 4.25.1 — 25 October 2026 =
 
