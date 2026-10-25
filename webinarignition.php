@@ -3,7 +3,7 @@
 /**
  * Plugin Name: WebinarIgnition
  * Description: WebinarIgnition is a premium webinar solution that allows you to create, run and manage webinars. Build and fully customize, professional webinar registration, confirmation, live webinar and replay pages with ease.
- * Version: 4.24.1
+ * Version: 4.25.1
  * Requires at least: 6.1
  * Tested up to: 7.1
  * Requires PHP: 7.4
@@ -262,7 +262,7 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         define( 'WEBINARIGNITION_ORG_LAST_PUBLIC_FREE', '4.06.07' );
     }
     if ( !defined( 'WEBINARIGNITION_VERSION' ) ) {
-        define( 'WEBINARIGNITION_VERSION', '4.24.1' );
+        define( 'WEBINARIGNITION_VERSION', '4.25.1' );
     }
     if ( !defined( 'WI_LEGACY_ROOM_QUERY_UNTIL' ) ) {
         // Readers still accept legacy live/webinar/watch_type until this date (mail/ICS inbox lifespan).
@@ -420,6 +420,10 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-bridge.php' );
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-bridge-shop.php' );
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-bridge-sales.php' );
+        // #Fix14 (14.10.2026): die Anzeigehaelfte der Bruecke — "deine Version · Shop-Version ·
+        // passt/passt nicht". Eigene Datei, weil wi-bridge.php der Geldpfad ist und nur mit
+        // Pruefer angefasst wird; hier wird ausschliesslich gelesen.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-bridge-box.php' );
         // Stufe 2: der bestehende Kunde an der Kasse (wi_at-Token + Lead-Adresse = Besitz).
         // Muss nach wi-bridge-shop.php geladen werden (nutzt wi_bridge_shop_session_token()).
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-kunden-kopplung.php' );
@@ -427,11 +431,48 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         // Cross-site framing of the shop's checkout, scoped to a WI-driven request (replaces the
         // demo-only `wi-iframe-checkout` plugin). Needs both bridge files above.
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-iframe-checkout.php' );
+        // Same-page checkout (Tobias 16.10.2026): a CTA content may carry a WooCommerce shortcode WITHOUT
+        // an iframe — the checkout then stands in the room itself. Needs no bridge: the room and the shop
+        // are the same installation. Hand-built, hand-checked; see inc/wi-woo-same-page.php.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-woo-same-page.php' );
         // #CTA-zwei Teil 3: a checkout a webinar drove is cleaned for the participant — empty cart
         // reloads the offered product, the shop's other products go, the header/footer shell is
         // reduced. Reads wi_iframe_checkout_context() (above) — the ONE accepted origin (signed
         // token / verified session), so it must come after it.
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-checkout-clean.php' );
+        // #shop-same-site (Tobias 2026-10-16 abends): "wenn es nicht geht informieren den admin.
+        // Technisch nicht moeglich. Dann installiert er den Shop auf der selben Webseite. Das gerne
+        // als Info zur Entscheidung ins backend zu Woocommerce." Informiert im WooCommerce-Backend,
+        // wo ein Shop auf einer ANDEREN Seite das iPhone/den Firefox aussperrt — reine Info, kein
+        // Eingriff. Eigene Datei, damit die Kassen-Dateien unberuehrt bleiben.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-shop-same-site-notice.php' );
+        // #Stufen-Farben (Tobias 2026-10-17): alte, gespeicherte CTA-Texte tragen die Stufe nicht im
+        // Chip. Dieser Server setzt sie beim Ausliefern — siehe inc/wi-stage-chips.php.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-stage-chips.php' );
+        // Demo-Kauf (Tobias 2026-10-17): durchklicken ohne Zahlung und ohne E-Mail — siehe
+        // inc/wi-demo-purchase.php. Greift nur mit dem Kampagnen-Schalter wi_commerce_demo.
+        // Eigene klassische Kasse (Tobias 2026-10-17): der Kunden-Checkout bleibt UNBERUEHRT,
+        // WI bringt seine eigene Kasse mit — inc/wi-own-checkout.php.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-own-checkout.php' );
+        // Die eigene Kasse auch anlegen, wenn sie fehlt (Pruefer-Fund 1).
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-own-checkout-ensure.php' );
+        // Styles der WI-Kasse (eine Ueberschrift, Demo-Hinweis) — inc/wi-own-checkout-styles.php.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-own-checkout-styles.php' );
+        // Leerer Korb auf der WI-Kasse: Hinweis + Weg zurueck (wie Woos eigene Kasse).
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-own-checkout-empty.php' );
+        // Teilnehmer-Texte (Ueberschrift im Kaufkasten) in der Sprache des Teilnehmers.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-room-texts.php' );
+        // Zahlen in Klammern je Stufe (nur Host): wie oft eine Stufe in den Korb kam.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-stage-clicks.php' );
+        // Handy: Daumen-Treffer (>=44 px) und Kaufkasten nicht breiter als das Display.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-mobile-room-touch.php' );
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-demo-purchase.php' );
+        // Demo in der BLOCK-Kasse: Route fuer den Knopf, Hinweis, Zahlarten nur mit Merker.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-demo-blocks.php' );
+        // Demo-Zeile auch bei 0-$-Warenkorb (WooCommerce druckt die Zahlarten dann nicht).
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-demo-zero-price.php' );
+        // Demo-Korb sauber halten (fremde Testzeilen raus) — inc/wi-demo-clean-cart.php.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-demo-clean-cart.php' );
     }
     // Large-video upload (video tab): real server-limit notice + chunked uploader that works
     // around a small upload_max_filesize / post_max_size. Registered on every admin request so
@@ -442,9 +483,10 @@ if ( function_exists( 'webinarignition_fs' ) ) {
     // Explainer clip ("Erklärvideo", Tobias 2026-10-14): the host presses one button in the
     // console and gets a short clip that SHOWS what the WooCommerce upsell CTA in the live room
     // looks like — MiniMax-H3 through engy, an asynchronous task API. Loaded on every request
-    // because it registers the panel's two admin-ajax endpoints. Without an engy key every
-    // function degrades quietly (wi_explainer_video_provider_available() = false) and the panel
-    // says one honest sentence instead of calling anything.
+    // because it registers the panel's three admin-ajax endpoints (create, read state, cancel).
+    // Without an engy key every function degrades quietly
+    // (wi_explainer_video_provider_available() = false) and the panel says one honest sentence
+    // instead of calling anything.
     if ( defined( 'WEBINARIGNITION_PATH' ) && !function_exists( 'wi_explainer_video_provider_available' ) ) {
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-explainer-video.php' );
     }

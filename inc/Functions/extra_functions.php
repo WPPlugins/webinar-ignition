@@ -836,6 +836,25 @@ if ( ! function_exists( 'wi_get_lp_optin_privacy_policy_label_html' ) ) {
 	}
 }
 
+/**
+ * Does this registration have to prove its e-mail address before the thank-you page?
+ *
+ * Order, unchanged: the campaign's own answer wins ('yes' -> on, 'no' -> off), then the global
+ * setting, and only then the new default.
+ *
+ * CHANGED 2026-10-16 (Tobias, Kunden-Datenleck) — the last fallback was 0 (off) and is now 1 (on).
+ * Tobias' reason: the registration is the most valuable step of the whole funnel, and nobody may
+ * reach customer data without proof. Honest about the consequence: this DOES change behaviour for
+ * campaigns that were never asked the question — `webinarignition_email_verification` was never
+ * answered on their site, so they got "no confirmation" up to now and now get the code modal before
+ * the thank-you page. That is deliberate. A host who does not want it answers 'no' on the campaign
+ * (this campaign-level switch stays readable in the campaign UI), a site that wants it off for
+ * everything keeps the global general-settings switch at off — an explicitly stored 0 keeps working
+ * exactly as before, only the never-answered case flips.
+ *
+ * @param object $webinarData Campaign row.
+ * @return bool
+ */
 function webinarignition_is_email_verification_enabled( $webinarData ) {
 	if ( ! empty( $webinarData->email_verification ) ) {
 		if ( $webinarData->email_verification === 'no' ) {
@@ -846,7 +865,9 @@ function webinarignition_is_email_verification_enabled( $webinarData ) {
 		}
 	}
 
-	$webinarignition_email_verification = get_option( 'webinarignition_email_verification', 0 );
+	// 2026-10-16: default 0 (off) -> 1 (on). An explicitly saved 0/1 in the general settings is
+	// returned unchanged; only a site that never answered gets the confirmation now.
+	$webinarignition_email_verification = get_option( 'webinarignition_email_verification', 1 );
 
 	return ( 1 == $webinarignition_email_verification );
 }

@@ -7849,7 +7849,72 @@
 	// die Klasse "wip-msg--assistant" (addBubble( 'assistant', … )), und statt eines separaten
 	// Composer-Target-UI (das der Prompter nicht hat) landet das Zitat als "> …"-Praefix direkt
 	// in der Textarea — "einleitende Zeile mit dem zitierten Text, danach die neue Eingabe".
+	//
+	// MOBIL-NACHRUESTUNG (Tobias 2026-10-17, iPhone-Befund: "Button erscheint nicht, stattdessen
+	// kommt 'Kopieren / Auswahl suchen', und ein Tap zitiert 'Kartendetails* Powered by Stripe'").
+	// Drei Fehler, drei Ursachen — jede einzeln behoben:
+	//  (a) AUSLOESER: an der Auswahl hing nur `mouseup`. iOS liefert bei einer Textauswahl kein
+	//      mouseup (die Auswahl kommt aus dem System), der Button erschien dort also nie. Zusaetzlich
+	//      haengen jetzt `selectionchange` (mit 180ms-Debounce: WebKit feuert das bei jedem
+	//      Lupen-Schritt), `pointerup` und `touchend` (beide passive) daran. `mouseup` bleibt
+	//      unveraendert — der Desktop-Pfad ist damit unberuehrt.
+	//  (b) ORT: der Button war `position:fixed` am VIEWPORT (unten rechts). Auf dem iPhone sass er
+	//      damit ueber dem Zahlungsformular unter dem Chat, und ein Tap traf genau das. Jetzt ist er
+	//      ein Kind von `.wip-composer` (der bringt `position:relative` bereits mit und sitzt mitten
+	//      im Prompter-Gehaeuse) und haengt per `position:absolute` ueber dessen Oberkante. Er kann
+	//      damit nur innerhalb der Composer-Breite stehen und nichts ausserhalb des Prompters
+	//      erreichen. Die Rechnung steht am CSS-Block in wi-prompter.php.
+	//  (c) BEZUG: `wipApplyQuoteFromSelection()` las den Text beim KLICK neu aus der Selection — auf
+	//      iOS ist die Auswahl beim Antippen des Buttons aber schon zusammengebrochen, also kam
+	//      nichts (oder der falsche Absatz) an. Darum wird beim ZEIGEN ein Snapshot festgehalten
+	//      (Text + Nachricht + Kurzkopf), und der Klick liest NUR noch den Snapshot. Die Zitatzeile
+	//      nennt ausserdem die Quelle: "> [Agent 3 · „So faengt die Nachricht an…"]: markierter
+	//      Text" — bei zwei aehnlichen Saetzen weiss der Agent damit, WELCHE Stelle gemeint ist.
 	var wipQuoteBtn = null;
+	var wipQuoteSnap = null;
+	var wipQuoteTimer = 0;
+
+	// Kurzkopf der Nachricht: die ersten ~40 Zeichen ihres SICHTBAREN Textes, aus den Absaetzen
+	// zusammengesetzt — `textContent` allein klebte zwei Absaetze ohne Leerzeichen aneinander.
+	function wipQuoteHead( row ) {
+		var HEAD = 40;
+		var paras = row.querySelectorAll( '.wip-bubble-p' );
+		var full = '';
+		var i;
+		if ( paras.length ) {
+			var parts = [];
+			for ( i = 0; i < paras.length; i++ ) { parts.push( paras[ i ].textContent ); }
+			full = parts.join( ' ' );
+		} else {
+			var bubble = row.querySelector( '.wip-bubble' ) || row;
+			full = String( bubble.textContent || '' );
+		}
+		full = full.replace( /\s+/g, ' ' ).replace( /^\s+|\s+$/g, '' );
+		if ( full.length <= HEAD ) { return full; }
+		var head = full.slice( 0, HEAD );
+		// Nicht mitten im Wort abschneiden, wenn das letzte Wort noch in die Kopfzeile passt.
+		var cut = head.lastIndexOf( ' ' );
+		if ( cut > HEAD - 12 ) { head = head.slice( 0, cut ); }
+		return head.replace( /\s+$/, '' ) + '…';
+	}
+	// Stabile Kennung der Agent-Nachricht: ihre Nummer im Chat (1 = erste Agent-Antwort) — die
+	// Zahl, die der Gastgeber selbst nachzaehlen kann. Einmal gesetzt bleibt sie stehen: neue
+	// Zeilen haengen hinten an, die Nummer davor verliert dadurch nicht ihre Bedeutung.
+	function wipQuoteRowKey( row ) {
+		var key = row.getAttribute( 'data-wip-msg' );
+		if ( key ) { return key; }
+		var rows = chatLog ? chatLog.querySelectorAll( '.wip-msg--assistant' ) : [];
+		for ( var i = 0; i < rows.length; i++ ) {
+			if ( rows[ i ] === row ) {
+				key = String( i + 1 );
+				row.setAttribute( 'data-wip-msg', key );
+				return key;
+			}
+		}
+		return '';
+	}
+	// Liest die aktuelle Auswahl. Gibt NUR zurueck, was in einer Agent-Nachricht des Chatlogs
+	// liegt — eigene Nachrichten, das Zahlungsformular und der Rest der Seite loesen nichts aus.
 	function wipSelectionQuote() {
 		var sel = window.getSelection && window.getSelection();
 		if ( ! sel || sel.isCollapsed || ! sel.rangeCount ) { return null; }
@@ -7858,48 +7923,101 @@
 		var node = sel.anchorNode;
 		if ( node && 3 === node.nodeType ) { node = node.parentNode; }
 		if ( ! node || ! node.closest ) { return null; }
-		// Nur Auswahl innerhalb einer Agent-Nachricht loest den Button aus — nicht eigene
-		// Nachrichten, nicht den Rest der Seite.
-		if ( ! node.closest( '.wip-msg--assistant' ) ) { return null; }
-		return { text: text, rect: sel.getRangeAt( 0 ).getBoundingClientRect() };
+		var row = node.closest( '.wip-msg--assistant' );
+		if ( ! row || ! chatLog || ! chatLog.contains( row ) ) { return null; }
+		return { text: text, row: row };
+	}
+	// Der Anker: der Composer im Prompter-Gehaeuse. `position:relative` bringt er bereits mit
+	// (wi-prompter.php .wip-composer); die Pruefung deckt nur den Fall ab, dass ein Theme oder
+	// Fremd-CSS das ueberschreibt. relative OHNE offsets verschiebt kein bestehendes Layout.
+	// Warum NICHT der Chatlog als Anker: `.wip-chat-log` ist ein Scroll-Container
+	// (`overflow-y:auto` in wi-prompter.php) — ein absolut positioniertes Kind darin scrollt mit
+	// dem Verlauf weg und wird an seinen Raendern abgeschnitten. Der Composer sitzt dagegen
+	// ausserhalb des Scrollbereichs und ist schon positioniert.
+	// `offsetParent` wird bewusst NICHT als alleiniger Test benutzt: es ist auch bei
+	// `position:fixed` null (Composer im Drawer-Zustand, <=560px) — ein Umstellen auf relative
+	// wuerde ihn dort aus dem Bild springen lassen. Entscheidend ist die berechnete `position`.
+	function wipQuoteHost() {
+		// Erst im SELBEN Prompter-Gehaeuse suchen (chatLog -> .wi-prompter-wrap -> .wip-composer),
+		// damit eine Seite mit zwei Promptern nicht den Button des ersten in den zweiten haengt.
+		var wrap = ( chatLog && chatLog.closest ) ? chatLog.closest( '.wi-prompter-wrap' ) : null;
+		var host = wrap ? wrap.querySelector( '.wip-composer' ) : null;
+		if ( ! host ) { host = document.querySelector( '.wip-composer' ) || document.querySelector( '.wi-prompter-wrap' ); }
+		if ( ! host ) { return null; }
+		if ( 'static' === window.getComputedStyle( host ).position ) { host.style.position = 'relative'; }
+		return host;
 	}
 	function wipEnsureQuoteBtn() {
-		if ( wipQuoteBtn ) { return wipQuoteBtn; }
-		var b = document.createElement( 'button' );
-		b.type = 'button';
-		b.id = 'wip_quote_btn';
-		b.className = 'wip-quote-btn';
-		b.hidden = true;
-		b.textContent = i18n.quote_action || 'Quote';
-		b.addEventListener( 'mousedown', function ( ev ) { ev.preventDefault(); } );
-		b.addEventListener( 'click', function () { wipApplyQuoteFromSelection(); } );
-		document.body.appendChild( b );
-		wipQuoteBtn = b;
-		return b;
+		var host = wipQuoteHost();
+		if ( ! host ) { return null; }
+		if ( ! wipQuoteBtn ) {
+			var b = document.createElement( 'button' );
+			b.type = 'button';
+			b.id = 'wip_quote_btn';
+			b.className = 'wip-quote-btn';
+			b.hidden = true;
+			b.textContent = i18n.quote_action || 'Quote';
+			// Desktop: ein Klick auf den Button darf die Auswahl nicht zusammenbrechen lassen.
+			b.addEventListener( 'mousedown', function ( ev ) { ev.preventDefault(); } );
+			// iOS: derselbe Zweck fuer Touch — WebKit bricht die Auswahl beim Antippen sonst
+			// zusammen, bevor ein Handler sie lesen kann. `passive:false` ist noetig, damit
+			// preventDefault wirkt; das Zitat selbst kommt aus dem Snapshot.
+			b.addEventListener( 'touchstart', function ( ev ) { ev.preventDefault(); }, { passive: false } );
+			b.addEventListener( 'touchend', function ( ev ) {
+				ev.preventDefault();
+				wipApplyQuoteSnapshot();
+			}, { passive: false } );
+			b.addEventListener( 'click', function () { wipApplyQuoteSnapshot(); } );
+			wipQuoteBtn = b;
+		}
+		// Der Button gehoert IN den Prompter (Tobias 2026-10-17): als Kind des Composers. Damit
+		// ist er per CSS auf dessen Breite festgelegt und kann nicht ueber Fremd-Elemente ragen.
+		if ( wipQuoteBtn.parentNode !== host ) { host.appendChild( wipQuoteBtn ); }
+		return wipQuoteBtn;
 	}
-	function wipHideQuoteBtn() { if ( wipQuoteBtn ) { wipQuoteBtn.hidden = true; } }
-	// Unten-rechts der Konversation statt ueber der Auswahl — wie im Backend: eine Rect ueber der
-	// Auswahl koennte auf einer Sprechblase oder einem anderen Element landen, die Ecke ist frei.
-	function wipPositionQuoteBtn( b ) {
-		var GAP = 14;
-		var rect = chatLog ? chatLog.getBoundingClientRect() : null;
-		b.style.right = ( rect ? Math.max( GAP, window.innerWidth - rect.right + GAP ) : GAP ) + 'px';
-		b.style.bottom = ( rect ? Math.max( GAP, window.innerHeight - rect.bottom + GAP ) : GAP ) + 'px';
+	// Kein wipPositionQuoteBtn mehr (Tobias 2026-10-17): die Lage kommt aus CSS — right:8px,
+	// bottom:calc(100% + 8px) in wi-prompter.php. Die alte Rechnung setzte right/bottom gegen den
+	// VIEWPORT und war genau die Ursache dafuer, dass der Button auf dem Handy ueber dem
+	// Zahlungsformular stand.
+	function wipHideQuoteBtn() {
+		// 2026-10-17 (Prüfer-Fund 5, Nacharbeit): den laufenden 180ms-Debounce mit abraeumen.
+		// Ohne das feuerte ein kurz zuvor per `selectionchange`/`pointerup` eingeplanter Check
+		// NACH Escape / Scroll / Aussentap und holte den Button wieder hervor — obwohl die
+		// Auswahl weg ist. `wipQuoteTimer` lebt im selben Scope (oben neben wipQuoteSnap).
+		if ( wipQuoteTimer ) {
+			window.clearTimeout( wipQuoteTimer );
+			wipQuoteTimer = 0;
+		}
+		// Snapshot mit verwerfen: sonst zitiert ein spaeterer Klick einen Ausschnitt, den der Host
+		// gar nicht mehr markiert hat.
+		wipQuoteSnap = null;
+		if ( wipQuoteBtn ) { wipQuoteBtn.hidden = true; }
 	}
 	function wipMaybeShowQuoteBtn() {
 		var info = wipSelectionQuote();
 		if ( ! info ) { wipHideQuoteBtn(); return; }
 		var b = wipEnsureQuoteBtn();
+		if ( ! b ) { wipHideQuoteBtn(); return; }
+		// Snapshot JETZT: Text, Nachricht und Kurzkopf. Das ist der Kern des iOS-Fixes — der Klick
+		// liest danach nichts mehr aus der (dann zusammengebrochenen) Auswahl.
+		wipQuoteSnap = {
+			text: info.text,
+			key: wipQuoteRowKey( info.row ),
+			head: wipQuoteHead( info.row )
+		};
 		b.hidden = false;
-		wipPositionQuoteBtn( b );
 	}
-	function wipApplyQuoteFromSelection() {
-		var info = wipSelectionQuote();
-		if ( ! info ) { wipHideQuoteBtn(); return; }
-		var snip = info.text;
+	function wipApplyQuoteSnapshot() {
+		var snap = wipQuoteSnap;
+		if ( ! snap || ! snap.text ) { wipHideQuoteBtn(); return; }
+		var snip = snap.text;
 		var MAX = 280;
 		if ( snip.length > MAX ) { snip = snip.slice( 0, MAX ) + '…'; }
-		var quoteLine = '> ' + snip;
+		// "> [Agent 3 · „Anfang der Nachricht…"]: markierter Text" — Quelle in der Zeile, damit der
+		// Agent bei zwei aehnlichen Saetzen die RICHTIGE Stelle aendert. Uebersetzbar ist nur
+		// "Agent %s" (i18n.quote_msg_label); Zeichensetzung und Text bleiben, wie sie sind.
+		var label = String( i18n.quote_msg_label || 'Agent %s' ).replace( '%s', snap.key || '?' );
+		var quoteLine = '> [' + label + ( snap.head ? ' · „' + snap.head + '"' : '' ) + ']: ' + snip;
 		var existing = String( chatInput.value || '' );
 		chatInput.value = quoteLine + '\n\n' + ( existing ? existing : '' );
 		chatInput.style.height = 'auto';
@@ -7908,13 +8026,29 @@
 		try { window.getSelection().removeAllRanges(); } catch ( e ) {}
 		chatInput.focus();
 	}
+	// Debounce fuer `selectionchange`: WebKit feuert das bei jedem Lupen-Schritt und bei jedem
+	// Klick; ohne Sammlung wuerde der Button im Takt der Ereignisse blinken.
+	function wipQueueQuoteCheck() {
+		if ( wipQuoteTimer ) { window.clearTimeout( wipQuoteTimer ); }
+		wipQuoteTimer = window.setTimeout( function () {
+			wipQuoteTimer = 0;
+			wipMaybeShowQuoteBtn();
+		}, 180 );
+	}
 	function wipBindQuoteSelection() {
 		document.addEventListener( 'mouseup', function () { window.setTimeout( wipMaybeShowQuoteBtn, 0 ); } );
+		document.addEventListener( 'pointerup', wipQueueQuoteCheck, { passive: true } );
+		document.addEventListener( 'touchend', wipQueueQuoteCheck, { passive: true } );
+		document.addEventListener( 'selectionchange', wipQueueQuoteCheck, { passive: true } );
 		document.addEventListener( 'mousedown', function ( e ) {
 			if ( wipQuoteBtn && e.target !== wipQuoteBtn && ! wipQuoteBtn.contains( e.target ) ) { wipHideQuoteBtn(); }
 		} );
 		document.addEventListener( 'keydown', function ( e ) { if ( 'Escape' === e.key ) { wipHideQuoteBtn(); } } );
-		if ( chatLog ) { chatLog.addEventListener( 'scroll', wipHideQuoteBtn ); }
+		// Weggescrollt = Auswahl weg: im Chatlog UND in seiner Spalte (`.wip-main` scrollt im
+		// Fokusmodus). Ohne das haengt der Button ueber einer Auswahl, die nicht mehr zu sehen ist.
+		if ( chatLog ) { chatLog.addEventListener( 'scroll', wipHideQuoteBtn, { passive: true } ); }
+		var main = document.querySelector( '.wip-main' );
+		if ( main && main !== chatLog ) { main.addEventListener( 'scroll', wipHideQuoteBtn, { passive: true } ); }
 	}
 	wipBindQuoteSelection();
 

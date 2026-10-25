@@ -4155,6 +4155,79 @@
 		wiLockTargetPill();
 	}
 
+	// VERSIONS-GATE (Tobias 2026-10-15): derselbe eine Hinweis wie im Mini-Agenten, hier an der
+	// Backend-/Studio-Tuer. Text und Chips kommen fertig aus inc/wi-agent-version-notice.php
+	// (cfg.versionNotice) — das JS rendert nur. null = kein Banner (Default). Der Banner sitzt
+	// oben im Thread und wird nie in den Verlauf geschrieben.
+	function wiRenderVersionBanner() {
+		var notice = cfg && cfg.versionNotice;
+		if ( ! notice || ! notice.text ) { return; }
+		// Eigener Slot AUSSERHALB des Threads (Pruefer-Fund §NEU 1, 2026-10-15): im Thread zaehlte
+		// der Banner als Nachricht — dann sperrte er den Ziel-Knopf und versteckte die Start-Flaeche,
+		// und jeder Verlaufs-Neuaufbau loeschte ihn. Beides ist damit erledigt.
+		var slot = $( 'wi-agent-version-banner' );
+		if ( ! slot ) { return; }
+		if ( slot.querySelector( '.wi-agent-version-banner' ) ) { return; }
+		slot.innerHTML = '';
+
+		var entry = document.createElement( 'div' );
+		entry.className = 'wi-agent-version-banner';
+
+		var line = document.createElement( 'p' );
+		line.className = 'wi-agent-version-banner__text';
+		line.textContent = notice.text;
+		entry.appendChild( line );
+
+		// Chips-Zeile IMMER anlegen (auch ohne Chips), damit der Reload-Knopf ein Ziel hat
+		// (Pruefer-Fund §NEU 2: ohne row konnte der Reload-Zweig werfen und die restliche
+		// Initialisierung abbrechen).
+		var row = document.createElement( 'div' );
+		row.className = 'wi-agent-version-banner__chips';
+		entry.appendChild( row );
+
+		if ( notice.chips && notice.chips.length ) {
+			for ( var i = 0; i < notice.chips.length; i++ ) {
+				var chip = notice.chips[ i ];
+				if ( ! chip || ! chip.label ) { continue; }
+				var a = document.createElement( 'a' );
+				a.className = 'wi-agent-version-chip' + ( chip.primary ? ' wi-agent-version-chip--primary' : '' );
+				a.textContent = chip.label;
+				if ( chip.url ) {
+					a.href = chip.url;
+					if ( chip.new_tab ) {
+						a.target = '_blank';
+						a.rel = 'noopener';
+					}
+				}
+				row.appendChild( a );
+			}
+		}
+
+		// Versions-Gate (Tobias 2026-10-15, Pruefer-Fund FUND 4): derselbe sekundaere Reload wie
+		// im Mini — nur bei Fall A (Update moeglich). Im wp-admin gibt es keinen #hardreload-Weg,
+		// deshalb hier derselbe Cache-Bust-Gedanke mit ?wi_refresh=<ts>: ein blankes
+		// location.reload() kann aus bfcache/nginx mit altem HTML beantwortet werden. Ein Reload
+		// im Lizenz-Fall hilft nicht (er aendert den Lizenzstand nicht) und fehlt darum.
+		if ( notice.kind === 'version' ) {
+			var reload = document.createElement( 'button' );
+			reload.type = 'button';
+			reload.className = 'wi-agent-version-reload';
+			reload.textContent = ( cfg.i18n && cfg.i18n.versionReload ) || 'Reload the page';
+			reload.addEventListener( 'click', function () {
+				try {
+					var u = new URL( window.location.href );
+					u.searchParams.set( 'wi_refresh', String( Date.now() ) );
+					window.location.href = u.toString();
+				} catch ( e ) {
+					try { window.location.reload(); } catch ( e2 ) { /* ignore */ }
+				}
+			} );
+			row.appendChild( reload );
+		}
+
+		slot.appendChild( entry );
+	}
+
 	// P2.11: once the panel first fills, drop one subtle in-chat hint pointing to the right sidebar
 	// so hosts notice their webinar facts are being tracked there. Shown at most once per session.
 	function maybeShowFactsSidebarHint() {
@@ -4570,6 +4643,8 @@
 		syncEmptyState();
 		scrollAgentStreamToTurnStart();
 		wiMaybeShowQuoteHint();
+		// Der Versions-Banner liegt AUSSERHALB des Threads (eigener Slot, Pruefer-Fund §NEU 1) und
+		// ueberlebt diesen Neuaufbau — hier ist also nichts zu tun.
 	}
 
 	function upsertUserPreviewMessage( intent, draftText ) {
@@ -12765,6 +12840,9 @@
 
 	document.addEventListener( 'DOMContentLoaded', function () {
 		restoreAgentSession();
+		// VERSIONS-GATE (Tobias 2026-10-15): den Versions-Banner zeigen, wenn der Relay gemeldet
+		// hat, dass diese Plugin-Fassung zu alt ist. Nach dem Verlauf (setzt sich oben ein).
+		wiRenderVersionBanner();
 		// #task3: read this host's parked (generated, not yet approved) text pack so a build after
 		// a reload can offer to reuse it instead of paying for a second generation. Fire-and-forget.
 		wiFetchPendingTextsOffer();

@@ -1,8 +1,29 @@
+= 4.25.1 =
+
+* **The ChatGPT button now opens the entry, not an empty directory.** The button in the assistant panel pointed at `https://chatgpt.com/plugins`, which shows an empty directory page. It opens the WebinarIgnition entry itself now, and a host without the app gets a short first-contact screen that says what happens next.
+* **The assistant keeps the room and the cadence.** Two facts the assistant collects were not on the site's list of known facts, so a turn could lose them: who is in the room (patients, customers, employees, course participants, colleagues) and how an evergreen series is spread. Both survive a turn now, which is what the hour-of-day suggestion needs.
+
+= 4.25.0 =
+
+* **Only your own browser is the test now, so no real registrant can disappear from your numbers.** A host visit was recognised by IP as well as by the browser, and an IP is shared by an office, a carrier or a VPN. On 30 September that put seven real registrants of one campaign into the self-test bucket in a single go, and your dashboard showed 1 registration instead of 8. A registration is only marked as a test when the very browser that registered carries the seed, never because the address matched.
+* **Your own test attendance now lands in the test bucket too.** Opening your own room raised "attended live" in the real numbers, because the attendance step asked the current request instead of the person who attended. It asks the registration now, so your rehearsal stays beside your real numbers. The "Remove admin statistics" button still clears it, which is also how a host may run a rehearsal before the show.
+* **The "Remove admin statistics" button can now take the test mail addresses with it, and only after a second confirmation.** The first click stays exactly as it was. A second question offers the `catch@…` and `@saleswonder.biz` test rows; saying no keeps them. A row that bought something and a row already marked as a test are never removed there.
+
+= 4.24.4 =
+
+* **Two empty boxes under the webinar date are gone.** On OptimizePress pages the live date block lost the attributes of the two hidden timezone fields, so participants saw two empty white text boxes under the date and their own timezone never reached the registration. The date block keeps those fields intact now, any field a builder still strips is hidden, and the page rebuilds the fields if a builder removes them.
+* **The WebinarIgnition panel no longer covers OptimizePress.** In OptimizePress, Thrive, Oxygen and WPBakery screens the panel starts as its title bar only, and in OptimizePress it sits bottom left, so the builder's own menus stay reachable. Opening it is remembered per user.
+* **The "a builder turned off the block editor" note can be closed.** It is one line with a Dismiss link now and stays closed for that user. The "Back to the WordPress block editor" button is still there when the page can be recovered.
+
+= 4.24.2 =
+
+* **Only the WordPress.org description was rewritten for this release — nothing in the plugin changed.** The readme on wordpress.org now says what the plugin does in the order a reader needs it, with the four short videos in one place. No settings, no behaviour, nothing to do after updating.
+
 = 4.24.1 =
 
-* **The readme now answers the questions people actually ask.** Pricing, selling with any checkout inside the room, evergreen without Zoom, and where to start when you want leads. No code change in this version.
-* **Sharper tags and a WordPress-first short description.** So the plugin is found by the words people search for, not only by tool keywords.
-* **The first screen offers both ways.** In ChatGPT you describe the webinar in one sentence, the entry opens with one click; in the plugin you build it step by step. The old note that advised against ChatGPT is gone.
+* **The card field on a paid webinar is readable again.** On a dark registration page the Stripe card field was 17 pixels tall with pale text on a dark ground, and the "Powered by Stripe" strip was a white block. The card now sits in its own card with the amount, a field as tall as your name and e-mail fields, and the Stripe line in the page's own colours — on the classic templates too. The error message after a declined card is visible again.
+* **The privacy checkbox is visible.** A white, empty box on a dark page turned into a checked box you can read, and the privacy heading and label line up with the fields.
+* **"Quote" can be used on a phone.** The quote button in the frontend agent appears while you mark text (until now only a mouse click triggered it, so on an iPhone the browser's own copy menu showed up instead), sits above the input field instead of over the page, and the quote now names the agent reply it came from — so a change lands in the right place.
 
 = 4.24.0 =
 

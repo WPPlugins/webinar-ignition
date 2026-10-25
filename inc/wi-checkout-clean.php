@@ -648,6 +648,77 @@ if ( ! function_exists( 'wi_checkout_report_state_to_room' ) ) {
 }
 add_action( 'wp_footer', 'wi_checkout_report_state_to_room', 21 );
 
+if ( ! function_exists( 'wi_cart_count_report_to_room' ) ) {
+	/**
+	 * Meldet dem Webinar-Raum, wie viele Artikel im Korb des Shops liegen (#Kasse-leer, 2026-10-21).
+	 *
+	 * Tobias: "Der gruene Kassenknopf darf NUR erscheinen, wenn etwas im Warenkorb liegt. Vorher
+	 * macht 'Zur Kasse' keinen Sinn." Der Raum liegt auf einer anderen Domain als der Shop (Demo:
+	 * demo.webinarignition.com) und kann den Korb dort nicht lesen. Deshalb meldet der Shop selbst,
+	 * ueber denselben Kanal wie der Kaufschritt (wi_checkout_report_state_to_room): postMessage an
+	 * das Elternfenster, mit der eigenen Adresse als Herkunft. Der Raum prueft, dass die Meldung aus
+	 * DEM Frame kommt, das zu seinem Angebots-Block gehoert.
+	 *
+	 * Gilt fuer Produkt, Korb und Kasse: der Korb fuellt sich schon auf der Produktseite, und genau
+	 * dort steht der Knopf zuerst. Ohne WooCommerce, ausserhalb eines Rahmens oder ohne Korb aendert
+	 * sich nichts.
+	 *
+	 * @return void
+	 */
+	function wi_cart_count_report_to_room() {
+		if ( is_admin() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
+			return;
+		}
+		if ( ! function_exists( 'WC' ) || ! function_exists( 'is_product' ) ) {
+			return;
+		}
+		$wc = WC();
+		if ( ! is_object( $wc ) || empty( $wc->cart ) || ! is_object( $wc->cart ) ) {
+			return;
+		}
+		$on_surface = ( function_exists( 'is_product' ) && is_product() )
+			|| ( function_exists( 'is_cart' ) && is_cart() )
+			|| ( function_exists( 'is_checkout' ) && is_checkout() );
+		if ( ! $on_surface ) {
+			return;
+		}
+		$count = (int) $wc->cart->get_cart_contents_count();
+		$api   = esc_url_raw( rest_url( 'wc/store/v1/cart' ) );
+		$home  = home_url();
+		?>
+		<script>
+		( function () {
+			if ( window.parent === window ) { return; }
+			var start = <?php echo (int) $count; ?>;
+			var origin = <?php echo wp_json_encode( $home ); ?>;
+			function send( n ) {
+				try {
+					window.parent.postMessage( { wiCartCount: parseInt( n, 10 ) || 0, wiCheckoutOrigin: origin }, '*' );
+				} catch ( e ) {}
+			}
+			send( start );
+			// Nach jedem Hinzufuegen/Entfernen neu zaehlen: die Seite laedt dabei nicht neu.
+			function recount() {
+				if ( ! window.fetch ) { return; }
+				fetch( <?php echo wp_json_encode( $api ); ?>, { credentials: 'same-origin', headers: { Accept: 'application/json' } } )
+					.then( function ( r ) { return r.ok ? r.json() : null; } )
+					.then( function ( d ) {
+						if ( d && typeof d.items_count !== 'undefined' ) { send( d.items_count ); }
+					} )
+					.catch( function () {} );
+			}
+			document.addEventListener( 'wc-blocks_added_to_cart', recount );
+			if ( window.jQuery ) {
+				window.jQuery( document.body ).on( 'added_to_cart wc_fragments_refreshed updated_cart_totals', recount );
+			}
+			window.addEventListener( 'load', function () { send( start ); } );
+		} )();
+		</script>
+		<?php
+	}
+}
+add_action( 'wp_footer', 'wi_cart_count_report_to_room', 22 );
+
 if ( ! function_exists( 'wi_checkout_setup_steps' ) ) {
 	/**
 	 * The THREE steps behind that one answer, spelled out for both cases (#CTA-zwei Teil 4).

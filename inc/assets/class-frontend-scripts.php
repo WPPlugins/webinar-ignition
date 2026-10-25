@@ -571,7 +571,13 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 'webinarignition-webinar-cta-frontend',
                 WEBINARIGNITION_URL . 'assets/webinarignition-cta-live-frontend-a312.js',
                 array('jquery', 'socket-io'),
-                WEBINARIGNITION_VERSION,
+                // #Asset-Cache (Tobias 15.10.2026): dieselbe Datei wird auch in
+                // inc/assets/class-common-scripts.php registriert — dort MIT Fingerprint
+                // (filemtime). WordPress behaelt die ERSTE Registrierung, und diese hier stand
+                // zuerst in der Warteschlange: der Browser bekam die Fassung mit `?ver=4.24.0`
+                // aus dem Cache und sah den Fix nicht. Beide Stellen tragen jetzt denselben
+                // Fingerprint — dann kann die Reihenfolge nichts mehr ausmachen.
+                ( function_exists( 'wi_fingerprint_asset_version' ) ? wi_fingerprint_asset_version( 'assets/webinarignition-cta-live-frontend-a312.js' ) : WEBINARIGNITION_VERSION ),
                 true
             );
             wp_localize_script( 'webinarignition-frontend', 'WEBINARIGNITION', apply_filters( 'webinarignition_frontend_localizeable_scripts', array_merge( $this->webinarignition_get_default_localizeable(), $localizeable_data ) ) );
@@ -681,6 +687,21 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
             wp_enqueue_style( 'webinarignition_main' );
             wp_enqueue_style( 'webinarignition_css_utils' );
             wp_enqueue_style( 'webinarignition_ss' );
+            // Stripe-Kassenkarte auf den klassischen Templates (2026-10-17, Prüfer-Fund 2):
+            // `wi-sc-form.css` wird hier nicht geladen, das Kartenfeld blieb deshalb bei
+            // Stripe-Standard (16.8–24px hoch neben 52px Textfeldern). Eigene, kleine Datei;
+            // nur für bezahlte Stripe-Kampagnen.
+            if ( 'paid' === (( isset( $webinar_data->paid_status ) ? $webinar_data->paid_status : '' )) && function_exists( 'webinarignition_usingStripePaymentOption' ) && webinarignition_usingStripePaymentOption( $webinar_data ) ) {
+                if ( !wp_style_is( 'wi_paid_checkout', 'registered' ) ) {
+                    wp_register_style(
+                        'wi_paid_checkout',
+                        WEBINARIGNITION_URL . 'inc/lp/css/wi-paid-checkout.css',
+                        array(),
+                        WEBINARIGNITION_VERSION
+                    );
+                }
+                wp_enqueue_style( 'wi_paid_checkout' );
+            }
             if ( '02' === $template_number || '03' === $template_number ) {
                 wp_enqueue_style( 'webinarignition_ss' );
             }

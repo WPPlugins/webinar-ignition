@@ -378,7 +378,16 @@ final class WebinarIgnition {
         $permalink = get_permalink( $post_id );
         foreach ( $webinars as $webinar ) {
             $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar->ID );
-            if ( $permalink !== $webinar_data->webinar_permalink ) {
+            // #gemessen (Staging 2026-10-17): liegt fuer die Kampagnenzeile keine Option vor
+            // (Staging: 3 von 269 Zeilen), liefert der Resolver `false` — der Zugriff auf
+            // `->webinar_permalink` warf dann einen Fatal Error auf JEDEM Speichern dieser Seite
+            // (der Text war schon geschrieben, die Antwort des Hosts kam nie). Fuer eine Zeile
+            // ohne Daten gibt es keinen Permalink zu pflegen: ueberspringen statt sterben.
+            if ( !is_object( $webinar_data ) ) {
+                continue;
+            }
+            $permalink_alt = ( property_exists( $webinar_data, 'webinar_permalink' ) ? (string) $webinar_data->webinar_permalink : '' );
+            if ( $permalink !== $permalink_alt ) {
                 $webinar_data->webinar_permalink = $permalink;
                 update_option( 'webinarignition_campaign_' . $webinar->ID, $webinar_data );
                 if ( defined( 'WI_WEBINAR_DATA_POST' ) && WI_WEBINAR_DATA_POST ) {
@@ -764,6 +773,11 @@ final class WebinarIgnition {
         // before wi-agent-chat.php calls wi_ai_gentle_pause_check() during a chat turn.
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-ai-gentle-pause.php' );
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-agent-chat.php' );
+        // Versions-Hinweis (Tobias 2026-10-15): EINE Entscheidung fuer alle Tueren — sagt dem
+        // Agenten, wenn eine Funktion eine neuere Plugin-Fassung braucht, und trennt den
+        // Lizenz-Sonderfall (Premium-Code ohne aktive Lizenz). Nach wi-agent-chat.php, weil
+        // beide Oberflaechen (Mini + Backend) sich hier anhaengen.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-agent-version-notice.php' );
         // P4 v4.0: der Stand von der oeffentlichen Einladungstexte-Seite kommt hier an.
         // Nach wi-agent-rest.php, weil es sich an dessen Skript-Handle 'wi-agent-admin' haengt.
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-agent-handoff.php' );
@@ -969,6 +983,9 @@ final class WebinarIgnition {
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/class-webinar-user-role-manager.php' );
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/class-assets-manager.php' );
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-builder-context.php' );
+        // Shortcode asset guard: styles of a shortcode rendered in the body (page builders) still
+        // arrive, either early via page-content detection or printed at the footer.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-shortcode-assets.php' );
         // One read-only resolver for "who renders this WI page" (Stufe 1: bundles existing decisions).
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-page-render-plan.php' );
         // Console address + router. Loaded in admin too: tab1/tab2 build console links.

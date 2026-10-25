@@ -206,6 +206,11 @@ function wi_ai_relay_token_get( $force_refresh = false ) {
 				'token' => (string) $data['token'],
 				'exp'   => $exp,
 				'plan'  => isset( $data['plan'] ) ? sanitize_key( (string) $data['plan'] ) : '',
+				// Versions-Gate (Tobias 2026-10-15): der Relay meldet additiv, ob diese
+				// Plugin-Fassung zu alt fuer eine Funktion ist. Fehlt das Feld (alter
+				// Relay), bleibt es false — der Banner erscheint dann einfach nicht.
+				'needs_version' => ! empty( $data['needs_version'] ),
+				'min_version'   => isset( $data['min_version'] ) ? sanitize_text_field( (string) $data['min_version'] ) : '',
 			),
 			$ttl
 		);
@@ -236,6 +241,33 @@ function wi_ai_relay_token_get( $force_refresh = false ) {
  */
 function wi_ai_relay_token_invalidate() {
 	delete_transient( 'wi_ai_relay_token' );
+}
+
+/**
+ * Versions-Hinweis des Relays (Tobias 2026-10-15).
+ *
+ * Der Relay meldet beim Token-Holen, ob die laufende Plugin-Fassung zu alt fuer eine
+ * Funktion ist. Diese Funktion liest das aus dem zwischengespeicherten Token — sie
+ * loest SELBST KEINEN Relay-Aufruf aus (der Token-Refresh passiert ohnehin bei jedem
+ * Agenten-Zug). Fehlt das Feld, ist der Hinweis still.
+ *
+ * Wichtig: Hier faellt KEINE Lizenz-Entscheidung. Ob „Premium-Code aktiv, aber keine
+ * gueltige Lizenz" vorliegt, weiss das Plugin selbst — der Relay behandelt diesen Fall
+ * bewusst als „free" (token/issuer.js). Der Aufrufer kombiniert beides (§ wi_agent_version_notice).
+ *
+ * @return array{needs_version:bool,min_version:string}
+ */
+function wi_ai_relay_version_notice() {
+	$out = array(
+		'needs_version' => false,
+		'min_version'   => '',
+	);
+	$cached = get_transient( 'wi_ai_relay_token' );
+	if ( is_array( $cached ) && ! empty( $cached['needs_version'] ) ) {
+		$out['needs_version'] = true;
+		$out['min_version']   = isset( $cached['min_version'] ) ? (string) $cached['min_version'] : '';
+	}
+	return $out;
 }
 
 /**

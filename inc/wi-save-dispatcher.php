@@ -17,6 +17,49 @@ final class WI_Save_Dispatcher {
 		add_action( 'save_post', array( __CLASS__, 'dispatch' ), 5, 3 );
 	}
 
+	/** Fuer Diagnose/Messung: alle angemeldeten Save-Callbacks (Reihenfolge = Anmeldung). */
+	public static function callbacks() {
+		return self::$callbacks;
+	}
+
+	/**
+	 * Fuer GENAU einen Write abnehmen (Muster wie KSES-Guard / Status-Guard in
+	 * wi_fea_apply_text_draft): gibt die abgenommenen Callbacks zurueck, damit der Aufrufer sie
+	 * danach mit restore_callback() garantiert wieder anmeldet.
+	 *
+	 * WARUM (Staging 2026-10-17, Fatal Error gemessen): WI haengt sich in save_post und laesst in
+	 * webinarignition_update_webinarignition_data() die Kampagnen-Option lesen. Liegt fuer eine
+	 * Kampagne keine Option (Staging: 3 von 269 Zeilen), greift der Zugriff auf eine Eigenschaft
+	 * von `false` und die Anfrage stirbt mitten im Speichern — der Text war schon geschrieben,
+	 * die Antwort (und damit die Bestaetigung fuer den Host) kam nie. Der Host drueckt erneut und
+	 * bekommt den Rueckfall-Satz. Ein reiner Text-Write braucht diese Seitenpflege nicht.
+	 *
+	 * @param callable $callback Zu entfernender Callback.
+	 * @return array|null Position (null, wenn nicht angemeldet).
+	 */
+	public static function detach_callback( $callback ) {
+		foreach ( self::$callbacks as $i => $cb ) {
+			if ( $cb['callback'] == $callback ) { // phpcs:ignore WordPress.PHP.StrictComparisons.LooseComparison -- Callbacks sind Arrays/Closures, == ist hier richtig.
+				$found = self::$callbacks[ $i ];
+				array_splice( self::$callbacks, $i, 1 );
+				return array( 'index' => $i, 'callback' => $found );
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * @param array|null $detached Rueckgabe von detach_callback().
+	 * @return void
+	 */
+	public static function restore_callback( $detached ) {
+		if ( ! is_array( $detached ) || empty( $detached['callback'] ) ) {
+			return;
+		}
+		$i = isset( $detached['index'] ) ? (int) $detached['index'] : count( self::$callbacks );
+		array_splice( self::$callbacks, $i, 0, array( $detached['callback'] ) );
+	}
+
 	public static function register( $args ) {
 		if ( empty( $args['callback'] ) || ! is_callable( $args['callback'] ) ) {
 			return;

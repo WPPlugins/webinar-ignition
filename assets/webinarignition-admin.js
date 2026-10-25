@@ -136,10 +136,14 @@ window.wiRegPreviewHref = window.wiRegPreviewHref || function (url, fallback) {
 						bar.style.justifyContent = 'center';
 						bar.style.gap = '8px';
 						bar.style.rowGap = '8px';
-						bar.style.background = 'rgba(249, 246, 238, 0.97)';
-						bar.style.borderRadius = '8px';
-						bar.style.boxShadow = '0 4px 14px rgba(60, 47, 38, 0.18)';
-						bar.style.border = '1px solid rgba(230, 79, 29, 0.16)';
+						// Tobias 2026-10-16: kein Kasten mehr um "Startet in 12T 18Std".
+						// Vorher legte das JS hier einen cremigen Grund mit Rand und Schatten
+						// an — auf dem schmalen Schirm erschien das als weisser Block.
+						// Die Leiste schwebt jetzt ohne Grund; nur die Position bleibt fixiert.
+						bar.style.background = '';
+						bar.style.borderRadius = '';
+						bar.style.boxShadow = '';
+						bar.style.border = '';
 						bar.style.padding = '8px 12px';
 					} else {
 						bar.style.right = '18px';

@@ -103,6 +103,22 @@ function wi_usage_insights_license_plan() {
 }
 
 /**
+ * The channel this site was first reached through by the AI connector (Etappe 10).
+ *
+ * Set once, by inc/wi-mcp-server.php, from the `wi_channel` the connector sends with every
+ * request (`?src=chatgpt`, `claude`, `smithery`, …). Stored with autoload=false, so it costs
+ * nothing on ordinary page loads.
+ *
+ * This is the missing link between "someone found us in ChatGPT" and "someone bought":
+ * without it the Groundhogg contact only ever shows csv, Portal or Email in `lead_source`.
+ *
+ * @return string Sanitised channel label, or '' when this site has never been reached that way.
+ */
+function wi_usage_insights_channel() {
+	return sanitize_key( (string) get_option( 'wi_mcp_channel', '' ) );
+}
+
+/**
  * Webhook destination URL.
  *
  * @return string
@@ -282,6 +298,14 @@ function wi_usage_insights_send_immediate( $event, array $props = array() ) {
 		unset( $payload['camtype'] );
 	}
 	unset( $payload['meta'] );
+
+	// Etappe 10: der Kanal, ueber den dieser Gastgeber gekommen ist. Nur wenn er bekannt ist —
+	// sonst bliebe im Webhook ein leeres Feld stehen, das wie "unbekannt" aussieht und jede
+	// Auswertung verzerrt. Der Wert ist ein Label (chatgpt, claude, …), kein Personenbezug.
+	$wi_channel = wi_usage_insights_channel();
+	if ( '' !== $wi_channel ) {
+		$payload['wi_channel'] = $wi_channel;
+	}
 
 	wp_remote_post(
 		$url,

@@ -225,6 +225,10 @@ $lp_metashare_desc               = isset( $webinar_data->lp_metashare_desc ) ? $
 			overflow: hidden;
 			/* #A1041 — Room chrome stays WI gray; never FSE base/background white/cream. */
 			--wi-room-chrome-bg: <?php echo esc_html( $webinar_modern_background_color ); ?>;
+			/* Kontrastfarbe fuer Text AUF dem Chrome (Kopf und Fuss). Gemessen 21.10. auf QA: der
+			 * Fuss erbte die Textfarbe der dunklen Videoflaeche (weiss) und stand damit auf hellem
+			 * Grau (Kontrast 1,4:1). Die Farbe kommt hier aus dem Hintergrund, nicht aus dem Theme. */
+			--wi-room-chrome-text: <?php echo esc_html( function_exists( 'wi_contrast_text_color' ) ? wi_contrast_text_color( $webinar_modern_background_color ) : '#1d2327' ); ?>;
 		}
 		body#webinarignition.webinar_page {
 			display: flex;

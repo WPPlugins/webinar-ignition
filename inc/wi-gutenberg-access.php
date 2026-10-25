@@ -115,6 +115,9 @@ if ( ! function_exists( 'wi_gb_flatten_recursive' ) ) {
 			$entry      = array(
 				'path' => $p,
 				'name' => $name,
+				// #Zeilenumbruch (Tobias 2026-10-17): unveraendertes innerHTML, damit ein Aufrufer
+				// "ist dieser Block byte-gleich geblieben?" belegen kann, statt zu raten.
+				'raw'  => $inner_html,
 			);
 			$meaningful = false;
 			if ( 'core/image' === $name ) {
@@ -131,11 +134,11 @@ if ( ! function_exists( 'wi_gb_flatten_recursive' ) ) {
 			} elseif ( in_array( $name, array( 'core/shortcode', 'core/html', 'core/embed' ), true ) ) {
 				// WebinarIgnition dynamic blocks (core/shortcode) and raw HTML/embeds: read-only.
 				$entry['read_only'] = true;
-				$text               = trim( wp_strip_all_tags( $inner_html ) );
+				$text               = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) preg_replace( '#<br\s*/?>#i', ' ', $inner_html ) ) ) );
 				$entry['text']      = '' !== $text ? $text : $name;
 				$meaningful         = true;
 			} else {
-				$text = trim( wp_strip_all_tags( $inner_html ) );
+				$text = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) preg_replace( '#<br\s*/?>#i', ' ', $inner_html ) ) ) );
 				if ( '' !== $text ) {
 					$entry['text'] = $text;
 					$meaningful    = true;
@@ -209,6 +212,373 @@ if ( ! function_exists( 'wi_gb_edit_at' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_gb_text_to_html' ) ) {
+	/**
+	 * Zeilenumbrueche eines Block-Textes in <br> wandeln — EINE Stelle fuer alle Schreibpfade.
+	 *
+	 * WARUM (Tobias 2026-10-17, Kunden-Stimme K2): Ein \n im Text eines core/paragraph kam
+	 * ungewandelt in den Block; der Renderer der Seite wandelt es nicht (kein wpautop/nl2br),
+	 * der Umbruch blieb unsichtbar. Bisher stand der Fix nur in wi_gb_new_paragraph_block().
+	 *
+	 * DREI GRENZEN, jede gemessen (Pruefer 2026-10-17):
+	 *  - Pruefer-Fund HOCH-2: der fruehere globale `str_replace('\\n', "\n")` zerstoerte JEDEN
+	 *    legitimen Backslash-vor-n — "C:\neu\test" wurde zu "C:<br>eu\test". Ein literales
+	 *    Escape wird deshalb nur in PROSA gelesen; ein Text, der wie Code aussieht (JSON `{"`,
+	 *    Regex `/\`, Windows-Pfad `C:\`), bleibt Zeichen fuer Zeichen stehen. Die Regel steht
+	 *    vollstaendig in wi_gb_escaped_newlines_to_lf().
+	 *  - Pruefer-Fund MITTEL-3: ein vorhandenes <br> plus Newline ergab ZWEI Umbrueche. Ein nacktes
+	 *    "\n" DIREKT hinter "<br>" war der Modell-Doppelgriff, es faellt weg; sonst wird ein
+	 *    vorhandenes <br> geschuetzt und nie verdoppelt.
+	 *  - Ein Code-Block (core/code) traegt seine Umbrueche selbst richtig (Pre mit echter
+	 *    Newline): dort passiert nichts, ausser der Aufrufer bittet ausdruecklich ($want_html).
+	 *
+	 * Ein einzeiliger Text ohne Escape bleibt byte-gleich.
+	 *
+	 * @param string $text      Roher Block-Text (plain oder mit etwas HTML).
+	 * @param bool   $want_html true = auch nackte Newlines in <br> (Absatz/Headline/Button —
+	 *                          der Ort, an dem der Renderer einen Umbruch NICHT zeigt).
+	 *                          false (Standard) = nur Escapes lesen; fuer Aufrufer, die den
+	 *                          Umbruch selbst brauchen (Code-Bloecke, Vergleichs-Text).
+	 * @return string Text mit <br> an jeder Zeilengrenze.
+	 */
+	function wi_gb_text_to_html( $text, $want_html = true ) {
+		$text = (string) $text;
+		// 1) CRLF/CR -> LF, damit jede Zeilengrenze genau ein \n ist.
+		$text = str_replace( array( "\r\n", "\r" ), "\n", $text );
+		// 2) Literales Escape aus der KI ("\n"), nur wo es eindeutig ein Umbruch ist.
+		$text = wi_gb_escaped_newlines_to_lf( $text );
+		return $want_html ? wi_gb_lf_to_br( $text ) : $text;
+	}
+}
+
+if ( ! function_exists( 'wi_gb_escaped_newlines_to_lf' ) ) {
+	/**
+	 * Literale Escapes ("\n", "\r\n") in echte Zeilenumbrueche wandeln — pfad-sicher.
+	 *
+	 * DIE REGEL: ein literales Escape wird gelesen, AUSSER der Text ist erkennbar Code. Steht
+	 * Zeichen fuer Zeichen so da bleibt ein Text, wenn er
+	 *  - ein JSON-Schnipsel ist (enthaelt `{"` oder `":"`),
+	 *  - ein Regex-/JS-Escape ist (enthaelt `/\` oder `\/`),
+	 *  - ein Windows-Pfad ist (Laufwerk + Backslash, z. B. `C:\`).
+	 * Sonst: ein Escape wird nicht gelesen, wenn unmittelbar davor ein Pfadtrenner (`/`, `\`)
+	 * oder ein Wortzeichen steht — `C:\new` und `/\n/` bleiben also auch ohne Code-Erkennung
+	 * stehen. Gelesen wird es am Zeilenrand oder mit Leerraum drumherum ("Erste\nZweite").
+	 *
+	 * WARUM so herum (Pruefer-Fund HOCH-2, gemessen): der fruehere globale `str_replace` zerstoerte
+	 * JEDEN legitimen Backslash vor n — `C:\neu\test` wurde zu `C:<br>eu\test`, `{"a":"x\ny"}`
+	 * verlor sein Escape. Ein falsch gelesenes Escape zerstoert Text; ein NICHT gelesenes laesst
+	 * nur den Umbruch unsichtbar (der alte Zustand — es geht nichts kaputt). Darum die
+	 * vorsichtige Richtung: Prosa gewinnt den Umbruch, Code bleibt byte-gleich.
+	 *
+	 * Gelesen wird in Prosa also: "Erste\nZweite" -> zwei Zeilen.
+	 *
+	 * @param string $text Text mit LF-Zeilen.
+	 * @return string Text mit LF an den Escape-Stellen.
+	 */
+	function wi_gb_escaped_newlines_to_lf( $text ) {
+		$text = (string) $text;
+		if ( false === strpos( $text, '\\' ) ) {
+			return $text;
+		}
+		// 1) Sieht der Text wie CODE aus? Dann bleibt er Zeichen fuer Zeichen stehen (JSON,
+		//    Regex/JS-Escape, Windows-Pfad). Ein falsch gelesenes Escape ZERSTOERT Text
+		//    ("C:\neu\test" -> "C:<br>eu\test"); ein nicht gelesenes laesst nur den Umbruch
+		//    unsichtbar (der alte Zustand). Darum gewinnt hier der Code.
+		$wi_is_code = ( false !== strpos( $text, '{"' ) )
+			|| ( false !== strpos( $text, '":"' ) )
+			|| ( false !== strpos( $text, '/\\' ) )
+			|| ( false !== strpos( $text, '\\/' ) )
+			|| 1 === preg_match( '#[A-Za-z]:\\\\#', $text );
+		if ( $wi_is_code ) {
+			return $text;
+		}
+		// 2) Prosa: "\n" und "\r\n" werden Zeilenumbrueche. NICHT gelesen wird ein Escape, das
+		//    unmittelbar hinter einem Pfadtrenner oder Backslash steht ("/\n+/", "\\n").
+		//    Ein Wort VOR dem Escape sperrt bewusst NICHT: "Zeile1\nZeile2" ist Prosa und muss
+		//    ein Umbruch werden (Pfade sind durch Schritt 1 bereits erkannt).
+		$out  = '';
+		$len  = strlen( $text );
+		for ( $i = 0; $i < $len; $i++ ) {
+			if ( '\\' !== $text[ $i ] ) {
+				$out .= $text[ $i ];
+				continue;
+			}
+			$j = $i + 1;
+			if ( $j + 2 < $len && 'r' === $text[ $j ] && '\\' === $text[ $j + 1 ] && 'n' === $text[ $j + 2 ] ) {
+				$j += 2;
+			}
+			if ( $j >= $len || 'n' !== $text[ $j ] ) {
+				$out .= $text[ $i ];
+				continue;
+			}
+			$before = ( $i > 0 ) ? $text[ $i - 1 ] : '';
+			if ( '/' === $before || '\\' === $before ) {
+				$out .= substr( $text, $i, $j - $i + 1 );
+				$i    = $j;
+				continue;
+			}
+			$out .= "\n";
+			$i    = $j;
+		}
+		return $out;
+	}
+}
+
+if ( ! function_exists( 'wi_gb_lf_to_br' ) ) {
+	/**
+	 * Nackte Zeilenumbrueche in <br> wandeln, vorhandene <br> NIEMALS verdoppeln.
+	 *
+	 * @param string $text Text mit echten Zeilenumbruechen.
+	 * @return string Text mit <br> an jeder Zeilengrenze.
+	 */
+	function wi_gb_lf_to_br( $text ) {
+		$text = (string) $text;
+		// Pruefer-Fund MITTEL-3: "<br>\n" (Modell schickt beides) ist EIN Umbruch — in BEIDE
+		// Richtungen: ein echtes Newline direkt hinter ODER direkt vor einem vorhandenen <br>
+		// faellt weg, statt einen zweiten <br> zu erzeugen.
+		$text = (string) preg_replace( '#[ \t]*\n(?=<br\s*/?>)#i', '', $text );
+		$text = (string) preg_replace( '#(<br\s*/?>)[ \t]*\n#i', '$1', $text );
+		if ( false === strpos( $text, "\n" ) ) {
+			return $text;
+		}
+		// Vorhandenes <br> schuetzen, dann nackte \n -> <br>; danach Platzhalter zurueck.
+		$br   = "\x1AWI_BR\x1A";
+		$text = (string) preg_replace( '#<br\s*/?>#i', $br, $text );
+		$text = str_replace( "\n", '<br>', $text );
+		return str_replace( $br, '<br>', $text );
+	}
+}
+
+if ( ! function_exists( 'wi_gb_kid_offset' ) ) {
+	/**
+	 * Byte-Position im Kinder-Markup, hinter dem das $i-te Kind endet (fuer das Einsetzen danach).
+	 * Liefert die Laenge, wenn nichts passt (dann haengt das neue Kind am Ende).
+	 *
+	 * @param string $inner Markup der Kinder.
+	 * @param int    $i     Index des Kindes.
+	 * @return int
+	 */
+	function wi_gb_kid_offset( $inner, $i ) {
+		$inner = (string) $inner;
+		$i     = (int) $i;
+		$kids  = parse_blocks( $inner );
+		$at    = 0;
+		foreach ( $kids as $k => $kid ) {
+			$len = strlen( serialize_block( $kid ) );
+			$pos = strpos( $inner, serialize_block( $kid ), $at );
+			if ( false === $pos ) {
+				break;
+			}
+			$at = $pos + $len;
+			if ( $k >= $i ) {
+				return $at;
+			}
+		}
+		return strlen( $inner );
+	}
+}
+
+if ( ! function_exists( 'wi_gb_container_inner_source' ) ) {
+	/**
+	 * Wurzel und Kinder-Markup eines Containers — aus `innerBlocks`, nicht aus `innerHTML`.
+	 *
+	 * #gemessen (Staging, WP 7.1): in `innerHTML` steht bei einem Container NUR die leere Huelle;
+	 * die Kinder liegen als Block-Struktur in `innerBlocks`. `innerContent` des Containers ist
+	 * eine Liste aus Text-Stuecken und Platzhaltern — leere Text-Stuecke stehen dort als
+	 * Leerstring (nicht als null), und genau daraus baut serialize_block() die Huelle.
+	 *
+	 * @param array $block Parsed block.
+	 * @return array{open:string,inner:string,close:string,children:array}
+	 */
+	function wi_gb_container_inner_source( $block ) {
+		if ( ! is_array( $block ) ) {
+			return array( 'open' => '', 'inner' => '', 'close' => '', 'children' => array() );
+		}
+		$children = ( isset( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) ? $block['innerBlocks'] : array();
+		$inner    = '';
+		foreach ( $children as $child ) {
+			if ( is_array( $child ) ) {
+				$inner .= "\n" . serialize_block( $child );
+			}
+		}
+		$open  = '';
+		$close = '';
+		$attr  = '';
+		if ( isset( $block['innerHTML'] ) && is_string( $block['innerHTML'] ) ) {
+			$attr = $block['innerHTML'];
+		} elseif ( isset( $block['innerContent'] ) && is_array( $block['innerContent'] ) ) {
+			foreach ( $block['innerContent'] as $piece ) {
+				if ( is_string( $piece ) && '' !== trim( $piece ) ) {
+					$attr = $piece;
+					break;
+				}
+			}
+		}
+		if ( '' !== $attr ) {
+			$first = strpos( $attr, '>' );
+			$last  = strrpos( $attr, '<' );
+			if ( false !== $first ) {
+				$open = substr( $attr, 0, $first + 1 );
+			}
+			if ( false !== $last ) {
+				$close = substr( $attr, $last );
+			}
+		}
+		return array( 'open' => $open, 'inner' => $inner, 'close' => $close, 'children' => $children );
+	}
+}
+
+if ( ! function_exists( 'wi_gb_inner_holds_change' ) ) {
+	/**
+	 * Ein neues Kind hinter Kind $after in das MARKUP eines Containers setzen — und danach die
+	 * Grenzen/Platzhalter genau so fuehren, wie WordPress sie speichert.
+	 *
+	 * WARUM (Pruefer-Fund HOCH, auf Staging 2026-10-17 gemessen): ein neues Kind nur in
+	 * innerBlocks einzutragen reicht NICHT — serialize_block() schreibt nur Kinder, fuer die es
+	 * eine Grenze im Markup findet; in einer Gruppe verschwand dadurch ein Absatz (oder das neue
+	 * Kind), waehrend der Host "gespeichert" las. Auch ein selbst gebautes innerContent ist falsch
+	 * (es verliert die Grenzen-Kommentare). Der einzige verlaessliche Weg: das neue Kind steht im
+	 * Markup, dann liest parse_blocks() unser eigenes Zwischen-Ergebnis und wir uebernehmen seine
+	 * Form. Genau dieses Muster ist in wi-reg-hero.php als Falle dokumentiert.
+	 *
+	 * @param string $inner_html Markup des Containers.
+	 * @param int    $after      Index des Kindes (0-basiert), hinter dem eingefuegt wird.
+	 * @param string $new_xml    Serialisiertes neues Kind.
+	 * @return array{html:string,content:array}|null
+	 */
+	function wi_gb_inner_holds_change( $inner_mid, $after, $new_xml ) {
+		$mid     = (string) $inner_mid;
+		$new_xml = (string) $new_xml;
+		$after   = (int) $after;
+		if ( '' === $mid || '' === $new_xml ) {
+			return null;
+		}
+		// Namen der Kind-Bloecke in Reihenfolge (aus dem Zwischen-Markup gelesen).
+		$child_names = array();
+		if ( preg_match_all( '/<!--\s+wp:([a-z0-9\-\/]+)/', $mid, $m ) ) {
+			$depth = 0;
+			foreach ( $m[1] as $nm ) {
+				if ( 0 === $depth ) {
+					$child_names[] = $nm;
+				}
+				$depth++;
+			}
+		}
+		if ( empty( $child_names ) || ! isset( $child_names[ $after ] ) ) {
+			return null;
+		}
+		$name  = $child_names[ $after ];
+		$tag   = preg_replace( '#^[a-z]+/#', '', $name );
+		$needle = '<!-- /wp:' . $tag . ' -->';
+		// Die $after-te Oeffnung dieses Namens nehmen (Kinder koennen gleich heissen).
+		$occ = -1;
+		$from = 0;
+		$at   = false;
+		while ( false !== ( $cpos = strpos( $mid, '<!-- wp:' . $name, $from ) ) ) {
+			$occ++;
+			if ( $occ >= $after ) {
+				$cend = strpos( $mid, $needle, $cpos );
+				if ( false !== $cend ) {
+					$at = $cend + strlen( $needle );
+				}
+				break;
+			}
+			$from = $cpos + 1;
+		}
+		if ( false === $at ) {
+			return null;
+		}
+		$mid_new = substr( $mid, 0, $at ) . ' ' . $new_xml . ' ' . substr( $mid, $at );
+		$html    = $mid_new;
+		// Form von WordPress lesen: ein Wegwerf-Parse des Containers mit dem neuen Kind.
+		$probe = parse_blocks( '<!-- wp:group -->' . $html . '<!-- /wp:group -->' );
+		$holds = ( isset( $probe[0]['innerContent'] ) && is_array( $probe[0]['innerContent'] ) ) ? $probe[0]['innerContent'] : array();
+		if ( empty( $holds ) ) {
+			return null;
+		}
+		return array( 'html' => $html, 'content' => $holds );
+	}
+}
+
+if ( ! function_exists( 'wi_gb_inner_hold' ) ) {
+	/**
+	 * Die inneren Stuecke eines Containers AUS SEINEM MARKUP lesen (zwischen dem ersten > und dem
+	 * letzten <): Text ausserhalb, Kommentar-Grenzen der Kinder. Nur so kann ein Kind korrekt
+	 * eingefuegt werden — ein eigenes innerContent (Text, null, null, Text) wuerde die
+	 * Kommentar-Grenzen verlieren und serialize_blocks() haengt den Block dann FALSCH ein
+	 * (Staging 2026-10-17 gemessen: "wp:paragraph" landete nach "</div></wp:group>").
+	 *
+	 * @param string $inner_html Markup des Containers.
+	 * @return array Liste aus echten Strings (Text/Kommentar) und null (Platzhalter fuer ein Kind).
+	 */
+	function wi_gb_inner_hold( $inner_html ) {
+		$inner_html = (string) $inner_html;
+		$open       = strpos( $inner_html, '>' );
+		$close      = strrpos( $inner_html, '<' );
+		if ( false === $open || false === $close || $close <= $open ) {
+			return array();
+		}
+		$inner = substr( $inner_html, $open + 1, $close - $open - 1 );
+		$hold  = array();
+		if ( '' === $inner ) {
+			return $hold;
+		}
+		$parts = preg_split( '/(<!--\s*\/?wp:[^>]*-->)/s', $inner, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY );
+		foreach ( (array) $parts as $part ) {
+			if ( is_string( $part ) && preg_match( '/^<!--\s*\/?wp:/', $part ) ) {
+				$hold[] = $part;
+			} elseif ( '' !== trim( (string) $part ) ) {
+				$hold[] = (string) $part;
+			}
+		}
+		return $hold;
+	}
+}
+
+if ( ! function_exists( 'wi_gb_inner_change_holds' ) ) {
+	/**
+	 * Die eingefuegten Grenzen im Markup nachziehen: Text-Stuecke loesen die null-Platzhalter ab.
+	 *
+	 * @param string $inner_html Markup des Containers VOR dem Einfuegen.
+	 * @param array  $new_hold   Neue inneres Stueck-Liste (aus altem Hold + Grenze + null).
+	 * @return string Markup mit nachgezogenen Grenzen.
+	 */
+	function wi_gb_inner_change_holds( $inner_html, $new_hold ) {
+		$inner_html = (string) $inner_html;
+		$open       = strpos( $inner_html, '>' );
+		$close      = strrpos( $inner_html, '<' );
+		if ( false === $open || false === $close || $close <= $open || ! is_array( $new_hold ) ) {
+			return $inner_html;
+		}
+		$old  = wi_gb_inner_hold( $inner_html );
+		$head = substr( $inner_html, 0, $open + 1 );
+		$tail = substr( $inner_html, $close );
+		$i    = 0;
+		$n    = count( $new_hold );
+		$out  = '';
+		while ( $i < $n ) {
+			// Lauf echter Strings UEBERNEHMEN, solange beide Listen gleich laufen.
+			if ( isset( $old[ $i ] ) && null !== $new_hold[ $i ] && $old[ $i ] === $new_hold[ $i ] ) {
+				$out .= $old[ $i ];
+				$i++;
+				continue;
+			}
+			if ( null === $new_hold[ $i ] ) {
+				// Platzhalter: das naechste alte Stueck bleibt unveraendert stehen.
+				if ( isset( $old[ $i ] ) ) {
+					$out .= $old[ $i ];
+				}
+				$i++;
+				continue;
+			}
+			// Neue Grenze/nachgezogener Text: direkt einsetzen, ohne alte Reste zu verbrauchen.
+			$out .= $new_hold[ $i ];
+			$i++;
+		}
+		return $head . $out . $tail;
+	}
+}
+
 if ( ! function_exists( 'wi_gb_apply_changes' ) ) {
 	/**
 	 * @param array $block   Block (by ref).
@@ -223,6 +593,11 @@ if ( ! function_exists( 'wi_gb_apply_changes' ) ) {
 		if ( $has_text ) {
 			$text = wp_kses_post( (string) $changes['text'] );
 			$text = trim( $text );
+			// #Zeilenumbruch (Tobias 2026-10-17): \n bzw. literales "\n" -> <br>, damit der
+			// Umbruch auf der gerenderten Seite sichtbar ist (der Renderer wandelt ihn nicht).
+			// Pruefer-Fund NIEDRIG-7: ein Code-Block traegt Umbrueche im <pre> selbst richtig —
+			// dort werden nur Escapes gelesen, keine neuen <br> eingebaut.
+			$text = wi_gb_text_to_html( $text, 'core/code' !== $name );
 			if ( '' !== $text && wi_gb_apply_text( $block, $name, $text ) ) {
 				$changed = true;
 			}
@@ -315,6 +690,34 @@ if ( ! function_exists( 'wi_gb_retext_keep_style' ) ) {
 		$body     = $outer[2];
 		$close    = $outer[3];
 		$full_vis = trim( wi_gb_visible_text( $inner_html ) );
+		// #Format-Schutz (Tobias 2026-10-15): VERLUST-GENAU statt Muster-Raten. Wir bauen das
+		// Ergebnis, das der Zweig unten liefern würde, und lehnen ab, wenn dabei weniger
+		// Formatierungs-Tags übrig blieben als vorher. So bleibt der legitime Fall ("genau eine
+		// Hülle um den ganzen Text", z. B. <p><strong>Alles fett</strong></p>) erlaubt, und die
+		// echten Verluste (zwei Spans, Fett mitten im Satz) werden immer abgelehnt.
+		$wi_tags = static function ( $html ) {
+			return preg_match_all( '#<(?:strong|b|em|i|a|span|code|mark|u|sub|sup)\b#i', (string) $html );
+		};
+		$wi_before = $wi_tags( $body );
+		$wi_after  = 0;
+		if ( '' !== $full_vis && preg_match( '#^<([a-zA-Z][a-zA-Z0-9]*)([^>]*)>([\s\S]*)</\1>$#', trim( $body ), $wm0 ) ) {
+			if ( trim( wi_gb_visible_text( (string) $wm0[3] ) ) === $full_vis && '' !== trim( (string) $wm0[1] ) ) {
+				$wi_after = $wi_tags( '<' . $wm0[1] . $wm0[2] . '>' . $text . '</' . $wm0[1] . '>' );
+			}
+		}
+		$wi_after_fallback = $wi_tags( $text );
+		// Der bessere der beiden Wege zählt: die "eine Hülle"-Rückgabe ODER der Fallback.
+		$wi_best_after = max( $wi_after, $wi_after_fallback );
+		// Pruefer-Fund HOCH-1 (2026-10-17): die Sperre fragte "enthaelt der neue Text '<'?" —
+		// seit der Umbruch-Wandlung hat JEDER mehrzeilige Text ein <br>, damit war der Schutz
+		// blind und eine formatierte Zeile wurde still flachgemacht (gemessen: <strong> weg).
+		// Entschieden wird am Verlust der FORMAT-Tags. Als "der Host bringt eigene Formatierung
+		// mit" zaehlt nur ein Tag AUSSER <br> (das <br> hat der Umbruch-Helfer gesetzt, es ist
+		// keine Entscheidung des Hosts) — sonst waere die Sperre fuer jeden mehrzeiligen Text weg.
+		$wi_text_own_markup = (bool) preg_match( '#<(?!br\s*/?>)[a-zA-Z/]#', (string) $text );
+		if ( ! $wi_text_own_markup && $wi_before > $wi_best_after ) {
+			return '';
+		}
 		// Genau EINE innere Huelle, deren sichtbarer Text dem GESAMTEN sichtbaren Text entspricht
 		// (Formatierungs-Wrapper ohne eigenen Text) -> Huelle behalten: <p class=…><strong>neu</strong></p>.
 		if ( '' !== $full_vis && preg_match( '#^<([a-zA-Z][a-zA-Z0-9]*)([^>]*)>([\s\S]*)</\1>$#', trim( $body ), $wm ) ) {
@@ -323,8 +726,17 @@ if ( ! function_exists( 'wi_gb_retext_keep_style' ) ) {
 				return $open . '<' . $wm[1] . $wm[2] . '>' . $text . '</' . $wm[1] . '>' . $close;
 			}
 		}
-		// Fallback: aeusseres Tag MIT Attributen behalten, inneres Markup verwerfen.
+		// Pruefer-Fund MITTEL-2 (2026-10-17): ein Code-Block ist ein <pre>, kein Absatz — ein
+		// <br> darin macht aus zwei Zeilen wieder eine (und das Kopieren liefert eine Zeile).
+		// Der Aufrufer hat fuer core/code nichts gewandelt; hier wird vermieden, ein doch
+		// vorhandenes <br> in den Code zu schreiben.
+		if ( false !== stripos( trim( $open ), '<pre' ) || false !== stripos( trim( $open ), '<code' ) ) {
+			$text = (string) preg_replace( '#\s*<br\s*/?>\s*#i', "\n", (string) $text );
+			$text = rtrim( $text, "\n" );
+		}
 		return $open . $text . $close;
+		// (Kommentar-Ende: der Fallback behaelt das aeussere Tag MIT Attributen und verwirft das
+		// innere Markup — ein Verlust hat der Format-Schutz oben bereits abgelehnt.)
 	}
 }
 
@@ -432,8 +844,13 @@ if ( ! function_exists( 'wi_gb_visible_text' ) ) {
 	 * @return string
 	 */
 	function wi_gb_visible_text( $html ) {
-		$text = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) $html ) ) );
-		return $text;
+		// #Zeilenumbruch (Tobias 2026-10-17): <br> ist ein Wortabstand, kein Nichts — sonst
+		// liest der Agent "Druck undknapp", obwohl auf der Seite zwei Zeilen stehen.
+		$text = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) preg_replace( '#<br\s*/?>#i', ' ', (string) $html ) ) ) );
+		// #gemessen (Staging 2026-10-17): der Block traegt "Tipps &amp; Tricks" (so schreibt
+		// wp_kses_post), der Host tippt "Tipps & Tricks" — ohne Dekodierung fand der Anker die
+		// Zeile nicht ("steht nicht auf der Seite"). Vergleichstext, kein Schreibwert.
+		return html_entity_decode( $text, ENT_QUOTES, 'UTF-8' );
 	}
 }
 
@@ -450,7 +867,10 @@ if ( ! function_exists( 'wi_gb_new_paragraph_block' ) ) {
 		// wpautop-Verfuegbarkeit des Renderers abhaengen. \n -> <br> im Absatz ist deterministisch
 		// und sicher: laeuft der Renderer zusaetzlich wpautop, verdoppelt es nicht (es sieht nur
 		// das <br>, kein nacktes \n). Ein einzeiliger Draft bleibt unveraendert.
-		$text = (string) preg_replace( "/\r\n|\r|\n/", '<br>', (string) $text );
+		// #Zeilenumbruch global (Tobias 2026-10-17): derselbe Helfer wie die anderen Schreibpfade
+		// — bisheriger Fall bleibt byte-gleich (einfacher mehrzeiliger Text -> dieselben <br>),
+		// zusaetzlich wird ein vorhandenes <br> nicht verdoppelt.
+		$text   = wi_gb_text_to_html( (string) $text );
 		$html   = '<p>' . $text . '</p>';
 		$parsed = function_exists( 'parse_blocks' ) ? parse_blocks( '<!-- wp:paragraph -->' . $html . '<!-- /wp:paragraph -->' ) : array();
 		if ( is_array( $parsed ) && isset( $parsed[0] ) && is_array( $parsed[0] ) && ! empty( $parsed[0]['blockName'] ) ) {
@@ -460,11 +880,364 @@ if ( ! function_exists( 'wi_gb_new_paragraph_block' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_gb_insert_parents' ) ) {
+	/**
+	 * Container, in die ein neuer Absatz als KIND darf.
+	 *
+	 * #gemessen (Kanon-Staging, WP 7.1, 2026-10-17): group/column/cover fuehren ihren Inhalt als
+	 * innerBlocks mit GENAU einem null-Platzhalter je Kind; ein zusaetzliches Paar
+	 * ("\n\n", null) hinter dem Kind ergibt nach serialize_blocks() genau ein Kind mehr, in der
+	 * richtigen Reihenfolge, und render_block() zeigt dieselbe Reihenfolge.
+	 *
+	 * BEWUSST NICHT dabei (Text-/Fremd-Container, dort klettert der Ort eine Ebene hoeher):
+	 * core/list und core/list-item (ein <p> in <ul> ist ungueltiges HTML), core/quote,
+	 * core/pullquote, core/table, core/columns (nur core/column), core/buttons (nur core/button),
+	 * core/media-text (eigene Huelle), core/block und core/template-part (fremder Inhalt).
+	 *
+	 * ACHTUNG core/group: der Name allein reicht NICHT — eine Gruppe mit layout.type
+	 * flex|grid ordnet ihre Kinder horizontal (siehe wi_gb_insert_parent_ok()).
+	 *
+	 * @return string[]
+	 */
+	function wi_gb_insert_parents() {
+		return array( 'core/group', 'core/column', 'core/cover' );
+	}
+}
+
+if ( ! function_exists( 'wi_gb_insert_parent_ok' ) ) {
+	/**
+	 * Darf in DIESEN Block ein neuer Absatz als Kind? (Name erlaubt UND Layout vertikal.)
+	 *
+	 * #gemessen (Pruefer-Fund MITTEL 2026-10-17): core/group ist nicht automatisch vertikal.
+	 * Mit "layout":{"type":"flex"} (Zeile) oder {"type":"grid"} (Kacheln) ordnet die Gruppe
+	 * ihre Kinder HORIZONTAL — der neue Absatz landete dadurch in derselben Zeile wie der
+	 * CTA-Knopf bzw. als zusaetzliche Kachel. Solche Gruppen sind kein Einfuege-Elter; der
+	 * Suchweg klettert dann eine Ebene hoeher (Absatz als Geschwister hinter der Gruppe).
+	 *
+	 * vertical: type fehlt ODER default/constrained/flow/section.
+	 * core/column und core/cover bleiben erlaubt (sie fuehren ihre Kinder vertikal).
+	 *
+	 * @param array $node Block.
+	 * @return bool
+	 */
+	function wi_gb_insert_parent_ok( $node ) {
+		if ( ! is_array( $node ) ) {
+			return false;
+		}
+		$name = isset( $node['blockName'] ) ? (string) $node['blockName'] : '';
+		if ( ! in_array( $name, wi_gb_insert_parents(), true ) ) {
+			return false;
+		}
+		if ( 'core/group' !== $name ) {
+			return true;
+		}
+		$type = '';
+		if ( isset( $node['attrs']['layout']['type'] ) ) {
+			$type = strtolower( trim( (string) $node['attrs']['layout']['type'] ) );
+		}
+		return ! in_array( $type, array( 'flex', 'grid' ), true );
+	}
+}
+
+if ( ! function_exists( 'wi_gb_block_at' ) ) {
+	/**
+	 * Block an einem Pfad — nur lesend. Der Pfad ist eine Liste von Kind-Indizes
+	 * ([0,1] = zweites Kind des ersten Blocks); null, wenn er nicht existiert.
+	 *
+	 * @param array $blocks Blockliste einer Ebene.
+	 * @param array $path   Indizes.
+	 * @return array|null
+	 */
+	function wi_gb_block_at( $blocks, $path ) {
+		$node = $blocks;
+		$last = count( (array) $path ) - 1;
+		foreach ( (array) $path as $level => $idx ) {
+			$idx = (int) $idx;
+			if ( ! is_array( $node ) || ! isset( $node[ $idx ] ) ) {
+				return null;
+			}
+			$node = $node[ $idx ];
+			if ( $level < $last ) {
+				if ( empty( $node['innerBlocks'] ) || ! is_array( $node['innerBlocks'] ) ) {
+					return null;
+				}
+				$node = $node['innerBlocks'];
+			}
+		}
+		return $node;
+	}
+}
+
+if ( ! function_exists( 'wi_gb_anchor_path' ) ) {
+	/**
+	 * Pfad des ERSTEN Blocks, dessen sichtbarer Text den Anker traegt (Tiefensuche in
+	 * Dokument-Reihenfolge, wie bisher; schreibgeschuetzte Bloecke werden uebersprungen).
+	 *
+	 * @param array  $blocks     Blockliste.
+	 * @param string $anchor     Ankertext.
+	 * @param bool   $exact_only Nur gleicher sichtbarer Text.
+	 * @param array  $prefix     Bereits gelaufener Pfad (Rekursion).
+	 * @return array|null
+	 */
+	function wi_gb_anchor_path( $blocks, $anchor, $exact_only, $prefix = array() ) {
+		foreach ( $blocks as $i => $b ) {
+			if ( ! is_array( $b ) ) {
+				continue;
+			}
+			$name  = isset( $b['blockName'] ) ? (string) $b['blockName'] : '';
+			$inner = isset( $b['innerHTML'] ) ? (string) $b['innerHTML'] : '';
+			if ( '' !== $name && ! in_array( $name, array( 'core/shortcode', 'core/html', 'core/embed' ), true ) ) {
+				$vis = '' !== $inner ? wi_gb_visible_text( $inner ) : '';
+				if ( '' !== $vis ) {
+					$matched = $exact_only ? ( $vis === $anchor ) : ( false !== strpos( $vis, $anchor ) );
+					if ( $matched ) {
+						return array_merge( $prefix, array( $i ) );
+					}
+				}
+			}
+			if ( ! empty( $b['innerBlocks'] ) && is_array( $b['innerBlocks'] ) ) {
+				$deep = wi_gb_anchor_path( $b['innerBlocks'], $anchor, $exact_only, array_merge( $prefix, array( $i ) ) );
+				if ( null !== $deep ) {
+					return $deep;
+				}
+			}
+		}
+		return null;
+	}
+}
+
+if ( ! function_exists( 'wi_gb_deep_text' ) ) {
+	/**
+	 * Sichtbarer Text eines Blocks MIT seinen Kindern.
+	 *
+	 * WARUM: core/list, core/quote und core/pullquote tragen ihren Text in den Kindern — bei
+	 * core/list ist der eigene innerHTML die leere Huelle. Ohne diesen Text ist "fuege nach der
+	 * Liste einen Absatz ein" nicht adressierbar (Anker = ganzer Listentext).
+	 *
+	 * Und bei core/quote steht ein Teil im EIGENEN innerHTML (Autor im klassischen <cite>),
+	 * der Zitattext in den Kindern — beides wird deshalb zusammengefuehrt, nie nur eins.
+	 *
+	 * NUR fuer diese drei Typen gedacht — fuer group/columns wuerde der ganze Seitenbereich
+	 * treffen und den Einfuege-Ort verschlucken.
+	 *
+	 * @param array $block Block.
+	 * @return string
+	 */
+	function wi_gb_deep_text( $block ) {
+		$kids = ( isset( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) ? $block['innerBlocks'] : array();
+		$own  = ( isset( $block['innerHTML'] ) && is_string( $block['innerHTML'] ) ) ? wi_gb_visible_text( $block['innerHTML'] ) : '';
+		if ( empty( $kids ) ) {
+			return $own;
+		}
+		// #gemessen (Pruefer-Fund MITTEL 2026-10-17): eigener Text ist NICHT das Ende.
+		// core/quote traegt bei klassischem <cite> den Autor im eigenen innerHTML und den
+		// Zitattext in den Kindern — der fruehere Sofort-Return lieferte nur "Autor", der
+		// Anker "Zitattext + Autor" fand nichts (anchor_not_found), obwohl das Zitat sichtbar ist.
+		// Reihenfolge = Seitenreihenfolge: innerContent ist die geordnete Liste aus Text-Stuecken
+		// und null-Platzhaltern (genau einer je Kind), also Autor hinter dem Zitattext.
+		$hold  = ( isset( $block['innerContent'] ) && is_array( $block['innerContent'] ) ) ? $block['innerContent'] : array();
+		$nulls = 0;
+		foreach ( $hold as $piece ) {
+			if ( null === $piece ) {
+				$nulls++;
+			}
+		}
+		$parts = array();
+		if ( $nulls === count( $kids ) ) {
+			$child = 0;
+			foreach ( $hold as $piece ) {
+				if ( null === $piece ) {
+					$t = wi_gb_deep_text( $kids[ $child ] );
+					$child++;
+				} else {
+					$t = wi_gb_visible_text( (string) $piece );
+				}
+				if ( '' !== $t ) {
+					$parts[] = $t;
+				}
+			}
+			return implode( ' ', $parts );
+		}
+		// Markup nicht sicher lesbar (Platzhalterzahl weicht ab): eigener Text zuerst, dann die
+		// Kinder — zusammenfuehren, nie still etwas verschlucken.
+		if ( '' !== $own ) {
+			$parts[] = $own;
+		}
+		foreach ( $kids as $kid ) {
+			if ( ! is_array( $kid ) ) {
+				continue;
+			}
+			$t = wi_gb_deep_text( $kid );
+			if ( '' !== $t ) {
+				$parts[] = $t;
+			}
+		}
+		return implode( ' ', $parts );
+	}
+}
+
+if ( ! function_exists( 'wi_gb_anchor_path_deep' ) ) {
+	/**
+	 * Letzter Suchdurchgang: Anker gegen den TIEFEN Text von list/quote/pullquote.
+	 * Wird erst versucht, wenn kein Block mit eigenem Text passt — die Reihenfolge der bisherigen
+	 * Treffer bleibt damit unveraendert.
+	 *
+	 * @param array  $blocks     Blockliste.
+	 * @param string $anchor     Ankertext.
+	 * @param bool   $exact_only Nur gleicher Text.
+	 * @param array  $prefix     Bereits gelaufener Pfad.
+	 * @return array|null
+	 */
+	function wi_gb_anchor_path_deep( $blocks, $anchor, $exact_only, $prefix = array() ) {
+		$types = array( 'core/list', 'core/quote', 'core/pullquote' );
+		foreach ( $blocks as $i => $b ) {
+			if ( ! is_array( $b ) || empty( $b['blockName'] ) ) {
+				continue;
+			}
+			if ( in_array( (string) $b['blockName'], $types, true ) ) {
+				$text    = wi_gb_deep_text( $b );
+				$matched = $exact_only ? ( $text === $anchor ) : ( '' !== $text && false !== strpos( $text, $anchor ) );
+				if ( $matched ) {
+					return array_merge( $prefix, array( $i ) );
+				}
+			}
+			if ( ! empty( $b['innerBlocks'] ) && is_array( $b['innerBlocks'] ) ) {
+				$deep = wi_gb_anchor_path_deep( $b['innerBlocks'], $anchor, $exact_only, array_merge( $prefix, array( $i ) ) );
+				if ( null !== $deep ) {
+					return $deep;
+				}
+			}
+		}
+		return null;
+	}
+}
+
+if ( ! function_exists( 'wi_gb_insert_place' ) ) {
+	/**
+	 * Einfuege-Plan fuer einen Treffer: tiefster erlaubter Layout-Container auf dem Weg
+	 * (dort hinter dem direkten Kind) — sonst die oberste Ebene hinter dem Treffer.
+	 *
+	 * @param array $blocks Blockliste.
+	 * @param array $path   Trefferpfad.
+	 * @return array{container:array,after:int,parent:string}
+	 */
+	function wi_gb_insert_place( $blocks, $path ) {
+		$path = array_values( (array) $path );
+		for ( $level = count( $path ) - 2; $level >= 0; $level-- ) {
+			$node = wi_gb_block_at( $blocks, array_slice( $path, 0, $level + 1 ) );
+			if ( wi_gb_insert_parent_ok( $node ) ) {
+				return array(
+					'container' => array_slice( $path, 0, $level + 1 ),
+					'after'     => (int) $path[ $level + 1 ],
+					'parent'    => (string) $node['blockName'],
+				);
+			}
+		}
+		return array( 'container' => array(), 'after' => (int) $path[0], 'parent' => '(root)' );
+	}
+}
+
+if ( ! function_exists( 'wi_gb_insert_child_after' ) ) {
+	/**
+	 * Neues Kind hinter Kind $after in einen Container setzen — innerBlocks UND innerContent
+	 * gemeinsam fuehren.
+	 *
+	 * #gemessen (Pruefer-Fund HOCH 2026-10-17): nur innerBlocks zu erweitern verliert ein Kind
+	 * (serialize_block schreibt nur Platzhalter). Und: Text zwischen Kindern (z. B. "Roher Text")
+	 * steht als STRING-Stueck in innerContent, nicht als eigener Block — die Zahl der
+	 * null-Platzhalter ist deshalb immer genau die Zahl der Kinder. Weicht sie ab, ist das
+	 * Markup nicht sicher verlaengerbar -> ehrlich ablehnen statt raten.
+	 *
+	 * @param array  $container Container-Block (by ref).
+	 * @param int    $after     Index des Kindes davor.
+	 * @param array  $block     Neuer Block.
+	 * @param string $err       Fehlercode (by ref).
+	 * @return bool
+	 */
+	function wi_gb_insert_child_after( &$container, $after, $block, &$err ) {
+		$after = (int) $after;
+		$kids  = ( isset( $container['innerBlocks'] ) && is_array( $container['innerBlocks'] ) ) ? $container['innerBlocks'] : array();
+		$hold  = ( isset( $container['innerContent'] ) && is_array( $container['innerContent'] ) ) ? $container['innerContent'] : array();
+		$nulls = 0;
+		foreach ( $hold as $piece ) {
+			if ( null === $piece ) {
+				$nulls++;
+			}
+		}
+		if ( ! isset( $kids[ $after ] ) || $nulls !== count( $kids ) ) {
+			$err = 'insert_container_unsafe';
+			return false;
+		}
+		array_splice( $container['innerBlocks'], $after + 1, 0, array( $block ) );
+		$out   = array();
+		$child = 0;
+		foreach ( $hold as $piece ) {
+			$out[] = $piece;
+			if ( null === $piece ) {
+				if ( $child === $after ) {
+					$out[] = "\n\n";
+					$out[] = null;
+				}
+				$child++;
+			}
+		}
+		$container['innerContent'] = $out;
+		return true;
+	}
+}
+
+if ( ! function_exists( 'wi_gb_insert_after_path' ) ) {
+	/**
+	 * Einfuegen nach einem Plan (Container-Pfad + Index) — laeuft rekursiv bis zur richtigen
+	 * Ebene und schreibt dort in die echte Struktur (Referenz auf das Array-Element).
+	 *
+	 * @param array  $blocks Blockliste (by ref).
+	 * @param array  $plan   Aus wi_gb_insert_place().
+	 * @param array  $block  Neuer Block.
+	 * @param string $err    Fehlercode (by ref).
+	 * @return bool
+	 */
+	function wi_gb_insert_after_path( &$blocks, $plan, $block, &$err ) {
+		$container = isset( $plan['container'] ) ? (array) $plan['container'] : array();
+		$after     = isset( $plan['after'] ) ? (int) $plan['after'] : -1;
+		if ( empty( $container ) ) {
+			if ( ! isset( $blocks[ $after ] ) || ! is_array( $blocks[ $after ] ) ) {
+				$err = 'insert_container_unsafe';
+				return false;
+			}
+			array_splice( $blocks, $after + 1, 0, array( $block ) );
+			return true;
+		}
+		$idx = (int) array_shift( $container );
+		if ( ! isset( $blocks[ $idx ] ) || ! is_array( $blocks[ $idx ] ) ) {
+			$err = 'insert_container_unsafe';
+			return false;
+		}
+		if ( empty( $container ) ) {
+			return wi_gb_insert_child_after( $blocks[ $idx ], $after, $block, $err );
+		}
+		if ( empty( $blocks[ $idx ]['innerBlocks'] ) || ! is_array( $blocks[ $idx ]['innerBlocks'] ) ) {
+			$err = 'insert_container_unsafe';
+			return false;
+		}
+		return wi_gb_insert_after_path(
+			$blocks[ $idx ]['innerBlocks'],
+			array( 'container' => $container, 'after' => $after ),
+			$block,
+			$err
+		);
+	}
+}
+
 if ( ! function_exists( 'wi_gb_draft_insert_after' ) ) {
 	/**
-	 * Finde den Block, dessen sichtbarer Text den Anker traegt, und fuege direkt DANACH einen
-	 * neuen Absatz-Block ein (als Geschwister im selben Container). Rekursion ueber innere
-	 * Bloecke, damit auch verschachtelte Layouts (group/columns) korrekt bleiben.
+	 * Finde den Anker und setze einen neuen Absatz an den SICHEREN Ort: nie in einen
+	 * Text-Container (list/quote/table/...), sondern in den tiefsten erlaubten Layout-Container
+	 * oder auf die oberste Ebene direkt hinter den Treffer.
+	 *
+	 * #gemessen (Tobias 2026-10-17): der alte Weg setzte den Absatz als Kind einer core/list
+	 * (Punkt war ein core/list-item) — <p> in <ul>, ungueltiges HTML, und der naechste Punkt
+	 * verschwand, weil serialize_block nur Platzhalter schreibt.
 	 *
 	 * @param array  $blocks     Bloecke (by ref).
 	 * @param string $anchor     Normalisierter Ankertext.
@@ -474,36 +1247,23 @@ if ( ! function_exists( 'wi_gb_draft_insert_after' ) ) {
 	 * @return bool
 	 */
 	function wi_gb_draft_insert_after( &$blocks, $anchor, $text, $exact_only, &$err ) {
-		foreach ( $blocks as $i => &$b ) {
-			if ( ! is_array( $b ) ) {
-				continue;
-			}
-			$name = isset( $b['blockName'] ) ? (string) $b['blockName'] : '';
-			if ( '' !== $name && ! in_array( $name, array( 'core/shortcode', 'core/html', 'core/embed' ), true ) ) {
-				$inner = isset( $b['innerHTML'] ) ? (string) $b['innerHTML'] : '';
-				$vis   = '' !== $inner ? wi_gb_visible_text( $inner ) : '';
-				if ( '' !== $vis ) {
-					$matched = $exact_only ? ( $vis === $anchor ) : ( false !== strpos( $vis, $anchor ) );
-					if ( $matched ) {
-						$nb = wi_gb_new_paragraph_block( $text );
-						if ( ! is_array( $nb ) ) {
-							$err = 'new_block_failed';
-							return false;
-						}
-						// Geschwister direkt NACH dem gefundenen Block einfuegen und sofort
-						// zurueck — nie waehrend der laufenden Iteration weitersuchen.
-						array_splice( $blocks, $i + 1, 0, array( $nb ) );
-						return true;
-					}
-				}
-			}
-			if ( ! empty( $b['innerBlocks'] ) && is_array( $b['innerBlocks'] ) ) {
-				if ( wi_gb_draft_insert_after( $b['innerBlocks'], $anchor, $text, $exact_only, $err ) ) {
-					return true;
-				}
+		$path = wi_gb_anchor_path( $blocks, $anchor, $exact_only );
+		if ( null === $path && ! $exact_only ) {
+			// Letzter Durchgang: "die Liste/das Zitat selbst" als Anker (Text steckt in den Kindern).
+			$path = wi_gb_anchor_path_deep( $blocks, $anchor, true );
+			if ( null === $path ) {
+				$path = wi_gb_anchor_path_deep( $blocks, $anchor, false );
 			}
 		}
-		return false;
+		if ( null === $path ) {
+			return false;
+		}
+		$nb = wi_gb_new_paragraph_block( $text );
+		if ( ! is_array( $nb ) ) {
+			$err = 'new_block_failed';
+			return false;
+		}
+		return wi_gb_insert_after_path( $blocks, wi_gb_insert_place( $blocks, $path ), $nb, $err );
 	}
 }
 
@@ -588,7 +1348,11 @@ if ( ! function_exists( 'wi_gb_draft_replace_text' ) ) {
 						}
 					}
 				} elseif ( $exact_only && $vis === $anchor ) {
-					if ( wi_gb_apply_text( $b, $name, $text ) ) {
+					// #Zeilenumbruch (Tobias 2026-10-17): Dieser Zweig ruft wi_gb_apply_text()
+					// DIREKT (nicht ueber wi_gb_apply_changes) — der Ersatztext muss deshalb hier
+					// gewandelt werden, sonst bliebe ein \n als unsichtbarer Umbruch stehen.
+					$wi_text_html = ( 'core/code' === $name ) ? (string) $text : wi_gb_text_to_html( (string) $text );
+					if ( wi_gb_apply_text( $b, $name, $wi_text_html ) ) {
 						return true;
 					}
 					// Dieser Block ist nicht ersetzbar (z. B. Sonderblock mit sichtbarem Text):
@@ -618,6 +1382,11 @@ if ( ! function_exists( 'wi_gb_replace_partial_block_text' ) ) {
 	 * @return bool True, wenn wörtlich ersetzt.
 	 */
 	function wi_gb_replace_partial_block_text( &$block, $anchor, $text ) {
+		// #Zeilenumbruch (Tobias 2026-10-17): Ersatztext vor dem Einsetzen wandeln — der
+		// Renderer der Seite macht aus \n kein <br>, der Umbruch bliebe sonst unsichtbar.
+		// Ausnahme core/code (Pruefer-Fund MITTEL-2): im <pre> ist die nackte Newline richtig.
+		$wi_partial_is_code = ( 'core/code' === ( isset( $block['blockName'] ) ? (string) $block['blockName'] : '' ) );
+		$text  = $wi_partial_is_code ? (string) $text : wi_gb_text_to_html( (string) $text );
 		$inner = isset( $block['innerHTML'] ) ? (string) $block['innerHTML'] : '';
 		if ( ! preg_match( '#^(\s*<[a-zA-Z][a-zA-Z0-9]*[^>]*>)(.*?)(</[a-zA-Z][a-zA-Z0-9]*>\s*)$#s', $inner, $m ) ) {
 			return false;
@@ -647,11 +1416,19 @@ if ( ! function_exists( 'wi_gb_draft_scan' ) ) {
 	 *
 	 * @param array  $blocks Bloecke (Baum aus parse_blocks).
 	 * @param string $anchor Normalisierter Ankertext.
+	 * @param string $mode   '' = sichtbarer Text (Standard). 'wk' = Wort-kollabiert mit
+	 *                       <br> als Leerzeichen (Tobias 2026-10-17): fuer die Frage "steht der
+	 *                       Anker NOCH da?" — ein eingefuegter Zeilenumbruch darf die Zeile nicht
+	 *                       als unveraendert erscheinen lassen.
 	 * @return array{matches:int,readonly:bool}
 	 */
-	function wi_gb_draft_scan( $blocks, $anchor ) {
+	function wi_gb_draft_scan( $blocks, $anchor, $mode = '' ) {
 		$matches  = 0;
 		$readonly = false;
+		$wk       = ( 'wk' === (string) $mode );
+		if ( $wk && function_exists( 'wi_fea_read_text_norm' ) ) {
+			$anchor = wi_fea_read_text_norm( $anchor );
+		}
 		foreach ( $blocks as $b ) {
 			if ( ! is_array( $b ) ) {
 				continue;
@@ -659,6 +1436,9 @@ if ( ! function_exists( 'wi_gb_draft_scan' ) ) {
 			$name  = isset( $b['blockName'] ) ? (string) $b['blockName'] : '';
 			$inner = isset( $b['innerHTML'] ) ? (string) $b['innerHTML'] : '';
 			$vis   = '' !== $inner ? wi_gb_visible_text( $inner ) : '';
+			if ( $wk ) {
+				$vis = '' !== $inner ? wi_fea_read_text_norm( $inner ) : '';
+			}
 			if ( '' !== $name && '' !== $vis ) {
 				if ( in_array( $name, array( 'core/shortcode', 'core/html', 'core/embed' ), true ) ) {
 					if ( false !== strpos( $vis, $anchor ) ) {
@@ -670,7 +1450,7 @@ if ( ! function_exists( 'wi_gb_draft_scan' ) ) {
 				}
 			}
 			if ( ! empty( $b['innerBlocks'] ) && is_array( $b['innerBlocks'] ) ) {
-				$sub          = wi_gb_draft_scan( $b['innerBlocks'], $anchor );
+				$sub          = wi_gb_draft_scan( $b['innerBlocks'], $anchor, $mode );
 				$matches     += $sub['matches'];
 				$readonly     = $readonly || $sub['readonly'];
 			}

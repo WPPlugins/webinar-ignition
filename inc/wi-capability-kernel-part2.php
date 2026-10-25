@@ -10623,7 +10623,10 @@ trait WI_Capability_Kernel_Part2 {
 		$keys = array(
 			'webinarURLName2',
 			'webinar_host',
-			'lp_sales_copy',
+			// Prüfer-Fund MITTEL (2026-10-15): lp_sales_copy is a RICH-TEXT field (wpeditor in
+			// tab3), it moved to journey_copy_html_keys() so a write goes through wp_kses_post
+			// instead of sanitize_text_field() stripping its tags. Left here would silently
+			// destroy the host's formatted sales copy.
 			'lp_host_info',
 			'lp_offer_description',
 			// #0h: the thank-you headline/sub-headline are finished text too, but were in no
@@ -10687,7 +10690,7 @@ trait WI_Capability_Kernel_Part2 {
 	 * @return string[]
 	 */
 	public static function journey_copy_html_keys() {
-		$keys = array( 'cd_headline', 'lp_main_headline', 'email_signup_body' );
+		$keys = array( 'cd_headline', 'lp_main_headline', 'lp_sales_copy', 'email_signup_body' );
 		for ( $i = 1; $i <= 5; $i++ ) {
 			$keys[] = 'email_notiff_body_' . $i;
 		}
@@ -12900,6 +12903,24 @@ trait WI_Capability_Kernel_Part2 {
 		if ( array_key_exists( 'sticky', $raw ) ) {
 			$frame['sticky'] = self::commerce_sticky_mode( isset( $raw['sticky'] ) ? $raw['sticky'] : '' );
 		}
+		// #einspaltig-notizen (Tobias 2026-10-16, Prüfer-Fund 4): "Ich habe sie nicht gebraucht. Aus
+		// meiner Sicht können sie jetzt erstmal weg … aber natürlich nicht programmatisch weg,
+		// sondern über irgendeine Einstellung, dass der Admin sie wieder zurückstellen kann."
+		//
+		// Die zwei Notiz-Kästen im Same-Page-Checkout sind standardmäßig AUS. Damit der Host sie
+		// wirklich zurückholen kann, muss der Schalter einen SETZER haben — ein Leser ohne Schreiber
+		// ist keine Einstellung, sondern eine Behauptung. Genau dieselbe Reise-Regel wie bei
+		// card/sticky/affiliate: der Schlüssel wandert nur, wenn der Aufrufer ihn wirklich nennt.
+		if ( array_key_exists( 'same_page_notes', $raw ) ) {
+			$frame['same_page_notes'] = self::wi_switch_word( isset( $raw['same_page_notes'] ) ? $raw['same_page_notes'] : '' );
+		}
+		// #eins-nach-dem-anderen (Tobias 2026-10-16 abends): "Keine Leiter ... Die kannst du optional
+		// machen. Machst du auch wieder ein kleines Bildchen hin." Die STUFEN-ANSICHT wird damit eine
+		// ausdrueckliche Option. Dieselbe Reise-Regel wie bei allen Schaltern: der Schluessel wandert
+		// nur, wenn der Aufrufer ihn wirklich nennt — fehlt er, gilt die sichere Richtung (einzeln).
+		if ( array_key_exists( 'ladder', $raw ) ) {
+			$frame['ladder'] = self::wi_switch_word( isset( $raw['ladder'] ) ? $raw['ladder'] : '' );
+		}
 		// #CTA-neu-entscheidet-der-host (2026-10-07, Tobias): "Aber es sollte einfach am Ende einen
 		// NEUEN CTA anlegen." Das Flag entscheidet, ob ein früherer WI-CTA in place aktualisiert
 		// werden darf. Es reist wie die Schlüssel oben nur, wenn der Aufrufer es wirklich nennt —
@@ -12922,7 +12943,93 @@ trait WI_Capability_Kernel_Part2 {
 				: ( ! in_array( (string) $raw_flag, array( '', '0', 'false', 'no', 'off' ), true ) );
 			$frame['email_readonly'] = $is_on ? '1' : '';
 		}
+		// #CTA-frage (Tobias 2026-10-14): "dann muss es fragen welchen überschreiben und bei nicht
+		// angehakt einen neuen CTA anlegen." The console ASKS which CTA may be overwritten and
+		// hands the host's answer along as a plain slot number:
+		//
+		//   1..50  a live CTA slot (the panel lists them with tab name, content and state),
+		//   0      the ONE offer box an Auto-Webinar campaign shows (auto_action_copy).
+		//
+		// The key being PRESENT is what counts — a caller that never asks this question (the agent,
+		// an older panel, a stored preset) leaves the run planning its own slot exactly as before.
+		// A value that is not a number, or names no slot, is dropped (the safe direction: no choice).
+		if ( array_key_exists( 'target_slot', $raw ) ) {
+			$target_slot = self::commerce_target_slot_int( $raw['target_slot'] );
+			if ( null !== $target_slot ) {
+				$frame['target_slot'] = $target_slot;
+			}
+		}
 		return $frame;
+	}
+
+	/**
+	 * One slot number as the host may name it (#CTA-frage, Tobias 2026-10-14), or null.
+	 *
+	 * Only a plain number between 0 and 50 can name a slot: 0 is the Auto-Webinar offer box, and 50
+	 * is the same ceiling the slot planner walks (commerce_live_slot_plan()). Everything else —
+	 * a word, an array, a negative number, a number past the ceiling — is not a choice and returns
+	 * null, so the caller keeps today's behaviour instead of writing into a made-up slot.
+	 *
+	 * @param mixed $raw Raw value (frame key or request field).
+	 * @return int|null
+	 */
+	private static function commerce_target_slot_int( $raw ) {
+		if ( ! is_scalar( $raw ) ) {
+			return null;
+		}
+		$value = trim( (string) $raw );
+		if ( '' === $value || ! preg_match( '/^\d+$/', $value ) ) {
+			return null;
+		}
+		$slot = (int) $value;
+		return ( $slot >= 0 && $slot <= 50 ) ? $slot : null;
+	}
+
+	/**
+	 * Which slot the host picked in the console, read from the ONE place that really carries it
+	 * (#CTA-frage, Tobias 2026-10-14).
+	 *
+	 * Two doors, in this order:
+	 *
+	 *   1. the frame key `target_slot` — the clean one. Every caller that can name a slot (the
+	 *      agent, a future tool, a test) sets it in the frame it hands to apply_commerce_frame().
+	 *   2. the console's own build request: `target_slot` in the POST of the admin-ajax call.
+	 *      WHY it is read here: the panel's POST → frame bridge is
+	 *      wi_woo_cta_coupon_request_frame() (inc/wi-woo-cta-coupon.php) and it copies a FIXED
+	 *      list of fields — a new panel field reaches the frame only if that file is edited. This
+	 *      package does not own that file, so the console's answer is read here instead, behind
+	 *      the narrowest gate that still works:
+	 *
+	 *        · only inside an admin-ajax request (`wp_doing_ajax()`) — a REST/MCP/CLI caller that
+	 *          happens to carry a POST field can never steer a write through this door;
+	 *        · only together with the host's own explicit tick (`update_current` = '1'), which the
+	 *          panel sends for exactly this run — without it the answer is ignored, and the run
+	 *          keeps the safe direction "a NEW CTA";
+	 *        · only a plain slot number (see commerce_target_slot_int()).
+	 *
+	 * Nothing else changes: no field, no tick or no number = null = the plan picks its own slot,
+	 * byte-identical to before this existed.
+	 *
+	 * @param array $frame Sanitized frame (apply_commerce_frame()).
+	 * @return int|null
+	 */
+	private static function commerce_request_target_slot( $frame ) {
+		if ( is_array( $frame ) && array_key_exists( 'target_slot', $frame ) ) {
+			return self::commerce_target_slot_int( $frame['target_slot'] );
+		}
+		if ( ! function_exists( 'wp_doing_ajax' ) || ! wp_doing_ajax() ) {
+			return null;
+		}
+		$ticked = is_array( $frame ) && array_key_exists( 'update_current', $frame ) && '1' === (string) $frame['update_current'];
+		if ( ! $ticked ) {
+			return null;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- the caller (wi_woo_cta_coupon_ajax_build) verified the one-time key in wi_woo_cta_coupon_ajax_guard() before the kernel was reached.
+		if ( ! isset( $_POST['target_slot'] ) ) {
+			return null;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- see above.
+		return self::commerce_target_slot_int( wp_unslash( $_POST['target_slot'] ) );
 	}
 
 	/**
@@ -13415,6 +13522,17 @@ trait WI_Capability_Kernel_Part2 {
 		}
 		$offer_sticky = ( '1' === $sticky );
 
+		// #einspaltig-notizen (Tobias 2026-10-16): the host's answer about the two note boxes in the
+		// SAME-PAGE checkout. 'on' = the boxes stay, 'off' = they are left out, and NO answer at all
+		// keeps the default this file's reader already has (off). Exactly the travel rule of
+		// card/sticky/affiliate above: a caller that never names the key cannot change the answer.
+		$same_page_notes = '';
+		if ( array_key_exists( 'same_page_notes', $frame ) ) {
+			$same_page_notes = ( 'on' === $frame['same_page_notes'] ) ? 'on' : 'off';
+		} elseif ( isset( $webinar->wi_commerce_same_page_notes ) ) {
+			$same_page_notes = ( 'on' === self::wi_switch_word( $webinar->wi_commerce_same_page_notes ) ) ? 'on' : 'off';
+		}
+
 		// #email-readonly (2026-10-08, Tobias): "ziel immer nur eine email addresse im webinar und
 		// beim kauf. ADD: option read-only email, default ON. ziel automatisierbarkeit."
 		//
@@ -13519,6 +13637,51 @@ trait WI_Capability_Kernel_Part2 {
 			$recommend_button = true;
 		}
 
+		// #kein-fremder-rahmen (Tobias 2026-10-16 abends, belegt mit Zahlen): ein WooCommerce-Shop
+		// auf einer ANDEREN Seite darf NICHT in einen Rahmen.
+		//
+		// Warum, gemessen und bei den Browser-Herstellern nachgelesen: ein Rahmen von einer anderen
+		// Seite ist ein Dritt-Kontext. Damit der Warenkorb darin überlebt, muessen die
+		// WooCommerce-Cookies cross-site gelesen werden (unsere Datei inc/wi-iframe-checkout.php setzt
+		// dafuer ausdruecklich SameSite=None; Secure). Genau das blockt Safari (Intelligent Tracking
+		// Prevention) seit Safari 13.1 von sich aus — und Apple sagt selbst, dass SameSite=None
+		// KEIN Ausweg daraus ist. Der Teilnehmer sieht dann einen LEEREN Warenkorb und kann nicht
+		// kaufen. Firefox macht es anders (es trennt Dritt-Cookies in einen eigenen Speicher je
+		// Seite), aber darauf zu bauen hiesse, sich auf das Verhalten eines einzelnen Browsers zu
+		// verlassen.
+		//
+		// Der Anteil ist zu gross, um ihn zu ignorieren (StatCounter, September 2026): Safari ist
+		// 18,27 % aller Seitenaufrufe und 25,87 % der mobilen. Auf dem iPhone ist praktisch JEDER
+		// Browser Safari-Technik (Chrome, Firefox und Edge auf iOS duerfen nur WebKit benutzen) —
+		// dort trifft es also nicht 26 %, sondern alle.
+		//
+		// Die Antwort ist deshalb EINE generelle Regel statt einer Browser-Erkennung: ein Shop auf
+		// einer anderen Seite geht als KNAPPE VERKNÜPFUNG ins Angebot (der Kauf passiert auf einer
+		// eigenen Seite) — das funktioniert in JEDEM Browser, auch in denen, die es 2027 gibt. Der
+		// Platz dafuer ist genau hier: dieselbe Stelle, an der schon der http-Fall und „nicht
+		// einbettbar" auf den Knopf umschalten.
+		//
+		// Eine UNTERDOMAIN derselben Seite (shop.meineseite.de neben www.meineseite.de) ist KEIN
+		// fremder Kontext — dort gehoeren die Cookies weiter zur selben Seite und der Rahmen bleibt
+		// erlaubt. Die Pruefung fragt deshalb nach der Seite, nicht nach dem genauen Namen.
+		//
+		// Ein Shop AUF DIESER Seite ist der beste Weg und bleibt voellig unberuehrt: dort steht die
+		// Kasse direkt im Raum, ohne Rahmen, und funktioniert in jedem Browser
+		// (inc/wi-woo-same-page.php).
+		if ( 'woo' === $provider ) {
+			$shop_host = strtolower( (string) wp_parse_url( $src, PHP_URL_HOST ) );
+			$own_host  = strtolower( (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST ) );
+			$shop_base = preg_replace( '/^www\./', '', $shop_host );
+			$own_base  = preg_replace( '/^www\./', '', $own_host );
+			$is_own_site = ( '' !== $own_base ) && ( '' !== $shop_base ) && (
+				$shop_base === $own_base
+				|| substr( $shop_base, - ( strlen( $own_base ) + 1 ) ) === '.' . $own_base
+			);
+			if ( ! $is_own_site ) {
+				$recommend_button = true;
+			}
+		}
+
 		// --- #woo-cta-coupon-place (2026-09-28): decide FIRST whether the offer really stands,
 		// THEN touch the shop. A coupon is a real object in the host's WooCommerce and outlives
 		// this request: created before the room was asked, it stayed behind for offers that
@@ -13575,6 +13738,34 @@ trait WI_Capability_Kernel_Part2 {
 		// How many CTAs the offer needs: one per product, one without a product list.
 		$needed_blocks = ! empty( $products ) ? count( $products ) : 1;
 
+		// #eins-nach-dem-anderen (Tobias 2026-10-16 abends, bindend): die STUFEN-ANSICHT (alle Stufen
+		// gleichzeitig sichtbar) ist ab jetzt eine AUSDRUECKLICHE OPTION und standardmaessig AUS.
+		//
+		// Belege fuer diese Richtung (nicht meine Erfindung, alles im Haus notiert):
+		//   - Tobias 2026-10-02 (bindend, plans/_themen/TEIL1-angebotsleiste-host-steuert-stufe.md):
+		//     "Der HOST steuert, welche Stufe der Teilnehmer sieht. Der TEILNEHMER sieht nur EIN
+		//     Angebot (den Rahmen + Kauf-Knopf) — keine Pfeile, keine Chips. Grund: er soll nicht
+		//     schon Stufe 3 (10.000 $) sehen, bevor er aufgebaut ist."
+		//   - Tobias 2026-10-16: "wenn er sieht, das kostet am Schluss 20.000, dann macht er das Baby
+		//     zu ... es ist wichtig, dass er immer nur sagt: ja wow, jetzt ist es frei ... und dann
+		//     geht es weiter und weiter, aber NICHT auf einmal. Das ist bei Default ganz schlecht."
+		//   - Frage 37 (plans/OFFENE-FRAGEN-AN-DICH.md) ist am 2026-09-30 als "A — Klick-Korb"
+		//     entschieden: der Teilnehmer klickt jede Stufe SELBST. Kein Auto-Korb.
+		//   - Wissensbasis "free-product-first.md" nennt die Idee ausdruecklich "an idea, not a rule"
+		//     und beschreibt den Upsell ueber den EINEN Korb, den der Kaeufer Stueck fuer Stueck fuellt.
+		//
+		// Der Schalter reist nach der Haus-Regel: er zaehlt nur, wenn der Aufrufer ihn WIRKLICH nennt
+		// (array_key_exists), und ein fehlender Wert heisst die sichere Richtung — hier: einzeln, nicht
+		// gestapelt. Ein Bestandsangebot ohne diese Antwort bekommt damit den Einzel-Weg; wer die
+		// gestapelte Ansicht wirklich will (z. B. fuer T-Shirts, wo der Kaeufer selbst waehlen soll),
+		// schaltet sie ausdruecklich ein.
+		$ladder_on = array_key_exists( 'ladder', $frame ) && ( 'on' === self::wi_switch_word( $frame['ladder'] ) );
+		// Ohne Antwort im Frame gilt die auf der KAMPAGNE gespeicherte Antwort — aber nur, wenn sie
+		// wirklich 'on' lautet. Jeder andere Wert (auch ein fehlender) heisst "einzeln".
+		if ( ! array_key_exists( 'ladder', $frame ) && isset( $webinar->wi_commerce_ladder ) ) {
+			$ladder_on = ( 'on' === self::wi_switch_word( $webinar->wi_commerce_ladder ) );
+		}
+
 		// #A-STUFEN (2026-09-29, Tobias): with MORE than one WooCommerce product the offer must not
 		// become one frame per product. Three products meant three frames — each one loading its own
 		// product page the moment the room opened — and three separate "Go to checkout" buttons,
@@ -13588,7 +13779,7 @@ trait WI_Capability_Kernel_Part2 {
 		// other than 'woo' carries no add-to-cart at all (commerce_offer_url() returns the URL
 		// untouched), so there is nothing to defer and nothing to switch. Both keep today's
 		// one-block-per-product output, byte for byte.
-		$offer_is_staged = ( $needed_blocks > 1 ) && ! $recommend_button && ( 'woo' === $provider );
+		$offer_is_staged = $ladder_on && ( $needed_blocks > 1 ) && ! $recommend_button && ( 'woo' === $provider );
 		if ( $offer_is_staged ) {
 			$needed_blocks = 1;
 		}
@@ -13610,12 +13801,18 @@ trait WI_Capability_Kernel_Part2 {
 				? wi_woo_cta_coupon_switch_is_on( $frame['update_current'] )
 				: ( '1' === (string) $frame['update_current'] ) );
 
+		// #CTA-frage (Tobias 2026-10-14): "dann muss es fragen welchen überschreiben." The console
+		// asks WHICH CTA the run may overwrite and the host's answer travels with this run (the
+		// frame key, or the panel's own POST — see commerce_request_target_slot()). null = nobody
+		// named a slot, and then everything below behaves exactly as it did before.
+		$target_slot = self::commerce_request_target_slot( $frame );
+
 		// #CTA-neu: on LIVE the offer gets a NEW CTA — the host's own slots stay untouched, our
 		// own earlier offer is UPDATED in place instead of duplicated. 'replace_visible' survives
 		// only as the explicit special case (see commerce_live_slot_plan()).
-		$live_plan = array( 'slots' => array(), 'reused' => array(), 'replace_slot1' => false );
+		$live_plan = array( 'slots' => array(), 'reused' => array(), 'replace_slot1' => false, 'forced' => 0 );
 		if ( 'live' === $engine && ! $room_cta_off ) {
-			$live_plan = self::commerce_live_slot_plan( $live_ctas_preview, $our_markers, $needed_blocks, $replace_visible, $update_current, $frame );
+			$live_plan = self::commerce_live_slot_plan( $live_ctas_preview, $our_markers, $needed_blocks, $replace_visible, $update_current, $frame, (int) $target_slot );
 		}
 
 		// EVERGREEN has ONE box the participant sees (auto_action_copy). It may be written while it
@@ -13623,22 +13820,46 @@ trait WI_Capability_Kernel_Part2 {
 		// CTA) or when the host said "replace it". Otherwise the offer becomes a NEW CTA in the
 		// Auto-Webinar list — his own text stays byte-identical (commerce_evergreen_append_cta()).
 		$evergreen_write_main = ( 'evergreen' === $engine )
-			&& ( $evergreen_is_stock || $evergreen_is_ours || $replace_visible );
+			&& ( $evergreen_is_stock || $evergreen_is_ours || $replace_visible
+				// #CTA-frage (Tobias 2026-10-14): the host NAMED the Auto-Webinar offer box itself
+				// (slot 0 in the console's list) — that IS his explicit "put it here", so it counts
+				// exactly like the replace click and the box is written. Named, never assumed.
+				|| ( null !== $target_slot && 0 === (int) $target_slot ) );
 		// Our own earlier offer may already sit in the Auto-Webinar CTA list (a previous run added
 		// it there): then THAT entry is updated — a second click must not grow the list.
 		$evergreen_our_cta    = ( 'evergreen' === $engine )
 			? self::commerce_evergreen_our_cta( $webinar, $our_markers, $frame )
 			: array( 'position' => 0, 'key' => null );
+		// #CTA-frage (Tobias 2026-10-14): the host picked a LIST entry by its number instead
+		// (position 1..n of the Auto-Webinar CTA list). The number names the entry he saw in the
+		// list — resolved to the stored key here, and only if that entry really exists.
+		$evergreen_forced_cta = ( 'evergreen' === $engine && null !== $target_slot && (int) $target_slot > 0 )
+			? self::commerce_evergreen_cta_at_position( $webinar, (int) $target_slot )
+			: array( 'position' => 0, 'key' => null );
+		// #CTA-frage: on an Auto-Webinar campaign the host picks a NUMBER IN THE LIST, not an
+		// identity — if the list changed between "he read it" and "the run writes" (an entry was
+		// deleted in the editor, another panel saved), position 3 is now a DIFFERENT entry. Writing
+		// there would hit the wrong CTA, so a named position that no longer exists writes NOTHING
+		// and says so (see commerce_notice()) — never a fallback into some other slot.
+		$evergreen_target_missing = ( 'evergreen' === $engine && null !== $target_slot && (int) $target_slot > 0
+			&& empty( $evergreen_forced_cta['position'] ) );
 		// #CTA-neu-entscheidet-der-host (2026-10-07, Tobias): dieselbe Regel wie live — ein
 		// früherer WI-Cta wird nur mit ausdrücklichem Häkchen in place aktualisiert. Ohne es
 		// fällt der Lauf auf den Anlege-Weg durch und die Liste wächst um einen NEUEN CTA.
+		// #CTA-frage: ein vom Host GENANNTER Eintrag ist dieselbe Tür und braucht das Häkchen
+		// nicht — er hat in der Liste gelesen, was dort steht, und genau den angeklickt.
 		$evergreen_update_cta = ( 'evergreen' === $engine )
 			&& ! $evergreen_write_main
-			&& $update_current
-			&& ! empty( $evergreen_our_cta['position'] );
+			&& ! $evergreen_target_missing
+			&& ( ! empty( $evergreen_forced_cta['position'] )
+				|| ( $update_current && ! empty( $evergreen_our_cta['position'] ) ) );
+		// Which entry the write branch uses: the one the host named wins over the one the
+		// content test found (his choice is the more precise answer).
+		$evergreen_cta_target = ! empty( $evergreen_forced_cta['position'] ) ? $evergreen_forced_cta : $evergreen_our_cta;
 		$evergreen_add_cta    = ( 'evergreen' === $engine )
 			&& ! $evergreen_write_main
 			&& ! $evergreen_update_cta
+			&& ! $evergreen_target_missing
 			&& self::commerce_evergreen_can_add_cta( $webinar );
 
 		if ( 'evergreen' === $engine ) {
@@ -13648,7 +13869,9 @@ trait WI_Capability_Kernel_Part2 {
 		}
 		// 'blocked_by_host' is no longer "his text exists" but "his text exists AND there is
 		// nowhere else to put ours" — only then is the explicit replace click the way forward.
-		$blocked_by_host = ( ! $placed ) && ( ! $room_cta_off ) && (
+		// #CTA-frage: a named position that no longer exists is a THIRD thing — the console must
+		// not offer its replace click for it (that would be advice to overwrite his own box).
+		$blocked_by_host = ( ! $placed ) && ( ! $room_cta_off ) && ! $evergreen_target_missing && (
 			( 'evergreen' === $engine )
 				? ( ! $evergreen_is_stock && ! $evergreen_is_ours )
 				: true
@@ -13746,6 +13969,20 @@ trait WI_Capability_Kernel_Part2 {
 		// preset — and ONLY when the caller really carried the key (same rule as the card above).
 		if ( array_key_exists( 'sticky', $frame ) ) {
 			$webinar->wi_commerce_sticky = $sticky;
+		}
+		// #einspaltig-notizen (Tobias 2026-10-16): the host's answer about the note boxes is stored
+		// like the rest of the preset — and ONLY when the caller really carried the key. This is the
+		// SETTER behind wi_woo_same_page_notes_hidden() (inc/wi-woo-same-page.php); without it the
+		// switch was a reader nobody could reach.
+		if ( array_key_exists( 'same_page_notes', $frame ) ) {
+			$webinar->wi_commerce_same_page_notes = $same_page_notes;
+		}
+		// #eins-nach-dem-anderen (Tobias 2026-10-16 abends): die Antwort des Hosts zur
+		// Stufen-Ansicht wird wie die anderen Schalter gespeichert — und NUR, wenn der Aufrufer den
+		// Schluessel wirklich genannt hat. Fehlt er, bleibt es bei "einzeln" (der neuen sicheren
+		// Richtung), ohne dass ein spaeterer Turn die Antwort des Hosts still umdreht.
+		if ( array_key_exists( 'ladder', $frame ) ) {
+			$webinar->wi_commerce_ladder = ( 'on' === $frame['ladder'] ) ? 'on' : 'off';
 		}
 		// #email-readonly (2026-10-08, Tobias): the host's answer about the fixed e-mail is stored
 		// like the rest of the preset — and ONLY when the caller really carried the key.
@@ -13890,6 +14127,13 @@ trait WI_Capability_Kernel_Part2 {
 			'offer_excerpt'     => '',
 			'reveal_time_added' => false,
 			'replaced_host_offer' => false,
+			// #CTA-frage (Tobias 2026-10-14): which CTA the host NAMED in the console's list, or
+			// null when he named none (then the run planned its own slot as it always did). The
+			// console names the written slot from this, instead of a vague "CTAs updated".
+			'forced_slot'       => ( null === $target_slot ) ? null : (int) $target_slot,
+			// #CTA-frage: he named an Auto-Webinar list position that is not there any more —
+			// nothing was written, and the notice says exactly that instead of guessing.
+			'target_missing'    => $evergreen_target_missing,
 			// #CTA-neu: what now really stands where the participant looks — the offer html of
 			// THIS run, or '' when nothing was placed. The callers read it instead of re-guessing
 			// from a slot number.
@@ -13944,16 +14188,24 @@ trait WI_Capability_Kernel_Part2 {
 				$report['reveal_time_added']  = $reveal_added && in_array( 'auto_action_time', (array) $write['changed'], true );
 				// The host confirmed the replacement of HIS text and it happened — say it. An
 				// update of OUR OWN earlier box is a different thing and says so.
-				$report['replaced_host_offer'] = ( ! $evergreen_is_stock && ! $evergreen_is_ours && $replace_visible );
+				$report['replaced_host_offer'] = ( ( ! $evergreen_is_stock && ! $evergreen_is_ours && $replace_visible )
+					// #CTA-frage: the host NAMED this box — that is his confirmation of the same
+					// thing the replace click says, so the notice may name it as confirmed.
+					|| ( null !== $target_slot && 0 === (int) $target_slot ) );
 				$report['reused_existing']     = ( $evergreen_is_ours && in_array( 'auto_action_copy', (array) $write['changed'], true ) );
 			} elseif ( $evergreen_update_cta ) {
 				// Our own earlier CTA in the list: update THAT entry (its copy only) — the host's
 				// box and every other entry stay byte-identical, and the list does not grow.
-				self::commerce_evergreen_update_cta( $webinar, $evergreen_our_cta['key'], $cta_html );
+				// #CTA-frage: exactly the entry the host named, when he named one.
+				self::commerce_evergreen_update_cta( $webinar, $evergreen_cta_target['key'], $cta_html );
 				$report['target']          = 'additional_autoactions';
 				$report['written']         = 1;
-				$report['reused_existing'] = true;
-				$report['cta_index']       = (int) $evergreen_our_cta['position'];
+				// #CTA-frage: "reused" keeps its meaning — an offer of OURS was updated. An entry
+				// the host wrote himself was OVERWRITTEN on his word, and the notice says where.
+				$report['reused_existing'] = ! empty( $evergreen_forced_cta['position'] )
+					? ( $evergreen_our_cta['position'] === $evergreen_forced_cta['position'] )
+					: true;
+				$report['cta_index']       = (int) $evergreen_cta_target['position'];
 				$report['cta_reveal_time'] = self::commerce_evergreen_reveal_time( $webinar );
 			} elseif ( $evergreen_add_cta ) {
 				// #CTA-neu: the box the participant sees is the host's own text, and it STAYS as
@@ -13970,7 +14222,11 @@ trait WI_Capability_Kernel_Part2 {
 				// never overwrite it silently. The console gets the reason and an explicit
 				// "replace" click instead.
 				$report['target']        = 'auto_action_copy';
-				$report['offer_excerpt'] = self::commerce_excerpt( $evergreen_visible );
+				// #CTA-frage: unless the reason is the named position that vanished — then the
+				// box is not the subject at all and its excerpt would point at the wrong thing.
+				if ( ! $evergreen_target_missing ) {
+					$report['offer_excerpt'] = self::commerce_excerpt( $evergreen_visible );
+				}
 			}
 		} elseif ( ! $placed ) {
 			// LIVE, and the offer may not go into the room: either the room cannot show a CTA at
@@ -14060,6 +14316,13 @@ trait WI_Capability_Kernel_Part2 {
 	 * @return string
 	 */
 	private static function commerce_notice( $report ) {
+		// #CTA-frage (Tobias 2026-10-14): the host named an Auto-Webinar CTA by its number and the
+		// list no longer carries it — nothing was written. Said HERE, before the shared sentence
+		// builder, because that one has no branch for it and would fall through to its
+		// "Offer is in the room." (the evergreen not-placed case only knows 'blocked').
+		if ( ! empty( $report['target_missing'] ) ) {
+			return __( 'The offer was NOT placed: the CTA you picked is not in the Auto-Webinar list any more — nothing was written and nothing else was touched.', 'webinar-ignition' );
+		}
 		if ( function_exists( 'wi_woo_cta_coupon_build_notice' ) ) {
 			$sentence = trim( (string) wi_woo_cta_coupon_build_notice( $report ) );
 			if ( '' !== $sentence ) {
@@ -14096,6 +14359,11 @@ trait WI_Capability_Kernel_Part2 {
 	 * @return string
 	 */
 	private static function commerce_next_step( $report ) {
+		// #CTA-frage (Tobias 2026-10-14): the one way forward after a vanished named CTA — reopen
+		// the panel (its list is read fresh from the campaign) and pick again.
+		if ( ! empty( $report['target_missing'] ) ) {
+			return __( 'Next step: open the offer panel again and pick the CTA once more — the list is read fresh from your campaign.', 'webinar-ignition' );
+		}
 		if ( ! empty( $report['room_cta_off'] ) ) {
 			// #FUND3: the way forward is NOT the console's replace click (there is no visible
 			// offer to replace) but the setting that switches the room's CTA slots off.
@@ -14130,6 +14398,313 @@ trait WI_Capability_Kernel_Part2 {
 	}
 
 	/**
+	 * "Which CTA should be overwritten?" — the list the console asks with (#CTA-frage, Tobias
+	 * 2026-10-14, word for word: "dann muss es fragen welchen überschreiben und bei nicht angehakt
+	 * einen neuen CTA anlegen").
+	 *
+	 * One row per place an offer can stand, read from the CAMPAIGN (never from the DOM):
+	 *
+	 *   LIVE          every CTA slot that carries content, with its tab name, the visible beginning
+	 *                 of what stands in it, its switch and its position in the room.
+	 *   EVERGREEN     the one offer box the participant sees (slot 0) and every entry of the
+	 *                 Auto-Webinar CTA list (1..n).
+	 *
+	 * Every row names its ORIGIN, and it does so in the kernel's own terms (never a re-guess in
+	 * the browser):
+	 *
+	 *   ours    our class marker / recorded markup: an offer this way wrote. Overwriting it is an
+	 *           update and the console says so.
+	 *   his     anything else with content — including an OLD WI block from before the class
+	 *           existed. It counts as the host's today and a plain run NEVER touches it, which is
+	 *           exactly what the row says.
+	 *
+	 * And it names DOUBLES honestly: two or more switched-on places showing the same offer (same
+	 * visible text) get one sentence — the participant sees it twice. Nothing is switched off or
+	 * deleted because of it (Grundregel 6); the console only says it.
+	 *
+	 * @param object $webinar Campaign.
+	 * @return array{engine:string,rows:array,dupes:string,note:string}
+	 */
+	public static function commerce_cta_choices( $webinar ) {
+		$out = array(
+			'engine' => self::commerce_engine( $webinar ),
+			'rows'   => array(),
+			'dupes'  => '',
+			'note'   => '',
+		);
+		if ( ! is_object( $webinar ) ) {
+			return $out;
+		}
+		$markers = self::commerce_own_markers( $webinar );
+		// What every listed place shows, for the double check — built alongside the rows so the
+		// browser never has to strip markup itself.
+		$shows = array();
+
+		if ( 'evergreen' === $out['engine'] ) {
+			$box = isset( $webinar->auto_action_copy ) ? (string) $webinar->auto_action_copy : '';
+			if ( '' !== trim( $box ) ) {
+				$out['rows'][] = self::commerce_choice_row( 0, $box, $markers, array(
+					'label'    => __( 'The offer box a participant sees (Auto-Webinar)', 'webinar-ignition' ),
+					'tab'      => '',
+					'toggle'   => 'on',
+					'position' => '',
+					'engine'   => $out['engine'],
+				) );
+				$shows[0] = self::commerce_offer_identity( $box );
+			}
+			$list     = maybe_unserialize( isset( $webinar->additional_autoactions ) ? $webinar->additional_autoactions : array() );
+			$position = 0;
+			if ( is_array( $list ) ) {
+				foreach ( $list as $entry ) {
+					++$position;
+					if ( ! is_array( $entry ) ) {
+						continue;
+					}
+					$copy = isset( $entry['auto_action_copy'] ) ? (string) $entry['auto_action_copy'] : '';
+					if ( '' === trim( $copy ) ) {
+						continue;
+					}
+					$out['rows'][] = self::commerce_choice_row( $position, $copy, $markers, array(
+						/* translators: %d: number of the CTA in the Auto-Webinar CTA list */
+						'label'    => sprintf( __( 'Auto-Webinar CTA %d (in the list)', 'webinar-ignition' ), $position ),
+						'tab'      => isset( $entry['auto_action_btn_copy'] ) ? (string) $entry['auto_action_btn_copy'] : '',
+						'toggle'   => 'on',
+						'position' => isset( $entry['cta_position'] ) ? (string) $entry['cta_position'] : '',
+						'engine'   => $out['engine'],
+					) );
+					$shows[ $position ] = self::commerce_offer_identity( $copy );
+				}
+			}
+			$out['note'] = __( 'Only places that carry content are listed — an empty one has nothing to overwrite. A plain run (box unticked) never writes into any of them: it adds a NEW CTA.', 'webinar-ignition' );
+		} else {
+			$live = ( ! empty( $webinar->live_ctas ) )
+				? ( function_exists( 'wi_webinarignition_normalize_live_ctas' )
+					? wi_webinarignition_normalize_live_ctas( $webinar->live_ctas )
+					: (array) $webinar->live_ctas )
+				: array();
+			for ( $slot = 1; $slot <= 50; $slot++ ) {
+				$key = (string) $slot;
+				if ( ! isset( $live[ $key ] ) || ! is_array( $live[ $key ] ) ) {
+					continue;
+				}
+				$content = isset( $live[ $key ]['response'] ) ? (string) $live[ $key ]['response'] : '';
+				if ( '' === trim( $content ) ) {
+					continue;
+				}
+				$toggle = ( isset( $live[ $key ]['air_toggle'] ) && 'on' === strtolower( trim( (string) $live[ $key ]['air_toggle'] ) ) ) ? 'on' : 'off';
+				$out['rows'][] = self::commerce_choice_row( $slot, $content, $markers, array(
+					/* translators: %d: number of the live CTA slot */
+					'label'    => sprintf( __( 'CTA %d', 'webinar-ignition' ), $slot ),
+					'tab'      => isset( $live[ $key ]['tab_text'] ) ? (string) $live[ $key ]['tab_text'] : '',
+					'toggle'   => $toggle,
+					'position' => isset( $live[ $key ]['cta_position'] ) ? (string) $live[ $key ]['cta_position'] : '',
+					'engine'   => $out['engine'],
+				) );
+				$shows[ $slot ] = self::commerce_offer_identity( $content );
+			}
+			$out['note'] = __( 'Only slots that carry content are listed — an empty slot has nothing to overwrite. A plain run (box unticked) never writes into any of them: it takes a free slot and adds a NEW CTA.', 'webinar-ignition' );
+		}
+
+		// #CTA-frage: "der Teilnehmer sieht es zweimal" — say it, change nothing. Only places that
+		// are really ON (a switched-off slot shows the participant nothing) part with the same
+		// offer IDENTITY (same visible words AND the same loaded/linked pages — see
+		// commerce_offer_identity()) count as a double.
+		$groups = array();
+		foreach ( $out['rows'] as $index => $row ) {
+			if ( 'on' !== $row['toggle'] ) {
+				continue;
+			}
+			$text = isset( $shows[ $row['slot'] ] ) ? $shows[ $row['slot'] ] : '';
+			if ( '' === $text ) {
+				continue;
+			}
+			$groups[ $text ][] = (string) $row['label'];
+		}
+		$dupes = array();
+		foreach ( $groups as $text => $labels ) {
+			if ( count( $labels ) < 2 ) {
+				continue;
+			}
+			$dupes[] = sprintf(
+				/* translators: %s: the CTAs that show the same offer, e.g. "CTA 5, CTA 16" */
+				_n( '%s shows the same offer — the participant sees it twice.', '%s show the same offer — the participant sees it twice.', count( $labels ), 'webinar-ignition' ),
+				implode( ', ', $labels )
+			);
+		}
+		$out['dupes'] = implode( ' ', $dupes );
+
+		return $out;
+	}
+
+	/**
+	 * One row of the "which CTA?" list (#CTA-frage, 2026-10-14) — the shape the console draws.
+	 *
+	 * `excerpt` is the VISIBLE beginning of what stands there (wp_strip_all_tags + one line), so
+	 * the host recognises the CTA he means without reading markup. `origin_text` is the honest
+	 * sentence about who wrote it: an offer of OURS may be updated, everything else counts as the
+	 * host's and is only written when HE named it in this list.
+	 *
+	 * @param int    $slot     Slot number (0 = the Auto-Webinar offer box).
+	 * @param string $content  The stored CTA html.
+	 * @param array  $markers  Markup blocks recorded as ours (commerce_own_markers()).
+	 * @param array  $meta     {label, tab, toggle, position, engine}.
+	 * @return array
+	 */
+	private static function commerce_choice_row( $slot, $content, $our_markers, $meta ) {
+		$ours = self::commerce_cta_html_is_our_offer( $content, $our_markers );
+		// #CTA-frage: an OLD WI block (written before our class existed, e.g. the Freemius example
+		// a campaign shipped with) carries our fingerprints without being ours today. Named as
+		// such — it is a LOOK, not an ownership test (the write decision above never uses it).
+		$looks_like_old_wi = ( ! $ours ) && self::commerce_cta_html_looks_like_wi_offer( $content );
+		$toggle   = ( 'on' === ( isset( $meta['toggle'] ) ? (string) $meta['toggle'] : '' ) ) ? 'on' : 'off';
+		$position = isset( $meta['position'] ) ? (string) $meta['position'] : '';
+		$position_text = '';
+		if ( 'live' === ( isset( $meta['engine'] ) ? (string) $meta['engine'] : '' ) ) {
+			$position_text = ( 'overlay' === $position )
+				? __( 'shown on top of the video', 'webinar-ignition' )
+				: __( 'shown as a tab beside the video', 'webinar-ignition' );
+		}
+		return array(
+			'slot'        => (int) $slot,
+			'label'       => (string) ( isset( $meta['label'] ) ? $meta['label'] : '' ),
+			'tab'         => (string) ( isset( $meta['tab'] ) ? $meta['tab'] : '' ),
+			'excerpt'     => self::commerce_excerpt( $content, 120 ),
+			'toggle'      => $toggle,
+			'state_text'  => ( 'on' === $toggle )
+				? trim( __( 'switched on', 'webinar-ignition' ) . ( '' !== $position_text ? ', ' . $position_text : '' ) )
+				: __( 'switched off — the participant does not see it', 'webinar-ignition' ),
+			'origin'      => $ours ? 'ours' : 'his',
+			'origin_text' => $ours
+				? __( 'an offer written by WebinarIgnition — it may be updated', 'webinar-ignition' )
+				: ( $looks_like_old_wi
+					? __( 'an older WI offer — it counts as yours today, a plain run never touches it', 'webinar-ignition' )
+					: __( 'yours — a plain run never touches it', 'webinar-ignition' ) ),
+		);
+	}
+
+	/**
+	 * The VISIBLE text of a CTA, reduced to what a participant really reads (#CTA-frage, 2026-10-14).
+	 *
+	 * Used together with commerce_offer_identity(): two places only count as "the same offer twice"
+	 * when the WORDS match — markup, entities and whitespace differ between two copies, the words do
+	 * not.
+	 *
+	 * @param string $html Stored CTA html.
+	 * @return string Lower-case, space-collapsed visible text.
+	 */
+	private static function commerce_visible_text( $html ) {
+		$text = wp_strip_all_tags( (string) $html );
+		$text = html_entity_decode( $text, ENT_QUOTES, 'UTF-8' );
+		$text = trim( preg_replace( '/\s+/u', ' ', $text ) );
+		return function_exists( 'mb_strtolower' ) ? mb_strtolower( $text, 'UTF-8' ) : strtolower( $text );
+	}
+
+	/**
+	 * WHAT a CTA really shows — the identity two places must share to be "the same offer twice"
+	 * (#CTA-frage, 2026-10-14).
+	 *
+	 * Deliberately TWO things, never one:
+	 *
+	 *   1. the visible words (commerce_visible_text()), and
+	 *   2. every address the block loads or links, reduced to host + path + query WITHOUT the
+	 *      per-run parameters (the WebinarIgnition token and the voucher code are different in
+	 *      every copy of the same offer — the PRODUCT is not).
+	 *
+	 * The words alone would call two DIFFERENT products the same offer when the labels around
+	 * their frames happen to read alike; the addresses alone would miss the double when two runs
+	 * wrote the same offer with different tokens. Only both together make the sentence
+	 * "the participant sees it twice" something we have really measured — and this kernel only
+	 * ever says what it measured.
+	 *
+	 * @param string $html Stored CTA html.
+	 * @return string Identity string ('' when there is nothing to compare).
+	 */
+	private static function commerce_offer_identity( $html ) {
+		$html = (string) $html;
+		$urls = array();
+		if ( preg_match_all( '/\b(?:src|href)\s*=\s*"([^"]*)"/i', $html, $matches ) ) {
+			foreach ( $matches[1] as $one ) {
+				$id = self::commerce_url_identity( $one );
+				if ( '' !== $id ) {
+					$urls[] = $id;
+				}
+			}
+		}
+		$urls = array_values( array_unique( $urls ) );
+		sort( $urls );
+		$text = self::commerce_visible_text( $html );
+		if ( '' === $text && empty( $urls ) ) {
+			return '';
+		}
+		return $text . '|' . implode( ',', $urls );
+	}
+
+	/**
+	 * One address as part of an offer's identity (see commerce_offer_identity()).
+	 *
+	 * The voucher code and the WebinarIgnition token are dropped: both are supposed to differ
+	 * between two copies of the SAME offer (a code is per campaign, a token is per view). Every
+	 * other parameter stays — that is where a shop names its product (`?add-to-cart=296`).
+	 *
+	 * @param string $url Raw address.
+	 * @return string Host + path + the remaining parameters, lower-case and ordered.
+	 */
+	private static function commerce_url_identity( $url ) {
+		$url = trim( (string) $url );
+		if ( '' === $url || 0 === strpos( $url, '#' ) || 0 === strpos( $url, '{' ) ) {
+			return '';
+		}
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) ) {
+			return '';
+		}
+		$host  = isset( $parts['host'] ) ? strtolower( (string) $parts['host'] ) : '';
+		$path  = isset( $parts['path'] ) ? (string) $parts['path'] : '';
+		$keep  = array();
+		if ( ! empty( $parts['query'] ) ) {
+			$query = array();
+			parse_str( (string) $parts['query'], $query );
+			// The two per-run values (see the docblock). 'wi_at' is the token parameter this way
+			// writes for WooCommerce; 'alg_apply_coupon' is the voucher parameter.
+			$drop = array( 'wi_at', 'alg_apply_coupon' );
+			foreach ( $query as $name => $value ) {
+				if ( in_array( strtolower( (string) $name ), $drop, true ) ) {
+					continue;
+				}
+				$keep[] = strtolower( (string) $name ) . '=' . ( is_array( $value ) ? wp_json_encode( $value ) : (string) $value );
+			}
+			sort( $keep );
+		}
+		$out = $host . $path;
+		if ( ! empty( $keep ) ) {
+			$out .= '?' . implode( '&', $keep );
+		}
+		return $out;
+	}
+
+	/**
+	 * Does this markup LOOK like an offer this way wrote, even without our class? (#CTA-frage.)
+	 *
+	 * Only used to LABEL a row in the console's list ("an older WI offer — it counts as yours
+	 * today"), never to decide a write: the ownership question is answered by
+	 * commerce_cta_html_is_our_offer(), and #CTA-herkunft (2026-10-07) removed every content test
+	 * from THAT decision for good reason. A false "looks like" here costs one misleading word in a
+	 * list; a false "is ours" there cost the host his own CTA.
+	 *
+	 * @param string $html Stored CTA html.
+	 * @return bool
+	 */
+	private static function commerce_cta_html_looks_like_wi_offer( $html ) {
+		$html = (string) $html;
+		foreach ( array( '{WI_AT}', 'wi_at=', 'wi-commerce-cta-btn', 'wi-commerce-cta-ours', 'advanced_iframe', 'advanced-iframe' ) as $needle ) {
+			if ( false !== strpos( $html, $needle ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * The campaign fields that only hold the OFFER PRESET (provider/link/products/window/coupon)
 	 * — what a run stores so a later "replace the visible offer" click can reuse it. They are
 	 * written even when the offer was NOT placed (deliberately: the preset is what the console's
@@ -14144,6 +14719,12 @@ trait WI_Capability_Kernel_Part2 {
 			'wi_commerce_affiliate',
 			'wi_commerce_card',
 			'wi_commerce_sticky',
+			// #einspaltig-notizen (Tobias 2026-10-16): the note-box answer belongs to the preset —
+			// a chat turn about the price must not silently switch the host's boxes back on.
+			'wi_commerce_same_page_notes',
+			// #eins-nach-dem-anderen (Tobias 2026-10-16 abends): die Antwort zur Stufen-Ansicht
+			// gehoert zum Preset — ein Chat-Turn ueber den Preis darf sie nicht still umdrehen.
+			'wi_commerce_ladder',
 			// #email-readonly (2026-10-08, Tobias): the fixed-e-mail answer belongs to the preset —
 			// a chat turn about the price must not silently turn it off.
 			'wi_commerce_email_readonly',
@@ -14762,12 +15343,39 @@ trait WI_Capability_Kernel_Part2 {
 	 * @param array  $frame           The new offer (for the similarity test). With it, "update"
 	 *                                means "update the CTA that shows the SAME target"; a CTA
 	 *                                pointing somewhere else (Freemius vs. Woo shop) is never taken.
-	 * @return array{slots:int[],reused:int[],replace_slot1:bool}
+	 * @param int    $forced_slot     #CTA-frage (Tobias 2026-10-14): the slot the host NAMED in
+	 *                                the console (0 = none named). See the branch below.
+	 * @return array{slots:int[],reused:int[],replace_slot1:bool,forced:int}
 	 */
-	private static function commerce_live_slot_plan( $live_ctas, $our_markers, $needed, $replace_visible, $update_current = false, $frame = array() ) {
+	private static function commerce_live_slot_plan( $live_ctas, $our_markers, $needed, $replace_visible, $update_current = false, $frame = array(), $forced_slot = 0 ) {
 		$needed    = max( 1, (int) $needed );
 		$live_ctas = is_array( $live_ctas ) ? $live_ctas : array();
-		$out       = array( 'slots' => array(), 'reused' => array(), 'replace_slot1' => false );
+		$out       = array( 'slots' => array(), 'reused' => array(), 'replace_slot1' => false, 'forced' => 0 );
+
+		// #CTA-frage (Tobias 2026-10-14): "dann muss es fragen welchen überschreiben". The host
+		// NAMED the CTA — the console listed the slot with its tab name, the visible beginning of
+		// its content and its state, and he picked it. That choice needs NEITHER the similarity
+		// test NOR the ownership test above: both exist to protect him from a slot he did NOT
+		// name. So the first block goes into his slot; a plain multi-product run (a STAGED offer
+		// needs one block only) puts the further products into free slots as it always did.
+		if ( (int) $forced_slot > 0 ) {
+			$forced_slot = min( 50, max( 1, (int) $forced_slot ) );
+			$key         = (string) $forced_slot;
+			$existing    = ( isset( $live_ctas[ $key ] ) && is_array( $live_ctas[ $key ] ) && isset( $live_ctas[ $key ]['response'] ) )
+				? (string) $live_ctas[ $key ]['response']
+				: '';
+			$rest        = self::commerce_free_slot_ids( $live_ctas, max( 0, $needed - 1 ) );
+			$plan        = array_values( array_unique( array_merge( array( $forced_slot ), $rest ) ) );
+			$out['slots']  = array_slice( $plan, 0, $needed );
+			$out['forced'] = $forced_slot;
+			// "reused" keeps its exact meaning: the run updated an offer of OURS. A slot the host
+			// wrote himself — or an older WI block without our class, which counts as his — is not
+			// "ours", so the notice then says WHERE it went instead of claiming an update.
+			if ( self::commerce_cta_html_is_our_offer( $existing, $our_markers ) ) {
+				$out['reused'] = array( $forced_slot );
+			}
+			return $out;
+		}
 
 		if ( $replace_visible && self::commerce_live_slot_is_host_owned( $live_ctas, '1', $our_markers ) ) {
 			$slots              = array_merge( array( 1 ), self::commerce_free_slot_ids( $live_ctas, $needed - 1 ) );
@@ -14808,10 +15416,40 @@ trait WI_Capability_Kernel_Part2 {
 		// Without the tick only FREE slots count: our own earlier offer keeps standing and the
 		// new offer lands beside it. With the tick our slots keep their old priority (update in
 		// place), exactly as before.
+		//
+		// #CTA-darunter (Tobias 15.10.2026): "wenn checkbox nicht angehackt ist dann neuen cta
+		// darunter". Gemessen: ohne Häkchen nahm der Plan den ERSTEN freien Slot (die Lücke) — der
+		// neue CTA konnte mitten in der eigenen Liste landen (Kampagne 10: Slot 13, ein Slot des
+		// Hosts). Ohne Häkchen wird deshalb IMMER unterhalb der bestehenden Liste angelegt (höchster
+		// belegter Slot + 1), niemals in einer Lücke. Mit Häkchen bleibt alles wie bisher.
+		if ( ! $update_current && ! empty( $free_slots ) ) {
+			$free_slots = array( self::commerce_slot_below_list( $live_ctas ) );
+		}
 		$plan          = $update_current ? array_merge( $our_slots, $free_slots ) : $free_slots;
 		$out['slots']  = array_slice( $plan, 0, $needed );
 		$out['reused'] = array_slice( $our_slots, 0, count( $out['slots'] ) );
 		return $out;
+	}
+
+	/**
+	 * The first slot BELOW the campaign's own CTA list — where a new CTA goes (#CTA-darunter).
+	 *
+	 * Tobias 15.10.2026: "wenn checkbox nicht angehackt ist dann neuen cta darunter". Read as the
+	 * highest occupied slot + 1 (at least 2 — slot 1 belongs to the host's own offer box), so a
+	 * new offer never lands in a GAP of the host's list and never in his slot.
+	 *
+	 * @param array $live_ctas Normalized live CTAs.
+	 * @return int Slot id for the first new CTA.
+	 */
+	private static function commerce_slot_below_list( $live_ctas ) {
+		$highest = 1;
+		foreach ( (array) $live_ctas as $key => $slot ) {
+			$id = (int) $key;
+			if ( $id > $highest ) {
+				$highest = $id;
+			}
+		}
+		return min( 50, $highest + 1 );
 	}
 
 	/**
@@ -14862,6 +15500,47 @@ trait WI_Capability_Kernel_Part2 {
 			return (bool) WebinarignitionPowerups::webinarignition_is_multiple_cta_enabled( $webinar );
 		}
 		return true;
+	}
+
+	/**
+	 * One entry of the Auto-Webinar CTA list by the NUMBER the host read (#CTA-frage, 2026-10-14).
+	 *
+	 * The console lists the box and every list entry with its number (1 = first entry). This
+	 * resolves such a number back to the stored key — and ONLY when the entry really exists: the
+	 * list is what the host edits himself, so it may have changed between his click and the write.
+	 * A number nobody answers returns position 0 / key null, and the caller writes nothing.
+	 *
+	 * @param object $webinar  Campaign.
+	 * @param int    $position 1-based number in the list.
+	 * @return array{position:int,key:mixed}
+	 */
+	private static function commerce_evergreen_cta_at_position( $webinar, $position ) {
+		$out = array( 'position' => 0, 'key' => null );
+		$position = (int) $position;
+		if ( ! is_object( $webinar ) || $position < 1 || empty( $webinar->additional_autoactions ) ) {
+			return $out;
+		}
+		$list = maybe_unserialize( $webinar->additional_autoactions );
+		if ( ! is_array( $list ) ) {
+			return $out;
+		}
+		$seen = 0;
+		foreach ( $list as $key => $entry ) {
+			++$seen;
+			if ( $seen !== $position ) {
+				continue;
+			}
+			$copy = ( is_array( $entry ) && isset( $entry['auto_action_copy'] ) ) ? (string) $entry['auto_action_copy'] : '';
+			// An EMPTY entry is not an offer the host could have read in the list — the console does
+			// not list it either, so it cannot be the one he named.
+			if ( '' === trim( $copy ) ) {
+				continue;
+			}
+			$out['position'] = $position;
+			$out['key']      = $key;
+			return $out;
+		}
+		return $out;
 	}
 
 	/**
@@ -15459,8 +16138,12 @@ trait WI_Capability_Kernel_Part2 {
 		// (part2.php:14289) fails a block whose anchors are not ALL our button signature, and a
 		// green "Go to checkout" anchor in the middle would make the CTA unrecognisable on the next
 		// run. A <span> carries no such risk and needs no wp_kses whitelist entry.
+		// #Stufe-weg (Tobias 21.10.2026, im Teilnehmer-Bild gemessen): ueber dem Angebot stand
+		// "Angebot 1", obwohl der Teilnehmer nur das Angebot braucht. Die Beschriftung ist
+		// Host-Werkzeug wie der Chip-Ring und die Pfeile: sie traegt denselben Marker und wird
+		// vom Raum beim Teilnehmer entfernt, beim Host eingeblendet.
 		$nav = sprintf(
-			'<span class="wi-commerce-stage-label">%s</span>',
+			'<span class="wi-commerce-stage-label" data-wi-host-nav="1" hidden>%s</span>',
 			esc_html( $stages[0]['label'] )
 		);
 
@@ -15491,8 +16174,17 @@ trait WI_Capability_Kernel_Part2 {
 		$host_nav = '';
 		foreach ( $stages as $index => $stage ) {
 			$is_active = ( 0 === $index );
+			// #Stufen-Farben (Tobias 2026-10-17): die Stufe selbst steht jetzt AUCH im Markup
+			// (data-wi-stage-index) — nicht abgeleitet aus der Position. Die Position war die falsche
+			// Auskunft: alte, gespeicherte CTAs tragen die Pfeile in DERSELBEN Reihe wie die Chips
+			// (Form B, 30.09.–02.10.2026), dort traf ein n-th-Selector jede Stufe um eins verschoben.
+			// Der Index ist 1-basiert wie die sichtbare Nummer daneben.
+			// Die Zahl in Klammern (Tobias 2026-10-18: „nur für den admin … inkl der freien Stufe"):
+			// der gespeicherte Text trägt den Platzhalter, der Server ersetzt ihn beim Ausliefern durch
+			// „(41)". Sie steht NUR im Host-Ring — der Teilnehmer bekommt den Ring nicht zu sehen.
+			$wi_click_span = '<span class="wi-commerce-stage-clicks" data-wi-stage-product="' . (int) $stage['product_id'] . '">' . esc_html__( '({WI_STAGE_CLICKS})', 'webinar-ignition' ) . '</span>';
 			$host_nav .= sprintf(
-				'<a class="wi-commerce-stage-btn%1$s" href="%2$s" target="%3$s" rel="noopener noreferrer" role="tab" aria-selected="%4$s" data-wi-stage-buy="%5$s"><span class="wi-commerce-stage-num">%6$d</span><span class="wi-commerce-stage-name">%7$s</span></a>',
+				'<a class="wi-commerce-stage-btn%1$s" href="%2$s" target="%3$s" rel="noopener noreferrer" role="tab" aria-selected="%4$s" data-wi-stage-buy="%5$s" data-wi-stage-index="%8$d" data-wi-stage-product="%9$d"><span class="wi-commerce-stage-num">%6$d</span><span class="wi-commerce-stage-name">%7$s</span>%10$s</a>',
 				$is_active ? ' is-active' : '',
 				esc_attr( $stage['view'] ),
 				esc_attr( $frame ),
@@ -15501,7 +16193,10 @@ trait WI_Capability_Kernel_Part2 {
 				// to point at once this stage is the one on screen. esc_attr() keeps {WI_AT} whole.
 				esc_attr( $stage['buy'] ),
 				(int) $index + 1,
-				esc_html( $stage['label'] )
+				esc_html( $stage['label'] ),
+				(int) $index + 1,
+				(int) ( isset( $stage['product_id'] ) ? $stage['product_id'] : 0 ),
+				$wi_click_span
 			);
 		}
 		$host_copy = '';
@@ -15516,8 +16211,26 @@ trait WI_Capability_Kernel_Part2 {
 		// and carries data-wi-host-nav="1" + hidden. The room's own front script (which already knows
 		// #is-user-admin, inc/lp/webinar-modern.php:563) reveals it for the host and drops it for
 		// everyone else. Same string for both roles; the viewer's role decides.
+		// #Fix17 (Tobias 2026-10-14): "Only admin sees the steps" — the host has to SEE that the
+		// chip ring and the two arrows are HIS tooling, not something the participant gets. The
+		// note rides INSIDE the host-only container, so it is revealed with the ring and
+		// REMOVED with it for everyone else (assets/webinarignition-cta-live-frontend-a312.js:
+		// applyHostNavVisibility() removes every [data-wi-host-nav] node for a non-host — the note
+		// never survives into a participant's DOM, it is not merely invisible). Inline styles:
+		// this string is saved into the campaign and rendered outside the console's stylesheet.
+		//
+		// #Hinweis-oben (Tobias 15.10.2026): "Das muss ganz sicher ganz oben stehen. Sonst
+		// uebersieht das der Admin. Und dann denkt er sich, es funktioniert irgendwas nicht."
+		// Der Satz stand UNTER dem Stufen-Ring — jetzt steht er darueber, mit einer feinen Linie
+		// darunter, damit er als Hinweis auf den Ring gelesen wird und nicht als Fussnote.
+		$host_note = sprintf(
+			'<span class="wi-commerce-stage-hostnote" style="display:block;margin:0 0 6px;padding:0 0 6px;border-bottom:1px solid rgba(15,23,42,.12);font-size:11px;line-height:1.4;font-weight:600;letter-spacing:.02em;opacity:.9" title="%1$s">%2$s</span>',
+			esc_attr__( 'Only admin sees the steps', 'webinar-ignition' ),
+			esc_html__( 'Only admin sees the steps', 'webinar-ignition' )
+		);
 		$host_copy = sprintf(
-			'<div class="wi-commerce-stage-hostnav" data-wi-host-nav="1" hidden><div class="wi-commerce-stage-nav" role="tablist" aria-label="%s">%s</div></div>',
+			'<div class="wi-commerce-stage-hostnav" data-wi-host-nav="1" hidden>%s<div class="wi-commerce-stage-nav" role="tablist" aria-label="%s">%s</div></div>',
+			$host_note,
 			esc_attr__( 'Offers in this webinar', 'webinar-ignition' ),
 			$host_nav
 		);
@@ -15534,28 +16247,43 @@ trait WI_Capability_Kernel_Part2 {
 		// travel in data-wi-stage-labels). With both maps the front script can apply ANY stage the
 		// host sets over the live connection — label, buy URL and the address the frame loads — for a
 		// participant block that has neither chips nor arrows of its own. esc_attr() keeps {WI_AT}
-		// whole; newlines separate rows and a URL never contains one.
+		// whole.
+		//
+		// #Stufen-Trenner (Tobias 15.10.2026, gemessen): die Zeilen wurden mit "\n" getrennt — und
+		// `wp_kses_post()` (inc/callback2.php:5217, läuft über jedes gespeicherte `response`-Feld)
+		// macht daraus LEERZEICHEN. Gemessen im Raum 9403: `data-wi-stages` hatte 3 Stufen, aber
+		// NULL Zeilenumbrüche → der Client las nur die erste Zeile → `stageIndexOfView()` fand die
+		// Chip-Adresse nicht → Index -1 → der Host-Klick schrieb NICHTS und der Teilnehmer blieb
+		// auf Angebot 1 stehen ("Das Produkt wechselt nicht").
+		//
+		// Der Trenner ist deshalb kein Whitespace mehr, sondern `;;` — das überlebt wp_kses_post
+		// unverändert. Der Client liest beide Formen (siehe readStages()/labelForView()), damit
+		// Angebote, die VOR dieser Änderung gespeichert wurden, nicht neu gebaut werden müssen.
 		$stage_map = array();
 		foreach ( $stages as $stage ) {
 			$label_map[] = $stage['view'] . '|' . $stage['label'];
 			$stage_map[] = $stage['view'] . '|' . $stage['buy'];
 		}
+		$stage_sep = ';;';
 
 		return sprintf(
 			'<div class="wi-commerce-cta-embed wi-commerce-cta-ours wi-commerce-cta-stages%10$s" data-wi-buy-src="%1$s" data-wi-view-src="%2$s" data-wi-stage-labels="%3$s" data-wi-stages="%9$s" style="position:relative;z-index:6;"><div class="wi-commerce-stage-nav" role="group" aria-label="%4$s">%5$s</div>[advanced_iframe src="%2$s" name="%6$s" width="100%%" height="100%%" transparency="true" scrolling="auto"]%7$s%8$s</div>',
 			esc_attr( $stages[0]['buy'] ),
 			esc_attr( $stages[0]['view'] ),
-			esc_attr( implode( "\n", $label_map ) ),
+			esc_attr( implode( $stage_sep, $label_map ) ),
 			esc_attr__( 'Offers in this webinar', 'webinar-ignition' ),
 			$nav,
 			esc_attr( $frame ),
 			// The same green button as a single offer carries — it buys the stage on screen.
-			self::build_commerce_button_html( $stages[0]['buy'], $frame ),
+			// #Knopf-Beschriftung (14.10.2026): mit dem Stufennamen, damit der Käufer sieht, WAS
+			// dieser Knopf kauft ("Go to checkout — Course | Membership Level 1"). Ein einzelnes
+			// Angebot ohne Stufenliste bleibt beim alten Wortlaut.
+			self::build_commerce_button_html( $stages[0]['buy'], $frame, (string) $stages[0]['label'] ),
 			// #CTA-zwei / #FUND2: the host-only chip ring lives INSIDE the block (so the front
 			// script binds it) and is hidden until the room reveals it for the host role.
 			$host_copy,
 			// #CTA-zwei Teil 1b: the ordered stage chain (view|buy per line) — see $stage_map above.
-			esc_attr( implode( "\n", $stage_map ) ),
+			esc_attr( implode( $stage_sep, $stage_map ) ),
 			// #CTA-zwei Teil 2: the pinned-button switch (empty = today's behaviour).
 			$offer_sticky ? ' wi-commerce-cta-sticky' : ''
 		);
@@ -16698,7 +17426,7 @@ trait WI_Capability_Kernel_Part2 {
 	 *                       the browser's own "open it in a new window", exactly as today.
 	 * @return string HTML anchor markup.
 	 */
-	private static function build_commerce_button_html( $url, $target = '_blank' ) {
+	private static function build_commerce_button_html( $url, $target = '_blank', $label = '' ) {
 		// {WI_AT} belongs in this list for the same reason as the name/email placeholders:
 		// esc_url() runs the URL through a character allowlist that does NOT contain '{' or
 		// '}', so a button CTA silently turned the token into the literal "WI_AT" and every
@@ -16724,12 +17452,27 @@ trait WI_Capability_Kernel_Part2 {
 		if ( '' === $target ) {
 			$target = '_blank';
 		}
+		/* #Knopf-Beschriftung (Tobias 14.10.2026, notierte Woo-Aufgabe L1/K1): "Der Käufer muss am
+		 * Knopf sehen, welche Stufe er kauft." Gemessen standen in der Knopf-Form (drei Produkte,
+		 * kein Rahmen) DREI wortgleiche "Go to checkout" untereinander — der Käufer rät, welchen
+		 * Schritt er gerade kauft. Der Aufrufer kann jetzt den Stufen-/Produktnamen mitgeben; ohne
+		 * Namen bleibt es Wort für Wort der alte Text (jede Ein-Knopf-Form ist damit unberührt).
+		 *
+		 * #Mischsprache (Tobias 15.10.2026, im Bild gemessen: "Go to checkout — Angebot 1"):
+		 * Die Vorsilbe kommt aus __() (im Katalog "Go to checkout" → "Zur Kasse"), der Stufenname
+		 * wird ANGEHÄNGT — kein neuer Übersetzungsschlüssel, damit der Text in jeder Sprache aus
+		 * dem vorhandenen Katalog kommt statt halb englisch zu bleiben. */
+		$label = trim( wp_strip_all_tags( (string) $label ) );
+		$text  = esc_html__( 'Go to checkout', 'webinar-ignition' );
+		if ( '' !== $label ) {
+			$text .= ' — ' . esc_html( $label );
+		}
 		return sprintf(
 			'<a href="%1$s" target="%2$s" rel="noopener noreferrer" class="wi-commerce-cta-btn" style="%3$s">%4$s</a>',
 			$href,
 			esc_attr( $target ),
 			esc_attr( $style ),
-			esc_html__( 'Go to checkout', 'webinar-ignition' )
+			$text
 		);
 	}
 
@@ -17313,7 +18056,7 @@ trait WI_Capability_Kernel_Part2 {
 				// 'url' rule ("page_block" is no URL) and refuse every call; "surface" is the same
 				// three-value enum wi_reg_page_edit already uses. find/value carry no rule — they are
 				// free text, sanitized per field inside the callback (no new restriction at the gate).
-				'wi_replace_text'        => array( 'target' => 'enum:page_block|journey_field|page_heading|notes', 'surface' => 'enum:registration|thankyou|webinar' ),
+				'wi_replace_text'        => array( 'target' => 'enum:page_block|page_code|journey_field|page_heading|notes', 'surface' => 'enum:registration|thankyou|webinar' ),
 				// #Animationstexte (Tobias 2026-09-25): the two kicker labels are plain text;
 				// without a rule the generic gate would still pass them, but an explicit rule
 				// keeps the refusal message honest about the expected shape. host_name/host_role/
@@ -18130,3 +18873,59 @@ trait WI_Capability_Kernel_Part2 {
 		return self::error( $message, $code );
 	}
 }
+
+/* -----------------------------------------------------------------------------------------
+ * The console's ONE read-only question (Tobias 2026-10-14)
+ *
+ * An ANSWER, not a write: "which CTA may I overwrite?" (#CTA-frage). It lives here because this
+ * file is loaded on every admin-ajax request (the agent stack) — and because it reads the SAME
+ * kernel methods the write path uses, so the panel can never show a list the writer would not
+ * accept. (The other console question — "which version does the shop run?" (#Fix14) — is already
+ * answered by wi_bridge_shop_box_line(), read at render time; ONE rule, not two.)
+ *
+ * The door is the console's own (wi_woo_cta_coupon_ajax_guard() in inc/wi-woo-cta-coupon.php):
+ * manage_options + the one-time key the panel prints.
+ * -------------------------------------------------------------------------------------- */
+
+if ( ! function_exists( 'wi_woo_cta_panel_ajax_guard' ) ) {
+	/**
+	 * Allow only an admin who carried the console's one-time key — the same gate the panel's
+	 * build call goes through (wi_woo_cta_coupon_ajax_guard()).
+	 *
+	 * @return void
+	 */
+	function wi_woo_cta_panel_ajax_guard() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => 'Forbidden' ), 403 );
+		}
+		$nonce = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['nonce'] ) ) : '';
+		if ( ! wp_verify_nonce( $nonce, 'webinarignition_ajax_nonce' ) ) {
+			wp_send_json_error( array( 'message' => 'Invalid security token' ), 403 );
+		}
+	}
+}
+
+if ( ! function_exists( 'wi_woo_cta_panel_ajax_choices' ) ) {
+	/**
+	 * AJAX: the CTA list the console asks with (#CTA-frage) — read from the campaign, never from
+	 * the browser. Answered in the shape commerce_cta_choices() returns.
+	 *
+	 * @return void
+	 */
+	function wi_woo_cta_panel_ajax_choices() {
+		wi_woo_cta_panel_ajax_guard();
+		$campaign_id = isset( $_POST['campaign_id'] ) ? absint( wp_unslash( (string) $_POST['campaign_id'] ) ) : 0;
+		$webinar     = ( $campaign_id > 0 && class_exists( 'WebinarignitionManager' ) && method_exists( 'WebinarignitionManager', 'webinarignition_get_webinar_data' ) )
+			? WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id )
+			: null;
+		if ( ! class_exists( 'WI_Capability_Kernel' ) || ! method_exists( 'WI_Capability_Kernel', 'commerce_cta_choices' ) ) {
+			wp_send_json_error( array( 'message' => 'Not available in this build.' ), 501 );
+		}
+		wp_send_json_success( WI_Capability_Kernel::commerce_cta_choices( $webinar ) );
+	}
+}
+
+// The callback is resolved at REQUEST time, long after the class exists: this file is loaded
+// before the class declaration on purpose (Freemius' deploy preprocessor cannot chew one file
+// above ~1.15 MB — see the file header), so nothing may be instantiated here.
+add_action( 'wp_ajax_wi_woo_cta_panel_choices', 'wi_woo_cta_panel_ajax_choices' );

@@ -623,6 +623,27 @@ if ( !function_exists( 'wi_is_hc_ty_wait_on_live_deep_link' ) ) {
         if ( 'live' === (string) $webinar_data->webinar_switch ) {
             return false;
         }
+        // Admin (and every host who may edit the campaign) must be able to TEST the room in ANY master
+        // switch state — Tobias 2026-10-16: "Es muss egal mit welchem Status funktionieren. Der
+        // Teilnehmer wird durch den live Status nur in den Raum geleitet das reicht als Sicherheit.
+        // Ziel admin kann alles testen."
+        //
+        // Background of this line: the wait shell above exists to keep a THANK-YOU page from loading the
+        // live-room CTA and its polling (that combination reloaded in a loop). A participant never
+        // reaches the room while the switch is not `live`, so the shell protects him by simply not
+        // admitting him. The host, however, stands in the room on purpose — he is checking his offer.
+        // Without this test he received an EMPTY CTA payload and an empty tab list, and the live-room
+        // scripts (and with them the CTA) were not even enqueued. Nothing is relaxed for a participant:
+        // the two ways a host is recognised here are the same ones this file already uses further down
+        // (preview=1 / the capability check above), and both need a logged-in user who may edit pages.
+        if ( function_exists( 'wi_current_user_can_live_host_controls' ) && wi_current_user_can_live_host_controls() ) {
+            return false;
+        }
+        $wi_wait_lead = ( isset( $_GET['lid'] ) ? trim( sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) ) : '' );
+        if ( '11111' === $wi_wait_lead && function_exists( 'wi_live_room_host_preview_identity_active' ) && wi_live_room_host_preview_identity_active( $webinar_data ) ) {
+            return false;
+            // the house's own host-preview identity.
+        }
         // Evergreen: lead-slot determines access, not the host master switch (always "countdown").
         if ( function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data ) ) {
             return false;

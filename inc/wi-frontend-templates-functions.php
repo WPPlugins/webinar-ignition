@@ -1698,6 +1698,7 @@ if ( !function_exists( 'webinarignition_generate_optin_form' ) ) {
             'figure'     => true,
             'footer'     => true,
             'form'       => true,
+            'g'          => true,
             'h1'         => true,
             'h2'         => true,
             'h3'         => true,
@@ -1736,6 +1737,7 @@ if ( !function_exists( 'webinarignition_generate_optin_form' ) ) {
             'output'     => true,
             'p'          => true,
             'param'      => true,
+            'path'       => true,
             'picture'    => true,
             'pre'        => true,
             'progress'   => true,
@@ -1756,6 +1758,7 @@ if ( !function_exists( 'webinarignition_generate_optin_form' ) ) {
             'sub'        => true,
             'summary'    => true,
             'sup'        => true,
+            'svg'        => true,
             'table'      => true,
             'tbody'      => true,
             'td'         => true,
@@ -1827,7 +1830,14 @@ if ( !function_exists( 'webinarignition_generate_optin_form' ) ) {
                 'baseProfile',
                 'required',
                 'readonly',
-                'novalidate'
+                'novalidate',
+                'transform',
+                'fill',
+                'focusable',
+                'stroke',
+                'stroke-width',
+                'stroke-linecap',
+                'stroke-linejoin'
             ], true );
         }
         echo wp_kses( $html, array_merge( 
@@ -2613,6 +2623,29 @@ if ( !function_exists( 'webinarignition_get_lp_live_event_dates' ) ) {
         $allowed['div']['aria-live'] = true;
         $allowed['div']['data-wi-webinar-id'] = true;
         $allowed['div']['data-wi-webinar-lang'] = true;
+        /*
+         * Participant-timezone hidden fields (inc/lp/partials/registration_page/wi-registrant-tz-line.php).
+         * `input` is NOT part of wp_kses_allowed_html( 'post' ); without this allowlist the two hidden
+         * fields come out as bare `<input value="">` and a visitor sees two empty text boxes under the
+         * date (real case 2026-10-21, OptimizePress page on lebedeinenlebenstraum.com). The other date
+         * blocks (fixed / delayed / custom) already allow `input`; live was the only one missing it.
+         */
+        if ( !isset( $allowed['input'] ) || !is_array( $allowed['input'] ) ) {
+            $allowed['input'] = array();
+        }
+        foreach ( array(
+            'type',
+            'name',
+            'class',
+            'value',
+            'id',
+            'autocomplete',
+            'aria-label',
+            'aria-hidden',
+            'data-wi-tz'
+        ) as $wi_tz_input_attr ) {
+            $allowed['input'][$wi_tz_input_attr] = true;
+        }
         echo wp_kses( $html, $allowed );
         //phpcs:ignore
     }

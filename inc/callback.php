@@ -351,6 +351,15 @@ function webinarignition_add_lead_callback() {
     // Live: participant TZ — wi_registrant_timezone preferred, legacy `timezone` fallback.
     $wi_live_lead_tz = sanitize_text_field( ( filter_input( INPUT_POST, 'wi_registrant_timezone' ) ?: filter_input( INPUT_POST, 'timezone' ) ) );
     $wi_live_lead_tz_discovered = sanitize_text_field( ( filter_input( INPUT_POST, 'wi_registrant_timezone_discovered' ) ?: '' ) );
+    // Two zones, two meanings (Tobias 2026-10-15, mirrors the 1-click path at ~line 1592):
+    //   - lead_browser_and_os = the DEVICE/participant zone from the browser (Intl) — per person.
+    //     When the browser sends nothing, this stays EMPTY ("unknown"), never the campaign zone.
+    //   - lead_timezone       = the EVENT wall clock a TY/reminder mail must show. For a live
+    //     webinar this stays the campaign zone, because that is the wall clock the participant
+    //     was invited to. TY/mails prefer lead_timezone, then lead_browser_and_os, then campaign.
+    // Why: before this split the normal form path copied the campaign zone (e.g. America/Panama)
+    // into lead_browser_and_os whenever the browser sent nothing, so every such lead *looked*
+    // like a Panama participant (measured 2026-10-15: 8 of 11 filled leads = America/Panama).
     if ( class_exists( 'WiEventSchedule' ) && '' !== trim( $wi_live_lead_tz ) ) {
         $wi_live_lead_tz = WiEventSchedule::normalize_tz( $wi_live_lead_tz );
     } elseif ( class_exists( 'WiEventSchedule' ) && !empty( $webinar_data->webinar_timezone ) ) {
@@ -360,9 +369,8 @@ function webinarignition_add_lead_callback() {
     if ( class_exists( 'WiEventSchedule' ) && '' !== trim( $wi_live_lead_tz_discovered ) ) {
         $wi_live_lead_tz_browser = WiEventSchedule::normalize_tz( $wi_live_lead_tz_discovered );
     }
-    if ( '' === $wi_live_lead_tz_browser ) {
-        $wi_live_lead_tz_browser = $wi_live_lead_tz;
-    }
+    // #A1TZSPLIT: do NOT fall back to the event/campaign zone here. An unknown participant zone
+    // must stay unknown so it is not mistaken for a real location (and not mailed at Panama time).
     if ( !empty( $webinar_data->webinar_lang ) ) {
         $applang = $webinar_data->webinar_lang;
         switch_to_locale( $applang );
@@ -6561,6 +6569,47 @@ function wi_build_live_ctas_payload_shared(
     if ( function_exists( 'wi_woo_cta_example_inject_live' ) ) {
         $results = wi_woo_cta_example_inject_live( $results );
     }
+    // Same-page checkout (Tobias 16.10.2026): a CTA content may carry a WooCommerce shortcode
+    // WITHOUT an iframe. inc/wi-woo-same-page.php renders such a campaign once per request, on a
+    // copy — inside its own guard, so the real shop stays untouched. It returns null whenever a
+    // campaign carries no such shortcode, and $results then stays exactly as it is.
+    if ( function_exists( 'wi_woo_same_page_render_cta' ) ) {
+        $wi_same_page = wi_woo_same_page_render_cta( absint( $ID ), $results );
+        if ( is_object( $wi_same_page ) ) {
+            $results = $wi_same_page;
+        }
+    }
+    // #Stufen-Farben (Tobias 2026-10-17): ein GESPEICHERTER CTA-Text trägt die Stufe nicht im Chip
+    // (der Shop, der die Chips geschrieben hat, kennt das Attribut nicht). Hier wird sie beim
+    // Ausliefern auf einer Kopie ergänzt — ein Zeichen am Chip, kein Neuschreiben des Host-Textes.
+    // Siehe inc/wi-stage-chips.php: ohne Attribut bleibt der Chip neutral.
+    if ( function_exists( 'wi_stage_chips_add_index_in_ctas' ) ) {
+        $results = wi_stage_chips_add_index_in_ctas( $results );
+        // Stufen-Beschriftung host-only, auch in gespeicherten Angeboten (Tobias 21.10.2026).
+        if ( function_exists( 'wi_stage_label_host_only' ) && is_object( $results ) && !empty( $results->live_ctas ) && is_array( $results->live_ctas ) ) {
+            $wi_label_rows = array();
+            $wi_label_hit = false;
+            foreach ( $results->live_ctas as $wi_label_slot => $wi_label_row ) {
+                $wi_label_row = (array) $wi_label_row;
+                if ( isset( $wi_label_row['response'] ) && is_string( $wi_label_row['response'] ) ) {
+                    $wi_label_new = wi_stage_label_host_only( $wi_label_row['response'] );
+                    if ( $wi_label_new !== $wi_label_row['response'] ) {
+                        $wi_label_row['response'] = $wi_label_new;
+                        $wi_label_hit = true;
+                    }
+                }
+                $wi_label_rows[$wi_label_slot] = $wi_label_row;
+            }
+            if ( $wi_label_hit ) {
+                $results = clone $results;
+                $results->live_ctas = $wi_label_rows;
+            }
+        }
+    }
+    // Zahlen in Klammern je Stufe (nur Host): der gespeicherte Text traegt {WI_STAGE_CLICKS}.
+    if ( function_exists( 'wi_stage_clicks_render' ) ) {
+        $results = wi_stage_clicks_render( $results, absint( $ID ) );
+    }
     $last_changed = get_option( 'webinarignition_cta_last_changed_' . absint( $ID ), array() );
     if ( !is_object( $results ) || !property_exists( $results, 'live_ctas' ) || !is_array( $results->live_ctas ) ) {
         return array(
@@ -6635,6 +6684,17 @@ function wi_build_live_ctas_payload_shared(
         if ( class_exists( 'advancediFrame' ) && '' !== trim( $showHTML ) ) {
             $wi_auto_wrap = 'off' !== $air_amelia_toggle && false === strpos( $showHTML, '[advanced_ifram' );
             $wi_auto_wrap = $wi_auto_wrap || function_exists( 'webinarignition_cta_should_wrap_in_iframe' ) && webinarignition_cta_should_wrap_in_iframe( $showHTML );
+            // Same-page checkout (Tobias 2026-10-16): a CTA that carries a WooCommerce shortcode is
+            // rendered by inc/wi-woo-same-page.php ON THIS PAGE — it must not be put into a frame.
+            // Measured 2026-10-16 on staging: BOTH wrapping rules above turned such a CTA into
+            // `[woocommerce_checkout]` plus an [advanced_iframe src="page"] pair, and the room showed
+            // the plugin's error box instead of the checkout. The automatic wrapping therefore stands
+            // down for this one shape of content. What stays untouched: a host's OWN [advanced_iframe]
+            // in a CTA (`$air_amelia_toggle` path only applies to a content that has none) and every
+            // CTA without a WooCommerce shortcode.
+            if ( $wi_auto_wrap && function_exists( 'wi_woo_same_page_cta_has_woo_shortcode' ) && wi_woo_same_page_cta_has_woo_shortcode( $showHTML ) ) {
+                $wi_auto_wrap = false;
+            }
             if ( $wi_auto_wrap ) {
                 $cta_index = ( isset( $cta['ctaId'] ) ? absint( $cta['ctaId'] ) : absint( $index ) );
                 $advance_iframe_sc = $showHTML . webinarignition_get_cta_aiframe_sc( $ID, $cta_index, '' );
@@ -6767,6 +6827,21 @@ if ( !function_exists( 'wi_get_live_ctas_shared_payload_cached' ) ) {
         // 2026-10-08: with the master-switch lock gone the old "a preview-only payload must not
         // enter the shared transient" guard is gone too — the payload is no longer surface- or
         // preview-conditional, so it is always cached like every other answer.
+        //
+        // 2026-10-16 (same-page checkout): a campaign whose CTA carries a WooCommerce shortcode must
+        // NOT be cached. inc/wi-woo-same-page.php fills the cart while it renders such a CTA, and the
+        // builder only runs on a cache MISS — a cached answer would show the next visitor a checkout
+        // drawn for somebody else, with an empty cart of his own. The marker is request-local, so
+        // every campaign keeps its 30-second cache as before.
+        if ( function_exists( 'wi_woo_same_page_payload_needs_render' ) && wi_woo_same_page_payload_needs_render() ) {
+            return wi_cta_shared_payload_resolve_wi_at(
+                $_wi_response,
+                $ID,
+                $lead_id,
+                $lead,
+                $webinar_data
+            );
+        }
         set_transient( $_wi_cache_key, $_wi_response, 30 );
         if ( !is_object( $webinar_data ) ) {
             $webinar_data = $results;
@@ -6806,6 +6881,48 @@ function wi_build_live_ctas_payload(
     // inc/wi-woo-cta-example.php); nothing is stored.
     if ( function_exists( 'wi_woo_cta_example_inject_live' ) ) {
         $results = wi_woo_cta_example_inject_live( $results );
+    }
+    // Same-page checkout (Tobias 2026-10-16): the lead-aware builder is the one a PARTICIPANT's poll
+    // goes through, so it needs the same render as the shared builder — otherwise the room's own
+    // channel would show the host the correct checkout while the buyer still sees the wrapped
+    // shortcode. See inc/wi-woo-same-page.php; it returns null and changes nothing when a campaign
+    // carries no such CTA.
+    if ( function_exists( 'wi_woo_same_page_render_cta' ) ) {
+        $wi_same_page = wi_woo_same_page_render_cta( absint( $ID ), $results );
+        if ( is_object( $wi_same_page ) ) {
+            $results = $wi_same_page;
+        }
+    }
+    // #Stufen-Farben (Tobias 2026-10-17): ein GESPEICHERTER CTA-Text trägt die Stufe nicht im Chip
+    // (der Shop, der die Chips geschrieben hat, kennt das Attribut nicht). Hier wird sie beim
+    // Ausliefern auf einer Kopie ergänzt — ein Zeichen am Chip, kein Neuschreiben des Host-Textes.
+    // Siehe inc/wi-stage-chips.php: ohne Attribut bleibt der Chip neutral.
+    if ( function_exists( 'wi_stage_chips_add_index_in_ctas' ) ) {
+        $results = wi_stage_chips_add_index_in_ctas( $results );
+        // Stufen-Beschriftung host-only, auch in gespeicherten Angeboten (Tobias 21.10.2026).
+        if ( function_exists( 'wi_stage_label_host_only' ) && is_object( $results ) && !empty( $results->live_ctas ) && is_array( $results->live_ctas ) ) {
+            $wi_label_rows = array();
+            $wi_label_hit = false;
+            foreach ( $results->live_ctas as $wi_label_slot => $wi_label_row ) {
+                $wi_label_row = (array) $wi_label_row;
+                if ( isset( $wi_label_row['response'] ) && is_string( $wi_label_row['response'] ) ) {
+                    $wi_label_new = wi_stage_label_host_only( $wi_label_row['response'] );
+                    if ( $wi_label_new !== $wi_label_row['response'] ) {
+                        $wi_label_row['response'] = $wi_label_new;
+                        $wi_label_hit = true;
+                    }
+                }
+                $wi_label_rows[$wi_label_slot] = $wi_label_row;
+            }
+            if ( $wi_label_hit ) {
+                $results = clone $results;
+                $results->live_ctas = $wi_label_rows;
+            }
+        }
+    }
+    // Zahlen in Klammern je Stufe (nur Host): der gespeicherte Text traegt {WI_STAGE_CLICKS}.
+    if ( function_exists( 'wi_stage_clicks_render' ) ) {
+        $results = wi_stage_clicks_render( $results, absint( $ID ) );
     }
     $last_changed = get_option( 'webinarignition_cta_last_changed_' . absint( $ID ), array() );
     if ( !is_object( $results ) || !property_exists( $results, 'live_ctas' ) || !is_array( $results->live_ctas ) ) {
@@ -7054,14 +7171,30 @@ function webinarignition_broadcast_msg_poll_callback() {
     }
     $_wi_cache_user = ( is_user_logged_in() ? (string) get_current_user_id() : '0' );
     $_wi_cache_key = 'wi_cta_resp_' . $ID . '_' . substr( md5( $_wi_cache_lead . '|' . $_wi_cache_user . '|' . $wi_host_preview_poll_key ), 0, 12 );
-    $_wi_cached = get_transient( $_wi_cache_key );
-    if ( false !== $_wi_cached && is_array( $_wi_cached ) ) {
-        wp_send_json( $_wi_cached );
-    }
+    // Same-page checkout (Tobias 2026-10-16): a campaign whose CTA carries a WooCommerce shortcode is
+    // drawn in the buyer's OWN session, so its answer may not be handed to the next visitor. This is the
+    // THIRD cache of the same payload (FUND 2, Prüfer 2026-10-16): the first two are guarded in
+    // wi_get_live_ctas_shared_payload_cached() and in the shared endpoint, this one is the lead-aware
+    // poll's per-lead cache below. The marker is only readable AFTER a build, so the campaign row is
+    // asked directly whenever the cache is about to be used.
     // Return Option Object:
     $results = WebinarignitionManager::webinarignition_get_webinar_data( $ID );
     if ( is_object( $results ) && function_exists( 'wi_webinarignition_normalize_live_ctas' ) ) {
         $results->live_ctas = wi_webinarignition_normalize_live_ctas( ( isset( $results->live_ctas ) ? $results->live_ctas : null ) );
+    }
+    // Same-page checkout (Tobias 2026-10-16): a campaign whose CTA carries a WooCommerce shortcode is
+    // drawn in the buyer's OWN session, so its answer may not be handed to the next visitor. This is the
+    // THIRD cache of the same payload (FUND 2, Prüfer 2026-10-16): the two others are guarded in
+    // wi_get_live_ctas_shared_payload_cached() and in the shared endpoint. The campaign row is asked
+    // directly, because the mutable marker can only be read after a build. The cache is neither read nor
+    // written for such a campaign — reading happens here, writing further down, from ONE flag.
+    $_wi_same_page_campaign = function_exists( 'wi_woo_same_page_campaign_needs_fresh_render' ) && wi_woo_same_page_campaign_needs_fresh_render( $results );
+    $_wi_cached = false;
+    if ( !$_wi_same_page_campaign ) {
+        $_wi_cached = get_transient( $_wi_cache_key );
+    }
+    if ( !$_wi_same_page_campaign && false !== $_wi_cached && is_array( $_wi_cached ) ) {
+        wp_send_json( $_wi_cached );
     }
     $wi_100ms_language_switch_visible = 1 === (int) get_option( 'webinarignition_100ms_language_switch_visible_' . (int) $ID, 1 );
     $wi_live_qa_visible = 1 === (int) get_option( 'webinarignition_live_qa_visible_' . (int) $ID, 0 );
@@ -7083,7 +7216,9 @@ function webinarignition_broadcast_msg_poll_callback() {
         $wi_100ms_language_switch_visible,
         $wi_live_qa_visible
     );
-    set_transient( $_wi_cache_key, $_wi_response, 30 );
+    if ( !$_wi_same_page_campaign ) {
+        set_transient( $_wi_cache_key, $_wi_response, 30 );
+    }
     wp_send_json( $_wi_response );
     die;
 }
@@ -7157,7 +7292,14 @@ function webinarignition_broadcast_msg_poll_shared_callback() {
     // No master-switch gate here either (see the endpoint above): the shared payload is built and
     // answered on every surface.
     $_wi_cached = get_transient( $_wi_cache_key );
-    if ( false !== $_wi_cached && is_array( $_wi_cached ) ) {
+    // Same-page checkout (Tobias 2026-10-16): a campaign whose CTA carries a WooCommerce shortcode is
+    // rendered fresh on every request (inc/wi-woo-same-page.php fills the cart while it renders), so it
+    // may not be served from the 30-second transient — a cached copy would show the next visitor a
+    // checkout drawn for somebody else, with an empty cart of his own. `wi_woo_same_page_…needs_render()`
+    // only answers for ids marked DURING this request, which is too late here, so the campaign row that
+    // was just loaded is asked directly (wi_woo_same_page_campaign_needs_fresh_render()).
+    $_wi_same_page_campaign = function_exists( 'wi_woo_same_page_payload_needs_render' ) && wi_woo_same_page_payload_needs_render() || function_exists( 'wi_woo_same_page_campaign_needs_fresh_render' ) && wi_woo_same_page_campaign_needs_fresh_render( $results );
+    if ( !$_wi_same_page_campaign && false !== $_wi_cached && is_array( $_wi_cached ) ) {
         // Delivery copy: resolve {WI_AT} for this request's lead, or keep the placeholder for
         // the client map (the shared endpoint is only asked for by clients that hold one).
         wp_send_json( wi_cta_shared_payload_resolve_wi_at(
@@ -7176,7 +7318,12 @@ function webinarignition_broadcast_msg_poll_shared_callback() {
         $wi_100ms_language_switch_visible,
         $wi_live_qa_visible
     );
-    set_transient( $_wi_cache_key, $_wi_response, 30 );
+    // The marker is set now, if this build really rendered a same-page CTA — read it AFTER the build,
+    // never before: only then does it carry an answer.
+    $_wi_same_page_campaign = $_wi_same_page_campaign || function_exists( 'wi_woo_same_page_payload_needs_render' ) && wi_woo_same_page_payload_needs_render();
+    if ( !$_wi_same_page_campaign ) {
+        set_transient( $_wi_cache_key, $_wi_response, 30 );
+    }
     wp_send_json( wi_cta_shared_payload_resolve_wi_at(
         $_wi_response,
         $ID,
@@ -7878,6 +8025,9 @@ function wi_gutenberg_disabled_notice() {
 	<?php 
 }
 
+if ( !defined( 'WI_GB_BUILDER_NOTICE_DISMISSED_META' ) ) {
+    define( 'WI_GB_BUILDER_NOTICE_DISMISSED_META', '_wi_gb_builder_notice_dismissed' );
+}
 /**
  * Notice when a page builder or theme takes over a single page's editor (#A1111).
  * Separate from the Classic Editor sitewide notice. No "Edit with builder" CTA (builder already has one).
@@ -7892,6 +8042,15 @@ function wi_gutenberg_builder_takeover_notice(  $state, $split  ) {
     }
     $post_id = ( isset( $_GET['post'] ) ? absint( wp_unslash( $_GET['post'] ) ) : 0 );
     if ( $post_id <= 0 ) {
+        return;
+    }
+    /*
+     * 2026-10-21 (Michael): this notice explains a normal state (an OptimizePress page opened in
+     * the normal editor). Shown on every visit without a way to close it, it costs a block of the
+     * working screen and trains people to ignore notices. So: one line, dismissible, and the
+     * dismissal is remembered per user.
+     */
+    if ( get_user_meta( get_current_user_id(), WI_GB_BUILDER_NOTICE_DISMISSED_META, true ) ) {
         return;
     }
     $op_recoverable = '1' === (string) get_post_meta( $post_id, '_op3_mode', true );
@@ -7921,8 +8080,9 @@ function wi_gutenberg_builder_takeover_notice(  $state, $split  ) {
     if ( $op_recoverable && current_user_can( 'edit_post', $post_id ) ) {
         $recover_url = wp_nonce_url( admin_url( 'admin-post.php?action=wi_op_back_to_wp_editor&post_id=' . $post_id ), 'wi_op_back_to_wp_editor_' . $post_id );
     }
+    $dismiss_url = wp_nonce_url( admin_url( 'admin-post.php?action=wi_dismiss_builder_takeover_notice&post_id=' . $post_id ), 'wi_dismiss_builder_takeover_notice_' . $post_id );
     ?>
-	<div class="notice notice-warning">
+	<div class="notice notice-info">
 		<p>
 			<strong><?php 
     esc_html_e( 'WebinarIgnition', 'webinar-ignition' );
@@ -7934,8 +8094,6 @@ function wi_gutenberg_builder_takeover_notice(  $state, $split  ) {
         $label
      ) );
     ?>
-		</p>
-		<p>
 			<?php 
     echo esc_html( sprintf( 
         /* translators: %s: page builder or theme name */
@@ -7943,26 +8101,43 @@ function wi_gutenberg_builder_takeover_notice(  $state, $split  ) {
         $label
      ) );
     ?>
-		</p>
-		<?php 
+			<?php 
     if ( $recover_url ) {
         ?>
-		<p>
-			<a class="button" href="<?php 
+				<a class="button button-small" href="<?php 
         echo esc_url( $recover_url );
-        ?>">
-				<?php 
+        ?>" style="margin-left:8px;vertical-align:baseline;"><?php 
         esc_html_e( 'Recover to WordPress block editor', 'webinar-ignition' );
-        ?>
-			</a>
-		</p>
-		<?php 
+        ?></a>
+			<?php 
     }
     ?>
+			<a href="<?php 
+    echo esc_url( $dismiss_url );
+    ?>" style="margin-left:10px;white-space:nowrap;"><?php 
+    esc_html_e( 'Dismiss', 'webinar-ignition' );
+    ?></a>
+		</p>
 	</div>
 	<?php 
 }
 
+/**
+ * Remember, per user, that the builder-takeover notice was read.
+ */
+function wi_dismiss_builder_takeover_notice_handler() {
+    if ( !is_user_logged_in() ) {
+        wp_die( esc_html__( 'You need to be logged in.', 'webinar-ignition' ), 403 );
+    }
+    $post_id = ( isset( $_GET['post_id'] ) ? absint( wp_unslash( $_GET['post_id'] ) ) : 0 );
+    check_admin_referer( 'wi_dismiss_builder_takeover_notice_' . $post_id );
+    update_user_meta( get_current_user_id(), WI_GB_BUILDER_NOTICE_DISMISSED_META, 1 );
+    $redirect = ( $post_id > 0 && current_user_can( 'edit_post', $post_id ) ? get_edit_post_link( $post_id, 'raw' ) : '' );
+    wp_safe_redirect( ( $redirect ? $redirect : admin_url() ) );
+    exit;
+}
+
+add_action( 'admin_post_wi_dismiss_builder_takeover_notice', 'wi_dismiss_builder_takeover_notice_handler' );
 /**
  * Switch OptimizePress page mode back to WordPress editor (_op3_mode = 0).
  */
@@ -9132,7 +9307,11 @@ function webinarignition_update_webinar_lead_status(
                 // Raise the funnel "live" window count once per lead+fingerprint.
                 $wi_bump_flag = 'wi_attbump_' . substr( md5( $wi_show_fp ), 0, 16 );
                 if ( function_exists( 'wi_funnel_bump' ) && empty( WebinarignitionLeadsManager::webinarignition_get_lead_meta( (int) $data->ID, $wi_bump_flag, $wi_meta_type )['meta_value'] ) ) {
-                    wi_funnel_bump( $wi_app_id, 'live' );
+                    if ( function_exists( 'wi_funnel_bump_live_for_lead' ) ) {
+                        wi_funnel_bump_live_for_lead( $wi_app_id, (int) $data->ID, $wi_meta_type );
+                    } else {
+                        wi_funnel_bump( $wi_app_id, 'live' );
+                    }
                     WebinarignitionLeadsManager::webinarignition_update_lead_meta(
                         (int) $data->ID,
                         $wi_bump_flag,
@@ -9156,7 +9335,11 @@ function webinarignition_update_webinar_lead_status(
                 $wi_bump_fp = ( '' !== $wi_show_fp ? $wi_show_fp : 'first' );
                 $wi_bump_flag = 'wi_attbump_' . substr( md5( $wi_bump_fp ), 0, 16 );
                 if ( empty( WebinarignitionLeadsManager::webinarignition_get_lead_meta( (int) $data->ID, $wi_bump_flag, $wi_meta_type )['meta_value'] ) ) {
-                    wi_funnel_bump( $wi_app_id, 'live' );
+                    if ( function_exists( 'wi_funnel_bump_live_for_lead' ) ) {
+                        wi_funnel_bump_live_for_lead( $wi_app_id, (int) $data->ID, $wi_meta_type );
+                    } else {
+                        wi_funnel_bump( $wi_app_id, 'live' );
+                    }
                     WebinarignitionLeadsManager::webinarignition_update_lead_meta(
                         (int) $data->ID,
                         $wi_bump_flag,
@@ -9197,7 +9380,11 @@ function webinarignition_update_webinar_lead_status(
                 $wi_bump_flag = 'wi_attbump_' . substr( md5( $wi_bump_fp ), 0, 16 );
                 if ( class_exists( 'WebinarignitionLeadsManager' ) ) {
                     if ( empty( WebinarignitionLeadsManager::webinarignition_get_lead_meta( (int) $data->ID, $wi_bump_flag, $wi_meta_type )['meta_value'] ) ) {
-                        wi_funnel_bump( $wi_app_id, 'live' );
+                        if ( function_exists( 'wi_funnel_bump_live_for_lead' ) ) {
+                            wi_funnel_bump_live_for_lead( $wi_app_id, (int) $data->ID, $wi_meta_type );
+                        } else {
+                            wi_funnel_bump( $wi_app_id, 'live' );
+                        }
                         WebinarignitionLeadsManager::webinarignition_update_lead_meta(
                             (int) $data->ID,
                             $wi_bump_flag,

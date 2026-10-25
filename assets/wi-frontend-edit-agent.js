@@ -382,6 +382,9 @@
 		// (bzw. bleiben bei verstecktem Panel ganz aus, weil ein display:none-Container keine
 		// Scrollhoehe hat). Der letzte Zustand gewinnt: volle Fahrt ans Ende der letzten Nachricht.
 		threadEl.scrollTop = threadEl.scrollHeight;
+		// VERSIONS-GATE (Tobias 2026-10-15, Pruefer-Fund FUND 3): der Neu-Aufbau hat den Banner
+		// mitgenommen; ein Verlaufswechsel aendert nichts an der zu alten Fassung, also zurueck.
+		feaVersionBanner();
 	}
 
 	// Support-Begrüßung (Tobias 2026-09-12): auf der Support-/Übersichts-Fläche zeigt der Mini
@@ -639,6 +642,10 @@
 			// #HC-Migration-Usability (2026-09-29): dieselbe Stelle, für die proaktive
 			// HC-Migrations-Anzeige — nur wenn diese Kampagne eine Legacy-HC ist (cfg.hcIntro leer sonst).
 			feaMaybeHcGreeting();
+			// VERSIONS-GATE (Tobias 2026-10-15): zuletzt der Versions-Banner — er setzt sich
+			// bewusst an den ANFANG des Threads (oberhalb der Begrüßungen), damit der Host die
+			// blockierte Funktion zuerst sieht. Leer, wenn nichts ansteht.
+			feaVersionBanner();
 		} );
 	}
 
@@ -1821,6 +1828,20 @@
 			// ohne enforce_target, note wird nie erweitert).
 			// #Anfang (Tobias 2026-09-14): insert_top has NO anchor (new block at position 0), so
 			// the anchor is only required for the anchored kinds insert_after/replace_text.
+			// #sichtbar (Tobias 2026-10-17, Kunden-Stimme K2): hat der SERVER den Entwurf in diesem
+			// Turn selbst angewendet (Backend-Lauf aus dem Mini), gibt es nichts mehr zu klicken —
+			// der "Übernehmen"-Knopf der Draft-Bubble wäre ein zweiter Write derselben Zeile.
+			// Dann steht die Bestaetigung (mit dem neuen Text) schon als say da, und die Bubble
+			// zeigt den gespeicherten Stand ohne Knopf.
+			if ( res && res.applied_text_draft && res.text_draft
+				&& res.text_draft.kind && res.text_draft.text ) {
+				feaRenderTextDraft( sayEl, res.text_draft, true );
+				sending = false;
+				sendBtn.disabled = false;
+				feaRenderReplyActions( res );
+				saveHistory();
+				return;
+			}
 			if ( res && String( res.note || '' ).indexOf( 'text_draft' ) === 0 && res.text_draft
 				&& res.text_draft.kind && res.text_draft.text
 				&& ( res.text_draft.anchor || res.text_draft.kind === 'insert_top' ) ) {
@@ -1989,6 +2010,75 @@
 		hardBtn.addEventListener( 'click', feaHardReload );
 		return hardBtn;
 	}
+	// VERSIONS-GATE (Tobias 2026-10-15): wenn der Relay eine zu alte Plugin-Fassung erkennt,
+	// sagt der Agent das in EINER Zeile und bietet die Chips an (vom Server: cfg.versionNotice).
+	// Das JS entscheidet NICHTS — Text und Chips kommen fertig aus
+	// inc/wi-agent-version-notice.php. Fall A: [Neue Version installieren] + ein sekundaerer
+	// [Reload]-Knopf, der denselben ?wi_refresh-Cache-Bust wie #hardreload nutzt. Fall B
+	// (Premium ohne aktive Lizenz): [Lizenz aktivieren] + [Lizenz kaufen], beide in neuem Tab.
+	// Der Banner gehoert an den ANFANG des leeren Threads (der Host soll ihn zuerst sehen) und
+	// wird nie in den Verlauf geschrieben — wie die Support-/HC-Begrueßung.
+	function feaVersionBanner() {
+		var notice = cfg && cfg.versionNotice;
+		if ( ! notice || ! notice.text || ! notice.chips || ! notice.chips.length ) {
+			return;
+		}
+		// Doppelung in einem offenen Panel verhindern.
+		if ( threadEl.querySelector( '.wi-fea-version-banner' ) ) {
+			return;
+		}
+		if ( threadEl.querySelector( '.wi-fea-msg--version-banner' ) ) {
+			return;
+		}
+
+		var entry = document.createElement( 'div' );
+		entry.className = 'wi-fea-msg wi-fea-msg--agent wi-fea-msg--version-banner wi-fea-version-banner';
+
+		var line = document.createElement( 'p' );
+		line.className = 'wi-fea-version-banner__text';
+		line.textContent = notice.text;
+		entry.appendChild( line );
+
+		var row = document.createElement( 'div' );
+		row.className = 'wi-fea-version-banner__chips';
+		for ( var i = 0; i < notice.chips.length; i++ ) {
+			var chip = notice.chips[ i ];
+			if ( ! chip || ! chip.label ) { continue; }
+			var a = document.createElement( 'a' );
+			a.className = 'wi-fea-version-chip' + ( chip.primary ? ' wi-fea-version-chip--primary' : '' );
+			a.textContent = chip.label;
+			if ( chip.url ) {
+				a.href = chip.url;
+				// Externe/Lizenz-Ziele (Konto, Upgrade, Plugin-Updates) in neuem Tab — der Host
+				// verliert seine Seite nicht. rel=noopener gegen Fenster-Zugriff.
+				if ( chip.new_tab ) {
+					a.target = '_blank';
+					a.rel = 'noopener';
+				}
+			}
+			row.appendChild( a );
+		}
+
+		// Fall A: zusaetzlich der Reload-Knopf (Cache-Bust) — nur wenn ein Update moeglich ist
+		// (kind=version), nicht im Lizenz-Sonderfall: dort hilft Reload nicht weiter.
+		if ( notice.kind === 'version' ) {
+			var reload = document.createElement( 'button' );
+			reload.type = 'button';
+			reload.className = 'wi-fea-hardreload wi-fea-version-banner__reload';
+			reload.textContent = ( cfg.i18n && cfg.i18n.versionReload ) || 'Reload the page';
+			reload.addEventListener( 'click', feaHardReload );
+			row.appendChild( reload );
+		}
+
+		entry.appendChild( row );
+
+		// Ganz oben einsetzen — vor Verlauf und Begruessungen, damit es das Erste ist.
+		if ( threadEl.firstChild ) {
+			threadEl.insertBefore( entry, threadEl.firstChild );
+		} else {
+			threadEl.appendChild( entry );
+		}
+	}
 	// #status-undo (Tobias 2026-09-15): hat der Server einen Status-Schalter gemeldet
 	// (res.status_switched = { kind:'master'|'room', from, to }), haengt die Antwort-Bubble
 	// einen kleinen "Rueckgaengig"-Knopf an. Der Klick schaltet den Gegenwert DETERMINISTISCH
@@ -2110,13 +2200,21 @@
 	// laesst den deterministischen Write-Pfad laufen (REST /text-draft-apply, gleiche
 	// Guard-/Re-Read-Disziplin wie klein_edit, plus Block-INSERT fuer "Untertitel unter
 	// Headline"). Danach Re-Read + Reload-Knopf wie beim Kleinedit.
-	function feaRenderTextDraft( entry, draft ) {
+	// Dritter Parameter `applied` (Tobias 2026-10-17): der Server hat den Entwurf in diesem Turn
+	// selbst geschrieben (res.applied_text_draft) — dann steht der gespeicherte Stand ohne Knopf.
+	function feaRenderTextDraft( entry, draft, applied ) {
 		var box = document.createElement( 'div' );
-		box.className = 'wi-fea-draft';
+		box.className = 'wi-fea-draft' + ( applied ? ' wi-fea-draft--applied' : '' );
 		var pre = document.createElement( 'div' );
 		pre.className = 'wi-fea-draft-text';
 		pre.textContent = draft.text || '';
 		box.appendChild( pre );
+		// #sichtbar (Tobias 2026-10-17): schon gespeichert (Server hat es getan) -> Zeile ohne
+		// Knopf, kein zweiter Write. Sonst der bisherige "Übernehmen"-Klick.
+		if ( applied ) {
+			entry.appendChild( box );
+			return;
+		}
 		var bar = document.createElement( 'div' );
 		bar.className = 'wi-fea-resultbar';
 		var apply = document.createElement( 'button' );
@@ -3536,6 +3634,10 @@
 			// #HC-Migration-Usability (2026-09-29): nach einem Reset sind wieder die proaktiven
 			// HC-Chips sichtbar (leerer Verlauf) — sonst müsste der Host erneut ins Leere tippen.
 			feaMaybeHcGreeting();
+			// VERSIONS-GATE (Tobias 2026-10-15, Pruefer-Fund FUND 3): der Reset hat den Thread
+			// geleert und damit auch den Versions-Banner geloescht — ein Reset aendert nichts an
+			// der blockierten Funktion, also muss der Hinweis zurueck. Eigener Waechter drin.
+			feaVersionBanner();
 			sending = false;
 			sendBtn.disabled = false;
 			if ( resetBtn ) {

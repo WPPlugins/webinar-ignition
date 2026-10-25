@@ -321,6 +321,12 @@
 				var body = new FormData();
 				body.append('action', 'wi_funnel_purge_admin_stats');
 				body.append('nonce', btn.getAttribute('data-nonce') || '');
+				// Tobias 2026-10-22: the test mail addresses come along only after a SECOND,
+				// separate confirmation. The plain click above never touches a lead row.
+				var mailConfirm = (cfg.i18n && cfg.i18n.purgeMailConfirm) || '';
+				if (mailConfirm && window.confirm(mailConfirm)) {
+					body.append('with_test_mails', '1');
+				}
 				fetch(cfg.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: body })
 					.then(function (r) {
 						return r.json();

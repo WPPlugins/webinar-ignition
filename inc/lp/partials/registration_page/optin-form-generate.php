@@ -1405,24 +1405,74 @@ if (
 	$wi_stripe_price    = function_exists( 'wi_format_price' )
 		? wi_format_price( isset( $webinar_data->stripe_charge ) ? $webinar_data->stripe_charge : 0, $wi_stripe_currency )
 		: '';
+	/*
+	 * 2026-10-17 (Tobias): Die Karte im Bezahl-Block war Stripe-Standard (14px, Text #cfd7df)
+	 * und die Zeile darunter ein heller Fixbalken (#F9F9F9 auf #878787). Auf der dunklen Palette
+	 * (base #131313 / contrast #FFFFFF) war beides unlesbar bzw. ein Fremdkörper im Formular.
+	 * Deshalb: EIN Karten-Wrapper (.wi-pay-card) mit Betrag, Kartenfeld und der kleinen
+	 * "Powered by Stripe"-Zeile. Keine Farben mehr im Markup — Fläche, Rahmen und Schrift
+	 * kommen aus dem Rollensystem (FSE-Farbguard, inc/block-editor-theme-override.php).
+	 * Die Fehler-/Erfolgsmeldungen tragen ebenfalls keine Inline-Farbe mehr: ihre Farbe steht
+	 * in wi-sc-form.css und wird vom Farbguard an die Palette gebunden.
+	 * Pflicht: `.wi-stripe-card-element` bleibt als eigener Knoten im DOM — registration-page.js
+	 * hängt den Stripe-iframe genau dort ein.
+	 *
+	 * 2026-10-17 (Prüfer-Fund 1, Nacharbeit): Die beiden Meldungs-Absätze tragen ihr
+	 * `display:none` wieder IM Markup. Grund: versteckt wurden sie nur von `wi-sc-form.css`, und
+	 * die läuft ausschließlich im SC-Custom-Modus — auf den klassischen Templates
+	 * (registration-tpl-01..03) und auf GB-Landings ohne SC-Custom standen hier zwei LEERE <p>
+	 * mit Theme-Abstand vor dem Button. Farbe bleibt bewusst draußen: eine Inline-Farbe würde
+	 * den Farbguard (inc/block-editor-theme-override.php, !important) schlagen, deshalb steht sie
+	 * weiter in der CSS (plus Guard) — hier nur `display`. jQuery `.show()`/.hide()` kann das
+	 * unverändert steuern: `.show()` setzt den Inline-Wert zurück und lässt die CSS-Vorgabe
+	 * greifen (mit echtem jQuery + dieser Seite gemessen, siehe Bericht).
+	 *
+	 * 2026-10-17 (Prüfer-Fund 2, Nacharbeit — Kommentar korrigiert): Das Inline-`display:none`
+	 * ist ein SICHERHEITSNETZ, nicht die Last. Wahrheit an wp-includes/kses.php geprüft:
+	 *   – Auf KSES-Strecken (z. B. webinarignition_generate_optin_form( $display = true ) →
+	 *     wp_kses mit `style` auf allen Tags) filtert `safecss_filter_attr` das Attribut
+	 *     `style` heraus, solange `display` nicht in `safe_style_css` steht — das ist in
+	 *     WordPress bis einschließlich 6.9 der Fall (seit 7.0 ist `display` dort erlaubt).
+	 *     Übrig bleibt ein leerer style-Wert, den wp_kses verwirft. Auf diesen Strecken trägt
+	 *     ALLEIN inc/lp/css/wi-paid-checkout.css das Verstecken.
+	 *   – Auf Strecken OHNE KSES bleibt der Inline-Wert stehen und verhindert den Theme-Abstand
+	 *     eines leeren <p>, bevor die CSS geparst ist. Deshalb steht er weiter hier.
+	 * `aria-live` ist bewusst NICHT mehr gesetzt: `role="alert"` / `role="status"` tragen die
+	 * Live-Region in jeder WordPress-Version, ein zusätzliches aria-live wäre doppelt — und es
+	 * fällt bis WordPress 6.3 durch KSES (erst ab 6.4 in den globalen Attributen).
+	 */
 	?>
 	<div class="wi-paid-checkout" data-wi-paid-checkout="stripe">
-		<div class="wiFormGroup wiFormGroup-lg wi-paid-amount-group">
-			<span class="wi-label"><?php esc_html_e( 'Amount', 'webinar-ignition' ); ?></span>
-			<strong class="wi-paid-amount"><?php echo esc_html( $wi_stripe_price ); ?></strong>
+		<div class="wi-pay-card">
+			<div class="wi-pay-card__amount">
+				<span class="wi-pay-card__amount-label"><?php esc_html_e( 'Amount', 'webinar-ignition' ); ?></span>
+				<strong class="wi-pay-card__amount-value wi-paid-amount"><?php echo esc_html( $wi_stripe_price ); ?></strong>
+			</div>
+
+			<div class="wi-pay-card__field">
+				<label class="wi-label" for="wi-stripe-card"><?php esc_html_e( 'Card details', 'webinar-ignition' ); ?><span aria-hidden="true">*</span></label>
+				<div class="wi-stripe-card-element"></div>
+			</div>
+
+			<p class="wi-pay-card__powered">
+				<?php
+				// 2026-10-17 (gemessen auf QA): Der Helfer liefert das Schloss, aber das SVG hing ohne
+				// `fill` in Schwarz am schwarzen Grund (gemessen: fill rgb(0,0,0)). `fill=currentColor`
+				// kommt hier über attrs, nicht aus der Glyph-Map. Fällt der Helfer leer aus, zeichnet das Plugin sein
+				// eigenes Schloss (dieselbe 1792er-Box wie die FA3-Icons, currentColor) — das
+				// Schloss ist das Vertrauenszeichen der Karte und darf nie fehlen.
+				$wi_pay_lock = function_exists( 'wi_fa3_icon' ) ? wi_fa3_icon( 'lock', array( 'class' => 'wi-pay-card__lock', 'attrs' => array( 'fill' => 'currentColor' ) ) ) : '';
+				if ( '' === trim( (string) $wi_pay_lock ) ) {
+					$wi_pay_lock = '<svg class="wi-pay-card__lock" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1792 1792" width="1em" height="1em" fill="currentColor" aria-hidden="true" focusable="false"><path d="M1280 704v-192q0-132-94-226t-226-94-226 94-94 226v192h-96q-27 0-45.5 18.5t-18.5 45.5v480q0 27 18.5 45.5t45.5 18.5h832q27 0 45.5-18.5t18.5-45.5v-480q0-27-18.5-45.5t-45.5-18.5h-96zm-640 0v-192q0-53 37.5-90.5t90.5-37.5 90.5 37.5 37.5 90.5v192h-256z"/></svg>';
+				}
+				echo $wi_pay_lock; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plugin-rendered SVG / <i> markup.
+				?>
+				<span><?php esc_html_e( 'Powered by Stripe', 'webinar-ignition' ); ?></span>
+			</p>
 		</div>
 
-		<div class="wiFormGroup wiFormGroup-lg">
-			<label class="wi-label" for="wi-stripe-card"><?php esc_html_e( 'Card details', 'webinar-ignition' ); ?><span aria-hidden="true">*</span></label>
-			<div class="wi-stripe-card-element"></div>
-		</div>
-
-		<p class="payment-errors" role="alert" aria-live="polite" style="color: #EE3B3B; padding: 1em 1em 0 1em; font-size: .9em; text-align:center; display:none;"></p>
-		<p class="payment-success" style="color: #659D32; padding: 1em 1em 0 1em; font-size: .9em; text-align:center; display:none;"></p>
-
-		<div class="ccCards" style="margin-top: 10px; font-size: 12px; background-color: #F9F9F9; padding: 10px; color: #878787; padding-right: 20px; padding-left: 0px; padding-bottom: 20px; border-radius: 6px; text-align: right;">
-			<span style="float: left;"><?php echo wi_fa3_icon( 'lock', array( 'attrs' => array( 'style' => 'margin-right: 10px;' ) ) ); ?><?php esc_html_e( 'Powered by Stripe', 'webinar-ignition' ); ?></span>
-		</div>
+		<p class="payment-errors" role="alert" style="display:none;"></p>
+		<p class="payment-success" role="status" style="display:none;"></p>
 	</div>
 	<?php
 endif;

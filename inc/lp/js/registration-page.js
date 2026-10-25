@@ -2133,7 +2133,12 @@
             var $errors = jQuery('.payment-errors');
             jQuery('.payment-success').hide();
             if ($errors.length) {
-                $errors.text(message).show();
+                // 2026-10-17 (Prüfer-Fund 4, Nacharbeit): erst sichtbar, dann Text. Umgekehrt
+                // entsteht die Meldung in einem display:none-Element — die Live-Region ist beim
+                // Einfügen unsichtbar und Screenreader sagen nichts an. `.show()` setzt inline
+                // display:block und gewinnt damit auch gegen die Stylesheet-Regel, die den
+                // leeren Absatz versteckt.
+                $errors.show().text(message);
             } else {
                 window.alert(message);
             }
@@ -2158,6 +2163,240 @@
             $('#optinBTNText').show();
         },
 
+        // ─── Stripe card: colours from the real form (Tobias 2026-10-17) ──────────
+        // Why: Stripe paints the card field inside a sealed iframe — page CSS never reaches
+        // it. Without an explicit `style` object Stripe draws its own defaults: 14px text in
+        // #cfd7df and a ~17px-tall iframe. On the dark checkout (base #131313, ink #FFFFFF)
+        // the card number was unreadable (measured on QA, "Klarer Kopf statt offener Tabs – 2").
+        // So we read the surface + text colour out of the real layout (walk up from the mount
+        // node to the first painted background, compositing translucent layers on the way —
+        // see getStripeSurface) and hand both to elements().create() as `style`.
+        // No hard fail: if reading throws, we mount without a theme — an unstyled field is
+        // still better than no field at all.
+
+        // A colour from getComputedStyle → { r, g, b, a } with a = 0…1, or null when the value
+        // is not a colour. Handles every shape a browser gives us here:
+        //   "rgb(19, 19, 19)" · "rgba(0, 0, 0, 0.06)" · "rgb(0 0 0 / 6%)" (space syntax)
+        //   "color(srgb 1 1 1 / 0.04)" — how Chrome serialises the computed value of color-mix()
+        //   "transparent"
+        // 2026-10-17 (Prüfer-Fund 1): the alpha is read HERE now. The old getStripeRgb threw it
+        // away, so rgba(255,255,255,.06) over a dark ground counted as "white": the ink flipped
+        // to dark and the real contrast was 1.1:1.
+        getStripeColor: function(value) {
+            var raw = String(value || '').trim().toLowerCase();
+            if (!raw || 'transparent' === raw || 'none' === raw) {
+                return { r: 0, g: 0, b: 0, a: 0 };
+            }
+            var m = raw.match(/^rgba?\(([^)]*)\)$/);
+            if (m) {
+                return wi.stripeColorFromParts(m[1].split(/[\s,\/]+/), false);
+            }
+            m = raw.match(/^color\(\s*srgb\s+([^)]*)\)$/);
+            if (m) {
+                return wi.stripeColorFromParts(m[1].split(/[\s\/]+/), true);
+            }
+            return null;
+        },
+
+        // Channel strings → { r, g, b, a }. `unit` = channels are 0…1 (color(srgb …)) instead of
+        // 0…255. "50%" is resolved in both spellings (channels and alpha).
+        stripeColorFromParts: function(parts, unit) {
+            if (!parts || parts.length < 3) { return null; }
+            var channels = [];
+            for (var i = 0; i < 3; i++) {
+                var token = String(parts[i]);
+                var v = parseFloat(token);
+                if (isNaN(v)) { return null; }
+                if (token.indexOf('%') !== -1) {
+                    v = v * 2.55;              // 50% → 127.5
+                } else if (unit) {
+                    v = v * 255;               // color(srgb .06 …) → 15.3
+                }
+                channels.push(Math.max(0, Math.min(255, Math.round(v))));
+            }
+            var a = 1;
+            if (parts.length > 3 && String(parts[3]) !== '') {
+                var aToken = String(parts[3]);
+                a = parseFloat(aToken);
+                if (isNaN(a)) {
+                    a = 1;
+                } else if (aToken.indexOf('%') !== -1) {
+                    a = a / 100;
+                }
+            }
+            return {
+                r: channels[0],
+                g: channels[1],
+                b: channels[2],
+                a: Math.max(0, Math.min(1, a))
+            };
+        },
+
+        // The surface that is REALLY behind the mount node (what the eye sees), or null when no
+        // opaque surface is reachable. Two rules, both from Prüfer-Fund 1 (2026-10-17):
+        //  (a) only a layer with alpha ≥ 0.9 counts as "painted". Everything between 0 and 0.9 is
+        //      collected and composited over that opaque base in the right order (top-most last),
+        //      so a translucent panel (e.g. rgba(255,255,255,.06)) no longer reads as solid white.
+        //  (b) an element that paints a gradient (background-image ≠ none) with a see-through
+        //      fill colour does NOT count as a surface: the gradient's own colour is not
+        //      measurable from computedStyle, so the walk keeps going upwards instead of guessing.
+        getStripeSurface: function(node, view) {
+            var layers = [];
+            var el = node;
+            var base = null;
+            while (el && el.nodeType === 1) {
+                var cs = view.getComputedStyle(el);
+                var color = wi.getStripeColor(cs ? cs.backgroundColor : '');
+                if (color && color.a >= 0.9) {
+                    base = color;
+                    break;
+                }
+                if (color && color.a > 0.02) {
+                    layers.push(color);
+                }
+                el = el.parentElement;
+            }
+            if (!base) { return null; }
+            // Bottom-up: the opaque base, then each collected layer from the closest to the
+            // furthest — a·layer + (1−a)·below.
+            var composed = { r: base.r, g: base.g, b: base.b };
+            for (var i = layers.length - 1; i >= 0; i--) {
+                composed = wi.stripeMix(composed, layers[i], layers[i].a);
+            }
+            return composed;
+        },
+
+        stripeLuminance: function(rgb) {
+            var channels = [rgb.r, rgb.g, rgb.b].map(function(v) {
+                v = v / 255;
+                return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+            });
+            return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+        },
+
+        stripeContrast: function(a, b) {
+            var la = wi.stripeLuminance(a);
+            var lb = wi.stripeLuminance(b);
+            return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+        },
+
+        stripeMix: function(from, to, weight) {
+            return {
+                r: Math.round(from.r + (to.r - from.r) * weight),
+                g: Math.round(from.g + (to.g - from.g) * weight),
+                b: Math.round(from.b + (to.b - from.b) * weight)
+            };
+        },
+
+        stripeCss: function(rgb, alpha) {
+            if (typeof alpha === 'number') {
+                return 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',' + alpha + ')';
+            }
+            return 'rgb(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ')';
+        },
+
+        // Returns the `style` object for elements().create(), or null when nothing readable
+        // could be measured (then Stripe keeps its own defaults instead of failing).
+        getStripeTheme: function($mount) {
+            var node = ($mount && $mount.length) ? $mount.get(0) : null;
+            if (!node || !node.ownerDocument || !node.ownerDocument.defaultView) {
+                return null;
+            }
+            var view = node.ownerDocument.defaultView;
+
+            // 1. Surface: the colour the eye really sees behind the mount node — translucent
+            //    layers are composited over the first opaque one (Prüfer-Fund 1, 2026-10-17).
+            var bg = wi.getStripeSurface(node, view);
+            if (!bg) { return null; }
+
+            // 2. Ink: the mount node's text colour — the Farbguard binds it to the roles, so it
+            //    is already the readable tone for this palette. Safety net: a pairing below AA
+            //    for 16px text (< 4.5:1) falls back to the brighter of black/white. On the
+            //    composed surface one of the two always clears 4.5:1.
+            //    2026-10-17 (Prüfer-Fund 1): the net used to fire at 3:1 — against a wrongly
+            //    measured (too bright) surface that was never reached; the surface is measured
+            //    now, so the net can hold the real AA bar.
+            var own = view.getComputedStyle(node);
+            var ownInk = wi.getStripeColor(own ? own.color : '');
+            var ink = ownInk ? { r: ownInk.r, g: ownInk.g, b: ownInk.b } : null;
+            if (!ink || wi.stripeContrast(bg, ink) < 4.5) {
+                ink = wi.stripeContrast(bg, { r: 255, g: 255, b: 255 }) >= wi.stripeContrast(bg, { r: 17, g: 17, b: 17 })
+                    ? { r: 255, g: 255, b: 255 }
+                    : { r: 17, g: 17, b: 17 };
+            }
+
+            // 3. Error tone: the same red as stylesheet + Farbguard (#E5484D). Only mixed
+            //    towards white/black when a mid-luminance surface swallows it (< 3:1).
+            var err = { r: 229, g: 72, b: 77 };
+            var toward = wi.stripeLuminance(bg) < 0.5 ? { r: 255, g: 255, b: 255 } : { r: 0, g: 0, b: 0 };
+            for (var i = 0; i < 6 && wi.stripeContrast(bg, err) < 3; i++) {
+                err = wi.stripeMix(err, toward, 0.2);
+            }
+
+            var inkCss = wi.stripeCss(ink);
+            var base = {
+                fontSize: '16px',
+                color: inkCss,
+                iconColor: inkCss,
+                lineHeight: '1.5',
+                '::placeholder': { color: wi.stripeCss(ink, 0.55) }
+            };
+            if (own && own.fontFamily) {
+                base.fontFamily = own.fontFamily;
+            }
+
+            return {
+                base: base,
+                complete: { color: inkCss, iconColor: inkCss },
+                empty: { color: inkCss, iconColor: inkCss },
+                invalid: { color: wi.stripeCss(err), iconColor: wi.stripeCss(err) }
+            };
+        },
+
+        // Stripe paints nothing into a container that has no width (hidden tab, display:none
+        // parent, layout not settled yet) — and never recovers on its own. Mount as soon as the
+        // node is measurable; the bounded poll (40 × 50ms) still mounts an element that never
+        // becomes visible, so a late/odd layout can not leave the checkout empty.
+        //
+        // 2026-10-17 (Prüfer-Fund 4, Nacharbeit): Der Mount meldet sein Ergebnis jetzt zurück.
+        // Vorher verschluckte ein leerer `catch` jeden Mount-Fehler und `initStripeV3()` antwortete
+        // trotzdem `true` — ein Kartenfeld, das nie erschien, sah "bereit" aus. Rückgabe:
+        //   true  = jetzt gemountet
+        //   false = Mount jetzt gescheitert (Stripe hat geworfen)
+        //   null  = Breiten-Poll läuft noch; das Ergebnis kommt über `done`
+        // Der Aufrufer (initStripeV3) leert bei einem Fehler `wi.cardElement`/`wi.stripe`, damit
+        // der Teilnehmer die echte Meldung beim Bezahlen bekommt statt eines toten Buttons.
+        mountStripeCard: function($mount, done) {
+            var node = ($mount && $mount.length) ? $mount.get(0) : null;
+            var report = (typeof done === 'function') ? done : function() {};
+            var fail = function() {
+                report(false);
+                return false;
+            };
+            if (!node || !wi.cardElement) {
+                return fail();
+            }
+            var attempts = 0;
+            var attempt = function() {
+                if (!wi.cardElement) { return fail(); }
+                attempts++;
+                var width = node.getBoundingClientRect ? node.getBoundingClientRect().width : node.offsetWidth;
+                if (width > 0 || attempts >= 40) {
+                    try {
+                        wi.cardElement.mount(node);
+                    } catch (mountError) {
+                        // Already mounted, detached node, or Stripe refused the container.
+                        return fail();
+                    }
+                    report(true);
+                    return true;
+                }
+                window.setTimeout(attempt, 50);
+                return null;
+            };
+            return attempt();
+        },
+
         // Mount Stripe Elements into the paid area of the form. Returns true when usable.
         initStripeV3: function($form) {
             if (!window.WI_STRIPE_PK || typeof window.Stripe !== 'function') {
@@ -2167,20 +2406,38 @@
             if (!$scope || !$scope.length) {
                 $scope = jQuery('.wi-optin-form').first();
             }
-            var $mount = $scope.find('.wi-stripe-card-element');
+            var $mount = $scope.find('.wi-stripe-card-element').first();
             if (!$mount.length) {
                 return false;
             }
             try {
                 wi.stripe = window.Stripe(window.WI_STRIPE_PK);
-                wi.cardElement = wi.stripe.elements().create('card', { hidePostalCode: true });
-                wi.cardElement.mount($mount.get(0));
-                return true;
+                var createOptions = { hidePostalCode: true };
+                try {
+                    var stripeTheme = wi.getStripeTheme($mount);
+                    if (stripeTheme) { createOptions.style = stripeTheme; }
+                } catch (themeError) {
+                    createOptions = { hidePostalCode: true }; // measured look unavailable → Stripe defaults
+                }
+                wi.cardElement = wi.stripe.elements().create('card', createOptions);
             } catch (e) {
                 wi.stripe = null;
                 wi.cardElement = null;
                 return false;
             }
+
+            // Mount mit echtem Ergebnis (Prüfer-Fund 4). Ein messbarer Container antwortet sofort;
+            // ein Container ohne Breite wird 2s lang erneut versucht — dann kann das Ergebnis nur
+            // über den Callback kommen. Scheitert es dort, wird der Zustand geleert: der Teilnehmer
+            // bekommt "Payment is not ready yet" dann beim Bezahlen (startStripePaymentIntent),
+            // nicht als falsches "bereit" beim Laden.
+            var mounted = wi.mountStripeCard($mount, function(ok) {
+                if (!ok) {
+                    wi.cardElement = null;
+                    wi.stripe = null;
+                }
+            });
+            return false !== mounted;
         },
 
         // Runs AFTER validateForm() passed (called from verifyEmail/handleSubmit) and starts
@@ -2236,8 +2493,15 @@
                         return;
                     }
                     if (result.paymentIntent && result.paymentIntent.status === 'succeeded') {
+                        // 2026-10-17 (Prüfer-Fund 4, Nacharbeit): gleiche Reihenfolge wie in
+                        // showPaidError — erst sichtbar, dann Text, sonst entsteht die Meldung in
+                        // einer unsichtbaren Live-Region. Der Absatz ist heute ohne Text (es gibt
+                        // keinen payment_success-Schlüssel in den PHP-Übersetzungen); sobald einer
+                        // dazukommt, steht die Meldung direkt in der sichtbaren Region.
+                        var $ok = jQuery('.payment-success').show();
                         jQuery('.payment-errors').hide();
-                        jQuery('.payment-success').show();
+                        var okMsg = wi.getTx('payment_success', '');
+                        if (okMsg) { $ok.text(okMsg); }
                         window.location.href = wi.webinarUrl + wi.paidCode + '&payment=success&sremail=' + encodeURIComponent(email) + (fullName ? '&sname=' + encodeURIComponent(fullName) : '') + (lastName ? '&slname=' + encodeURIComponent(lastName) : '') + (wi.prefillToken ? '&prefill_token=' + encodeURIComponent(wi.prefillToken) : '');
                     }
                 }).catch(function() {

@@ -41,11 +41,13 @@
  * liegt schon vor, und unbezahlte Bestellungen zählt das System ohnehin nie (Contract 5).
  * Bleibt ein Rest, ist die scharfe Antwort ein Double-Opt-in im Kaufpfad (Produktentscheidung).
  *
- *   4. Ohne Token bleibt es bei der Gastbestellung, und der vorhandene Woo-Weg
- *      (E-Mail-Bestätigung) wird nur SICHTBARER: der Kunde bekommt an der Kasse den Hinweis,
- *      dass er sich anmelden kann — nicht mehr und nicht weniger.
+ *   4. Ohne Token bleibt es bei der Gastbestellung. Den früheren eigenen Kassen-Hinweis
+ *      („Für diese E-Mail gibt es schon ein Konto") gibt es seit dem 17.10.2026 NICHT mehr: er
+ *      verriet die blosse Existenz eines Kontos, ohne den Besitz zu belegen (siehe den
+ *      Kommentarblock am Dateiende). Der Shop-Betreiber entscheidet über Login-Hinweise selbst —
+ *      WooCommerces eigene Option `woocommerce_enable_checkout_login_reminder` bleibt unberührt.
  *
- * Der Kauf wird nie blockiert: jeder Pfad hier ist ein Attach oder ein Hinweis, nie ein Abbruch.
+ * Der Kauf wird nie blockiert: jeder Pfad hier ist ein Attach, nie ein Abbruch.
  * Die Zuordnung hängt an derselben Sicherheitsentscheidung wie die Kaufmeldung (Token muss
  * verifiziert sein) — jetzt zusätzlich am Mail-Klick-Nachweis.
  *
@@ -619,82 +621,15 @@ function wi_kunden_kopplung_sync_customer( $order_id, $order = null ) {
 	}
 }
 add_action( 'woocommerce_checkout_update_order_meta', 'wi_kunden_kopplung_sync_customer', 20, 2 );
-
-/**
- * Der sichtbare Hinweis an der Kasse (Stufe-2-Beigabe, kein Konto-Kapern).
- *
- * Wichtig (Demo-Messung 2026-10-02): `wc_add_notice()` ist hier NICHT brauchbar. WooCommerce
- * rendert die Notices am Checkout mit `display:none` und blendet sie per JavaScript ein — an
- * der klassischen Kasse der Demo bleibt das aus, der Hinweis steht also im HTML und ist trotzdem
- * unsichtbar (gemessen: `display = none`, `height = 0`). Deshalb schreibt WI sein eigenes,
- * immer sichtbares Markup direkt vor das Formular.
- *
- * Erscheint nur für einen WI-Besucher (verifizierter `wi_at`-Token), dessen Lead-Adresse zu
- * einem bestehenden Kundenkonto gehört. Ohne Token oder ohne Treffer: nichts. Der Shop-Betreiber
- * entscheidet weiterhin selbst über seine normalen Login-Hinweise (Option bleibt unangetastet).
- *
- * @return void
+/*
+ * ENTFERNT 2026-10-17 (Tobias: „alles andere kann weg"): der zweite Kassen-Hinweis
+ * „Für diese E-Mail-Adresse gibt es schon ein Konto" am `woocommerce_before_checkout_form`.
+ * Er verriet die blosse EXISTENZ eines Kundenkontos zu einer Adresse, ohne den Besitz zu belegen:
+ * seine Bedingung war nur „WI-Token da + Adresse hat ein Konto" — die strenge Pruefung der
+ * Kopplung (wi_kunden_kopplung_resolve_verified_lead(), oben) verlangt zusaetzlich einen echten
+ * Mail-Klick. Damit war der Hinweis schwaecher gegatet als die Kopplung, die er bewarb (Pruefer
+ * 2026-10-16). Der Shop-Checkout ist unberuehrt: WooCommerce zeigt seine eigenen Login-Hinweise
+ * weiter (Option `woocommerce_enable_checkout_login_reminder` bleibt unangetastet).
+ * Der alte Code liegt als Sicherung in ~/wi/_backups/2026-10-17-nachtsitzung/ und in der
+ * Git-Historie (Datei wi-kunden-kopplung.php, Stand vor diesem Commit).
  */
-function wi_kunden_kopplung_checkout_notice() {
-	if ( ! wi_kunden_kopplung_woo_aktiv() ) {
-		return;
-	}
-	if ( is_user_logged_in() ) {
-		return; // Wer angemeldet ist, braucht keinen Hinweis.
-	}
-	$token = wi_kunden_kopplung_session_token();
-	if ( ! $token ) {
-		return; // Kein WI-Besucher: der Shop-Betreiber entscheidet selbst über Login-Hinweise.
-	}
-
-	// Die E-Mail aus dem Token-Lead ist hier die verlässliche Quelle: `WC()->customer` ist beim
-	// Rendern des Formulars noch leer (Demo-Messung: get_billing_email() = '' an
-	// `woocommerce_before_checkout_form`). Deshalb zuerst der Lead, dann die Kundendaten.
-	$email  = wi_kunden_kopplung_lead_email( isset( $token['l'] ) ? $token['l'] : '', isset( $token['c'] ) ? $token['c'] : 0 );
-	$lookup = $email;
-	if ( '' === $lookup && function_exists( 'WC' ) && WC()->customer && method_exists( WC()->customer, 'get_billing_email' ) ) {
-		$lookup = (string) WC()->customer->get_billing_email();
-	}
-	if ( '' === $lookup || wi_kunden_kopplung_find_customer( $lookup ) < 1 ) {
-		return; // Kein Konto zu dieser Adresse: kein Hinweis.
-	}
-
-	echo wi_kunden_kopplung_notice_markup();
-}
-
-/**
- * Das Markup des Kassen-Hinweises (klassische Kasse).
- *
- * Ausgegeben von `wi_kunden_kopplung_checkout_notice()` am `woocommerce_before_checkout_form`.
- * Für die Block-Kasse gibt es hier bewusst NICHTS: der einzige WooCommerce-Weg, dort PHP-Markup
- * einzuhängen, ist das offizielle Zusatzfeld-Register (`woocommerce_register_additional_checkout_field`)
- * — das rendert aber ein echtes Eingabefeld, nicht nur einen Hinweis. Ein reiner Hinweis-Slot
- * ohne eigenes JS existiert nicht. Die frühere Annahme, ein Filter
- * `woocommerce_store_api_checkout_additional_fields` würde das Markup mitrendern, war falsch
- * (2./3. Prüfer-Lauf 2026-10-02: der Haken existiert in WooCommerce 11.1.2 nicht; der alte
- * „Beweis" rief den Filter selbst auf). Die Block-Kasse verlässt sich daher auf WooCommerces
- * eigenes „Wiederkehrender Kunde"-Verhalten. Ein sauberer Block-Hinweis ist eine eigene
- * Produktentscheidung (JS/Slot-Fill) und nicht geraten worden.
- *
- * @return string Fertiges HTML (bereits escaped).
- */
-function wi_kunden_kopplung_notice_markup() {
-	$login_url = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : wp_login_url( wc_get_checkout_url() );
-	return '<div class="wi-checkout-konto-hinweis" role="status" style="margin:0 0 1.5em;padding:12px 16px;border:1px solid #b8d4f0;border-left:4px solid #2271b1;border-radius:4px;background:#f0f6fc;color:#1d2327;line-height:1.5;">'
-		. wp_kses(
-			sprintf(
-				/* translators: %s: login URL. */
-				__( 'Für diese E-Mail-Adresse gibt es schon ein Konto. <a href="%s">Melde dich an</a> — dann landet die Bestellung direkt in deinem Kundenkonto. Du kannst auch als Gast fortfahren.', 'webinar-ignition' ),
-				esc_url( $login_url )
-			),
-			array(
-				'a' => array(
-					'href'  => array(),
-					'class' => array(),
-				),
-			)
-		)
-		. '</div>';
-}
-
-add_action( 'woocommerce_before_checkout_form', 'wi_kunden_kopplung_checkout_notice', 5 );

@@ -105,12 +105,33 @@
         if (STAGE_TEXT_GO !== null) { btn.textContent = STAGE_TEXT_GO; }
     }
 
+    /* #Kasse-leer (Tobias 2026-10-21): der gruene Kassenknopf erscheint nur, wenn im Korb des Shops
+     * etwas liegt. Der Shop meldet die Zahl selbst (wi_cart_count_report_to_room() in
+     * inc/wi-checkout-clean.php, postMessage mit eigener Herkunft) — der Raum kann einen fremden
+     * Korb nicht lesen. Hier wird daraus eine Klasse am Knopf, das Ausblenden macht CSS. Ohne
+     * Meldung bleibt alles wie bisher: ein Shop, der nichts sendet, aendert nichts. */
+    function applyCartCount(block, count, origin) {
+        if (!block) { return; }
+        var frame = block.querySelector('iframe');
+        var frameSrc = frame ? String(frame.getAttribute('src') || '') : '';
+        if (origin && frameSrc && frameSrc.indexOf(origin) === -1) { return; }
+        var btn = block.querySelector(BUTTON_SEL);
+        if (!btn) { return; }
+        if (count > 0) {
+            btn.classList.remove('wi-cart-empty');
+        } else {
+            btn.classList.add('wi-cart-empty');
+        }
+    }
+
     function bindCheckoutStateListener() {
         if (window.wiCheckoutStateBound) { return; }
         window.wiCheckoutStateBound = true;
         window.addEventListener('message', function (event) {
             var data = event && event.data;
-            if (!data || typeof data !== 'object' || !data.wiCheckoutState) { return; }
+            if (!data || typeof data !== 'object') { return; }
+            var hasCount = (typeof data.wiCartCount !== 'undefined');
+            if (!data.wiCheckoutState && !hasCount) { return; }
             var origin = String(data.wiCheckoutOrigin || '');
             var source = event.source;
             var blocks = document.querySelectorAll(BLOCK_SEL);
@@ -121,7 +142,12 @@
                 if (source && frame && frame.contentWindow && frame.contentWindow !== source) {
                     continue;
                 }
-                applyCheckoutState(block, String(data.wiCheckoutState), origin);
+                if (hasCount) {
+                    applyCartCount(block, parseInt(data.wiCartCount, 10) || 0, origin);
+                }
+                if (data.wiCheckoutState) {
+                    applyCheckoutState(block, String(data.wiCheckoutState), origin);
+                }
             }
         });
     }
@@ -132,11 +158,37 @@
     var ACTIVE_CLASS = 'is-active';
     var LOADING_CLASS = 'wi-commerce-stage-loading';
     var DISABLED_CLASS = 'is-disabled';
-    var VEIL_SAFETY_MS = 8000;
+    /* #FIX13 (2026-10-14, Tobias im LIVE-Raum: "keiner von den Buttons ging — nach 1 Minute ging
+     * es dann."): gemessen im QA-Raum 9403 lag dieser Schleier 7 988 ms ueber dem CTA-Block, und
+     * er wurde bei JEDEM Aufziehen neu gesetzt (Stufen-Anwenden, Chip, Pfeil, Kaufklick).
+     * Zwei Kuerzungen mit einer Absicht — der Schleier ist eine Anzeige, keine Sperre:
+     *   • hoechstens 2 s statt 8 s Sicherheits-Timer, und
+     *   • sofort weg, wenn der Rahmen gar nicht laedt: `error` (Netz/Ablehnung) oder ein
+     *     CSP-Verstoss (frame-src) — dann zeigt die CTA ihren ehrlichen "Open offer"-Rueckfall.
+     * Seit der CSS-Scheibe (#Klickfalle, 2026-10-14) liegt der Schleier ohnehin nur noch auf dem
+     * eigenen Bedien-Streifen und ist dort `pointer-events: none`; diese Zeitgrenzen sind der
+     * zweite Boden unter demselben Fuss. */
+    var VEIL_SAFETY_MS = 2000;
+    /* Die Adresse, fuer die der Schleier zuletzt aufgezogen wurde — die Sperre gegen ein zweites
+     * Aufziehen derselben Stufe (siehe armVeil). */
+    var VEIL_FOR_ATTR = 'data-wi-veil-for';
 
-    function armVeil(block) {
+    function armVeil(block, target, force) {
         if (!block || !block.classList) {
             return;
+        }
+        /* #FIX13: KEIN Neu-Setzen ohne echten Adresswechsel. Ein Re-Render des Rahmens (der
+         * Advanced-iFrame-Shortcode baut sein Element neu), ein Poll oder ein Manager-Ruf mit
+         * DERSELBEN Stufe darf den Rahmen nicht erneut zudecken — und ihn erst recht nicht neu
+         * laden. Gemerkt wird die zuletzt aufgezogene STUFEN-Adresse; ein echter Klick des
+         * Besuchers/Hosts (`force`, Chip/Pfeil/Kaufknopf) navigiert den Rahmen wirklich und zieht
+         * den Schleier deshalb immer auf. */
+        var key = (target === undefined || target === null) ? '' : String(target);
+        if (!force && key !== '' && block.getAttribute(VEIL_FOR_ATTR) === key) {
+            return;
+        }
+        if (!force && key !== '') {
+            block.setAttribute(VEIL_FOR_ATTR, key);
         }
         block.classList.add(LOADING_CLASS);
         /* The listener is bound to the frame that exists RIGHT NOW, not to the one seen at bind
@@ -147,9 +199,13 @@
         if (frame) {
             var done = function () {
                 frame.removeEventListener('load', done);
+                frame.removeEventListener('error', done);
                 disarmVeil(block);
             };
             frame.addEventListener('load', done);
+            /* #FIX13: ein Rahmen, der gar nicht laedt (abgelehnt, blockiert, tot), meldet sich
+             * ueber `error` — dann faellt der Schleier sofort, nicht erst nach 2 s. */
+            frame.addEventListener('error', done);
         }
         window.setTimeout(function () {
             block.classList.remove(LOADING_CLASS);
@@ -160,6 +216,33 @@
         if (block && block.classList) {
             block.classList.remove(LOADING_CLASS);
         }
+    }
+
+    /* #FIX13: der eine Ausgang fuer "der Rahmen kann nicht laden" — jeder sichtbare Schleier
+     * faellt sofort. Der Aufrufer zeigt danach den "Open offer"-Rueckfall (jQuery-Teil unten). */
+    function disarmAllVeils() {
+        var blocks = document.querySelectorAll(BLOCK_SEL);
+        for (var i = 0; i < blocks.length; i++) {
+            disarmVeil(blocks[i]);
+        }
+    }
+
+    /* Ein abgelehnter Rahmen darf den Schleier nicht stehen lassen: der Browser meldet den
+     * CSP-Verstoss selbst (frame-src/child-src) — sofort abnehmen, statt auf den Timer zu warten. */
+    function bindCspVeilRelease() {
+        if (!document.addEventListener) {
+            return;
+        }
+        document.addEventListener('securitypolicyviolation', function (event) {
+            var directive = String((event && (event.effectiveDirective || event.violatedDirective)) || '');
+            if (directive.indexOf('frame-src') === -1 && directive.indexOf('child-src') === -1) {
+                return;
+            }
+            disarmAllVeils();
+            if (typeof window.wiShowCtaOpenForBlockedFrame === 'function') {
+                window.wiShowCtaOpenForBlockedFrame(String((event && event.blockedURI) || ''));
+            }
+        });
     }
 
     function setActiveChip(block, chip) {
@@ -275,7 +358,7 @@
         if (!raw) {
             return null;
         }
-        var pairs = raw.split('\n');
+        var pairs = stagesSplit(raw); // #Stufen-Trenner: beide Formen (;; und Umbruch/Leerzeichen)
         for (var i = 0; i < pairs.length; i++) {
             var cut = pairs[i].indexOf('|');
             if (cut < 0) {
@@ -289,13 +372,28 @@
     }
 
     function setStageLabelFromView(block, view) {
-        var label = block.querySelector(LABEL_SEL);
-        if (!label || !view) {
+        if (!view) {
             return;
         }
         var text = labelForView(block, view);
-        if (text !== null) {
+        if (text === null) {
+            return;
+        }
+        var label = block.querySelector(LABEL_SEL);
+        if (label) {
             label.textContent = text;
+        }
+        /* #Knopf-einfach (Tobias 21.10.2026): der gruene Knopf sagt nur noch "Zur Kasse". Der
+         * Stufenname gehoert nicht auf den Knopf; welches Angebot gilt, sagt das Angebot selbst.
+         * Aeltere Angebote tragen "Zur Kasse — Angebot N" fest im Text, deshalb wird der Zusatz
+         * hier abgeschnitten statt neu gebaut. */
+        var button = block.querySelector(BUTTON_SEL);
+        if (button) {
+            var current = String(button.textContent || '');
+            var cut = current.indexOf(' — ');
+            if (cut > -1) {
+                button.textContent = current.slice(0, cut);
+            }
         }
     }
 
@@ -304,12 +402,35 @@
      * arrows any more, so THIS is the only place the script can learn the addresses of a stage other
      * than the one on screen: the host sets a stage INDEX over the live connection, the script reads
      * the view (where the frame loads) and the buy URL (what the button points at) here. */
-    function readStages(block) {
-        var raw = block.getAttribute(STAGES_ATTR) || '';
+    /* #Stufen-Trenner (Tobias 15.10.2026): der Server trennte die Stufen mit "\n" — und
+     * `wp_kses_post()` macht beim Speichern jedes `response`-Feldes ein LEERZEICHEN daraus.
+     * Gemessen: `data-wi-stages` trug 3 Stufen, aber NULL Umbrüche; der Client las nur die erste
+     * Zeile, `stageIndexOfView()` fand die Chip-Adresse nicht (Index -1) und der Host-Klick schrieb
+     * NICHTS — der Teilnehmer blieb auf Angebot 1 stehen.
+     *
+     * Neue Angebote trennen mit `;;` (überlebt wp_kses_post unverändert). Der Leser versteht BEIDE
+     * Formen, damit Angebote, die vorher gespeichert wurden, ohne Neubau weiterlaufen: zuerst `;;`,
+     * sonst Umbruch, sonst — als letzte Rettung für ein bereits zerstörtes Alt-Angebot — das
+     * Leerzeichen VOR einem `https://`, das eine neue Stufe einleitet. */
+    function stagesSplit(raw) {
         if (!raw) {
             return [];
         }
-        var lines = raw.split('\n');
+        if (raw.indexOf(';;') !== -1) {
+            return raw.split(';;');
+        }
+        if (raw.indexOf('\n') !== -1) {
+            return raw.split('\n');
+        }
+        /* Nur die Notform: ein bereits von wp_kses_post zerstörtes Attribut. Getrennt wird an der
+         * Adresse, die auf ein Leerzeichen folgt — das ist genau die Grenze, an der eine Stufe
+         * begann. Eine Adresse selbst enthält kein Leerzeichen. */
+        return raw.split(/\s+(?=https?:\/\/)/);
+    }
+
+    function readStages(block) {
+        var raw = block.getAttribute(STAGES_ATTR) || '';
+        var lines = stagesSplit(raw);
         var out = [];
         for (var i = 0; i < lines.length; i++) {
             var cut = lines[i].indexOf('|');
@@ -365,7 +486,7 @@
             if (srcAttr) {
                 /* Frame already carries a real address (loaded or visible): navigate it in place. */
                 if (reapply && srcAttr !== stage.view) {
-                    armVeil(block);
+                    armVeil(block, stage.view);
                     frame.setAttribute('src', stage.view);
                     moved = true;
                 }
@@ -379,9 +500,13 @@
                     moved = true;
                 }
             } else {
-                armVeil(block);
-                frame.setAttribute('src', stage.view);
-                moved = true;
+                /* #FIX13: auch hier nur bei einem ECHTEN Wechsel — sonst zog jeder Manager-Ruf an
+                 * einem frisch gebauten, noch leeren Rahmen einen neuen Schleier auf. */
+                if (reapply) {
+                    armVeil(block, stage.view);
+                    frame.setAttribute('src', stage.view);
+                    moved = true;
+                }
             }
         }
         block.setAttribute('data-wi-view-src', stage.view || '');
@@ -423,10 +548,48 @@
         if (isNaN(index) || index < 0) {
             return;
         }
-        var mgr = window.wiLiveCtaManager;
-        if (mgr && typeof mgr.emitCtaStageChange === 'function') {
-            mgr.emitCtaStageChange(block, index);
+        /* #Stufenwechsel-Timing (Tobias 15.10.2026): "für die Teilnehmer wechselt das Produkt
+         * nicht … Es bleibt einfach beim ersten Angebot. Dem Admin wechselt das."
+         *
+         * Gemessen im Raum 9403: der Chip-Klick schrieb NICHTS an den Server — kein
+         * `webinarignition_update_cta_stage`, `active_stage` blieb 0. Zwei Ursachen, beide hier:
+         *
+         *   1. `window.wiLiveCtaManager` wird ERST am Ende des Skripts gesetzt (Zeile ~8961). Der
+         *      Chip-Handler wird aber beim Binden gebunden — zu einem Zeitpunkt, an dem es den
+         *      Manager noch gar nicht gibt. Der alte, einmalige Blick auf `window.wiLiveCtaManager`
+         *      lief also ins Leere, obwohl der Manager Sekundenbruchteile später da war. Jetzt wird
+         *      er bei JEDEM Klick frisch geholt (und ein kurzer Nachfass-Versuch, falls der Klick
+         *      genau zwischen Binden und Manager-Start fällt).
+         *   2. Die CTA-Nummer des Blocks wurde über die ID-Kette gesucht und verlangte die Ziffer
+         *      DIREKT hinter dem Namen (`orderBTNCopy5`). Gemessen hieß der Container aber
+         *      `orderBTNCopy` OHNE Ziffer, die Nummer stand zwei Ebenen höher — siehe
+         *      ctaIdForStageBlock().
+         *
+         * Bleibt der Manager aus (Skript nicht geladen, kein Live-Raum), passiert weiterhin nichts —
+         * ein Klick darf nie etwas erfinden. */
+        function absenden() {
+            var mgr = window.wiLiveCtaManager;
+            if (!mgr || typeof mgr.emitCtaStageChange !== 'function') {
+                return false;
+            }
+            try {
+                mgr.emitCtaStageChange(block, index);
+            } catch (e) {
+                return false;
+            }
+            return true;
         }
+        if (absenden()) {
+            return;
+        }
+        /* Einmal kurz nachfassen: der Chip kann geklickt werden, bevor der Manager gebaut ist. */
+        var versuche = 0;
+        var warten = window.setInterval(function () {
+            versuche++;
+            if (absenden() || versuche > 20) {
+                window.clearInterval(warten);
+            }
+        }, 150);
     }
 
     /* Chip-less participant block (#CTA-zwei): the server already wrote the stage on screen and the
@@ -511,6 +674,31 @@
         if (!nodes.length) {
             return;
         }
+
+        /* #Hinweis-oben (Tobias 15.10.2026): "Das muss ganz sicher ganz oben stehen. Sonst
+         * uebersieht das der Admin. Und wenn der Hinweis unten steht, denkt er sich, es
+         * funktioniert irgendwas nicht."
+         *
+         * Der Hinweis liegt bei NEU gebauten Angeboten schon oben (der Renderer schreibt ihn vor
+         * den Ring). JEDES vorher gespeicherte Angebot traegt aber die alte Reihenfolge in seinem
+         * gespeicherten HTML — dort stand er unter dem Ring und las sich wie eine Fussnote.
+         * Deshalb wird die Reihenfolge HIER korrigiert, einmal beim Anzeigen: der Hinweis wandert
+         * vor den Ring. Laeuft fuer Host UND Teilnehmer (der Teilnehmer verliert beide Knoten
+         * gleich danach), ist idempotent und laesst einen Block ohne Hinweis unberuehrt.
+         *
+         * Bewusst OHNE die Bind-Bedingung weiter unten: diese Korrektur ist reine Anzeige und darf
+         * nicht daran haengen, ob der Block schon als "stages-bound" markiert wurde (genau daran
+         * scheiterte der erste Versuch: der Hinweis blieb unten). */
+        for (var h = 0; h < nodes.length; h++) {
+            var box = nodes[h];
+            var note = box.querySelector('.wi-commerce-stage-hostnote');
+            var ring = box.querySelector('.wi-commerce-stage-nav');
+            if (note && ring && note.parentNode === box && ring.parentNode === box
+                && !(note.compareDocumentPosition(ring) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+                box.insertBefore(note, ring);
+            }
+        }
+
         var el = document.getElementById('is-user-admin');
         var isHost = !!(el && String(el.value) === '1');
         for (var i = nodes.length - 1; i >= 0; i--) {
@@ -524,7 +712,25 @@
     }
 
     function bindBlock(block) {
-        if (!block || !block.getAttribute || block.getAttribute('data-wi-stages-bound') === '1') {
+        /* #Doppel-Bindung (Tobias 15.10.2026): "für die Teilnehmer wechselt das Produkt nicht."
+         *
+         * Gemessen im Raum 9403: BEIDE Stufen-Blöcke trugen `data-wi-stages-bound="1"` — und
+         * KEINER hatte einen Klick-Handler (`jq._data(chip,'events')` = leer, 0 click-Handler).
+         * Folge: der Host-Klick auf einen Chip lief ins Leere, kein `update_cta_stage`, der
+         * Teilnehmer blieb auf Angebot 1.
+         *
+         * Ursache: der Marker wurde gesetzt, als der Block noch OHNE Chips im DOM stand (der
+         * Raum baut die Tab-Inhalte nachträglich). Beim zweiten Durchlauf — jetzt mit Chips —
+         * stieg genau diese Zeile sofort aus, und die Handler wurden nie gebunden.
+         *
+         * Deshalb ist der Marker keine Einbahnstraße mehr: fehlt einem bereits markierten Block
+         * die Handler-Bindung, läuft er erneut durch. Ein Flag auf dem ELEMENT (nicht nur das
+         * Attribut) macht das billig und idempotent — doppelt gebundene Handler kann es damit
+         * nicht geben. */
+        if (!block || !block.getAttribute) {
+            return;
+        }
+        if (block.getAttribute('data-wi-stages-bound') === '1' && block.__wiStageHandlersBound === true) {
             return;
         }
         /* #FUND1: the chip ring is stripped or revealed by the viewer's role BEFORE the block is
@@ -543,6 +749,7 @@
             return;
         }
         block.setAttribute('data-wi-stages-bound', '1');
+        block.__wiStageHandlersBound = true;
         if (hasStages && block.getAttribute('data-wi-active-stage') === null) {
             /* The server rendered stage 0; the manager may overwrite this with the stored stage the
              * moment it hands the CTA over (applyStageToBlocks). */
@@ -560,7 +767,7 @@
             chips[i].addEventListener('click', function () {
                 /* The link's own target attribute already navigates the frame; we only follow
                  * along. Never preventDefault() — a chip must keep working without this script. */
-                armVeil(block);
+                armVeil(block, this.getAttribute('href') || '', true);
                 setActiveChip(block, this);
                 syncBuyButton(block, this);
                 syncArrows(block, this);
@@ -606,7 +813,7 @@
                 notifyHostStage(block, arrowStage);
                 var step = this.className.indexOf('wi-commerce-stage-prev') !== -1 ? -1 : 1;
                 var arrow = this;
-                armVeil(block);
+                armVeil(block, this.getAttribute('data-wi-stage-view') || '', true);
                 window.setTimeout(function () {
                     /* The stage this arrow offers is on screen now — the click just loaded it. */
                     if (block.querySelectorAll(CHIP_SEL).length) {
@@ -684,27 +891,54 @@
             button.addEventListener('click', function () {
                 /* The buy click navigates the same frame to the checkout: the veil covers the
                  * block while that load runs, so a second, impatient click cannot land on the
-                 * half-loaded shop page. */
-                armVeil(block);
+                 * half-loaded shop page. #FIX13: die Ziel-Adresse des Knopfes ist der Schluessel —
+                 * derselbe Kaufklick zweimal zieht den Schleier nicht zweimal auf. */
+                armVeil(block, button.getAttribute('href') || '', true);
             });
         }
     }
 
     function scan(root) {
         var scope = root && root.querySelectorAll ? root : document;
+        hoistHostNote(scope);
         var blocks = scope.querySelectorAll(BLOCK_SEL);
         for (var i = 0; i < blocks.length; i++) {
             bindBlock(blocks[i]);
         }
     }
 
+    /* #Hinweis-oben (Tobias 15.10.2026): der Hinweis muss GANZ OBEN stehen, auch in Angeboten, die
+     * vor dieser Änderung gespeichert wurden — dort steht er in ihrem eigenen HTML noch unter dem
+     * Ring. Diese eine Korrektur läuft bei jedem Scan mit, unabhängig davon, ob ein Block schon
+     * gebunden ist (bindBlock steigt dann früh aus), und ist mehrfach ausführbar. */
+    function hoistHostNote(root) {
+        var scope = root && root.querySelectorAll ? root : document;
+        var notes = scope.querySelectorAll('.wi-commerce-stage-hostnote');
+        for (var i = 0; i < notes.length; i++) {
+            var note = notes[i];
+            var box = note.parentNode;
+            if (!box || !box.querySelector) {
+                continue;
+            }
+            var ring = box.querySelector('.wi-commerce-stage-nav');
+            if (ring && ring.parentNode === box
+                && !(note.compareDocumentPosition(ring) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+                box.insertBefore(note, ring);
+            }
+        }
+    }
+
     /* #CTA-zwei Teil 1b: applyStage is the one public hook a remote stage change needs — the room
-     * manager finds the CTA's block and asks it to show stage N (label + frame + button). */
-    window.wiCommerceStages = { scan: scan, bindBlock: bindBlock, applyStage: applyStage };
+     * manager finds the CTA's block and asks it to show stage N (label + frame + button).
+     * #FIX13: disarmAll is the second hook — ein abgelehnter/toter Rahmen nimmt JEDEN Schleier
+     * sofort ab (der jQuery-Teil unten ruft ihn aus seinem Fehler- und CSP-Pfad). */
+    window.wiCommerceStages = { scan: scan, bindBlock: bindBlock, applyStage: applyStage, disarmAll: disarmAllVeils };
 
     /* #CTA-kaufschritt (2026-10-08): der Empfaenger fuer die Zustands-Meldung des Checkout-Frames
      * steht von Anfang an — ein spaeterer Empfaenger verpasst die erste Meldung. */
     bindCheckoutStateListener();
+    /* #FIX13: ein CSP-Verstoss (frame-src) nimmt den Schleier sofort ab — kein Warten auf den Timer. */
+    bindCspVeilRelease();
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () {
@@ -898,6 +1132,25 @@
         return false;
     }
 
+    /* #FIX13 (2026-10-14): der ehrliche Rueckfall an EINER Stelle. Bisher stand er nur im
+     * 8-s-Timer; ein Rahmen, der GAR NICHT laedt (abgelehnt/blockiert/tot), musste also 8 s
+     * warten, obwohl es nichts mehr zu warten gab. Jetzt benutzen ihn beide Wege: der Timer (der
+     * Rahmen braucht lange) und der Fehler-/CSP-Pfad (der Rahmen kommt nie). */
+    function wiShowCtaOpenOffer($copy) {
+        if (!$copy || !$copy.length) {
+            return false;
+        }
+        wiMarkCtaCopyReady($copy);
+        var $iframe = $copy.find('iframe').first();
+        if ($copy.find('.wi-cta-native-iframe-open').length === 0 && $iframe.length) {
+            var openSrc = $iframe.attr('src') || '';
+            if (openSrc && openSrc.indexOf('http') === 0) {
+                $copy.append('<p class="wi-cta-native-iframe-open" style="margin:10px 0;text-align:center;"><a href="' + String(openSrc).replace(/"/g, '&quot;') + '" target="_blank" rel="noopener noreferrer">Open offer</a></p>');
+            }
+        }
+        return true;
+    }
+
     function wiScheduleCtaIframeLoadTimeout($copy) {
         if (!$copy || !$copy.length || $copy.data('wiCtaLoadTimeoutBound')) {
             return;
@@ -917,15 +1170,60 @@
                     markCtaIframeMounted($iframe);
                 }
             }
-            wiMarkCtaCopyReady($copy);
-            if ($copy.find('.wi-cta-native-iframe-open').length === 0 && $iframe.length) {
-                var openSrc = $iframe.attr('src') || '';
-                if (openSrc && openSrc.indexOf('http') === 0) {
-                    $copy.append('<p class="wi-cta-native-iframe-open" style="margin:10px 0;text-align:center;"><a href="' + String(openSrc).replace(/"/g, '&quot;') + '" target="_blank" rel="noopener noreferrer">Open offer</a></p>');
-                }
-            }
+            wiShowCtaOpenOffer($copy);
         }, 8000);
     }
+
+    /* #FIX13: der Rahmen, der nie kommt, meldet sich ueber `error`. Dann sofort: Stufen-Schleier
+     * abnehmen (der andere Teil dieser Datei besitzt ihn) und den Rueckfall zeigen.
+     * #FUND (Bauer 2026-10-14, gemessen): die erste Fassung suchte `wiCtaCopySelector() + ' iframe'`
+     * INNERHALB der Kopie — die Kopie selbst ist aber der Vorfahre in diesem Selektor, also fand
+     * der Ruf nie einen Rahmen (jQuery-Ereignisse am Rahmen: nur `load`). Deshalb hier ueber alle
+     * Rahmen des Bereichs gehen und ueber `closest()` pruefen, ob einer zu einer CTA-Kopie gehoert. */
+    function wiBindCtaFrameFailure($scope) {
+        var $root = $scope && $scope.length ? $scope : $(document);
+        $root.find('iframe').each(function () {
+            var $iframe = $(this);
+            if (!$iframe.closest(wiCtaCopySelector()).length) {
+                return;
+            }
+            if ($iframe.data('wiCtaFrameFailureBound')) {
+                return;
+            }
+            $iframe.data('wiCtaFrameFailureBound', 1);
+            $iframe.off('error.wiCtaFrameFailure').on('error.wiCtaFrameFailure', function () {
+                if (window.wiCommerceStages && typeof window.wiCommerceStages.disarmAll === 'function') {
+                    window.wiCommerceStages.disarmAll();
+                }
+                wiShowCtaOpenOffer(wiCtaResolveCopy($iframe));
+            });
+        });
+    }
+
+    /* #FIX13: gerufen aus dem CSP-Pfad des anderen Teils (securitypolicyviolation, frame-src).
+     * Getroffen wird die CTA, deren Rahmen diese Adresse laden wollte; laesst sich keine zuordnen,
+     * gilt der Rueckfall fuer jede sichtbare CTA — ein blockierter Rahmen ist nie unsichtbar-los. */
+    window.wiShowCtaOpenForBlockedFrame = function (blockedUri) {
+        var $visible = $();
+        wiEachVisibleCtaCopy(function ($copy) { $visible = $visible.add($copy); });
+        if (!$visible.length) {
+            return;
+        }
+        var $target = $();
+        if (blockedUri) {
+            $visible.each(function () {
+                var $copy = $(this);
+                var src = String($copy.find('iframe').attr('src') || '');
+                if (src && src.indexOf(blockedUri) === 0) {
+                    $target = $target.add($copy);
+                }
+            });
+        }
+        if (!$target.length) {
+            $target = $visible;
+        }
+        $target.each(function () { wiShowCtaOpenOffer($(this)); });
+    };
 
     function tryMarkCtaIframeMounted($iframe) {
         if (!$iframe || !$iframe.length) {
@@ -1429,6 +1727,10 @@
         var $root = $scope && $scope.length ? $scope : $(document);
         $root.find(wiCtaCopySelector()).each(function () {
             var $copy = $(this);
+            /* #FIX13: der Fehler-/Ablehnungsweg haengt NICHT am Lade-Geruest (das ueberspringt
+             * jede Kopie, die schon `wi-cta-copy-has-ready` traegt) — sonst hatte der abgelehnte
+             * Rahmen nie einen Rueckfall. Hier laeuft der Scan ohnehin ueber jede Kopie. */
+            wiBindCtaFrameFailure($copy);
             if (wiCtaCopyIsContentReady($copy)) {
                 wiMarkCtaCopyReady($copy);
                 return;
@@ -1516,6 +1818,8 @@
             $copy.prepend(WI_CTA_IFRAME_LOADING_HTML);
         }
         wiScheduleCtaIframeLoadTimeout($copy);
+        /* #FIX13: der Fehler-/Ablehnungsweg fuer genau diese Kopie — sofort statt nach 8 s. */
+        wiBindCtaFrameFailure($copy);
     }
 
     function wiSyncCtaIframeLoading($container) {
@@ -4374,17 +4678,20 @@
 
         updateCTAControls(liveCtas) {
             const toggleContainer = $('#cta-toggle-container');
+            // ALLE CTA-Kacheln stehen im Raum (Tobias 22.10.: "Leider fehlen die CTAs in der
+            // Leiste. Auch alle CTAs in der Leiste."). Der Zustand wird wieder aus dem DOM gelesen,
+            // weil dort jede Kachel steht.
             const currentStates = {};
 
             // Store current states for comparison
             toggleContainer.find('.cta-toggle').each(function () {
                 const ctaId = $(this).data('cta-id');
                 const toggleBtn = $(this).find('.toggle-btn');
-                const tabText = toggleBtn.find('span').text().replace(/^\d+\.\s*/, ''); // Extract tab text without CTA ID
+                const tabText = toggleBtn.find('span').text().replace(/^\d+\.\s*/, '');
                 currentStates[ctaId] = {
                     position: toggleBtn.data('position'),
                     active: toggleBtn.hasClass('active'),
-                    tabText: tabText
+                    tabText: tabText,
                 };
             });
 
@@ -4531,11 +4838,16 @@
                 bar.appendChild(right);
             }
 
+            // Gescrollt wird die LEISTE: #cta-toggle-container hat display:contents, die Kacheln
+            // sind also direkt Kinder der Leiste und sie ist der eine Scrollbereich (so ist der
+            // Aufbau seit Oktober gedacht). Ein eigener Scrollkasten haette keine Masse.
+            const scroller = () => bar;
             const step = () => {
-                const firstTile = bar.querySelector('#cta-toggle-container .cta-toggle');
+                const sEl = scroller();
+                const firstTile = sEl.querySelector('.cta-toggle');
                 const tileWidth = firstTile ? firstTile.getBoundingClientRect().width : 0;
-                // One CTA tile per click; without a measurable tile a sensible portion of the bar.
-                return tileWidth > 0 ? Math.round(tileWidth) + 8 : Math.max(120, Math.round(bar.clientWidth * 0.8));
+                // One CTA tile per click; without a measurable tile a sensible portion of the row.
+                return tileWidth > 0 ? Math.round(tileWidth) + 8 : Math.max(120, Math.round(sEl.clientWidth * 0.8));
             };
 
             // Idempotent per ELEMENT, not per manager instance. The room loads this file twice
@@ -4558,17 +4870,18 @@
             bindOnce(left, '__wiCtaArrowBound', () => {
                 left.addEventListener('click', (e) => {
                     e.preventDefault();
-                    bar.scrollBy({ left: -step(), behavior: 'smooth' });
+                    scroller().scrollBy({ left: -step(), behavior: 'smooth' });
                 });
             });
             bindOnce(right, '__wiCtaArrowBound', () => {
                 right.addEventListener('click', (e) => {
                     e.preventDefault();
-                    bar.scrollBy({ left: step(), behavior: 'smooth' });
+                    scroller().scrollBy({ left: step(), behavior: 'smooth' });
                 });
             });
             bindOnce(bar, '__wiCtaScrollArrowsWired', () => {
-                bar.addEventListener('scroll', () => this.updateCtaScrollArrows(), { passive: true });
+                const sEl = scroller();
+                if (sEl) { sEl.addEventListener('scroll', () => this.updateCtaScrollArrows(), { passive: true }); }
                 window.addEventListener('resize', () => this.updateCtaScrollArrows());
             });
 
@@ -4593,10 +4906,14 @@
             if (!left || !right) {
                 return;
             }
-            const max = bar.scrollWidth - bar.clientWidth;
+            const sEl = bar;
+            const max = sEl.scrollWidth - sEl.clientWidth;
             const scrollable = max > 4;
-            const atStart = bar.scrollLeft <= 2;
-            const atEnd = bar.scrollLeft >= max - 2;
+            // Die Pfeile erscheinen nur, wenn die Leiste wirklich ueberlaeuft (Tobias 22.10.:
+            // "diese Pfeile braucht es auch nur, wenn wirklich CTAs da sind, die Platz brauchen").
+            bar.classList.toggle('wi-cta-bar-scrollable', scrollable);
+            const atStart = sEl.scrollLeft <= 2;
+            const atEnd = sEl.scrollLeft >= max - 2;
             left.classList.toggle('wi-cta-arrow-disabled', !scrollable || atStart);
             right.classList.toggle('wi-cta-arrow-disabled', !scrollable || atEnd);
             left.disabled = !scrollable || atStart;
@@ -5183,17 +5500,34 @@
 
         ctaIdForStageBlock(block) {
             let node = block;
+            let kandidat = '';
             while (node && node.getAttribute) {
                 const id = String(node.id || '');
-                if (/^(orderBTNCopy|overlayOrderBTNCopy|tab-new-tab-content|overlayCta|wi-cta-)\d+/.test(id)) {
-                    const m = id.match(/(\d+)/);
-                    if (m) {
-                        return m[1];
+                /* #CTA-ohne-Nummer (Tobias 15.10.2026): gemessen im Raum 9403 — die Kette lautete
+                 *   .wi-commerce-cta-stages  →  #orderBTNCopy  (OHNE Ziffer)
+                 *                            →  #orderBTNSidebar6
+                 *                            →  #tab-new-tab-content6
+                 * Das alte Muster verlangte die Ziffer DIREKT nach dem Namen (`orderBTNCopy\d+`),
+                 * traf `orderBTNCopy` also nicht, und der erste Treffer kam erst zwei Ebenen höher —
+                 * gemeldet wurde dann die falsche (oder gar keine) Nummer. Folge: der Host-Klick
+                 * schrieb NICHTS, der Teilnehmer blieb auf Angebot 1 stehen. Gemessen: kein AJAX
+                 * an `webinarignition_update_cta_stage`, `active_stage` blieb 0.
+                 *
+                 * Jetzt wird die ganze Kette gelesen: die ERSTE Zahl, die in einer der bekannten
+                 * Container-Formen steht, gewinnt — die nächste am Block gewinnt vor einer weiter
+                 * oben (der Block selbst weiss am besten, zu welchem CTA er gehört). Findet sich
+                 * keine, ist das Ergebnis weiterhin '' und nichts wird angefasst. */
+                if (id) {
+                    const m = id.match(/^(?:orderBTNCopy|overlayOrderBTNCopy|orderBTNSidebar|tab-new-tab-content|overlayCta|wi-cta-?)[_-]?(\d+)/);
+                    if (m && m[1]) {
+                        if (!kandidat) {
+                            kandidat = m[1];   // die ERSTE gefundene Nummer zählt (am nächsten am Block)
+                        }
                     }
                 }
                 node = node.parentElement;
             }
-            return '';
+            return kandidat;
         }
 
         ctaStageBlocks(ctaId) {

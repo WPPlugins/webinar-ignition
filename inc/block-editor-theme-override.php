@@ -2685,6 +2685,50 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         return ( null === $min ) ? 0.0 : (float) $min;
     }
 
+    /**
+     * Fehlerfarbe für Meldungen im Anmeldeformular (Tobias 2026-10-17).
+     *
+     * Warum: `.payment-errors` braucht eine Farbe, die auf der hellen UND der dunklen
+     * Palette lesbar bleibt — das Rollensystem hat keinen Fehler-Token. Startwert ist
+     * #E5484D (3.9:1 auf Weiß, 4.8:1 auf #131313). Nur wenn eine mittlere Fläche den Wert
+     * schluckt (< 3:1), wird er schrittweise Richtung Weiß/Schwarz verschoben.
+     *
+     * @param string[] $surfaces Flächen, auf denen die Meldung stehen kann (Hex).
+     * @return string Hex-Farbe; leer, wenn keine gültige Fläche bekannt ist.
+     */
+    private static function error_ink_for_surfaces( array $surfaces ): string {
+        $valid = array();
+        foreach ( $surfaces as $surface ) {
+            $surface = (string) $surface;
+            if ( preg_match( '/^#[0-9a-f]{3,8}$/i', $surface ) ) {
+                $valid[] = $surface;
+            }
+        }
+        if ( empty( $valid ) ) {
+            return '';
+        }
+        $base = '#E5484D';
+        if ( self::min_contrast_for_surfaces( $base, $valid ) >= 3.0 ) {
+            return $base;
+        }
+        $towards = ( self::hex_to_luminance( $valid[0] ) < 0.5 ) ? 255 : 0;
+        $rgb     = array(
+            'r' => hexdec( substr( $base, 1, 2 ) ),
+            'g' => hexdec( substr( $base, 3, 2 ) ),
+            'b' => hexdec( substr( $base, 5, 2 ) ),
+        );
+        for ( $step = 0; $step < 6; $step++ ) {
+            foreach ( $rgb as $channel => $value ) {
+                $rgb[ $channel ] = (int) round( $value + ( $towards - $value ) * 0.2 );
+            }
+            $candidate = sprintf( '#%02x%02x%02x', $rgb['r'], $rgb['g'], $rgb['b'] );
+            if ( self::min_contrast_for_surfaces( $candidate, $valid ) >= 3.0 ) {
+                return $candidate;
+            }
+        }
+        return ( 255 === $towards ) ? '#FFFFFF' : '#000000';
+    }
+
     private static function best_ink_for_surfaces( array $surfaces, array $slug_to_hex, array $preferred, float $min_ratio ): string {
         $candidates = [];
         foreach ( $preferred as $slug ) {
@@ -2953,6 +2997,53 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         }
         $css .= $prefix . 'input[type=checkbox],' . $prefix . 'input[type=radio]{accent-color:var(--wi-fse-cta-fill,#32373c);}';
         $css .= $prefix . '.has-wi-surface-background-color:not(.thankyou-page-container),' . $prefix . '.has-wi-surface-alt-background-color:not(.thankyou-page-container){color:var(--wi-fse-card-ink,inherit);}';
+
+        // 2026-10-17 (FSE-Farbguard, Stripe-Karte im Opt-in): Karte und "Powered by Stripe"
+        // standen mit Hell-Fixfarben im Markup (#F9F9F9 / #878787). Auf der dunklen Palette
+        // (base #131313 / contrast #FFFFFF) war das ein heller Balken mit unlesbarem Text,
+        // auf einer hellen Palette ein Fremdkörper. Fläche, Rahmen und Ink kommen jetzt aus
+        // den Rollen — beide Paletten bekommen dasselbe Verhältnis. Das Stripe-iframe selbst
+        // liest dieselben Werte in registration-page.js (getStripeTheme) aus.
+        $pay_bg  = (string) ( $semantic['surface'] ?? '' );
+        $pay_ink = (string) ( $semantic['contrast'] ?? '' );
+        if ( preg_match( '/^#[0-9a-f]{3,8}$/i', $pay_bg ) && preg_match( '/^#[0-9a-f]{3,8}$/i', $pay_ink ) ) {
+            $css .= $prefix . '.wi-pay-card{'
+                . 'background-color:var(--wi-fse-card-bg,' . esc_attr( $pay_bg ) . ')!important;'
+                . 'background-image:none!important;'
+                . 'color:var(--wi-fse-card-ink,' . esc_attr( $pay_ink ) . ')!important;'
+                . '-webkit-text-fill-color:var(--wi-fse-card-ink,' . esc_attr( $pay_ink ) . ')!important;'
+                . '}';
+            // Kinder der Karte (Betrag, Label, Stripe-Zeile) erben denselben Ink — kein
+            // Theme-Rest (z. B. #878787) darf dazwischenfunken. `p`/`svg` stehen mit in der
+            // Liste, weil eine Theme-Regel `p{color:…}` die Vererbung schlägt und das Schloss
+            // mit currentColor malt.
+            $css .= $prefix . '.wi-pay-card :is(label,strong,span,p,small,svg,.wi-stripe-card-element){'
+                . 'color:var(--wi-fse-card-ink,' . esc_attr( $pay_ink ) . ')!important;'
+                . '-webkit-text-fill-color:var(--wi-fse-card-ink,' . esc_attr( $pay_ink ) . ')!important;'
+                . '}';
+            $css .= $prefix . '.wi-pay-card .wi-stripe-card-element{'
+                . 'border-color:color-mix(in srgb,var(--wi-fse-card-ink,' . esc_attr( $pay_ink ) . ') 24%,transparent)!important;'
+                . 'background-color:color-mix(in srgb,var(--wi-fse-card-ink,' . esc_attr( $pay_ink ) . ') 4%,transparent)!important;'
+                . '}';
+        }
+        // Datenschutz-Häkchen: --wi-brand-color ist auf SC-Seiten leer, dadurch blieb ein
+        // weißes 22px-Kästchen stehen. Der Akzent kommt jetzt aus der CTA-Rolle.
+        $css .= $prefix . '#gdpr-pp{accent-color:var(--wi-fse-cta-fill,#4B52FF);}';
+        // Fehlermeldung: das Rollensystem hat keinen Fehler-Token, deshalb ein eigener
+        // Rotwert, der gegen die Flächen der Palette geprüft (und notfalls verschoben) wird.
+        $error_ink = self::error_ink_for_surfaces(
+            array(
+                (string) ( $semantic['surface'] ?? '' ),
+                (string) ( $semantic['surface_alt'] ?? '' ),
+            )
+        );
+        if ( '' !== $error_ink ) {
+            $css .= $prefix . '.wi-paid-checkout{--wi-fse-error:' . esc_attr( $error_ink ) . ';}';
+            $css .= $prefix . '.wi-paid-checkout .payment-errors{'
+                . 'color:' . esc_attr( $error_ink ) . '!important;'
+                . '-webkit-text-fill-color:' . esc_attr( $error_ink ) . '!important;'
+                . '}';
+        }
 
         // 2026-09-24 (FSE-Farbguard repair): LEGACY theme-preset surfaces. Registration rows/cards
         // that still carry `has-accent-5-background-color` (the old "mint hero"), `has-accent-2-…`

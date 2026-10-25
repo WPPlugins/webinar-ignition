@@ -670,6 +670,11 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 				// Undo-Zeile (der Apply-Bubble-Undo ueberlebt den Reload nicht). Backend-Editor
 				// (surface 'editor'): immer false — der Ziel-Post haengt am aktiven Tab.
 				'undoAvailable' => wi_frontend_edit_agent_undo_available( (int) $resolved['webinar_id'], (string) $resolved['surface'] ),
+				// VERSIONS-GATE (Tobias 2026-10-15): der EINE Versions-Hinweis aus
+				// inc/wi-agent-version-notice.php. null, wenn nichts ansteht — dann zeigt der
+				// Mini keinen Banner (Default: kein Byte Unterschied). Traegt Text + fertige Chips,
+				// damit das JS nur rendert und nichts entscheidet.
+				'versionNotice' => wi_agent_version_notice(),
 				'i18n'      => array(
 					'open'        => __( 'Edit webinar', 'webinar-ignition' ),
 					'title'       => __( 'Edit this webinar', 'webinar-ignition' ),
@@ -714,6 +719,12 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 					'appliedReload' => __( 'Applied — reloading to show it…', 'webinar-ignition' ),
 					'appliedDone' => __( 'Done — the change is saved. Reload to show it.', 'webinar-ignition' ),
 					'hardReload'  => __( 'Reload to show it', 'webinar-ignition' ),
+					// VERSIONS-GATE (Tobias 2026-10-15): sekundaerer Reload-Knopf im Versions-Banner.
+					// Nutzt denselben ?wi_refresh-Cache-Bust wie #hardreload (feaHardReload), damit
+					// der Kunde nach dem Update wirklich die neue Fassung sieht statt die alte aus
+					// Breeze/nginx/bfcache. Eigener Text (nicht 'hardReload'), weil dort "to show it"
+					// an eine Aenderung gebunden ist — hier geht es um die neue Plugin-Fassung.
+					'versionReload' => __( 'Reload the page', 'webinar-ignition' ),
 					'nothingChanged' => __( 'Nothing was changed. Please tell me again more precisely what you want changed.', 'webinar-ignition' ),
 					'controlNeedsConfirm' => __( 'This change needs your confirmation — open it in the studio.', 'webinar-ignition' ),
 					'pencilDate'  => __( 'Change the date, time, timezone or format to …', 'webinar-ignition' ),

@@ -384,6 +384,38 @@ function wi_mcp_server_handle( WP_REST_Request $request ) {
 }
 
 /**
+ * The one rule both transports use: which channel value may be written down.
+ *
+ * Prüfbericht 2026-10-24. Der Connector schickt `wi_channel` mit jeder Anfrage, und die Site
+ * merkt sich den ERSTEN Wert dauerhaft (siehe wi_mcp_server_handle_message()). Die
+ * Verbindungsadresse der Landingpage lautet `https://mcp.webinarignition.com?src=site-<vid>`;
+ * `<vid>` ist eine Zufallskennung JE BESUCH und dient unserer eigenen Statistik. Kam ein
+ * Gastgeber ueber die Website, war `site-a1b2c3…` der erste Wert, den die Site je sah, und
+ * damit fuer immer ihr Kanal. Die Kette Kanal → Site → Einkauf zeigte dann auf eine Kennung,
+ * die niemand lesen kann, statt auf `chatgpt` oder `claude`.
+ *
+ * Deshalb wird hier entschieden, was ein Kanal IST: nicht leer, ohne das Praefix `site-` und
+ * hoechstens 32 Zeichen (so lang wie die Spalte, die den Wert spaeter traegt). Alles andere
+ * ergibt '' und die Site speichert nichts. "Unbekannt" ist wahr, ein falscher Kanal ist es
+ * nicht.
+ *
+ * @param mixed $value Rohwert aus `wi_channel`.
+ * @return string Brauchbarer Kanal, oder '' wenn keiner.
+ */
+function wi_mcp_server_usable_channel( $value ) {
+	$channel = sanitize_key( (string) $value );
+
+	if ( '' === $channel || strlen( $channel ) > 32 ) {
+		return '';
+	}
+	if ( 0 === strpos( $channel, 'site-' ) ) {
+		return '';
+	}
+
+	return $channel;
+}
+
+/**
  * A JSON-RPC message run without HTTP — the same handler the endpoint uses.
  *
  * The outbound channel (inc/wi-mcp-outbound.php) receives requests the site polls for and
@@ -401,6 +433,34 @@ function wi_mcp_server_handle_message( $message ) {
 			-32700,
 			__( 'This request could not be read as JSON.', 'webinar-ignition' )
 		);
+	}
+
+	// Kanal-Herkunft (Etappe 10, 2026-10-24).
+	//
+	// Der Connector (mcp.webinarignition.com) haengt an JEDE Anfrage `wi_channel` — den Kanal,
+	// ueber den der Gastgeber gekommen ist (`?src=chatgpt`, `claude`, `smithery`, …). Bis heute
+	// kannte diesen Wert nur die Statistik des Connectors; die Site erfuhr ihn nie, und im
+	// Groundhogg-Feld `lead_source` stand deshalb hoechstens csv, Portal oder Email, nie der
+	// Kanal. Hier wird er zum ersten Mal greifbar: der ERSTE Aufruf mit einem Wert wird
+	// gemerkt, spaetere ueberschreiben ihn nicht (der Gastgeber bleibt der Kanal, ueber den er
+	// wirklich kam), und ein zweiter Kanal kann den ersten nicht mehr verdraengen.
+	//
+	// Bewusst billig: ein Options-Lookup (autoload=false, zwischengespeichert), kein
+	// Schreibvorgang pro Aufruf, keine neue Tabelle, kein Personenbezug. Leer heisst
+	// nichts speichern — eine Site, die nie ueber den Connector erreicht wurde, behaelt keinen
+	// erfundenen Kanal. Der Wert geht spaeter in wi-usage-insights.php / -session.php mit.
+	//
+	// Prüfbericht 2026-10-24: gespeichert wird nur ein Wert, der ein Kanal IST. Die
+	// Landingpage gibt `?src=site-<vid>` aus (Zufallskennung je Besuch, fuer unsere eigene
+	// Statistik). Ohne diese Sperre war das der erste Wert, den die Site je sah, und sie
+	// behielt ihn dauerhaft (`site-a1b2c3…` statt `chatgpt`). Weil ausschliesslich der ERSTE
+	// Wert zaehlt, ist ein falscher erster Wert nicht mehr zu korrigieren; deshalb steht die
+	// Pruefung (wi_mcp_server_usable_channel) VOR dem Speichern und nicht danach.
+	if ( ! empty( $message['wi_channel'] ) ) {
+		$wi_incoming_channel = wi_mcp_server_usable_channel( $message['wi_channel'] );
+		if ( '' !== $wi_incoming_channel && '' === (string) get_option( 'wi_mcp_channel', '' ) ) {
+			update_option( 'wi_mcp_channel', $wi_incoming_channel, false );
+		}
 	}
 
 	// MCP 2025-06-18 dropped JSON-RPC batching. A client that still sends an

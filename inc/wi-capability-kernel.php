@@ -17,6 +17,76 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once __DIR__ . '/wi-capability-kernel-part2.php';
 
+if ( ! function_exists( 'wi_known_shortcodes' ) ) {
+	/**
+	 * ALLE Shortcode-Tags, die WebinarIgnition selbst registriert — EINE Quelle, keine zweite
+	 * Liste (#wi_replace_text page_code, Tobias 2026-10-15).
+	 *
+	 * WARUM aus dem Quelltext gelesen statt als Array gepflegt: die Liste der eigenen Tags steht
+	 * schon im Plugin (29x `add_shortcode(` in inc/*.php). Eine von Hand gepflegte Zweitliste
+	 * waere bei der naechsten neuen Kurzform still falsch — und dann wuerde ein eigener Shortcode
+	 * als fremd abgelehnt (oder schlimmer: ein fremder als eigener behandelt). Gelesen wird genau
+	 * EINMAL pro Request, und nur wenn ein page_code-Aufruf den Abgleich braucht.
+	 *
+	 * Rueckfall, falls das Dateisystem-Lesen scheitert: ein Tag gilt auch dann als unserer, wenn
+	 * WordPress ihn registriert hat UND der Callback nachweislich hier liegt (Klasse
+	 * Webinarignition* bzw. WebinarignitionPowerupsShortcodes oder Funktion mit Praefix
+	 * wi_/webinarignition_).
+	 *
+	 * @return array<string,string> Tag (klein) => Quelle (Datei) bzw. "registered"
+	 */
+	function wi_known_shortcodes() {
+		static $tags = null;
+		if ( is_array( $tags ) ) {
+			return $tags;
+		}
+		$tags = array();
+
+		if ( defined( 'WEBINARIGNITION_PATH' ) ) {
+			$files = glob( trailingslashit( WEBINARIGNITION_PATH ) . 'inc/*.php' );
+			if ( is_array( $files ) ) {
+				foreach ( $files as $file ) {
+					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+					$source = @file_get_contents( $file );
+					if ( ! is_string( $source ) || '' === $source ) {
+						continue;
+					}
+					if ( preg_match_all( "/add_shortcode\(\s*['\"]([A-Za-z0-9_\-]+)['\"]/", $source, $m ) ) {
+						foreach ( $m[1] as $tag ) {
+							$tags[ strtolower( (string) $tag ) ] = (string) $file;
+						}
+					}
+				}
+			}
+		}
+
+		// Rueckfall/Ergaenzung: registrierte Tags mit nachweislich eigenem Callback.
+		global $shortcode_tags;
+		if ( is_array( $shortcode_tags ) ) {
+			foreach ( $shortcode_tags as $tag => $cb ) {
+				$tag_l = strtolower( (string) $tag );
+				if ( isset( $tags[ $tag_l ] ) ) {
+					continue;
+				}
+				$owner = '';
+				if ( is_array( $cb ) && isset( $cb[0] ) && is_string( $cb[0] ) ) {
+					$owner = (string) $cb[0];
+				} elseif ( is_string( $cb ) ) {
+					$owner = $cb;
+				}
+				if ( '' === $owner ) {
+					continue;
+				}
+				if ( 0 === stripos( $owner, 'Webinarignition' ) || 0 === stripos( $owner, 'webinarignition_' ) || 0 === stripos( $owner, 'wi_' ) ) {
+					$tags[ $tag_l ] = 'registered';
+				}
+			}
+		}
+
+		return $tags;
+	}
+}
+
 class WI_Capability_Kernel {
 	use WI_Capability_Kernel_Part2;
 
@@ -151,6 +221,14 @@ class WI_Capability_Kernel {
 	 * can never carry that consent. The step then reaches invoke(), is refused with
 	 * needs_confirm and nothing is written; the chat relays the refusal and asks the host.
 	 *
+	 * #FUND4 (Prüfer 2026-10-14): wi_explainer_video belongs here for the same reason, one step
+	 * further: it SPENDS REAL MONEY on the host's provider account (MiniMax-H3 through engy,
+	 * ~$0.03 per produced second) and every run is a NEW task — a second call is not the same
+	 * clip again, it is a second charge. A plan the host approved for its CONTENT ("improve my
+	 * webinar, then add the reminders") must never start a paid video clip as a side effect.
+	 * wi_explainer_video_cancel is listed too: the same plan consent must not delete the host's
+	 * finished clip and its stored video file at the provider.
+	 *
 	 * Deliberately NO separate pending-confirm transient (a first call storing tool+args hash,
 	 * the confirming call having to match it): it would live in the SAME single choke-point
 	 * that already enforces confirm, add TTL/multisite state to maintain, and would still be
@@ -160,7 +238,7 @@ class WI_Capability_Kernel {
 	 *
 	 * @var string[]
 	 */
-	const PLAN_STEP_NEVER_AUTO_CONFIRM = array( 'wi_update_advanced_settings' );
+	const PLAN_STEP_NEVER_AUTO_CONFIRM = array( 'wi_update_advanced_settings', 'wi_explainer_video', 'wi_explainer_video_cancel' );
 
 	/**
 	 * Register the built-in tools. Safe to call repeatedly.
@@ -548,6 +626,29 @@ class WI_Capability_Kernel {
 			)
 		);
 
+		// #FUND5 (Prüfer 2026-10-14): the third step of the same capability — stop the clip again.
+		// wi_explainer_video_cancel() existed but had no caller (no panel button, no tool), so the
+		// panel could start a paid clip it could not stop, and the "twenty clips are full" answer
+		// only said "wait". One call, the same one the panel button uses.
+		//
+		// It DELETES at the provider: a queued task cancels at no charge, a finished task loses its
+		// video file with it. That is why it needs the host's own confirmation like the submit does,
+		// and why it is in PLAN_STEP_NEVER_AUTO_CONFIRM as well — a plan must not delete a clip.
+		self::register(
+			'wi_explainer_video_cancel',
+			array(
+				'scope'         => 'control',
+				'needs_confirm' => true,
+				'description'   => 'Stops or deletes the explainer clip of a webinar at the video service (MiniMax-H3 through engy): DELETE on the task. While the task is still queued or running this is the way out of the queue — a queued task has produced nothing and is cancelled at no charge; a task that is already producing may still be billed for the seconds it produced. On a clip that is already FINISHED the same call deletes the task AND the video file with it, so the 24-hour link stops working and the clip is gone — only do that when the host really wants it gone. Nothing in the room changes. Read the state first with wi_explainer_video_status and tell the host which of the two cases he is in.',
+				'args'          => array(
+					'id'      => 'int — the campaign whose clip should be cancelled (optional when task_id is given). It is only used to find the stored task.',
+					'task_id' => 'string — the task id of the clip, when it is known (optional).',
+					'confirm' => 'bool — must be true; the host has to confirm this before it runs (required)',
+				),
+				'callback'      => array( __CLASS__, 'tool_explainer_video_cancel' ),
+			)
+		);
+
 		// #B11 (2026-08-30, extended 2026-08-31): 100ms connection + full setup over the chat.
 		// Writes the install-wide 100ms credentials exactly like the wp-admin form
 		// (inc/callback2.php ~3626), saves the template id + subdomain, switches a campaign's
@@ -662,7 +763,7 @@ class WI_Capability_Kernel {
 			'wi_reg_page_edit',
 			array(
 				'scope'       => 'content',
-				'description' => 'Change one block on the campaign\'s registration or thank-you page: set "text" for a text block (paragraph/heading/list-item/quote/button) or "image_url" (+ image_alt/image_id) for an image block. The block is addressed by its path from wi_reg_page_blocks. This is exactly what a host does in the Gutenberg editor — participants see the change on their next visit. ALTERNATIVELY pass "page_title" (and no path) to change the VISIBLE PAGE HEADING — the WordPress page title shown above the content (the heading of a page built from shortcodes, which has no editable heading block); participants see it on their next visit.',
+				'description' => 'Change one block on the campaign\'s registration or thank-you page: set "text" for a text block (paragraph/heading/list-item/quote/button) or "image_url" (+ image_alt/image_id) for an image block. The block is addressed by its path from wi_reg_page_blocks. This is exactly what a host does in the Gutenberg editor — participants see the change on their next visit. A block that carries its own formatting (bold, link) never loses it silently: plain text replaces only that text, and when the spot is not unambiguous the call refuses with code "formatting_would_be_lost" and writes nothing (name only the piece that should change, or send the new text with the formatting you want to keep). ALTERNATIVELY pass "page_title" (and no path) to change the VISIBLE PAGE HEADING — the WordPress page title shown above the content (the heading of a page built from shortcodes, which has no editable heading block); participants see it on their next visit.',
 				'args'        => array(
 					'id'        => 'int — campaign id (required)',
 					'surface'   => 'string — "registration" (default), "thankyou" or "webinar" — which page to edit.',
@@ -692,13 +793,14 @@ class WI_Capability_Kernel {
 			'wi_replace_text',
 			array(
 				'scope'       => 'content',
-				'description' => 'Replace ONE existing text at exactly one place, without regenerating the webinar. target "page_block" replaces a single Gutenberg block on the page: "find" must be the block\'s CURRENT visible text in full (paragraph/heading/list-item/quote/button), the whole block is rewritten. If several blocks carry that exact text the call refuses with code "ambiguous" and lists the candidate paths, and if it stands nowhere it answers "not_found" — it never guesses and never touches another block. target "journey_field" does a deterministic find/replace across the campaign\'s own copy (landing, sales copy, headlines, confirmation and reminder mail subjects/bodies, countdown, and the thank-you page TITLE): every place "find" stands verbatim is replaced, no model runs. target "notes" changes the host\'s own NOTE LEDGER of this conversation: find = ONE note line verbatim, value = its new wording, and an EMPTY value STRIKES that line — the one honest way to remove a fact the host no longer wants (the ledger itself stays append-only for NEW facts). The ledger belongs to the running conversation; a direct call without one (for example from an MCP client) is refused with code "notes_ledger_unavailable" instead of guessing. target "page_heading" sets the visible page heading (the WordPress page title above the content) and ignores "find". "value" is taken verbatim (only sanitized for the field: HTML fields via wp_kses_post, plain text keeps its line breaks). "changed" is only reported when a FRESH read-back shows the new text; a missing/ambiguous hit or a dirty wp-admin editor leaves everything as it was.',
+				'description' => 'Replace ONE existing text at exactly one place, without regenerating the webinar. target "page_block" replaces a single Gutenberg block on the page: "find" must be the block\'s CURRENT visible text in full (paragraph/heading/list-item/quote/button), the whole block is rewritten. A line that carries its own formatting (bold, link) is never silently flattened: when the new text brings no markup, only the named piece of the line is replaced, and when the text crosses that formatting the call refuses with code "formatting_would_be_lost" and writes nothing (then name the exact piece that should change, or use target "page_code"). If several blocks carry that exact text the call refuses with code "ambiguous" and lists the candidate paths, and if it stands nowhere it answers "not_found" — it never guesses and never touches another block. target "page_code" changes the text INSIDE the page\'s raw code (post_content) itself — the way for everything the block route cannot address: a line inside hand-written/builder HTML, a bullet, a quote, a review, a whole shortcode-built page. "find" is the current text verbatim, exactly that one spot is replaced and every other byte of the page stays as it was. It also knows WHOSE shortcode the text sits in: text inside ANOTHER plugin\'s shortcode is refused with code "foreign_shortcode", that shortcode\'s name and nothing written (that text is stored and rendered by the other plugin — change it there), text inside one of WebinarIgnition\'s own shortcodes is not written into the page at all but into the campaign FIELD behind that shortcode (mode "own_shortcode_field", the answer names the field), and when that field cannot be told apart it refuses honestly with "own_shortcode_unknown_field" naming the shortcode. With all:true EVERY literal hit outside shortcodes is replaced; without it exactly one hit is required and several hits answer "ambiguous" (never a guess). A missing hit answers "not_found". target "journey_field" does a deterministic find/replace across the campaign\'s own copy (landing, sales copy, headlines, confirmation and reminder mail subjects/bodies, countdown, and the thank-you page TITLE): every place "find" stands verbatim is replaced, no model runs. target "notes" changes the host\'s own NOTE LEDGER of this conversation: find = ONE note line verbatim, value = its new wording, and an EMPTY value STRIKES that line — the one honest way to remove a fact the host no longer wants (the ledger itself stays append-only for NEW facts). The ledger belongs to the running conversation; a direct call without one (for example from an MCP client) is refused with code "notes_ledger_unavailable" instead of guessing. target "page_heading" sets the visible page heading (the WordPress page title above the content) and ignores "find". "value" is taken verbatim (only sanitized for the field: HTML fields via wp_kses_post, plain text keeps its line breaks). "changed" is only reported when a FRESH read-back shows the new text; a missing/ambiguous hit or a dirty wp-admin editor leaves everything as it was.',
 				'args'        => array(
 					'id'      => 'int — campaign id (required)',
-					'target'  => 'string — "page_block" (one block on the page; find = its current visible text in full), "journey_field" (find/replace across the campaign copy: landing, mails, countdown, thank-you), "notes" (ONE line of the host\'s note ledger; an empty value deletes it) or "page_heading" (the visible page title above the content; find is ignored) (required)',
-					'find'    => 'string — the EXACT current text to replace, verbatim. Required for page_block, journey_field and notes; ignored for page_heading.',
-					'value'   => 'string — the new text, taken verbatim (only sanitized for the field). Required for page_block/journey_field/page_heading; for target "notes" an EMPTY value deletes that note line.',
-					'surface' => 'string — "registration" (default), "thankyou" or "webinar" — which page for page_block/page_heading.',
+					'target'  => 'string — "page_block" (one block on the page; find = its current visible text in full), "page_code" (the page\'s raw code: any text outside shortcodes, and the campaign field behind WebinarIgnition\'s own shortcodes), "journey_field" (find/replace across the campaign copy: landing, mails, countdown, thank-you), "notes" (ONE line of the host\'s note ledger; an empty value deletes it) or "page_heading" (the visible page title above the content; find is ignored) (required)',
+					'find'    => 'string — the EXACT current text to replace, verbatim. Required for page_block, page_code, journey_field and notes; ignored for page_heading.',
+					'value'   => 'string — the new text, taken verbatim (only sanitized for the field). Required for page_block/page_code/journey_field/page_heading; for target "notes" an EMPTY value deletes that note line.',
+					'surface' => 'string — "registration" (default), "thankyou" or "webinar" — which page for page_block/page_code/page_heading.',
+					'all'     => 'bool — target "page_code" only: replace EVERY literal hit outside shortcodes (default false = exactly one hit is required, several hits refuse with "ambiguous").',
 					'confirm' => 'bool — the host confirmed overwriting unsaved wp-admin changes on this campaign (only needed after code "admin_editing").',
 				),
 				'callback'    => array( __CLASS__, 'tool_replace_text' ),
@@ -1415,6 +1517,22 @@ class WI_Capability_Kernel {
 			)
 		);
 
+		// #Geld (2026-10-20): was das Webinar eingebracht hat — je Waehrung und je Angebots-Stufe.
+		// Grundlage sind dieselben Sale-Zeilen wie die Dashboard-Anzeige: Summe und Verteilung
+		// koennen nicht auseinanderlaufen. Read-only, keine Personendaten, nicht lizenzgebunden.
+		self::register(
+			'wi_get_revenue',
+			array(
+				'scope'       => 'read',
+				'description' => 'Read what a webinar earned: paid orders and the amount per currency, open orders, refunds — and which offer tier (product) sold how often and for how much. Money comes from the host\'s own shop (WooCommerce or another connected shop). Never adds two currencies together. Without an id it reads every webinar that has sales. Never returns registrant data.',
+				'args'        => array(
+					'id'    => 'int — campaign id to read (optional; omit it to read all webinars with sales)',
+					'limit' => 'int — how many webinars to read when no id is given, 1-50 (optional, default 10)',
+				),
+				'callback'    => array( __CLASS__, 'tool_get_revenue' ),
+			)
+		);
+
 		self::register(
 			'wi_test_autoresponder',
 			array(
@@ -1905,6 +2023,15 @@ class WI_Capability_Kernel {
 				'surface'     => 'gutenberg',
 				'annotations' => array( 'readonly' => true, 'destructive' => false, 'idempotent' => true ),
 			),
+			// #FUND5 (Prüfer 2026-10-14): the honest stop. Destructive is TRUE here and not on the
+			// submit: deleting at the provider removes the task and — on a finished clip — the video
+			// file itself, and that cannot be undone. Idempotent: deleting a task that is already
+			// gone answers the same way. No rate floor: a delete spends nothing, and a stuck queue
+			// must be clearable without a brake.
+			'wi_explainer_video_cancel'   => array(
+				'surface'     => 'gutenberg',
+				'annotations' => array( 'readonly' => false, 'destructive' => true, 'idempotent' => true ),
+			),
 			'wi_configure_daily'          => array( 'surface' => 'config', 'rate_floor' => array( 'bucket' => 'configure_daily_room', 'max' => 5, 'window' => 600, 'only_field' => 'create_room', 'refusal' => 'Five Daily rooms have already been created in the last ten minutes, and each room stays active on the Daily account. Pausing here — tell the host which room to use and ask before creating another.' ) ),
 			'wi_daily_status'             => array( 'surface' => 'config' ),
 			'wi_check_iframe'             => array( 'surface' => 'config' ),
@@ -2063,9 +2190,10 @@ class WI_Capability_Kernel {
 		// 'confirm' as an argument sets a trap for itself. apply_plan() feeds `confirm => true` into
 		// exactly those steps (#A1440); unsupported_arg_keys() would then refuse the very control step
 		// the host just approved, with "No capability exists yet for: confirm". Measured on staging
-		// 4.17.189: the trap is currently EMPTY — all three real needs_confirm tools (wi_master_switch,
-		// wi_room_switch, wi_delete_webhook) declare it, so this line changes today's catalog by
-		// nothing. It keeps the next tool from stepping into it.
+		// 4.17.189: the trap was EMPTY then — every needs_confirm tool also declared it — and this
+		// line keeps it that way for the next tool instead of relying on every author remembering.
+		// (#FUND4, Prüfer 2026-10-14: the "all three real needs_confirm tools" count in the older
+		// wording was already stale; the rule is the point, not the list.)
 		if ( $needs_confirm && ! isset( $args['confirm'] ) ) {
 			$args['confirm'] = 'bool — must be true; the host has to confirm this before it runs (required)';
 		}
@@ -8509,6 +8637,27 @@ class WI_Capability_Kernel {
 			return self::error( wi_explainer_video_unavailable_notice(), 'no_key' );
 		}
 
+		// #FUND1 (Prüfer 2026-10-14): ONE campaign, ONE clip — the same guard the panel walks
+		// through (wi_explainer_video_running_task(), so both doors ask ONE question). A second
+		// submit while the first is still queued or running does not make a second clip beside it;
+		// it OVERWRITES the stored task, and the first paid clip becomes unfindable while it is
+		// still running and being billed. Refuse here, name the task, and leave the state alone.
+		if ( function_exists( 'wi_explainer_video_running_task' ) ) {
+			$running = wi_explainer_video_running_task( $id );
+			if ( ! empty( $running ) ) {
+				$running_id = isset( $running['task_id'] ) ? (string) $running['task_id'] : '';
+				return self::error(
+					sprintf(
+						'Webinar %1$d already has a clip that is still %2$s (task %3$s). Nothing was started and nothing was charged a second time. Read it with wi_explainer_video_status, or stop it with wi_explainer_video_cancel, and ask the host before starting another one.',
+						$id,
+						wi_explainer_video_status_label( isset( $running['status'] ) ? (string) $running['status'] : '' ),
+						'' !== $running_id ? $running_id : 'unknown'
+					),
+					'task_still_running'
+				);
+			}
+		}
+
 		$prompt  = isset( $args['prompt'] ) ? (string) $args['prompt'] : '';
 		$seconds = isset( $args['seconds'] ) ? $args['seconds'] : WI_EXPLAINER_VIDEO_DEFAULT_SECONDS;
 
@@ -8652,6 +8801,90 @@ class WI_Capability_Kernel {
 						: 'The clip did not finish. Tell the host the reason above and offer a new attempt with a changed description.' ),
 				'state'         => $state,
 				'changed_room'  => false,
+			)
+		);
+	}
+
+	/**
+	 * Stop or delete this webinar's explainer clip (Tobias 2026-10-14).
+	 *
+	 * Thin like the other two: it reads the stored task and hands the task id to the SAME one step
+	 * the panel button calls (wi_explainer_video_cancel(), inc/wi-explainer-video.php). The state
+	 * is passed along because the SENTENCE depends on it — a queued task is cancelled at no
+	 * charge, a running one may still be billed for what it produced, and a finished one loses its
+	 * video file with the delete. Promising "free" for all three would be a lie.
+	 *
+	 * The reply carries 'cancelled' — true means the provider confirmed the DELETE. After that the
+	 * task no longer exists there, so the stored task id is cleared: polling it would only produce
+	 * a 404. Nothing in the room changes.
+	 *
+	 * @param array $args Tool args.
+	 * @return array
+	 */
+	public static function tool_explainer_video_cancel( $args ) {
+		if ( ! function_exists( 'wi_explainer_video_cancel' ) || ! function_exists( 'wi_explainer_video_state_get' ) ) {
+			return self::error(
+				'The explainer-video path is not available on this install (its file is missing).',
+				'explainer_video_unavailable'
+			);
+		}
+		if ( ! function_exists( 'wi_explainer_video_provider_available' ) || ! wi_explainer_video_provider_available() ) {
+			return self::error( wi_explainer_video_unavailable_notice(), 'no_key' );
+		}
+
+		$id      = isset( $args['id'] ) ? absint( $args['id'] ) : 0;
+		$task_id = isset( $args['task_id'] ) ? sanitize_text_field( (string) $args['task_id'] ) : '';
+
+		$known = ( $id > 0 ) ? wi_explainer_video_state_get( $id ) : array();
+		if ( '' === $task_id && isset( $known['task_id'] ) ) {
+			$task_id = (string) $known['task_id'];
+		}
+		if ( '' === $task_id ) {
+			return self::error(
+				'No explainer clip was started for this webinar yet, so there is nothing to cancel.',
+				'no_task_id'
+			);
+		}
+
+		// What the task was in decides the sentence — never guessed, always the stored state.
+		$status = isset( $known['status'] ) ? (string) $known['status'] : '';
+
+		$result = wi_explainer_video_cancel( $task_id, $status );
+		if ( empty( $result['ok'] ) ) {
+			return self::error(
+				isset( $result['notice'] ) ? (string) $result['notice'] : 'The clip could not be cancelled.',
+				isset( $result['code'] ) && '' !== (string) $result['code'] ? (string) $result['code'] : 'explainer_video_cancel_failed'
+			);
+		}
+
+		$state = array();
+		if ( $id > 0 ) {
+			// The task is gone at the provider: keeping its id would only make the next poll fail.
+			$state = wi_explainer_video_state_put(
+				$id,
+				array(
+					'task_id'    => '',
+					'status'     => 'cancelled',
+					'notice'     => (string) $result['notice'],
+					'url'        => '',
+					'expires_at' => 0,
+					'code'       => '',
+				)
+			);
+		}
+
+		return self::ok(
+			array(
+				'id'           => $id,
+				// THE key the caller must read: true = the provider really deleted the task.
+				'cancelled'    => true,
+				'task_id'      => $task_id,
+				'was_status'   => $status,
+				'notice'       => (string) $result['notice'],
+				'next_step'    => 'The task no longer exists at the video service, so asking for its state would fail — do not poll it. A new clip can be started with wi_explainer_video (the host decides, and it costs money again).',
+				'state'        => $state,
+				// What the room looks like after this call — nothing was touched there.
+				'changed_room' => false,
 			)
 		);
 	}
@@ -9386,6 +9619,15 @@ class WI_Capability_Kernel {
 			return self::error( sprintf( 'Page %d not found.', $pid ) );
 		}
 		$blocks = function_exists( 'wi_gb_flatten_blocks' ) ? wi_gb_flatten_blocks( $post->post_content ) : array();
+		// Pruefer-Fund MITTEL-6 (2026-10-17): `raw` (byte-gleiches innerHTML) ist ein Beweis-Feld
+		// fuer den Schreibpfad, kein Angebot an das Modell. In der Tool-Antwort trage jeder Block
+		// nur, was er vorher auch trug — sonst wandert bei jeder Bestandsaufnahme der komplette
+		// Shortcode-Markup mit (Token, Kosten, rohe Attribute, die das Modell nie sah).
+		foreach ( $blocks as $wi_bk => $wi_b ) {
+			if ( is_array( $wi_b ) && array_key_exists( 'raw', $wi_b ) ) {
+				unset( $blocks[ $wi_bk ]['raw'] );
+			}
+		}
 		return self::ok(
 			array(
 				'id'         => $id,
@@ -9477,6 +9719,7 @@ class WI_Capability_Kernel {
 					'page_title' => $fresh_title,
 					'updated'    => array( 'page_title' ),
 					'page_url'   => (string) get_permalink( $pid ),
+					'visible'    => self::page_render_visibility( $pid, $fresh_title ),
 				)
 			);
 		}
@@ -9512,11 +9755,63 @@ class WI_Capability_Kernel {
 			return self::error( 'Pass text (for a text block) or image_url (for an image block).' );
 		}
 
-		$res = function_exists( 'wi_gb_edit_block_in_content' )
-			? wi_gb_edit_block_in_content( $post->post_content, $path, $changes )
-			: array( 'ok' => false, 'error' => 'Gutenberg access is not available.' );
+		// #Format-Schutz (Tobias 2026-10-15): dieselbe Pruefung wie in wi_replace_text
+		// target "page_block". Eine Zeile, die eigenes Markup traegt (fett/Link/…), darf es nicht
+		// still verlieren, wenn hier ein Ganz-Block-Text ohne Markup ankommt. Dann wird NUR der
+		// genannte Textknoten ersetzt (Teil-Weg, alles daneben byte-gleich); geht das nicht
+		// eindeutig, wird ehrlich abgelehnt (formatting_would_be_lost, nichts geschrieben).
+		//
+		// Nur bei einer REINEN Text-Aenderung: kommen Bild-Felder mit, entscheidet weiter der
+		// bisherige Weg — sonst wuerde eine Umleitung die Bild-Aenderung still ueberspringen.
+		$wi_text_only = ( isset( $changes['text'] ) && 1 === count( $changes ) );
+		$wi_before    = '';
+		$wi_guard     = array( 'action' => 'whole' );
+		if ( $wi_text_only ) {
+			$wi_guard  = self::text_guard_whole_block( $post->post_content, $path, (string) $changes['text'] );
+			$wi_before = isset( $wi_guard['block_html'] ) ? (string) $wi_guard['block_html'] : '';
+			if ( 'refuse' === $wi_guard['action'] ) {
+				return array(
+					'ok'         => false,
+					'error'      => (string) $wi_guard['error'],
+					'code'       => 'formatting_would_be_lost',
+					'path'       => $path,
+					'formatting' => isset( $wi_guard['formatting'] ) ? (string) $wi_guard['formatting'] : '',
+				);
+			}
+		}
+
+		if ( $wi_text_only && 'part' === $wi_guard['action'] ) {
+			// Umleitung auf den Teil-Weg: derselbe Wert, derselbe Pfad, nur der Anker ist der
+			// sichtbare Alt-Text. Der Rest der Zeile bleibt unberuehrt.
+			$wi_part_value = trim( (string) wp_kses_post( (string) $changes['text'] ) );
+			if ( '' === $wi_part_value ) {
+				return self::error( 'text: after sanitizing for this field nothing would remain. Nothing was changed.', 'invalid_value' );
+			}
+			$res = self::replace_text_edit_part_in_content( $post->post_content, $path, (string) $wi_guard['needle'], $wi_part_value );
+		} else {
+			$res = function_exists( 'wi_gb_edit_block_in_content' )
+				? wi_gb_edit_block_in_content( $post->post_content, $path, $changes )
+				: array( 'ok' => false, 'error' => 'Gutenberg access is not available.' );
+		}
 		if ( empty( $res['ok'] ) ) {
 			return self::error( isset( $res['error'] ) ? $res['error'] : 'Block edit failed.', 'block_edit_failed' );
+		}
+		// #Format-Schutz: Ruecklese-Tor VOR dem Schreiben, fuer beide Wege: keine Formatierung der
+		// Zeile darf durch diesen Write verschwinden.
+		if ( $wi_text_only && isset( $res['content'] ) ) {
+			$wi_lost = self::text_guard_lost_tags( $wi_before, (string) $res['content'], $path );
+			if ( ! empty( $wi_lost ) ) {
+				return array(
+					'ok'         => false,
+					'error'      => sprintf(
+						'This line would lose its own formatting (%1$s) and the new text does not bring it back. Nothing was written. Send the new text with the formatting you want to keep (%1$s), name only the piece that should change, or rewrite the whole line through the raw page code (target "page_code").',
+						self::text_guard_label( $wi_lost )
+					),
+					'code'       => 'formatting_lost',
+					'path'       => $path,
+					'formatting' => self::text_guard_label( $wi_lost ),
+				);
+			}
 		}
 
 		$updated = wp_update_post(
@@ -9529,7 +9824,27 @@ class WI_Capability_Kernel {
 		if ( is_wp_error( $updated ) ) {
 			return self::error( 'Could not save the page: ' . $updated->get_error_message(), 'save_failed' );
 		}
+		// #Format-Schutz: Ruecklese-Tor NACH dem Schreiben am frisch gelesenen Inhalt.
+		if ( $wi_text_only ) {
+			$wi_fresh = get_post( $pid );
+			if ( $wi_fresh && is_string( $wi_fresh->post_content ) ) {
+				$wi_lost = self::text_guard_lost_tags( $wi_before, (string) $wi_fresh->post_content, $path );
+				if ( ! empty( $wi_lost ) ) {
+					return array(
+						'ok'         => false,
+						'error'      => sprintf(
+							'The line was written, but a fresh read shows its formatting (%s) is gone. Nothing is reported as done: please set the line again with that formatting.',
+							self::text_guard_label( $wi_lost )
+						),
+						'code'       => 'formatting_lost',
+						'path'       => $path,
+						'formatting' => self::text_guard_label( $wi_lost ),
+					);
+				}
+			}
+		}
 
+		$wi_written_label = ( $wi_text_only && isset( $wi_part_value ) ) ? (string) $wi_part_value : ( isset( $changes['text'] ) ? (string) $changes['text'] : '' );
 		return self::ok(
 			array(
 				'id'       => $id,
@@ -9537,6 +9852,9 @@ class WI_Capability_Kernel {
 				'path'     => $path,
 				'updated'  => true,
 				'page_url' => (string) get_permalink( $pid ),
+				// #sichtbar (Tobias 2026-10-15): frisch pruefen, ob der neue Text wirklich auf der
+				// Seite steht ('unknown' zaehlt nie als sichtbar).
+				'visible'  => ( '' !== $wi_written_label ) ? self::page_render_visibility( $pid, $wi_written_label ) : 'unknown',
 			)
 		);
 	}
@@ -9550,6 +9868,17 @@ class WI_Capability_Kernel {
 	 *                   list-item/quote/button), replaced whole over the same path the Gutenberg
 	 *                   editor uses. Several identical blocks => code "ambiguous" with the paths,
 	 *                   never a guess; no editable hit => "not_found".
+	 *  - page_code:     find = the CURRENT text inside the page's raw code (post_content) — the way
+	 *                   for text the block route cannot address (builder/hand-written HTML, bullets,
+	 *                   quotes, reviews, a shortcode-built page). The content is split into segments
+	 *                   OUTSIDE and INSIDE shortcodes: a hit inside a FOREIGN shortcode is refused
+	 *                   with "foreign_shortcode" and that tag's name (nothing written), a hit inside
+	 *                   one of OUR shortcodes changes the campaign FIELD behind it (mode
+	 *                   "own_shortcode_field") or refuses with "own_shortcode_unknown_field", and a
+	 *                   hit outside every shortcode is replaced in the code itself. Without all:true
+	 *                   exactly ONE outside hit is required (several => "ambiguous"), and the fresh
+	 *                   read-back compares the WHOLE page with the expected result, so "changed"
+	 *                   proves that exactly that one spot differs.
 	 *  - journey_field: find/replace across the campaign's own copy (landing, mails, countdown,
 	 *                   thank-you) via apply_journey_content_replace() — deterministic, no model.
 	 *  - page_heading:  the visible page title above the content (post_title).
@@ -9567,9 +9896,10 @@ class WI_Capability_Kernel {
 		$raw_surface = isset( $args['surface'] ) ? (string) $args['surface'] : 'registration';
 		$raw_surface = in_array( $raw_surface, array( 'registration', 'thankyou', 'webinar' ), true ) ? $raw_surface : 'registration';
 		$confirm     = ! empty( $args['confirm'] );
+		$all         = ! empty( $args['all'] );
 
-		if ( ! in_array( $target, array( 'page_block', 'journey_field', 'page_heading', 'notes' ), true ) ) {
-			return self::error( 'target: expected "page_block", "journey_field", "page_heading" or "notes".', 'invalid_value' );
+		if ( ! in_array( $target, array( 'page_block', 'page_code', 'journey_field', 'page_heading', 'notes' ), true ) ) {
+			return self::error( 'target: expected "page_block", "page_code", "journey_field", "page_heading" or "notes".', 'invalid_value' );
 		}
 		// #P5 (Tobias 2026-10-14): the host's own NOTE LEDGER is a target of its own — a note line
 		// can be replaced, and an EMPTY value strikes it (the measured case: "just strike that
@@ -9602,6 +9932,9 @@ class WI_Capability_Kernel {
 		}
 		if ( 'page_block' === $target ) {
 			return self::replace_text_page_block( $id, $raw_surface, $find, $value );
+		}
+		if ( 'page_code' === $target ) {
+			return self::replace_text_page_code( $id, $raw_surface, $find, $value, $all, $confirm );
 		}
 		return self::replace_text_journey_field( $id, $find, $value );
 	}
@@ -9919,6 +10252,33 @@ class WI_Capability_Kernel {
 		}
 		$hit  = $hits[0];
 		$path = (string) $hit['path'];
+		$wi_before_inner = self::text_guard_block_inner( $content, $path );
+
+		// #Format-Schutz (Tobias 2026-10-15): VOR dem Ganz-Block-Write pruefen, ob die Zeile dabei
+		// ihre Formatierung verliert. Traegt der Ziel-Block inneres Markup und bringt der neue Wert
+		// keinen eigenen Markup mit, wird NUR der genannte Teil ersetzt (der Teil-Weg erhaelt alles
+		// daneben byte-gleich); geht das nicht eindeutig, wird ehrlich abgelehnt statt still
+		// Formatierung zu verlieren. Gemessener Fall: <li><strong>Drei Schritte</strong>, rest</li>
+		// plus Ganz-Block-Text "NEU" wurde zu <li>NEU</li>: Fettdruck UND der Rest der Zeile weg.
+		if ( 'block' === $mode ) {
+			$wi_guard = self::text_guard_whole_block( $content, $path, $value );
+			if ( 'refuse' === $wi_guard['action'] ) {
+				return array(
+					'ok'         => false,
+					'error'      => (string) $wi_guard['error'],
+					'code'       => 'formatting_would_be_lost',
+					'path'       => $path,
+					'formatting' => isset( $wi_guard['formatting'] ) ? (string) $wi_guard['formatting'] : '',
+				);
+			}
+			if ( 'part' === $wi_guard['action'] ) {
+				// Umleitung: derselbe Teil-Weg, nur mit dem sichtbaren Alt-Text als Anker. Der
+				// Rest des Blocks bleibt bei dieser Ersetzung unberuehrt (Pflicht-Ruecklese unten).
+				$mode              = 'part';
+				$hit['needle']     = (string) $wi_guard['needle'];
+				$hit['block_html'] = (string) $wi_before_inner;
+			}
+		}
 
 		if ( 'part' === $mode ) {
 			// #Inline (Tobias 2026-10-14): nur den gefundenen TEIL des Blocks ersetzen, der Rest
@@ -9936,6 +10296,27 @@ class WI_Capability_Kernel {
 			$res = self::replace_text_edit_part_in_content( $content, $path, (string) $hit['needle'], $part_value );
 		} else {
 			$res = wi_gb_edit_block_in_content( $content, $path, array( 'text' => $value ) );
+		}
+		if ( ! empty( $res['ok'] ) && isset( $res['content'] ) ) {
+			// #Format-Schutz (Tobias 2026-10-15): Ruecklese-Tor VOR dem Schreiben, fuer BEIDE Wege.
+			// Der Teil-Weg kann per Bauart nichts daneben anfassen (der Vergleich belegt es am
+			// Ergebnis und faengt jeden kuenftigen Fehler in der Anker-Wahl ab); der Ganz-Block-Weg
+			// laeuft bewusst, wenn der Host eigenen Markup mitbringt. In keinem Fall darf eine
+			// Formatierung verschwinden, die die Zeile vorher trug: fehlt eine, wird NICHTS
+			// geschrieben und der Verlust gemeldet statt als Erfolg verbucht.
+			$wi_lost = self::text_guard_lost_tags( $wi_before_inner, (string) $res['content'], $path );
+			if ( ! empty( $wi_lost ) ) {
+				return array(
+					'ok'         => false,
+					'error'      => sprintf(
+						'This line would lose its own formatting (%1$s) and the new text does not bring it back. Nothing was written. Send the new text with the formatting you want to keep (%1$s), name only the piece that should change, or rewrite the whole line through the raw page code (target "page_code").',
+						self::text_guard_label( $wi_lost )
+					),
+					'code'       => 'formatting_lost',
+					'path'       => $path,
+					'formatting' => self::text_guard_label( $wi_lost ),
+				);
+			}
 		}
 		if ( empty( $res['ok'] ) ) {
 			return self::error( isset( $res['error'] ) ? (string) $res['error'] : 'Block edit failed.', 'block_edit_failed' );
@@ -9996,6 +10377,26 @@ class WI_Capability_Kernel {
 			return self::error( 'Tried to replace the block, but a fresh read still shows the old text. Nothing was reported as done.', 'persist_mismatch' );
 		}
 
+		// #Format-Schutz (Tobias 2026-10-15): Ruecklese-Tor NACH dem Schreiben. Das Vor-Tor oben
+		// haelt den Verlust schon vor dem Write auf; hier wird am FRISCH gelesenen Inhalt belegt,
+		// dass die Formatierungs-Tags der Zeile wirklich noch da sind (falls WordPress beim
+		// Speichern doch etwas entfernt hat). Fehlt eins, wird das NICHT als Erfolg gemeldet.
+		if ( 'block' === $mode && $fresh_post && is_string( $fresh_post->post_content ) ) {
+			$wi_lost = self::text_guard_lost_tags( $wi_before_inner, (string) $fresh_post->post_content, $path );
+			if ( ! empty( $wi_lost ) ) {
+				return array(
+					'ok'         => false,
+					'error'      => sprintf(
+						'The line was written, but a fresh read shows its formatting (%s) is gone. Nothing is reported as done: please set the line again with that formatting.',
+						self::text_guard_label( $wi_lost )
+					),
+					'code'       => 'formatting_lost',
+					'path'       => $path,
+					'formatting' => self::text_guard_label( $wi_lost ),
+				);
+			}
+		}
+
 		return self::ok(
 			array(
 				'id'       => $id,
@@ -10011,8 +10412,771 @@ class WI_Capability_Kernel {
 				'value'    => $fresh_text,
 				'changed'  => true,
 				'page_url' => (string) get_permalink( $pid ),
+				// #sichtbar (Tobias 2026-10-15): frisch pruefen, ob der neue Blocktext wirklich
+				// auf der gerenderten Seite steht ('unknown' zaehlt nie als sichtbar).
+				'visible'  => self::page_render_visibility( $pid, (string) $fresh_text ),
 			)
 		);
+	}
+
+	/**
+	 * Text IM ROHEN Seiten-Code ersetzen — Ziel "page_code" (#wi_replace_text, Tobias 2026-10-15).
+	 *
+	 * WARUM dieser eigene Weg: der Block-Weg (page_block) erreicht nur echte Gutenberg-Blaetter.
+	 * Gemessene Grenze: Text in einer Builder-/HTML-Struktur, in einem Shortcode oder auf einer
+	 * ganz aus Shortcodes gebauten Seite liess sich damit nicht aendern. Hier wird die Stelle IM
+	 * post_content ersetzt — genau die gemeinte Fundstelle, alles daneben byte-gleich.
+	 *
+	 * DIE EHRLICHE ABGRENZUNG macht den Weg brauchbar: der Inhalt wird in Segmente AUSSERHALB und
+	 * INNERHALB von Shortcodes zerlegt.
+	 *  - fremder Shortcode -> code "foreign_shortcode" samt Namen, NICHTS geschrieben (der Text
+	 *    gehoert einem anderen Plugin, das ihn speichert und rendert).
+	 *  - eigener Shortcode -> der Code wird NICHT angefasst; geaendert wird das Kampagnen-FELD
+	 *    dahinter (mode "own_shortcode_field"), und nur wenn der find-Text dort wirklich steht
+	 *    (Beleg statt Vermutung). Sonst "own_shortcode_unknown_field" mit dem Shortcode-Namen.
+	 *  - ausserhalb jedes Shortcodes -> wortwoertliche Ersetzung im Code.
+	 * Steht der Text an beiden Orten, wird NICHTS geschrieben ("mixed_scope"): eine Haelfte zu
+	 * aendern waere ein stiller Teil-Erfolg.
+	 *
+	 * Ohne all:true muss genau EINE Fundstelle ausserhalb der Shortcodes stehen, sonst "ambiguous"
+	 * (nie raten). Die Ruecklese ist Pflicht und vergleicht den GANZEN frischen Inhalt mit dem
+	 * erwarteten Ergebnis — damit ist belegt, dass genau diese eine Stelle anders ist.
+	 *
+	 * @param int    $id      Kampagnen-ID.
+	 * @param string $surface registration|thankyou|webinar.
+	 * @param string $find    Aktueller Text, verbatim.
+	 * @param string $value   Neuer Text, verbatim (nur fuer das Ziel saniert).
+	 * @param bool   $all     Alle woertlichen Treffer ausserhalb der Shortcodes ersetzen.
+	 * @param bool   $confirm Bestaetigung aus dem Aufruf (dirty-guard) — wird an die Schreib-Tuer
+	 *                        weitergegeben, sonst wuerde sie DENSELBEN Riegel ein zweites Mal
+	 *                        stellen und bei bestaetigtem Aufruf faelschlich ablehnen.
+	 * @return array
+	 */
+	private static function replace_text_page_code( $id, $surface, $find, $value, $all, $confirm ) {
+		if ( ! function_exists( 'wi_fea_surface_post' ) && ! function_exists( 'wi_gb_page_id' ) ) {
+			return self::error( 'Page access is not available.', 'error' );
+		}
+		$page_surface = ( 'thankyou' === $surface ) ? 'thankyou' : 'registration';
+		$pid          = function_exists( 'wi_fea_surface_post' ) ? (int) wi_fea_surface_post( $id, $surface ) : 0;
+		if ( $pid < 1 ) {
+			$pid = function_exists( 'wi_gb_page_id' ) ? (int) wi_gb_page_id( $id, $page_surface ) : 0;
+		}
+		if ( $pid < 1 ) {
+			return self::error( sprintf( 'Campaign %d has no %s page.', $id, $surface ), 'not_found' );
+		}
+		$before = get_post_field( 'post_content', $pid, 'raw' );
+		if ( ! is_string( $before ) || '' === $before ) {
+			// Prüfer-Fund MITTEL (2026-10-15): leere post_content heißt meist, dass ein
+			// Page-Builder (Elementor/Thrive/Oxygen) das Layout in postmeta hält. Dann ist hier
+			// nichts zu ersetzen — ehrlich sagen WO der Text liegt, statt nur "kein Inhalt".
+			$builder = self::page_code_builder_name( $pid );
+			if ( '' !== $builder ) {
+				return self::error( sprintf( 'This %1$s page is built with %2$s, which keeps its layout outside the page content — I cannot change its text from here. Open the page in %2$s itself to edit that line. Nothing was changed.', $surface, $builder ), 'builder_owned' );
+			}
+			return self::error( sprintf( 'The %s page of this campaign has no content to change.', $surface ), 'not_found' );
+		}
+
+		$regions  = self::page_code_regions( $before );
+		$known    = function_exists( 'wi_known_shortcodes' ) ? wi_known_shortcodes() : array();
+		$find_len = strlen( $find );
+
+		// Wo steht der find-Text: ausserhalb eines Shortcodes, in einem EIGENEN oder in einem FREMDEN?
+		// Prüfer-Fund HOCH (2026-10-15): die GANZE Treffer-Spanne zählt, nicht nur die Startposition.
+		// Sonst galt ein Treffer, der im Fließtext beginnt und in einen Shortcode hineinläuft, als
+		// "außerhalb" — und die Ersetzung zerstörte das Shortcode-Markup (und meldete ok).
+		$outside = 0;
+		$own     = array();
+		$foreign = array();
+		$overlap = array();
+		$offset  = 0;
+		while ( false !== ( $pos = strpos( $before, $find, $offset ) ) ) {
+			$offset = $pos + max( 1, $find_len );
+			$span   = array( $pos, $pos + max( 1, $find_len ) );
+			$region = self::page_code_region_for_span( $regions, $span[0], $span[1] );
+			if ( null === $region ) {
+				$outside++;
+				continue;
+			}
+			if ( 'overlap' === $region ) {
+				// Der Treffer ragt aus dem Fließtext in einen Shortcode hinein (oder umgekehrt):
+				// NICHT ersetzen — sonst würde Shortcode-Markup mitgerissen.
+				$overlap[] = $pos;
+				continue;
+			}
+			$tag = strtolower( (string) $region['tag'] );
+			if ( isset( $known[ $tag ] ) ) {
+				$own[ $tag ] = isset( $own[ $tag ] ) ? $own[ $tag ] + 1 : 1;
+			} else {
+				$foreign[ $tag ] = isset( $foreign[ $tag ] ) ? $foreign[ $tag ] + 1 : 1;
+			}
+		}
+
+		// 0) ÜBERLAPPUNG: der Treffer ragt in einen Shortcode hinein — ehrlich ablehnen, nichts schreiben.
+		if ( ! empty( $overlap ) ) {
+			return array(
+				'ok'    => false,
+				'error' => 'find: this text runs across a shortcode boundary (it starts or ends inside a [shortcode]). Replacing it would break the shortcode markup, so nothing was written. Name a piece of text that lies fully inside the page\'s own text or fully inside one shortcode.',
+				'code'  => 'mixed_scope',
+			);
+		}
+
+		// 1) FREMDER Shortcode: ablehnen und NAMENTLICH nennen, nichts schreiben.
+		if ( ! empty( $foreign ) ) {
+			$names = array_keys( $foreign );
+			sort( $names );
+			$extra = ( $outside > 0 )
+				? sprintf( ' It also stands %d time(s) in the page\'s own text, but changing only those would leave the rest of it behind, so nothing was written.', $outside )
+				: '';
+			return array(
+				'ok'         => false,
+				'error'      => sprintf( 'find: this text stands inside the shortcode [%1$s], which does not belong to WebinarIgnition (it is stored and rendered by another plugin or by WordPress itself), so its text cannot be changed from here. I did not write anything. Change that text in the shortcode\'s own place.%2$s', $names[0], $extra ),
+				'code'       => 'foreign_shortcode',
+				'shortcode'  => $names[0],
+				'shortcodes' => $names,
+			);
+		}
+
+		// 2) EIGENER Shortcode: nicht in den Code schreiben, sondern das Feld dahinter setzen.
+		if ( ! empty( $own ) ) {
+			if ( $outside > 0 ) {
+				$tags = array_keys( $own );
+				sort( $tags );
+				return array(
+					'ok'         => false,
+					'error'      => sprintf( 'find: this text stands both in the page\'s own code (%1$d time(s)) and inside WebinarIgnition\'s shortcode [%2$s]. One call cannot change both places, and changing only one of them would leave the other as it was. Nothing was written — do it in two steps.', $outside, implode( ', ', $tags ) ),
+					'code'       => 'mixed_scope',
+					'shortcodes' => $tags,
+				);
+			}
+			$tags       = array_keys( $own );
+			$candidates = self::page_code_candidate_fields( $regions, $tags );
+			return self::replace_text_page_code_field( $id, $surface, $pid, $candidates, $find, $value, $all, implode( ', ', $tags ), $confirm );
+		}
+
+		// 3) Nirgends im Code: rendert einer UNSERER Shortcodes diesen Text live aus einem Feld?
+		if ( 0 === $outside ) {
+			$candidates = self::page_code_candidate_fields( $regions, array() );
+			if ( ! empty( $candidates ) ) {
+				$live = self::replace_text_page_code_field( $id, $surface, $pid, $candidates, $find, $value, $all, '', $confirm );
+				if ( is_array( $live ) ) {
+					return $live;
+				}
+			}
+			return self::error( sprintf( 'find: that text stands in no part of the %s page of this campaign. Nothing was changed.', $surface ), 'not_found' );
+		}
+
+		// 4) WORTWOERTLICH im Code: nur die gemeinte Stelle, alles daneben bleibt byte-gleich.
+		//
+		// Sanitisiert wird NUR das eingesetzte Stueck, nie der ganze post_content: ein wp_kses ueber
+		// die ganze Seite wuerde das Seiten-Markup selbst anfassen (SVG, Skripte, Block-Kommentare)
+		// und damit mehr aendern als die eine Stelle. Steht der Fund in einem HTML-Kontext (er
+		// traegt Markup) oder bringt der neue Text Markup mit, laeuft wp_kses_post auf dem Wert —
+		// sonst bleibt er woertlich (ein "a < b" soll nicht zu Entities werden).
+		$wi_value_html = ( false !== strpos( $find, '<' ) || preg_match( '/<\/?[a-zA-Z!]/', $value ) );
+		$code_value    = $wi_value_html ? ( function_exists( 'wp_kses_post' ) ? wp_kses_post( $value ) : $value ) : $value;
+		if ( '' === trim( (string) $code_value ) ) {
+			return self::error( 'value: after sanitizing for this spot nothing would remain. Nothing was changed.', 'invalid_value' );
+		}
+
+		$positions = array();
+		$offset    = 0;
+		while ( false !== ( $pos = strpos( $before, $find, $offset ) ) ) {
+			$offset = $pos + max( 1, $find_len );
+			if ( null === self::page_code_region_at( $regions, $pos ) ) {
+				$positions[] = $pos;
+			}
+		}
+		if ( empty( $positions ) ) {
+			return self::error( sprintf( 'find: that text stands in no part of the %s page of this campaign. Nothing was changed.', $surface ), 'not_found' );
+		}
+		if ( count( $positions ) > 1 && ! $all ) {
+			return array(
+				'ok'          => false,
+				'error'       => sprintf( 'find: that text stands %1$d times in the page\'s own text — not guessing which spot you mean. Give a longer, unique piece of the line, or pass all:true to change every one of them. Nothing was changed.', count( $positions ) ),
+				'code'        => 'ambiguous',
+				'occurrences' => count( $positions ),
+			);
+		}
+
+		if ( $all ) {
+			$expected = str_replace( $find, $code_value, $before );
+			$replaced = count( $positions );
+		} else {
+			$expected = substr_replace( $before, $code_value, $positions[0], $find_len );
+			$replaced = 1;
+		}
+		if ( $expected === $before ) {
+			return self::error( 'Nothing changed (the replacement equals the current text).', 'invalid_value' );
+		}
+
+		$updated = wp_update_post(
+			array(
+				'ID'           => $pid,
+				'post_content' => $expected,
+			),
+			true
+		);
+		if ( is_wp_error( $updated ) ) {
+			return self::error( 'Could not save the page: ' . $updated->get_error_message(), 'save_failed' );
+		}
+
+		// PFLICHT-Ruecklese: der GANZE frische Inhalt muss dem erwarteten Ergebnis entsprechen —
+		// nur so ist belegt, dass genau diese eine Stelle anders ist und nichts daneben.
+		$fresh = get_post_field( 'post_content', $pid, 'raw' );
+		if ( ! is_string( $fresh ) || $fresh !== $expected ) {
+			return array(
+				'ok'    => false,
+				'error' => 'The page does not read back exactly as written: either the new text did not land or something else on the page changed with it. Nothing is reported as done.',
+				'code'  => 'persist_mismatch',
+			);
+		}
+
+		return self::ok(
+			array(
+				'id'             => $id,
+				'target'         => 'page_code',
+				'mode'           => 'page_code',
+				'surface'        => $surface,
+				'page_id'        => $pid,
+				'replaced_count' => $replaced,
+				'changed'        => true,
+				'page_url'       => (string) get_permalink( $pid ),
+				// #sichtbar (Tobias 2026-10-15): NICHT nur "gespeichert" behaupten — frisch pruefen,
+				// ob der neue Text wirklich auf der Seite steht. 'unknown' wird nie als sichtbar
+				// gewertet; der ehrliche Satz haengt am Ergebnis.
+				'visible'        => self::page_render_visibility( $pid, (string) $code_value ),
+			)
+		);
+	}
+
+	/**
+	 * Das Kampagnen-FELD hinter einem WebinarIgnition-Shortcode aendern (#wi_replace_text page_code).
+	 *
+	 * Gesucht wird der find-Text in den Feldern, die die Shortcodes DIESER Seite wirklich rendern.
+	 * Nur wenn er in GENAU EINEM davon steht, wird geschrieben — sonst "ambiguous" bzw. (wenn gar
+	 * keins passt) "own_shortcode_unknown_field" mit dem Shortcode-Namen. Geschrieben wird ueber die
+	 * vorhandenen Tueren (wi_configure_webinar ty_settings / webinar_info_settings, wi_update_settings)
+	 * — keine neue DB-Tabelle, kein eigener Speicherweg. Ruecklese aus frischer Quelle ist Pflicht.
+	 *
+	 * @param int      $id         Kampagnen-ID.
+	 * @param string   $surface    registration|thankyou|webinar.
+	 * @param int      $pid        Seiten-ID (nur fuer die Antwort).
+	 * @param string[] $candidates Feld-Schluessel, die die Shortcodes der Seite rendern.
+	 * @param string   $find       Aktueller Text, verbatim.
+	 * @param string   $value      Neuer Text, verbatim.
+	 * @param bool     $all        Alle Treffer im Feld ersetzen.
+	 * @param string   $tag_label  Name des getroffenen Shortcodes ('' = Text stand nicht im Code und
+	 *                             wird live gerendert; dann ist "kein Feld passt" kein Fehler).
+	 * @param bool     $confirm    Bestaetigung aus dem Aufruf (wird an die Schreib-Tuer durchgereicht).
+	 * @return array|null Null, wenn live gerendert wird und KEIN Feld den Text traegt.
+	 */
+	private static function replace_text_page_code_field( $id, $surface, $pid, $candidates, $find, $value, $all, $tag_label, $confirm ) {
+		if ( ! class_exists( 'WebinarignitionManager' ) || ! method_exists( 'WebinarignitionManager', 'webinarignition_get_webinar_data' ) ) {
+			return self::error( 'Campaign access is not available.', 'error' );
+		}
+		if ( empty( $candidates ) ) {
+			if ( '' === $tag_label ) {
+				return null;
+			}
+			return array(
+				'ok'        => false,
+				'error'     => sprintf( 'find: that text stands inside WebinarIgnition\'s shortcode [%s], but no changeable campaign field of this page belongs to it. Nothing was changed.', $tag_label ),
+				'code'      => 'own_shortcode_unknown_field',
+				'shortcode' => $tag_label,
+			);
+		}
+
+		$data = WebinarignitionManager::webinarignition_get_webinar_data( $id );
+		if ( ! is_object( $data ) ) {
+			return self::error( sprintf( 'Campaign %d not found.', $id ), 'not_found' );
+		}
+
+		$hits = array();
+		foreach ( $candidates as $field ) {
+			$field   = (string) $field;
+			$current = isset( $data->$field ) ? (string) $data->$field : '';
+			if ( '' === trim( $current ) ) {
+				continue;
+			}
+			$count = self::substr_count_insensitive( $current, $find );
+			if ( $count < 1 ) {
+				continue;
+			}
+			$hits[ $field ] = array(
+				'before' => $current,
+				'count'  => $count,
+			);
+		}
+
+		if ( empty( $hits ) ) {
+			if ( '' === $tag_label ) {
+				return null;
+			}
+			return array(
+				'ok'        => false,
+				'error'     => sprintf( 'find: that text stands inside WebinarIgnition\'s shortcode [%1$s], but it is not the copy of a campaign field that this page renders (%2$s). Nothing was changed — that text is either part of the shortcode\'s own settings, or it is a standard participant line ([wi_label] renders those: they go through wi_set_participant_label).', $tag_label, implode( ', ', $candidates ) ),
+				'code'      => 'own_shortcode_unknown_field',
+				'shortcode' => $tag_label,
+				'fields'    => $candidates,
+			);
+		}
+		if ( count( $hits ) > 1 ) {
+			return array(
+				'ok'     => false,
+				'error'  => sprintf( 'find: that text stands in %1$d campaign fields (%2$s) — not guessing which one you mean. Nothing was changed.', count( $hits ), implode( ', ', array_keys( $hits ) ) ),
+				'code'   => 'ambiguous',
+				'fields' => array_keys( $hits ),
+			);
+		}
+
+		$field        = (string) key( $hits );
+		$before_value = (string) $hits[ $field ]['before'];
+		$count        = (int) $hits[ $field ]['count'];
+		if ( $count > 1 && ! $all ) {
+			return array(
+				'ok'    => false,
+				'error' => sprintf( 'find: that text stands %1$d times in the campaign field %2$s — not guessing which spot you mean. Give a longer, unique piece of it, or pass all:true. Nothing was changed.', $count, $field ),
+				'code'  => 'ambiguous',
+				'field' => $field,
+			);
+		}
+
+		$after_value = $all
+			? str_ireplace( $find, $value, $before_value )
+			: self::page_code_replace_first( $before_value, $find, $value );
+		if ( '' === trim( (string) $after_value ) ) {
+			return self::error( 'value: after that replacement the field would be empty. Nothing was changed.', 'invalid_value' );
+		}
+		if ( self::replace_text_same( $after_value, $before_value ) ) {
+			return self::error( 'Nothing changed (the replacement equals the current text).', 'invalid_value' );
+		}
+
+		$write = self::page_code_field_write( $id, $field, $after_value, $confirm );
+		if ( empty( $write['ok'] ) ) {
+			// Die bestehende Schreib-Tuer hat abgelehnt — ihren eigenen, ehrlichen Grund weitergeben.
+			return $write;
+		}
+
+		$fresh = WebinarignitionManager::webinarignition_get_webinar_data( $id );
+		$now   = ( is_object( $fresh ) && isset( $fresh->$field ) ) ? (string) $fresh->$field : '';
+		if ( ! self::replace_text_same( $now, (string) $after_value ) ) {
+			return array(
+				'ok'    => false,
+				'error' => sprintf( 'The new text did not read back from the campaign field %s. Nothing is reported as done.', $field ),
+				'code'  => 'persist_mismatch',
+				'field' => $field,
+			);
+		}
+
+		return self::ok(
+			array(
+				'id'       => $id,
+				'target'   => 'page_code',
+				'mode'     => 'own_shortcode_field',
+				'surface'  => $surface,
+				'page_id'  => $pid,
+				'field'    => $field,
+				'before'   => $before_value,
+				'value'    => $now,
+				'changed'  => ! self::replace_text_same( $now, $before_value ),
+				'page_url' => (string) get_permalink( $pid ),
+				'note'     => 'The page code itself was NOT touched: this text is rendered live by a WebinarIgnition shortcode out of this campaign field.',
+			)
+		);
+	}
+
+	/**
+	 * Den Feld-Wert ueber die VORHANDENE Schreib-Tuer setzen (#wi_replace_text page_code).
+	 *
+	 * Kein eigener Speicherweg: ty_cta_html/tycd_countdown gehen durch wi_configure_webinar
+	 * (ty_settings), die drei Info-Block-Felder durch webinar_info_settings, alles Uebrige durch
+	 * wi_update_settings — samt deren Allowlist, Sanitizing und Meldungen.
+	 *
+	 * @param int    $id       Kampagnen-ID.
+	 * @param string $field    Kanonischer Feld-Schluessel.
+	 * @param string $new_text Neuer Wert, verbatim.
+	 * @param bool   $confirm  Bestaetigung aus dem Aufruf (siehe replace_text_page_code).
+	 * @return array
+	 */
+	private static function page_code_field_write( $id, $field, $new_text, $confirm ) {
+		$route = self::page_code_field_route( $field );
+		if ( 'fields' === $route ) {
+			// Ehrlich statt still: ein Feld, das die Schreib-Tuer gar nicht kennt, wuerde dort
+			// lautlos uebersprungen — dann waere "changed" eine Luege. Vorher abfangen.
+			$allowed = array_merge( self::journey_copy_text_keys(), self::journey_copy_html_keys() );
+			if ( ! in_array( $field, $allowed, true ) ) {
+				return self::error( sprintf( 'The field %s cannot be changed through the campaign copy.', $field ), 'unsupported_field' );
+			}
+			return self::tool_update_settings(
+				array(
+					'id'      => $id,
+					'fields'  => array( $field => $new_text ),
+					'confirm' => $confirm,
+				)
+			);
+		}
+		if ( 'webinar_info_settings' === $route ) {
+			return self::tool_configure_webinar(
+				array(
+					'id'                    => $id,
+					'webinar_info_settings' => array( $field => $new_text ),
+					'confirm'               => $confirm,
+				)
+			);
+		}
+		return self::tool_configure_webinar(
+			array(
+				'id'          => $id,
+				'ty_settings' => array( $field => $new_text ),
+				'confirm'     => $confirm,
+			)
+		);
+	}
+
+	/**
+	 * Welche Schreib-Tuer hat ein Feld? (#wi_replace_text page_code)
+	 *
+	 * @param string $field Kanonischer Feld-Schluessel.
+	 * @return string ty_settings|webinar_info_settings|fields
+	 */
+	private static function page_code_field_route( $field ) {
+		if ( in_array( $field, array( 'ty_cta_html', 'tycd_countdown' ), true ) ) {
+			return 'ty_settings';
+		}
+		if ( in_array( $field, array( 'webinar_info_block_title', 'webinar_info_block_desc', 'webinar_info_block_host' ), true ) ) {
+			return 'webinar_info_settings';
+		}
+		return 'fields';
+	}
+
+	/**
+	 * Kampagnen-FELDER, die die Shortcodes einer Seite LIVE rendern (#wi_replace_text page_code).
+	 *
+	 * Eine kleine, nachgemessene Tabelle — nur Paare, die im Renderer nachgelesen wurden
+	 * (inc/lp/partials/…): ein geratener Feldname waere schlimmer als "kenne ich nicht", weil er
+	 * einen falschen Erfolg melden wuerde. Was hier fehlt, faellt ehrlich auf
+	 * "own_shortcode_unknown_field" mit dem Shortcode-Namen.
+	 *
+	 * @return array<string,string[]>
+	 */
+	private static function page_code_shortcode_fields() {
+		return array(
+			// Eigene TY-Shortcodes.
+			'webinarignition_ty_headline'          => array( 'ty_ticket_headline', 'ty_ticket_subheadline' ),
+			'webinarignition_ty_message_area'      => array( 'ty_cta_html' ),
+			'webinarignition_ty_countdown'         => array( 'tycd_countdown' ),
+			'webinarignition_ty_countdown_compact' => array( 'tycd_countdown' ),
+			'webinarignition_ty_all'               => array( 'ty_ticket_headline', 'ty_ticket_subheadline', 'ty_cta_html', 'tycd_countdown' ),
+			// [wi_webinar_block block="…"] — je Block das Feld, das sein Renderer liest.
+			'wi_webinar_block:global_webinar_title' => array( 'webinarURLName2' ),
+			'wi_webinar_block:reg_main_headline'    => array( 'lp_main_headline' ),
+			'wi_webinar_block:reg_sales_copy'       => array( 'lp_sales_copy' ),
+			'wi_webinar_block:webinar_info'         => array( 'webinar_info_block_title', 'webinar_info_block_desc', 'webinar_info_block_host' ),
+			'wi_webinar_block:replay_info'          => array( 'webinar_info_block_title', 'webinar_info_block_desc', 'webinar_info_block_host' ),
+			'wi_webinar_block:ty_video_area'        => array( 'ty_cta_html' ),
+			'wi_webinar_block:ty_message_area'      => array( 'ty_cta_html' ),
+			'wi_webinar_block:ty_headline'          => array( 'ty_ticket_headline', 'ty_ticket_subheadline' ),
+			'wi_webinar_block:ty_countdown'         => array( 'tycd_countdown' ),
+		);
+	}
+
+	/**
+	 * Die Feld-Kandidaten einer Seite: welche Felder rendern ihre Shortcodes?
+	 *
+	 * @param array    $regions   page_code_regions() des Inhalts.
+	 * @param string[] $only_tags Nur diese Shortcode-Tags betrachten ('' = alle).
+	 * @return string[]
+	 */
+	private static function page_code_candidate_fields( $regions, $only_tags = array() ) {
+		$map    = self::page_code_shortcode_fields();
+		$filter = array();
+		foreach ( (array) $only_tags as $tag ) {
+			$filter[ strtolower( (string) $tag ) ] = true;
+		}
+		$out = array();
+		foreach ( (array) $regions as $region ) {
+			if ( ! is_array( $region ) || ! isset( $region['tag'] ) ) {
+				continue;
+			}
+			$tag = strtolower( (string) $region['tag'] );
+			if ( ! empty( $filter ) && ! isset( $filter[ $tag ] ) ) {
+				continue;
+			}
+			$keys = isset( $map[ $tag ] ) ? (array) $map[ $tag ] : array();
+			if ( 'wi_webinar_block' === $tag ) {
+				$block = self::page_code_block_attribute( isset( $region['raw'] ) ? (string) $region['raw'] : '' );
+				if ( '' !== $block && isset( $map[ 'wi_webinar_block:' . $block ] ) ) {
+					$keys = array_merge( $keys, (array) $map[ 'wi_webinar_block:' . $block ] );
+				}
+			}
+			foreach ( $keys as $key ) {
+				$out[ (string) $key ] = true;
+			}
+		}
+		return array_keys( $out );
+	}
+
+	/**
+	 * Das block="…"-Attribut eines [wi_webinar_block …]-Shortcodes.
+	 *
+	 * @param string $raw Rohes Shortcode-Markup.
+	 * @return string Kleingeschriebener Block-Name oder ''.
+	 */
+	private static function page_code_block_attribute( $raw ) {
+		if ( ! preg_match( '/\bblock\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s\]]+))/i', (string) $raw, $m ) ) {
+			return '';
+		}
+		foreach ( array( 1, 2, 3 ) as $i ) {
+			if ( isset( $m[ $i ] ) && '' !== $m[ $i ] ) {
+				return sanitize_key( (string) $m[ $i ] );
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Ersetze NUR die erste Fundstelle (case-insensitiv, wie str_ireplace daneben) — der Rest des
+	 * Feldwertes bleibt stehen (#wi_replace_text page_code).
+	 *
+	 * @param string $haystack Text.
+	 * @param string $needle   Zu ersetzender Teil.
+	 * @param string $replace  Neuer Teil.
+	 * @return string
+	 */
+	private static function page_code_replace_first( $haystack, $needle, $replace ) {
+		$haystack = (string) $haystack;
+		$needle   = (string) $needle;
+		$pos      = stripos( $haystack, $needle );
+		if ( false === $pos || '' === $needle ) {
+			return $haystack;
+		}
+		return substr_replace( $haystack, (string) $replace, $pos, strlen( $needle ) );
+	}
+
+	/**
+	 * Zerlege einen Seiteninhalt in Shortcode-Segmente (#wi_replace_text page_code, 2026-10-15).
+	 *
+	 * Liefert je Shortcode EIN Segment: das oeffnende "[tag …]" und, wenn ein passendes
+	 * "[/tag]" folgt (verschachtelungsbewusst), auch alles dazwischen. Nur so kann danach
+	 * entschieden werden, ob ein Text im Seiten-Code steht oder in einem Shortcode — und ob
+	 * dieser Shortcode uns gehoert.
+	 *
+	 * @param string $content Seiten-post_content.
+	 * @return array<int,array{tag:string,start:int,end:int,raw:string}> end = Index des letzten Zeichens.
+	 */
+	private static function page_code_regions( $content ) {
+		$content = (string) $content;
+		$len     = strlen( $content );
+		$regions = array();
+		$offset  = 0;
+		// Prüfer-Fund NIEDRIG (2026-10-15): nur ein TATSÄCHLICH registrierter Shortcode ist eine
+		// Region. Ein literales [Rabatt] im Fließtext ist KEIN Shortcode (WordPress rendert es
+		// wörtlich) und muss editierbar bleiben; früher wurde es fälschlich als fremdes Plugin
+		// gemeldet. Die Registrierung steht in $GLOBALS['shortcode_tags'] (WP-Core).
+		$registered = ( isset( $GLOBALS['shortcode_tags'] ) && is_array( $GLOBALS['shortcode_tags'] ) )
+			? array_change_key_case( $GLOBALS['shortcode_tags'], CASE_LOWER )
+			: array();
+		// Prüfer-Fund NIEDRIG (2026-10-15): fehlt die WP-Register-Liste (admin-ajax/Cron-Kontext),
+		// NICHT auf "alles ist Literal" kippen — das würde Shortcode-Text wörtlich überschreiben.
+		// Konservativ zurück auf die Muster-Erkennung: jedes [wort…] gilt dann als Region.
+		$require_registered = ! empty( $registered );
+		while ( $offset < $len ) {
+			$pos = strpos( $content, '[', $offset );
+			if ( false === $pos ) {
+				break;
+			}
+			if ( ! preg_match( '/\G\[([a-zA-Z][a-zA-Z0-9_\-]*)(?=[\s\]\/])/', $content, $m, 0, $pos ) ) {
+				$offset = $pos + 1;
+				continue;
+			}
+			if ( $require_registered && ! isset( $registered[ strtolower( $m[1] ) ] ) ) {
+				// Kein registrierter Shortcode -> wörtlicher Text, keine Region.
+				$offset = $pos + 1;
+				continue;
+			}
+			$end = self::page_code_tag_end( $content, $pos );
+			if ( null === $end ) {
+				$offset = $pos + 1;
+				continue;
+			}
+			$close = self::page_code_enclosing_end( $content, $m[1], $end + 1 );
+			$last  = ( null === $close ) ? $end : $close;
+			$regions[] = array(
+				'tag'   => $m[1],
+				'start' => $pos,
+				'end'   => $last,
+				'raw'   => substr( $content, $pos, $last - $pos + 1 ),
+			);
+			$offset = $last + 1;
+		}
+		return $regions;
+	}
+
+	/**
+	 * Index des schliessenden "]" eines Shortcode-Tags, anfuehrungszeichen-bewusst (Attributwerte
+	 * duerfen ein "]" enthalten). Nach 2000 Zeichen ohne "]" gilt es als kein Shortcode.
+	 *
+	 * @param string $content Inhalt.
+	 * @param int    $pos     Index der oeffnenden "[".
+	 * @return int|null
+	 */
+	private static function page_code_tag_end( $content, $pos ) {
+		$len   = strlen( $content );
+		$quote = '';
+		for ( $i = $pos + 1; $i < $len; $i++ ) {
+			$ch = $content[ $i ];
+			if ( '' !== $quote ) {
+				if ( $ch === $quote ) {
+					$quote = '';
+				}
+				continue;
+			}
+			if ( '"' === $ch || "'" === $ch ) {
+				$quote = $ch;
+				continue;
+			}
+			if ( ']' === $ch ) {
+				return $i;
+			}
+			if ( $i - $pos > 2000 ) {
+				return null;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Index des schliessenden "]" des passenden "[/tag]" — verschachtelungsbewusst.
+	 *
+	 * @param string $content Inhalt.
+	 * @param string $tag     Shortcode-Tag.
+	 * @param int    $from    Suchstart (nach dem oeffnenden Tag).
+	 * @return int|null
+	 */
+	private static function page_code_enclosing_end( $content, $tag, $from ) {
+		$len    = strlen( $content );
+		$depth  = 1;
+		$offset = $from;
+		$tag_l  = strtolower( (string) $tag );
+		while ( $offset < $len ) {
+			$open  = stripos( $content, '[' . $tag_l, $offset );
+			$close = stripos( $content, '[/' . $tag_l, $offset );
+			if ( false === $close ) {
+				return null;
+			}
+			// "[/tagx]" ist NICHT unser Schluss-Tag.
+			$after = ( $close + 2 + strlen( $tag_l ) < $len ) ? $content[ $close + 2 + strlen( $tag_l ) ] : ']';
+			if ( ']' !== $after && '/' !== $after && ! ctype_space( $after ) ) {
+				$offset = $close + 2 + strlen( $tag_l );
+				continue;
+			}
+			if ( false !== $open && $open < $close ) {
+				$oend = self::page_code_tag_end( $content, $open );
+				if ( null === $oend ) {
+					$offset = $open + 1;
+					continue;
+				}
+				$depth++;
+				$offset = $oend + 1;
+				continue;
+			}
+			$cend = self::page_code_tag_end( $content, $close );
+			if ( null === $cend ) {
+				$offset = $close + 1;
+				continue;
+			}
+			$depth--;
+			if ( 0 === $depth ) {
+				return $cend;
+			}
+			$offset = $cend + 1;
+		}
+		return null;
+	}
+
+	/**
+	 * Das Segment, in dem eine Position liegt — null heisst: im freien Seitentext.
+	 *
+	 * @param array $regions page_code_regions().
+	 * @param int   $pos     Byte-Position.
+	 * @return array|null
+	 */
+	/**
+	 * Name the page builder that owns a page's layout, if any (Prüfer-Fund NIEDRIG 2026-10-15).
+	 *
+	 * Only used when post_content is empty — then the text is NOT in the code, and the host should
+	 * hear WHERE it lives. Best-effort names for the common builders; falls back to a generic word.
+	 *
+	 * @param int $pid Page id.
+	 * @return string Builder name or ''.
+	 */
+	private static function page_code_builder_name( $pid ) {
+		$pid = (int) $pid;
+		if ( function_exists( 'webinarignition_elementor_owns_layout' ) && webinarignition_elementor_owns_layout( $pid ) ) {
+			return 'Elementor';
+		}
+		if ( 'on' === (string) get_post_meta( $pid, '_et_pb_use_builder', true ) ) {
+			return 'Divi';
+		}
+		if ( get_post_meta( $pid, '_fl_builder_enabled', true ) ) {
+			return 'Beaver Builder';
+		}
+		if ( get_post_meta( $pid, 'tcb_editor_enabled', true ) ) {
+			return 'Thrive Architect';
+		}
+		if ( 'yes' === (string) get_post_meta( $pid, 'op3_page_builder', true ) ) {
+			return 'OptimizePress';
+		}
+		if ( get_post_meta( $pid, 'ct_builder_shortcodes', true ) || get_post_meta( $pid, 'oxygen_data', true ) ) {
+			return 'Oxygen';
+		}
+		if ( function_exists( 'webinarignition_post_built_with_layout_builder' ) && webinarignition_post_built_with_layout_builder( $pid ) ) {
+			return 'a page builder';
+		}
+		return '';
+	}
+
+	private static function page_code_region_at( $regions, $pos ) {		foreach ( (array) $regions as $region ) {
+			if ( $pos >= $region['start'] && $pos <= $region['end'] ) {
+				return $region;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Which region does the WHOLE span [$start,$end) lie in? (Prüfer-Fund HOCH 2026-10-15.)
+	 *
+	 * Returns the region when the entire span sits inside it, null when it sits fully outside every
+	 * region, and the string 'overlap' when it starts outside and ends inside (or the reverse) —
+	 * i.e. it crosses a shortcode boundary and must never be replaced.
+	 *
+	 * @param array $regions page_code_regions() result.
+	 * @param int   $start   Span start (inclusive).
+	 * @param int   $end     Span end (exclusive).
+	 * @return array|string|null
+	 */
+	private static function page_code_region_for_span( $regions, $start, $end ) {
+		$start_region = self::page_code_region_at( $regions, $start );
+		$end_region   = self::page_code_region_at( $regions, max( $start, $end - 1 ) );
+		if ( null === $start_region && null === $end_region ) {
+			// Fully outside: make sure it does not merely pass THROUGH a region in the middle.
+			foreach ( (array) $regions as $region ) {
+				if ( $region['start'] >= $start && $region['start'] < $end ) {
+					return 'overlap';
+				}
+			}
+			return null;
+		}
+		if ( null === $start_region || null === $end_region ) {
+			return 'overlap';
+		}
+		// Same region and the whole span contained in it?
+		if ( $start_region === $end_region
+			&& $start >= (int) $start_region['start'] && $end - 1 <= (int) $start_region['end'] ) {
+			return $start_region;
+		}
+		return 'overlap';
 	}
 
 	/**
@@ -10340,6 +11504,12 @@ class WI_Capability_Kernel {
 		}
 		// NUR die erste Fundstelle innerhalb DIESES Blocks ersetzen — der Block ist durch die
 		// Eindeutigkeitspruefung bereits als der eine gemeinte bestimmt.
+		// #Zeilenumbruch (Tobias 2026-10-17): Der Ersatztext geht hier per substr_replace in den
+		// innerHTML — derselbe Helfer wie an den anderen Schreibpfaden wandelt \n (und das
+		// literale Escape "\n") in <br>, damit der Umbruch auf der gerenderten Seite sichtbar
+		// ist. Nur der ERSATZ wird gewandelt; Anker, Fundstelle und alles daneben bleiben
+		// unberuehrt.
+		$value = function_exists( 'wi_gb_text_to_html' ) ? wi_gb_text_to_html( (string) $value ) : (string) $value;
 		$pos = strpos( $inner, $needle );
 		$new = substr_replace( $inner, $value, $pos, strlen( $needle ) );
 		if ( $new === $inner ) {
@@ -10356,6 +11526,384 @@ class WI_Capability_Kernel {
 		$parent[ $last_index ]['innerHTML']    = $new;
 		$parent[ $last_index ]['innerContent'] = array( $new );
 		return array( 'ok' => true, 'content' => serialize_blocks( $blocks ) );
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * #Format-Schutz (Tobias 2026-10-15): eine formatierte Zeile darf NIE
+	 * still ihre Formatierung verlieren.
+	 *
+	 * GEMESSEN (nicht geraten): der Ganz-Block-Weg (wi_gb_retext_keep_style,
+	 * inc/wi-gutenberg-access.php) behaelt nur EIN aeusseres Tag und EINEN inneren
+	 * Formatierungs-Wrapper.
+	 *   <li><strong>Drei Schritte</strong>, richtige Reihenfolge</li> + "NEU"  =>  <li>NEU</li>
+	 *   <p>Mehr unter <a href="…">unserer Seite</a> und <em>wichtig</em>.</p> + "NEU"  =>  <p>NEU</p>
+	 * Der TEIL-Weg (replace_text_edit_part_in_content) ersetzt per substr_replace nur den
+	 * genannten Teilstring und erhaelt alles daneben byte-gleich. Darum: erst umleiten, sonst
+	 * ehrlich ablehnen, und NIE einen Verlust als Erfolg melden.
+	 *
+	 * Die drei Pruefungen hier sind absichtlich EINE Quelle fuer beide Tueren
+	 * (wi_replace_text target "page_block" und wi_reg_page_edit).
+	 * ------------------------------------------------------------------ */
+
+	/**
+	 * Hostlesbare Namen fuer Formatierungs-Tags ("strong" wird zu "bold"), dedupliziert.
+	 *
+	 * Nur fuer Klartext-Meldungen an den Host, nie zum Schreiben oder Vergleichen.
+	 *
+	 * @param string[] $tags Tag-Namen (klein).
+	 * @return string z. B. "bold, link"; leer, wenn kein Tag bekannt ist.
+	 */
+	private static function text_guard_label( $tags ) {
+		$map = array(
+			'strong' => 'bold',
+			'b'      => 'bold',
+			'em'     => 'italic',
+			'i'      => 'italic',
+			'a'      => 'link',
+			'u'      => 'underline',
+			'code'   => 'code',
+			'mark'   => 'highlight',
+			'span'   => 'span',
+			'sub'    => 'subscript',
+			'sup'    => 'superscript',
+		);
+		$out = array();
+		foreach ( (array) $tags as $tag ) {
+			$tag = (string) $tag;
+			if ( isset( $map[ $tag ] ) ) {
+				$out[] = $map[ $tag ];
+			}
+		}
+		return implode( ', ', array_values( array_unique( $out ) ) );
+	}
+
+	/**
+	 * Die Formatierungs-Tags, die ein Ganz-Block-Write erhalten muss, mit ihrer Anzahl.
+	 *
+	 * Gezaehlt wird nur das OEFFNENDE Tag: fuer "was war da / was ist noch da" ist die oeffnende
+	 * Anzahl die ehrliche Zahl, ein schliessendes Tag ohne oeffnendes waere kaputtes Markup.
+	 * Das `\b` verhindert Verwechslungen: `<b` trifft kein `<br`, `<i` kein `<img`, `<a` kein
+	 * `<abbr`, `<u` kein `<ul`.
+	 *
+	 * @param string $html Block-innerHTML.
+	 * @return array<string,int> Tag (klein) => Anzahl, nur Tags die wirklich vorkommen.
+	 */
+	private static function text_guard_format_tags( $html ) {
+		$tags = array( 'strong', 'b', 'em', 'i', 'a', 'span', 'code', 'mark', 'u', 'sub', 'sup' );
+		$out  = array();
+		foreach ( $tags as $tag ) {
+			$count = preg_match_all( '#<' . $tag . '\b#i', (string) $html, $m );
+			if ( $count > 0 ) {
+				$out[ $tag ] = (int) $count;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Rohes innerHTML EINES Blocks, adressiert mit DEMSELBEN Pfad wie wi_gb_edit_block_in_content()
+	 * und replace_text_edit_part_in_content() (Indizes aus parse_blocks(), vgl. wi_reg_page_blocks).
+	 *
+	 * @param string $content Seiten-post_content.
+	 * @param string $path    Blockpfad, z. B. "4.0.0.1".
+	 * @return string innerHTML oder '' wenn der Pfad nicht existiert.
+	 */
+	private static function text_guard_block_inner( $content, $path ) {
+		if ( ! function_exists( 'parse_blocks' ) ) {
+			return '';
+		}
+		$parts = array_values(
+			array_filter(
+				explode( '.', (string) $path ),
+				static function ( $p ) {
+					return '' !== $p;
+				}
+			)
+		);
+		if ( empty( $parts ) ) {
+			return '';
+		}
+		$node  = parse_blocks( (string) $content );
+		$count = count( $parts );
+		foreach ( $parts as $i => $idx ) {
+			$idx = (int) $idx;
+			if ( ! is_array( $node ) || ! isset( $node[ $idx ] ) || ! is_array( $node[ $idx ] ) ) {
+				return '';
+			}
+			if ( ( $i + 1 ) === $count ) {
+				return isset( $node[ $idx ]['innerHTML'] ) ? (string) $node[ $idx ]['innerHTML'] : '';
+			}
+			if ( empty( $node[ $idx ]['innerBlocks'] ) || ! is_array( $node[ $idx ]['innerBlocks'] ) ) {
+				return '';
+			}
+			$node = $node[ $idx ]['innerBlocks'];
+		}
+		return '';
+	}
+
+	/**
+	 * Ruecklese-Tor: welche Formatierungs-Tags des ALTEN Blockinhalts fehlen im NEUEN Inhalt?
+	 *
+	 * Verglichen wird die MENGE (Anzahl je Tag): was der alte Block trug, muss der neue mindestens
+	 * auch tragen. Leere Rueckgabe heisst "nichts verloren". Ein leerer neuer Blockinhalt (Block
+	 * weg) meldet bewusst ALLE alten Tags als fehlend.
+	 *
+	 * @param string $before_inner  innerHTML des Ziel-Blocks VOR dem Write.
+	 * @param string $after_content Page-Inhalt NACH dem Write (erwartet oder frisch gelesen).
+	 * @param string $path          Blockpfad (derselbe wie vorher).
+	 * @return string[] Fehlende Tags (leer = alles erhalten).
+	 */
+	private static function text_guard_lost_tags( $before_inner, $after_content, $path ) {
+		$before = self::text_guard_format_tags( $before_inner );
+		if ( empty( $before ) ) {
+			return array();
+		}
+		$after   = self::text_guard_format_tags( self::text_guard_block_inner( $after_content, $path ) );
+		$missing = array();
+		foreach ( $before as $tag => $num ) {
+			if ( ! isset( $after[ $tag ] ) || $after[ $tag ] < $num ) {
+				$missing[] = (string) $tag;
+			}
+		}
+		return $missing;
+	}
+
+	/**
+	 * Traegt GENAU EINE innere Huelle den GESAMTEN sichtbaren Text des Blocks? Dann ihren ROHEN
+	 * Inhalt zurueckgeben, sonst ''.
+	 *
+	 * Das ist dieselbe Bedingung, unter der wi_gb_retext_keep_style() die Huelle behaelt
+	 * (aeusseres Tag + EINE Formatierungs-Huelle, deren sichtbarer Text dem ganzen sichtbaren Text
+	 * entspricht). Der Unterschied: hier wird der ROH gespeicherte Text der Huelle zurueckgegeben
+	 * (`What you&#039;ll learn`), nicht der entschluesselte sichtbare Text (`What you'll learn`).
+	 * Nur so ist die Ersetzung byte-genau: Entitaeten und Zeilenumbrueche in der Huelle bleiben
+	 * unangetastet, und der Vergleich zurueck zum sichtbaren Text braucht kein Raten.
+	 *
+	 * BEWUSST NUR REINER TEXT: enthaelt der Huelle-Inhalt selbst Markup (`x</span>...`,
+	 * `Text mit <em>kursiv</em>`), waere das Ersetzen des ganzen Inhalts ein stiller Verlust genau
+	 * dieser Formatierung. Dann gibt es hier KEINEN Kandidaten (der Aufrufer lehnt ehrlich ab).
+	 *
+	 * @param string $inner Roher Block-innerHTML.
+	 * @return string Roher Huelle-Inhalt oder '' wenn die Bedingung nicht erfuellt ist.
+	 */
+	private static function text_guard_wrapper_text( $inner ) {
+		$inner = (string) $inner;
+		// Dieselbe aeussere Zerlegung wie wi_gb_retext_keep_style(): Tag am Anfang, Tag am Ende.
+		if ( ! preg_match( '#^(\s*<[a-zA-Z][a-zA-Z0-9]*[^>]*>)([\s\S]*?)(</[a-zA-Z][a-zA-Z0-9]*>\s*)$#', $inner, $outer ) ) {
+			return '';
+		}
+		$body = trim( (string) $outer[2] );
+		if ( '' === $body ) {
+			return '';
+		}
+		if ( ! preg_match( '#^<([a-zA-Z][a-zA-Z0-9]*)([^>]*)>([\s\S]*)</\1>$#', $body, $wm ) ) {
+			return '';
+		}
+		$wrap_text = (string) $wm[3];
+		// Ein <br> IN der Huelle ist ein Zeilenumbruch, kein fremdes Markup (Pruefer-Fund HOCH-1):
+		// eine zweizeilige fette Zeile bleibt damit als ein Textknoten ersetzbar, statt ehrlich
+		// abgelehnt zu werden. Jedes ANDERE Tag bleibt ein Ablehnungsgrund (stiller Verlust).
+		if ( '' === $wrap_text || false !== strpos( (string) preg_replace( '#<br\s*/?>#i', '', $wrap_text ), '<' ) ) {
+			return '';
+		}
+		if ( self::replace_text_norm( $wrap_text ) !== self::replace_text_norm( $inner ) ) {
+			return '';
+		}
+		return $wrap_text;
+	}
+
+	/**
+	 * Entscheidung VOR einem Ganz-Block-Write: umleiten, ablehnen oder wie bisher schreiben?
+	 *
+	 * Drei Faelle, in dieser Reihenfolge:
+	 *  1. Der Block traegt KEIN inneres Markup, ODER der neue Text bringt eigenes Markup mit
+	 *     (`<` im Wert, der Host hat also selbst eine Formatierung gewaehlt) => 'whole', also der
+	 *     bewaehrte Ganz-Block-Weg. Ein Markup-Wunsch des Hosts wird nicht umgedeutet.
+	 *  2. Der Block traegt Markup und der Wert ist Klartext => 'part', wenn sich der sichtbare
+	 *     Alt-Text als EINDEUTIGER byte-genauer Anker im rohen Markup finden laesst; ersetzt wird
+	 *     dann NUR dieser Textknoten (alles daneben bleibt byte-gleich). Anker-Kandidaten in dieser
+	 *     Reihenfolge:
+	 *       a) der rohe Inhalt der EINEN Huelle, die den ganzen sichtbaren Text traegt
+	 *          (text_guard_wrapper_text(): deckt Entitaeten `What you&#039;ll learn` und
+	 *          Zeilenumbrueche ab, ohne irgendetwas zu erraten),
+	 *       b) der sichtbare Text woertlich (fuer Bloecke ohne Huelle um den ganzen Text),
+	 *       c) der sichtbare Text HTML-kodiert (`'` wird zu `&#039;`).
+	 *     Ein Kandidat gilt nur, wenn er GENAU EINMAL im rohen Markup steht.
+	 *  3. Sonst (Formatierung liegt MITTEN im Text, der sichtbare Text steht nicht oder mehrfach
+	 *     im Markup) => 'refuse': nichts schreiben, Klartext sagen WARUM. Raten waere hier ein
+	 *     stiller Formatierungs-Verlust.
+	 *
+	 * @param string $content Seiten-post_content (Stand vor dem Write).
+	 * @param string $path    Blockpfad.
+	 * @param string $value   Der neue Text, so wie er geschrieben wuerde.
+	 * @return array{action:string,block_html?:string,needle?:string,formatting?:string,error?:string}
+	 */
+	private static function text_guard_whole_block( $content, $path, $value ) {
+		$inner  = self::text_guard_block_inner( $content, $path );
+		$result = array(
+			'action'     => 'whole',
+			'block_html' => $inner,
+		);
+		if ( '' === $inner ) {
+			// Nicht adressierbar: das meldet der bisherige Weg mit seinem eigenen Fehlercode.
+			return $result;
+		}
+		// Pruefer-Fund HOCH-1 (2026-10-17): ein <br> ist KEINE Formatierung, sondern der
+		// Zeilenumbruch, den wi_gb_text_to_html() selbst setzt. Zaehlte es als "der Host bringt
+		// Markup mit", fiele jede mehrzeilige Ersetzung auf den Ganz-Block-Weg und machte eine
+		// formatierte Zeile still flach. Nur echte Formatierungs-Tags heben die Pruefung aus.
+		$wi_value_wo_br = (string) preg_replace( '#<br\s*/?>#i', '', (string) $value );
+		if ( false !== strpos( $wi_value_wo_br, '<' ) ) {
+			return $result;
+		}
+		if ( ! preg_match( '#<(?:strong|b|em|i|a|span|code|mark|u|sub|sup)\b#i', $inner ) ) {
+			return $result;
+		}
+		$visible   = self::replace_text_norm( $inner );
+		$candidate = array();
+		$wrap      = self::text_guard_wrapper_text( $inner );
+		if ( '' !== $wrap ) {
+			$candidate[] = $wrap;
+		}
+		if ( '' !== $visible ) {
+			$candidate[] = $visible;
+			$candidate[] = htmlspecialchars( $visible, ENT_QUOTES, 'UTF-8' );
+		}
+		foreach ( $candidate as $cand ) {
+			$cand = (string) $cand;
+			if ( '' !== $cand && 1 === substr_count( $inner, $cand ) ) {
+				$result['action'] = 'part';
+				$result['needle'] = $cand;
+				return $result;
+			}
+		}
+		$names                = self::text_guard_label( array_keys( self::text_guard_format_tags( $inner ) ) );
+		$result['action']     = 'refuse';
+		$result['formatting'] = $names;
+		$result['error']      = sprintf(
+			'This line carries its own formatting (%s) and the new text brings none. Name the exact piece you want replaced, for example only the words that should change, so the formatting stays. To rewrite the whole line including its formatting, change the raw page code. Nothing was changed.',
+			$names
+		);
+		return $result;
+	}
+
+	/**
+	 * Oeffentliche Bruecke fuer die dritte Tuer (Mini-Agent/In-Page): darf diese Zeile als GANZER
+	 * Block geschrieben werden, ohne ihre Formatierung zu verlieren?
+	 *
+	 * WARUM (Tobias 2026-10-15): Der Mini schreibt Ganz-Bloecke ueber wi_gb_edit_block_in_content,
+	 * das denselben flachmachenden wi_gb_retext_keep_style nutzt wie wi_reg_page_edit. Ohne diese
+	 * Bruecke koennte der Mini eine mittig formatierte Zeile still flach machen (gemessen:
+	 * "<li><strong>Drei Schritte</strong>, rest</li>" + "NEU" => "<li>NEU</li>"). Eine Quelle,
+	 * keine zweite Kopie der Entscheidung.
+	 *
+	 * @param string $content post_content.
+	 * @param string $path    Blockpfad.
+	 * @param string $value   Neuer Text.
+	 * @return array{action:string,block_html:string,needle?:string,formatting?:string,error?:string}
+	 */
+	public static function text_guard_public_whole_block( $content, $path, $value ) {
+		return self::text_guard_whole_block( (string) $content, (string) $path, (string) $value );
+	}
+
+	/**
+	 * Oeffentliche Bruecke: EINEN Teilstring in einem Block ersetzen (formatierungserhaltend).
+	 *
+	 * Fuer die dritte Tuer (Mini-Agent), damit sie denselben Teil-Weg nutzen kann wie
+	 * wi_replace_text page_block, statt eine zweite Kopie zu bauen.
+	 *
+	 * @param string $content post_content.
+	 * @param string $path    Blockpfad.
+	 * @param string $needle  Der byte-genaue Teilstring im rohen Block-Markup.
+	 * @param string $value   Neuer Text (bereits saniert vom Aufrufer).
+	 * @return array{ok:bool,content?:string,error?:string}
+	 */
+	public static function text_guard_public_replace_part( $content, $path, $needle, $value ) {
+		return self::replace_text_edit_part_in_content( (string) $content, (string) $path, (string) $needle, (string) $value );
+	}
+
+	/**
+	 * Oeffentliche Bruecke: ist der neue Text wirklich auf der gerenderten Seite? (Tobias 2026-10-15)
+	 *
+	 * @param int    $pid    Seiten-ID.
+	 * @param string $needle Neuer Text (Klartext).
+	 * @return string 'visible' | 'not_visible' | 'unknown'
+	 */
+	public static function text_guard_public_visibility( $pid, $needle ) {
+		return self::page_render_visibility( (int) $pid, (string) $needle );
+	}
+
+	/**
+	 * Ist der neue Text WIRKLICH auf der gerenderten Seite zu sehen? (Tobias 2026-10-15)
+	 *
+	 * Warum: Der Host meldete „Gespeichert, aber unsichtbar" (Daumen-runter). In der DB stehen und
+	 * auf der Seite erscheinen sind zwei Dinge — Seiten-Cache, Shortcode-/Feld-Herkunft oder eine
+	 * andere Zielseite können dazwischenliegen. Statt „gespeichert" zu behaupten, wird hier die
+	 * echte Ausgabe frisch geholt (Cache-Buster gegen den Page-Cache) und der neue Text gesucht.
+	 *
+	 * Best-effort: kein Loopback, Timeout oder Fehler => 'unknown' (NICHT als sichtbar gewertet).
+	 *
+	 * @param int    $pid    Seiten-ID.
+	 * @param string $needle Neuer Text (Klartext; Tags werden entfernt).
+	 * @return string 'visible' | 'not_visible' | 'unknown'
+	 */
+	private static function page_render_visibility( $pid, $needle ) {
+		$pid = (int) $pid;
+		// #Zeilenumbruch (Tobias 2026-10-17): Auf der Seite steht ein Umbruch als <br>, im Text als
+		// \n. BEIDE Seiten muessen Umbruch = Wortabstand lesen — sonst klebt "<br>" die Woerter
+		// zusammen ("Druck undknapp") und ein KORREKT gespeicherter zweizeiliger Text meldete
+		// "not_visible" (auf Staging 2026-10-17 gemessen, nachdem \n -> <br> gewandelt wird).
+		// Nur fuer den VERGLEICH, nie fuer den Write.
+		$needle = function_exists( 'wi_gb_text_to_html' ) ? wi_gb_text_to_html( (string) $needle ) : (string) $needle;
+		$needle = (string) preg_replace( '#<br\s*/?>#i', ' ', (string) $needle );
+		$needle = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) $needle ) ) );
+		if ( $pid < 1 || '' === $needle || strlen( $needle ) < 3 ) {
+			return 'unknown';
+		}
+		$url = get_permalink( $pid );
+		if ( ! is_string( $url ) || '' === $url ) {
+			return 'unknown';
+		}
+		// Cache-Buster: die frische Ausgabe, nicht die gecachte alte.
+		$url = add_query_arg( 'wi_visibility_probe', (string) time(), $url );
+		$res = wp_remote_get(
+			$url,
+			array(
+				'timeout'     => 8,
+				'redirection' => 3,
+				'headers'     => array( 'Cache-Control' => 'no-cache' ),
+			)
+		);
+		if ( is_wp_error( $res ) ) {
+			return 'unknown';
+		}
+		$code = (int) wp_remote_retrieve_response_code( $res );
+		if ( $code < 200 || $code >= 400 ) {
+			return 'unknown';
+		}
+		$html = (string) wp_remote_retrieve_body( $res );
+		if ( '' === $html ) {
+			return 'unknown';
+		}
+		$flat = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) preg_replace( '#<br\s*/?>#i', ' ', (string) $html ) ) ) );
+		// Pruefer-Fund MITTEL-4c (2026-10-17): die gerenderte Seite kodiert "&" als "&amp;", der
+		// gespeicherte Klartext steht mit "&" in der DB. Ohne Dekodierung meldete "Tom & Jerry"
+		// "gespeichert, aber nicht auf der Seite" — obwohl es dort steht. Nur fuer den VERGLEICH.
+		// #gemessen (Staging 2026-10-17): dasselbe gilt fuer "-" — WordPress typografiert ein
+		// einfaches Minus am Zeilenanfang zu "&#8211;" (–), eine Stichpunkt-Zeile stand damit
+		// als "- Erste Klammer" in der DB und als "– Erste Klammer" auf der Seite -> "not_visible".
+		$flat   = html_entity_decode( $flat, ENT_QUOTES, 'UTF-8' );
+		$needle = html_entity_decode( (string) $needle, ENT_QUOTES, 'UTF-8' );
+		if ( function_exists( 'wi_fea_norm_text' ) ) {
+			// Nur der VERGLEICH wird normalisiert (Anfuehrungszeichen, Striche, Whitespace) —
+			// der geschriebene Text bleibt Wort fuer Wort der des Hosts.
+			$flat   = wi_fea_norm_text( $flat );
+			$needle = wi_fea_norm_text( $needle );
+		}
+		if ( '' === $needle ) {
+			return 'unknown';
+		}
+		return ( false !== strpos( $flat, $needle ) ) ? 'visible' : 'not_visible';
 	}
 
 	/**
@@ -10385,7 +11933,13 @@ class WI_Capability_Kernel {
 	 * @param string $text Raw text/HTML.
 	 * @return string
 	 */
-	private static function replace_text_norm( $text ) {		$text = (string) $text;
+	private static function replace_text_norm( $text ) {
+		$text = (string) $text;
+		// #Zeilenumbruch (Tobias 2026-10-17): ein <br> im Block ist ein ZEILENUMBRUCH, kein
+		// Zeichen. wp_strip_all_tags wuerde es ohne Leerzeichen entfernen ("Druck undknapp"),
+		// dann passt der Vergleich nie wieder und ein DIR GESPEICHERTER Text meldete
+		// "nichts geaendert". Beide Seiten lesen den Umbruch deshalb als Wortabstand.
+		$text = (string) preg_replace( '#<br\s*/?>#i', ' ', $text );
 		if ( function_exists( 'wp_strip_all_tags' ) ) {
 			$text = wp_strip_all_tags( $text );
 		}
@@ -12093,10 +13647,14 @@ class WI_Capability_Kernel {
 			: $wpdb->prefix . 'webinarignition_leads';
 		$limit = min( 200, max( 1, (int) ( isset( $args['limit'] ) ? $args['limit'] : 50 ) ) );
 		$count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM `{$leads_table}` WHERE app_id = %d", $id ) ); // phpcs:ignore WordPress.DB
-		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT ID, name, email, phone, created, event, replay, trk2, trk1 FROM `{$leads_table}` WHERE app_id = %d AND email_bounced = 0 ORDER BY ID DESC LIMIT %d", $id, $limit ) ); // phpcs:ignore WordPress.DB
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT ID, hash_ID, name, email, phone, created, event, replay, trk2, trk1 FROM `{$leads_table}` WHERE app_id = %d AND ( email_bounced = 0 OR email_bounced IS NULL ) ORDER BY ID DESC LIMIT %d", $id, $limit ) ); // phpcs:ignore WordPress.DB
 		$leads = array();
+		// Was jeder Lead gekauft hat (2026-10-20): eine Abfrage fuer die ganze Liste, kein N+1.
+		$spend = function_exists( 'wi_bridge_sales_by_lead' ) ? wi_bridge_sales_by_lead( $id ) : array();
 		if ( is_array( $rows ) ) {
 			foreach ( $rows as $r ) {
+				$hash = isset( $r->hash_ID ) ? preg_replace( '/[^A-Za-z0-9]/', '', (string) $r->hash_ID ) : '';
+				$mine = ( '' !== $hash && isset( $spend[ $hash ] ) ) ? $spend[ $hash ] : null;
 				$leads[] = array(
 					'id'         => (int) $r->ID,
 					'name'       => (string) $r->name,
@@ -12107,6 +13665,9 @@ class WI_Capability_Kernel {
 					'replay'     => ( isset( $r->replay ) && 'yes' === strtolower( (string) $r->replay ) ),
 					'purchased'  => ( isset( $r->trk2 ) && 'yes' === strtolower( (string) $r->trk2 ) ),
 					'utm_source' => (string) ( isset( $r->trk1 ) ? $r->trk1 : '' ),
+					'spent'      => $mine ? (float) $mine['spent'] : 0.0,
+					'currency'   => $mine ? (string) $mine['currency'] : '',
+					'products'   => $mine ? $mine['products'] : array(),
 				);
 			}
 		}
@@ -16064,6 +17625,7 @@ class WI_Capability_Kernel {
 			}
 
 			$counts              = wi_funnel_counts( $id, 'lifetime', $utm_tokens );
+			$rates               = self::funnel_stats_rates( $counts, $min_sample );
 			$visitors_incomplete = function_exists( 'wi_funnel_reg_unique_incomplete' )
 				&& wi_funnel_reg_unique_incomplete( $id, (int) ( isset( $counts['registered'] ) ? $counts['registered'] : 0 ) );
 
@@ -16073,7 +17635,10 @@ class WI_Capability_Kernel {
 					'range'               => 'lifetime',
 					'min_sample'          => $min_sample,
 					'counts'              => $counts,
-					'rates'               => self::funnel_stats_rates( $counts, $min_sample ),
+					'rates'               => $rates,
+					// Tobias 2026-10-20: nicht nur Zahlen, sondern EIN Satz, welcher Schritt zuerst
+					// zu reparieren ist (regelbasiert, mit Mindest-Stichprobe).
+					'diagnosis'           => function_exists( 'wi_funnel_diagnosis' ) ? wi_funnel_diagnosis( $counts, $rates ) : null,
 					'visitors_incomplete' => $visitors_incomplete,
 					'visitors_note'       => ( $visitors_incomplete && function_exists( 'wi_funnel_visitors_incomplete_note' ) ) ? wi_funnel_visitors_incomplete_note() : '',
 					'utm_filter'          => $utm,
@@ -16112,6 +17677,76 @@ class WI_Capability_Kernel {
 				'min_sample' => $min_sample,
 				'ranking'    => $out,
 				'count'      => count( $out ),
+			)
+		);
+	}
+
+	/**
+	 * Was hat ein Webinar eingebracht? Geld je Waehrung und Verteilung ueber die Angebots-Stufen.
+	 * (Tobias 2026-10-20)
+	 *
+	 * @param array $args id (optional), limit (optional).
+	 * @return array
+	 */
+	public static function tool_get_revenue( $args ) {
+		$id    = isset( $args['id'] ) ? absint( $args['id'] ) : 0;
+		$limit = isset( $args['limit'] ) ? (int) $args['limit'] : 10;
+		if ( $limit < 1 ) {
+			$limit = 1;
+		}
+		if ( $limit > 50 ) {
+			$limit = 50;
+		}
+
+		if ( ! function_exists( 'wi_bridge_sales_totals' ) ) {
+			return self::error( 'Sales are not available in this build.', 'no_sales' );
+		}
+
+		if ( $id > 0 ) {
+			$totals = wi_bridge_sales_totals( $id );
+			$tiers  = function_exists( 'wi_bridge_sales_by_product' ) ? wi_bridge_sales_by_product( $id ) : array( 'rows' => array(), 'unknown' => array( 'count' => 0, 'total' => 0.0 ) );
+			return self::ok(
+				array(
+					'webinar_id'     => $id,
+					'by_currency'    => $totals['by_currency'],
+					'mixed'          => (bool) $totals['mixed'],
+					'refunded_total' => $totals['refunded_total'],
+					'pending_total'  => $totals['pending_total'],
+					'pending_count'  => $totals['pending_count'],
+					'by_product'     => $tiers['rows'],
+					'unknown_items'  => $tiers['unknown'],
+					'note'           => 'by_product counts only orders placed after the site was updated; older orders appear under unknown_items with their amount.',
+				)
+			);
+		}
+
+		// Ohne id: jedes Webinar mit Verkaeufen lesen (Reihenfolge wie im Dashboard).
+		$data = function_exists( 'wi_funnel_dashboard_data' ) ? wi_funnel_dashboard_data() : array( 'rows' => array() );
+		$rows = ( is_array( $data ) && isset( $data['rows'] ) && is_array( $data['rows'] ) ) ? $data['rows'] : array();
+		$out  = array();
+		foreach ( $rows as $row ) {
+			if ( count( $out ) >= $limit ) {
+				break;
+			}
+			$wid    = (int) ( isset( $row['id'] ) ? $row['id'] : 0 );
+			$totals = $wid > 0 ? wi_bridge_sales_totals( $wid ) : null;
+			if ( ! is_array( $totals ) || (int) $totals['count'] < 1 ) {
+				continue;
+			}
+			$tiers = function_exists( 'wi_bridge_sales_by_product' ) ? wi_bridge_sales_by_product( $wid ) : array( 'rows' => array(), 'unknown' => array( 'count' => 0, 'total' => 0.0 ) );
+			$out[] = array(
+				'id'          => $wid,
+				'title'       => (string) ( isset( $row['title'] ) ? $row['title'] : '' ),
+				'by_currency' => $totals['by_currency'],
+				'by_product'  => $tiers['rows'],
+			);
+		}
+
+		return self::ok(
+			array(
+				'webinars' => $out,
+				'count'    => count( $out ),
+				'note'     => 'One line per currency, never added across currencies.',
 			)
 		);
 	}
@@ -18122,11 +19757,14 @@ class WI_Capability_Kernel {
 			// 4.17.178 refuses exactly the control steps the plan listed as "confirmation required"
 			// and the host just approved (measured on staging: apply_plan came back nothing_applied
 			// with "Ask the host to confirm" in the step result). Only tools that actually declare
-			// needs_confirm get the key: 'confirm' is a declared argument on those three
-			// (wi_master_switch, wi_room_switch, wi_delete_webhook) and on no other tool, so setting
-			// it unconditionally would make unsupported_arg_keys() refuse every ordinary step
-			// ("No capability exists yet for: confirm"). The gate itself stays untouched: a call
-			// without a plan still has no confirm and is still refused.
+			// needs_confirm get the key: each of them also declares 'confirm' as an argument
+			// (register() adds that argument itself when a tool forgets it, #A1456), so setting it
+			// unconditionally on every step would make unsupported_arg_keys() refuse every ordinary
+			// step ("No capability exists yet for: confirm"). The gate itself stays untouched: a
+			// call without a plan still has no confirm and is still refused.
+			// (#FUND4, Prüfer 2026-10-14: the list of needs_confirm tools is no longer the three
+			// named here once — wi_configure_100ms, wi_explainer_video and others declare it too.
+			// What matters is the rule, not the count.)
 			//
 			// #tier3-confirm (2026-09-13): wi_update_advanced_settings is EXCLUDED from that
 			// hand-down (self::PLAN_STEP_NEVER_AUTO_CONFIRM). It locks participants out, decides

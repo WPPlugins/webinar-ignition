@@ -1,18 +1,18 @@
 === WebinarIgnition – AI & MCP Webinar Builder on Your WordPress: Live, Automated & Evergreen, WooCommerce Upsells Inside ===
 Contributors: Tobias_Conrad, Freemius
-Tags: webinar, live webinar, evergreen webinar, webinar funnel, woocommerce
+Tags: live webinar, meeting, webinar, webinar registration, video conference, evergreen webinar
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.24.1
+Stable tag: 4.25.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Webinars on your own WordPress site, live or evergreen, with checkout in the room, no Zoom.
+Free unlimited live, automated & evergreen webinars on your own site. 500 visitors, zero sales? Sell live, right in the room. WooCommerce ready, 26+ languages.
 
 == Description ==
 
-WebinarIgnition is a webinar room for your own WordPress site, not another account on a platform you do not own. Your attendees register on your domain, watch the webinar there, and buy there, with the checkout inside the room instead of a redirect. Your list and your numbers stay with you: registrations, attendance and purchases in one place.
+Run live, automated, and evergreen webinars on WordPress. Registration, reminders, and sales on your own site. Free unlimited webinars; WooCommerce checkout inside the room on Plus.
 
 - Unlimited live, automated, and evergreen webinars — free on WordPress.org
 - Unlimited attendees; AI assistant for invitation texts, registration pages and reminder emails (26 languages)
@@ -211,41 +211,27 @@ Optional:
 
 == SCREENSHOTS ==
 
-1. WebinarIgnition inside ChatGPT -- the app entry with ready-made prompts that start a webinar plan.
-2. Registration page on your own WordPress site -- date, time and sign-up form, built with WebinarIgnition.
-3. The numbers from the chat -- registrants, attendance and purchases for one webinar, read from the host's own site.
-4. Mini agent on the page -- say a change, the assistant edits it and confirms.
-5. AI assistant -- describe your webinar and get invitation texts, a registration page and reminder emails.
-6. Registration to thank-you -- sign up and land on the confirmation page with calendar add.
-7. Webinar dashboard -- create and manage unlimited live, automated and evergreen events.
-8. Funnel analytics -- registrations and attendance over time, in your WordPress dashboard.
-9. Traffic sources (UTM) -- see which channel brings your sign-ups.
-10. Live webinar room -- video, chat and offers in one place.
-11. In-webinar offer -- products and checkout inside the room, no redirect (Plus).
-12. Reminder emails -- confirmation through post-webinar follow-up.
-13. Lead management -- individual details, bulk CSV import/export (paid plans).
-14. Multilingual -- three sign-up forms side by side (English, Chinese, German).
-15. Replay -- let people watch on demand.
-16. Live room on a phone -- the same room, made for thumbs.
-17. Webhooks -- send registration and attendance data to your CRM.
+1. Mini agent on the page -- say a change, the assistant edits it and confirms
+2. AI assistant -- describe your webinar and get invitation texts, a registration page and reminder emails
+3. AI connection (MCP) -- connect your own AI assistant to your WordPress site
+4. Registration to thank-you -- sign up and land on the confirmation page with calendar add
+5. Webinar dashboard -- create and manage unlimited live, automated and evergreen events
+6. Funnel analytics -- registrations and attendance over time, in your WordPress dashboard
+7. Traffic sources (UTM) -- see which channel brings your sign-ups
+8. Registration page -- Gutenberg template with AI content and your theme colours
+9. Live webinar room -- video, chat and offers in one place
+10. In-webinar offer -- products and checkout inside the room, no redirect (Plus)
+11. Reminder emails -- confirmation through post-webinar follow-up
+12. Lead management -- individual details, bulk CSV import/export (paid plans)
+13. Multilingual -- three sign-up forms side by side (English, Chinese, German)
+14. Webinar grid -- every webinar in its own language
+15. Settings -- connect your CRM and automate the funnel
+16. Replay -- let people watch on demand
+17. Live room on a phone -- the same room, made for thumbs
+18. Before and after -- one instruction, one result
+19. Webhooks -- send registration and attendance data to your CRM
 
 == FREQUENTLY ASKED QUESTIONS ==
-
-= Does WebinarIgnition charge more as my email list or audience grows? =
-
-No. You pay for a licence, not for a list price per attendee. A webinar with 50 or 5,000 registrants costs the same, and if you use the built-in video you only pay for the streaming you actually use.
-
-= Can I sell with any payment provider inside the webinar? =
-
-With WooCommerce the checkout runs inside the webinar room, no redirect, customer data pre-filled from the registration. If you use another provider, its checkout can be embedded in an iframe inside the room when that provider allows embedding. The buyer stays in the webinar either way.
-
-= Do I need Zoom for an evergreen webinar? =
-
-No. You record your session once, and the webinar runs again for new guests on the schedule you set. The room is a page on your own WordPress site.
-
-= I run a practice and want 100 new leads. Where do I start? =
-
-Start with one problem your clients already search for, then build a webinar on exactly that topic with a registration page on your domain. How many leads you get depends on your audience and your invitation, not on a promise. Open it in ChatGPT: https://chatgpt.com/plugins/plugin_asdk_app_6ad54476e09c8191b4efbf5b9e0ff96c and the plugin: https://wordpress.org/plugins/webinar-ignition/
 
 = What is the best free webinar plugin for WooCommerce? =
 
@@ -362,6 +348,15 @@ WebinarIgnition may connect to: freemius.com and checkout.freemius.com (required
 
 == CHANGELOG ==
 
+= 4.25.1 — 25 October 2026 =
+
+* **The ChatGPT button now opens the entry, not an empty directory.** It pointed at the plugins directory page; it opens the WebinarIgnition entry, and a host without the app gets a short first-contact screen.
+* **The assistant keeps the room and the cadence.** Who is in the room and how an evergreen series is spread are on the list of known facts now, so a turn cannot lose them.
+
+= 4.25.0 — 22 October 2026 =
+
+**Only your own browser counts as a test, so a real registrant can no longer drop out of your numbers.** Host visits used to be recognised by address as well as by browser, and an address is shared by an office, a carrier or a VPN. On 30 September that moved seven real registrants of one campaign into the self-test bucket at once, and the dashboard showed one registration instead of eight. From now on a registration is marked as a test only when the registering browser carries the seed itself. Your own rehearsal attendance also stays beside your real numbers instead of inside them, and the "Remove admin statistics" button still clears it on request.
+
 **Imagine** clicking the link in your invitation and landing on a page that speaks a different language than the invitation you just read. That is what used to happen: the invitation was written in the webinar's language, the participant pages were not, so the required-fields hint and the privacy text could arrive in your WordPress site's language instead. Today every participant page speaks the language of the webinar, on pages built long ago as well as on new ones. A one-click registration keeps the timezone of the person who clicked, and a mail read as plain text carries its links as readable addresses — the button's words followed by the address it goes to.
 
 **Imagine** asking only for a new date and finding your approved invitation texts overwritten by an automatic copy run. That is gone: the date, the time and the time zone are written on their own, and the moment a fact changes the assistant names the places where it shows up and asks what should be re-written before anything is touched. A note you gave it can be reworded or struck, invitation texts arrive as a proposal first, and every change can be taken back several steps. On the participant side the card field on a paid webinar is readable again, the privacy checkbox is a box you can tick, and "Quote" works on a phone. When you read your talk out loud, the teleprompter marks each word it recognised and follows your voice instead of jumping.
@@ -429,6 +424,10 @@ Thanks for using WebinarIgnition!
 [See all changes since 2013 here](https://plugins.trac.wordpress.org/browser/webinar-ignition/trunk/changelog.txt)
 
 == UPGRADE NOTICE ==
+
+= 4.24.4 =
+
+Two empty boxes under the webinar date are gone. On OptimizePress pages the live date block lost the attributes of the two hidden timezone fields, so participants saw two empty white boxes under the date and their own timezone never reached the registration. The fields stay intact now, a stripped field stays hidden, and the page rebuilds them if a builder removes them. The WebinarIgnition panel starts as its title bar only in OptimizePress, Thrive, Oxygen and WPBakery screens and sits bottom left in OptimizePress, so the builder's own menus stay reachable. The note about a builder turning off the block editor can be dismissed and stays closed for that user.
 
 = 4.24.2 =
 

@@ -188,3 +188,42 @@ body#webinarignition.webinar_page:not(.wi-evergreen-host-header-tools):has(#prom
 body#webinarignition.webinar_page:not(.wi-evergreen-host-header-tools):has(#prompterTab.is-open) #adminmenumain {
 	z-index: auto !important;
 }
+
+/* ---------------------------------------------------------------------------------------------
+ * 4) Page-builder editor screens own the stacking order (2026-10-21, Michael / OptimizePress).
+ *
+ *    OP's live editor builds its whole UI at z-index 1000002. The ceiling above (bar = max int,
+ *    menu = max-1) put WordPress ON TOP of it: the WP admin bar covered OP's toolbar and the WP
+ *    menu painted over OP's canvas. That is not what the ceiling is for. The decision from
+ *    2026-09-27 protects WI's OWN screens ("nothing WI paints covers WP's cockpit"); it never
+ *    meant lifting WP above a third-party builder.
+ *
+ *    So: in a builder screen the builder decides what covers what. The ceiling stays off there,
+ *    WI adds only its own shortcode panel, and if the builder hides the WP bar/menu, that is the
+ *    builder's call.
+ * ------------------------------------------------------------------------------------------- */
+
+body.op-editor-active #wpadminbar,
+body.op-editor-active #adminmenumain,
+body.op3-builder-active #wpadminbar,
+body.op3-builder-active #adminmenumain,
+body.op3-editor #wpadminbar,
+body.op3-editor #adminmenumain,
+body.elementor-editor-active #wpadminbar,
+body.elementor-editor-active #adminmenumain,
+body.elementor-editor-preview #wpadminbar,
+body.elementor-editor-preview #adminmenumain,
+body.tcb-editor-main #wpadminbar,
+body.tcb-editor-main #adminmenumain,
+body.ct-builder #wpadminbar,
+body.ct-builder #adminmenumain,
+body.et-fb #wpadminbar,
+body.et-fb #adminmenumain {
+	/* auto = back to core's own values (bar 99999, menu 9990 subtree). OP's 1000002 then wins,
+	 * which is exactly the intent: the builder's chrome stays on top in its own editor. */
+	z-index: auto !important;
+}
+
+/* The builder iframe itself (OP designer loads the page with ?op3editor=1) has no admin chrome
+ * to protect; nothing to do there, the ceiling simply finds no #wpadminbar. */
+

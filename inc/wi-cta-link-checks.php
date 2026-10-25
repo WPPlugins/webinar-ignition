@@ -1256,6 +1256,199 @@ if ( ! function_exists( 'wi_cta_link_check_ajax_guard' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_cta_link_probe_is_woo' ) ) {
+	/**
+	 * Läuft auf dieser Adresse WooCommerce? — 'yes' | 'no' | 'unknown'.
+	 *
+	 * Warum nicht die Anbieter-Tabelle: die kennt NAMHAFTE Anbieter (Digistore, Freemius, Stripe …)
+	 * und erkennt einen gewöhnlichen WooCommerce-Shop NICHT. Gemessen 2026-10-17:
+	 * `wi_agent_checkout_detect_provider('https://demo.webinarignition.com/checkout/?add-to-cart=296')`
+	 * liefert NULL — der Demo-Shop ist ein ganz normaler WooCommerce-Shop ohne Marken-Eintrag.
+	 * Deshalb wird hier die Seite selbst angesehen (ein GET, 8 s, dieselbe SSRF-Prüfung wie die
+	 * Lebendigkeits-Prüfung) und nach den Spuren gesucht, die WooCommerce auf jeder Seite
+	 * hinterlässt: die Body-Klasse `woocommerce`, die Plugin-Pfade, `wc-block-`, die Warenkorb-
+	 * Adressen. Kein Marker, keine Antwort — dann 'unknown' und nicht 'no': eine Seite, die uns
+	 * nicht antwortet, ist kein Beweis gegen WooCommerce.
+	 *
+	 * Das Ergebnis liegt 2 Stunden je Host im Cache (dieselbe Dauer wie die Lebendigkeits-Prüfung):
+	 * der Host tippt die Adresse, das Panel fragt mehrfach — ein Shop wird nicht bei jedem
+	 * Tastendruck angesehen.
+	 *
+	 * @param string $url Die Adresse.
+	 * @return string 'yes' oder 'no' oder 'unknown'.
+	 */
+	function wi_cta_link_probe_is_woo( $url ) {
+		$url = wi_cta_link_normalize_url( (string) $url );
+		$key = wi_cta_link_service_key( $url );
+		if ( '' === $key ) {
+			return 'unknown';
+		}
+		$cache_key = 'wi_cta_woo_' . md5( $key );
+		$cached    = get_transient( $cache_key );
+		if ( is_string( $cached ) && in_array( $cached, array( 'yes', 'no', 'unknown' ), true ) ) {
+			return $cached;
+		}
+		if ( ! function_exists( 'wp_safe_remote_get' ) || ! wi_cta_link_target_allowed( $url ) ) {
+			return 'unknown';
+		}
+		$res = wp_safe_remote_get(
+			$url,
+			array(
+				'timeout'     => 8,
+				'redirection' => 5,
+				'user-agent'  => 'WebinarIgnition/1.0 (+checks which shop system an offer link uses)',
+				'headers'     => array( 'Referer' => function_exists( 'home_url' ) ? home_url( '/' ) : '' ),
+			)
+		);
+		if ( is_wp_error( $res ) ) {
+			return 'unknown'; // nicht erreichbar ist kein Nein.
+		}
+		$code = (int) wp_remote_retrieve_response_code( $res );
+		if ( $code < 200 || $code >= 400 ) {
+			return 'unknown';
+		}
+		$body = strtolower( (string) wp_remote_retrieve_body( $res ) );
+		if ( '' === $body ) {
+			return 'unknown';
+		}
+		$markers = array( 'wp-content/plugins/woocommerce', 'class="woocommerce', ' woocommerce ', 'wc-block-', 'wc-ajax', 'woocommerce-page', 'wc_payment_method' );
+		$state   = 'no';
+		foreach ( $markers as $needle ) {
+			if ( false !== strpos( $body, $needle ) ) {
+				$state = 'yes';
+				break;
+			}
+		}
+		set_transient( $cache_key, $state, 2 * HOUR_IN_SECONDS );
+		return $state;
+	}
+}
+
+if ( ! function_exists( 'wi_cta_link_site_kind' ) ) {
+	/**
+	 * Was für eine Seite ist das? — die eine Antwort, mit der die Kassen-Fragen anfangen.
+	 *
+	 * Tobias 2026-10-17: „wo ist dein Onlineshop oder was wirst du integrieren — ach das ist ja
+	 * gar kein WooCommerce, okay dann machen wir das. Ach das ist ja WooCommerce auf derselben
+	 * Seite … Ach das ist ja WooCommerce auf einer anderen Seite. Das fängt alles mit der URL an.
+	 * Wo ist dein Shop? … Stück für Stück, alles per Condition. Musst du nicht alles sofort
+	 * anzeigen."
+	 *
+	 * Bis hierher hat der Host die Weggabelung SELBST gewählt (Radioknopf `wiwcc-route`), obwohl
+	 * die Antwort an der Adresse hängt. Diese Funktion liest sie aus der Adresse — einmal, für
+	 * jede Tür (Mini/Backend/MCP), weil sie im Kernel-Teil der Link-Prüfung steht und nicht in
+	 * einer Oberfläche.
+	 *
+	 * Drei Antworten, und jede hat eine eigene Begründung:
+	 *
+	 *   own      — dieselbe Seite (oder eine Unterdomain davon). Der beste Weg: die Kasse steht
+	 *              direkt im Raum (inc/wi-woo-same-page.php). Die Regel ist dieselbe wie bei
+	 *              #kein-fremder-rahmen: eine Unterdomain gehört weiter zur selben Seite, weil
+	 *              die Cookies derselben Seite gehören.
+	 *   other    — eine ANDERE Seite, die wie WooCommerce aussieht (die Anbieter-Erkennung kennt
+	 *              den Shop an seinen Adressen). Dort wird gekauft, und WI muss auch dort
+	 *              installiert und mit dieser Seite gepaart sein, damit der Verkauf zurückgemeldet
+	 *              werden kann — deshalb steht `wi_there` dabei.
+	 *   external — alles andere: ein fremder Anbieter oder ein blanker Link (Digistore, Freemius,
+	 *              Stripe, elopage …). Kein WooCommerce, keine Produktsuche auf dieser Seite.
+	 *
+	 * `wi_there` ist bewusst nur 'yes' oder 'unknown' und nie 'no': von hier aus kann man nicht
+	 * beweisen, dass auf der anderen Seite NICHTS läuft — nur, dass die Adresse die gepaarte ist.
+	 * Ein „no" wäre geraten, und geraten wird hier nicht.
+	 *
+	 * @param string $url Die Adresse, die der Host eingetragen hat.
+	 * @return array{kind:string,host:string,woo_here:bool,same_site:bool,wi_there:string,sentence:string}
+	 */
+	function wi_cta_link_site_kind( $url ) {
+		$out = array(
+			'kind'      => 'external',
+			'host'      => '',
+			'woo_here'  => false,
+			'same_site' => false,
+			'wi_there'  => 'unknown',
+			'sentence'  => '',
+		);
+		$url = trim( (string) $url );
+		if ( '' === $url ) {
+			return $out;
+		}
+		$host = strtolower( (string) wi_cta_link_host_of( $url ) );
+		$out['host'] = $host;
+
+		$own_host  = strtolower( (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST ) );
+		$own_base  = preg_replace( '/^www\./', '', $own_host );
+		$host_base = preg_replace( '/^www\./', '', $host );
+		$same_site = ( '' !== $own_base && '' !== $host_base ) && (
+			$host_base === $own_base
+			|| substr( $host_base, - ( strlen( $own_base ) + 1 ) ) === '.' . $own_base
+		);
+		$out['same_site'] = $same_site;
+
+		// Ist das ein WooCommerce-Shop? Erst die Anbieter-Tabelle (kennt Namens-Anbieter), dann die
+		// Seite selbst (inc/wi-cta-link-checks.php, wi_cta_link_probe_is_woo()) — ein gewöhnlicher
+		// WooCommerce-Shop steht in KEINER Anbieter-Tabelle, gemessen 2026-10-17 am Demo-Shop.
+		$row    = function_exists( 'wi_agent_checkout_detect_provider' ) ? wi_agent_checkout_detect_provider( $url ) : null;
+		$is_woo = is_array( $row ) && isset( $row['slug'] ) && 'woo' === (string) $row['slug'];
+		$probe  = 'no';
+		if ( ! $is_woo ) {
+			$probe  = wi_cta_link_probe_is_woo( $url );
+			$is_woo = ( 'yes' === $probe );
+		}
+		$out['woo_here'] = $same_site && $is_woo;
+
+		if ( $same_site ) {
+			$out['kind'] = 'own';
+			$out['sentence'] = __( 'WooCommerce on this site — the checkout stands directly in the room.', 'webinar-ignition' );
+			return $out;
+		}
+
+		// Ein NAMHAFTER Anbieter (Digistore, Freemius, Stripe, elopage …) ist die dritte Antwort und
+		// braucht keine Seiten-Prüfung: die Tabelle kennt ihn, „kein WooCommerce" ist damit belegt
+		// statt geraten — und ein Anbieter, der uns nicht antwortet, wird nicht zum Fragezeichen.
+		if ( ! $is_woo && is_array( $row ) && ! empty( $row['slug'] ) ) {
+			$out['kind']     = 'external';
+			$out['provider'] = (string) $row['slug'];
+			/* translators: %s: the provider's name, e.g. Digistore24. */
+			$out['sentence'] = sprintf( __( '%s — an external provider; the address goes into the offer unchanged.', 'webinar-ignition' ), (string) $row['label'] );
+			return $out;
+		}
+
+		if ( $is_woo ) {
+			$out['kind'] = 'other';
+			// Gepaart? Nur dann weiß WI, wohin der Verkauf gemeldet wird. Die Adresse der
+			// gepaarten Seite steht in WI_BRIDGE_SHOP_URL bzw. der Option (inc/wi-bridge.php).
+			$paired = function_exists( 'wi_bridge_origin_shop' ) ? wi_bridge_origin_shop() : '';
+			if ( '' !== $paired && strtolower( (string) wp_parse_url( $paired, PHP_URL_HOST ) ) === $host ) {
+				$out['wi_there'] = 'yes';
+				$out['sentence'] = sprintf(
+					/* translators: %s: the shop's host. */
+					__( 'WooCommerce on another site (%s) — the purchase happens there, and this site is paired with it, so the sale comes back.', 'webinar-ignition' ),
+					$host
+				);
+			} else {
+				$out['sentence'] = sprintf(
+					/* translators: %s: the shop's host. */
+					__( 'WooCommerce on another site (%s) — the purchase happens there. WebinarIgnition has to be installed and paired on that site as well, otherwise the sale cannot be reported back.', 'webinar-ignition' ),
+					$host
+				);
+			}
+			return $out;
+		}
+
+		if ( 'unknown' === $probe ) {
+			// Die Seite hat uns nicht geantwortet. „Kein WooCommerce" wäre dann geraten — also sagt
+			// WI das ehrlich und lässt die Wahl beim Host (die Oberfläche setzt dann nichts selbst).
+			$out['kind']     = 'unknown';
+			$out['sentence'] = __( 'This address did not answer, so the shop system could not be determined. Please pick the way yourself below.', 'webinar-ignition' );
+			return $out;
+		}
+
+		$out['kind']     = 'external';
+		$out['sentence'] = __( 'No WooCommerce found — an external provider or a plain link (Digistore, Freemius, Stripe …).', 'webinar-ignition' );
+		return $out;
+	}
+}
+
 if ( ! function_exists( 'wi_cta_link_check_ajax' ) ) {
 	/**
 	 * AJAX: check one address (wp_ajax_wi_cta_link_check). Answers with the record, the one
@@ -1281,6 +1474,11 @@ if ( ! function_exists( 'wi_cta_link_check_ajax' ) ) {
 			$list[ $index ]['checked_at_label'] = wi_cta_link_checked_at_label( $row );
 		}
 
+		// #site-kind (2026-10-17): DIE Antwort, mit der die Fragen anfangen. Sie steht in BEIDEN
+		// Zweigen dieser Antwort (eigene Seite und alles andere), damit die Oberfläche den Weg nie
+		// selbst raten muss und nie ein „unknown" zwischen zwei Wegen stehen lässt.
+		$wi_site_kind = wi_cta_link_site_kind( $url );
+
 		// An address on THIS site is no foreign service: it is reachable for our own participants
 		// by definition, and the console only offers the field for a shop/provider elsewhere. So
 		// nothing is checked and nothing is written into the list — otherwise every host who opens
@@ -1289,8 +1487,11 @@ if ( ! function_exists( 'wi_cta_link_check_ajax' ) ) {
 		if ( '' !== $own_host && wi_cta_link_host_of( $url ) === $own_host ) {
 			wp_send_json_success(
 				array(
-					'skip' => 'own_site',
-					'list' => $list,
+					'skip'          => 'own_site',
+					'site_kind'     => $wi_site_kind,
+					'kind'          => (string) $wi_site_kind['kind'],
+					'kind_sentence' => (string) $wi_site_kind['sentence'],
+					'list'          => $list,
 				)
 			);
 		}
@@ -1315,6 +1516,9 @@ if ( ! function_exists( 'wi_cta_link_check_ajax' ) ) {
 			array(
 				'record'        => $record,
 				'host_sentence' => isset( $record['host_sentence'] ) ? (string) $record['host_sentence'] : '',
+				'site_kind'     => $wi_site_kind,
+				'kind'          => (string) $wi_site_kind['kind'],
+				'kind_sentence' => (string) $wi_site_kind['sentence'],
 				'prefill'       => wi_cta_link_prefill_plan( $url, $campaign_id ),
 				'list'          => $list,
 			)
@@ -1368,3 +1572,57 @@ if ( ! function_exists( 'wi_cta_link_salutation_ajax' ) ) {
 	}
 }
 add_action( 'wp_ajax_wi_cta_link_salutation', 'wi_cta_link_salutation_ajax' );
+
+// ───────────────────────────────────────────────────────────────────────────────
+// Der Demo-Kauf-Schalter (Panel). Er schreibt EIN Feld der Kampagne — dieselbe Tür wie
+// wi_cta_link_salutation_ajax: admin, Nonce, Kampagnen-ID. Die Wirkung (keine Mail, kein Umsatz)
+// steckt in inc/wi-demo-purchase.php; hier wird nur umgeschaltet.
+// ───────────────────────────────────────────────────────────────────────────────
+if ( ! function_exists( 'wi_cta_demo_toggle_ajax' ) ) {
+	/**
+	 * AJAX: Demo-Kauf für EINE Kampagne an/aus (wp_ajax_wi_cta_demo_toggle).
+	 *
+	 * @return void
+	 */
+	function wi_cta_demo_toggle_ajax() {
+		wi_cta_link_check_ajax_guard();
+		$campaign_id = isset( $_POST['campaign_id'] ) ? absint( wp_unslash( (string) $_POST['campaign_id'] ) ) : 0;
+		$on          = isset( $_POST['on'] ) ? ( '1' === (string) wp_unslash( $_POST['on'] ) ) : false;
+		if ( $campaign_id < 1 ) {
+			wp_send_json_error( array( 'message' => 'Missing campaign' ), 400 );
+		}
+		$campaign = get_option( 'webinarignition_campaign_' . $campaign_id );
+		if ( ! is_object( $campaign ) ) {
+			wp_send_json_error( array( 'message' => 'Campaign not found' ), 404 );
+		}
+		$campaign->wi_commerce_demo = $on ? 'on' : 'off';
+		update_option( 'webinarignition_campaign_' . $campaign_id, $campaign );
+		// Prüfer-Fund 5 (Runde 3): melden, was WIRKLICH gespeichert ist — nicht, was gewollt war.
+		$saved     = get_option( 'webinarignition_campaign_' . $campaign_id );
+		$saved_val = ( is_object( $saved ) && isset( $saved->wi_commerce_demo ) ) ? (string) $saved->wi_commerce_demo : 'off';
+		// Die CTA-Antworten dieser Kampagne werden gecacht; nach dem Umschalten darf kein alter
+		// Stand (mit oder ohne Demo-Knopf) mehr ausgeliefert werden.
+		// Prüfer-Fund 7 (2026-10-17): `wi_invalidate_cta_poll_response_cache()` löscht NUR Zeilen in
+		// wp_options — die CTA-Antwort liegt aber im Objekt-Cache (Redis). Deshalb wird der Cache der
+		// Antwort jetzt direkt über seinen eigenen Schlüssel geleert (dieselbe Funktion, die die
+		// Auslieferung benutzt), plus der Poll-Cache des Raums.
+		if ( function_exists( 'wi_get_live_ctas_shared_cache_key' ) ) {
+			// Prüfer-Fund 1 (Runde 2): die Funktion verlangt ZWEI Argumente
+			// ($webinar_id, $toggle_revision). Mit einem starb der Haken mit ArgumentCountError —
+			// mitten nach dem Speichern, also sah der Host „Fehler", obwohl geschaltet war.
+			$revision  = (int) get_option( 'webinarignition_cta_toggle_revision_' . $campaign_id, 0 );
+			$cache_key = wi_get_live_ctas_shared_cache_key( $campaign_id, $revision );
+			if ( is_string( $cache_key ) && '' !== $cache_key ) {
+				delete_transient( $cache_key );
+			}
+		}
+		if ( function_exists( 'wi_invalidate_cta_poll_response_cache' ) ) {
+			wi_invalidate_cta_poll_response_cache( $campaign_id );
+		}
+		if ( function_exists( 'wi_wi_cache_delete_prefix' ) ) {
+			wi_wi_cache_delete_prefix( 'wi_cta_shared_' . $campaign_id );
+		}
+		wp_send_json_success( array( 'demo' => $saved_val ) );
+	}
+}
+add_action( 'wp_ajax_wi_cta_demo_toggle', 'wi_cta_demo_toggle_ajax' );

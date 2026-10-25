@@ -2062,6 +2062,19 @@ if ( ! function_exists( 'wi_woo_cta_coupon_request_frame' ) ) {
 		if ( array_key_exists( 'sticky', $post ) ) {
 			$frame['sticky'] = ( '1' === (string) sanitize_key( wp_unslash( (string) $post['sticky'] ) ) ) ? '1' : '';
 		}
+		// #einspaltig-notizen (Tobias 2026-10-16): "über irgendeine Einstellung, dass der Admin sie
+		// wieder zurückstellen kann." Reist wie card/sticky: das Panel sendet den Schlüssel immer
+		// ('on'/'off'), ein Aufrufer, der das Feld nicht kennt (Agent, älteres Panel), lässt die
+		// Antwort des Hosts unberührt (Kernel: array_key_exists).
+		if ( array_key_exists( 'same_page_notes', $post ) ) {
+			$frame['same_page_notes'] = ( 'on' === (string) sanitize_key( wp_unslash( (string) $post['same_page_notes'] ) ) ) ? 'on' : 'off';
+		}
+		// #eins-nach-dem-anderen (Tobias 2026-10-16 abends): reist wie card/sticky — das Panel sendet
+		// den Schluessel immer ('on'/'off'), ein Aufrufer, der das Feld nicht kennt (Agent, aelteres
+		// Panel), laesst die Antwort des Hosts unberuehrt (Kernel: array_key_exists).
+		if ( array_key_exists( 'ladder', $post ) ) {
+			$frame['ladder'] = ( 'on' === (string) sanitize_key( wp_unslash( (string) $post['ladder'] ) ) ) ? 'on' : 'off';
+		}
 		// #email-readonly (2026-10-08, Tobias): "option read-only email, default ON." Reist wie
 		// card/sticky: das Panel sendet den Schluessel immer (angehakt '1', abgehakt '0'), ein
 		// Aufrufer, der das Feld nicht kennt (Agent, aelteres Panel), laesst die Antwort des Hosts
@@ -2341,6 +2354,18 @@ if ( ! function_exists( 'wi_woo_offer_frame_from_input' ) ) {
 		// das Feld wirklich nennt, wandert seine Antwort mit.
 		if ( array_key_exists( 'email_readonly', $input ) ) {
 			$frame['email_readonly'] = wi_woo_cta_coupon_switch_is_on( $input['email_readonly'] ) ? '1' : '';
+		}
+		// #einspaltig-notizen (Tobias 2026-10-16, Regel "jede Fähigkeit gilt für ALLE drei Türen"):
+		// der Admin-Schalter für die zwei Notiz-Kästen im Same-Page-Checkout. Dieselbe Reise-Regel
+		// wie card/sticky/email_readonly — nur wenn der Aufrufer das Feld wirklich nennt.
+		if ( array_key_exists( 'same_page_notes', $input ) ) {
+			$frame['same_page_notes'] = wi_woo_cta_coupon_switch_is_on( $input['same_page_notes'] ) ? 'on' : 'off';
+		}
+		// #eins-nach-dem-anderen (Tobias 2026-10-16 abends, Regel "jede Faehigkeit gilt fuer ALLE drei
+		// Tueren"): die Antwort des Hosts zur Stufen-Ansicht. Dieselbe Reise-Regel wie card/sticky —
+		// nur wenn der Aufrufer das Feld wirklich nennt, wandert seine Antwort mit.
+		if ( array_key_exists( 'ladder', $input ) ) {
+			$frame['ladder'] = wi_woo_cta_coupon_switch_is_on( $input['ladder'] ) ? 'on' : 'off';
 		}
 		if ( isset( $input['timing'] ) && '' !== trim( (string) $input['timing'] ) ) {
 			$frame['timing'] = sanitize_text_field( (string) $input['timing'] );

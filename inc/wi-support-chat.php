@@ -247,7 +247,7 @@ if ( ! function_exists( 'wi_load_tawkto_support' ) ) {
 		// The old position (y 142) lay on the cluster and on the panel. The menu and the fallback link
 		// hang out of the flow (absolute) so the pill's own footprint stays the toggle alone.
 		// Only WP administrators ever see this pill.
-		echo 'body#webinarignition.webinar_page #wi-tawk-hide.wi-tawk-hide-pill{top:var(--wp-admin--admin-bar--height,32px);bottom:auto;right:12px;left:auto!important;max-width:min(320px,calc(100vw - 24px))}';
+		echo 'body#webinarignition.webinar_page #wi-tawk-hide.wi-tawk-hide-pill{top:calc(var(--wp-admin--admin-bar--height,32px) + 48px);bottom:auto;right:12px;left:auto!important;max-width:min(320px,calc(100vw - 24px))}';
 		echo 'body#webinarignition.webinar_page #wi-tawk-hide.wi-tawk-hide-pill .wi-tawk-hide-toggle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}';
 		echo 'body#webinarignition.webinar_page #wi-tawk-hide.wi-tawk-hide-pill [data-wi-tawk-menu],body#webinarignition.webinar_page #wi-tawk-hide.wi-tawk-hide-pill a[data-wi-tawk-fallback]{position:absolute;top:100%;right:0;left:auto;margin:6px 0 0}';
 		// The old "while the teleprompter is open, dodge to the bottom-left" rule is gone: the pill no

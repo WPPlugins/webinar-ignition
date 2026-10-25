@@ -206,7 +206,31 @@
 
 		syncHiddenFields: function ($scope, iana) {
 			$scope = $scope && $scope.length ? $scope : $(document);
-			$scope.find('.wi-registrant-timezone-input, .wi-registrant-timezone-legacy').val(iana || '');
+			/*
+			 * The two hidden fields live inside the date block, which page builders and KSES passes
+			 * rewrite. A stripped field (attributes gone) becomes a visible empty text box AND the
+			 * participant timezone never reaches the server. So: find them by name, and rebuild them
+			 * inside the form when they are missing. Same rule for the legacy `webinar_timezone` field.
+			 */
+			var ensureField = function (name, cls) {
+				var $field = $scope.find('input[name="' + name + '"]');
+				if (!$field.length) {
+					$field = $('<input type="hidden" />').attr('name', name).addClass(cls);
+					var $form = $scope.closest('form');
+					if (!$form.length) {
+						$form = $scope.find('form').first();
+					}
+					if (!$form.length) {
+						$form = $('.wi-optin-form').first();
+					}
+					var $host = $form.length ? $form : $scope;
+					$host.append($field);
+				}
+				$field.val(iana || '');
+				return $field;
+			};
+			ensureField('wi_registrant_timezone', 'wi-registrant-timezone-input');
+			ensureField('webinar_timezone', 'wi-registrant-timezone-legacy');
 			$scope.find('#timezone_user').val(iana || '');
 		},
 

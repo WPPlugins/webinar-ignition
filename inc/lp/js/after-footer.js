@@ -17,7 +17,10 @@ document.addEventListener('DOMContentLoaded', function() {
 	var ajaxurl = webinarData.ajaxurl;
 
 	// TRACK +1 VIEW
-	var $getTrackingCookie = $.cookie(webinarData.trackingCookie);
+	// Never assume the cookie shim is loaded: a screen that enqueues this file without
+	// wi-cookie.js (measured 2026-10-21 in the OptimizePress builder) threw
+	// "TypeError: $.cookie is not a function" and stopped the rest of this block.
+	var $getTrackingCookie = (typeof $.cookie === 'function') ? $.cookie(webinarData.trackingCookie) : undefined;
 
 	if ($getTrackingCookie != "tracked") {
 			// No Cookie Set - Track View

@@ -1261,6 +1261,14 @@ function wi_prompter_strings() {
 		// wie alle anderen Strings ueber languages/wi-prompter-de_DE.po (loco) — hier der englische
 		// Quellstring.
 		'quote_action'        => __( 'Quote', 'wi-prompter' ),
+		// ZITAT-BUTTON (Tobias 2026-10-17): Quelle in der Zitatzeile. Sie lautet
+		// "> [Agent 3 · „Anfang der Nachricht…"]: markierter Text" — %s ist die Nummer der
+		// Agent-Nachricht im Chat (1 = erste Antwort, siehe wipQuoteRowKey() in wi-prompter.js).
+		// Bewusst NUR dieses eine Wort uebersetzbar: die Zeichensetzung („ …" ] :) ist in jeder
+		// Sprache dieselbe, und der Rest der Zeile ist der Text des Agenten bzw. des Hosts. Damit
+		// steht die Zeile auch ohne .mo-Eintrag deutsch da ("Agent 3" heisst in beiden Sprachen
+		// gleich) — kein englisches Wort in einer deutschen Oberflaeche.
+		'quote_msg_label'     => __( 'Agent %s', 'wi-prompter' ),
 		// VV-LOK (2026-09-08, Formatquelle = Kampagnensprache): lokalisierte Dauer-Einheiten und
 		// Sprachnamen (Autonyme, keine gettext-Strings — die Werte sind bereits die Sprache, in
 		// der das Webinar gefuehrt wird). Die JS-Seite nutzt sie fuer duration_minutes/language
@@ -2628,11 +2636,34 @@ function wi_prompter_shortcode( $atts ) {
 			   muss weiterhin ankommen (siehe wipPromptForConsent() in wi-prompter.js), sonst ist der
 			   graue Pfeil eine Sackgasse ohne erklaerenden Klick. */
 			.wip-send.is-locked{opacity:.5;}
-			/* ZITAT-BUTTON (Tobias 2026-08-31): schwebt unten-rechts der Konversation, wenn der
+			/* ZITAT-BUTTON (Tobias 2026-08-31; NEU VERANKERT 2026-10-17): erscheint, wenn der
 			   Gastgeber Text in einer Agent-Nachricht markiert hat. Analog zum Backend
-			   (assets/wi-agent-admin.css .wi-agent-quote-btn), aber mit wip-Praefix. */
-			.wip-quote-btn{position:fixed;z-index:99999;border:none;background:#1a56db;color:#fff;font:500 13px/1 inherit;font-family:inherit;padding:7px 14px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.22);cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
-			.wip-quote-btn:hover{background:#124ab5;}
+			   (assets/wi-agent-admin.css .wi-agent-quote-btn), aber mit wip-Praefix.
+			   WARUM NICHT MEHR `fixed` (iPhone-Befund 2026-10-17): `position:fixed` haengt am
+			   VIEWPORT, nicht am Prompter. Auf dem iPhone stand der Button deshalb unten rechts
+			   ueber dem Zahlungsformular, und ein Tap zitierte "Kartendetails* Powered by Stripe".
+			   Jetzt ist er ein Kind von .wip-composer — der ist bereits `position:relative` und
+			   sitzt IN der Prompter-Spalte (.wip-main), also ist die Composer-Box selbst der
+			   Bezugsrahmen. Er haengt per `bottom:calc(100% + 8px)` genau 8px ueber deren
+			   Oberkante, rechtsbuendig.
+			   Die Rechnung, warum er nicht mehr ueber Fremdem liegen kann: der Bezugsrahmen ist
+			   die Composer-Box (Breite der Prompter-Spalte, Hoehe des Eingabefelds). Nach oben
+			   ragt er hoechstens 8px + seine eigene Hoehe (~29px) = 37px hinaus, zur Seite 0px
+			   (right:8px), und `max-width:calc(100% - 16px)` haelt ihn innerhalb der
+			   Composer-Breite (Breite minus die zwei 8px-Raender) — auf <=560px also innerhalb
+			   des Bildschirms. `white-space:nowrap` + Ellipsis sorgen dafuer, dass eine lange
+			   Beschriftung die Kapsel nicht breiter macht, statt aus ihr herauszulaufen.
+			   Kein z-index-Krieg: 35 liegt ueber den statischen Composer-Kindern
+			   (Textarea, Knopfleiste) und unter dem Fakten-FAB/Sprung-Pfeil (60).
+			   FARBE (Tobias 2026-10-17): die CTA-Farbe des Hauses statt des alten Blaus. Die
+			   FSE-Variablen sind hier NICHT garantiert gesetzt (der Prompter laedt die
+			   Landing-Page-CSS nicht — dieser Block steht inline in der Seite), darum die
+			   Fallbacks #4B52FF/#fff aus inc/lp/css/wi-sc-form.css; wo ein Theme die Variablen
+			   setzt, folgt der Button ihm. Hover wie --wi-btn-bg-hover dort (color-mix 85% mit
+			   Schwarz), darunter eine schlichte Fallback-Farbe fuer Browser ohne color-mix. */
+			.wip-quote-btn{position:absolute;right:8px;bottom:calc(100% + 8px);z-index:35;max-width:calc(100% - 16px);border:none;background:var(--wi-fse-cta-fill,#4B52FF);color:var(--wi-fse-cta-text,#fff);font:500 13px/1 inherit;font-family:inherit;padding:7px 14px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.22);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+			.wip-quote-btn:hover{background:#4046d9;}
+			@supports (background:color-mix(in srgb,#fff 85%,#000)){.wip-quote-btn:hover{background:color-mix(in srgb,var(--wi-fse-cta-fill,#4B52FF) 85%,#000);}}
 			.wip-quote-btn[hidden]{display:none;}
 			/* Mikrofon — bewusst wie #wi-agent-mic-live im WI-KI-Agenten (assets/wi-agent-admin.css):
 			   genau EIN Mikrofon-Symbol, rechts neben dem Absende-Pfeil, standardmaessig versteckt
@@ -3538,6 +3569,15 @@ function wi_prompter_shortcode( $atts ) {
 				/* Vor der ersten echten Nachricht (Tuer-Chips sichtbar) gibt es nichts zu
 				   springen — dieselbe Regel wie beim FAB (hoehere Spezifitaet als .is-on). */
 				.wip-doorrow:not([hidden]) ~ .wip-composer .wip-jump-end{display:none;}
+
+				/* ZITAT-BUTTON mobil (Tobias 2026-10-17): rechts ueber der Eingabezeile sitzt hier
+				   schon der runde Fakten-FAB (.wip-composer .wip-drawer-toggle, right:8px,
+				   bottom:calc(100% + 10px), 50x50). Der Zitat-Button rueckt darum ueber ihn:
+				   FAB-Oberkante = 10px + 50px = 60px ueber dem Composer, plus 6px Luft ->
+				   bottom:calc(100% + 66px). Links steht der Sprung-Pfeil (left:8px, ab 24px) —
+				   rechts und links ueberlappen sich damit nie, und der Button bleibt in
+				   Daumenreichweite. Die Breite deckelt weiterhin max-width aus der Grundregel. */
+				.wip-quote-btn{right:8px;bottom:calc(100% + 66px);}
 
 				/* Fakten-Drawer offen (Tobias 2026-09-11): der Composer BLEIBT sichtbar — der Host
 				   kann weiter tippen und senden, waehrend die Fakten offen liegen. Damit er die

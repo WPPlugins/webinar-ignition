@@ -774,6 +774,16 @@ if ( ! function_exists( 'wi_webinar_admin_dashboard_preview_url' ) ) {
 				'preview'    => 'true',
 				'wi_id'      => $cid,
 			);
+		/*
+		 * #Webinar-Page-Knopf (Tobias 21.10.2026, gemessen): der Knopf "Webinar Page" im Backend
+		 * lieferte nur wi_id/wi_state/lid/preview. Damit zeigte der Raum die Countdown-Huelle, auf
+		 * dem Handy nur die CTA-Leiste. Die drei Raum-Parameter sind die, die der Raum ohnehin als
+		 * "ich will den Live-Raum" liest (WI_LEGACY_ROOM_QUERY): ohne sie bleibt der Rahmen leer.
+		 * Sie gehoeren deshalb an DENSELBEN Knopf, damit niemand die Adresse von Hand bauen muss.
+		 */
+		$args['live']       = '1';
+		$args['webinar']    = '1';
+		$args['watch_type'] = 'live';
 		return wi_admin_safe_preview_url_from_base( $base_url, $args );
 	}
 }
@@ -2120,12 +2130,21 @@ if ( ! function_exists( 'wi_site_has_third_party_page_builder' ) ) {
 			'oxygen/functions.php',
 			'breakdance/plugin.php',
 			'bricks/bricks.php',
+			// OptimizePress 3 (2026-10-21, Michael): was missing, so a real OP site reported
+			// "no page builder" everywhere this function is asked.
+			'op-builder/op-builder.php',
 		);
 		foreach ( $plugins as $plugin ) {
 			if ( is_plugin_active( $plugin ) ) {
 				$cached = true;
 				return true;
 			}
+		}
+		// OptimizePress 3 has no fixed plugin-folder slug on every install; its bootstrap class
+		// is the stable marker (same check the builder panel uses).
+		if ( class_exists( 'OPBuilder\Providers\BuilderBootstrap' ) ) {
+			$cached = true;
+			return true;
 		}
 		$cached = false;
 		return false;

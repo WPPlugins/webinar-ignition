@@ -206,6 +206,23 @@ $wi_woo_cta_card_short = 'short' === strtolower( trim( (string) (( isset( $webin
 // #CTA-zwei Teil 2 (2026-10-02, Tobias): the pinned-button switch — '1' means the buy
 // button stays visible under the offer while the participant looks at it.
 $wi_woo_cta_sticky = '1' === trim( (string) (( isset( $webinar_data->wi_commerce_sticky ) ? $webinar_data->wi_commerce_sticky : '' )) );
+/*
+ * #einspaltig-notizen (Tobias 2026-10-16): "Ich habe sie nicht gebraucht. Aus meiner Sicht
+ * können sie jetzt erstmal weg … aber natürlich nicht programmatisch weg, sondern über
+ * irgendeine Einstellung, dass der Admin sie wieder zurückstellen kann."
+ *
+ * Der gespeicherte Wert ist ein Wort, keine Form: 'on' = die Notiz-Kästen bleiben im
+ * Same-Page-Checkout, alles andere = sie sind aus (der Default). Ein Feld, das der Admin
+ * sieht und umlegen kann — damit der Leser in inc/wi-woo-same-page.php auch einen Setzer hat.
+ */
+$wi_woo_cta_same_page_notes = 'on' === trim( (string) (( isset( $webinar_data->wi_commerce_same_page_notes ) ? $webinar_data->wi_commerce_same_page_notes : '' )) );
+/*
+ * #eins-nach-dem-anderen (Tobias 2026-10-16 abends): "Keine Leiter ... Die kannst du optional
+ * machen. Machst du auch wieder ein kleines Bildchen hin." Die Stufen-Ansicht ist damit eine
+ * ausdrueckliche Option — und standardmaessig AUS. Der gespeicherte Wert ist ein Wort:
+ * 'on' = alle Stufen gleichzeitig, alles andere = ein Produkt nach dem anderen.
+ */
+$wi_woo_cta_ladder = 'on' === trim( (string) (( isset( $webinar_data->wi_commerce_ladder ) ? $webinar_data->wi_commerce_ladder : '' )) );
 // #email-readonly (2026-10-08, Tobias): "ziel immer nur eine email addresse im webinar
 // und beim kauf. ADD: option read-only email, default ON."
 //
@@ -391,6 +408,9 @@ echo esc_url( admin_url( 'edit.php?post_type=product' ) );
 ?>"
 				data-woo-active="<?php 
 echo ( $wi_woo_cta_woo_active ? '1' : '0' );
+?>"
+				data-demo="<?php 
+echo ( isset( $webinar_data->wi_commerce_demo ) && 'on' === strtolower( trim( (string) $webinar_data->wi_commerce_demo ) ) ? '1' : '0' );
 ?>">
 				<?php 
 /*
@@ -478,6 +498,50 @@ if ( '' !== (string) $wi_woo_cta_checkout_state['sentence'] ) {
     ?></span>
 						</div>
 						<?php 
+    /*
+     * #Fix14 (Tobias 14.10.2026): "du musst in der console auch die version checken,
+     * vom shop und vom wi auf der seite das muss passen. damit beste automation und
+     * uebergabe."
+     *
+     * Die Zeile darunter ist genau das — und sie ersetzt das falsche "Connected":
+     * wi_bridge_is_connected() hiess nur "hier ist ein Geheimnis gesetzt". Gemessen
+     * am 14.10.: das Panel sagte Connected, waehrend die beiden Seiten VERSCHIEDENE
+     * Geheimnisse trugen; der Fehler kam erst, als ein Gutschein mit bad_signature
+     * scheiterte. wi_bridge_shop_box_line() fragt den Shop mit EINEM signierten Ping
+     * (gecacht 5 Minuten) und nennt Version, Adresse und "passt/passt nicht" — plus
+     * einen Satz, was zu tun ist. Ist die Anzeigehaelfte nicht geladen, steht hier
+     * NICHTS (kein erfundener Zustand).
+     */
+    ?>
+						<?php 
+    if ( function_exists( 'wi_bridge_shop_box_line' ) ) {
+        ?>
+							<?php 
+        // #Prüfer-Fund 5 (15.10.2026): genau EINE Stelle ruft den Mehrdeutigkeits-
+        // Hinweis jetzt — der Host-Blick auf die Konsole. Vorher hing die Logzeile
+        // an jedem Listen-Lesen (also an jedem Seitenaufruf), auch wenn mit dem
+        // Angebot nichts geschah.
+        if ( function_exists( 'wi_bridge_live_ambiguity_check' ) ) {
+            wi_bridge_live_ambiguity_check();
+        }
+        $wi_bridge_box_line = wi_bridge_shop_box_line();
+        if ( is_array( $wi_bridge_box_line ) && '' !== (string) $wi_bridge_box_line['html'] ) {
+            ?>
+								<div class="wi-woo-cta-state <?php 
+            echo esc_attr( (string) $wi_bridge_box_line['tone'] );
+            ?>" id="wiwcc-shop-version">
+									<span class="wi-woo-cta-state-dot"></span>
+									<span class="wi-woo-cta-state-text"><?php 
+            echo wp_kses_post( (string) $wi_bridge_box_line['html'] );
+            ?></span>
+								</div>
+								<?php 
+        }
+        ?>
+						<?php 
+    }
+    ?>
+						<?php 
     // #CTA-drei-schritte (2026-10-08, Tobias): "Was mir extrem aufgefallen ist,
     // dass mir jetzt die drei Schritte fehlen. […] Da steht irgendwas mit Off 1, 2, 3,
     // aber das zeigt es irgendwie nicht an."
@@ -530,42 +594,54 @@ if ( '' !== (string) $wi_woo_cta_checkout_state['sentence'] ) {
 }
 ?>
 
-					<!-- Question 1: WHERE does the checkout live? (three ways — #drei-wege) -->
+					<?php 
+/*
+ * #demo-kauf (Tobias 2026-10-17): „Wir brauchen sowieso eine live Demo webinar, wo jemand
+ * sich einloggt und dann den Upsell durchlaufen sieht … Zu mindestens bei den ersten
+ * webinaren der Seite." Ohne: keine Zahlung, keine Mail, kein Umsatz.
+ */
+$wi_woo_cta_demo_on = isset( $webinar_data->wi_commerce_demo ) && 'on' === strtolower( trim( (string) $webinar_data->wi_commerce_demo ) );
+?>
+					<div class="wi-woo-cta-demo" id="wiwcc-demo"
+						data-label-on="<?php 
+esc_attr_e( 'Demo-Kauf ist AN', 'webinar-ignition' );
+?>"
+						data-label-off="<?php 
+esc_attr_e( 'Demo-Kauf einschalten', 'webinar-ignition' );
+?>">
+						<button type="button" class="button wi-woo-cta-demo-btn" data-wiwcc-demo="1"
+							data-label-on="<?php 
+esc_attr_e( 'Demo-Kauf ist AN', 'webinar-ignition' );
+?>"
+							data-label-off="<?php 
+esc_attr_e( 'Demo-Kauf einschalten', 'webinar-ignition' );
+?>"><?php 
+echo ( $wi_woo_cta_demo_on ? esc_html__( 'Demo-Kauf ist AN', 'webinar-ignition' ) : esc_html__( 'Demo-Kauf einschalten', 'webinar-ignition' ) );
+?></button>
+						<span class="wi-woo-cta-status"><?php 
+esc_html_e( 'Ein Durchklicken im Raum und in der Kasse: keine Zahlung, keine E-Mail an Kunde oder Admin, kein Umsatz. Für die ersten Live-Webinare einer Seite gedacht.', 'webinar-ignition' );
+?></span>
+					</div>
+
+					<!-- Question 1: WHERE does the checkout live? (Tobias 17.10.: die URL ist die Frage) -->
 					<div class="wi-woo-cta-step" id="wiwcc-step-shop">
 						<span class="wi-woo-cta-q"><?php 
-esc_html_e( 'Where does your checkout live?', 'webinar-ignition' );
+esc_html_e( 'Where is your shop or your offer?', 'webinar-ignition' );
 ?></span>
 						<?php 
 /*
- * #drei-wege (2026-09-29, Tobias): "WooCommerce, Shops und externe CTAs." The
- * three ways stand here as one question; everything below follows from the
- * answer. Way ① is only OFFERED where WooCommerce really runs on this site —
- * an option that cannot work is not an option. Way ③ was always possible
- * (Digistore/URL/Freemius/Stripe are in the provider table) — it is now simply
- * offered instead of hidden behind a field that had no name.
+ * #urabfrage (Tobias 2026-10-17, wörtlich: „Das fängt alles mit der URL an. Wo ist
+ * dein Shop? Und dann hilfst du die Produkte zu finden. Stück für Stück, alles per
+ * Condition. Musst du nicht alles sofort anzeigen.")
+ *
+ * Die Adresse steht deshalb OBEN — sie ist die einzige Frage, deren Antwort WI
+ * selbst kennt (wi_cta_link_site_kind(): WooCommerce hier / woanders / fremder
+ * Anbieter / keine Antwort). Was daraus folgt, steht als Satz darunter. Die drei
+ * Wege von #drei-wege bleiben erhalten, aber eingeklappt: der Host soll nicht
+ * wählen, was WI ihm sagen kann — er soll nur korrigieren können, wenn WI sich
+ * irrt. Gespeichert wird weiter derselbe Schlüssel (wiwcc-route).
  */
 ?>
-						<?php 
-if ( $wi_woo_cta_woo_active ) {
-    ?>
-							<label class="wi-woo-cta-radio"><input type="radio" name="wiwcc-route" value="own" <?php 
-    echo ( 'own' === $wi_woo_cta_route ? 'checked="checked"' : '' );
-    ?> /> <?php 
-    esc_html_e( 'WooCommerce on this site', 'webinar-ignition' );
-    ?></label>
-						<?php 
-}
-?>
-						<label class="wi-woo-cta-radio"><input type="radio" name="wiwcc-route" value="other" <?php 
-echo ( 'other' === $wi_woo_cta_route ? 'checked="checked"' : '' );
-?> /> <?php 
-esc_html_e( 'A shop on another site', 'webinar-ignition' );
-?></label>
-						<label class="wi-woo-cta-radio"><input type="radio" name="wiwcc-route" value="external" <?php 
-echo ( 'external' === $wi_woo_cta_route ? 'checked="checked"' : '' );
-?> /> <?php 
-esc_html_e( 'An external provider or link (Digistore, Freemius, Stripe …)', 'webinar-ignition' );
-?></label>
 						<?php 
 // #woo-cta-gefuehrt (B): the address is asked wherever WI cannot know it — for a
 // foreign shop and for an external provider. For this site's own WooCommerce WI
@@ -573,9 +649,7 @@ esc_html_e( 'An external provider or link (Digistore, Freemius, Stripe …)', 'w
 // something empty. The label follows the picked way (JS), because the same field
 // answers two different questions.
 ?>
-						<div class="wi-woo-cta-shopurl<?php 
-echo ( 'own' === $wi_woo_cta_route ? ' wi-hidden' : '' );
-?>" id="wiwcc-shopurl-wrap">
+						<div class="wi-woo-cta-shopurl" id="wiwcc-shopurl-wrap">
 							<label for="wiwcc-shop-url" id="wiwcc-shop-url-label"
 								data-label-other="<?php 
 esc_attr_e( 'Shop checkout URL', 'webinar-ignition' );
@@ -597,7 +671,45 @@ esc_attr_e( 'The address of the offer — nothing is added to it.', 'webinar-ign
 ?>"><?php 
 esc_html_e( 'The address of your shop — the checkout lives there.', 'webinar-ignition' );
 ?></span>
+							<?php 
+/*
+ * #site-kind (Tobias 2026-10-17): „Das fängt alles mit der URL an. Wo ist
+ * dein Shop?" — WI liest die Antwort aus der Adresse (WooCommerce hier /
+ * WooCommerce anderswo / kein WooCommerce) und schreibt sie in diesen Satz,
+ * statt den Host raten zu lassen. Ausserdem setzt sie damit den Weg
+ * (wiwcc-route) selbst, solange der Host keinen eigenen Weg angeklickt hat
+ * — ein eigener Klick gewinnt immer. Der Satz ist eine ANZEIGE, kein
+ * zweites Feld: gespeichert wird weiter der Weg wie bisher.
+ */
+?>
+							<span class="wi-woo-cta-status" id="wiwcc-site-kind" role="status"></span>
 						</div>
+						<details class="wi-woo-cta-ways" id="wiwcc-ways">
+							<summary><?php 
+esc_html_e( 'Recognised differently? Set it yourself', 'webinar-ignition' );
+?></summary>
+							<?php 
+if ( $wi_woo_cta_woo_active ) {
+    ?>
+								<label class="wi-woo-cta-radio"><input type="radio" name="wiwcc-route" value="own" <?php 
+    echo ( 'own' === $wi_woo_cta_route ? 'checked="checked"' : '' );
+    ?> /> <?php 
+    esc_html_e( 'WooCommerce on this site', 'webinar-ignition' );
+    ?></label>
+							<?php 
+}
+?>
+							<label class="wi-woo-cta-radio"><input type="radio" name="wiwcc-route" value="other" <?php 
+echo ( 'other' === $wi_woo_cta_route ? 'checked="checked"' : '' );
+?> /> <?php 
+esc_html_e( 'A shop on another site', 'webinar-ignition' );
+?></label>
+							<label class="wi-woo-cta-radio"><input type="radio" name="wiwcc-route" value="external" <?php 
+echo ( 'external' === $wi_woo_cta_route ? 'checked="checked"' : '' );
+?> /> <?php 
+esc_html_e( 'An external provider or link (Digistore, Freemius, Stripe …)', 'webinar-ignition' );
+?></label>
+						</details>
 						<?php 
 /*
  * #affiliate (2026-09-29, Tobias): "Er kann als Parameter eine Affiliate-ID
@@ -1065,6 +1177,70 @@ echo ( $wi_woo_cta_sticky ? 'checked="checked"' : '' );
 						</label>
 					</div>
 
+					<!-- Question 6c-notes: the two note boxes in the checkout on the SAME page (#einspaltig-notizen) -->
+					<div class="wi-woo-cta-step wi-hidden" id="wiwcc-step-notes">
+						<label class="wi-woo-cta-radio" title="<?php 
+esc_attr_e( 'Ticked: the checkout in the room shows a "Bestellhinweise" box. Unticked (recommended): no note box at all — in the narrow sidebar two text areas cost more room than they earn.', 'webinar-ignition' );
+?>">
+							<input type="checkbox" id="wiwcc-same-page-notes" value="1" <?php 
+echo ( $wi_woo_cta_same_page_notes ? 'checked="checked"' : '' );
+?> />
+							<?php 
+esc_html_e( 'Show a note box in the checkout that stands on the same page', 'webinar-ignition' );
+?>
+						</label>
+						<span class="wi-woo-cta-status"><?php 
+esc_html_e( 'This only concerns the checkout inside your webinar room — your normal shop checkout keeps its note box either way. In the narrow sidebar on a phone the note box is the most expensive thing on the form, so it is left out by default.', 'webinar-ignition' );
+?></span>
+					</div>
+
+					<!-- Question 6d: the ladder (#eins-nach-dem-anderen) -->
+					<div class="wi-woo-cta-step wi-hidden" id="wiwcc-step-ladder">
+						<span class="wi-woo-cta-q"><?php 
+esc_html_e( 'Should the participant see all stages at once?', 'webinar-ignition' );
+?></span>
+						<div class="wi-woo-cta-cards" role="radiogroup" aria-label="<?php 
+esc_attr_e( 'Should the participant see all stages at once?', 'webinar-ignition' );
+?>">
+							<label class="wi-woo-cta-card<?php 
+echo ( $wi_woo_cta_ladder ? '' : ' is-chosen' );
+?>" data-card="single">
+								<input type="radio" name="wiwcc-ladder-mode" value="0" <?php 
+echo ( $wi_woo_cta_ladder ? '' : 'checked="checked"' );
+?> />
+								<span class="wi-woo-cta-card-shot">
+									<span class="wi-shot-line"></span>
+									<span class="wi-shot-btn"></span>
+								</span>
+								<span class="wi-woo-cta-card-name"><?php 
+esc_html_e( 'One after another', 'webinar-ignition' );
+?></span>
+								<span class="wi-woo-cta-card-note"><?php 
+esc_html_e( 'Recommended. You show one product, the participant takes it, then you show the next. He never sees where the price is going — that is what keeps him in.', 'webinar-ignition' );
+?></span>
+							</label>
+							<label class="wi-woo-cta-card<?php 
+echo ( $wi_woo_cta_ladder ? ' is-chosen' : '' );
+?>" data-card="ladder">
+								<input type="radio" name="wiwcc-ladder-mode" value="1" <?php 
+echo ( $wi_woo_cta_ladder ? 'checked="checked"' : '' );
+?> />
+								<span class="wi-woo-cta-card-shot">
+									<span class="wi-shot-line"></span>
+									<span class="wi-shot-line"></span>
+									<span class="wi-shot-line dim"></span>
+									<span class="wi-shot-btn pinned"></span>
+								</span>
+								<span class="wi-woo-cta-card-name"><?php 
+esc_html_e( 'All stages at once (ladder)', 'webinar-ignition' );
+?></span>
+								<span class="wi-woo-cta-card-note"><?php 
+esc_html_e( 'The participant sees every stage side by side and picks for himself. Fits a shop where he chooses anyway — t-shirts, colours, sizes.', 'webinar-ignition' );
+?></span>
+							</label>
+						</div>
+					</div>
+
 					<!-- Question 6c: should the buyer's e-mail stay the one from the registration? (#email-readonly) -->
 					<div class="wi-woo-cta-step wi-hidden" id="wiwcc-step-email-readonly">
 						<label class="wi-woo-cta-radio" title="<?php 
@@ -1122,6 +1298,38 @@ esc_html_e( 'Update current CTA instead of adding a new one', 'webinar-ignition'
 ?>
 						</label>
 					</p>
+					<?php 
+/*
+ * #CTA-frage (Tobias 2026-10-14, wörtlich): "dann muss es fragen welchen
+ * überschreiben und bei nicht angehakt einen neuen CTA anlegen."
+ *
+ * Das Häkchen oben ist die Tür zur In-place-Aktualisierung — aber es nannte
+ * bisher NICHT, welchen CTA. Diese Liste fragt es, bevor der Lauf startet:
+ * eine Zeile je Platz, der wirklich Inhalt trägt (Slot-Nummer · Tab-Name ·
+ * sichtbarer Anfang des Inhalts · Zustand), mit der ehrlichen Herkunft
+ * daneben — auch für einen ALTEN WI-Block ohne unsere Klasse, der heute als
+ * der des Hosts gilt. Ohne Auswahl läuft NICHTS (kein stiller Fallback).
+ *
+ * Die Zeilen kommen vom Server (WI_Capability_Kernel::commerce_cta_choices(),
+ * per admin-ajax, derselbe Guard wie der Bau) — NIE aus dem DOM: nur so kann
+ * die Liste nicht behaupten, was der Writer nicht annähme. Doppelte Angebote
+ * (zwei Slots, derselbe sichtbare Text, beide an) werden BENANNT, nicht
+ * abgeschaltet (Grundregel 6).
+ */
+?>
+					<div class="wi-woo-cta-picker wi-hidden" id="wiwcc-slot-picker">
+						<span class="wi-woo-cta-picker-q"><?php 
+esc_html_e( 'Which CTA should be overwritten?', 'webinar-ignition' );
+?></span>
+						<div class="wi-woo-cta-picker-rows" id="wiwcc-slot-rows"></div>
+						<p class="wi-woo-cta-picker-loading" id="wiwcc-slot-loading"><?php 
+esc_html_e( 'Reading the CTAs of this webinar…', 'webinar-ignition' );
+?></p>
+						<p class="wi-woo-cta-picker-empty wi-hidden" id="wiwcc-slot-empty"></p>
+						<p class="wi-woo-cta-picker-note" id="wiwcc-slot-note"></p>
+						<p class="wi-woo-cta-picker-dupes wi-hidden" id="wiwcc-slot-dupes"></p>
+						<p class="wi-woo-cta-picker-result" id="wiwcc-slot-result"></p>
+					</div>
 					<p class="wi-woo-cta-status wi-hidden" id="wiwcc-replace-row">
 						<span id="wiwcc-replace-text"></span>
 						<button type="button" class="button" id="wiwcc-replace"><?php 
@@ -1253,6 +1461,29 @@ esc_html_e( 'Reload the console', 'webinar-ignition' );
 				.wi-shot-btn.pinned{position:relative;margin-top:18px;box-shadow:0 -8px 0 -4px #fff;}
 				.wi-woo-cta-card-name{display:block;font-weight:600;font-size:12px;margin-top:6px;color:#1d2327;}
 				.wi-woo-cta-card-note{display:block;font-size:11px;color:#50575e;line-height:1.35;margin-top:2px;}
+				/* #CTA-frage (Tobias 2026-10-14): die Auswahlliste "welchen CTA überschreiben?".
+				   Eine Zeile je Platz, klickbar als Ganzes — Slot-Nummer, Tab-Name, der sichtbare
+				   Anfang des Inhalts und der Zustand; die Herkunft steht klein darunter. */
+				.wi-woo-cta-picker{margin:10px 0 4px;padding:10px 12px;background:#f9f6ee;border:1px solid rgba(230,79,29,.16);border-radius:6px;max-width:760px;}
+				.wi-woo-cta-picker-q{display:block;font-weight:600;font-size:13px;color:#1d2327;margin:0 0 8px;}
+				.wi-woo-cta-picker-rows{display:flex;flex-direction:column;gap:6px;}
+				.wi-woo-cta-slot{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;background:#fff;border:1px solid #dcdcde;border-radius:4px;cursor:pointer;}
+				.wi-woo-cta-slot:hover{border-color:#8c8f94;}
+				.wi-woo-cta-slot.is-chosen{border-color:#6bba40;box-shadow:0 0 0 1px #6bba40;}
+				.wi-woo-cta-slot input{margin:2px 0 0;}
+				.wi-woo-cta-slot-body{flex:1 1 auto;min-width:0;}
+				.wi-woo-cta-slot-head{display:block;font-size:13px;color:#1d2327;}
+				.wi-woo-cta-slot-num{font-weight:700;}
+				.wi-woo-cta-slot-tab{color:#6b5c50;}
+				.wi-woo-cta-slot-state{color:#50575e;}
+				.wi-woo-cta-slot-excerpt{display:block;font-size:12px;color:#3c2f26;margin-top:2px;overflow-wrap:anywhere;}
+				.wi-woo-cta-slot-origin{display:block;font-size:11px;color:#6b5c50;margin-top:2px;}
+				.wi-woo-cta-slot.is-ours .wi-woo-cta-slot-origin{color:#00844a;}
+				.wi-woo-cta-picker-loading,.wi-woo-cta-picker-note{font-size:12px;color:#6b5c50;margin:8px 0 0;}
+				.wi-woo-cta-picker-empty{font-size:12px;color:#b32d2e;margin:8px 0 0;}
+				.wi-woo-cta-picker-dupes{font-size:12px;color:#b32d2e;margin:8px 0 0;padding:6px 8px;background:#fcf0f0;border-left:3px solid #b32d2e;}
+				.wi-woo-cta-picker-result{font-size:12px;font-weight:600;color:#00844a;margin:8px 0 0;}
+				.wi-woo-cta-picker-result.is-bad{color:#b32d2e;}
 				.wi-hidden{display:none;}
 			</style>
 			<script>
@@ -1353,7 +1584,10 @@ echo wp_json_encode( $wi_woo_cta_currency );
 				}
 				function refreshShop() {
 					var mode = routeMode();
-					show( 'wiwcc-shopurl-wrap', 'own' !== mode );
+					// #urabfrage (2026-10-17): die Adresse bleibt IMMER sichtbar — sie ist Frage 1.
+					// Vorher verschwand sie bei „diese Seite", und dann konnte WI gar nichts erkennen;
+					// der Host sah nur einen Radioknopf und musste selbst wissen, was er ist.
+					show( 'wiwcc-shopurl-wrap', true );
 					// #affiliate (2026-09-29): the ID only has a place on the EXTERNAL way — that is
 					// the one route whose provider documents such a parameter (see the provider
 					// table's 'affiliate' entries). Way ①/② (a WooCommerce shop, here or elsewhere)
@@ -1391,7 +1625,10 @@ echo wp_json_encode( $wi_woo_cta_currency );
 				// #FUND-HANDTEST (2026-09-29): is question 1 answered? Where the address is asked it is
 				// the answer itself; for this site's own shop it is the host's choice.
 				function shopAnswered() {
-					if ( shopNeedsUrl() ) { return '' !== String( shopUrl() || '' ).replace( /\s/g, '' ); }
+					// #urabfrage (2026-10-17): steht eine Adresse da, ist Frage 1 beantwortet — in
+					// jedem Weg. Sonst wartete die Kette bei „diese Seite" auf einen Klick, obwohl WI
+					// die Antwort längst aus der Adresse gelesen hat.
+					if ( '' !== String( shopUrl() || '' ).replace( /\s/g, '' ) ) { return true; }
 					return routeTouched;
 				}
 				// 'click' beside 'change': a radio the preset pre-selected does not fire 'change'
@@ -1853,9 +2090,68 @@ echo wp_json_encode( __( 'Saved — every checkout of this campaign gets this fr
 					} );
 					if ( wrap ) { wrap.classList.toggle( 'wi-hidden', rows.length === 0 ); }
 				}
+				// ── #site-kind (Tobias 2026-10-17): „Das fängt alles mit der URL an. Wo ist dein Shop?"
+				// WI beantwortet die Weggabelung selbst, sobald eine Adresse steht: WooCommerce auf
+				// DIESER Seite, WooCommerce auf einer ANDEREN Seite, oder kein WooCommerce (externer
+				// Anbieter). Der Satz darunter sagt es dem Host, und der Weg wird gesetzt, solange er
+				// nicht selbst einen angeklickt hat (routeTouched) — sein Klick gewinnt immer. Die
+				// Antwort kommt aus der Link-Prüfung (inc/wi-cta-link-checks.php,
+				// wi_cta_link_site_kind()); hier wird nichts nachgebaut und nichts geraten: fehlt
+				// die Antwort, bleibt alles wie es war.
+				function applySiteKind( data ) {
+					var el = document.getElementById( 'wiwcc-site-kind' );
+					var kind = data && data.kind ? String( data.kind ) : '';
+					var sentence = data && data.kind_sentence ? String( data.kind_sentence ) : '';
+					if ( el ) {
+						el.textContent = sentence;
+						el.className = 'wi-woo-cta-status' + ( kind ? ' is-' + kind : '' );
+					}
+					if ( ! kind ) { return; }
+					if ( routeTouched ) { return; } // der Host hat selbst gewählt — seine Wahl bleibt.
+					var radio = document.querySelector( 'input[name="wiwcc-route"][value="' + kind + '"]' );
+					if ( ! radio ) { return; } // z. B. 'own', wo kein WooCommerce läuft: nichts erfinden.
+					if ( radio.checked ) { return; }
+					radio.checked = true;
+					refreshShop();
+					refreshSteps();
+				}
+				// ── #demo-kauf (Tobias 2026-10-17): „Demo — keine echte Bestellung", im Raum UND in der
+				// Kasse durchklickbar. Hier steht nur der Schalter; die Arbeit (Merker, keine Mails,
+				// kein Umsatz) macht inc/wi-demo-purchase.php.
+				var demoOn = panel ? ( panel.getAttribute( 'data-demo' ) === '1' ) : false;
+				var demoWrap = document.getElementById( 'wiwcc-demo' );
+				// Die Beschriftungen reisen als PHP auf den KNOPF (data-label-on/off), nicht auf einen
+				// Text-<span>: jeder Text, der hier steht, muss aus der Datei kommen, die ihn denkt.
+				var demoLabels = {
+					on: demoBtns.length && demoBtns[0].getAttribute( 'data-label-on' ) ? demoBtns[0].getAttribute( 'data-label-on' ) : '',
+					off: demoBtns.length && demoBtns[0].getAttribute( 'data-label-off' ) ? demoBtns[0].getAttribute( 'data-label-off' ) : ''
+				};
+				var demoBtns = document.querySelectorAll( '[data-wiwcc-demo]' );
+				for ( var di = 0; di < demoBtns.length; di++ ) {
+					if ( demoOn ) { demoBtns[ di ].className += ' is-on'; }
+					// Gemessen 2026-10-17: textContent hat den inneren <span> der Beschriftung zerstört.
+					// Die sichtbare Beschriftung steht im <span>, der Knopf bleibt sonst leer.
+					demoBtns[ di ].textContent = demoOn ? demoLabels.on : demoLabels.off;
+					demoBtns[ di ].addEventListener( 'click', function ( ev ) {
+						ev.preventDefault();
+						var btn = ev.currentTarget;
+						var want = demoOn ? '0' : '1';
+						btn.disabled = true;
+						$.post( ajaxUrl, { action: 'wi_cta_demo_toggle', nonce: nonce, campaign_id: campaign, on: want } )
+							.done( function ( res ) {
+								if ( res && res.success ) { window.location.reload(); return; }
+								btn.disabled = false;
+							} )
+							.fail( function () { btn.disabled = false; } );
+					} );
+				}
 				function checkLink() {
 					var mode = routeMode();
-					var url  = ( 'own' === mode ) ? '' : String( shopUrl() || '' ).trim();
+					// #site-kind (2026-10-17): die Adresse wird IMMER geprüft, wenn eine dasteht —
+					// auch wenn der Weg gerade auf „diese Seite" steht. Genau daraus liest WI ja erst,
+					// welcher Weg der richtige ist (vorher wurde bei „own" gar nicht geprüft, und die
+					// Erkennung konnte den Weg nie korrigieren).
+					var url  = String( shopUrl() || '' ).trim();
 					if ( ! url ) { show( 'wiwcc-linkcheck', false ); show( 'wiwcc-salutation', false ); linkCheckLast = ''; return; }
 					if ( url === linkCheckLast ) { return; }
 					linkCheckLast = url;
@@ -1881,11 +2177,13 @@ echo wp_json_encode( __( 'Saved — every checkout of this campaign gets this fr
 							show( 'wiwcc-salutation', false );
 							renderCheckList( res.data.list || [] );
 							status( 'wiwcc-linkcheck-status', '' );
+							applySiteKind( res.data );
 							return;
 						}
 						renderLinkCheck( res.data.record || {}, res.data.host_sentence || '' );
 						renderPrefill( res.data.prefill || {}, res.data.record || {} );
 						renderCheckList( res.data.list || [] );
+						applySiteKind( res.data );
 					} ).fail( function () {
 						if ( url === linkCheckLast ) { status( 'wiwcc-linkcheck-status', linkCheckText.failed ); }
 					} );
@@ -1947,6 +2245,9 @@ echo wp_json_encode( __( 'Saved — every checkout of this campaign gets this fr
 						// question would promise something this way cannot do.
 						show( 'wiwcc-step-card', false );
 						show( 'wiwcc-step-sticky', false );
+						// #einspaltig-notizen: this switch concerns the checkout standing ON the
+						// webinar page (same page, no frame) — an external link has no such checkout.
+						show( 'wiwcc-step-notes', false );
 						return;
 					}
 					if ( ! productAnswered() ) { return; }
@@ -1957,6 +2258,12 @@ echo wp_json_encode( __( 'Saved — every checkout of this campaign gets this fr
 					// #CTA-zwei Teil 2: the pinned button is the same kind of question — both belong to
 					// the framed offer and are asked together.
 					show( 'wiwcc-step-sticky', true );
+					// #einspaltig-notizen: the note-box switch belongs to the framed offer too (it
+					// shapes the checkout on this very page), so it is asked together with them.
+					show( 'wiwcc-step-notes', true );
+					// #eins-nach-dem-anderen: ob der Teilnehmer alle Stufen auf einmal sieht, ist
+					// dieselbe Art Frage — sie gehoert zum Angebot, also wird sie hier mit gestellt.
+					show( 'wiwcc-step-ladder', true );
 					var priceAnswered = amountValue() > 0;
 					show( 'wiwcc-step-price', true );
 					if ( ! priceAnswered ) { return; }
@@ -2147,7 +2454,136 @@ echo wp_json_encode( __( 'Saved — every checkout of this campaign gets this fr
 					return true;
 				}
 
+				// ── "Which CTA should be overwritten?" (#CTA-frage, Tobias 2026-10-14).
+				// The rows come from the SERVER (WI_Capability_Kernel::commerce_cta_choices())
+				// through the same admin-ajax door the build uses. Nothing here reads the DOM for
+				// slot names or content: what the host sees is read from the campaign, by the same
+				// code the writer asks — so the list can never offer a slot the run would refuse.
+				var slotPickerText = {
+					needPick:  <?php 
+echo wp_json_encode( __( 'Choose which CTA should be overwritten first — nothing was written.', 'webinar-ignition' ) );
+?>,
+					loadFail:  <?php 
+echo wp_json_encode( __( 'The list of CTAs could not be read (the request failed). Reload the page and try again — nothing was written.', 'webinar-ignition' ) );
+?>,
+					empty:     <?php 
+echo wp_json_encode( __( 'No CTA carries content yet — untick the box above and the run adds a NEW CTA.', 'webinar-ignition' ) );
+?>,
+					written:   <?php 
+echo wp_json_encode( __( 'Written into %s.', 'webinar-ignition' ) );
+?>,
+					boxName:   <?php 
+echo wp_json_encode( __( 'the Auto-Webinar offer box', 'webinar-ignition' ) );
+?>,
+					ctaName:   <?php 
+echo wp_json_encode( __( 'CTA %s', 'webinar-ignition' ) );
+?>,
+					listName:  <?php 
+echo wp_json_encode( __( 'Auto-Webinar CTA %s in the list', 'webinar-ignition' ) );
+?>,
+					notPlaced: <?php 
+echo wp_json_encode( __( 'Nothing was written — the line above says why.', 'webinar-ignition' ) );
+?>
+				};
+				function result( id, text, bad ) {
+					var el = document.getElementById( id );
+					if ( ! el ) { return; }
+					el.textContent = text || '';
+					el.classList.toggle( 'is-bad', !! bad );
+				}
+				// '' = nothing picked. '0' is a real pick (the Auto-Webinar offer box).
+				function pickedSlot() {
+					var r = document.querySelector( 'input[name="wiwcc-target-slot"]:checked' );
+					return r ? String( r.value ) : '';
+				}
+				function renderChoices( data ) {
+					var box  = document.getElementById( 'wiwcc-slot-rows' );
+					var note = document.getElementById( 'wiwcc-slot-note' );
+					var dupes = document.getElementById( 'wiwcc-slot-dupes' );
+					if ( ! box ) { return; }
+					box.innerHTML = '';
+					var rows = ( data && data.rows ) ? data.rows : [];
+					rows.forEach( function ( row ) {
+						var label = document.createElement( 'label' );
+						label.className = 'wi-woo-cta-slot' + ( 'ours' === row.origin ? ' is-ours' : '' );
+						var radio = document.createElement( 'input' );
+						radio.type = 'radio';
+						radio.name = 'wiwcc-target-slot';
+						radio.value = String( row.slot );
+						var body = document.createElement( 'span' );
+						body.className = 'wi-woo-cta-slot-body';
+						var head = document.createElement( 'span' );
+						head.className = 'wi-woo-cta-slot-head';
+						var num = document.createElement( 'span' );
+						num.className = 'wi-woo-cta-slot-num';
+						num.textContent = row.label || '';
+						head.appendChild( num );
+						if ( row.state_text ) {
+							var st = document.createElement( 'span' );
+							st.className = 'wi-woo-cta-slot-state';
+							st.textContent = ' · ' + row.state_text;
+							head.appendChild( st );
+						}
+						if ( row.tab ) {
+							var tab = document.createElement( 'span' );
+							tab.className = 'wi-woo-cta-slot-tab';
+							tab.textContent = ' · Tab: ' + row.tab;
+							head.appendChild( tab );
+						}
+						body.appendChild( head );
+						var ex = document.createElement( 'span' );
+						ex.className = 'wi-woo-cta-slot-excerpt';
+						ex.textContent = row.excerpt ? '“' + row.excerpt + '”' : '';
+						body.appendChild( ex );
+						var org = document.createElement( 'span' );
+						org.className = 'wi-woo-cta-slot-origin';
+						org.textContent = row.origin_text || '';
+						body.appendChild( org );
+						label.appendChild( radio );
+						label.appendChild( body );
+						// The whole row is the target: a click on any part of it picks THIS CTA.
+						label.addEventListener( 'click', function () {
+							document.querySelectorAll( '#wiwcc-slot-rows .wi-woo-cta-slot' ).forEach( function ( one ) { one.classList.remove( 'is-chosen' ); } );
+							label.classList.add( 'is-chosen' );
+							result( 'wiwcc-slot-result', '', false );
+						} );
+						box.appendChild( label );
+					} );
+					show( 'wiwcc-slot-loading', false );
+					show( 'wiwcc-slot-empty', ! rows.length );
+					if ( ! rows.length ) { result( 'wiwcc-slot-empty', slotPickerText.empty, true ); }
+					if ( note ) { note.textContent = ( data && data.note ) ? data.note : ''; }
+					if ( dupes ) {
+						dupes.textContent = ( data && data.dupes ) ? data.dupes : '';
+						dupes.classList.toggle( 'wi-hidden', ! ( data && data.dupes ) );
+					}
+				}
+				function loadChoices() {
+					var box = document.getElementById( 'wiwcc-slot-rows' );
+					if ( box ) { box.innerHTML = ''; }
+					show( 'wiwcc-slot-loading', true );
+					$.post( ajaxUrl, { action: 'wi_woo_cta_panel_choices', nonce: nonce, campaign_id: campaign } )
+						.done( function ( res ) {
+							if ( res && res.success ) { renderChoices( res.data ); return; }
+							show( 'wiwcc-slot-loading', false );
+							result( 'wiwcc-slot-result', slotPickerText.loadFail, true );
+						} )
+						.fail( function () {
+							show( 'wiwcc-slot-loading', false );
+							result( 'wiwcc-slot-result', slotPickerText.loadFail, true );
+						} );
+				}
+
 				function buildOffer( replaceVisible ) {
+					// #CTA-frage (Tobias 2026-10-14): "dann muss es fragen welchen überschreiben."
+					// The tick is the door to updating an EXISTING CTA — but only the host can say
+					// WHICH one. Without a pick nothing runs (never a silent fallback into some
+					// slot), and the panel says the one thing that is missing.
+					if ( $( '#wiwcc-update-current' ).is( ':checked' ) && pickedSlot() === '' ) {
+						show( 'wiwcc-slot-picker', true );
+						result( 'wiwcc-slot-result', slotPickerText.needPick, true );
+						return;
+					}
 					// A way that needs an address cannot be answered without one — ask for it instead
 					// of sending a run that can only come back as an error.
 					if ( shopNeedsUrl() && '' === shopUrl().replace( /\s/g, '' ) ) {
@@ -2195,6 +2631,15 @@ echo wp_json_encode( __( 'Saved — every checkout of this campaign gets this fr
 						// box is the host's answer "not pinned", and the kernel only turns his stored
 						// answer when the key really travels (same rule as card/affiliate).
 						sticky: $( '#wiwcc-sticky' ).is( ':checked' ) ? '1' : '',
+						// #einspaltig-notizen (Tobias 2026-10-16): "über irgendeine Einstellung, dass
+						// der Admin sie wieder zurückstellen kann." Immer gesendet — der abgehakte
+						// Kasten ist seine Antwort "Notiz-Kästen wieder an", und der Kernel dreht
+						// seine gespeicherte Antwort nur, wenn der Schlüssel wirklich reist.
+						same_page_notes: $( '#wiwcc-same-page-notes' ).is( ':checked' ) ? 'on' : 'off',
+						// #eins-nach-dem-anderen (Tobias 2026-10-16 abends): "Keine Leiter ... Die kannst du
+						// optional machen." Immer gesendet — die gewaehlte Karte ist seine Antwort, und der
+						// Kernel dreht seine gespeicherte Antwort nur, wenn der Schluessel wirklich reist.
+						ladder: $( 'input[name="wiwcc-ladder-mode"]:checked' ).val() === '1' ? 'on' : 'off',
 						// #email-readonly (2026-10-08, Tobias): "option read-only email, default ON.
 						// ziel autmatisierbarkeit und keine kaufer email und webinar besucher email."
 						// Always sent — the unticked box is the host's answer "let the buyer change
@@ -2219,6 +2664,14 @@ echo wp_json_encode( __( 'Saved — every checkout of this campaign gets this fr
 						// boolean for the same reason as replace_visible above.
 						update_current: $( '#wiwcc-update-current' ).is( ':checked' ) ? '1' : '0'
 					};
+					// #CTA-frage (Tobias 2026-10-14): "dann muss es fragen welchen überschreiben."
+					// The slot the host PICKED travels with the run — and only with the tick: the
+					// kernel reads this field for the console's own request and uses it only when
+					// the host's tick is there too. No pick, no key: a run without a named CTA
+					// plans its own slot exactly as it always did.
+					if ( $( '#wiwcc-update-current' ).is( ':checked' ) ) {
+						payload.target_slot = String( pickedSlot() );
+					}
 					status( 'wiwcc-build-status', 'working…' );
 					var statusEl = document.getElementById( 'wiwcc-build-status' );
 					if ( statusEl ) { statusEl.style.color = ''; }
@@ -2286,6 +2739,28 @@ echo wp_json_encode( __( 'Saved — every checkout of this campaign gets this fr
 							// line. Anything that is not placed hides it: 'placed' is the one honest key.
 							// The red status line above already carries the real notice + next step.
 							if ( row ) { row.classList.toggle( 'wi-hidden', ! ( placed && canShowBelow && ! shownInList ) ); }
+							// #CTA-frage (Tobias 2026-10-14): the host picked a CTA — so NAME the one
+							// that was really written, and read the list again (this run changed the
+							// slots). Without the tick nothing of this shows: then the run adds a CTA
+							// and the notice above already says where it landed.
+							var rep = ( res.data && res.data.report ) ? res.data.report : {};
+							if ( $( '#wiwcc-update-current' ).is( ':checked' ) ) {
+								if ( placed ) {
+									var which = '';
+									if ( 'evergreen' === ( ( res.data && res.data.engine ) || '' ) ) {
+										which = ( 0 === Number( rep.forced_slot ) )
+											? slotPickerText.boxName
+											: slotPickerText.listName.replace( '%s', String( rep.cta_index || rep.forced_slot || '?' ) );
+									} else {
+										var first = ( rep.slots && rep.slots.length ) ? rep.slots[ 0 ] : ( rep.forced_slot || '?' );
+										which = slotPickerText.ctaName.replace( '%s', String( first ) );
+									}
+									result( 'wiwcc-slot-result', slotPickerText.written.replace( '%s', which ), false );
+								} else {
+									result( 'wiwcc-slot-result', slotPickerText.notPlaced, true );
+								}
+								loadChoices();
+							}
 						} )
 						.fail( function () {
 							status( 'wiwcc-build-status', 'request failed' );
@@ -2295,6 +2770,19 @@ echo wp_json_encode( __( 'Saved — every checkout of this campaign gets this fr
 
 				$( '#wiwcc-build' ).on( 'click', function () {
 					buildOffer( false );
+				} );
+
+				// #CTA-frage (Tobias 2026-10-14): the tick OPENS the question "which CTA should be
+				// overwritten?" — the list is read from the campaign at that moment (and kept up to
+				// date after every run). Unticking hides it again and takes the answer out of the
+				// next run, exactly as the label above says.
+				$( '#wiwcc-update-current' ).on( 'change', function () {
+					var on = $( this ).is( ':checked' );
+					show( 'wiwcc-slot-picker', on );
+					result( 'wiwcc-slot-result', '', false );
+					if ( on && ! document.querySelector( '#wiwcc-slot-rows .wi-woo-cta-slot' ) ) {
+						loadChoices();
+					}
 				} );
 
 				// #CTA-bildchen (2026-10-08, Tobias): die zwei Bildchen sind Radiogruppen; sie
@@ -2311,6 +2799,12 @@ echo wp_json_encode( __( 'Saved — every checkout of this campaign gets this fr
 					var val = String( $( this ).val() || '' );
 					$( '#wiwcc-sticky' ).prop( 'checked', '1' === val );
 					$( '#wiwcc-step-sticky .wi-woo-cta-card' ).removeClass( 'is-chosen' );
+					$( this ).closest( '.wi-woo-cta-card' ).addClass( 'is-chosen' );
+				} );
+				// #eins-nach-dem-anderen: die zwei Karten sind die Antwort, kein verstecktes Feld —
+				// die gewaehlte Karte wird sichtbar markiert (gleiches Muster wie card/sticky oben).
+				$( '#wiwcc-step-ladder .wi-woo-cta-card input' ).on( 'change', function () {
+					$( '#wiwcc-step-ladder .wi-woo-cta-card' ).removeClass( 'is-chosen' );
 					$( this ).closest( '.wi-woo-cta-card' ).addClass( 'is-chosen' );
 				} );
 
@@ -2403,7 +2897,7 @@ echo esc_attr( ( in_array( $wi_explainer_status, array('queued', 'running'), tru
 ?>">
 				<summary class="wi-explainer-summary">
 					<h4 class="wi-explainer-title"><?php 
-esc_html_e( 'Erklärvideo: the WooCommerce offer in the room', 'webinar-ignition' );
+esc_html_e( 'Explainer clip: the WooCommerce offer in the room', 'webinar-ignition' );
 ?></h4>
 					<span class="wi-explainer-sub"><?php 
 esc_html_e( 'One clip that shows what the offer in your live room looks like — for you, sales and marketing.', 'webinar-ignition' );
@@ -2491,6 +2985,11 @@ if ( !$wi_explainer_available ) {
 						<div class="wi-explainer-actions">
 							<button type="button" class="button button-primary" id="wiev-create"><?php 
     esc_html_e( 'Create explainer clip', 'webinar-ignition' );
+    ?></button>
+							<button type="button" class="button" id="wiev-cancel" <?php 
+    echo ( in_array( $wi_explainer_status, array('queued', 'running'), true ) ? '' : ' style="display:none;"' );
+    ?>><?php 
+    esc_html_e( 'Cancel clip', 'webinar-ignition' );
     ?></button>
 							<button type="button" class="button" id="wiev-refresh" <?php 
     echo ( '' === $wi_explainer_task ? ' style="display:none;"' : '' );
@@ -2641,15 +3140,25 @@ esc_html_e( 'The clip is generated, so prices, product names and labels in it ar
 					var state = el( 'wiev-state' );
 					var label = el( 'wiev-state-label' );
 					var notice = el( 'wiev-state-notice' );
-					if ( label ) { label.textContent = data.label ? ( data.label + ( data.status ? '' : '' ) ) : ''; }
+					if ( label ) { label.textContent = data.label || ''; }
 					if ( notice ) { notice.textContent = data.notice || ''; }
 					if ( state ) {
 						state.className = 'wi-explainer-state ' + ( data.tone || 'is-info' );
 					}
-					if ( data.task_id ) {
-						var refresh = el( 'wiev-refresh' );
-						if ( refresh ) { refresh.style.display = ''; }
-					}
+					// #FUND-N2 (Prüfer 2026-10-14): the button follows the task_id BOTH ways. It was
+					// only ever shown, never hidden — after a cancel (the state carries no task any
+					// more) the panel kept a "Check state" with nothing left to ask about, and its
+					// click answered "No clip was started for this webinar yet.", overwriting the
+					// honest sentence the cancel had just written.
+					var refresh = el( 'wiev-refresh' );
+					if ( refresh ) { refresh.style.display = data.task_id ? '' : 'none'; }
+
+					// #FUND5: "Cancel clip" is offered only while the clip is really on its way —
+					// the server answers "poll": true exactly then (queued or running). Once it is
+					// finished or gone, deleting it is a different decision and belongs to the host,
+					// not to a leftover button.
+					var cancelBtn = el( 'wiev-cancel' );
+					if ( cancelBtn ) { cancelBtn.style.display = data.poll ? '' : 'none'; }
 
 					var wrap = el( 'wiev-video-wrap' );
 					var video = el( 'wiev-video' );
@@ -2693,6 +3202,15 @@ esc_html_e( 'The clip is generated, so prices, product names and labels in it ar
 				function failure( xhr ) {
 					var body = xhr && xhr.responseJSON ? xhr.responseJSON : null;
 					var data = body && body.data ? body.data : {};
+					// #FUND1: "a clip is still running" is NOT a broken panel. When the server
+					// answers an error WITH a running state (poll true), that state is drawn as it
+					// is — label, tone and the honest sentence — and the loop keeps asking, so the
+					// cancel button stays reachable and the host sees when his clip is done.
+					if ( data.poll === true ) {
+						render( data );
+						hint( '' );
+						return;
+					}
 					if ( data.notice || data.message ) {
 						render( { label: '', notice: data.notice || data.message, tone: 'is-bad', task_id: data.task_id || '', url: data.url || '', poll: false } );
 					} else {
@@ -2768,6 +3286,23 @@ esc_html_e( 'The clip is generated, so prices, product names and labels in it ar
 
 				var refresh = el( 'wiev-refresh' );
 				if ( refresh ) { refresh.addEventListener( 'click', function () { hint( 'reading…' ); read(); hint( '' ); } ); }
+
+				// #FUND5: stop the clip and get the money back — a task that is still queued costs
+				// nothing to cancel (the provider only bills produced seconds). It is the button the
+				// 429 answer sends the host to — but of the webinar that HOLDS the queued clip: in
+				// the webinar that just got the 429 there is no clip, so the button is hidden there.
+				// One press is one call, the same one the chat tool wi_explainer_video_cancel uses.
+				var cancelBtn = el( 'wiev-cancel' );
+				if ( cancelBtn ) {
+					cancelBtn.addEventListener( 'click', function () {
+						cancelBtn.disabled = true;
+						hint( 'cancelling…' );
+						post( 'wi_explainer_video_cancel', {} )
+							.done( function ( res ) { hint( '' ); if ( res && res.success ) { render( res.data ); } } )
+							.fail( failure )
+							.always( function () { cancelBtn.disabled = false; } );
+					} );
+				}
 
 				// A clip that was still queued or running when the console was last open keeps
 				// going here: one read on load, then the loop above.

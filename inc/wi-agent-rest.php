@@ -4279,7 +4279,13 @@ function wi_agent_admin_enqueue( $hook ) {
 			'inclusiveBudget'    => function_exists( 'wi_inclusive_tokens_budget' ) ? wi_inclusive_tokens_budget() : null,
 			'showQuotaUi'        => function_exists( 'wi_inclusive_tokens_show_admin_quota_ui' ) && wi_inclusive_tokens_show_admin_quota_ui(),
 			'flameUrl'     => $base_url . 'images/logo-avatar.png',
+			// VERSIONS-GATE (Tobias 2026-10-15): der EINE Versions-Hinweis aus
+			// inc/wi-agent-version-notice.php — dieselbe Quelle wie im Mini-Agenten. null, wenn
+			// nichts ansteht. Traegt Text + fertige Chips, damit das JS nur rendert.
+			'versionNotice' => function_exists( 'wi_agent_version_notice' ) ? wi_agent_version_notice() : null,
 			'i18n'         => array(
+				// Versions-Gate (Tobias 2026-10-15): sekundaerer Reload-Knopf im Versions-Banner.
+				'versionReload'          => __( 'Reload the page', 'webinar-ignition' ),
 				'factsSidebarHintSmall'  => __( 'Everything I note about your webinar is behind “Your webinar” below ↘', 'webinar-ignition' ),
 				'resumedLead'            => __( 'Everything you already told me is on the right. Just say how we continue.', 'webinar-ignition' ),
 				'resumedOpen'            => __( 'Still open:', 'webinar-ignition' ),
@@ -5262,6 +5268,13 @@ function wi_agent_admin_page() {
 			<?php endif; ?>
 
 			<div class="wi-agent-stream">
+				<?php /* Versions-Gate (Tobias 2026-10-15): eigener Container AUSSERHALB des Threads und
+				        VOR der Start-Flaeche. Der Banner darf nicht als Nachricht zaehlen (sonst sperrt er
+				        den Ziel-Knopf und versteckt die Start-Flaeche) und muss beim Neuaufbau des Verlaufs
+				        ueberleben. Vor der Start-Flaeche, damit er auch im leeren Zustand OBEN steht
+				        (Pruefer-Fund §NEU 4: dahinter schob ihn der Auto-Abstand an die Unterkante).
+				        Gefuellt von wiRenderVersionBanner() im JS. */ ?>
+				<div id="wi-agent-version-banner" class="wi-agent-version-banner-slot" aria-live="polite"></div>
 				<div id="wi-agent-empty" class="wi-agent-empty">
 					<p class="wi-agent-empty-kicker"><?php esc_html_e( 'WI Agent', 'webinar-ignition' ); ?></p>
 					<h2 class="wi-agent-empty-title"><?php esc_html_e( 'What should we shape?', 'webinar-ignition' ); ?></h2>

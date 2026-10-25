@@ -2748,6 +2748,78 @@ option.wi-agent-target-hc {
 	background: #f6f7f7;
 	border-radius: 0 8px 8px 0;
 }
+/* #versionsgate (Tobias 2026-10-15): Versions-Banner im Backend-/Studio-Agenten. Sagt in einer
+   Zeile, dass diese Funktion eine neuere Plugin-Fassung braucht (oder erst die Lizenz aktiv sein
+   muss), und bietet die Chips an. Ruhiger Hinweis, keine Fehlermeldung.
+   Der Slot sitzt AUSSERHALB des Threads (Pruefer-Fund §NEU 1) — leer nimmt er keinen Platz ein. */
+.wi-agent-version-banner-slot:empty {
+	display: none;
+}
+.wi-agent-version-banner {
+	margin: 4px 0 12px;
+	padding: 10px 12px;
+	border: 1px solid #dcdcde;
+	border-left: 3px solid #dba617;
+	background: #fffdf6;
+	border-radius: 0 8px 8px 0;
+}
+.wi-agent-version-banner__text {
+	margin: 0 0 8px;
+	font-weight: 600;
+	line-height: 1.4;
+	color: #1d2327;
+}
+.wi-agent-version-banner__chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+.wi-agent-version-chip {
+	display: inline-block;
+	border: 1px solid #c3c4c7;
+	background: #ffffff;
+	color: #1d2327;
+	border-radius: 8px;
+	padding: 6px 12px;
+	font-weight: 600;
+	font-size: 13px;
+	line-height: 1.3;
+	text-decoration: none;
+	transition: background-color 0.15s ease;
+}
+.wi-agent-version-chip:hover {
+	background-color: #f0f0f1;
+	color: #1d2327;
+}
+.wi-agent-version-chip--primary {
+	background: #2271b1;
+	border-color: #2271b1;
+	color: #ffffff;
+}
+.wi-agent-version-chip--primary:hover {
+	background: #135e96;
+	border-color: #135e96;
+	color: #ffffff;
+}
+/* Sekundaerer Reload-Knopf (Fall A, Pruefer-Fund FUND 4) — klein + zurueckhaltend, wie
+   .wi-fea-hardreload im Mini. */
+.wi-agent-version-reload {
+	border: 1px solid #c3c4c7;
+	background: #ffffff;
+	color: #1d2327;
+	cursor: pointer;
+	border-radius: 8px;
+	padding: 6px 12px;
+	font-weight: 600;
+	font-size: 13px;
+	line-height: 1.3;
+	transition: background-color 0.15s ease;
+}
+.wi-agent-version-reload:hover {
+	background-color: #f0f0f1;
+}
+
 /* #0f: one-time "select text to quote it" hint (shown once ever per user, see wi-agent-admin.js). */
 .wi-agent-quote-hint {
 	margin: 4px 0 10px;

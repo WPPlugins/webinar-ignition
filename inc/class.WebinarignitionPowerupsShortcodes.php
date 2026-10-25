@@ -1584,6 +1584,19 @@ document.addEventListener('click',function(e){
 				wp_enqueue_style( 'webinarignition_webinar_modern' );
 			}
 
+			// Stripe-Kassenkarte auf dem klassischen Weg (2026-10-17, Prüfer-Fund 2):
+			// `wi-sc-form.css` läuft NUR im SC-Custom-Modus — hier (GB-Landing ohne SC-Custom usw.)
+			// blieb das Kartenfeld bei Stripe-Standard (16.8px neben 52px Textfeldern). Eigene,
+			// kleine Datei; nur für bezahlte Stripe-Kampagnen, damit kein anderer Participant sie zahlt.
+			if ( 'paid' === ( isset( $webinar_data->paid_status ) ? $webinar_data->paid_status : '' )
+				&& function_exists( 'webinarignition_usingStripePaymentOption' )
+				&& webinarignition_usingStripePaymentOption( $webinar_data ) ) {
+				if ( ! wp_style_is( 'wi_paid_checkout', 'registered' ) ) {
+					wp_register_style( 'wi_paid_checkout', WEBINARIGNITION_URL . 'inc/lp/css/wi-paid-checkout.css', array(), WEBINARIGNITION_VERSION );
+				}
+				wp_enqueue_style( 'wi_paid_checkout' );
+			}
+
 			/**
 			 * Change the or operator to and operator to avoid error
 			 * Now first the property custom_templates_styles will be checked if isset then it will try to access
@@ -1736,7 +1749,14 @@ document.addEventListener('click',function(e){
 
 		// A050: EU auto-checkbox enqueue removed (use admin hints + form visibility setting).
 
-		wp_enqueue_script( 'webinarignition_after_footer_js', WEBINARIGNITION_URL . 'inc/lp/js/after-footer.js', array('jquery'), WEBINARIGNITION_VERSION, true );
+		// after-footer.js calls $.cookie at the top of its second block. The dependency on the
+		// cookie shim used to live only in one registration, and "first registration wins", so a
+		// path that registered it without the dependency (OptimizePress builder, 2026-10-21) left
+		// $.cookie undefined. Register the shim here and name it as a dependency.
+		if ( ! wp_script_is( 'webinarignition_cookie_js', 'registered' ) ) {
+			wp_register_script( 'webinarignition_cookie_js', WEBINARIGNITION_URL . 'inc/lp/js/wi-cookie.js', array( 'jquery' ), WEBINARIGNITION_VERSION, false );
+		}
+		wp_enqueue_script( 'webinarignition_after_footer_js', WEBINARIGNITION_URL . 'inc/lp/js/after-footer.js', array( 'jquery', 'webinarignition_cookie_js' ), WEBINARIGNITION_VERSION, true );
 		$ajax_url        = esc_url( admin_url( 'admin-ajax.php' ) );
 		$tracking_cookie = 'we-trk-ty-' . esc_attr( $webinar_data->id );
 		$nonce           = esc_attr( wp_create_nonce( 'webinarignition_ajax_nonce' ) );
@@ -1984,7 +2004,14 @@ document.addEventListener('click',function(e){
 
 		// Ensure after_footer_js is enqueued (it runs the TY master-switch logic; the old
 		// jquery-countdown dependency was removed together with the plugin).
-		wp_enqueue_script( 'webinarignition_after_footer_js', WEBINARIGNITION_URL . 'inc/lp/js/after-footer.js', array('jquery'), WEBINARIGNITION_VERSION, true );
+		// after-footer.js calls $.cookie at the top of its second block. The dependency on the
+		// cookie shim used to live only in one registration, and "first registration wins", so a
+		// path that registered it without the dependency (OptimizePress builder, 2026-10-21) left
+		// $.cookie undefined. Register the shim here and name it as a dependency.
+		if ( ! wp_script_is( 'webinarignition_cookie_js', 'registered' ) ) {
+			wp_register_script( 'webinarignition_cookie_js', WEBINARIGNITION_URL . 'inc/lp/js/wi-cookie.js', array( 'jquery' ), WEBINARIGNITION_VERSION, false );
+		}
+		wp_enqueue_script( 'webinarignition_after_footer_js', WEBINARIGNITION_URL . 'inc/lp/js/after-footer.js', array( 'jquery', 'webinarignition_cookie_js' ), WEBINARIGNITION_VERSION, true );
 
 		$after_footer_js = array(
 		);

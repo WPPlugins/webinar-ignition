@@ -2492,6 +2492,15 @@ if ( ! function_exists( 'wi_builder_panel_enqueue_assets' ) ) {
 			true
 		);
 		$rescue_ui = function_exists( 'wi_gb_get_rescue_ui_state' ) ? wi_gb_get_rescue_ui_state( $post_id ) : array();
+		/*
+		 * 2026-10-21 (Michael, OptimizePress): a full-screen builder owns the screen. Docked open,
+		 * the WI panel covered OP's own menus (right rail) and swallowed part of the canvas. So in
+		 * OP3 / Thrive / Oxygen / WPBakery screens the panel starts as its header bar only; the host
+		 * opens it when needed and that choice is remembered (localStorage in the panel script).
+		 * Rescue UI (something is broken and needs a click) still opens on its own.
+		 */
+		$wi_panel_builder_screen  = wi_builder_panel_is_third_party_builder_admin();
+		$wi_panel_needs_attention = ( ! empty( $rescue_ui['showRescue'] ) || ! empty( $rescue_ui['showWarn'] ) );
 		wp_localize_script(
 			'wi-builder-panel',
 			'wiBuilderPanel',
@@ -2537,7 +2546,7 @@ if ( ! function_exists( 'wi_builder_panel_enqueue_assets' ) ) {
 					: 'page-webinar-registration',
 				'landingTemplateOfferAllowed' => ( function_exists( 'webinarignition_page_template_offer_denied_for_active_theme' )
 					&& webinarignition_page_template_offer_denied_for_active_theme() ) ? 0 : 1,
-				'panelStartCollapsed' => ( $start_expanded || ( ! empty( $rescue_ui['showRescue'] ) || ! empty( $rescue_ui['showWarn'] ) ) ) ? 0 : 1,
+				'panelStartCollapsed' => ( $wi_panel_needs_attention || ( ! $wi_panel_builder_screen && $start_expanded ) ) ? 0 : 1,
 				'isWiEditorSurface' => $wi_editor_surface ? 1 : 0,
 				'needsWebinarPick' => $needs_webinar_pick ? 1 : 0,
 				'pageBuilderCampaigns' => $page_builder_campaigns,

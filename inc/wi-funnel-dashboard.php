@@ -130,6 +130,7 @@ function wi_funnel_dashboard_assets( $hook ) {
 				'showMore'   => __( 'Show more', 'webinar-ignition' ),
 				'showLess'   => __( 'Show less', 'webinar-ignition' ),
 				'purgeConfirm' => __( 'Remove admin/self-test funnel statistics and tester seeds? Real visitor numbers stay.', 'webinar-ignition' ),
+				'purgeMailConfirm' => __( 'Also delete the self-test mail addresses (catch@… / @saleswonder.biz)? Only those test rows are removed, never a lead that bought something. Cancel keeps them.', 'webinar-ignition' ),
 				'purgeDone'    => __( 'Admin statistics removed.', 'webinar-ignition' ),
 				'purgeFail'    => __( 'Could not remove admin statistics.', 'webinar-ignition' ),
 				/* translators: 1: visitors count, 2: registrations count — all-time totals in a UTM chip tooltip. */

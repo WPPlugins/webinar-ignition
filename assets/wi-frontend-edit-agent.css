@@ -313,6 +313,62 @@ body:has( .sidebar-toggle-container.showOnVideo ) #wi-fea-panel {
 	background-color: #f0f0f1;
 }
 
+/* #versionsgate (Tobias 2026-10-15): der Versions-Banner im Mini-Agenten. Sagt in einer Zeile,
+   dass diese Funktion eine neuere Plugin-Fassung braucht (oder im Lizenz-Sonderfall, dass erst
+   die Lizenz aktiv sein muss), und bietet die Chips an. Optik an .wi-fea-msg angelehnt, aber
+   bewusst ruhiger/sekundaer — es ist ein Hinweis, keine Fehlermeldung. Der [Reload]-Knopf teilt
+   die .wi-fea-hardreload-Optik. */
+.wi-fea-version-banner {
+	border: 1px solid var( --wi-fea-line );
+	border-left: 3px solid #dba617;
+	background: #fffdf6;
+	border-radius: 8px;
+	padding: 10px 12px;
+}
+.wi-fea-version-banner__text {
+	margin: 0 0 8px;
+	font-weight: 600;
+	line-height: 1.4;
+	color: var( --wi-fea-ink );
+}
+.wi-fea-version-banner__chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+.wi-fea-version-chip {
+	display: inline-block;
+	border: 1px solid var( --wi-fea-line );
+	background: #ffffff;
+	color: var( --wi-fea-ink );
+	cursor: pointer;
+	border-radius: 8px;
+	padding: 6px 12px;
+	font-weight: 600;
+	font-size: 13px;
+	line-height: 1.3;
+	text-decoration: none;
+	transition: background-color 0.15s ease;
+}
+.wi-fea-version-chip:hover {
+	background-color: #f0f0f1;
+}
+.wi-fea-version-chip--primary {
+	background: #2271b1;
+	border-color: #2271b1;
+	color: #ffffff;
+}
+.wi-fea-version-chip--primary:hover {
+	background: #135e96;
+	border-color: #135e96;
+	color: #ffffff;
+}
+.wi-fea-version-banner__reload {
+	margin-top: 0;
+}
+
+
 /* #backoffice (2026-09-04): Aktionszeile unter einer Agent-Antwort im Backend-Editor —
    [Vorschau] der aktiven Seite + [Neu laden] nach einer echten Aenderung. */
 .wi-fea-resultbar {

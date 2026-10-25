@@ -229,6 +229,99 @@ function wi_funnel_request_is_admin_test() {
 }
 
 /**
+ * True when a lead row is flagged as admin/self-test.
+ *
+ * Tobias 2026-10-22: the "attended live" bump used to ask only the CURRENT request whether it looks
+ * like a host visit. A webhook or a server-side sync has no seed cookie at all, so a host's own test
+ * attendance landed in the real numbers while every other step already went to the admin bucket.
+ * The lead itself carries the answer, so the bump asks the lead.
+ *
+ * @param int    $lead_id    Lead row ID.
+ * @param string $wi_meta_type live|evergreen (defaults to the campaign's lead table kind).
+ * @return bool
+ */
+function wi_funnel_lead_is_admin_test( $lead_id, $wi_meta_type = '' ) {
+	$lead_id = absint( $lead_id );
+	if ( $lead_id < 1 ) {
+		return false;
+	}
+	if ( function_exists( 'wi_funnel_admin_test_lead_count' ) && class_exists( 'WebinarignitionLeadsManager' ) ) {
+		$meta_type = ( 'evergreen' === $wi_meta_type ) ? 'evergreen' : ( ( 'auto' === $wi_meta_type ) ? 'evergreen' : 'live' );
+		$value     = WebinarignitionLeadsManager::webinarignition_get_lead_meta( $lead_id, 'wi_funnel_is_admin_test', $meta_type );
+		$flag      = is_array( $value ) && isset( $value['meta_value'] ) ? (string) $value['meta_value'] : '';
+		return ( '' !== $flag && '0' !== $flag );
+	}
+	return false;
+}
+
+/**
+ * Bump the funnel "live" step for one lead, into the bucket that lead belongs to.
+ *
+ * @param int    $webinar_id Campaign ID.
+ * @param int    $lead_id    Lead row ID.
+ * @param string $wi_meta_type live|evergreen.
+ * @return void
+ */
+function wi_funnel_bump_live_for_lead( $webinar_id, $lead_id, $wi_meta_type = '' ) {
+	if ( ! function_exists( 'wi_funnel_bump' ) ) {
+		return;
+	}
+	wi_funnel_bump( $webinar_id, 'live', 0, null, wi_funnel_lead_is_admin_test( $lead_id, $wi_meta_type ) );
+}
+
+/**
+ * Replace the funnel "live" rows that a lead produced before it was known to be a self-test.
+ *
+ * Tobias 2026-10-22: "the admin may attend before the show, because he is testing, and the rows come
+ * off again". A lead first tagged by the default seed path can already have written real-bucket
+ * "live" rows. This removes those rows for the campaign and writes the same count into the admin
+ * bucket, so the sum of both buckets stays exactly the same: nothing is invented, nothing is lost,
+ * only the bucket changes.
+ *
+ * @param int $webinar_id Campaign ID.
+ * @param int $lead_id    Lead row ID.
+ * @return int Number of rows that moved (0 when the lead is not a self-test or has no rows).
+ */
+function wi_funnel_move_admin_test_live_rows( $webinar_id, $lead_id ) {
+	global $wpdb;
+
+	$webinar_id = absint( $webinar_id );
+	$lead_id    = absint( $lead_id );
+	if ( $webinar_id < 1 || $lead_id < 1 || ! function_exists( 'wi_funnel_daily_table' ) ) {
+		return 0;
+	}
+	if ( ! wi_funnel_lead_is_admin_test( $lead_id, 'live' ) ) {
+		return 0;
+	}
+
+	$table = wi_funnel_daily_table();
+	if ( '' === (string) $table || ! function_exists( 'wi_funnel_daily_has_admin_test_col' ) || ! wi_funnel_daily_has_admin_test_col() ) {
+		return 0;
+	}
+
+	// Only the campaign and only the real bucket: the lead's own rows were counted while the
+	// tagging did not yet know it was a self-test.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	$moved = (int) $wpdb->query(
+		$wpdb->prepare(
+			"DELETE FROM `{$table}` WHERE webinar_id = %d AND step = %s AND is_admin_test = 0",
+			$webinar_id,
+			'live'
+		)
+	);
+	if ( $moved < 1 ) {
+		return 0;
+	}
+
+	wi_funnel_bump( $webinar_id, 'live', 0, null, true );
+
+	delete_transient( 'wi_funnel_dash_v3' );
+	delete_transient( 'wi_funnel_dash_v5' );
+
+	return $moved;
+}
+
+/**
  * Whether wi_funnel_daily has the is_admin_test column.
  *
  * @return bool
@@ -291,6 +384,24 @@ function wi_funnel_tag_admin_test_lead( $webinar_id, $lead_id, $lead_info = null
 	// remote IP (load-balancer / NAT) as an admin tester.
 	$has_cookie = isset( $_COOKIE[ WI_FUNNEL_TESTER_COOKIE ] ) && '' !== $_COOKIE[ WI_FUNNEL_TESTER_COOKIE ];
 	if ( ! $has_cookie ) {
+		return;
+	}
+
+	// Tobias 2026-10-22: the cookie alone is not enough. wi_funnel_request_is_admin_test() also
+	// matches on the client IP, and an IP is shared (office, NAT, mobile carrier, VPN). On
+	// 2026-09-30 that tagged seven real registrants (dayspringpartners, commercebuild, yahoo) as
+	// self-tests six rows at a time (meta_id 2911-2916), so their numbers vanished from the
+	// dashboard. A lead may only be tagged when THIS browser carries the seed cookie itself.
+	$seed_cookie = isset( $_COOKIE[ WI_FUNNEL_TESTER_COOKIE ] ) ? sanitize_text_field( wp_unslash( $_COOKIE[ WI_FUNNEL_TESTER_COOKIE ] ) ) : '';
+	$sig_hash    = wi_funnel_hash_sig( wi_funnel_browser_sig_raw() );
+	$sig_match   = false;
+	foreach ( wi_funnel_get_tester_seeds() as $seed_row ) {
+		if ( isset( $seed_row['sig_hash'] ) && '' !== $seed_row['sig_hash'] && $seed_row['sig_hash'] === $sig_hash ) {
+			$sig_match = true;
+			break;
+		}
+	}
+	if ( '' === $seed_cookie || ! $sig_match ) {
 		return;
 	}
 
@@ -505,7 +616,88 @@ function wi_funnel_purge_admin_test_days( array $days, array $webinar_ids = arra
 }
 
 /**
+ * Delete lead rows that belong to self-test mail addresses (opt-in, second confirmation).
+ *
+ * Tobias 2026-10-22, decided: the "Remove admin statistics" button may also take the self-test mail
+ * addresses with it, but only behind a second confirmation, and only addresses that exist for that
+ * purpose. Guard rails, so a real customer can never be caught:
+ * - only the @saleswonder.biz test domain and the catch/catch+ local part,
+ * - never a lead tagged wi_funnel_is_admin_test (those are already handled as admin),
+ * - never a lead that bought something (trk2 = yes),
+ * - archived rows are left alone.
+ *
+ * @return array{deleted:int,addresses:string[]}
+ */
+function wi_funnel_purge_test_mail_leads() {
+	global $wpdb;
+
+	$leads_table = $wpdb->prefix . 'webinarignition_leads';
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	$exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $leads_table ) );
+	if ( ! $exists ) {
+		return array(
+			'deleted'   => 0,
+			'addresses' => array(),
+		);
+	}
+
+	// Test addresses only: the catch-all mailbox (catch@, catch+ab1@ …) on the house domain.
+	// Tobias 2026-10-22: a plain "@saleswonder.biz" match would also take the licence leads
+	// (license5@, license7@), and those are real rows. Only the catch-all prefix is a test.
+	$pattern = '^catch(\\+[a-z0-9._-]+)?@saleswonder\\.biz$';
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	$rows = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT ID, email FROM `{$leads_table}` WHERE LOWER(email) REGEXP %s AND ID NOT IN (
+				SELECT m.lead_id FROM `{$wpdb->prefix}webinarignition_leadmeta` m
+				WHERE m.meta_key = %s AND m.meta_value <> '' AND m.meta_value <> '0'
+			) AND LOWER(COALESCE(trk2, '')) <> 'yes'",
+			$pattern,
+			'wi_funnel_is_admin_test'
+		),
+		ARRAY_A
+	);
+	if ( empty( $rows ) ) {
+		return array(
+			'deleted'   => 0,
+			'addresses' => array(),
+		);
+	}
+
+	$ids       = array();
+	$addresses = array();
+	foreach ( $rows as $row ) {
+		$ids[]       = (int) $row['ID'];
+		$addresses[] = (string) $row['email'];
+	}
+	$ids = array_values( array_filter( $ids ) );
+	if ( empty( $ids ) ) {
+		return array(
+			'deleted'   => 0,
+			'addresses' => array(),
+		);
+	}
+
+	$ph = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+	$deleted = (int) $wpdb->query( $wpdb->prepare( "DELETE FROM `{$leads_table}` WHERE ID IN ({$ph})", $ids ) );
+
+	// Their meta rows go with them, so no orphan tags stay behind.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+	$wpdb->query( $wpdb->prepare( "DELETE FROM `{$wpdb->prefix}webinarignition_leadmeta` WHERE lead_id IN ({$ph})", $ids ) );
+
+	return array(
+		'deleted'   => max( 0, $deleted ),
+		'addresses' => $addresses,
+	);
+}
+
+/**
  * Admin AJAX: Remove admin statistics (site-wide).
+ *
+ * `with_test_mails=1` additionally removes the self-test mail addresses (see
+ * wi_funnel_purge_test_mail_leads()); the dashboard asks for that a second time, so the plain
+ * click never touches a lead row.
  *
  * @return void
  */
@@ -515,6 +707,14 @@ function wi_funnel_purge_admin_stats_ajax() {
 	}
 	check_ajax_referer( 'wi_funnel_purge_admin_stats', 'nonce' );
 	$result = wi_funnel_purge_admin_statistics( 0 );
+
+	$with_mails = isset( $_POST['with_test_mails'] ) ? sanitize_text_field( wp_unslash( $_POST['with_test_mails'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+	if ( '1' === $with_mails && function_exists( 'wi_funnel_purge_test_mail_leads' ) ) {
+		$mails                    = wi_funnel_purge_test_mail_leads();
+		$result['test_mails']     = $mails['deleted'];
+		$result['test_addresses'] = $mails['addresses'];
+	}
+
 	wp_send_json_success( $result );
 }
 add_action( 'wp_ajax_wi_funnel_purge_admin_stats', 'wi_funnel_purge_admin_stats_ajax' );

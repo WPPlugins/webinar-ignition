@@ -630,6 +630,21 @@ function wi_mcp_outbound_execute( array $message ) {
 		);
 	}
 
+	// Derselbe Kanal-Waechter wie auf dem HTTP-Weg (Prüfbericht 2026-10-24).
+	//
+	// Der ausgehende Weg bekommt die Anfrage vom Connector, also kommt `wi_channel` hier
+	// genauso an wie ueber wi-mcp/v1. Behandelt wird er an dieser Stelle, weil hier aus dem
+	// ausgehenden Weg ein Aufruf wird: ein Wert, der kein Kanal ist (`site-<vid>` von der
+	// Landingpage, Tippfehler, leer), wird auf '' gesetzt, bevor irgendetwas ihn sieht. Die
+	// Site merkt sich nur den ersten Kanal und behaelt ihn fuer immer, deshalb darf ein
+	// unbrauchbarer Wert gar nicht erst in die Naehe von wi_mcp_channel kommen.
+	//
+	// Die Regel selbst steht genau einmal in wi_mcp_server_usable_channel() (wi-mcp-server.php,
+	// dort geladen vor dieser Datei), damit beide Tueren nicht auseinanderlaufen.
+	if ( array_key_exists( 'wi_channel', $message ) ) {
+		$message['wi_channel'] = wi_mcp_server_usable_channel( $message['wi_channel'] );
+	}
+
 	return wi_mcp_server_dispatch( $message );
 }
 
@@ -846,6 +861,27 @@ function wi_mcp_outbound_admin_menu() {
 add_action( 'admin_menu', 'wi_mcp_outbound_admin_menu', 20 );
 
 /**
+ * „Don’t show again" für den KI-Hinweis im Webinar-Dashboard (2026-10-20).
+ *
+ * Der Hinweis selbst steht in UI/webinars-list.php. Er verschwindet dauerhaft für den
+ * angemeldeten Nutzer — User-Meta, kein Cookie, damit es auf jedem Gerät gilt, sobald der
+ * Nutzer dort angemeldet ist.
+ *
+ * @return void
+ */
+function wi_mcp_hint_dismiss() {
+	if ( ! is_user_logged_in() || ! current_user_can( 'manage_options' ) ) {
+		wp_die( esc_html__( 'Not allowed.', 'webinar-ignition' ), 403 );
+	}
+	check_admin_referer( 'wi_mcp_hint_dismiss' );
+	update_user_meta( get_current_user_id(), 'wi_mcp_hint_dismissed', 1 );
+	wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard' ) );
+	exit;
+}
+add_action( 'admin_post_wi_mcp_hint_dismiss', 'wi_mcp_hint_dismiss' );
+
+
+/**
  * Human sentence for "how long ago".
  *
  * @param int $timestamp Unix time.
@@ -877,8 +913,52 @@ function wi_mcp_outbound_render_page() {
 	?>
 	<div class="wrap">
 		<h1><?php esc_html_e( 'AI connection', 'webinar-ignition' ); ?></h1>
+
+		<?php
+		/* Die Einladung steht VOR der Technik (Tobias 2026-10-20: eigener Kanal, 1000+
+		 * Installationen, die diesen Bildschirm sehen). Bis heute erklärte die Seite nur den
+		 * Notweg („von innen nach außen") — wer hier ankam, suchte eine Verbindung und fand
+		 * Technik. Jetzt steht zuerst, wozu das gut ist, und darunter die zwei Handgriffe in
+		 * Claude und ChatGPT. Die Adresse trägt ?src=plugin, damit der Kanal in
+		 * /api/stats/sources messbar ist (AGENTS: jeder ausgehende Link trägt Tracking).
+		 */
+		$wi_channel   = 'plugin';
+		$wi_invite_url = 'https://mcp.webinarignition.com/?utm_source=' . $wi_channel
+			. '&utm_medium=wp_admin&utm_campaign=mcp&src=' . $wi_channel;
+		// Ein-Klick in Claude: der Dialog "Connector hinzufügen" öffnet sich mit Namen und
+		// Adresse vorausgefüllt (claude.com/docs/connectors/building/directory-vs-custom,
+		// gelesen 2026-10-19). Für ChatGPT gibt es keinen solchen Deep-Link — dort führt der
+		// Knopf auf die Plugins-Seite, und die drei Schritte stehen daneben.
+		$wi_claude_link = 'https://claude.ai/customize/connectors?modal=add-custom-connector'
+			. '&connectorName=WebinarIgnition'
+			. '&connectorUrl=' . rawurlencode( $wi_invite_url );
+		?>
+		<div style="max-width:760px;margin:16px 0 24px;padding:16px 18px;border:1px solid #dcdcde;border-left:4px solid #5fa426;background:#f6fbf2">
+			<h2 style="margin:0 0 6px;font-size:16px"><?php esc_html_e( 'Your AI builds your webinar.', 'webinar-ignition' ); ?></h2>
+			<p style="margin:0 0 12px">
+				<?php esc_html_e( 'Claude and ChatGPT can plan your webinar with you and set it up here — in your own words, nothing to copy into a form.', 'webinar-ignition' ); ?>
+			</p>
+			<p style="margin:0 0 12px">
+				<a href="<?php echo esc_url( $wi_claude_link ); ?>" target="_blank" rel="noopener" class="button button-primary"><?php esc_html_e( 'Connect in Claude', 'webinar-ignition' ); ?></a>
+				<a href="https://chatgpt.com/plugins" target="_blank" rel="noopener" class="button"><?php esc_html_e( 'Connect in ChatGPT', 'webinar-ignition' ); ?></a>
+			</p>
+			<p style="margin:0 0 12px">
+				<?php esc_html_e( 'Or paste this address into your assistant:', 'webinar-ignition' ); ?>
+				<code style="font-size:13px;padding:4px 6px;background:#fff;border:1px solid #dcdcde"><?php echo esc_html( $wi_invite_url ); ?></code>
+			</p>
+			<ol style="margin:0 0 10px 18px;line-height:1.6">
+				<li><?php esc_html_e( 'Claude: the button opens "Add custom connector" with name and address already filled in — just save.', 'webinar-ignition' ); ?></li>
+				<li><?php esc_html_e( 'ChatGPT: Plugins → Add custom MCP server → name it WebinarIgnition → paste the address → authentication "No authentication" → create.', 'webinar-ignition' ); ?></li>
+				<li><?php esc_html_e( 'Then say what you are good at. The connector asks the rest and builds the webinar on this site.', 'webinar-ignition' ); ?></li>
+			</ol>
+			<p class="description" style="margin:0">
+				<?php esc_html_e( 'Nothing on this site is created, changed or deleted without your OK: the first write happens only after you approve a connect link in your own browser. No password is ever sent to the AI.', 'webinar-ignition' ); ?>
+			</p>
+		</div>
+
+		<h2 style="margin:24px 0 6px;font-size:14px"><?php esc_html_e( 'Technical: connect from the inside out', 'webinar-ignition' ); ?></h2>
 		<p style="max-width:720px">
-			<?php esc_html_e( 'Connect this site to the AI connector from the inside out. Use this when the normal connection cannot be made — for example when a bot wall or a firewall blocks incoming requests to /wp-json. The site then polls the connector itself; nothing has to reach this site from outside.', 'webinar-ignition' ); ?>
+			<?php esc_html_e( 'Use this when the normal connection cannot be made — for example when a bot wall or a firewall blocks incoming requests to /wp-json. The site then polls the connector itself; nothing has to reach this site from outside.', 'webinar-ignition' ); ?>
 		</p>
 
 		<?php wi_mcp_outbound_render_panel( 'wi-mcp-outbound', true ); ?>

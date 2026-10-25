@@ -981,6 +981,23 @@ if ( ! function_exists( 'wi_ty_should_render_native_gb_page' ) ) {
 	}
 }
 
+
+if ( ! function_exists( 'wi_ty_request_is_builder_surface' ) ) {
+	/**
+	 * True while a page builder loads this page inside its own editor iframe.
+	 *
+	 * 2026-10-21 (Michael, OptimizePress): the TY redirects below moved the designer request
+	 * (`?post_type=page&op3editor=1`) to `?preview=true&lid=[lead_id]`, so OptimizePress reported
+	 * "Designer frame not loaded in designer mode" and the builder stayed blue. A builder request
+	 * is never a participant request: no redirect may touch it.
+	 *
+	 * @return bool
+	 */
+	function wi_ty_request_is_builder_surface() {
+		return function_exists( 'webinarignition_is_builder_editor_request' ) && webinarignition_is_builder_editor_request();
+	}
+}
+
 if ( ! function_exists( 'wi_ty_redirect_to_canonical_page_if_needed' ) ) {
 	/**
 	 * Redirect confirmed/preview TY requests to the canonical TY permalink when on registration URL.
@@ -990,6 +1007,10 @@ if ( ! function_exists( 'wi_ty_redirect_to_canonical_page_if_needed' ) ) {
 	 * @return void
 	 */
 	function wi_ty_redirect_to_canonical_page_if_needed( $webinar_data, $webinar_id ) {
+		// A page builder editor request is never redirected (2026-10-21, OptimizePress).
+		if ( wi_ty_request_is_builder_surface() ) {
+			return;
+		}
 				if ( empty( $webinar_data ) || ! is_object( $webinar_data ) || (int) $webinar_id <= 0 ) {
 			return;
 		}
@@ -1312,6 +1333,10 @@ if ( ! function_exists( 'wi_ty_redirect_editor_to_preview_if_needed' ) ) {
 	 * @return void
 	 */
 	function wi_ty_redirect_editor_to_preview_if_needed() {
+		// A page builder editor request is never redirected (2026-10-21, OptimizePress).
+		if ( wi_ty_request_is_builder_surface() ) {
+			return;
+		}
 		if ( is_admin() || ! is_singular( 'page' ) ) {
 			return;
 		}
@@ -1356,6 +1381,10 @@ if ( ! function_exists( 'wi_ty_redirect_instant_lead_to_live_room_if_needed' ) )
 	 * Instant evergreen TY fallback: send attendee to live room (GB + legacy TY surfaces).
 	 */
 	function wi_ty_redirect_instant_lead_to_live_room_if_needed() {
+		// A page builder editor request is never redirected (2026-10-21, OptimizePress).
+		if ( wi_ty_request_is_builder_surface() ) {
+			return;
+		}
 		if ( is_admin() || ! function_exists( 'wi_ty_is_confirmed_request' ) || ! wi_ty_is_confirmed_request() ) {
 			return;
 		}
@@ -1545,6 +1574,10 @@ if ( ! function_exists( 'wi_ty_redirect_confirmed_to_live_room_if_master_live' )
 	 * One-time webinars: Master Switch live — send confirmed TY hits into the room (page load).
 	 */
 	function wi_ty_redirect_confirmed_to_live_room_if_master_live() {
+		// A page builder editor request is never redirected (2026-10-21, OptimizePress).
+		if ( wi_ty_request_is_builder_surface() ) {
+			return;
+		}
 		if ( is_admin() || ! function_exists( 'wi_ty_is_confirmed_request' ) || ! wi_ty_is_confirmed_request() ) {
 			return;
 		}
@@ -1645,6 +1678,10 @@ if ( ! function_exists( 'wi_ty_redirect_to_admin_custom_thankyou_if_needed' ) ) 
 	 * @return void
 	 */
 	function wi_ty_redirect_to_admin_custom_thankyou_if_needed( $webinar_data, $webinar_id ) {
+		// A page builder editor request is never redirected (2026-10-21, OptimizePress).
+		if ( wi_ty_request_is_builder_surface() ) {
+			return;
+		}
 				if ( empty( $webinar_data ) || ! is_object( $webinar_data ) || (int) $webinar_id <= 0 ) {
 			return;
 		}

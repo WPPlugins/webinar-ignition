@@ -17,7 +17,9 @@
  *                                                   "usage":{"video_seconds":6.0},
  *                                                   "content":{"url":"…","expires_at":…},
  *                                                   "error":null}}
- *   DELETE {base}/v2/video_generation/{task_id}   (a QUEUED task cancels at no charge)
+ *   DELETE {base}/v2/video_generation/{task_id}   (a QUEUED task cancels at no charge; on a
+ *                                                 finished task the SAME call deletes the task
+ *                                                 AND its stored video file, so the link dies)
  *
  * Documented limits this file honours instead of guessing: duration is whole seconds, 4 to 15
  * (the API default is 5); resolution is 768P and the only one offered; the prompt may carry at
@@ -363,12 +365,9 @@ if ( ! function_exists( 'wi_explainer_video_http' ) ) {
 		$out['status'] = $status;
 		$out['data']   = $data;
 
-		if ( $status >= 200 && $status < 300 ) {
-			$out['ok'] = true;
-			return $out;
-		}
-
-		// The provider's own message, when it sent one — that is what the host must read.
+		// The provider's own message, when it sent one — that is what the host must read. Read it
+		// BEFORE the status decides where we look: the provider also reports its own failures in
+		// the BODY of a 200 (base_resp.status_code != 0), see the 2xx branch below.
 		$api_msg = '';
 		if ( isset( $data['error'] ) ) {
 			$api_msg = is_array( $data['error'] )
@@ -380,6 +379,35 @@ if ( ! function_exists( 'wi_explainer_video_http' ) ) {
 		}
 		if ( '' === $api_msg && isset( $data['detail'] ) && is_string( $data['detail'] ) ) {
 			$api_msg = (string) $data['detail'];
+		}
+
+		if ( $status >= 200 && $status < 300 ) {
+			// #FUND2 (Prüfer 2026-10-14): HTTP 200 is NOT the same as "it worked". The provider puts
+			// its own failure into the body and still answers 200 — e.g. {"error":…,
+			// "base_resp":{"status_code":1004,"status_msg":…}}. That body used to fall through as a
+			// success, so a submit without a task_id ended in "no_task_id" and a poll answered
+			// status "unknown" with poll=false: the panel stopped asking, the host read "finished,
+			// but no video" and never learned what the service had said. A non-zero status_code in
+			// the body is an error like any other, and the honest answer is the service's own one.
+			$base_code = isset( $data['base_resp']['status_code'] ) ? (int) $data['base_resp']['status_code'] : 0;
+			if ( 0 === $base_code ) {
+				$out['ok'] = true;
+				return $out;
+			}
+			$out['code']   = 'api_error';
+			$out['notice'] = sprintf(
+				/* translators: %d: the provider's own error code from the response body */
+				__( 'The video service reported an error for this request (its own code %d, sent with HTTP 200). Nothing was created.', 'webinar-ignition' ),
+				$base_code
+			);
+			if ( '' !== $api_msg ) {
+				$out['notice'] .= ' ' . sprintf(
+					/* translators: %s: the provider's own error message */
+					__( 'The service says: %s', 'webinar-ignition' ),
+					$api_msg
+				);
+			}
+			return $out;
 		}
 
 		switch ( $status ) {
@@ -394,7 +422,19 @@ if ( ! function_exists( 'wi_explainer_video_http' ) ) {
 				break;
 			case 429:
 				$out['code']   = 'too_many_open';
-				$out['notice'] = __( 'Twenty clips are already queued or running on this engy account — the provider refuses more for now. Wait until some have finished, then press again.', 'webinar-ignition' );
+				// #FUND5 (Prüfer 2026-10-14): the way out of a full queue is cancelling a task that
+				// is still WAITING — that is free of charge (the provider only charges produced
+				// seconds, and a queued task has produced none). Saying only "wait" left the host
+				// stuck with paid tasks and no move he could make himself.
+				// #FUND-N1/N3 (Prüfer 2026-10-14): two things were wrong with the sentence itself.
+				// (a) N3: a 429 does not prove a full queue — it can just as well be a plain rate
+				// limit. The provider never told us a number, so we name none.
+				// (b) N1: it pointed at THIS panel's "Cancel clip" button, and that button cannot
+				// be there — whoever reads a 429 holds no clip in this webinar (the double-submit
+				// guard refuses first) and state_put() stores no task, so the panel hides it. The
+				// reachable doors are the panel of the webinar whose task is still queued and the
+				// agent tool; both end in the same wi_explainer_video_cancel() call.
+				$out['notice'] = __( 'The provider refuses another clip for now — usually because too many clips are already queued or running on this engy account. Cancelling a clip that is still queued costs nothing: open the webinar that holds it and press "Cancel clip" in its panel, or let the agent cancel it (wi_explainer_video_cancel) — then press again. Waiting until some have finished works too.', 'webinar-ignition' );
 				break;
 			case 400:
 				$out['code']   = 'bad_request';
@@ -573,13 +613,22 @@ if ( ! function_exists( 'wi_explainer_video_poll' ) ) {
 
 if ( ! function_exists( 'wi_explainer_video_cancel' ) ) {
 	/**
-	 * Cancel a QUEUED task (free of charge). A running task cannot be cancelled — the provider
-	 * says so itself, and this function does not pretend otherwise.
+	 * Cancel a QUEUED task (free of charge) — or delete a task that is already done.
+	 *
+	 * The provider documents ONE call for both: DELETE on the task. On a task that is still
+	 * waiting it cancels it at no charge (no second was ever produced); on a task that already
+	 * produced a clip the SAME call deletes the task AND its stored video file — which is how a
+	 * host gets the clip off the provider's storage again. The sentence therefore depends on the
+	 * state, and it must not promise a free stop once production has begun: nobody here can see
+	 * the provider's bill. That is why the caller passes what the state really is.
 	 *
 	 * @param string $task_id Task id.
+	 * @param string $status  The state this task was in (queued|running|succeeded|failed|'').
+	 *                        Decides the honest sentence; '' means "not known", and then the
+	 *                        answer says only what the call itself did.
 	 * @return array{ok:bool,code:string,notice:string}
 	 */
-	function wi_explainer_video_cancel( $task_id ) {
+	function wi_explainer_video_cancel( $task_id, $status = '' ) {
 		$task_id = trim( (string) $task_id );
 
 		$out = array(
@@ -600,8 +649,23 @@ if ( ! function_exists( 'wi_explainer_video_cancel' ) ) {
 			return $out;
 		}
 
-		$out['ok']     = true;
-		$out['notice'] = __( 'The queued task was cancelled at no charge.', 'webinar-ignition' );
+		$out['ok'] = true;
+		switch ( strtolower( trim( (string) $status ) ) ) {
+			case 'queued':
+				$out['notice'] = __( 'The queued task was cancelled at no charge.', 'webinar-ignition' );
+				break;
+			case 'running':
+				// Honest limit: the call deletes the task, but the provider may already have
+				// produced (and billed) seconds. Promising "no charge" here would be a lie.
+				$out['notice'] = __( 'The task was deleted at the provider. If the clip was already being produced by then, the provider may still bill the seconds it produced — that is the provider\'s bill, not something this plugin can promise away.', 'webinar-ignition' );
+				break;
+			case 'succeeded':
+				$out['notice'] = __( 'The clip and its task were deleted at the provider, so the video file and the stored description are gone. The old link does not work any more.', 'webinar-ignition' );
+				break;
+			default:
+				$out['notice'] = __( 'The task was deleted at the provider.', 'webinar-ignition' );
+				break;
+		}
 		return $out;
 	}
 }
@@ -612,7 +676,15 @@ if ( ! function_exists( 'wi_explainer_video_cancel' ) ) {
 
 if ( ! function_exists( 'wi_explainer_video_tasks_all' ) ) {
 	/**
-	 * Every stored task, oldest entries pruned. Read-only.
+	 * Every stored task, oldest entries pruned and dead links dropped. Read-only.
+	 *
+	 * #FUND3 (Prüfer 2026-10-14): the expiry check used to live ONLY in state_put(), so it only
+	 * ever ran when something was written. A host who opened the console the next day read the
+	 * stored row straight out of the option and got yesterday's signed link — a dead MP4 URL in
+	 * the player. The same rule therefore stands at the READ gate every reader walks through
+	 * (state_get → tasks_all): a link past its own expires_at is worthless, so it is emptied
+	 * here, exactly like state_put does it. The task itself stays (its state and its sentence
+	 * are still true); only the URL and its expiry go.
 	 *
 	 * @return array<int,array<string,mixed>> Keyed by campaign id.
 	 */
@@ -622,6 +694,7 @@ if ( ! function_exists( 'wi_explainer_video_tasks_all' ) ) {
 			return array();
 		}
 		$cutoff = time() - WI_EXPLAINER_VIDEO_TASK_TTL;
+		$now    = time();
 		$out    = array();
 		foreach ( $all as $campaign_id => $state ) {
 			$campaign_id = absint( $campaign_id );
@@ -631,6 +704,10 @@ if ( ! function_exists( 'wi_explainer_video_tasks_all' ) ) {
 			$stamp = isset( $state['updated_at'] ) ? (int) $state['updated_at'] : 0;
 			if ( $stamp > 0 && $stamp < $cutoff ) {
 				continue;
+			}
+			if ( isset( $state['expires_at'] ) && (int) $state['expires_at'] > 0 && (int) $state['expires_at'] < $now ) {
+				$state['url']        = '';
+				$state['expires_at'] = 0;
 			}
 			$out[ $campaign_id ] = $state;
 		}
@@ -642,6 +719,9 @@ if ( ! function_exists( 'wi_explainer_video_state_get' ) ) {
 	/**
 	 * The last clip of one campaign, or array() when there is none.
 	 *
+	 * Reads through wi_explainer_video_tasks_all(), so a link that is past its own expiry is
+	 * already emptied here (#FUND3) — the host never gets a dead player out of this function.
+	 *
 	 * @param int $campaign_id Campaign id.
 	 * @return array<string,mixed>
 	 */
@@ -652,6 +732,28 @@ if ( ! function_exists( 'wi_explainer_video_state_get' ) ) {
 		}
 		$all = wi_explainer_video_tasks_all();
 		return isset( $all[ $campaign_id ] ) && is_array( $all[ $campaign_id ] ) ? $all[ $campaign_id ] : array();
+	}
+}
+
+if ( ! function_exists( 'wi_explainer_video_running_task' ) ) {
+	/**
+	 * The clip of this campaign that is still on its way, or array() when there is none.
+	 *
+	 * #FUND1 (Prüfer 2026-10-14): one campaign remembers ONE task (that is the point — the host
+	 * finds HIS clip again after a reload). A second submit therefore does not create a second
+	 * clip beside the first; it OVERWRITES the stored task, and the first paid clip becomes
+	 * unfindable — no status, no link, no cancel, nothing but the bill. The guard has to sit in
+	 * front of every submit, and it has to ask the SAME question on both doors (panel and chat),
+	 * so it lives here once and is read by wi_explainer_video_ajax_submit() and by the kernel
+	 * tool wi_explainer_video.
+	 *
+	 * @param int $campaign_id Campaign id.
+	 * @return array<string,mixed> The stored state while its status is queued|running, else array().
+	 */
+	function wi_explainer_video_running_task( $campaign_id ) {
+		$state = wi_explainer_video_state_get( $campaign_id );
+		$status = isset( $state['status'] ) ? (string) $state['status'] : '';
+		return in_array( $status, array( 'queued', 'running' ), true ) ? $state : array();
 	}
 }
 
@@ -719,6 +821,10 @@ if ( ! function_exists( 'wi_explainer_video_status_label' ) ) {
 				return __( 'Finished', 'webinar-ignition' );
 			case 'failed':
 				return __( 'Failed', 'webinar-ignition' );
+			case 'cancelled':
+				// Our OWN word for our own state: the task was deleted here (queued at no charge,
+				// finished = clip gone). It is never a status the provider reports back (#FUND5).
+				return __( 'Cancelled', 'webinar-ignition' );
 			case '':
 				return __( 'No clip yet', 'webinar-ignition' );
 			default:
@@ -808,6 +914,33 @@ if ( ! function_exists( 'wi_explainer_video_ajax_submit' ) ) {
 		$prompt      = isset( $_POST['prompt'] ) ? sanitize_textarea_field( wp_unslash( (string) $_POST['prompt'] ) ) : '';
 		$seconds     = isset( $_POST['seconds'] ) ? absint( wp_unslash( (string) $_POST['seconds'] ) ) : WI_EXPLAINER_VIDEO_DEFAULT_SECONDS;
 
+		// #FUND1 (Prüfer 2026-10-14): ONE campaign, ONE clip. Without this look at the stored
+		// state a second click (reloaded tab, second window, impatient double press) started a
+		// SECOND paid task and then overwrote the first one in the option — the first clip was
+		// still running and being billed, but unfindable: no status, no link, no cancel. Refuse
+		// before the HTTP call, name the running task, and leave the stored state untouched so
+		// the panel still shows the clip that really runs.
+		$running = wi_explainer_video_running_task( $campaign_id );
+		if ( ! empty( $running ) ) {
+			$running_id = isset( $running['task_id'] ) ? (string) $running['task_id'] : '';
+			$label      = wi_explainer_video_status_label( isset( $running['status'] ) ? (string) $running['status'] : '' );
+			wp_send_json_error(
+				array_merge(
+					wi_explainer_video_ajax_payload( $campaign_id, $running ),
+					array(
+						'code'    => 'task_still_running',
+						'notice'  => sprintf(
+							/* translators: 1: state word of the running clip, 2: the provider's task id */
+							__( 'This webinar already has a clip that is %1$s (task %2$s) — nothing was started, and nothing was charged a second time. Wait until it is finished, or cancel it first if you do not want it.', 'webinar-ignition' ),
+							$label,
+							'' !== $running_id ? $running_id : __( 'unknown', 'webinar-ignition' )
+						),
+					)
+				),
+				409
+			);
+		}
+
 		$result = wi_explainer_video_submit( $prompt, $seconds );
 
 		if ( empty( $result['ok'] ) ) {
@@ -857,6 +990,65 @@ if ( ! function_exists( 'wi_explainer_video_ajax_submit' ) ) {
 	}
 }
 add_action( 'wp_ajax_wi_explainer_video_submit', 'wi_explainer_video_ajax_submit' );
+
+if ( ! function_exists( 'wi_explainer_video_ajax_cancel' ) ) {
+	/**
+	 * AJAX: stop the clip of this campaign (wp_ajax_wi_explainer_video_cancel).
+	 *
+	 * #FUND5 (Prüfer 2026-10-14): wi_explainer_video_cancel() existed but had no caller at all —
+	 * dead code. The panel could start a paid clip and had no way to stop one, and the 429 answer
+	 * sent the host to "wait". This is the panel's way out: it is offered only while the task is
+	 * queued or running (see the button in inc/lp/console/air.php), and it is the same one call
+	 * the chat tool wi_explainer_video_cancel uses.
+	 *
+	 * The state after a cancel is OUR word, not the provider's: the task is gone at the provider,
+	 * so keeping its id would only produce a 404 on the next poll. Status 'cancelled', no task id,
+	 * no URL — the sentence that came back says what really happened.
+	 *
+	 * @return void
+	 */
+	function wi_explainer_video_ajax_cancel() {
+		wi_explainer_video_ajax_guard();
+
+		$campaign_id = isset( $_POST['campaign_id'] ) ? absint( wp_unslash( (string) $_POST['campaign_id'] ) ) : 0;
+		$task_id     = isset( $_POST['task_id'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['task_id'] ) ) : '';
+
+		$known = wi_explainer_video_state_get( $campaign_id );
+		if ( '' === $task_id && isset( $known['task_id'] ) ) {
+			$task_id = (string) $known['task_id'];
+		}
+		if ( '' === $task_id ) {
+			wp_send_json_error( array( 'message' => __( 'No clip was started for this webinar yet.', 'webinar-ignition' ), 'code' => 'no_task_id' ), 404 );
+		}
+
+		$status = isset( $known['status'] ) ? (string) $known['status'] : '';
+		$result = wi_explainer_video_cancel( $task_id, $status );
+		if ( empty( $result['ok'] ) ) {
+			wp_send_json_error(
+				array(
+					'message' => (string) $result['notice'],
+					'code'    => (string) $result['code'],
+				),
+				400
+			);
+		}
+
+		$state = wi_explainer_video_state_put(
+			$campaign_id,
+			array(
+				'task_id'    => '',
+				'status'     => 'cancelled',
+				'notice'     => (string) $result['notice'],
+				'url'        => '',
+				'expires_at' => 0,
+				'code'       => '',
+			)
+		);
+
+		wp_send_json_success( wi_explainer_video_ajax_payload( $campaign_id, $state ) );
+	}
+}
+add_action( 'wp_ajax_wi_explainer_video_cancel', 'wi_explainer_video_ajax_cancel' );
 
 if ( ! function_exists( 'wi_explainer_video_ajax_status' ) ) {
 	/**

@@ -654,11 +654,42 @@ body.wi-admin-screen .webinarStatus {
 	text-shadow: none !important;
 }
 
+/* Tobias 2026-10-08: Die Icons trugen eine FESTE helle Farbe (#F9F6EE) und
+ * waren damit auf creme (inaktiv) wie auf orange (aktiv) praktisch unsichtbar.
+ * Gemessen: .webinarStatus i -> rgb(249,246,238). Jetzt wie in der Live-Konsole:
+ * inaktiv dunkel, aktiv weiss — das Icon erbt die Textfarbe mit. */
+body.wi-admin-screen .webinarStatus i,
+body.wi-admin-screen .webinarStatus svg {
+	color: var(--wi-ink) !important;
+	fill: var(--wi-ink) !important;
+}
+
 body.wi-admin-screen .webinarStatus:hover,
 body.wi-admin-screen .webinarStatusSelected,
 body.wi-admin-screen .webinarStatusSelected:hover {
 	background-color: var(--wi-brand) !important;
 	color: #fff !important;
+}
+
+/* Tobias 2026-10-16: Der aktive Schalter blieb trotz !important dunkel — die
+ * Inline-Kritik-CSS aus inc/wi-admin-functions.php (Body-End-Styles) setzt
+ * .webinarStatus{color:#3c2f26} und liegt in der Kaskade hinter allem. Diese
+ * Regel mit zusaetzlicher #mWrapper-Ebene und dem Attribut-Selektor gewinnt
+ * eindeutig, unabhaengig von der Reihenfolge. Text UND Inhalt weiss. */
+body.wi-admin-screen #mWrapper ul.webinarStatusGroup a.webinarStatusSelected,
+body.wi-admin-screen #mWrapper ul.webinarStatusGroup a.webinarStatus:hover,
+body.wi-admin-screen ul.webinarStatusGroup a.webinarStatusSelected,
+body.wi-admin-screen ul.webinarStatusGroup a.webinarStatus:hover {
+	background-color: var(--wi-brand) !important;
+	color: #fff !important;
+}
+
+body.wi-admin-screen .webinarStatus:hover i,
+body.wi-admin-screen .webinarStatus:hover svg,
+body.wi-admin-screen .webinarStatusSelected i,
+body.wi-admin-screen .webinarStatusSelected svg {
+	color: #fff !important;
+	fill: #fff !important;
 }
 
 /* Ausgegraute ("Replay" ohne Aufnahme) bleiben erkennbar inaktiv, aber
@@ -667,6 +698,12 @@ body.wi-admin-screen a.webinarStatus.wi-master-replay-disabled,
 body.wi-admin-screen a.webinarStatus.wi-master-replay-disabled:hover {
 	background-color: #efe9dd !important;
 	color: #9a9086 !important;
+}
+
+body.wi-admin-screen a.webinarStatus.wi-master-replay-disabled i,
+body.wi-admin-screen a.webinarStatus.wi-master-replay-disabled svg {
+	color: #9a9086 !important;
+	fill: #9a9086 !important;
 }
 
 /* --- 5.8 Alle verbleibenden dunklen WI-Flaechen (gemessen 2026-10-05) ---
@@ -890,25 +927,31 @@ body.wi-admin-screen .wi-onboarding-hero__mcp {
  * Tab-Inhalt klebt (Tobias' Screenshot). Bei breiten Fenstern bleibt der Grund
  * bewusst transparent (`bar.style.background = ''`).
  *
- * Warum CSS das darf: der JS-Wert ist ein Inline-Style OHNE !important. Eine
- * Stylesheet-Regel MIT !important schlaegt ihn. So wird der Balken cremig, ohne
- * das JS oder Verhalten anzufassen. Ein CSS-Hook nur fuer den "fixed"-Zustand
- * existiert nicht (die Position steht inline), darum faerben wir .appactionz
- * generell: im Kopf ist das ein kaum sichtbares Cremefeld direkt auf Creme,
- * schwebend wird daraus der cremige Balken. Der gruene "Save & Update"-Knopf und
- * sein weisser Text bleiben (5.1) unangetastet — nur der Grund wird cremig. */
+ * Tobias 2026-10-08: Vorher lag hier DAUERHAFT ein Cremefeld mit Rand + Schatten
+ * auf der Zeile Countdown/Toggle/Save — im ruhenden Kopfbalken erschien das als
+ * weisser Kasten um "Startet in 12T 18Std". Gewuenscht: KEIN Hintergrund im Kopf.
+ * Der Grund/Rahmen/Schatten kommt jetzt NUR im schwebenden Zustand — und den
+ * setzt das JS selbst (assets/webinarignition-admin.js, Zeile 139-143: cremiger
+ * Grund + Flammen-Rand + warmes Schatten). Diese CSS-Vorgabe von 2026-10-05
+ * haette ihn nur doppelt; hier faellt sie weg. Der gestrichene Grund-Fix fuer
+ * den dunklen Balken bleibt als Absicherung: das JS setzt ihn nur mobil, daher
+ * decken die Media-Regeln unten weiter den schmalen Bereich ab. */
 body.wi-admin-screen .appactionz {
-	background-color: var(--wi-cream-2) !important;
+	background-color: transparent !important;
 	background-image: none !important;
 	color: var(--wi-ink) !important;
 }
 
-/* Nur dort, wo das JS den dunklen Grund UND den schwarzen Schatten setzt
- * (<=1024px): feine Flammen-Trennlinie + warmer statt schwarzer Schatten. */
+/* Tobias 2026-10-16: "Startet in 12T 18Std ohne Hintergrund bitte."
+ * Der Balken bekam unter 1025px einen cremigen Grund mit Rand und Schatten —
+ * das war der weisse Kasten um den Countdown. Jetzt auch schwebend OHNE
+ * Grund/Rand/Schatten; die Leiste bleibt per JS position:fixed und schwebt
+ * frei ueber dem Inhalt. */
 @media screen and (max-width: 1024px) {
 	body.wi-admin-screen .appactionz {
-		border: 1px solid var(--wi-cream-line) !important;
-		box-shadow: 0 6px 16px rgba(60, 47, 38, 0.16) !important;
+		background-color: transparent !important;
+		border: 0 !important;
+		box-shadow: none !important;
 	}
 }
 

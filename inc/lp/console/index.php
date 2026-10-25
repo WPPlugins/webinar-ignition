@@ -732,6 +732,80 @@ wp_footer();
 		});
 	});
 	</script>
+	<script>
+	/* #urabfrage (Tobias 2026-10-17): „Wo ist dein Shop?" — die Adresse ist Frage 1.
+	 *
+	 * Warum hier und nicht in air.php: air.php läuft, BEVOR die Live-CTAs geladen sind, und seine
+	 * Radios gab es zu dem Zeitpunkt noch gar nicht (gemessen 17.10.: Erkennung lief ins Leere,
+	 * der Satz hinterließ nur ein „("). Diese Datei ist der letzte Block der Konsole — hier steht
+	 * alles, was air.php gebaut hat. Das Feld trägt seine Kennung (#wiwcc-shop-url); liegt der
+	 * Angebots-Block noch nicht im DOM, wartet dieser Code, bis er da ist.
+	 *
+	 * WAS er tut: sobald eine Adresse im Feld steht, prüft er sie EINMAL über den bestehenden Weg
+	 * (wp_ajax wi_cta_link_check — derselbe Aufruf, den air.php nutzt) und schreibt das Ergebnis in
+	 * den Satz darunter (#wiwcc-site-kind): WooCommerce hier / woanders (gepaart?) / fremder
+	 * Anbieter / keine Antwort. Erkennen ist eine ANZEIGE: gespeichert wird nur, was der Host ohnehin
+	 * über den Weg wählt. Ein eigener Klick im „Erkannt anders?"-Block gewinnt immer (routeTouched).
+	 */
+	(function () {
+		var $ = window.jQuery;
+		if (!$) { return; }
+		var seen = {};
+		function ready() {
+			return $('#wiwcc-shop-url').length > 0;
+		}
+		function kindText(data) {
+			if (!data) { return ''; }
+			if (data.kind_sentence) { return String(data.kind_sentence); }
+			if (data.site_kind && data.site_kind.sentence) { return String(data.site_kind.sentence); }
+			return '';
+		}
+		function routeTouchedNow() {
+			var el = document.getElementById('wiwcc-ways');
+			return el ? el.hasAttribute('data-touched') : false;
+		}
+		function apply(data) {
+			var kind = (data && (data.kind || (data.site_kind && data.site_kind.kind))) || '';
+			var text = kindText(data);
+			var out = document.getElementById('wiwcc-site-kind');
+			if (out && text) {
+				out.textContent = text;
+				out.className = 'wi-woo-cta-status' + (kind ? ' is-' + kind : '');
+			}
+			if (!kind || routeTouchedNow()) { return; }
+			var r = $('input[name="wiwcc-route"][value="' + kind + '"]');
+			if (!r.length || r.is(':checked')) { return; }
+			r.prop('checked', true).trigger('change');
+		}
+		function check() {
+			if (!ready()) { return; }
+			var url = String($('#wiwcc-shop-url').val() || '').trim();
+			if (!url) { return; }
+			if (seen[url]) { return; }
+			seen[url] = true;
+			var panel = document.getElementById('wi-woo-cta-panel');
+			var cfg = window.WEBINARIGNITION || {};
+			var ajax = (panel && panel.getAttribute('data-ajax-url')) || cfg.ajaxurl || window.ajaxurl || '/wp-admin/admin-ajax.php';
+			var nonce = panel ? String(panel.getAttribute('data-nonce') || '') : '';
+			var campaign = panel ? String(panel.getAttribute('data-campaign') || '') : '';
+			var route = String($('input[name="wiwcc-route"]:checked').val() || '');
+			$.post(ajax, { action: 'wi_cta_link_check', nonce: nonce, campaign_id: campaign, route: route, url: url })
+				.done(function (res) { if (res && res.success && res.data) { apply(res.data); } })
+				.fail(function () { seen[url] = false; });
+		}
+		$(document).on('click', 'input[name="wiwcc-route"]', function () {
+			var way = document.getElementById('wiwcc-ways');
+			if (way) { way.setAttribute('data-touched', '1'); }
+		});
+		$(document).on('change blur', '#wiwcc-shop-url', check);
+		var tries = 0;
+		var timer = setInterval(function () {
+			tries++;
+			if (ready()) { clearInterval(timer); check(); }
+			else if (tries > 60) { clearInterval(timer); }
+		}, 500);
+	})();
+	</script>
 	<?php 
 restore_previous_locale();
 ?>

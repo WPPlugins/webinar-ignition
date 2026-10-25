@@ -204,7 +204,7 @@ function wi_schema_registry_sql_map() {
 		'webinarignition_webhooks'     => 'CREATE TABLE ' . $prefix . 'webinarignition_webhooks (
                   id int(11) NOT NULL AUTO_INCREMENT,
                   name varchar(255) DEFAULT NULL,
-                  trigger varchar(255) NOT NULL,
+                  `trigger` varchar(255) NOT NULL,
                   integration varchar(255) DEFAULT \'default\',
                   url text NOT NULL,
                   request_method tinyint(1) DEFAULT 0,

@@ -4382,6 +4382,60 @@
     margin-left: 0 !important;
   }
 }
+/* Host chrome row (Tobias 2026-10-21): status, viewer count, master switch, chat toggle and the
+ * tool icons live in ONE row. Measured on the live room: with 16 CTA tiles the container got a
+ * 165px slot, the tiles stacked into a 1328px column and the header grew to 1498px, which left
+ * #webinarContent at 0px. The row therefore never wraps and never grows: whatever does not fit
+ * scrolls sideways. */
+#cta-toggle-parent-container{
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+#cta-controls-bar{
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  max-height: 44px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+#cta-toggle-container{
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+#cta-toggle-parent-container .toggle-icon-container{
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+}
+/* Alle CTA-Kacheln stehen in der Leiste (Tobias 22.10.), in EINER Zeile; was nicht passt, holt
+ * man mit den Pfeilen links und rechts. Die Pfeile selbst erscheinen nur bei Ueberlauf
+ * (.wi-cta-bar-scrollable, gesetzt in updateCtaScrollArrows()). */
+#webinarHeader #cta-toggle-container .cta-toggle{
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+/* #Kasse-leer (Tobias 2026-10-21): der gruene Kassenknopf nur mit gefuelltem Korb. Der Shop meldet
+ * die Zahl per postMessage (wi_cart_count_report_to_room()); ohne Meldung bleibt der Knopf sichtbar,
+ * damit ein fremder Shop, der nichts sendet, unveraendert bleibt. */
+.wi-commerce-cta-btn.wi-cart-empty{
+  display: none !important;
+}
+/* Video bleibt randlos (Tobias 2026-10-21, nach dem Vergleich mit randlos und 10 px Rand):
+ * der Rahmen endet bewusst wieder an der Sidebar (gemessen: Video 985 px, Sidebar ab 985 px).
+ * Der 10-px-Versuch ist damit zurueckgenommen; Daily zeichnet seine Kacheln bis an die Kante,
+ * das ist so gewollt. */
+
+
 /* Stacked room (same breakpoint as the sidebar-below-video layout): the header stays on one
  * line — the webinar title takes the remaining width (truncating with "…" when long, it is
  * also in the tab title and the join mail), the countdown sits inline, and the host name is
@@ -6360,6 +6414,62 @@ body#webinarignition.webinar_page:has(.webinarVideoCTA [id^="overlayOrderBTNCopy
   color: #0f172a;
   text-align: center;
 }
+/* ZURUECK / WEITER (Host-Werkzeug): ein Kreis mit dem Chevron als Maske.
+   Warum Maske und nicht das Zeichen: ein inline-SVG im CTA verliert beim wp_kses-Speichern
+   stroke/fill, und das Zeichen selbst wird von manchen Themes umgefaerbt.
+   Gemessen am 21.10.2026 auf webinarignition.com: das Span erbte color #fff UND background #fff,
+   die Maske malte also Weiss auf Weiss, der Kreis blieb leer. Deshalb malt die Maske hier eine
+   FESTE dunkle Farbe mit !important, unabhaengig von allem, was das Theme am Span dreht. */
+.wi-commerce-stage-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(15, 23, 42, 0.28);
+  border-radius: 50%;
+  background: #fff;
+  color: #0f172a;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.10);
+}
+.wi-commerce-stage-arrow:hover {
+  background: rgba(15, 23, 42, 0.06);
+  border-color: rgba(15, 23, 42, 0.40);
+}
+.wi-commerce-stage-arrow.wi-commerce-stage-next {
+  margin-left: auto;
+}
+.wi-commerce-stage-arrow.is-disabled {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
+}
+.wi-commerce-stage-arrow > span {
+  --wi-stage-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 18-6-6 6-6'/%3E%3C/svg%3E");
+  display: block;
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  font-size: 0;
+  line-height: 0;
+  color: #0f172a !important;
+  background-color: #0f172a !important;
+  background-image: none !important;
+  -webkit-mask-image: var(--wi-stage-chevron);
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  -webkit-mask-size: contain;
+  mask-image: var(--wi-stage-chevron);
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
+}
+.wi-commerce-stage-arrow.wi-commerce-stage-next > span {
+  --wi-stage-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
+}
 /* The host-only chip ring rides in its own row under the offer, never mixed into the participant's
    label row. It is inserted by commerce_stages_html() only for the host role. */
 .wi-commerce-stage-hostnav {
@@ -6381,17 +6491,102 @@ body#webinarignition.webinar_page:has(.webinarVideoCTA [id^="overlayOrderBTNCopy
   display: flex;
   flex-direction: column;
 }
+/* #ueberlapp (Tobias 2026-10-16, gemessen im Raum): der angeheftete Knopf lag ÜBER dem
+   "In den Warenkorb"-Knopf des Produkts — der Teilnehmer konnte das Produkt gar nicht in den
+   Warenkorb legen. Gemessen: `position: sticky; bottom: 12px; z-index: 7` zog den Knopf aus dem
+   Fluss und legte ihn an den unteren Rand des SICHTBAREN Bereichs, während das Produkt im iframe
+   direkt darunter weiterlief.
+
+   Die Anheftung bleibt (Tobias will den Knopf sichtbar haben: "Knopf auch unten fest anzeigen"),
+   aber sie darf nichts verdecken. `position: sticky` mit `bottom` heftet an den Rand des
+   SCROLL-BEREICHS — genau das ist die Ursache. Stattdessen bleibt der Knopf im Fluss und wird nur
+   dann an den unteren Rand geheftet, wenn das Angebot wirklich länger ist als das Fenster: dann
+   sitzt er unterhalb des Produkts, nicht darüber. `margin-top: auto` schiebt ihn im Flex-Spalten-
+   Layout an das ENDE des Angebots (siehe die Flex-Regel darüber), sodass er das Produkt nie
+   überdeckt — Tobias' Vorgabe: "entweder unten allein oder am Ende des Shortcodes, aber nicht
+   überlappen."
+
+   Warum das nicht einfach `position: static` ist: der Host hat den Knopf absichtlich angeheftet
+   (wi_commerce_sticky). Ohne Heftung scrollt der Kauf-Knopf aus dem Bild, und der Teilnehmer sieht
+   ihn nicht mehr. Mit `margin-top: auto` steht er am Ende des Angebots und ist beim Scrollen
+   weiterhin erreichbar, ohne etwas zu verdecken. */
 .wi-commerce-cta-embed.wi-commerce-cta-sticky > .wi-commerce-cta-btn {
-  position: sticky;
-  bottom: 12px;
-  align-self: flex-start;
-  z-index: 7;
+  position: static;
+  bottom: auto;
+  align-self: stretch;
+  margin-top: auto;
+  z-index: auto;
+  box-shadow: 0 -1px 0 rgba(15, 23, 42, 0.06);
 }
+/* Nur auf einem SCHMALEN Schirm (Sidebar am Handy) wird er zusätzlich am unteren Rand gehalten —
+   dort ist das Angebot länger als das Fenster und der Knopf sonst nicht erreichbar. `sticky` am
+   Container-Rand, nicht am Viewport: die Heftung endet mit dem Angebot, also kann sie nichts
+   danach Liegendes (und nichts darüber) verdecken. */
+@media (max-width: 782px) {
+  .wi-commerce-cta-embed.wi-commerce-cta-sticky > .wi-commerce-cta-btn {
+    position: sticky;
+    bottom: 8px;
+    margin-top: 8px;
+  }
+}
+/* #ein-kassenknopf (Tobias 2026-10-17, gemessen im QA-Raum 9403): der Teilnehmer sah die Kasse im
+   Angebots-Fenster des Raums, aber WEDER „Deine Bestellung" noch einen Kaufknopf ohne Scrollen —
+   das Fenster ist 873 px hoch, sein Inhalt 1 877 px, der Bestell-Überblick saß bei 1 428 px und der
+   Absende-Knopf bei 1 678 px. Der Kauf-Kasten der Kasse (`#order_review`: „Deine Bestellung" +
+   Zahlarten + der eine grüne Knopf) bleibt deshalb am unteren Rand des Angebots-Fensters stehen —
+   genau die zwei Dinge, die der Teilnehmer sehen soll, in einem Block.
+   Warum `sticky` hier überhaupt greifen kann: `position: sticky` darf sein Element NIE aus dem
+   Kasten des ELTERNTEILS schieben. Deshalb scheiterte zuerst die Absende-ZEILE (sie sitzt am Ende
+   ihres eigenen Kastens und kann sich keinen Millimeter bewegen, gemessen: Knopf blieb bei
+   1 678 px) und danach `#payment` (sein Kasten `#order_review` ist nur 364 px hoch, gemessen:
+   blieb unbewegt). `#order_review`s Elternteil ist das ganze Kassenformular (gemessen 1 493 px) —
+   darin ist Platz, den Block nach oben zu ziehen. Gemessen nach der Umstellung: Block bleibt im
+   sichtbaren Band (Top bei 545 statt 1 428), Knopf mit ihm.
+   Die Überschrift `#order_review_heading` ist ein GESCHWISTER des Blocks (WooCommerce druckt sie
+   VOR `#order_review`), sie bliebe beim Anheften oben stehen und wäre als einziger Teil der
+   Bestellung nicht zu sehen. Deshalb bleibt sie hier aus, und `inc/wi-woo-same-page.php` druckt
+   dieselbe Überschrift in der Sprache des Teilnehmers IN den Block
+   (`woocommerce_checkout_order_review`, vor WooCommerces eigener Vorlage) — nur in unserem
+   CTA-Render, der normale Shop-Checkout behält seine Überschrift an ihrem Platz.
+   Die FARBE des Knopfes kommt aus der Kampagne und wird im Markup selbst gesetzt
+   (inc/wi-woo-same-page.php) — hier steht nur die Position. Greift nur, wo ein Kassenformular
+   liegt (`form.checkout` in einem Webinar-Raum, `body.webinar_page`); kann ein Vorfahre kein
+   Schiebe-Bereich sein (`overflow: hidden`), bleibt der Block einfach im Fluss — ehrlich, ohne
+   Sprung. Der weiße Grund und die feine Oberkante machen aus dem Überstand einen bewussten Fuß
+   statt eines Zufalls. */
+body.webinar_page form.checkout #order_review {
+  position: sticky;
+  bottom: 0;
+  z-index: 9;
+  background: #fff;
+  box-shadow: 0 -1px 0 rgba(15, 23, 42, 0.12);
+}
+/* Die Vorlage setzt „Deine Bestellung" VOR den Block (WooCommerce, form-checkout.php Zeile 54), und der
+   Server druckt dieselbe Überschrift IN den Block (inc/wi-woo-same-page.php). Auf der Raumseite war die
+   Vorlage-Zeile doppelt — deshalb ausgeblendet. Auf der EIGENEN Kasse (bis heute gemessen: Überschrift
+   kam nur als „Your order", weil der Repaint-Haken dort an einer anderen Tür hing) wurde die Zeile damit
+   einfach unsichtbar. Gemessen 2026-10-17 nach dem Fix: zwei Überschriften übereinander. Deshalb gilt
+   das Ausblenden jetzt für ALLE unsere Kassen; gedruckt wird in beiden Fällen. */
+body.webinar_page form.checkout #order_review_heading,
+form.checkout #order_review_heading {
+  display: none;
+}
+body.webinar_page form.checkout #wi-woo-order-review-heading {
+  margin: 0 0 8px;
+}
+/* #Fix17-Folgefund (15.10.2026, gemessen im Panel-Paket): die Versteck-Regel trug `!important`, die
+   Aufdeck-Regel daneben aber nicht — CSS-`!important` schlägt jede normale Deklaration, also blieb
+   der Ring (und mit ihm der neue Hinweis "Only admin sees the steps") auch für den HOST versteckt.
+   Gemessen: `display:none` im Host-DOM bei vorhandenem `data-wi-host-nav` ohne `hidden`.
+   Beide Regeln gehören zusammen und stehen deshalb jetzt auf derselben Stufe: versteckt per
+   !important als Sicherheitsnetz (falls JS aus ist, darf nie etwas sichtbar werden), und NUR ein
+   Element OHNE `hidden` wird ebenso hart aufgedeckt — genau die eine Form, die das Front-Skript
+   für den Host schreibt (applyHostNavVisibility. removeAttribute('hidden')). */
 [data-wi-host-nav] {
   display: none !important;
 }
 [data-wi-host-nav]:not([hidden]) {
-  display: block;
+  display: block !important;
 }
 .wi-commerce-stage-btn {
   display: inline-flex;
@@ -6436,6 +6631,53 @@ body#webinarignition.webinar_page:has(.webinarVideoCTA [id^="overlayOrderBTNCopy
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 46vw;
+}
+/* #Stufen-Farben (Tobias 2026-10-17): "Jede Angebots-Stufe bekommt eine eigene Farbe, damit man auf
+   einen Blick sieht: das ist ein anderes Produkt." Ohne neue Bilder — der Ton kommt aus der Palette
+   der SEITE (Theme-Presets --wp--preset--color--accent-1..4), damit die Stufen zum Theme passen.
+   Hat ein Theme ein Preset nicht, greift unsere Hausfarbe als Rückfall: ein Chip in der Theme-Farbe
+   ist besser als ein farbloser, ein Chip in UNSERER Farbe besser als ein weisser.
+
+   WOHER die Stufe kommt: aus dem MARKUP, nicht aus der Position. Der Server schreibt sie als
+   `data-wi-stage-index="1..n"` auf den Chip (inc/wi-capability-kernel-part2.php, commerce_stages_html()).
+   Die Position war die falsche Auskunft: es liegen mehrere gespeicherte Formen des CTA-HTML in
+   Kampagnen herum (eine Reihe mit Pfeilen davor, zwei Reihen ohne Pfeile, reine Chip-Reihe) — dort
+   traf ein n-th-Selector jede Stufe um eins verschoben. Mit dem Attribut ist die Zahl der Stufe
+   dieselbe, welcher Stand auch gespeichert ist. Ältere gespeicherte CTAs ohne das Attribut bekommen
+   schlicht keine Stufenfarbe (neutraler Chip) — farblos statt falsch gefärbt.
+
+   Die Variablen stehen auf :root, damit Fläche, Nummern-Kreis und der grüne Aktiv-Rand sie sehen. */
+:root {
+  --wi-stage-1: var(--wp--preset--color--accent-1, #f4f1e8);
+  --wi-stage-2: var(--wp--preset--color--accent-2, #4a7fa8);
+  --wi-stage-3: var(--wp--preset--color--accent-3, #6bba40);
+  --wi-stage-4: var(--wp--preset--color--accent-4, #c9a227);
+}
+.wi-commerce-stage-btn[data-wi-stage-index="1"] {
+  background: var(--wi-stage-1);
+  /* Creme ist hell: weisse Schrift wäre darauf nicht zu lesen. */
+  color: #1f2933;
+}
+.wi-commerce-stage-btn[data-wi-stage-index="2"] { background: var(--wi-stage-2); color: #fff; }
+.wi-commerce-stage-btn[data-wi-stage-index="3"] { background: var(--wi-stage-3); color: #fff; }
+.wi-commerce-stage-btn[data-wi-stage-index="4"] { background: var(--wi-stage-4); color: #fff; }
+/* Die Nummer im Kreis: heller Ton braucht einen dunklen Kreis, alle anderen einen hellen. Der
+   AKTIVE Chip behält seinen grünen Kreis (.is-active, weiter oben) — deshalb :not(.is-active). */
+.wi-commerce-stage-btn[data-wi-stage-index="1"]:not(.is-active) .wi-commerce-stage-num {
+  background: rgba(15, 23, 42, 0.14);
+  color: #1f2933;
+}
+.wi-commerce-stage-btn[data-wi-stage-index="2"]:not(.is-active) .wi-commerce-stage-num,
+.wi-commerce-stage-btn[data-wi-stage-index="3"]:not(.is-active) .wi-commerce-stage-num,
+.wi-commerce-stage-btn[data-wi-stage-index="4"]:not(.is-active) .wi-commerce-stage-num {
+  background: rgba(255, 255, 255, 0.25);
+  color: #fff;
+}
+/* Hover bleibt sichtbar: die alte Regel (heller Grauschleier) läge unter der Farbfläche. Der Chip
+   legt beim Überfahren deshalb einen leisen dunklen Schleier ÜBER seine Fläche (box-shadow statt
+   filter, damit kein zusätzlicher Stapelkontext entsteht). */
+.wi-commerce-stage-btn[data-wi-stage-index]:hover {
+  box-shadow: inset 0 0 0 99px rgba(0, 0, 0, 0.06);
 }
 /* #K3-pfeile (2026-09-30, Tobias): "Zwei Pfeile, einer links, einer rechts" — one step back and one
    step forward through the SAME frame the chips load into. They sit in the stage row (left of the
@@ -6500,29 +6742,62 @@ body#webinarignition.webinar_page:has(.webinarVideoCTA [id^="overlayOrderBTNCopy
   /* images/icons/chevron-right.svg */
   --wi-stage-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
 }
+/* #Klickfalle (Tobias 2026-10-14, gemessen in seinem LIVE-Raum): "keiner von den Buttons ging —
+   nach 1 Minute ging es dann." Zwei Ursachen, eine Regel.
+
+   1. Der Stufen-Schleier lag mit `inset: 0; pointer-events: auto` über dem GANZEN Block —
+      also AUCH über dem eingebetteten Shop (Produktkarte, Warenkorb, "Zur Kasse"). Solange er lag,
+      schluckte er jeden Klick, und er fiel nur beim load-Ereignis des Rahmens oder nach 8 s.
+   2. Ganz oben im Stapel liegen fremde, fixierte Bedienelemente: die WP-Admin-Bar
+      (z-index 2147483647), das Support-Chat-Pill (…3646), der Seiten-Umschalter (20) und der
+      Admin-Stift (999910). Sie dürfen die Angebots-Fläche nicht anklickbar überdecken.
+
+   Deshalb: der Schleier deckt NUR noch den eigenen Bedien-Streifen ab (Navigation + Beschriftung),
+   ist dort `pointer-events: none` — er zeigt den Ladestand, nimmt aber keinen Klick — und der
+   Rahmen selbst liegt mit einem eigenen Stapelwert frei. Ist die nächste Stufe geladen, geht alles
+   wieder auf normalen Stapelwert zurück (siehe .wi-commerce-stage-loading-<element> unten). */
 .wi-commerce-cta-embed.wi-commerce-stage-loading::after {
   content: "";
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 0;
+  top: 0;
+  /* Nur der Streifen oberhalb des Rahmens: Navigation + Beschriftung. Höhe kommt aus dem Block. */
+  height: var(--wi-stage-nav-height, 34px);
   z-index: 9;
   background: rgba(255, 255, 255, 0.72);
-  pointer-events: auto;
+  pointer-events: none; /* nur Anzeige — ein Klick gehört immer dem Inhalt darunter */
 }
 .wi-commerce-cta-embed.wi-commerce-stage-loading::before {
   content: "";
   position: absolute;
   left: 50%;
-  top: 50%;
-  width: 32px;
-  height: 32px;
-  margin: -16px 0 0 -16px;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  margin: 4px 0 0 -9px; /* sitzt in der Navigation, nicht über dem Shop */
   z-index: 10;
-  border: 3px solid rgba(15, 23, 42, 0.14);
+  border: 2px solid rgba(15, 23, 42, 0.14);
   border-top-color: rgba(15, 23, 42, 0.5);
   border-radius: 50%;
   animation: wi-cta-iframe-spin 0.85s linear infinite;
   pointer-events: none;
 }
+/* Während eine Stufe lädt, liegt der Rahmen frei über allem, was ihn sonst zudeckt
+   (Admin-Bar ausgenommen — die bleibt oben, sie ist WordPress und nicht unsere Fläche). Solange
+   der Schleier nicht liegt, gilt wieder der normale Stapelwert. */
+.wi-commerce-cta-embed.wi-commerce-cta-stages .wi-commerce-stage-nav {
+  position: relative;
+  z-index: 8;
+}
+.wi-commerce-cta-embed.wi-commerce-cta-stages > iframe,
+.wi-commerce-cta-embed.wi-commerce-cta-stages > .advanced_iframe,
+.wi-commerce-cta-embed.wi-commerce-cta-stages > .wi-commerce-cta-frame {
+  position: relative;
+  z-index: 7; /* über dem Seiten-Umschalter (20 → nur im Vollbild-Test relevant, s. Kommentar) */
+}
+/* Der Admin-Stift und der Seiten-Umschalter werden vom Skript dorthin geschoben, wo der Rahmen
+   nicht liegt (Rand/Gutter) — das ist der ehrlichere Weg als ein noch höherer z-index. */
 @media (max-width: 700px) {
   .wi-commerce-stage-btn .wi-commerce-stage-name {
     max-width: 58vw;
@@ -12006,6 +12281,17 @@ body#webinarignition.webinar_page #webinarFooter{
 	box-sizing: border-box;
 	font-family: var(--wi-font-family, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif) !important;
 	color: var(--wi-text-color, var(--wi-fse-body-text, #1d2327));
+}
+/* Fuss auf dem Raum-Chrome (Tobias 2026-10-21): der Fuss steht auf dem grauen Chrome, nicht auf der
+ * dunklen Videoflaeche. Er erbte aber deren Textfarbe und war auf QA weiss auf #ced4da, Kontrast
+ * 1,4:1, praktisch unsichtbar. Die Farbe kommt jetzt aus dem Chrome-Hintergrund. */
+body#webinarignition.webinar_page #webinarFooter,
+body#webinarignition.webinar_page #webinarFooter .bottomArea,
+body#webinarignition.webinar_page #webinarFooter .wiContainer,
+body#webinarignition.webinar_page #webinarFooter .wiContainer > div,
+body#webinarignition.webinar_page #webinarFooter .wi-footer-branding,
+body#webinarignition.webinar_page #webinarFooter p{
+	color: var(--wi-room-chrome-text, #1d2327) !important;
 }.wi-sc-hosted *,
 .wi-sc-hosted *::before,
 .wi-sc-hosted *::after,
@@ -13484,6 +13770,50 @@ box-sizing:border-box
    (e.g. ".toggle-btn span { display:block }"). */
 #cta-controls-bar .wi-cta-scroll-arrow{
   display: none;
+}
+/* Pfeile bei Ueberlauf, auf JEDER Breite (Tobias 22.10.): sie haengen an der Klasse, die
+ * updateCtaScrollArrows() setzt, sobald scrollWidth die Breite uebersteigt. Ohne Ueberlauf bleiben
+ * sie aus, dann braucht die Leiste sie nicht. */
+body#webinarignition.webinar_page #cta-controls-bar.wi-cta-bar-scrollable .wi-cta-scroll-arrow{
+  position: sticky;
+  z-index: 6;
+  flex: 0 0 auto;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 30px;
+  min-width: 30px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 1px solid rgba(0,0,0,0.2);
+  border-radius: 8px;
+  background: #fff !important;
+  background-color: #fff !important;
+  color: #111 !important;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.14);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+body#webinarignition.webinar_page #cta-controls-bar.wi-cta-bar-scrollable .wi-cta-scroll-arrow svg{
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+body#webinarignition.webinar_page #cta-controls-bar.wi-cta-bar-scrollable .wi-cta-scroll-left{
+  left: 0;
+  margin-right: 2px;
+}
+body#webinarignition.webinar_page #cta-controls-bar.wi-cta-bar-scrollable .wi-cta-scroll-right{
+  right: 0;
+  margin-left: 2px;
+}
+body#webinarignition.webinar_page #cta-controls-bar.wi-cta-bar-scrollable .wi-cta-scroll-arrow.wi-cta-arrow-disabled{
+  opacity: 0.35;
+  cursor: default;
+  pointer-events: none;
 }
 @media (max-width: 991.98px) {
   body#webinarignition.webinar_page #cta-controls-bar .wi-cta-scroll-arrow{

@@ -29,16 +29,24 @@
  *   - the verified token already sits in the WooCommerce session (inc/wi-bridge-shop.php kept
  *     it there) — the buyer walking deeper into the shop without the parameter in the URL. Same
  *     proof as the token above, same "no secret, no hit" fail-closed.
- *   - the request's own `Referer` is the paired WI site — and ONLY that one. A browser sets that
- *     header itself: the page that embeds the iFrame is the WI room, so the frame request
+ *   - the request's own `Referer` is one of the paired WI sites — and ONLY those. A browser sets
+ *     that header itself: the page that embeds the iFrame is the WI room, so the frame request
  *     carries the WI origin. Somebody framing the shop from his own domain cannot make the
- *     browser claim otherwise. The shop's OWN host never counts here: the browser sends its own
+ *     browser claim otherwise. One shop may serve SEVERAL webinar pages (wi_bridge_origins_live()),
+ *     and each extension opens exactly that one origin — never `*`, never this shop's own host. The shop's OWN host never counts here: the browser sends its own
  *     Referer on every internal navigation, so accepting it would relax headers and cookies on
  *     every page of the shop again — the very bug this file ends. The Referer test therefore
  *     reads wi_iframe_checkout_parent_hosts(), which is deliberately NOT the CSP list; without a
  *     configured paired site that list is empty and the test cannot match at all (fail-closed).
  *     This is the only way in that requires a CONNECTED bridge (the paired origin is unknown
  *     otherwise), so it stays gated behind wi_bridge_is_connected().
+ *
+ * A proof has to survive the buyer's own clicks, or it is worth nothing: the first page the CTA
+ * opens carries the token, but WooCommerce's "Add to cart" form posts to the bare product
+ * permalink and drops every query argument. That POST was therefore no longer gated, its cookies
+ * came without `SameSite=None`, the browser refused to store them in the cross-site iFrame and the
+ * cart was empty on the next page — measured 2026-10-15, see
+ * wi_iframe_checkout_keep_token_in_form(), which keeps the token on that form action.
  *
  * What the relaxation looks like (deliberately NOT "remove the protection"):
  *
@@ -74,8 +82,10 @@ if ( ! function_exists( 'wi_iframe_checkout_allowed_origins' ) ) {
 	 * The origins that may frame the shop while a WI CTA drives the request.
 	 *
 	 * `'self'` keeps today's same-origin behaviour (a host-authored CTA on the shop's own room
-	 * does exactly that on the demo), the paired WI site is the one that embeds the CTA iFrame.
-	 * Never `*`: the shop stays unframeable for everybody else.
+	 * does exactly that on the demo). After that comes the WHOLE list of paired webinar origins
+	 * (wi_bridge_origins_live()): one shop may serve several webinar pages, and each entry is one
+	 * origin its owner agreed to. Still never `*`: the shop stays unframeable for everybody else,
+	 * and the list is capped (wi_bridge_max_origins, default 5).
 	 *
 	 * This is the CSP allow-list, NOT the Referer allow-list: `'self'` may frame itself (harmless,
 	 * and the browser needs that entry), but it must never satisfy the Referer test — see
@@ -86,7 +96,15 @@ if ( ! function_exists( 'wi_iframe_checkout_allowed_origins' ) ) {
 	 */
 	function wi_iframe_checkout_allowed_origins() {
 		$origins = array( "'self'" );
-		if ( function_exists( 'wi_bridge_origin_live' ) ) {
+		if ( function_exists( 'wi_bridge_origins_live' ) ) {
+			foreach ( (array) wi_bridge_origins_live() as $live ) {
+				$live = trim( (string) $live );
+				if ( '' !== $live ) {
+					$origins[] = $live;
+				}
+			}
+		} elseif ( function_exists( 'wi_bridge_origin_live' ) ) {
+			// Older wi-bridge.php without the list: the single address, exactly as before.
 			$live = trim( (string) wi_bridge_origin_live() );
 			if ( '' !== $live ) {
 				$origins[] = $live;
@@ -122,8 +140,10 @@ if ( ! function_exists( 'wi_iframe_checkout_parent_hosts' ) ) {
 	 * this function closes). So this list is the allowed origins WITHOUT `'self'`, and any host
 	 * equal to home_url()'s host is dropped even if a filter added it.
 	 *
-	 * Unconfigured paired site (see wi_bridge_origin_live(): '' when nothing is set) → the list is
-	 * empty and the Referer test can never match. Fail-closed, same intent as the CSP list.
+	 * Built from wi_bridge_origins_live(), so it holds EVERY paired webinar host — one entry per
+	 * origin the owner opened, and only those (capped by wi_bridge_max_origins, default 5).
+	 * Unconfigured (wi_bridge_origins_live() is empty when nothing is set) → the list is empty
+	 * and the Referer test can never match. Fail-closed, same intent as the CSP list.
 	 *
 	 * @return string[] Lower-case hosts, no scheme.
 	 */
@@ -418,3 +438,59 @@ if ( ! function_exists( 'wi_iframe_checkout_cookie_options' ) ) {
 }
 // Only fires from WooCommerce's own wc_setcookie(), so no other plugin's cookie is touched.
 add_filter( 'woocommerce_set_cookie_options', 'wi_iframe_checkout_cookie_options', 10, 3 );
+
+if ( ! function_exists( 'wi_iframe_checkout_keep_token_in_form' ) ) {
+	/**
+	 * Keep the webinar token on the action of WooCommerce's "Add to cart" form.
+	 *
+	 * The relaxation above only reaches a request that still proves it came from a webinar. The
+	 * one request that ACTUALLY needs it — the POST behind "Add to cart" — had lost that proof:
+	 * WooCommerce builds the form action from `$product->get_permalink()`, and a permalink carries
+	 * no query arguments at all. So the POST arrived without `wi_at`, the gate stayed shut, and
+	 * WooCommerce wrote its three cookies with no `SameSite` attribute.
+	 *
+	 * Measured on 2026-10-15 (Chrome 155, this shop, this CTA) — that is what emptied the cart:
+	 *   - the POST answered with `woocommerce_items_in_cart`, `woocommerce_cart_hash` and
+	 *     `wp_woocommerce_session_…`, all WITHOUT `SameSite` and therefore treated as `Lax`;
+	 *   - a browser refuses to STORE a `Lax` cookie that arrives in a cross-site iFrame — Chrome
+	 *     reported exactly that as `SchemefulSameSiteUnspecifiedTreatedAsLax`, and the cookie jar
+	 *     held no WooCommerce cookie before or after the click;
+	 *   - the next page ("Cart") was rendered without a session, hence "currently empty"; the page
+	 *     after that ("Checkout") said the session had expired.
+	 * With this token kept on the action the same click stored all three cookies with
+	 * `SameSite=None` and the product stayed in the cart all the way to the checkout.
+	 *
+	 * Only a request that is ALREADY gated by its own token plants one, so no ordinary visitor of
+	 * the shop ever finds a `wi_at` in a form action. An EMPTY action is deliberately left alone:
+	 * such a form posts back to the current URL, which already carries the query — that is what
+	 * WooCommerce's own `[add_to_cart]` shortcode relies on.
+	 *
+	 * @param string $action Form action WooCommerce would use (the product permalink).
+	 * @return string
+	 */
+	function wi_iframe_checkout_keep_token_in_form( $action ) {
+		$action = (string) $action;
+		if ( '' === trim( $action ) || ! function_exists( 'wi_iframe_checkout_context' ) ) {
+			return $action;
+		}
+
+		// Only the token way plants a token — a session- or Referer-driven request has none in the URL.
+		$context = wi_iframe_checkout_context();
+		$via     = ( is_array( $context ) && isset( $context['via'] ) ) ? (string) $context['via'] : '';
+		if ( empty( $context['active'] ) || 'token' !== $via ) {
+			return $action;
+		}
+
+		if ( ! isset( $_GET['wi_at'] ) || ! is_scalar( $_GET['wi_at'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only; the value is already in the URL that rendered this page.
+			return $action;
+		}
+		$raw = trim( (string) wp_unslash( $_GET['wi_at'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( '' === $raw || false !== strpos( $action, 'wi_at=' ) ) {
+			return $action;
+		}
+
+		return add_query_arg( 'wi_at', $raw, $action );
+	}
+}
+// After WooCommerce's own `__return_empty_string` (shortcode form, 10): an empty action is left as it is.
+add_filter( 'woocommerce_add_to_cart_form_action', 'wi_iframe_checkout_keep_token_in_form', 20 );

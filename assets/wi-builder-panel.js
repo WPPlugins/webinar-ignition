@@ -1012,6 +1012,9 @@
 		function togglePanel() {
 			var collapsed = root.classList.toggle('is-collapsed');
 			root.classList.toggle('is-open', !collapsed);
+			// Remember the choice here too: the setup path used to drop it, so on a builder
+			// screen the panel jumped back to collapsed after every reload (2026-10-21).
+			writeAmbientCollapsedPref(collapsed);
 			if (toggle) {
 				toggle.textContent = collapsed ? '+' : '−';
 				toggle.setAttribute('aria-label', collapsed ? t('expand') : t('collapse'));
@@ -1092,9 +1095,6 @@
 	}
 
 	function applyAmbientCollapsedPref() {
-		if (cfg.panelMode === 'setup') {
-			return;
-		}
 		if (wiFlag(rescueState().showRescue)) {
 			return;
 		}

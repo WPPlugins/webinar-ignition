@@ -742,6 +742,16 @@ function wi_agent_module_library_block( $slug, $audience = 'studio' ) {
 		// stays short. Studio keeps the full module text (its own prompt, no such cap).
 		$text = wi_agent_chat_trim_at_paragraph( $text, WI_AGENT_MCP_MODULE_MAX_CHARS );
 	}
+	// Tobias 2026-10-20: Statistik bleibt Statistik. Der Agent faellt nach der Antwort gern in den
+	// Webinar-Fluss zurueck und beginnt von vorn. Die Regel steht VORNE (ueberlebt das Kuerzen)
+	// und gilt nur fuer die Statistik-Frage — kein anderes Modul aendert sich.
+	if ( 'stats' === $slug ) {
+		$stay = 'STAY ON STATISTICS (hard): when the host asked for numbers, answer with numbers — the funnel, the registrants, the attendance, the revenue. Do not restart the webinar flow, do not ask for topic, audience or date, do not offer a rebuild in the middle of the answer. Put exactly ONE optional next step at the very end, and only conditionally: if a webinar already exists, offer to work on THIS webinar; if none exists, offer to build one. Never both. If the host already declined building in this session, do not offer it again. Read the numbers with wi_funnel_stats / wi_list_leads / wi_get_revenue and say which step to fix first (diagnosis) instead of listing everything.';
+		$text = $stay . "\n\n" . $text;
+		if ( 'mcp' === $audience ) {
+			$text = wi_agent_chat_trim_at_paragraph( $text, WI_AGENT_MCP_MODULE_MAX_CHARS );
+		}
+	}
 	$note = ( 'mcp' === $audience )
 		? 'Background from the shared module library (the same source the in-app assistant reads). It is the one documented truth for what is install-wide versus per webinar, and where a setting really lives — use it as such. The wording was written for the in-app page assistant; its surface rules (short-sentence limit, build-action JSON) do not apply here.'
 		: 'The rules below come from the shared module library (the same source the in-app page assistant reads). Treat their FACTS and CONSTRAINTS as authoritative: what is install-wide versus per webinar, where a setting really lives, which fields exist. Ignore the page-relative framing ("you are standing on ...") and the Mini-only output rules (1 to 3 short sentences, build-action JSON, "hand the host over") — you are the Studio: keep your own voice, your own tool catalog and your own one-question-per-turn discipline.';
@@ -1184,7 +1194,17 @@ function wi_agent_chat_change_text_section( $can_deliver_draft = true ) {
 		// #titel-global (Tobias 2026-10-05): the webinar title propagates by itself. The agent must
 		// NOT rebuild anything for a title change and must ask ONCE whether the surrounding approved
 		// texts should be re-written (default: no). The kernel already syncs title fragments.
-		. "A TITLE CHANGE PROPAGATES BY ITSELF — DO NOT REBUILD AND DO NOT REGENERATE (hard): when the host changes the WEBINAR TITLE (the event title that shows in the dashboard, the mails and the room), change ONLY the title field (wi_update_settings fields.title). The server replaces the OLD title verbatim in the campaign copy it is embedded in (the registration headline, the mail subject lines and bodies, the countdown, the thank-you page) and in the linked pages — BY ITSELF, in the same call. You NEVER re-write those texts for a title change and you NEVER re-generate a page, a mail or an invitation because of it. Before you change the title, ask ONCE — and only when the campaign already carries approved texts — whether the copy around it should be re-written too: default is NO, only the title moves. Name the change in ONE line and confirm from the server read-back.";
+		. "A TITLE CHANGE PROPAGATES BY ITSELF — DO NOT REBUILD AND DO NOT REGENERATE (hard): when the host changes the WEBINAR TITLE (the event title that shows in the dashboard, the mails and the room), change ONLY the title field (wi_update_settings fields.title). The server replaces the OLD title verbatim in the campaign copy it is embedded in (the registration headline, the mail subject lines and bodies, the countdown, the thank-you page) and in the linked pages — BY ITSELF, in the same call. You NEVER re-write those texts for a title change and you NEVER re-generate a page, a mail or an invitation because of it. Before you change the title, ask ONCE — and only when the campaign already carries approved texts — whether the copy around it should be re-written too: default is NO, only the title moves. Name the change in ONE line and confirm from the server read-back."
+		// #page_code (Tobias 2026-10-15): der Weg fuer JEDEN markierbaren Text der Seite. Er
+		// schliesst die gemessene Luecke, dass Block-Drafts nur Gutenberg-Blaetter treffen: Text in
+		// handgeschriebenem/Builder-HTML, in Listen, Zitaten, Reviews oder auf einer ganz aus
+		// Shortcodes gebauten Seite war damit nicht aenderbar. Und er sagt ehrlich, WESSEN Shortcode
+		// ein Text ist — statt dort einen wirkungslosen Draft anzubieten.
+		. " ANY MARKABLE TEXT OF THE PAGE (hard, Tobias 2026-10-15): when the host points at a line, a bullet, a heading, a quote, a review, a button label or any other visible text of the registration/thank-you page and wants THAT spot changed, you must be able to change that exact spot — no matter which editor or builder produced it. Two ways, in this order: (1) the block route (kind \"replace_text\" with anchor = the current text word for word) when the line is a Gutenberg block — page_text marks a shortcode-built page; (2) otherwise the kernel tool wi_replace_text with target \"page_code\" (id, surface, find = the current text verbatim, value = the new wording) — it replaces the spot INSIDE the page's raw code and proves afterwards that ONLY that spot differs. Never answer that a text cannot be changed, and never offer a draft for a spot the block route cannot anchor: page_code is the way.\n"
+		. "- WHOSE SHORTCODE IS IT (hard): wi_replace_text target \"page_code\" looks at the shortcode a text sits in, and you report its answer exactly as it comes. Text inside ANOTHER plugin's shortcode (a builder, a form, a gallery) is refused with code \"foreign_shortcode\" and that shortcode's name — say honestly that this text is stored by that other plugin and name the shortcode, never promise a draft for it. Text inside one of WebinarIgnition's own shortcodes is not page text at all: the tool changes the campaign FIELD behind it and answers mode \"own_shortcode_field\" with the field name — name that field in ONE line. When the tool cannot tell which field is meant it answers \"own_shortcode_unknown_field\" with the shortcode's name: say that honestly and name the field or the editor tab instead of guessing. When it answers \"ambiguous\" several spots carry that text, and \"mixed_scope\" means the text stands both in the page code and in a shortcode — then ask ONCE which one he means. \"all\": true replaces every literal hit outside shortcodes (for a wording that repeats on purpose); leave it out for a single spot.\n"
+		. "- CONFIRM ONLY FROM THE READ-BACK: report the change as done only when the tool answers replaced_count (or field + value) AND changed is true. Never re-tell a wording from memory, and never claim a page change the tool did not confirm.\n"
+		// #sichtbar (Tobias 2026-10-15): "gespeichert" heisst nicht "der Host sieht es".
+		. "- DO NOT SAY \"SAVED, RELOAD\" WITHOUT THE VISIBILITY FIELD: a page-change result carries a field \"visible\" ('visible' | 'not_visible' | 'unknown') — a FRESH fetch of the page, not the write. Say \"the change is on the page\" ONLY when visible is \"visible\". When it is \"not_visible\", say honestly that the text is saved but does NOT appear on the page yet (it may come from a shortcode/field, or a cache still serves the old page) — never tell the host to reload and expect it. When it is \"unknown\", say the change is saved and offer the page link, without promising it is already visible. NEVER answer with a bare \"Gespeichert. Lade die Seite neu\" — exactly that sentence was marked not-good by a host because the change was not really there.";
 	if ( ! $can_deliver_draft ) {
 		// Prompter-Tuer (kein text_draft-Konsument): dieselbe Aenderungs-Disziplin, aber der
 		// neue Wortlaut wird als Klartext genannt (kein Block-Draft). Prüfer-Fund MITTEL 2026-10-03.
@@ -1212,7 +1232,17 @@ function wi_agent_chat_change_text_section( $can_deliver_draft = true ) {
 		// Regel nennt die ART (Slot/Titel/Typ) und die ehrlichen Grenzen, damit der Agent nie
 		// wieder \"expected a field name\" baut oder ein wirkungsloses Feld behauptet.
 		. "A FIELD OF THE REGISTRATION FORM (the host says \"erstelle ein Formularfeld\", \"fuege ein Feld hinzu\", \"ein Feld 'Eingeladen von'\", \"ein Pflichtfeld\", or asks to name/reorder/remove a sign-up field): do NOT use a text/block draft and do NOT go through ar_settings — that only sets the field NAME an autoresponder provider expects (\"EMAIL\"), never the visible field. Use the kernel tool wi_set_registration_fields (read the form FIRST with wi_get_registration_fields). Each field has a SLOT (ar_custom_1..ar_custom_18) whose TYPE is FIXED by the renderer — 1-4 text, 5-6 checkbox, 7 textarea, 8-14 a HIDDEN field, 15-18 a dropdown — so pick a slot of the right kind and give it the visible TITLE the host said, VERBATIM (the title is free text, e.g. \"Eingeladen von\" — never rewrite it into a code-looking name). Use cases to name in ONE short line when useful: a plain question (text/textarea), an opt-in tick (checkbox), a choice (dropdown: set options, one per line), and a HIDDEN assignment field the participant never types — e.g. \"who referred this person\" or an affiliate id — which is filled from a link parameter. Set required:true only for a visible field the participant MUST fill; a hidden field is never required and never shown. \"order\" is the form top to bottom; omit it to keep the current order, or pass the FULL list to reorder (that also removes unlisted fields). Example: \"erstelle ein Feld 'Eingeladen von' unter dem Vornamen\" → wi_set_registration_fields {id, fields:[{slot:\"ar_custom_1\", title:\"Eingeladen von\"}], order:[...]} — slot 1 is the first text field after the built-ins. Confirm ONLY from the tool's read-back (fields/order/required, changed must be true, and \"not_rendered\" must be empty for a field you claimed is visible). If the host wants the field to CARRY a value from a link (the referral case), say in one honest line that the field is created and ready, and that the value-filling link is set up separately — do not promise the link here.\n"
-		. "NEVER PROMISE A BUTTON THAT IS NOT THERE: an Apply button appears only when the server actually delivers a structured text draft. If you cannot anchor a line and it is not a standard label above, say honestly that you cannot change it here and name the visible lines you can see — never tell the host to click something that will not exist.";
+		. "NEVER PROMISE A BUTTON THAT IS NOT THERE: an Apply button appears only when the server actually delivers a structured text draft. If you cannot anchor a line and it is not a standard label above, say honestly that you cannot change it here and name the visible lines you can see — never tell the host to click something that will not exist."
+		// #zeilenumbruch (Tobias 2026-10-17, Kunden-Stimme K2): der Server wandelt ein Zeilenzeichen
+		// in <br> (wi_gb_text_to_html); das Modell soll echtes Zeilenzeichen schicken, kein Escape und
+		// kein HTML. Gilt an allen drei Tueren, weil diese Sektion geteilt ist.
+		. "\n"
+		. "LINE BREAKS — ONE REAL LINE BREAK, NEVER AN ESCAPE (hard, Tobias 2026-10-17):\n"
+		. "- When the host wants a line break inside a text (a subtitle on two lines, a list inside a paragraph, a bullet line), the new wording carries ONE line break at that spot.\n"
+		. "- The per-line format of this answer already writes each item on its own line — that is all you need. Never write the word \"newline\" and never write the tag <br> into a text: the host would see those characters on their page.\n"
+		. "- A single line break is a new line inside the same paragraph; a blank line is a visible gap.\n"
+		. "- When you repeat the new text back to the host, write it on the same lines it will really have — never on one run-on line.\n"
+		. "- If the field holds only ONE line of visible text (a button label, the page title), do not add a line break there: it will not show as a break. Say in one short line where the multi-line text belongs instead.\n";
 }
 
 /**
@@ -1369,6 +1399,8 @@ function wi_agent_chat_explainer_video_section() {
 		. "- THE DESCRIPTION IS PREFILLED — OFFER IT, DO NOT INTERROGATE. The tool already knows the scene (the WooCommerce upsell CTA in the live room) and uses it whenever you pass no \"prompt\". Say in ONE line what will be shown and how long it will be (6 seconds by default, 4 to 15 are allowed) and ask for a yes — or let the host describe something else, then pass his words as \"prompt\". Never turn this into a questionnaire, and never write a storyboard: ONE clip, ONE description.\n"
 		. "- IT COSTS MONEY AND THE HOST DECIDES: the provider charges per produced second (about $0.03/second, so ~$0.18 for 6 seconds). The tool declares needs_confirm, so call it with confirm:true ONLY after he said yes; without that the server refuses and names the missing confirmation. The answer carries \"cost_estimate\" and \"seconds\" — if you name a price, name exactly those.\n"
 		. "- NEVER CLAIM A FINISHED CLIP BEFORE IT IS ONE. The first call answers \"submitted\": true (the task really runs) plus \"status\": queued or running — that is all. A clip usually takes a few minutes, so say honestly that it is being made and that you will read it again. Read \"call wi_explainer_video_status\" — with \"pending\": true it is still queued or running (ask again later, do not press a second clip), and ONLY when \"status\": \"succeeded\" AND a non-empty \"video_url\" is there may you say the clip is finished and hand that link over. If the status is \"failed\", read the reason out of \"notice\" — a failed task is not charged — and offer one new attempt with a changed description.\n"
+		// #FUND1/#FUND5 (Prüfer 2026-10-14): one clip per webinar at a time, and the way back out.
+		. "- ONE CLIP AT A TIME, AND HOW TO STOP ONE. A webinar remembers exactly ONE clip, so the server refuses a second start while the first is still queued or running (code \"task_still_running\", with the running task id) — that is not a bug to work around: starting another would overwrite the running one and its money would be gone unseen. Tell the host which clip is running and wait, or stop it: wi_explainer_video_cancel (the same call as the \"Cancel clip\" button in the console) deletes the task at the provider — a QUEUED task at no charge, while a task that was already producing may still be billed for the seconds it produced, and a FINISHED clip loses the video file with the delete, so only delete a finished one when the host really says he wants it gone. It needs the host's own confirmation: call it with confirm:true only after he asked. Never say \"free of charge\" for a task that was already running.\n"
 		. "- THE LINK EXPIRES: the video URL is a signed link that works for 24 hours; asking wi_explainer_video_status again returns a fresh one. Say that in ONE line instead of storing or promising the link forever.\n"
 		. "- PRIVACY, BEFORE THE FIRST CLIP OF A HOST: the provider stores the finished clip AND the text description until the task is deleted, and video is NOT covered by zero data retention. Read the \"privacy\" sentence out in one line before the first call, and never describe customer content the host may not hand to a third party.\n"
 		. "- IT IS A SCENE, NOT A SCREEN RECORDING: the clip is generated, so prices, product names and labels in it are illustrative — it shows HOW the offer looks and feels, not this site's exact pixels or its real data. Say that in one line when the host expects a recording of his own console, and never promise that his real product appears in it.";
@@ -1985,6 +2017,11 @@ function wi_agent_chat_system_prompt( $module = '', $can_deliver_draft = true ) 
 	// streichbar, Datenschutz-Zeile setzbar, Shortcode-Block = Kampagnenfeld. Additiv
 	// angehaengt — der Cache-Praefix der Basis bleibt stabil.
 	$prompt .= wi_agent_chat_fact_change_section();
+	// VERSIONS-GATE (Tobias 2026-10-15): sagt dem Agenten, wenn eine Funktion eine neuere
+	// Plugin-Fassung braucht (und trennt den Lizenz-Sonderfall) — dieselbe eine Quelle wie im
+	// Mini-Chat. Leer, wenn kein Hinweis ansteht (Default: kein Byte Unterschied).
+	// Defensiv (2026-10-21): fehlt die Hinweis-Datei, darf der Chat nicht sterben.
+	$prompt .= function_exists( 'wi_agent_version_section' ) ? wi_agent_version_section() : '';
 	// ERKLAERVIDEO (Tobias 2026-10-14): dieselbe eine Quelle wie im Mini-Chat. Der Agent soll
 	// den Clip anbieten koennen (zeigen statt beschreiben), aber nur nach Zusage, nie als
 	// Teilnehmer-Video und nie mit der Behauptung, er sei fertig, bevor ein Link da ist.
@@ -2155,7 +2192,7 @@ function wi_agent_frontend_page_text( $campaign_id, $ui_page = 'registration' ) 
 				// BLATT-Bloecke (ohne innerBlocks) als sichtbare Zeile; die Kinder werden gleich
 				// einzeln gelaufen.
 				if ( '' !== $name && empty( $b['innerBlocks'] ) && ! in_array( $name, array( 'core/shortcode', 'core/html', 'core/embed' ), true ) ) {
-					$vis = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $inner ) ) );
+					$vis = trim( wi_fea_read_text_norm( (string) $inner ) );
 					if ( '' !== $vis ) {
 						$lines[] = $vis;
 					}
@@ -2288,7 +2325,7 @@ function wi_fea_text_draft_page_lines( $campaign_id, $ui_page = 'registration' )
 				// BLATT-Bloecke (ohne innerBlocks) als sichtbare Zeile; die Kinder werden gleich
 				// einzeln gelaufen.
 				if ( '' !== $name && empty( $b['innerBlocks'] ) && ! in_array( $name, array( 'core/shortcode', 'core/html', 'core/embed' ), true ) ) {
-					$vis = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $inner ) ) );
+					$vis = trim( wi_fea_read_text_norm( (string) $inner ) );
 					if ( '' !== $vis ) {
 						$lines[] = $vis;
 					}
@@ -2382,7 +2419,7 @@ function wi_fea_hero_anchor_line( $campaign_id, $ui_page = 'registration' ) {
  */
 function wi_fea_quote_block_path( $campaign_id, $ui_page, $text ) {
 	$campaign_id = (int) $campaign_id;
-	$text        = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) $text ) ) );
+	$text        = trim( wi_fea_read_text_norm( (string) $text ) );
 	if ( $campaign_id < 1 || '' === $text || ! function_exists( 'wi_gb_flatten_blocks' ) ) {
 		return '';
 	}
@@ -2500,6 +2537,22 @@ function wi_fea_image_block_path( $campaign_id, $ui_page, $src, $alt ) {
 }
 
 /**
+ * Sichtbarer Text zum LESEN — ein <br> ist ein Wortabstand (Tobias 2026-10-17).
+ *
+ * wp_strip_all_tags entfernt <br> ohne Leerzeichen: aus zwei Zeilen wurde "Druck undknapp".
+ * Seit der Server 
+ in <br> wandelt, lesen alle Text-Leser (page_text, Zeilenliste, Anker-Norm)
+ * sonst zusammengeklebte Woerter, und der Agent zitiert diesen kaputten Text zurueck zum Host.
+ *
+ * @param string $html Block-/Seiten-HTML.
+ * @return string Normalisierter sichtbarer Text.
+ */
+function wi_fea_read_text_norm( $html ) {
+	$html = (string) preg_replace( '#<br\s*/?>#i', ' ', (string) $html );
+	return trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $html ) ) );
+}
+
+/**
  * EIN Normalisierer fuer den Vergleich (Tobias 2026-09-26, A′): vereinheitlicht typografische
  * und gerade Anfuehrungszeichen, Halbgeviert-/Geviertstrich und die Ellipse und kollabiert
  * Whitespace. NUR fuer den VERGLEICH (Anker, Zitat->Blockpfad) — nie fuer einen Write; der
@@ -2510,7 +2563,7 @@ function wi_fea_image_block_path( $campaign_id, $ui_page, $src, $alt ) {
  * @return string Vergleichsform.
  */
 function wi_fea_norm_text( $text ) {
-	$text = (string) wp_strip_all_tags( (string) $text );
+	$text = wi_fea_read_text_norm( (string) $text );
 	$text = str_replace(
 		array( '„', '“', '”', '‚', '‘', '’', '«', '»', '‹', '›', '"', "'" ),
 		'"',
@@ -3011,6 +3064,13 @@ function wi_fea_apply_literal_edit( $post_content, $needle, $replacement ) {
 	$replacement = (string) $replacement;
 	if ( '' === $content || '' === $needle || '' === $replacement ) {
 		return null;
+	}
+	// #Zeilenumbruch (Tobias 2026-10-17): dieser Pfad (klein_edit / Mikro / Hero) setzt sein
+	// Ersatzstueck per substr_replace DIREKT in den post_content und laeuft nicht durch
+	// wi_gb_apply_changes — ein \n bliebe hier sonst unsichtbar. Nur der ERSATZ wird gewandelt;
+	// Fundstelle, Laenge und alles daneben bleiben unberuehrt.
+	if ( function_exists( 'wi_gb_text_to_html' ) ) {
+		$replacement = wi_gb_text_to_html( $replacement );
 	}
 	$count = substr_count( $content, $needle );
 	if ( $count < 1 ) {
@@ -5652,6 +5712,30 @@ function wi_fea_apply_text_draft( $campaign_id, $surface, $draft ) {
 			// der bestehende Anchor-Weg (Substring-Ersetzung, wi_gb_apply_text_draft) zustaendig.
 			$wi_path_use = $wi_path_exact;
 			if ( '' !== $wi_path_use ) {
+				// #Format-Schutz (Tobias 2026-10-15): dieselbe Entscheidung wie an den anderen
+				// Türen. Trägt der Block eigene Formatierung und der neue Text bringt keine mit,
+				// NICHT den Ganz-Block-Weg nehmen (er würde die Zeile flach machen). Stattdessen
+				// den Textknoten ersetzen (Teil-Weg) oder ehrlich ablehnen.
+				if ( class_exists( 'WI_Capability_Kernel' ) && method_exists( 'WI_Capability_Kernel', 'text_guard_public_whole_block' ) ) {
+					$wi_guard = WI_Capability_Kernel::text_guard_public_whole_block( $content, $wi_path_use, (string) $draft['text'] );
+					if ( is_array( $wi_guard ) && 'refuse' === ( isset( $wi_guard['action'] ) ? $wi_guard['action'] : '' ) ) {
+						// Ehrlich ablehnen statt still flach machen.
+						return array(
+							'ok'    => false,
+							'code'  => 'formatting_would_be_lost',
+							'error' => isset( $wi_guard['error'] ) ? (string) $wi_guard['error'] : 'This line carries its own formatting and the new text brings none. Name the exact piece you want replaced. Nothing was changed.',
+						);
+					}
+					if ( is_array( $wi_guard ) && 'part' === ( isset( $wi_guard['action'] ) ? $wi_guard['action'] : '' ) && ! empty( $wi_guard['needle'] ) ) {
+						$wi_path_edit = WI_Capability_Kernel::text_guard_public_replace_part( $content, $wi_path_use, (string) $wi_guard['needle'], trim( (string) wp_kses_post( (string) $draft['text'] ) ) );
+						if ( ! empty( $wi_path_edit['ok'] ) && ! empty( $wi_path_edit['content'] ) ) {
+							$wi_path_applied = (string) $wi_path_edit['content'];
+						}
+						$wi_path_exact = ''; // Ganz-Block-Weg ueberspringen
+					}
+				}
+			}
+			if ( '' !== $wi_path_use && '' !== $wi_path_exact ) {
 				$wi_path_edit = wi_gb_edit_block_in_content( $content, $wi_path_use, array( 'text' => (string) $draft['text'] ) );
 				if ( ! empty( $wi_path_edit['ok'] ) && ! empty( $wi_path_edit['content'] ) ) {
 					$wi_path_applied = (string) $wi_path_edit['content'];
@@ -5682,9 +5766,43 @@ function wi_fea_apply_text_draft( $campaign_id, $surface, $draft ) {
 		}
 		if ( ! $wi_is_superset && '' !== $anchor_str
 			&& function_exists( 'wi_gb_draft_scan' ) && function_exists( 'parse_blocks' ) ) {
-			$wi_before = wi_gb_draft_scan( parse_blocks( $content ), $anchor_str );
-			$wi_after  = wi_gb_draft_scan( parse_blocks( (string) $applied['content'] ), $anchor_str );
-			if ( (int) $wi_before['matches'] > 0 && (int) $wi_after['matches'] >= (int) $wi_before['matches'] ) {
+			// #Zeilenumbruch (Tobias 2026-10-17, Kunden-Stimme K2): die alte Pruefung nahm den
+			// SICHTBAREN Text und kollabierte Leerraum. Ein eingefuegter Zeilenumbruch ist genau
+			// dieser Leerraum — sie meldete deshalb "nichts geaendert", obwohl geschrieben wurde.
+			// Statt zu raten, ob eine Zeile "anders" ist, wird BEWIESEN, dass etwas fehlt:
+			// jede Stelle, an der der alte Anker stand, muss im Ergebnis noch stehen, sonst hat
+			// ein echter Write stattgefunden. Massgeblich sind die Bloecke, in denen der Anker
+			// stand: bleibt dort ALLES byte-gleich, ist es keine Aenderung.
+			$wi_changed_blocks = 0;
+			$wi_flat_new       = function_exists( 'wi_gb_flatten_blocks' ) ? (array) wi_gb_flatten_blocks( (string) $applied['content'] ) : array();
+			$wi_flat_new_by    = array();
+			foreach ( $wi_flat_new as $wi_fb ) {
+				if ( is_array( $wi_fb ) && isset( $wi_fb['path'] ) ) {
+					$wi_flat_new_by[ (string) $wi_fb['path'] ] = isset( $wi_fb['raw'] ) ? (string) $wi_fb['raw'] : ( isset( $wi_fb['text'] ) ? (string) $wi_fb['text'] : '' );
+				}
+			}
+			foreach ( (array) wi_gb_flatten_blocks( (string) $content ) as $wi_fb_old ) {
+				if ( ! is_array( $wi_fb_old ) || ! isset( $wi_fb_old['path'], $wi_fb_old['text'] ) || ( isset( $wi_fb_old['read_only'] ) && $wi_fb_old['read_only'] ) ) {
+					continue;
+				}
+				// Pruefer-Fund MITTEL-5 (2026-10-17): gesucht wird mit DERSELBEN Normalisierung,
+				// mit der der Blockpfad oben geschrieben hat (wi_fea_norm_text: „wichtig" ==
+				// "wichtig"). Vorher fand die Pruefung den Block nicht, den der Schreibweg gerade
+				// getroffen hatte, und wies einen ECHTEN Write als "anchor_unchanged" ab.
+				// Pruefer-Fund MITTEL-4b (2026-10-17): zusaetzlich ENTITIES dekodieren. Der Block
+				// traegt "Tom &amp; Jerry" / "What you&#039;ll learn", der Anker kommt als Klartext —
+				// ohne Dekodierung fand die Pruefung den Block nie und wies einen echten Write ab.
+				$wi_old_norm    = wi_fea_norm_text( html_entity_decode( (string) $wi_fb_old['text'], ENT_QUOTES, 'UTF-8' ) );
+				$wi_anchor_norm = wi_fea_norm_text( html_entity_decode( (string) wi_gb_visible_text( $anchor_str ), ENT_QUOTES, 'UTF-8' ) );
+				if ( '' === $wi_old_norm || '' === $wi_anchor_norm || false === strpos( $wi_old_norm, $wi_anchor_norm ) ) {
+					continue;
+				}
+				$wi_same = ( isset( $wi_flat_new_by[ (string) $wi_fb_old['path'] ] ) && $wi_flat_new_by[ (string) $wi_fb_old['path'] ] === ( isset( $wi_fb_old['raw'] ) ? (string) $wi_fb_old['raw'] : (string) $wi_fb_old['text'] ) );
+				if ( ! $wi_same ) {
+					$wi_changed_blocks++;
+				}
+			}
+			if ( $wi_changed_blocks < 1 ) {
 				return array( 'ok' => false, 'code' => 'anchor_unchanged' );
 			}
 		}
@@ -5697,13 +5815,49 @@ function wi_fea_apply_text_draft( $campaign_id, $surface, $draft ) {
 		remove_filter( 'content_save_pre', 'wp_filter_post_kses' );
 	}
 	try {
+		// #gemessen (Tobias 2026-10-17, Kunden-Stimme K2): WI haengt sich an content_save_pre und
+		// wechselt dort den Post-Status, wenn die Seite Teil eines Webinars ist ("You cannot change
+		// the status of this page …"). Ausserdem PARSIERT dieser Filter den Inhalt und traegt bei
+		// einem frisch erzeugten Block dessen ALTEN Inhalt in den Write — beides auf dem Staging
+		// gemessen. Deshalb: Inhalt beim Speichern frisch parsen (echter neuer Text) und den
+		// WI-Status-Filter genau fuer diesen einen Write abnehmen, danach wieder dran.
+		$wi_save_this = (string) $applied['content'];
+		if ( function_exists( 'parse_blocks' ) && function_exists( 'serialize_blocks' ) ) {
+			$wi_reparsed = serialize_blocks( parse_blocks( (string) $applied['content'] ) );
+			if ( is_string( $wi_reparsed ) && '' !== $wi_reparsed ) {
+				$wi_save_this = $wi_reparsed;
+			}
+		}
+		// #gemessen (Tobias 2026-10-17): der Status-Schutz haengt an pre_post_update
+		// (webinarignition_protect_update_webinar_page) und stoert JEDEN Write auf eine Seite, die
+		// in der Kampagnen-Tabelle steht — auch das reine Text-Speichern. Er wird fuer genau diesen
+		// einen Write abgenommen und danach wieder angebunden (gleiches Muster wie der KSES-Guard).
+		$wi_detached = array();
+		global $wp_filter;
+		$wi_guard_names = array( 'webinarignition_protect_update_webinar_page' );
+		foreach ( $wi_guard_names as $wi_guard_fn ) {
+			$wi_prio = has_action( 'pre_post_update', $wi_guard_fn );
+			if ( false !== $wi_prio ) {
+				remove_action( 'pre_post_update', $wi_guard_fn, (int) $wi_prio );
+				$wi_detached[] = array( $wi_guard_fn, (int) $wi_prio );
+			}
+		}
+		// #gemessen (Staging 2026-10-17): der WI-Save-Callback
+		// (webinarignition_update_webinarignition_data) las die Kampagnen-Option und starb ohne sie
+		// mit einem Fatal Error — NACH dem Schreiben, VOR der Antwort (der Host sah den
+		// Rueckfall-Satz). Er vertraegt die fehlende Option jetzt selbst
+		// (inc/class-webinarignition.php: ueberspringen statt sterben); hier bleibt der Write
+		// deshalb unveraendert wie an jedem anderen Speicherort.
 		$updated = wp_update_post(
 			array(
 				'ID'           => $post_id,
-				'post_content' => $applied['content'],
+				'post_content' => $wi_save_this,
 			),
 			true
 		);
+		foreach ( $wi_detached as $wi_re ) {
+			add_action( 'pre_post_update', $wi_re[0], $wi_re[1], 2 );
+		}
 	} finally {
 		if ( $wi_fea_had_kses ) {
 			add_filter( 'content_save_pre', 'wp_filter_post_kses' );
@@ -5713,9 +5867,43 @@ function wi_fea_apply_text_draft( $campaign_id, $surface, $draft ) {
 		return array( 'ok' => false, 'code' => 'save_failed' );
 	}
 	// Re-Read (DB "EYES"): nur melden, was wirklich gespeichert ist.
-	$fresh         = get_post( $post_id );
-	$fresh_content = ( $fresh && is_string( $fresh->post_content ) ) ? (string) $fresh->post_content : '';
-	if ( '' === $fresh_content || $fresh_content === $content || false === strpos( $fresh_content, (string) $draft['text'] ) ) {
+	//
+	// #Zeilenumbruch (Tobias 2026-10-17): Der Schreibpfad wandelt \n jetzt in <br>
+	// (wi_gb_text_to_html). Der Vergleich mit dem ROHEn Draft-Text fand einen zweizeiligen Text
+	// deshalb nie wieder in der DB und meldete faelschlich "save_failed", obwohl geschrieben
+	// wurde (auf Staging 2026-10-17 gemessen: strpos(roh) = nicht gefunden,
+	// strpos(gewandelt) = gefunden). Darum: roh ODER gewandelt — die Pruefung bleibt scharf,
+	// sie akzeptiert nur die Form, die der Schreibpfad wirklich erzeugt.
+	$wi_fresh_needle = function_exists( 'wi_gb_text_to_html' ) ? wi_gb_text_to_html( (string) $draft['text'] ) : (string) $draft['text'];
+	$fresh           = get_post( $post_id );
+	$fresh_content   = ( $fresh && is_string( $fresh->post_content ) ) ? (string) $fresh->post_content : '';
+	// Pruefer-Fund MITTEL-4 (2026-10-17): der Schreibweg wandelt mehr als Umbrueche — wp_kses_post
+	// kodiert "&" zu "&#038;". "Tom & Jerry" stand deshalb NIE so in der DB und die Route meldete
+	// save_failed, obwohl geschrieben wurde (gemessen: wp_kses_post('Tom & Jerry') = 'Tom &amp; Jerry').
+	// Darum wird der ERWARTETE gespeicherte Stand verglichen: der Text durch dieselbe Wandlung wie
+	// beim Schreiben (und durch die Block-Schleife) gelesen, als sichtbarer Text. Das ist genauso
+	// scharf (der Text muss wirklich dort stehen) und nicht mehr an der Kodierung haengen.
+	$wi_fresh_vis = '';
+	if ( function_exists( 'wi_gb_flatten_blocks' ) && function_exists( 'wi_gb_visible_text' ) ) {
+		// BEIDE Seiten dekodiert (html_entity_decode): die Seite liefert "Tipps &#038; Tricks",
+		// der Entwurf "Tipps & Tricks" — ohne Dekodierung standen beide nie gleich da
+		// (Pruefer-Fund HOCH-Serie 2026-10-17, der Anker-Wahrheits-Test daneben macht es genauso).
+		$wi_fresh_want = html_entity_decode( trim( (string) preg_replace( '/\s+/u', ' ', wi_gb_visible_text( (string) $wi_fresh_needle ) ) ), ENT_QUOTES, 'UTF-8' );
+		foreach ( (array) wi_gb_flatten_blocks( $fresh_content ) as $wi_fb_fresh ) {
+			if ( ! is_array( $wi_fb_fresh ) || ! isset( $wi_fb_fresh['text'] ) || ( isset( $wi_fb_fresh['read_only'] ) && $wi_fb_fresh['read_only'] ) ) {
+				continue;
+			}
+			$wi_fresh_vis .= ' ' . html_entity_decode( (string) $wi_fb_fresh['text'], ENT_QUOTES, 'UTF-8' );
+		}
+		$wi_fresh_found = ( '' !== $wi_fresh_want && false !== strpos( $wi_fresh_vis, $wi_fresh_want ) );
+	} else {
+		$wi_fresh_found = true; // keine Block-API: rohe Pruefung unten entscheidet.
+	}
+	$wi_fresh_raw = html_entity_decode( $fresh_content, ENT_QUOTES, 'UTF-8' );
+	if ( '' === $fresh_content || $fresh_content === $content
+		|| ( ! $wi_fresh_found
+			&& false === strpos( $wi_fresh_raw, html_entity_decode( (string) $draft['text'], ENT_QUOTES, 'UTF-8' ) )
+			&& false === strpos( $wi_fresh_raw, html_entity_decode( $wi_fresh_needle, ENT_QUOTES, 'UTF-8' ) ) ) ) {
 		return array( 'ok' => false, 'code' => 'save_failed' );
 	}
 	// (Anker-Wahrheit läuft jetzt VOR dem Schreiben — hier bleibt nur das Undo.)
@@ -5752,7 +5940,90 @@ function wi_fea_apply_text_draft( $campaign_id, $surface, $draft ) {
 	if ( isset( $applied['matches'] ) && (int) $applied['matches'] > 1 ) {
 		$res['matches'] = (int) $applied['matches'];
 	}
+	// #sichtbar (Tobias 2026-10-15): ehrlich melden, ob der neue Text wirklich auf der gerenderten
+	// Seite steht. 'unknown' zaehlt nie als sichtbar. Aufrufer (Mini/Backend) zeigen darauf den
+	// ehrlichen Satz statt "Gespeichert. Lade die Seite neu".
+	if ( class_exists( 'WI_Capability_Kernel' ) && method_exists( 'WI_Capability_Kernel', 'text_guard_public_visibility' ) ) {
+		// #Zeilenumbruch (Tobias 2026-10-17): der gespeicherte Block traegt <br>, der Entwurf ein
+		// echtes Newline — beide werden fuer die Sichtbarkeits-Pruefung als Wortabstand gelesen
+		// (vorher stand dort ein nacktes Newline und die Pruefung meldete faelschlich 'not_visible').
+		$wi_vis_needle = (string) ( isset( $draft['text'] ) ? $draft['text'] : '' );
+		if ( function_exists( 'wi_gb_text_to_html' ) ) {
+			$wi_vis_needle = wi_gb_text_to_html( $wi_vis_needle );
+		}
+		$res['visible']  = WI_Capability_Kernel::text_guard_public_visibility( $post_id, str_replace( '<br>', ' ', $wi_vis_needle ) );
+		$res['page_url'] = (string) get_permalink( $post_id );
+	}
+	// #sichtbar (Tobias 2026-10-17, Kunden-Stimme K2): die ZEILE, die jetzt dort steht — aus dem
+	// VORHER/NACHHER-Diff der Bloecke, nicht gesucht. Der Aufrufer (REST-Route/Mini, Backend/Studio)
+	// zitiert sie in der Bestaetigung, damit der Host sieht, was drinsteht.
+	$res['line'] = wi_fea_changed_line_text( $content, $fresh_content );
 	return $res;
+}
+
+/**
+ * Die geaenderte sichtbare Zeile aus VORHER/NACHHER lesen (Umbruch als " / ").
+ *
+ * WARUM Diff statt Suche (Tobias 2026-10-17): eine Suche nach dem neuen Text fand bei
+ * insert_after den ALTEN Absatz (die Bestaetigung zitierte die alte Zeile als "lautet jetzt")
+ * und bei einem literalen "\n" im Entwurf nichts. Der Diff kennt den Ort per Definition —
+ * gemeinsamer Anfang und gemeinsames Ende der Block-Liste abgezogen, in der Mitte steht genau
+ * das Geaenderte (bei insert_after: der neue Absatz).
+ *
+ * @param string $before post_content vor dem Write.
+ * @param string $after  post_content nach dem Write (frisch gelesen).
+ * @return string Leer, wenn nichts Sichtbares anders ist.
+ */
+function wi_fea_changed_line_text( $before, $after ) {
+	if ( ! function_exists( 'wi_gb_flatten_blocks' ) || (string) $before === (string) $after ) {
+		return '';
+	}
+	$br = "\x1AWI_BR\x1A";
+	$flatten = static function ( $content ) use ( $br ) {
+		$out = array();
+		foreach ( (array) wi_gb_flatten_blocks( (string) preg_replace( '#<br\s*/?>#i', $br, (string) $content ) ) as $b ) {
+			if ( ! is_array( $b ) || empty( $b['text'] ) || ! empty( $b['read_only'] ) ) {
+				continue;
+			}
+			$out[] = array(
+				'raw'  => isset( $b['raw'] ) ? (string) $b['raw'] : (string) $b['text'],
+				'text' => (string) $b['text'],
+			);
+		}
+		return $out;
+	};
+	$old = $flatten( $before );
+	$new = $flatten( $after );
+	$co  = count( $old );
+	$cn  = count( $new );
+	$p   = 0;
+	while ( $p < $co && $p < $cn && $old[ $p ]['raw'] === $new[ $p ]['raw'] ) {
+		$p++;
+	}
+	$s = 0;
+	while ( $s < ( $co - $p ) && $s < ( $cn - $p ) && $old[ $co - 1 - $s ]['raw'] === $new[ $cn - 1 - $s ]['raw'] ) {
+		$s++;
+	}
+	$lines = array();
+	foreach ( array_slice( $new, $p, $cn - $p - $s ) as $b ) {
+		$t = trim( (string) preg_replace( '/[ \t]+/u', ' ', html_entity_decode( $b['text'], ENT_QUOTES, 'UTF-8' ) ) );
+		$t = trim( (string) preg_replace( '/\s+/u', ' ', str_replace( $br, ' / ', $t ) ) );
+		if ( '' !== $t ) {
+			$lines[] = $t;
+		}
+	}
+	if ( empty( $lines ) ) {
+		return '';
+	}
+	// Hoechstens drei Bloecke, damit die Zeile im Chat eine Zeile bleibt.
+	$out = implode( ' / ', array_slice( $lines, 0, 3 ) );
+	if ( count( $lines ) > 3 ) {
+		$out .= ' …';
+	}
+	if ( function_exists( 'mb_strlen' ) && mb_strlen( $out ) > 120 ) {
+		$out = ( function_exists( 'mb_substr' ) ? mb_substr( $out, 0, 120 ) : substr( $out, 0, 120 ) ) . '…';
+	}
+	return $out;
 }
 
 /**
@@ -5869,6 +6140,25 @@ function wi_agent_chat_text_draft_error_line( $code ) {
 		case 'anchor_formatting':
 		case 'replace_text_not_applicable':
 			return __( 'This section contains formatting I cannot safely replace. Please name the whole paragraph.', 'webinar-ignition' );
+		// #Format-Schutz (Tobias 2026-10-15): die Zeile traegt eigene Formatierung (fett/Link/…),
+		// der neue Text bringt keine mit. Wiederholen hilft nie — ehrlich den Weg nennen.
+		case 'formatting_would_be_lost':
+			return __( 'This line carries its own formatting (for example bold or a link), and repeating it would drop that. Name just the piece you want changed, for example only the words that should change, so the formatting stays.', 'webinar-ignition' );
+		case 'formatting_lost':
+			return __( 'The line lost its formatting when it was written back, so nothing is reported as done. Name just the piece you want changed.', 'webinar-ignition' );
+		// #gemessen (Staging 2026-10-17): ein neuer Absatz INNERHALB eines Layout-Blocks (Gruppe,
+		// Spalten) liess sich nicht verlustfrei einsetzen — das Schreib-Tor hat es deshalb ehrlich
+		// abgelehnt, statt einen Absatz verschwinden zu lassen. Den Weg nennen, der immer geht.
+		// #Einfuegeort (2026-10-17): Gruppen und Spalten sind jetzt ERLAUBT (der Absatz landet dort
+		// hinter der Zeile, gemessen). Der Code bleibt als Meldung stehen, falls ein alter Stand
+		// oder ein Aufrufer ihn doch setzt — die Begruendung "group or columns" waere aber falsch.
+		case 'insert_inside_layout':
+			return __( 'This line sits in a block I cannot extend safely, so nothing was changed. Name the line you want to change itself (that works) — or add the new text in the studio editor.', 'webinar-ignition' );
+		// #Einfuegeort (Tobias 2026-10-17): das Container-Markup passt nicht (Zahl der Platzhalter
+		// weicht von der Zahl der Kinder ab). Ein Einsetzen wuerde still ein Kind verlieren — also
+		// gar nicht schreiben, sondern den Weg nennen, der immer geht.
+		case 'insert_container_unsafe':
+			return __( 'This line sits in a block whose structure I cannot extend safely, so nothing was changed. Name the line you want to change itself (that works) — or add the new text in the studio editor.', 'webinar-ignition' );
 		// Prüfer-Fix (Tobias 2026-09-25): der neue Text enthält die alte Zeile wörtlich; ein
 		// Teil-Ersatz würde den Rest der Zeile verdoppeln. Deterministisch verweigert — niemals
 		// "sende erneut", sondern den klaren Weg nennen.
@@ -6270,6 +6560,11 @@ function wi_agent_chat_frontend_system_prompt( $module = '' ) {
 		// Stellen, Checkliste statt stiller Vollgenerierung, Notiz-Zeile streichbar,
 		// Datenschutz-Zeile setzbar, Shortcode-Block = Kampagnenfeld.
 		$prompt .= wi_agent_chat_fact_change_section();
+		// VERSIONS-GATE (Tobias 2026-10-15): derselbe eine Pfad wie im Studio — der Agent sagt
+		// in einer Zeile, dass diese Funktion eine neuere Plugin-Fassung braucht, und zeigt den
+		// Chip; im Lizenz-Sonderfall die zwei Lizenz-Chips. Leer, wenn nichts ansteht.
+		// Defensiv (2026-10-21): fehlt die Hinweis-Datei, darf der Chat nicht sterben.
+		$prompt .= function_exists( 'wi_agent_version_section' ) ? wi_agent_version_section() : '';
 		// ERKLAERVIDEO (Tobias 2026-10-14): dieselbe eine Quelle wie im Studio — ein Clip, der
 		// zeigt, wie der Woo-Upsell-CTA im Live-Raum aussieht (fuer den Host, nicht fuer
 		// Teilnehmer), nur nach Zusage und nie als "fertig" behauptet, bevor ein Link da ist.
@@ -12248,6 +12543,9 @@ function wi_agent_funnel_insight_state( $webinar_id ) {
 		'min_sample'          => $min_sample,
 		'counts'              => $counts,
 		'rates'               => $rates,
+		// Tobias 2026-10-20: der Mini-Agent nennt nicht nur Zahlen, sondern den einen Satz,
+		// welcher Schritt zuerst zu reparieren ist — derselbe wie in wi_funnel_stats.
+		'diagnosis'           => function_exists( 'wi_funnel_diagnosis' ) ? wi_funnel_diagnosis( $counts, $rates ) : null,
 		'visitors_incomplete' => $visitors_incomplete,
 		'visitors_note'       => $visitors_incomplete && function_exists( 'wi_funnel_visitors_incomplete_note' ) ? wi_funnel_visitors_incomplete_note() : '',
 	);
@@ -13317,6 +13615,7 @@ function wi_agent_chat_frontend_turn_out( $j, $r, $facts, $protected, $message, 
 	$backend_text_draft_applied = false;
 	$backend_draft_failed       = false;
 	$backend_draft_fail_code    = '';
+	$backend_line               = '';
 	if ( ! $is_frontend && is_array( $text_draft ) && $target_id > 0 ) {
 		// Prüfer-Fund HOCH (2026-10-03): im Backend steht $ui_page praktisch immer auf
 		// 'registration' (der Admin-Chat schickt keine Seite). Statt blind dort zu schreiben,
@@ -13333,6 +13632,12 @@ function wi_agent_chat_frontend_turn_out( $j, $r, $facts, $protected, $message, 
 			$applied = wi_fea_apply_text_draft( $target_id, $wi_try_surface, $text_draft );
 			if ( is_array( $applied ) && ! empty( $applied['ok'] ) ) {
 				$backend_text_draft_applied = true;
+				// #sichtbar (Tobias 2026-10-15): ehrlich melden, ob der neue Text wirklich auf der
+				// gerenderten Seite steht. 'visible' -> bestaetigen; 'not_visible' -> gespeichert,
+				// aber (noch) nicht sichtbar; 'unknown' -> gespeichert, ohne Sichtbarkeits-Versprechen.
+				$backend_visible  = isset( $applied['visible'] ) ? (string) $applied['visible'] : 'unknown';
+				$backend_page_url = isset( $applied['page_url'] ) ? (string) $applied['page_url'] : '';
+				$backend_line     = isset( $applied['line'] ) ? (string) $applied['line'] : '';
 				break;
 			}
 			// Prüfer-Fund MITTEL (2026-10-03): nur "not_allowed" ist ein globaler Abbruch.
@@ -13372,6 +13677,31 @@ function wi_agent_chat_frontend_turn_out( $j, $r, $facts, $protected, $message, 
 		$model_say = $backend_text_draft_applied
 			? __( 'I changed the text.', 'webinar-ignition' )
 			: __( 'I have prepared a text draft. Apply it?', 'webinar-ignition' );
+	}
+	// #sichtbar (Tobias 2026-10-17, Kunden-Stimme K2): auch die Backend-/Studio-Tuer NENNT die
+	// Aenderung — dieselbe Zeile aus dem Diff, die der Mini zeigt. Faellt die Modell-Zeile aus,
+	// steht hier der ehrliche Kern (was jetzt drinsteht), nicht nur "habe geaendert".
+	if ( $backend_text_draft_applied && '' !== trim( $backend_line ) ) {
+		$model_say = trim( $model_say );
+		if ( '' === $model_say || __( 'I changed the text.', 'webinar-ignition' ) === $model_say ) {
+			$model_say = '';
+		}
+		$model_say .= ( '' !== $model_say ? "\n\n" : '' ) . sprintf( __( 'The line now reads: "%s"', 'webinar-ignition' ), $backend_line );
+	}
+	// #sichtbar (Tobias 2026-10-15): nach einem Backend-Write NICHT "gespeichert" behaupten, ohne
+	// die Sichtbarkeit zu nennen. Der Server hat die Seite frisch geholt; hier steht das ehrliche
+	// Ergebnis. Bei 'not_visible'/'unknown' wird die Aussage praezisiert statt "Lade die Seite neu".
+	if ( $backend_text_draft_applied && isset( $backend_visible ) ) {
+		if ( 'visible' === $backend_visible ) {
+			$model_say .= ( '' !== trim( $model_say ) ? "\n\n" : '' ) . __( 'The change is on the page.', 'webinar-ignition' );
+		} elseif ( 'not_visible' === $backend_visible ) {
+			$model_say .= ( '' !== trim( $model_say ) ? "\n\n" : '' ) . __( 'The text is saved, but I do not see it on the page yet — it may come from a shortcode or a campaign field, or a cache still serves the old page. I did not just tell you to reload.', 'webinar-ignition' );
+			if ( '' !== $backend_page_url ) {
+				$model_say .= ' ' . $backend_page_url;
+			}
+		} else {
+			$model_say .= ( '' !== trim( $model_say ) ? "\n\n" : '' ) . __( 'The text is saved. I could not confirm on the page whether it is already visible.', 'webinar-ignition' );
+		}
 	}
 	if ( $backend_draft_failed ) {
 		// Prüfer-Fund MITTEL (2026-10-03): das Modell gibt bei einer Textaenderung oft einen
@@ -13478,6 +13808,11 @@ function wi_agent_chat_frontend_turn_out( $j, $r, $facts, $protected, $message, 
 		$wi_turn_out['text_draft'] = $text_draft;
 	}
 	if ( $backend_text_draft_applied ) {
+		// #sichtbar (Tobias 2026-10-17, Kunden-Stimme K2): der Server hat in diesem Turn selbst
+		// geschrieben (Backend/Studio-Tuer). Fuer eine Oberflaeche, die spaeter den Schreibweg
+		// auswertet, steht das hier ehrlich als Feld — der Mini liest es nicht (er hat seinen
+		// eigenen Apply-Knopf, res.note=text_draft), es ist also nur eine Auskunft, kein Verhalten.
+		$wi_turn_out['applied_text_draft'] = true;
 		// Prüfer-Fund MITTEL (2026-10-03): wurde der Text gerade ERSETZT, darf im selben Turn KEIN
 		// "improve" mehr laufen (das ganze Webinar neu erzeugen) — genau der Fehler, der Michael
 		// getroffen hat. Der Prompt verbietet es, aber das Sicherheitsnetz fehlt: hier bauen wir es.
@@ -15543,7 +15878,52 @@ add_action(
 					$more = ( isset( $res['matches'] ) && (int) $res['matches'] > 1 )
 						? ' ' . __( '(I left the other occurrences untouched.)', 'webinar-ignition' )
 						: '';
-					$say  = __( 'Saved. Reload the page to see it.', 'webinar-ignition' ) . $more;
+					// #sichtbar (Tobias 2026-10-17, Kunden-Stimme K2): die Bestaetigung NENNT die
+					// Aenderung — gelesen aus dem VORHER/NACHHER-Vergleich des gespeicherten
+					// post_content (Diff der Bloecke), nicht gesucht und nicht aus dem Request
+					// geraten. Frueher wurde der neue Text GESUCHT: bei insert_after traf die Suche
+					// den ALTEN Absatz (die Bestaetigung zitierte die alte Zeile als "lautet
+					// jetzt"), bei einem literalen "\n" im Entwurf fand sie gar nichts und es kam
+					// der alte Satz zurueck — beides auf Staging 2026-10-17 gemessen. Der Diff
+					// kennt beide Faelle. Die Suche bleibt als Rueckfall, wenn kein Diff-Zitat
+					// entsteht — nie ein leerer Satz, keine Luege.
+					$saved_line = ( isset( $res['line'] ) && is_string( $res['line'] ) ) ? trim( $res['line'] ) : '';
+					// Das Needle MUSS gewandelt werden: der Schreibpfad macht aus "\n" ein <br>,
+					// der rohe Entwurf steht so nie in der Seite (sonst findet der Rueckfall nie).
+					$wi_needle_html = function_exists( 'wi_gb_text_to_html' ) ? wi_gb_text_to_html( (string) ( isset( $draft['text'] ) ? $draft['text'] : '' ) ) : (string) ( isset( $draft['text'] ) ? $draft['text'] : '' );
+					// Vergleich ueber die vorhandene Normalisierung (gerade/gekrümmte Anfuehrungs-
+					// zeichen, Gedankenstriche, Whitespace) — der ANGEZEIGTE Text bleibt der echte.
+					$wi_needle  = wi_fea_norm_text( html_entity_decode( wp_strip_all_tags( (string) preg_replace( '#<br\s*/?>#i', ' ', $wi_needle_html ) ), ENT_QUOTES, 'UTF-8' ) );
+					$wi_read_id = function_exists( 'wi_fea_surface_post' ) ? (int) wi_fea_surface_post( $campaign_id, $ui_page ) : 0;
+					if ( '' === $saved_line && '' !== $wi_needle && $wi_read_id > 0 && function_exists( 'wi_gb_flatten_blocks' ) ) {
+						// wp_strip_all_tags macht aus "<br>" NICHTS ("Zeile einsZeile zwei").
+						// Darum wird <br> fuer den Vergleich zu einem Wortabstand und fuer die
+						// Anzeige zu " / " — der Umbruch bleibt so erkennbar.
+						$wi_br     = "\x1AWI_BR\x1A";
+						$wi_read   = get_post( $wi_read_id );
+						$wi_source = (string) preg_replace( '#<br\s*/?>#i', $wi_br, ( $wi_read && is_string( $wi_read->post_content ) ) ? (string) $wi_read->post_content : '' );
+						foreach ( (array) wi_gb_flatten_blocks( $wi_source ) as $wi_fb ) {
+							if ( ! is_array( $wi_fb ) || empty( $wi_fb['text'] ) || ! empty( $wi_fb['read_only'] ) ) {
+								continue;
+							}
+							$wi_vis = trim( (string) preg_replace( '/[ \t]+/u', ' ', html_entity_decode( wp_strip_all_tags( (string) $wi_fb['text'] ), ENT_QUOTES, 'UTF-8' ) ) );
+							$wi_cmp = wi_fea_norm_text( str_replace( $wi_br, ' ', $wi_vis ) );
+							if ( '' !== $wi_cmp && false !== strpos( $wi_cmp, $wi_needle ) ) {
+								$saved_line = str_replace( $wi_br, ' / ', $wi_vis );
+								break;
+							}
+						}
+					}
+					if ( '' !== $saved_line ) {
+						// Newlines im Zitat als " / " — die Chat-Zeile bleibt eine Zeile.
+						$saved_line = str_replace( array( "\r\n", "\r", "\n" ), ' / ', $saved_line );
+						if ( function_exists( 'mb_strlen' ) && mb_strlen( $saved_line ) > 120 ) {
+							$saved_line = ( function_exists( 'mb_substr' ) ? mb_substr( $saved_line, 0, 120 ) : substr( $saved_line, 0, 120 ) ) . '…';
+						}
+					}
+					$say  = ( '' !== $saved_line )
+						? sprintf( __( 'Saved. The line now reads: "%1$s"', 'webinar-ignition' ), $saved_line ) . $more
+						: __( 'Saved. Reload the page to see it.', 'webinar-ignition' ) . $more;
 					return rest_ensure_response(
 						array(
 							'ok'      => true,

@@ -42,6 +42,54 @@ body.op3-editor .wi-builder-panel__overlay,
 	z-index: 1000009;
 }
 
+/*
+ * 2026-10-21 (Michael, OptimizePress): in a full-screen builder the panel must never sit over
+ * the builder's own chrome. Collapsed it is a bar along the bottom centre (clear of OP's right
+ * rail and of the WP admin menu on the left); opened it becomes a centred dialog, so it covers
+ * the canvas on purpose and closes back to the bar.
+ */
+body.op-editor-active .wi-builder-panel-root,
+body.op3-builder-active .wi-builder-panel-root,
+body.op3-editor .wi-builder-panel-root,
+.wi-builder-panel-root.is-op-builder {
+	right: auto;
+	left: 50%;
+	transform: translateX(-50%);
+	max-width: calc(100vw - 32px);
+}
+
+body.op-editor-active .wi-builder-panel-root.is-open,
+body.op3-builder-active .wi-builder-panel-root.is-open,
+body.op3-editor .wi-builder-panel-root.is-open,
+.wi-builder-panel-root.is-op-builder.is-open {
+	bottom: auto;
+	top: 50%;
+	transform: translate(-50%, -50%);
+	width: min(560px, calc(100vw - 40px));
+}
+
+body.op-editor-active .wi-builder-panel-root.is-open .wi-builder-panel,
+body.op3-builder-active .wi-builder-panel-root.is-open .wi-builder-panel,
+body.op3-editor .wi-builder-panel-root.is-open .wi-builder-panel,
+.wi-builder-panel-root.is-op-builder.is-open .wi-builder-panel {
+	max-height: min(72vh, 720px);
+}
+
+.wi-builder-panel-root {
+	max-height: calc(100vh - 32px);
+}
+
+.wi-builder-panel-root .wi-builder-panel {
+	display: flex;
+	flex-direction: column;
+	max-height: calc(100vh - 32px);
+}
+
+.wi-builder-panel-root .wi-builder-panel__body {
+	max-height: min(70vh, 640px);
+	overflow-y: auto;
+}
+
 .wi-builder-panel__notice {
 	position: fixed;
 	top: 16px;

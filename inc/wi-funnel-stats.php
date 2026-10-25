@@ -2156,3 +2156,79 @@ require_once __DIR__ . '/wi-dashboard-async.php';
 
 // P3: host admin-bar strip.
 require_once __DIR__ . '/wi-funnel-host-strip.php';
+
+/**
+ * Welcher Schritt ist zuerst zu reparieren? (Tobias 2026-10-20)
+ *
+ * Kein Modell, keine Erfindung: Es gewinnt die Stufe mit dem groessten absoluten Verlust in
+ * PERSONEN (from_count - to_count) — dort haengen die meisten Leute, nicht dort, wo der
+ * Prozentwert am schoensten aussieht. Tie-Break ist der niedrigere Prozentwert.
+ * Unter `min_sample` (Standard 20 in der Vorstufe) sagt die Antwort ehrlich "zu wenig Daten".
+ *
+ * @param array<string,int>    $counts Ausgabe von wi_funnel_counts().
+ * @param array<string,array>  $rates  Ausgabe von WI_Capability_Kernel::funnel_stats_rates().
+ * @return array<string,mixed>
+ */
+function wi_funnel_diagnosis( $counts, $rates ) {
+	$copy = array(
+		'visited_to_registered' => 'Traffic is there, the registration page is not: %1$s visitors, %2$s registrations (%3$s%%). Fix the registration page and the offer on it first, not the traffic.',
+		'registered_to_attended' => 'Registrations are fine, attendance is not: %2$s of %1$s came live (%3$s%%). Work on the reminder cadence and the date, not on new traffic.',
+		'attended_to_stayed'     => 'People come but leave early: %2$s of %1$s stayed long enough (%3$s%%). The first minutes of the room are the fix.',
+		'stayed_to_offer_shown'  => 'People stay, but the offer never reaches them: %2$s of %1$s saw it (%3$s%%). Move the offer earlier in the room.',
+		'offer_shown_to_clicked' => 'The offer is seen but not clicked: %2$s of %1$s clicked (%3$s%%). Price, wording or the button is the fix.',
+		'clicked_to_purchased'   => 'They click, they do not buy: %2$s of %1$s bought (%3$s%%). The checkout inside the room is the fix.',
+	);
+	$best = null;
+	if ( is_array( $rates ) ) {
+		foreach ( $copy as $step => $unused ) {
+			if ( empty( $rates[ $step ] ) || ! is_array( $rates[ $step ] ) ) {
+				continue;
+			}
+			$r = $rates[ $step ];
+			if ( empty( $r['enough_data'] ) || ! isset( $r['from_count'], $r['to_count'] ) ) {
+				continue;
+			}
+			$loss = (int) $r['from_count'] - (int) $r['to_count'];
+			if ( $loss < 1 ) {
+				continue;
+			}
+			$percent = isset( $r['percent'] ) ? (float) $r['percent'] : 0.0;
+			if ( null === $best || $loss > $best['loss'] || ( $loss === $best['loss'] && $percent < $best['percent'] ) ) {
+				$best = array(
+					'weakest_step' => $step,
+					'from_stage'   => isset( $r['from_stage'] ) ? (string) $r['from_stage'] : '',
+					'to_stage'     => isset( $r['to_stage'] ) ? (string) $r['to_stage'] : '',
+					'from_count'   => (int) $r['from_count'],
+					'to_count'     => (int) $r['to_count'],
+					'percent'      => round( $percent, 1 ),
+					'loss'         => $loss,
+				);
+			}
+		}
+	}
+
+	if ( null === $best ) {
+		return array(
+			'enough_data'  => false,
+			'weakest_step' => '',
+			'sentence'     => 'Not enough people in the earlier steps yet — no recommendation from a handful of visitors. Wait for at least 20 in the step you want to judge.',
+		);
+	}
+
+	return array(
+		'enough_data'  => true,
+		'weakest_step' => $best['weakest_step'],
+		'from_stage'   => $best['from_stage'],
+		'to_stage'     => $best['to_stage'],
+		'from_count'   => $best['from_count'],
+		'to_count'     => $best['to_count'],
+		'percent'      => $best['percent'],
+		'loss'         => $best['loss'],
+		'sentence'     => sprintf(
+			$copy[ $best['weakest_step'] ],
+			number_format_i18n( $best['from_count'] ),
+			number_format_i18n( $best['to_count'] ),
+			number_format_i18n( $best['percent'], 1 )
+		),
+	);
+}

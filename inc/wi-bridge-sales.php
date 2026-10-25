@@ -51,7 +51,7 @@ function wi_bridge_sales_key( $campaign_id, $order_id ) {
  * @param array  $coupon_codes Coupon codes used (may be empty).
  * @return bool True when newly stored, false on duplicate, unpaid or bad input.
  */
-function wi_bridge_sales_record( $campaign_id, $order_id, $total, $currency = '', $lead_hash = '', $coupon_codes = array(), $paid = false ) {
+function wi_bridge_sales_record( $campaign_id, $order_id, $total, $currency = '', $lead_hash = '', $coupon_codes = array(), $paid = false, $items = array() ) {
 	$key = wi_bridge_sales_key( $campaign_id, $order_id );
 	if ( '' === $key ) {
 		return false;
@@ -73,6 +73,9 @@ function wi_bridge_sales_record( $campaign_id, $order_id, $total, $currency = ''
 		// order reached processing/completed; on-hold/pending/cancelled/failed stay open. The
 		// total keeps the full sum (the "overall worth"), `paid` the money that really came in.
 		'paid'      => (bool) $paid,
+		// Stufen-Verteilung (Tobias 2026-10-20): was in der Bestellung steckt. Alte Zeilen haben
+		// das Feld nicht — jede Auswertung behandelt das als "unbekannt", nie als 0 Euro.
+		'items'     => wi_bridge_sales_clean_items( $items ),
 		'created'   => time(),
 	);
 
@@ -83,6 +86,171 @@ function wi_bridge_sales_record( $campaign_id, $order_id, $total, $currency = ''
 
 	wi_bridge_sales_invalidate( $campaign_id );
 	return true;
+}
+
+/**
+ * Positionen einer Bestellung bereinigen (Tobias 2026-10-20): nur Skalare, hoechstens 50 Zeilen,
+ * jeder Betrag auf zwei Stellen gerundet.
+ *
+ * @param mixed $items Roh-Liste aus dem Sale-Payload.
+ * @return array<int,array{product_id:int,name:string,qty:int,total:float}>
+ */
+function wi_bridge_sales_clean_items( $items ) {
+	if ( ! is_array( $items ) ) {
+		return array();
+	}
+	$out = array();
+	foreach ( $items as $item ) {
+		if ( ! is_array( $item ) || count( $out ) >= 50 ) {
+			continue;
+		}
+		$out[] = array(
+			'product_id' => isset( $item['product_id'] ) ? absint( $item['product_id'] ) : 0,
+			'name'       => isset( $item['name'] ) ? sanitize_text_field( (string) $item['name'] ) : '',
+			'qty'        => isset( $item['qty'] ) ? max( 1, (int) $item['qty'] ) : 1,
+			'total'      => isset( $item['total'] ) ? round( (float) $item['total'], 2 ) : 0.0,
+		);
+	}
+	return $out;
+}
+
+/**
+ * Verkaufte Stufen eines Webinars: je Produkt Anzahl und Betrag (Tobias 2026-10-20).
+ *
+ * Grundlage ist dieselbe Sale-Zeile wie `wi_bridge_sales_totals()`, damit Summe und Verteilung
+ * nie auseinanderlaufen. Erstattungen werden je Bestellung abgezogen (netto). Zeilen ohne
+ * Positionen (Bestellungen vor dieser Aenderung) landen unter "unknown" — sichtbar, nicht
+ * verschwiegen.
+ *
+ * @param int $campaign_id Campaign id.
+ * @return array{rows:array<int,array<string,mixed>>,unknown:array{count:int,total:float},currency:string}
+ */
+function wi_bridge_sales_by_product( $campaign_id ) {
+	$campaign_id = absint( $campaign_id );
+	$empty       = array( 'rows' => array(), 'unknown' => array( 'count' => 0, 'total' => 0.0 ), 'currency' => '' );
+	if ( $campaign_id < 1 ) {
+		return $empty;
+	}
+
+	$refunds = wi_bridge_refunds_by_order( $campaign_id );
+	$out     = $empty;
+	$seen    = array();
+
+	foreach ( wi_bridge_sales_rows( 'wi_bridge_sale_' . $campaign_id . '_' ) as $row ) {
+		$order_id = isset( $row['order_id'] ) ? (string) $row['order_id'] : '';
+		if ( '' === $order_id || isset( $seen[ $order_id ] ) ) {
+			continue;
+		}
+		$seen[ $order_id ] = true;
+
+		$refund = isset( $refunds[ $order_id ] ) ? (float) $refunds[ $order_id ] : 0.0;
+		if ( isset( $row['total'] ) && round( (float) $row['total'] - $refund, 2 ) <= 0 ) {
+			continue; // Voll erstattet: kein Geld, keine Stufe.
+		}
+
+		$code = ! empty( $row['currency'] ) ? (string) $row['currency'] : '-';
+		if ( '' === $out['currency'] ) {
+			$out['currency'] = $code;
+		}
+
+		$items = ( isset( $row['items'] ) && is_array( $row['items'] ) ) ? $row['items'] : array();
+		if ( empty( $items ) ) {
+			$out['unknown']['count']++;
+			$out['unknown']['total'] = round( $out['unknown']['total'] + (float) ( isset( $row['total'] ) ? $row['total'] : 0 ) - $refund, 2 );
+			continue;
+		}
+
+		// Erstattung anteilig auf die Positionen verteilen, damit die Summe der Stufen stimmt.
+		$order_total = (float) ( isset( $row['total'] ) ? $row['total'] : 0 );
+		$factor      = ( $order_total > 0 ) ? max( 0.0, ( $order_total - $refund ) / $order_total ) : 1.0;
+
+		foreach ( $items as $item ) {
+			$name = isset( $item['name'] ) ? (string) $item['name'] : '';
+			$pid  = isset( $item['product_id'] ) ? absint( $item['product_id'] ) : 0;
+			$key  = $pid > 0 ? (string) $pid : 'n' . substr( md5( $name ), 0, 8 );
+			$line = round( (float) ( isset( $item['total'] ) ? $item['total'] : 0 ) * $factor, 2 );
+			if ( ! isset( $out['rows'][ $key ] ) ) {
+				$out['rows'][ $key ] = array(
+					'product_id' => $pid,
+					'name'       => $name,
+					'count'      => 0,
+					'total'      => 0.0,
+					'currency'   => $code,
+				);
+			}
+			$out['rows'][ $key ]['count'] += isset( $item['qty'] ) ? max( 1, (int) $item['qty'] ) : 1;
+			$out['rows'][ $key ]['total']  = round( $out['rows'][ $key ]['total'] + $line, 2 );
+		}
+	}
+
+	// Groesster Umsatz zuerst — die Leiter von oben nach unten.
+	$rows = array_values( $out['rows'] );
+	usort(
+		$rows,
+		static function ( $a, $b ) {
+			if ( (float) $a['total'] === (float) $b['total'] ) {
+				return (int) $b['count'] <=> (int) $a['count'];
+			}
+			return (float) $b['total'] <=> (float) $a['total'];
+		}
+	);
+	$out['rows'] = $rows;
+	return $out;
+}
+
+/**
+ * Was EIN Lead gekauft hat: Betrag, Anzahl Bestellungen und Produktnamen je lead_hash
+ * (Tobias 2026-10-20). Grundlage sind dieselben Sale-Zeilen wie die Summe; Erstattungen sind
+ * abgezogen. Nur fuer die Lead-Liste gedacht — sie haengt an derselben Lizenz (export_leads).
+ *
+ * @param int $campaign_id Campaign id.
+ * @return array<string,array{spent:float,currency:string,orders:int,products:string[]}>
+ */
+function wi_bridge_sales_by_lead( $campaign_id ) {
+	$campaign_id = absint( $campaign_id );
+	if ( $campaign_id < 1 ) {
+		return array();
+	}
+	$refunds = wi_bridge_refunds_by_order( $campaign_id );
+	$out     = array();
+	$seen    = array();
+
+	foreach ( wi_bridge_sales_rows( 'wi_bridge_sale_' . $campaign_id . '_' ) as $row ) {
+		$order_id = isset( $row['order_id'] ) ? (string) $row['order_id'] : '';
+		if ( '' === $order_id || isset( $seen[ $order_id ] ) ) {
+			continue;
+		}
+		$seen[ $order_id ] = true;
+
+		$hash = isset( $row['lead_hash'] ) ? preg_replace( '/[^A-Za-z0-9]/', '', (string) $row['lead_hash'] ) : '';
+		if ( '' === $hash ) {
+			continue;
+		}
+		$refund = isset( $refunds[ $order_id ] ) ? (float) $refunds[ $order_id ] : 0.0;
+		$net    = round( (float) ( isset( $row['total'] ) ? $row['total'] : 0 ) - $refund, 2 );
+
+		if ( ! isset( $out[ $hash ] ) ) {
+			$out[ $hash ] = array(
+				'spent'    => 0.0,
+				'currency' => ! empty( $row['currency'] ) ? (string) $row['currency'] : '',
+				'orders'   => 0,
+				'products' => array(),
+			);
+		}
+		if ( $net > 0 ) {
+			$out[ $hash ]['spent'] = round( $out[ $hash ]['spent'] + $net, 2 );
+			$out[ $hash ]['orders']++;
+		}
+		$items = ( isset( $row['items'] ) && is_array( $row['items'] ) ) ? $row['items'] : array();
+		foreach ( $items as $item ) {
+			$name = isset( $item['name'] ) ? (string) $item['name'] : '';
+			if ( '' !== $name && ! in_array( $name, $out[ $hash ]['products'], true ) ) {
+				$out[ $hash ]['products'][] = $name;
+			}
+		}
+	}
+
+	return $out;
 }
 
 /**

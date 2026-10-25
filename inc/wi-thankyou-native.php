@@ -197,6 +197,20 @@ if ( ! function_exists( 'wi_ty_native_ensure_globals' ) ) {
 	 */
 	function wi_ty_native_ensure_globals( $webinar_data ) {
 		global $webinarignition_global_templates_vars, $webinarignition_ty_templates_vars;
+		/*
+		 * 2026-10-21 (Michael / OptimizePress): a TY shortcode can render on a page that the
+		 * page-level TY enqueue does not recognise (not the campaign's registered custom TY,
+		 * no dedicated template). Then nothing enqueued the thank-you bundle: the countdown
+		 * came out as raw text ("6 / Tage / 3 / Stunden") and the ticket lost its layout.
+		 * Rule: the shortcode carries its own styles, once per request.
+		 */
+		static $wi_ty_sc_assets_done = false;
+		if ( ! $wi_ty_sc_assets_done ) {
+			$wi_ty_sc_assets_done = true;
+			if ( class_exists( 'WebinarignitionPowerupsShortcodes' ) && method_exists( 'WebinarignitionPowerupsShortcodes', 'webinarignition_enqueue_thankyou_page_script' ) ) {
+				WebinarignitionPowerupsShortcodes::webinarignition_enqueue_thankyou_page_script( $webinar_data );
+			}
+		}
 		$cid = isset( $webinar_data->id ) ? (int) $webinar_data->id : 0;
 		$current = isset( $webinarignition_global_templates_vars['webinar_id'] )
 			? (int) $webinarignition_global_templates_vars['webinar_id']

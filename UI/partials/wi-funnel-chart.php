@@ -187,6 +187,63 @@ $wi_mod_class = ( $wi_compact ? ' wi-funnel-chart--compact' : '' ) . ' is-collap
 			?>
 		<p class="wi-funnel-chart__sales" role="note" style="margin:0 0 4px;font-weight:600;"><?php echo esc_html( $wi_bridge_sales_text ); ?></p>
 		<?php endforeach; ?>
+		<?php
+		// Angebots-Stufen + Diagnose (Tobias 2026-10-20): „welche Stufe hat verkauft" und
+		// „was zuerst reparieren". Dieselbe Wahrheit wie wi_get_revenue/wi_funnel_stats.
+		$wi_tiers = function_exists( 'wi_bridge_sales_by_product' ) ? wi_bridge_sales_by_product( $wi_funnel_campaign_id ) : array();
+		if ( ! empty( $wi_tiers['rows'] ) ) :
+			?>
+		<ul class="wi-funnel-chart__tiers" role="list" style="margin:0 0 4px;padding:0;list-style:none;font-size:12px;line-height:1.5;">
+			<?php foreach ( (array) $wi_tiers['rows'] as $wi_tier ) : ?>
+			<li>
+				<?php
+				echo esc_html(
+					sprintf(
+						/* translators: 1: quantity, 2: product name, 3: formatted amount */
+						__( '%1$s × %2$s · %3$s', 'webinar-ignition' ),
+						number_format_i18n( (int) $wi_tier['count'] ),
+						(string) $wi_tier['name'],
+						function_exists( 'wi_bridge_sales_money' )
+							? wi_bridge_sales_money( (float) $wi_tier['total'], (string) $wi_tier['currency'] )
+							: number_format_i18n( (float) $wi_tier['total'], 2 ) . ' ' . (string) $wi_tier['currency']
+					)
+				);
+				?>
+			</li>
+			<?php endforeach; ?>
+			<?php if ( ! empty( $wi_tiers['unknown']['count'] ) ) : ?>
+			<li class="wi-funnel-chart__tiers-unknown" style="opacity:.7;">
+				<?php
+				echo esc_html(
+					sprintf(
+						/* translators: 1: count, 2: amount, 3: currency */
+						__( '%1$s older orders without product data · %2$s %3$s', 'webinar-ignition' ),
+						number_format_i18n( (int) $wi_tiers['unknown']['count'] ),
+						number_format_i18n( (float) $wi_tiers['unknown']['total'], 2 ),
+						(string) ( $wi_tiers['currency'] ? $wi_tiers['currency'] : '' )
+					)
+				);
+				?>
+			</li>
+			<?php endif; ?>
+		</ul>
+		<?php endif; ?>
+		<?php
+		if ( function_exists( 'wi_funnel_diagnosis' ) && function_exists( 'wi_agent_funnel_insight_state' ) ) {
+			// Raten kommen aus derselben Quelle wie das Werkzeug; die Diagnose steht schon fertig
+			// im Agent-Zustand (eine Wahrheit, keine zweite Rechnung).
+			$wi_fx_state = wi_agent_funnel_insight_state( $wi_funnel_campaign_id );
+			$wi_fx_diag  = isset( $wi_fx_state['diagnosis'] ) ? (array) $wi_fx_state['diagnosis'] : array();
+			if ( ! empty( $wi_fx_diag['sentence'] ) ) :
+				?>
+		<p class="wi-funnel-chart__diagnosis" role="note" style="margin:0 0 6px;font-size:12px;">
+			<strong><?php esc_html_e( 'Fix this first:', 'webinar-ignition' ); ?></strong>
+			<?php echo esc_html( (string) $wi_fx_diag['sentence'] ); ?>
+		</p>
+				<?php
+			endif;
+		}
+		?>
 		<?php if ( ! $wi_compact ) : ?>
 		<div class="wi-funnel-chart__modes" role="group" aria-label="<?php esc_attr_e( 'Funnel range', 'webinar-ignition' ); ?>">
 			<button type="button" class="wi-funnel-chart__mode is-active" data-mode="lifetime" title="<?php esc_attr_e( 'All time for this campaign', 'webinar-ignition' ); ?>"><?php esc_html_e( 'Lifetime', 'webinar-ignition' ); ?></button>

@@ -841,6 +841,23 @@ if ( ! function_exists( 'wi_cache_compat_extra_purge' ) ) {
 			wpfc_clear_all_cache( true );
 		}
 
+		// WP-Optimize (Tobias 2026-10-15): fehlte hier — gemessen auf Michael
+		// (lebedeinenlebenstraum.com, einziger Cache-Plugin = wp-optimize, Header
+		// "wpo-cache-status: cached"). Ohne diesen Zweig blieb nach einem Schreibvorgang die
+		// gecachte alte Seite stehen -> "Gespeichert, aber fuer den Host unsichtbar".
+		// get_page_cache()->purge() ist die offizielle API; wpo_cache_flush() als Rueckfall.
+		if ( class_exists( 'WP_Optimize' ) ) {
+			if ( function_exists( 'wpo_cache_flush' ) ) {
+				wpo_cache_flush();
+			}
+			if ( is_callable( array( WP_Optimize(), 'get_page_cache' ) ) ) {
+				$wi_wpo_pc = WP_Optimize()->get_page_cache();
+				if ( $wi_wpo_pc && is_callable( array( $wi_wpo_pc, 'purge' ) ) ) {
+					$wi_wpo_pc->purge();
+				}
+			}
+		}
+
 		// Cache Enabler. Its full purge walks every cached URL through url_to_postid(),
 		// which dereferences $wp_rewrite. That global only exists from 'init' on, so a purge
 		// triggered earlier (plugins_loaded) fatals the whole site — measured 2026-09-10 on

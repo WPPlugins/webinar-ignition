@@ -432,15 +432,51 @@ body#webinarignition_console .dashTopBTN.success:focus {
 	color: #fff !important;
 }
 
-/* --- CTA-Zeilen (Live-CTAs-Tab): warme Flaeche statt grau --- */
-body#webinarignition_console .auto_action_header,
+/* --- CTA-Zeilen (Live-CTAs-Tab): gleiches Akkordeon wie der
+ *     "WooCommerce, Shops und externe CTAs"-Block (Tobias 2026-10-08).
+ *     Vorher: eckiger grauer Kopf (.auto_action_header #ebebeb) mit 10px
+ *     Padding, Body ohne Luft. Jetzt: Creme-Kasten, Flammen-Rand, Radius 8px,
+ *     Kopf im Summary-Look, Body mit Padding wie .wi-woo-cta-body. */
 body#webinarignition_console .additional_auto_action_item {
 	background-color: var(--wi-cream-2) !important;
-	border-color: var(--wi-cream-line) !important;
+	border: 1px solid var(--wi-cream-line) !important;
+	border-radius: 8px !important;
+	overflow: hidden;
+	margin-bottom: 12px !important;
 }
-body#webinarignition_console .auto_action_body {
-	background-color: var(--wi-cream) !important;
+
+body#webinarignition_console .auto_action_header {
+	background-color: var(--wi-cream-2) !important;
+	border: 0 !important;
+	border-bottom: 1px solid var(--wi-cream-line) !important;
+	border-radius: 0 !important;
+	padding: 12px 16px !important;
+}
+
+body#webinarignition_console .auto_action_header h4 {
+	margin: 0 !important;
+	padding-right: 200px;
+	font-size: 15px !important;
+	font-weight: 700 !important;
 	color: var(--wi-ink) !important;
+}
+
+/* Der Titel im Kopf traegt dieselbe warme Grau-Note wie der Woo-CTA-Titel. */
+body#webinarignition_console .auto_action_header h4 .index_holder,
+body#webinarignition_console .auto_action_header h4 .cta_position_desc_holder {
+	color: var(--wi-ink-soft);
+}
+
+body#webinarignition_console .auto_action_body {
+	background-color: var(--wi-cream-2) !important;
+	color: var(--wi-ink) !important;
+	padding: 12px 16px 4px !important;
+}
+
+/* Die Pfeile zum Ein-/Ausklappen in Flammenfarbe statt Grau. */
+body#webinarignition_console .auto_action_header .icon-arrow-up,
+body#webinarignition_console .auto_action_header .icon-arrow-down {
+	color: var(--wi-brand) !important;
 }
 
 /* --- Trigger/Prev/Next-Balken im Prompter --- */
@@ -727,4 +763,137 @@ body#webinarignition_console .statsTitleCopy p {
 
 body#webinarignition_console .statsTitle br {
 	display: none !important;
+}
+
+/* =====================================================================
+ * 7.20 Frage-Aktionen: Loeschen / Antworten sichtbar machen (Tobias 2026-10-08)
+ *
+ *    Gemessen auf Staging: .questionBlockIcons hatte color #373C44 auf
+ *    background #F0F0F0 — Kontrast ~1,7:1. WCAG verlangt fuer grafische
+ *    Elemente mindestens 3:1; im Screenshot war kaum zu erkennen, was
+ *    "loeschen" und was "antworten" ist.
+ *    Jetzt: je Aktion ein eigener, klar sichtbarer Knopf mit Flammen-Rand.
+ *    Die Unterscheidung loeschen/antworten kommt ueber das Icon UND die
+ *    Hover-Farbe (rot bzw. gruen) — Farbe allein traegt die Bedeutung nicht.
+ * ===================================================================== */
+body#webinarignition_console .questionActions {
+	background-color: transparent !important;
+}
+
+body#webinarignition_console .questionBlockIcons {
+	color: var(--wi-ink) !important;
+	background-color: var(--wi-cream-3) !important;
+	border: 1px solid var(--wi-cream-line) !important;
+	border-radius: 6px;
+	margin-left: 6px;
+	padding: 8px 10px;
+}
+
+body#webinarignition_console .questionBlockIcons i,
+body#webinarignition_console .questionBlockIcons svg {
+	color: var(--wi-ink) !important;
+	fill: var(--wi-ink) !important;
+}
+
+body#webinarignition_console .questionBlockIcons:hover {
+	border-color: var(--wi-brand) !important;
+}
+
+body#webinarignition_console .questionBlockIcons.qbi-remove:hover {
+	background-color: #b32d2e !important;
+	color: #fff !important;
+}
+
+body#webinarignition_console .questionBlockIcons.qbi-remove:hover i,
+body#webinarignition_console .questionBlockIcons.qbi-remove:hover svg {
+	color: #fff !important;
+	fill: #fff !important;
+}
+
+body#webinarignition_console .questionBlockIcons.qbi-reply:hover,
+body#webinarignition_console .questionBlockIcons.qbi-answer:hover {
+	background-color: #1e7a45 !important;
+	color: #fff !important;
+}
+
+body#webinarignition_console .questionBlockIcons.qbi-reply:hover i,
+body#webinarignition_console .questionBlockIcons.qbi-reply:hover svg,
+body#webinarignition_console .questionBlockIcons.qbi-answer:hover i,
+body#webinarignition_console .questionBlockIcons.qbi-answer:hover svg {
+	color: #fff !important;
+	fill: #fff !important;
+}
+
+/* --- #urabfrage (Tobias 2026-10-17): Frage 1 ist die ADRESSE.
+ *     Die Frage stand vorher als Radioknopf-Trio oben; jetzt steht das Feld zuerst, der erkannte
+ *     Satz (#wiwcc-site-kind) direkt darunter, und die drei Wege liegen eingeklappt darunter
+ *     ("Erkannt anders? Selbst einstellen") — der Host muss nicht wählen, was WI ihm sagen kann.
+ *     Erscheinung: dieselbe Creme/Flammen-Sprache wie die übrige Konsole, keine neue Palette. */
+body#webinarignition_console .wi-woo-cta-step .wi-woo-cta-q {
+	display: block;
+	margin: 0 0 8px;
+	font-size: 15px;
+	font-weight: 700;
+	color: var(--wi-ink);
+}
+body#webinarignition_console #wiwcc-shopurl-wrap {
+	margin: 0 0 10px;
+}
+body#webinarignition_console #wiwcc-shopurl-wrap input[type="text"] {
+	width: 100%;
+	max-width: 720px;
+}
+body#webinarignition_console #wiwcc-site-kind {
+	display: block;
+	margin: 6px 0 10px;
+	padding: 8px 12px;
+	border-left: 3px solid var(--wi-brand);
+	border-radius: 6px;
+	background: var(--wi-cream-2);
+	color: var(--wi-ink);
+	font-size: 13px;
+	line-height: 1.45;
+}
+body#webinarignition_console #wiwcc-site-kind.is-own,
+body#webinarignition_console #wiwcc-site-kind.is-other,
+body#webinarignition_console #wiwcc-site-kind.is-external {
+	border-left-color: var(--wi-brand);
+}
+body#webinarignition_console #wiwcc-site-kind.is-unknown {
+	border-left-color: #b8860b;
+}
+body#webinarignition_console .wi-woo-cta-ways {
+	margin: 0 0 12px;
+	border: 1px solid var(--wi-cream-line);
+	border-radius: 8px;
+	background: var(--wi-cream-2);
+}
+body#webinarignition_console .wi-woo-cta-ways > summary {
+	cursor: pointer;
+	padding: 9px 14px;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--wi-ink-soft);
+	list-style: none;
+}
+body#webinarignition_console .wi-woo-cta-ways > summary::-webkit-details-marker {
+	display: none;
+}
+body#webinarignition_console .wi-woo-cta-ways > summary::before {
+	content: "\25B8";
+	display: inline-block;
+	margin-right: 7px;
+	color: var(--wi-brand);
+	transition: transform .15s ease;
+}
+body#webinarignition_console .wi-woo-cta-ways[open] > summary::before {
+	transform: rotate(90deg);
+}
+body#webinarignition_console .wi-woo-cta-ways .wi-woo-cta-radio {
+	display: block;
+	padding: 4px 14px 4px 30px;
+	font-size: 13px;
+}
+body#webinarignition_console .wi-woo-cta-ways .wi-woo-cta-radio:last-child {
+	padding-bottom: 12px;
 }
