@@ -9,12 +9,50 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+if ( ! function_exists( 'wi_asset_build_stamp' ) ) {
+	/**
+	 * Build stamp of one delivered file: the first 8 hex digits of its md5.
+	 *
+	 * Why not the file's mtime (Tobias 2026-11-08): mtime is not part of the file. A deploy that
+	 * copies a file with rsync -a, a restored backup or a checkout keeps the old timestamp, and a
+	 * file whose CONTENT changed then kept its old ?ver. Measured twice in one day: the server ran
+	 * an old inc/lp/js/registration-page.js under ?ver=4.27.1 while the repo had a new one, so a
+	 * browser that had the file never asked again.
+	 *
+	 * The hash is read from the file itself, memoized for the request (26 call sites, one stat
+	 * each) and refreshed only when the plugin version changes, because the value cannot change
+	 * without the file changing.
+	 *
+	 * @param string $relative_path Path relative to WEBINARIGNITION_PATH, e.g. 'assets/foo.js'.
+	 * @return string 8 hex digits, or '' when the file is not readable.
+	 */
+	function wi_asset_build_stamp( $relative_path = '' ) {
+		static $memo = array();
+		if ( ! is_string( $relative_path ) || '' === $relative_path || ! defined( 'WEBINARIGNITION_PATH' ) ) {
+			return '';
+		}
+		$relative_path = ltrim( $relative_path, '/' );
+		if ( isset( $memo[ $relative_path ] ) ) {
+			return $memo[ $relative_path ];
+		}
+		$full = WEBINARIGNITION_PATH . $relative_path;
+		if ( ! is_readable( $full ) ) {
+			$memo[ $relative_path ] = '';
+			return '';
+		}
+		$hash = @md5_file( $full ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a broken file must not break the page.
+		$memo[ $relative_path ] = is_string( $hash ) && '' !== $hash ? substr( $hash, 0, 8 ) : '';
+		return $memo[ $relative_path ];
+	}
+}
+
 if ( ! function_exists( 'wi_asset_version' ) ) {
 	/**
 	 * Version string for wp_enqueue_* / wp_register_* $ver parameter.
 	 *
-	 * Default: WEBINARIGNITION_VERSION (busts browser/CDN cache once per release).
-	 * Optional: when WEBINARIGNITION_DEV_MODE is true and $relative_path is set, append filemtime.
+	 * The version is `<plugin version>.<build stamp>`: the release version keeps a human anchor,
+	 * the content hash makes the URL change exactly when the file changes. No file time, in any
+	 * mode, because a file time is not part of the file.
 	 *
 	 * @param string $relative_path Path relative to WEBINARIGNITION_PATH, e.g. 'assets/foo.js'.
 	 * @return string
@@ -27,25 +65,58 @@ if ( ! function_exists( 'wi_asset_version' ) ) {
 			return $base . $suffix;
 		}
 
-		if (
-			defined( 'WEBINARIGNITION_DEV_MODE' )
-			&& WEBINARIGNITION_DEV_MODE
-			&& is_string( $relative_path )
-			&& '' !== $relative_path
-			&& defined( 'WEBINARIGNITION_PATH' )
-		) {
-			$full = WEBINARIGNITION_PATH . ltrim( $relative_path, '/' );
-			if ( is_readable( $full ) ) {
-				$m = (int) filemtime( $full );
-				if ( $m > 0 ) {
-					return $base . '-' . (string) $m;
-				}
-			}
+		$stamp = wi_asset_build_stamp( $relative_path );
+		if ( '' !== $stamp ) {
+			return $base . '.' . $stamp;
 		}
 
 		return $base;
 	}
 }
+
+if ( ! function_exists( 'wi_asset_stamp_url' ) ) {
+	/**
+	 * Put the build stamp of OUR file on an enqueued script or style URL.
+	 *
+	 * One filter instead of twenty call sites: `class-frontend-scripts.php` alone passes
+	 * WEBINARIGNITION_VERSION to about twenty wp_register_* calls, and the release version only
+	 * changes on a release. So a file that changed without a release kept its old ?ver and a
+	 * browser that had it never asked again (measured twice on 2026-11-08). Only URLs that point
+	 * into this plugin are touched, every foreign URL is returned unchanged.
+	 *
+	 * @param string $src    Asset URL.
+	 * @param string $handle Optional handle (unused, kept for the filter signature).
+	 * @return string
+	 */
+	function wi_asset_stamp_url( $src, $handle = '' ) {
+		if ( ! is_string( $src ) || '' === $src ) {
+			return $src;
+		}
+		if ( ! defined( 'WEBINARIGNITION_URL' ) || ! defined( 'WEBINARIGNITION_PATH' ) ) {
+			return $src;
+		}
+		$base_url = (string) WEBINARIGNITION_URL;
+		if ( '' === $base_url || 0 !== strpos( $src, $base_url ) ) {
+			return $src;
+		}
+		$relative = ltrim( substr( $src, strlen( $base_url ) ), '/' );
+		if ( '' === $relative ) {
+			return $src;
+		}
+		$path = $relative;
+		$cut  = strcspn( $path, '?#' );
+		$path = substr( $path, 0, $cut );
+		$stamp = wi_asset_build_stamp( $path );
+		if ( '' === $stamp ) {
+			return $src;
+		}
+		$version = ( defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1' ) . '.' . $stamp;
+		$clean   = remove_query_arg( 'ver', $src );
+		return add_query_arg( 'ver', rawurlencode( $version ), $clean );
+	}
+}
+add_filter( 'script_loader_src', 'wi_asset_stamp_url', 20, 2 );
+add_filter( 'style_loader_src', 'wi_asset_stamp_url', 20, 2 );
 
 if ( ! function_exists( 'wi_run_version_change_cache_purge' ) ) {
 	/**
@@ -312,31 +383,17 @@ add_action( 'admin_post_wi_whats_new_dismiss', 'wi_whats_new_dismiss_handler' );
 
 if ( ! function_exists( 'wi_fingerprint_asset_version' ) ) {
 	/**
-	 * Cache-busting version token derived from filemtime (safe for prod).
+	 * Cache-busting version token for one file, from its content.
 	 *
-	 * Use for high-churn assets where nginx may serve stale copies even when
-	 * WEBINARIGNITION_VERSION is OPcached or CDN-pinned on unrelated pages.
+	 * Same stamp as wi_asset_version(), without the release prefix. Kept for the call sites that
+	 * already use it; a file time is deliberately not used (see wi_asset_build_stamp()).
 	 *
 	 * @param string $relative_path Path relative to WEBINARIGNITION_PATH, e.g. 'assets/foo.js'.
 	 * @return string
 	 */
 	function wi_fingerprint_asset_version( $relative_path = '' ) {
-		$base = defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1';
-
-		if ( ! is_string( $relative_path ) || '' === $relative_path || ! defined( 'WEBINARIGNITION_PATH' ) ) {
-			return $base;
-		}
-
-		$full = WEBINARIGNITION_PATH . ltrim( $relative_path, '/' );
-		if ( ! is_readable( $full ) ) {
-			return $base;
-		}
-
-		$m = (int) filemtime( $full );
-		if ( $m <= 0 ) {
-			return $base;
-		}
-
-		return $base . '-' . (string) $m;
+		$base  = defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1';
+		$stamp = wi_asset_build_stamp( $relative_path );
+		return '' !== $stamp ? $base . '-' . $stamp : $base;
 	}
 }

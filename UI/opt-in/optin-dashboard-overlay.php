@@ -19,7 +19,7 @@ $wi_overlay_dismiss_url = function_exists( 'wi_optin_overlay_close_url' )
 
 $wi_overlay_close_label = _x( 'Not right now', 'admin_marketing', 'webinar-ignition' );
 ?>
-<div class="wi-optin-overlay" id="wi-optin-overlay" role="dialog" aria-modal="true" aria-label="<?php echo esc_attr( __( 'Opt-in 4 success', 'webinar-ignition' ) ); ?>">
+<div class="wi-optin-overlay" id="wi-optin-overlay" role="dialog" aria-modal="true" aria-label="<?php echo esc_attr( __( 'Connect site', 'webinar-ignition' ) ); ?>">
 	<div class="wi-optin-overlay__backdrop" data-wi-optin-overlay-close></div>
 	<div class="wi-optin-overlay__panel" role="document">
 		<a class="wi-optin-overlay__x" href="<?php echo esc_url( $wi_overlay_dismiss_url ); ?>" data-wi-optin-overlay-close>

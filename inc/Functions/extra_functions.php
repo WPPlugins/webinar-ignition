@@ -366,18 +366,27 @@ function webinarignition_export_leads() {
 		}
 	}
 
-	// Paid licence only — the trial deliberately cannot export. See wi_license_can_export_leads().
-	if ( function_exists( 'wi_license_can_export_leads' ) && ! wi_license_can_export_leads() ) {
-		$wi_export_denied = _x(
-			'Downloading your registrant list needs an active paid licence. Your registrants stay right here in this webinar — nothing is lost, and the download unlocks the moment your licence is active.',
-			'admin_marketing',
-			'webinar-ignition'
-		);
+	// Paid licence only — the trial deliberately cannot export. One gate, deny by default
+	// (inc/wi-export-gate.php): a missing gate file blocks the download instead of opening it.
+	if ( ! wi_export_is_allowed() ) {
+		$wi_export_denied = wi_export_gate_is_broken()
+			? __(
+				'The registrant download is switched off right now because a plugin file did not load. Nothing is lost: upload the plugin files of this version once more and the download works again.',
+				'webinar-ignition'
+			)
+			: _x(
+				'Downloading your registrant list needs an active paid licence. Your registrants stay in this webinar and nothing is lost. As soon as your licence is active, the download works.',
+				'admin_marketing',
+				'webinar-ignition'
+			);
 		if ( wp_doing_ajax() ) {
 			wp_send_json_error( array( 'message' => $wi_export_denied ), 403 );
 			wp_die();
 		}
-		wp_die( esc_html( $wi_export_denied ) );
+		// The console button submits a real form to admin-post.php, so this is the door a host
+		// really hits. wp_die() answers 500 by default, which reads as "the site broke".
+		// A refused download is a 403, like the AJAX door next to it.
+		wp_die( esc_html( $wi_export_denied ), '', array( 'response' => 403 ) );
 	}
 
 	require_once WEBINARIGNITION_PATH . 'inc/ex/ex.php';
@@ -840,17 +849,14 @@ if ( ! function_exists( 'wi_get_lp_optin_privacy_policy_label_html' ) ) {
  * Does this registration have to prove its e-mail address before the thank-you page?
  *
  * Order, unchanged: the campaign's own answer wins ('yes' -> on, 'no' -> off), then the global
- * setting, and only then the new default.
+ * setting, and only then the default.
  *
- * CHANGED 2026-10-16 (Tobias, Kunden-Datenleck) — the last fallback was 0 (off) and is now 1 (on).
- * Tobias' reason: the registration is the most valuable step of the whole funnel, and nobody may
- * reach customer data without proof. Honest about the consequence: this DOES change behaviour for
- * campaigns that were never asked the question — `webinarignition_email_verification` was never
- * answered on their site, so they got "no confirmation" up to now and now get the code modal before
- * the thank-you page. That is deliberate. A host who does not want it answers 'no' on the campaign
- * (this campaign-level switch stays readable in the campaign UI), a site that wants it off for
- * everything keeps the global general-settings switch at off — an explicitly stored 0 keeps working
- * exactly as before, only the never-answered case flips.
+ * CHANGED 2026-11-03 (Tobias): the last fallback is 0 (off) again, it was 1 (on) from 2026-10-16.
+ * Reason: the admin tab "General" reads the same switch with a default of 0 (inc/menu.php), so a
+ * site that never saved that tab showed "off" in the admin while the runtime did the opposite. A
+ * never answered switch now means what the admin shows. The one case that always asks for the code
+ * is an address that already belongs to a WordPress account, and that case lives in
+ * wi_registration_email_verification_required() right below.
  *
  * @param object $webinarData Campaign row.
  * @return bool
@@ -865,11 +871,39 @@ function webinarignition_is_email_verification_enabled( $webinarData ) {
 		}
 	}
 
-	// 2026-10-16: default 0 (off) -> 1 (on). An explicitly saved 0/1 in the general settings is
-	// returned unchanged; only a site that never answered gets the confirmation now.
-	$webinarignition_email_verification = get_option( 'webinarignition_email_verification', 1 );
+	// 2026-11-03: default 1 (on) -> 0 (off), so the runtime agrees with the admin switch. An
+	// explicitly saved 0/1 in the general settings is returned unchanged.
+	$webinarignition_email_verification = get_option( 'webinarignition_email_verification', 0 );
 
 	return ( 1 == $webinarignition_email_verification );
+}
+
+if ( ! function_exists( 'wi_registration_email_verification_required' ) ) {
+	/**
+	 * Does this registration have to prove its e-mail address before the lead is created?
+	 *
+	 * One case always needs the code: the address already belongs to a WordPress account. Then
+	 * somebody could be claiming an identity that is not new. Every other address follows the
+	 * switch: the campaign answer first ('yes' / 'no'), then the general settings.
+	 *
+	 * @param object $webinar_data Campaign row.
+	 * @param string $email        Address the visitor typed.
+	 * @return bool
+	 */
+	function wi_registration_email_verification_required( $webinar_data, $email = '' ) {
+		// A signed-in visitor is already proven: the page never asked them for a code, and a host
+		// testing in his own browser must not be sent one. This is the same rule the page data
+		// already uses ( `! is_user_logged_in()` ), now on the side that decides.
+		if ( is_user_logged_in() ) {
+			return false;
+		}
+
+		$email = sanitize_email( (string) $email );
+		if ( '' !== $email && is_email( $email ) && email_exists( $email ) ) {
+			return true;
+		}
+		return webinarignition_is_email_verification_enabled( $webinar_data );
+	}
 }
 
 
@@ -2725,6 +2759,93 @@ function wi_participant_campaign_duration_minutes( $webinar_data ) {
 	return max( 1, $d > 0 ? $d : 60 );
 }
 
+if ( ! function_exists( 'wi_live_attendance_window_state' ) ) {
+	/**
+	 * Where is the clock relative to a live webinar?
+	 *
+	 * One rule for every attendance writer (room enter, 30s watch, page leave, funnel
+	 * promotion, replay): before the start nobody has attended yet, after the end the
+	 * live event is over. Both were leaks until 2026-11-04: a registrant who opened
+	 * the countdown page was counted as attended (Michael, lebedeinenlebenstraum.com,
+	 * 12 of 64 leads before the webinar had started).
+	 *
+	 * 'before'    = before webinar_event_start_gmt — no live attendance.
+	 * 'live'      = inside [start, start + duration] — live attendance allowed.
+	 * 'after'     = after start + duration — live attendance closed, replay only.
+	 * 'evergreen' = AUTO campaign, its own per-lead schedule decides.
+	 * 'unknown'   = no usable schedule; keep the legacy behaviour instead of blocking.
+	 *
+	 * @param object   $webinar_data Campaign row.
+	 * @param int|null $now          Unix timestamp, defaults to time().
+	 * @return string before|live|after|evergreen|unknown
+	 */
+	function wi_live_attendance_window_state( $webinar_data, $now = null ) {
+		if ( ! is_object( $webinar_data ) ) {
+			return 'unknown';
+		}
+		if ( function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data ) ) {
+			return 'evergreen';
+		}
+
+		$start_ts = 0;
+		if ( class_exists( 'WiEventSchedule' ) ) {
+			$start = WiEventSchedule::from_campaign_live( $webinar_data );
+			if ( $start instanceof DateTimeInterface ) {
+				$start_ts = (int) $start->getTimestamp();
+			}
+		}
+		if ( $start_ts < 1 && ! empty( $webinar_data->webinar_event_start_gmt ) ) {
+			$parsed = strtotime( (string) $webinar_data->webinar_event_start_gmt . ' UTC' );
+			if ( false !== $parsed ) {
+				$start_ts = (int) $parsed;
+			}
+		}
+		if ( $start_ts < 1 ) {
+			return 'unknown';
+		}
+
+		$duration = wi_participant_campaign_duration_minutes( $webinar_data );
+		$end_ts   = $start_ts + ( max( 1, (int) $duration ) * 60 );
+		$now      = ( null === $now ) ? time() : (int) $now;
+
+		if ( $now < $start_ts ) {
+			return 'before';
+		}
+		if ( $now > $end_ts ) {
+			return 'after';
+		}
+		return 'live';
+	}
+}
+
+if ( ! function_exists( 'wi_live_attendance_allowed' ) ) {
+	/**
+	 * May a live attendance fact be written right now?
+	 *
+	 * Evergreen (its per-lead schedule) and unknown schedules keep working as before.
+	 *
+	 * @param object   $webinar_data Campaign row.
+	 * @param int|null $now          Unix timestamp.
+	 * @return bool
+	 */
+	function wi_live_attendance_allowed( $webinar_data, $now = null ) {
+		return in_array( wi_live_attendance_window_state( $webinar_data, $now ), array( 'live', 'evergreen', 'unknown' ), true );
+	}
+}
+
+if ( ! function_exists( 'wi_live_replay_allowed' ) ) {
+	/**
+	 * May a replay fact be written right now? Only once the live event is over.
+	 *
+	 * @param object   $webinar_data Campaign row.
+	 * @param int|null $now          Unix timestamp.
+	 * @return bool
+	 */
+	function wi_live_replay_allowed( $webinar_data, $now = null ) {
+		return in_array( wi_live_attendance_window_state( $webinar_data, $now ), array( 'after', 'evergreen', 'unknown' ), true );
+	}
+}
+
 /**
  * Sanitize minutes-after-start stored on a question row (reject NaN / non-numeric).
  *
@@ -2973,6 +3094,9 @@ function wi_lead_resolve_email( $lead_row, $webinar_data = null ) {
  * @return bool
  */
 function wi_qa_lid_hash_is_valid( $lid ) {
+	if ( function_exists( 'wi_lid_is_hash' ) ) {
+		return wi_lid_is_hash( $lid );
+	}
 	$lid = trim( (string) $lid );
 	return 40 === strlen( $lid ) && (bool) preg_match( '/^[a-f0-9]{40}$/i', $lid );
 }
@@ -3894,12 +4018,152 @@ function wi_host_preview_lid() {
 }
 
 /**
+ * Ist der Wert eine Teilnehmer-Kennung, also ein 40-Hex-Hash?
+ *
+ * Eine rohe Zahlen-ID ist kein Beleg für Identität (siehe wi_resolve_participant_lead()) und
+ * zählt hier nicht. Eine Stelle für die Regel, damit Leser und Prüfung nicht auseinanderlaufen.
+ *
+ * @param mixed $value Kandidat aus dem Aufruf.
+ * @return bool
+ */
+function wi_participant_request_value_is_hash( $value ) {
+	if ( ! is_scalar( $value ) ) {
+		return false;
+	}
+	$value = trim( (string) $value );
+	if ( '' === $value ) {
+		return false;
+	}
+	if ( function_exists( 'wi_lid_is_hash' ) ) {
+		return wi_lid_is_hash( $value );
+	}
+	return 40 === strlen( $value ) && (bool) preg_match( '/^[a-f0-9]{40}$/i', $value );
+}
+
+/**
+ * Teilnehmer-Kennung aus dem laufenden Aufruf, oder '' wenn keine da ist.
+ *
+ * Eine Stelle für den Zugriff auf die Superglobalen, damit die Prüfungen darunter nicht jede für
+ * sich liest. Drei Namen, in dieser Reihenfolge, je zuerst GET, dann POST:
+ *
+ *   - `lid`:        der Teilnehmerlink selbst (`?lid=<40-hex>&wi_state=live`), auch im Cookie-Fall.
+ *   - `lead_id`:    die AJAX-Endpunkte des Raums schicken die Kennung so (inc/callback.php:10252,
+ *                   10286, 10324, 10367; inc/assets/class-frontend-scripts.php). Ohne diesen Namen
+ *                   wäre der Besuch des Administrators in genau dem Aufruf unerkannt geblieben, der
+ *                   den Lead-Status schreibt (gemessen auf QA 2026-11-03).
+ *   - `lead`:       der Funnel-Handler schickt die Kennung so (assets/wi-funnel-events.js:19).
+ *
+ * Nur ein 40-Hex-Hash gilt. Ein Kandidat, der kein Hash ist, wird übersprungen und der nächste
+ * Name probiert; Zahlen-IDs sind kein Beleg für Identität.
+ *
+ * @return string 40-Hex-Hash oder ''.
+ */
+function wi_participant_test_request_lid() {
+	// Nur vergleichen, nie speichern: der Hash bleibt unverändert, damit die Prüfung stimmt.
+	// phpcs:disable WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- reiner Hash-Vergleich, kein Speichern.
+	foreach ( array( 'lid', 'lead_id', 'lead' ) as $wi_key ) {
+		$wi_value = '';
+		if ( isset( $_GET[ $wi_key ] ) && is_scalar( $_GET[ $wi_key ] ) ) {
+			$wi_value = trim( (string) wp_unslash( $_GET[ $wi_key ] ) );
+		} elseif ( isset( $_POST[ $wi_key ] ) && is_scalar( $_POST[ $wi_key ] ) ) {
+			$wi_value = trim( (string) wp_unslash( $_POST[ $wi_key ] ) );
+		}
+		if ( wi_participant_request_value_is_hash( $wi_value ) ) {
+			return $wi_value;
+		}
+	}
+	// phpcs:enable
+
+	return '';
+}
+
+/**
+ * Testet der angemeldete Seiten-Administrator gerade einen echten Teilnehmerlink?
+ *
+ * Der Host klickt denselben Link, den ein Teilnehmer bekommt (`?lid=<40-hex>&wi_state=live`),
+ * um zu sehen, was der Teilnehmer sieht. Ohne diese Ausnahme stuft
+ * wi_participant_lead_is_foreign_for_current_host() den fremden Lead als fremd ein, der Raum
+ * zeigt „Dieser Link ist nicht mehr gültig“, und der Besuch landet in der Teilnahme-Zahl.
+ *
+ * Bewusst nur `manage_options` (§15): ein Redakteur behält seine eigene Teilnehmer-Identität,
+ * die Rolle `webinarignition_host` bleibt gesperrt. Die Ausnahme hängt an der Lid aus dem
+ * AUFRUF, nicht am Hash der aufgelösten Zeile: der ist nach dem Auflösen immer 40-hex und würde
+ * die Prüfung auf „ist Administrator“ schrumpfen lassen, also auch für Aufrufer ohne
+ * Teilnehmerlink gelten (Kalender-Export, inc/wi-frontend-functions.php). Wird ein Lid
+ * übergeben, muss es GENAU die Lid des Aufrufs sein; ein Administrator mit `?lid=<hash>` kann
+ * damit nicht beliebige andere Leads als Test deklarieren.
+ *
+ * Der Schreib-Schutz wi_participant_cookie_block_foreign_host() bleibt absichtlich unberührt:
+ * hier wird LESEN und NICHT-ZÄHLEN erlaubt, niemals das Schreiben einer fremden Identität in
+ * den Browser des Administrators.
+ *
+ * @param string|null $lid Zu prüfender Lead-Hash; ohne Angabe genügt ein Teilnehmerlink im Aufruf.
+ * @return bool True nur für einen Administrator mit echtem Teilnehmerlink im Aufruf.
+ */
+function wi_request_is_admin_participant_test( $lid = null ) {
+	if ( ! function_exists( 'is_user_logged_in' ) || ! is_user_logged_in() ) {
+		return false;
+	}
+	if ( ! function_exists( 'user_can' ) || ! user_can( get_current_user_id(), 'manage_options' ) ) {
+		return false;
+	}
+	$wi_request_lid = wi_participant_test_request_lid();
+	if ( '' === $wi_request_lid ) {
+		return false;
+	}
+	if ( null === $lid ) {
+		return true;
+	}
+	if ( ! is_scalar( $lid ) ) {
+		return false;
+	}
+	return 0 === strcasecmp( trim( (string) $lid ), $wi_request_lid );
+}
+
+/**
+ * Gehört diese Lead-Zeile dem angemeldeten Benutzer?
+ *
+ * Vergleich über die E-Mail. Der eigene Lead ist ein echter Teilnehmer-Besuch und darf nicht als
+ * Host-Test durchgehen, sonst bliebe die eigene Anmeldung ungezählt. Fehlt die Adresse auf einer
+ * der beiden Seiten, ist die Frage nicht beantwortbar und die Antwort bleibt false (kein stiller
+ * Treffer über einen leeren Wert).
+ *
+ * @param object $lead  Aufgelöste Lead-Zeile.
+ * @param string $email Bereits aufgelöste Adresse (leer = aus der Zeile lesen).
+ * @return bool
+ */
+function wi_lead_row_belongs_to_current_user( $lead, $email = '' ) {
+	if ( ! is_object( $lead ) || ! function_exists( 'is_user_logged_in' ) || ! is_user_logged_in() ) {
+		return false;
+	}
+	$wi_user       = function_exists( 'wp_get_current_user' ) ? wp_get_current_user() : null;
+	$wi_own_email  = ( is_object( $wi_user ) && isset( $wi_user->user_email ) ) ? sanitize_email( (string) $wi_user->user_email ) : '';
+	$wi_lead_email = '' !== (string) $email
+		? sanitize_email( (string) $email )
+		: ( isset( $lead->email ) ? sanitize_email( (string) $lead->email ) : '' );
+	if ( '' === $wi_own_email || '' === $wi_lead_email ) {
+		return false;
+	}
+	return 0 === strcasecmp( $wi_own_email, $wi_lead_email );
+}
+
+/**
  * Skip lead_status DB writes during admin/host preview AJAX.
  *
  * @param mixed $lead_id POST lead_id (numeric id or hash).
  * @return bool
  */
 function wi_ajax_skip_lead_status_write( $lead_id = null ) {
+	// Host-Test (2026-11-03): ein Administrator, der einen echten Teilnehmerlink öffnet, schreibt
+	// keinen Status. Die Prüfung hängt am GEPRÜFTEN Lead: übergeben wird die Lead-Kennung des
+	// Aufrufs (die Aufrufer in inc/callback.php reichen `lead_id` aus dem Formular weiter), und
+	// wi_request_is_admin_participant_test() akzeptiert sie nur, wenn sie genau die Lid des
+	// Aufrufs ist. Ein Administrator mit `?lid=<hash>` kann damit keinen fremden `lead_id`
+	// stilllegen, und ohne übergebene Kennung wird nichts übersprungen.
+	if ( null !== $lead_id && function_exists( 'wi_request_is_admin_participant_test' )
+		&& wi_request_is_admin_participant_test( $lead_id ) ) {
+		return true;
+	}
 	if ( isset( $_POST['is_preview_page'] ) && wp_validate_boolean( wp_unslash( $_POST['is_preview_page'] ) ) ) {
 		return true;
 	}
@@ -4380,5 +4644,279 @@ if ( ! function_exists( 'wi_campaign_merge_form_save' ) ) {
 
 		$result['object'] = $merged;
 		return $result;
+	}
+}
+
+if ( ! function_exists( 'wi_campaign_field_labels' ) ) {
+	/**
+	 * Feldnamen einer Kampagne in der Webinarsprache, Schluessel = Lead-Meta-Schluessel.
+	 *
+	 * Warum das nicht aus der Lead-Meta kommt: die Anmeldung schickt das sichtbare Label des
+	 * Formulars mit, und eine Browser-Uebersetzung schreibt dann Arabisch (oder jede andere
+	 * Sprache) dauerhaft in die Daten. Anzeige und CSV-Export lesen deshalb diesen Katalog,
+	 * das gespeicherte Label bleibt nur Rueckfall fuer unbekannte Schluessel
+	 * (Tobias 2026-10-30).
+	 *
+	 * @param object $webinar_data Campaign data.
+	 * @return array<string,string> slug => label
+	 */
+	function wi_campaign_field_labels( $webinar_data ) {
+		$labels = array();
+		if ( ! is_object( $webinar_data ) ) {
+			return $labels;
+		}
+		$applang = isset( $webinar_data->webinar_lang ) ? (string) $webinar_data->webinar_lang : '';
+		$order   = ( isset( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fields_order ) ) ? $webinar_data->ar_fields_order : array();
+
+		// Die Texte unten laufen durch __(): ohne feste Sprache gilt die Sprache der Verwaltung,
+		// und ein englisches Webinar bekam deutsche Feldnamen ("Vorname"), ein japanisches
+		// japanische (gemessen 2026-10-31). Deshalb wird die Sprache der Kampagne fuer die
+		// Dauer dieser Funktion festgehalten, genau wie in webinarignition_ar_field_translated_name().
+		// Hat die Kampagne keine eigene Sprachdatei (Quellsprache Englisch), bleiben die Texte
+		// ENGLISCH, egal welche Sprache die Verwaltung gerade geladen hat. Ohne das bekam ein
+		// englisches Webinar "Vorname" und ein japanisches japanische Namen (2026-10-31).
+		$wi_label_is_source_lang = true;
+		if ( '' !== $applang && class_exists( 'WebinarignitionManager' ) ) {
+			$wi_probe = WebinarignitionManager::webinarignition_resolve_participant_locale( $applang );
+			$wi_label_is_source_lang = ( '' === $wi_probe || 'en_US' === $wi_probe || 'en' === substr( $wi_probe, 0, 2 ) );
+		}
+		$wi_txt = function ( $text ) use ( $wi_label_is_source_lang ) {
+			return $wi_label_is_source_lang ? $text : __( $text, 'webinar-ignition' );
+		};
+
+		$wi_label_lock    = null;
+		$wi_label_restore = '';
+		if ( '' !== $applang && class_exists( 'WebinarignitionManager' ) ) {
+			$wi_target_locale = WebinarignitionManager::webinarignition_resolve_participant_locale( $applang );
+			if ( '' !== $wi_target_locale && function_exists( 'determine_locale' ) && $wi_target_locale !== determine_locale() ) {
+				$wi_label_restore = determine_locale();
+				$wi_label_lock    = function () use ( $wi_target_locale ) {
+					return $wi_target_locale;
+				};
+				add_filter( 'determine_locale', $wi_label_lock, 99999 );
+				WebinarignitionManager::webinarignition_load_participant_textdomain( $applang );
+			}
+		}
+
+		foreach ( $order as $ar_field ) {
+			$slug  = '';
+			$label = '';
+			switch ( $ar_field ) {
+				case 'ar_name':
+					$slug  = 'optName';
+					// Standardname statt des Formular-Platzhalters ("Enter first name"): der Kopf
+					// der CSV und die Auswahl beim Zuordnen lesen denselben Text, so passt der
+					// Import ohne Handarbeit (Tobias 2026-10-30).
+					$label = $wi_label_is_source_lang ? 'First Name' : WebinarignitionManager::webinarignition_ar_field_translated_name( 'optName', $applang );
+					break;
+				case 'ar_lname':
+					$slug  = 'optLName';
+					$label = $wi_label_is_source_lang ? 'Last Name' : WebinarignitionManager::webinarignition_ar_field_translated_name( 'optLName', $applang );
+					break;
+				case 'ar_email':
+					$slug  = 'optEmail';
+					$label = $wi_label_is_source_lang ? 'Email' : WebinarignitionManager::webinarignition_ar_field_translated_name( 'optEmail', $applang );
+					break;
+				case 'ar_phone':
+					$slug  = 'optPhone';
+					$label = $wi_label_is_source_lang ? 'Phone Number' : WebinarignitionManager::webinarignition_ar_field_translated_name( 'optPhone', $applang );
+					break;
+				case 'ar_salutation':
+					$slug  = 'optSalutation';
+					$label = $wi_txt( 'Title' );
+					break;
+				case 'ar_reason':
+					$slug  = 'optReason';
+					$label = $wi_txt( 'Participation Reason' );
+					break;
+				case 'ar_privacy_policy':
+					$slug  = 'optGDPR_PP';
+					$label = ! empty( $webinar_data->lp_optin_privacy_policy ) ? wp_strip_all_tags( (string) $webinar_data->lp_optin_privacy_policy ) : __( 'Privacy Policy', 'webinar-ignition' );
+					break;
+				case 'ar_terms_and_conditions':
+					$slug  = 'optGDPR_TC';
+					$label = ! empty( $webinar_data->lp_optin_terms_and_conditions ) ? wp_strip_all_tags( (string) $webinar_data->lp_optin_terms_and_conditions ) : __( 'Terms and Conditions', 'webinar-ignition' );
+					break;
+				case 'ar_mailing_list':
+					$slug  = 'optGDPR_ML';
+					$label = ! empty( $webinar_data->lp_optin_mailing_list ) ? wp_strip_all_tags( (string) $webinar_data->lp_optin_mailing_list ) : __( 'Mailing list', 'webinar-ignition' );
+					break;
+				default:
+					if ( preg_match( '/^ar_custom_([0-9]{1,2})$/', (string) $ar_field, $m ) ) {
+						$index        = (int) $m[1];
+						$label_prop   = 'lp_optin_custom_' . $index;
+						$slug         = 'optCustom_' . $index;
+						$label        = isset( $webinar_data->{$label_prop} ) ? trim( wp_strip_all_tags( (string) $webinar_data->{$label_prop} ) ) : '';
+						if ( '' === $label ) {
+							/* translators: %d: number of the campaign's custom form field. */
+							$label = sprintf( $wi_txt( 'Custom field %d' ), $index );
+						}
+					}
+					break;
+			}
+			if ( '' !== $slug && '' !== $label && ! isset( $labels[ $slug ] ) ) {
+				$labels[ $slug ] = $label;
+			}
+		}
+
+		if ( null !== $wi_label_lock ) {
+			remove_filter( 'determine_locale', $wi_label_lock, 99999 );
+			if ( '' !== $wi_label_restore ) {
+				WebinarignitionManager::webinarignition_load_participant_textdomain( $wi_label_restore );
+			}
+		}
+
+		return $labels;
+	}
+}
+
+if ( ! function_exists( 'wi_lead_field_label' ) ) {
+	/**
+	 * Anzeigename eines Lead-Feldes in der Webinarsprache.
+	 *
+	 * Bekannter Schluessel: Katalog der Kampagne. Unbekannter Schluessel: das gespeicherte Label
+	 * (Rueckfall), damit nichts verschwindet, was wir nicht kennen.
+	 *
+	 * @param string $field_name   Lead-meta key (optName, optCustom_15, ...).
+	 * @param object $webinar_data Campaign data.
+	 * @param string $stored_label Label as stored with the lead (may be translated by a browser).
+	 * @return string
+	 */
+	function wi_lead_field_label( $field_name, $webinar_data, $stored_label = '' ) {
+		$field_name = (string) $field_name;
+		static $cache = array();
+		$cache_key = is_object( $webinar_data ) && isset( $webinar_data->id ) ? (string) $webinar_data->id : '0';
+		if ( ! isset( $cache[ $cache_key ] ) ) {
+			$cache[ $cache_key ] = wi_campaign_field_labels( $webinar_data );
+		}
+		if ( isset( $cache[ $cache_key ][ $field_name ] ) ) {
+			return (string) $cache[ $cache_key ][ $field_name ];
+		}
+		if ( 'full_name' === $field_name ) {
+			return __( 'Name', 'webinar-ignition' );
+		}
+		if ( 'webinar_timezone' === $field_name ) {
+			return __( 'Timezone', 'webinar-ignition' );
+		}
+		if ( 'optFName' === $field_name ) {
+			// Aeltere Anmeldungen schreiben den Vornamen unter optFName; gleicher Name wie optName.
+			return wi_lead_field_label( 'optName', $webinar_data, $stored_label );
+		}
+		$stored_label = trim( wp_strip_all_tags( (string) $stored_label ) );
+		if ( '' !== $stored_label ) {
+			return $stored_label;
+		}
+		if ( preg_match( '/^optCustom_([0-9]{1,2})$/', $field_name, $m ) ) {
+			/* translators: %d: number of the campaign's custom form field. */
+			return sprintf( __( 'Custom field %d', 'webinar-ignition' ), (int) $m[1] );
+		}
+		return $field_name;
+	}
+}
+
+if ( ! function_exists( 'wi_csv_safe_cell' ) ) {
+	/**
+	 * Eine CSV-Zelle entschaerfen, damit Excel sie nicht als Formel ausfuehrt.
+	 *
+	 * Werte und Labels kommen vom Teilnehmer (Anmeldeformular). Ein Wert, der mit = + - @,
+	 * Tabulator oder Wagenruecklauf beginnt, kann in Excel eine Formel starten. Ein fuehrendes
+	 * Apostroph macht daraus Text (Prüfer-Fund 2026-10-30).
+	 *
+	 * @param mixed $value Raw cell value.
+	 * @return string
+	 */
+	function wi_csv_safe_cell( $value ) {
+		$value = (string) $value;
+		if ( '' === $value ) {
+			return $value;
+		}
+		if ( preg_match( '/^[=@\t\r]/', $value ) ) {
+			return "'" . $value;
+		}
+		// Vorzeichen: eine Telefonnummer (+49 151 234, -49 30 ...) bleibt lesbar, sonst wuerde
+		// jedes internationale Feld einen Apostroph bekommen und der Re-Import kippt.
+		if ( preg_match( '/^[+\-]/', $value ) ) {
+			if ( ! preg_match( '/^[+\-][0-9 ()\/.\-]{6,}$/', $value ) ) {
+				return "'" . $value;
+			}
+		}
+		return $value;
+	}
+}
+
+if ( ! function_exists( 'wi_lead_meta_hidden_keys' ) ) {
+	/**
+	 * Lead-Meta-Schluessel, die weder Karte noch CSV-Export zeigen.
+	 *
+	 * Das sind die technischen Felder, die das Anmeldeformular mitschickt (Kampagnen-ID, URLs,
+	 * Slot) und die Identitaets-Dubletten, die im Export eigene Spalten haben. Sie bleiben in
+	 * den Daten, werden nur nicht mehr angezeigt (Tobias 2026-10-30).
+	 *
+	 * @return array<int,string>
+	 */
+	function wi_lead_meta_hidden_keys() {
+		return array(
+			'firstName',
+			'optFName',
+			'name',
+			'email',
+			'phone',
+			'webinar_type',
+			'id',
+			'source',
+			'gdpr_data',
+			'ip',
+			'hash_ID',
+			'action',
+			'wi_lead_device_tz',
+			'wi_webinar_id',
+			'wi_webinar_type',
+			'wi_webinar_ty_url',
+			'wi_webinar_join_url',
+			'wi_webinar_redirect_target',
+			'wi_webinar_slot_unix',
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_campaign_translate' ) ) {
+	/**
+	 * Einen festen Text in der Sprache der Kampagne ausgeben.
+	 *
+	 * Die Verwaltung laeuft in der Sprache des Hosts, die Kampagne kann eine andere haben.
+	 * Ein englischer Webinar-Export mit deutschen Spalten ("Registrierungsdatum") war genau das
+	 * (Tobias 2026-10-30). Gleiche Sprachumschaltung wie
+	 * WebinarignitionManager::webinarignition_ar_field_translated_name().
+	 *
+	 * @param string $text         Source text (English) with text domain 'webinar-ignition'.
+	 * @param object $webinar_data Campaign data.
+	 * @return string
+	 */
+	function wi_campaign_translate( $text, $webinar_data ) {
+		if ( ! is_object( $webinar_data ) ) {
+			return __( $text, 'webinar-ignition' );
+		}
+		$applang = isset( $webinar_data->webinar_lang ) ? (string) $webinar_data->webinar_lang : '';
+		if ( '' === $applang || ! class_exists( 'WebinarignitionManager' ) ) {
+			return __( $text, 'webinar-ignition' );
+		}
+		$target = WebinarignitionManager::webinarignition_resolve_participant_locale( $applang );
+		if ( '' === $target ) {
+			return __( $text, 'webinar-ignition' );
+		}
+		$restore = '';
+		if ( function_exists( 'determine_locale' ) && $target !== determine_locale() ) {
+			$restore = determine_locale();
+			$lock    = function () use ( $target ) {
+				return $target;
+			};
+			add_filter( 'determine_locale', $lock, 99999 );
+			WebinarignitionManager::webinarignition_load_participant_textdomain( $applang );
+			$out = __( $text, 'webinar-ignition' );
+			remove_filter( 'determine_locale', $lock, 99999 );
+			WebinarignitionManager::webinarignition_load_participant_textdomain( $restore );
+			return $out;
+		}
+		return __( $text, 'webinar-ignition' );
 	}
 }

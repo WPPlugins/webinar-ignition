@@ -8,9 +8,13 @@
  * colour when the WCAG ratio drops below AA — never touching brand colours that already pass.
  *
  * Safety limits:
- * - Scope: only WI containers (.wi-sc-hosted, .wi_grid_container, .wi-registration-wrapper,
+ * - Scope: WI containers (.wi-sc-hosted, .wi_grid_container, .wi-registration-wrapper,
  *   #webinarignition, .wi-ty-native, body.wi-wb-registration-landing, body.wi-ty-gb-page,
- *   body.page-thankyou_cp). Never touches the theme header/footer or unrelated builder sections.
+ *   body.page-thankyou_cp) plus body itself, because WI's own admin hint box and the quote button
+ *   hang directly on body. Text that already passes AA is never touched, so the theme header/footer
+ *   stay as they are unless their text is literally unreadable.
+ * - The ink is read from -webkit-text-fill-color when that property paints the text, and both
+ *   properties are written back, so a dark role palette cannot keep painting white over a fix.
  * - A backdrop with any gradient/image or a translucent layer is SKIPPED (we cannot measure it
  *   server-side), so the guard never guesses a polarity it cannot verify.
  * - Real debounce: DOM mutations are coalesced; the countdown's per-second text updates do not
@@ -119,12 +123,30 @@
 		return 'rgb(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ')';
 	}
 
+	// #dunkel (Tobias 2026-11-08): the browser paints -webkit-text-fill-color, not color, whenever
+	// that property is set (it inherits, so one dark role palette paints white into every child).
+	// Measuring color alone therefore called a white-on-white box 10.57:1 and left it broken.
+	// Returns null for clipped/gradient text, where the paint is transparent on purpose.
+	function paintedInk(style) {
+		var fill = String(style.webkitTextFillColor || style.getPropertyValue('-webkit-text-fill-color') || '').trim();
+		if (fill && fill !== 'none') {
+			if (/^transparent$/i.test(fill) || /^rgba\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*0(?:\.0+)?\s*\)$/i.test(fill)) {
+				return null;
+			}
+			var fromFill = parseColor(fill);
+			if (fromFill) {
+				return fromFill;
+			}
+		}
+		return parseColor(style.color);
+	}
+
 	function guardElement(el) {
 		if (isExcluded(el)) {
 			return;
 		}
 		var style = window.getComputedStyle(el);
-		var ink = parseColor(style.color);
+		var ink = paintedInk(style);
 		if (!ink) {
 			return;
 		}
@@ -139,33 +161,65 @@
 		if (ratio(replacement, bg) < AA_NORMAL) {
 			return;
 		}
+		// Write the property that is actually painted, and keep `color` in step so a later
+		// re-paint (builder JS, theme switch) cannot bring the old ink back through color.
 		el.style.setProperty('color', toRgb(replacement), 'important');
-		if (style.webkitTextFillColor && style.webkitTextFillColor !== 'none') {
-			el.style.setProperty('-webkit-text-fill-color', toRgb(replacement), 'important');
+		el.style.setProperty('-webkit-text-fill-color', toRgb(replacement), 'important');
+	}
+
+	function collectScopes(root) {
+		var scopes = [];
+		var i;
+		if (root.querySelectorAll) {
+			var found = root.querySelectorAll(WI_SCOPE);
+			for (i = 0; i < found.length; i++) {
+				scopes.push(found[i]);
+			}
 		}
+		if (root.matches && root.matches(WI_SCOPE)) {
+			scopes.push(root);
+		}
+		// #dunkel (Tobias 2026-11-08): the admin hint box and the quote button hang on body, outside
+		// every .wi-sc-* surface, so a scan that stopped at the scopes never measured them. Body is
+		// therefore always measured too: on a full scan, and whenever the change happened outside a
+		// WI surface. Inside a WI surface the narrow scope stays, so a form keystroke never rescans
+		// the whole page.
+		var fullPage = !document.body || root === document.body || root === document.documentElement;
+		if (!fullPage && root.nodeType === 1) {
+			fullPage = !root.closest(WI_SCOPE);
+		}
+		if (fullPage && document.body) {
+			scopes.push(document.body);
+		}
+		return scopes;
 	}
 
 	function scan(root) {
 		if (!root) {
 			return;
 		}
-		var scopes = root.querySelectorAll(WI_SCOPE);
+		var scopes = collectScopes(root);
 		if (!scopes.length) {
-			// The mutated subtree may itself be (inside) a scope, or the root is one.
-			if (root.matches && root.matches(WI_SCOPE)) {
-				scopes = [root];
-			} else {
-				return;
-			}
+			return;
 		}
-		var seen = [];
+		var seen = (typeof window.Set === 'function') ? new window.Set() : null;
+		var seenList = [];
 		for (var s = 0; s < scopes.length; s++) {
 			var nodes = scopes[s].querySelectorAll(TEXT_SELECTOR);
 			for (var i = 0; i < nodes.length; i++) {
-				if (seen.indexOf(nodes[i]) === -1) {
-					seen.push(nodes[i]);
-					guardElement(nodes[i]);
+				var node = nodes[i];
+				if (seen) {
+					if (seen.has(node)) {
+						continue;
+					}
+					seen.add(node);
+				} else {
+					if (seenList.indexOf(node) !== -1) {
+						continue;
+					}
+					seenList.push(node);
 				}
+				guardElement(node);
 			}
 		}
 	}

@@ -31,7 +31,14 @@ $_wi_live_dates_lang = ( ! empty( $webinar_data->webinar_lang ) && class_exists(
 
 <?php 
 		if ( ! empty( $wi_shortcode_background_color ) ) {
-			echo 'style="' . esc_attr( $wi_shortcode_background_color ) . '; border-top: 1px solid ' . esc_attr( $wi_shortcode_contrast_color_only ) . '; border-bottom: 1px solid ' . esc_attr( $wi_shortcode_contrast_color_only ) . ';"';
+			// Border only with a real colour: "1px solid" without one is invalid CSS and left
+			// the block without any edge (measured 2026-11-07: the markup carried
+			// "1px solid default" because the block was saved without a colour choice).
+			$wi_dates_style = (string) $wi_shortcode_background_color;
+			if ( ! empty( $wi_shortcode_contrast_color_only ) ) {
+				$wi_dates_style .= '; border-top: 1px solid ' . $wi_shortcode_contrast_color_only . '; border-bottom: 1px solid ' . $wi_shortcode_contrast_color_only;
+			}
+			echo 'style="' . esc_attr( $wi_dates_style ) . '"';
 		}
 
 	?>
@@ -101,6 +108,25 @@ $_wi_live_dates_lang = ( ! empty( $webinar_data->webinar_lang ) && class_exists(
 				?>
 			</div>
 			<?php
+			// #Startet-in (Tobias 2026-11-12): the same light bar as on the grid card,
+			// right under the date line. Lives here and not in a page block, so every
+			// live registration page has it, in every language, without the host
+			// editing a page. Renders nothing when there is no single start time.
+			if ( function_exists( 'webinarignition_render_event_countdown_bar' ) && function_exists( 'webinarignition_wi_event_countdown_anchor' ) ) {
+				$wi_reg_cd_anchor = webinarignition_wi_event_countdown_anchor( $webinar_data, null );
+				if ( ! empty( $wi_reg_cd_anchor ) ) {
+					echo webinarignition_render_event_countdown_bar( array( //phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+						'target_unix'   => $wi_reg_cd_anchor['target'],
+						'server_unix'   => $wi_reg_cd_anchor['server'],
+						'surface'       => 'reg',
+						'variant'       => 'inline',
+						'precision'     => 'minute',
+						'label'         => function_exists( 'wi_campaign_text_starts_in' ) ? wi_campaign_text_starts_in() : _x( 'starts in', 'user_journey', 'webinar-ignition' ),
+						'started_label' => function_exists( 'wi_campaign_text_started' ) ? wi_campaign_text_started() : _x( 'started', 'user_journey', 'webinar-ignition' ),
+						'show_elapsed'  => false,
+					) );
+				}
+			}
 			$_wi_tz_live_reg_layout = true;
 			$wi_tz_line_path = WEBINARIGNITION_PATH . 'inc/lp/partials/registration_page/wi-registrant-tz-line.php';
 			if ( file_exists( $wi_tz_line_path ) ) {

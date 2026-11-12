@@ -39,7 +39,14 @@ if ( function_exists( 'wi_get_shortcode_contrast_color_style' ) ) {
 
 <?php 
 		if ( ! empty( $wi_shortcode_background_color ) ) {
-			echo 'style="' . esc_attr( $wi_shortcode_background_color ) . '; border-top: 1px solid ' . esc_attr( $wi_shortcode_contrast_color_only ) . '; border-bottom: 1px solid ' . esc_attr( $wi_shortcode_contrast_color_only ) . ';"';
+			// Border only with a real colour: "1px solid" without one is invalid CSS and left
+			// the block without any edge (measured 2026-11-07: the markup carried
+			// "1px solid default" because the block was saved without a colour choice).
+			$wi_dates_style = (string) $wi_shortcode_background_color;
+			if ( ! empty( $wi_shortcode_contrast_color_only ) ) {
+				$wi_dates_style .= '; border-top: 1px solid ' . $wi_shortcode_contrast_color_only . '; border-bottom: 1px solid ' . $wi_shortcode_contrast_color_only;
+			}
+			echo 'style="' . esc_attr( $wi_dates_style ) . '"';
 		}
 	?>
 	

@@ -45,9 +45,16 @@ if ( ! function_exists( 'wi_optin_is_sandbox_host' ) ) {
 	/**
 	 * Is the current (or given) host a WordPress sandbox environment?
 	 *
-	 * Uses the Freemius playground list (instawp.co/.link/.xyz, tastewp.com, playground.wordpress.net)
-	 * when FS_Site is available, plus WI extras localhost / 127.0.0.1 / any *.local host. Exact and
-	 * suffix matches only, no substring match on "local" (that was the old yield-loss bug).
+	 * Empty on purpose (Tobias 2026-11-12): a sandbox is the test bed for the host journey, so
+	 * it has to behave exactly like a real host. No host name is special any more, neither a
+	 * playground (TasteWP, InstaWP, Playground) nor localhost, and the opt-in card therefore no
+	 * longer says "This site uses a temporary address" for them. What still asks for an address
+	 * is the profile mail itself (wi_optin_profile_email_is_dead), on every host alike.
+	 *
+	 * The Freemius playground anonymous mode is switched off for the same reason in
+	 * webinarignition.php (fs_playground_anonymous_mode_webinar-ignition).
+	 *
+	 * The filter stays, so a developer can put a host back on the list for a single test.
 	 *
 	 * @param string $host Optional host. Defaults to HTTP_HOST.
 	 * @return bool
@@ -62,22 +69,17 @@ if ( ! function_exists( 'wi_optin_is_sandbox_host' ) ) {
 		}
 
 		$is_sandbox = false;
+		$sandbox_hosts = (array) apply_filters( 'wi_optin_sandbox_hosts', array() );
 		if ( '' !== $host ) {
-			if ( class_exists( 'FS_Site' ) && method_exists( 'FS_Site', 'is_playground_wp_environment_by_host' ) ) {
-				$is_sandbox = (bool) FS_Site::is_playground_wp_environment_by_host( $host );
-			} else {
-				$playground = array( 'instawp.co', 'instawp.link', 'instawp.xyz', 'tastewp.com', 'playground.wordpress.net' );
-				foreach ( $playground as $domain ) {
-					if ( $host === $domain || wi_optin_str_ends_with( $host, '.' . $domain ) || wi_optin_str_ends_with( $host, '-' . $domain ) ) {
-						$is_sandbox = true;
-						break;
-					}
+			foreach ( $sandbox_hosts as $domain ) {
+				$domain = strtolower( trim( (string) $domain ) );
+				if ( '' === $domain ) {
+					continue;
 				}
-			}
-
-			if ( ! $is_sandbox ) {
-				if ( 'localhost' === $host || '127.0.0.1' === $host || wi_optin_str_ends_with( $host, '.local' ) ) {
+				// Exact and suffix matches only, no substring match on "local" (old yield-loss bug).
+				if ( $host === $domain || wi_optin_str_ends_with( $host, '.' . $domain ) || wi_optin_str_ends_with( $host, '-' . $domain ) ) {
 					$is_sandbox = true;
+					break;
 				}
 			}
 		}
@@ -215,10 +217,19 @@ if ( ! function_exists( 'wi_optin_email_capture_diagnose' ) ) {
 
 if ( ! function_exists( 'wi_optin_email_capture_redirect' ) ) {
 	function wi_optin_email_capture_redirect( $status ) {
+		// Zurueck auf die Seite, auf der das Formular stand (Karte im Assistenten, Karte auf der
+		// Liste, Overlay): der Status gehoert dorthin, wo der Host ihn liest, statt ihn in ein
+		// anderes Dashboard zu werfen (Tobias 2026-11-09, Karte im Assistenten). Ohne
+		// brauchbaren Referer bleibt das Dashboard das Ziel wie bisher.
+		$target = wp_get_referer();
+		if ( ! $target ) {
+			$target = admin_url( 'admin.php?page=webinarignition-dashboard' );
+		}
+		$target = remove_query_arg( 'wi_optin_capture', $target );
 		return add_query_arg(
 			'wi_optin_capture',
 			rawurlencode( $status ),
-			admin_url( 'admin.php?page=webinarignition-dashboard' )
+			$target
 		);
 	}
 }
@@ -289,14 +300,28 @@ if ( ! function_exists( 'wi_optin_handle_email_capture' ) ) {
 			remove_filter( 'send_email_change_email', '__return_false' );
 		}
 
+		// Tobias 2026-11-09: das achte Argument von opt_in() ist der Werbe-Haken
+		// (is_marketing_allowed). Es bekommt den gespeicherten Stand des Hakens und nicht fest
+		// true, damit ein abgewaehlter Haken beim erneuten Senden nicht wieder angeht.
+		$wi_marketing_ok = function_exists( 'wi_usage_insights_newsletter_allowed' ) ? wi_usage_insights_newsletter_allowed() : true;
+
 		$status = 'error';
 		if ( function_exists( 'webinarignition_fs' ) ) {
 			$fs = webinarignition_fs();
 			if ( is_object( $fs ) && method_exists( $fs, 'opt_in' ) ) {
 				try {
-					$result = $fs->opt_in( $email, false, false, false, false, false, false, true, array(), false );
+					$result = $fs->opt_in( $email, false, false, false, false, false, false, $wi_marketing_ok, array(), false );
 					if ( false !== $result && ! ( is_object( $result ) && isset( $result->error ) ) ) {
 						$status = 'sent';
+						// Tobias 2026-11-09: der Opt-in ist der Moment, in dem die Verbindung
+						// entsteht. Ein negativer Token-Cache aus der Zeit davor darf den ersten
+						// Zug danach nicht 5 Minuten lang blockieren.
+						if ( function_exists( 'wi_ai_relay_token_invalidate' ) ) {
+							wi_ai_relay_token_invalidate();
+						}
+						if ( function_exists( 'wi_ai_relay_notice_clear' ) ) {
+							wi_ai_relay_notice_clear();
+						}
 					}
 				} catch ( Throwable $e ) {
 					$status = 'error';

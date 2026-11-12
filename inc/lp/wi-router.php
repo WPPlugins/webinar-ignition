@@ -297,14 +297,108 @@ if ( ! function_exists( 'wi_pick_last_campaign_registration_page_id' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_registration_page_is_mixed_surfaces' ) ) {
+	/**
+	 * Trägt diese Seite Registrierungs- UND Danke-Shortcodes?
+	 *
+	 * Eine gemischte Seite zeigt einem Besucher zwei Oberflächen gleichzeitig. Sie darf deshalb
+	 * nicht als Ersatz für eine kaputte Registrierungsseite ausgeliefert werden, auch wenn das
+	 * Urteil sie als „rendert" führt.
+	 *
+	 * Im Admin gibt es das fertige Urteil samt Builder-Quellen
+	 * (wi_page_content_is_mixed_reg_ty()); auf dem Frontend und in Cron/CLI wird dieselbe Frage
+	 * über wi_page_source_blobs() beantwortet, damit ein Shortcode in Oxygen-, Elementor- oder
+	 * Thrive-Daten genauso zählt wie einer im Seiteninhalt.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	function wi_registration_page_is_mixed_surfaces( $post_id ) {
+		$post_id = absint( $post_id );
+		if ( $post_id < 1 ) {
+			return false;
+		}
+		if ( function_exists( 'wi_page_content_is_mixed_reg_ty' ) ) {
+			return (bool) wi_page_content_is_mixed_reg_ty( $post_id );
+		}
+		if ( ! function_exists( 'wi_page_source_blobs' ) ) {
+			return false;
+		}
+		$has_reg = false;
+		$has_ty  = false;
+		foreach ( wi_page_source_blobs( $post_id ) as $blob ) {
+			$blob = (string) $blob;
+			if ( '' === $blob ) {
+				continue;
+			}
+			if ( ! $has_ty && ( preg_match( '/\[\s*webinarignition_ty_[a-z0-9_]+\b/i', $blob )
+				|| preg_match( '/\[\s*wi_webinar_block\b[^\]]*block=["\']ty_/is', $blob ) ) ) {
+				$has_ty = true;
+			}
+			if ( ! $has_reg && preg_match( '/\[\s*wi_webinar_block\b[^\]]*block=["\']reg_/is', $blob ) ) {
+				$has_reg = true;
+			}
+			if ( $has_reg && $has_ty ) {
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'wi_registration_page_serves_form' ) ) {
+	/**
+	 * Zeigt diese Seite einem Besucher ein Registrierungsformular?
+	 *
+	 * Die eine Frage, an der die Auslieferung hängt (Scheibe B): das Urteil aus Scheibe A
+	 * (wi_page_render_verdict) plus zwei Ausschlüsse, die das Urteil nicht kennt, weil es keine
+	 * Kampagne liest.
+	 *
+	 * - Ein anderer Funnel-Schritt dieser Kampagne (Raum, Danke, Closed) ist nie die
+	 *   Registrierungsseite, auch wenn dort ein Formular steht.
+	 * - Eine gemischte Seite (reg + ty) zeigt zwei Dinge gleichzeitig. Scheibe A sperrt sie schon
+	 *   fürs Aktivieren und für das Standard-Radio; hier ist sie deshalb auch kein Ersatz, obwohl
+	 *   sie ein Formular zeigt: eine Seite, die zwei Oberflächen mischt, ist keine
+	 *   Registrierungsseite, und der Host bekommt sie repariert statt verdoppelt.
+	 *
+	 * @param int $post_id     Page ID.
+	 * @param int $campaign_id Campaign id, 0 when only the page is known.
+	 * @return bool
+	 */
+	function wi_registration_page_serves_form( $post_id, $campaign_id = 0 ) {
+		$post_id = absint( $post_id );
+		if ( $post_id < 1 ) {
+			return false;
+		}
+		if ( $campaign_id > 0
+			&& function_exists( 'wi_page_serves_another_funnel_step' )
+			&& wi_page_serves_another_funnel_step( $post_id, (int) $campaign_id ) ) {
+			return false;
+		}
+		if ( wi_registration_page_is_mixed_surfaces( $post_id ) ) {
+			return false;
+		}
+		if ( function_exists( 'wi_page_render_verdict' ) ) {
+			$verdict = wi_page_render_verdict( $post_id );
+			return ! empty( $verdict['renders'] );
+		}
+		// Ohne Urteil bleibt es bei der alten Regel: die Seite gilt als brauchbar.
+		return true;
+	}
+}
+
 if ( ! function_exists( 'wi_get_default_registration_page_id_for_campaign' ) ) {
 	/**
 	 * Default registration Page ID from campaign options (fallback: first selected custom_registration_page).
 	 *
-	 * @param int $campaign_id Campaign id.
+	 * @param int  $campaign_id           Campaign id.
+	 * @param bool $apply_render_fallback When true (default) a stored default that cannot show a
+	 *                                    form is replaced by the next usable page of the campaign.
+	 *                                    False answers "which page is stored", not "which page is
+	 *                                    served" — mode/URL inference and identity questions use it.
 	 * @return int Post ID or 0.
 	 */
-	function wi_get_default_registration_page_id_for_campaign( $campaign_id ) {
+	function wi_get_default_registration_page_id_for_campaign( $campaign_id, $apply_render_fallback = true ) {
 		$campaign_id = (int) $campaign_id;
 		if ( $campaign_id <= 0 || ! class_exists( 'WebinarignitionManager' ) ) {
 			return 0;
@@ -318,12 +412,16 @@ if ( ! function_exists( 'wi_get_default_registration_page_id_for_campaign' ) ) {
 			$GLOBALS['wi_router_default_reg_page_memo'] = array();
 		}
 		$memo =& $GLOBALS['wi_router_default_reg_page_memo'];
-		if ( array_key_exists( $campaign_id, $memo ) ) {
-			return (int) $memo[ $campaign_id ];
+		// „Welche Seite wird ausgeliefert" und „welche Seite ist gespeichert" sind zwei Antworten
+		// und brauchen zwei Memo-Einträge. Ohne den Zusatz im Schlüssel lieferte der erste Aufruf
+		// dem zweiten seine Antwort.
+		$memo_key = $campaign_id . ':' . ( $apply_render_fallback ? '1' : '0' );
+		if ( array_key_exists( $memo_key, $memo ) ) {
+			return (int) $memo[ $memo_key ];
 		}
 		$wd = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
 		if ( empty( $wd ) || ! is_object( $wd ) ) {
-			$memo[ $campaign_id ] = 0;
+			$memo[ $memo_key ] = 0;
 			return 0;
 		}
 		// A thank-you page must never win as the default registration page — mirrors the guard
@@ -363,18 +461,151 @@ if ( ! function_exists( 'wi_get_default_registration_page_id_for_campaign' ) ) {
 			}
 			return $owner > 0 && $owner !== $campaign_id;
 		};
+		// Wo ein Auslieferungs-Routing hingehört (2026-11-11, Scheibe B): hier, hinter
+		// `$wi_reg_candidate_ok()` und `$wi_reg_owned_by_other()`, und nirgends sonst. Ein zweiter
+		// Umschwenk in WebinarignitionManager::webinarignition_get_permalink() war falsch, weil er
+		// die Regeln dieser Funktion umging: er kannte weder den Besitz einer Seite durch eine
+		// fremde Kampagne noch die Rolle (Danke- und Closed-Seite), und er entschied über die
+		// Adresse, während das Panel weiter die gespeicherte Seite als Wahrheit zeigte.
+		//
+		// Die Regel: ist der GESPEICHERTE Standard erreichbar, zeigt aber kein Formular, liefert
+		// die nächste nutzbare Seite dieser Kampagne aus. Nur dann, und nur unter vier Bedingungen:
+		// erreichbar, nicht fremd besessen, zeigt ein Formular, bedient keinen anderen Funnel-Schritt
+		// (Raum, Danke, Closed) und mischt nicht zwei Oberflächen. Findet sich keine, bleibt es beim
+		// gespeicherten Standard: eine tote, aber echte Adresse ist besser als 0, denn 0 lässt den
+		// Aufrufer auf die Kampagnen-Hauptseite ausweichen.
+		//
+		// Der Ersatz gilt NUR für den Fall „gespeicherter Standard nicht renderbar". Ist gar kein
+		// Standard gespeichert (0, Entwurf, fremd), entscheidet die Kette unten wie bisher: dort
+		// gibt es keine Zusage an einen Host, die gebrochen werden könnte.
+		//
+		// Rekursionsschutz: `wi_registration_page_serves_form()` fragt über
+		// wi_page_serves_another_funnel_step() → wi_resolve_campaign_thankyou_page_id() wieder nach
+		// der Registrierungsseite. In dieser zweiten Frage gilt der gespeicherte Stand, sonst
+		// drehen sich beide Auflösungen im Kreis.
+		$wi_reg_serves = static function ( $candidate_id ) use ( $campaign_id ) {
+			// Riegel zu: dieselbe Kampagne wird gerade schon gefragt (über die Danke-Auflösung
+			// oder den Modus). Die Frage ist noch nicht beantwortet, deshalb antwortet dieser Zweig
+			// nicht „nein" (das würde eine unbekannte Seite verwerfen), sondern lässt sie stehen.
+			// Erreichbar ist er nicht: der Resolver antwortet bei gesetztem Riegel vorher selbst
+			// (siehe `:505`), und genau das hält den Kreis zu.
+			if ( ! empty( $GLOBALS['wi_registration_page_serve_stack'][ $campaign_id ] ) ) {
+				return true;
+			}
+			$GLOBALS['wi_registration_page_serve_stack'][ $campaign_id ] = true;
+			$ok = function_exists( 'wi_registration_page_serves_form' )
+				? wi_registration_page_serves_form( (int) $candidate_id, $campaign_id )
+				: true;
+			// Ein Ersatz ist nur eine Registrierungsseite. Raum-, Danke- und Closed-Seite können
+			// in `custom_registration_page` stehen, und dort liefert
+			// `wi_page_serves_another_funnel_step()` bewusst „nein" (die Auswahl gewinnt). Diese
+			// zweite Frage beantwortet deshalb die Rolle selbst (Prüfbericht 2026-11-11, Fund 3).
+			if ( $ok && function_exists( 'wi_page_role' ) ) {
+				$ok = ! in_array( (string) wi_page_role( (int) $candidate_id ), array( 'thankyou', 'closed', 'room' ), true );
+			}
+			unset( $GLOBALS['wi_registration_page_serve_stack'][ $campaign_id ] );
+			return $ok;
+		};
+		$wi_reg_broken_default = 0;
 		$pid = isset( $wd->default_registration_page ) ? absint( $wd->default_registration_page ) : 0;
 		if ( $pid > 0 && $wi_reg_candidate_ok( $pid ) ) {
-			$memo[ $campaign_id ] = $pid;
-			return $pid;
+			if ( ! $apply_render_fallback ) {
+				$memo[ $memo_key ] = $pid;
+				return $pid;
+			}
+			// Schon eine Frage dieser Kampagne in Arbeit (Verschachtelung über die Danke-Auflösung
+			// oder über den Modus): hier antwortet der gespeicherte Stand, keine zweite Prüfung.
+			// Ohne diesen Riegel drehen sich die drei Auflösungen im Kreis. Bewusst ohne Memo:
+			// die äußere Frage schreibt die Antwort, hier ist sie noch nicht bekannt.
+			if ( ! empty( $GLOBALS['wi_registration_page_serve_stack'][ $campaign_id ] ) ) {
+				return $pid;
+			}
+			// Die Frage und die Zusatzregel laufen unter dem Rekursionsschutz: beide ziehen über
+			// die Danke-Auflösung wieder an dieser Funktion. In dieser zweiten Frage gilt der
+			// gespeicherte Stand.
+			$GLOBALS['wi_registration_page_serve_stack'][ $campaign_id ] = true;
+			$wi_reg_default_serves = wi_registration_page_serves_form( $pid, $campaign_id );
+			if ( ! $wi_reg_default_serves ) {
+				// Ein anderer Funnel-Schritt ist die Antwort, nicht der Fehler: wer die Raum-Seite
+				// als Registrierung speichert, meint die Raum-Seite. Dort wird nie ersetzt.
+				$wi_reg_default_serves = function_exists( 'wi_page_serves_another_funnel_step' )
+					&& wi_page_serves_another_funnel_step( $pid, $campaign_id );
+			}
+			unset( $GLOBALS['wi_registration_page_serve_stack'][ $campaign_id ] );
+			if ( $wi_reg_default_serves ) {
+				$memo[ $memo_key ] = $pid;
+				return $pid;
+			}
+			$wi_reg_broken_default = $pid;
 		}
+		// Bis hierher ist alles unverändert, wenn kein Ersatz nötig ist: `$wi_reg_serve_ok` sagt
+		// dann immer ja, und `$wi_reg_pick` benutzt genau den einen Griff, den die Kette bisher
+		// benutzte.
+		$wi_reg_serve_ok = static function ( $candidate_id ) use ( $wi_reg_broken_default, $wi_reg_serves ) {
+			return 0 === $wi_reg_broken_default ? true : $wi_reg_serves( $candidate_id );
+		};
+		$wi_reg_pick = static function ( $ids, $check_owner, $search_all = false ) use ( $campaign_id, $wi_reg_candidate_ok, $wi_reg_owned_by_other, $wi_reg_serve_ok ) {
+			$ids = array_values( array_unique( array_filter( array_map( 'absint', (array) $ids ) ) ) );
+			if ( empty( $ids ) ) {
+				return 0;
+			}
+			$usable = static function ( $candidate_id ) use ( $wi_reg_candidate_ok, $wi_reg_owned_by_other, $wi_reg_serve_ok, $check_owner ) {
+				$candidate_id = (int) $candidate_id;
+				if ( ! $wi_reg_candidate_ok( $candidate_id ) ) {
+					return false;
+				}
+				if ( $check_owner && $wi_reg_owned_by_other( $candidate_id ) ) {
+					return false;
+				}
+				return $wi_reg_serve_ok( $candidate_id );
+			};
+			$preferred = function_exists( 'wi_pick_last_campaign_registration_page_id' )
+				? (int) wi_pick_last_campaign_registration_page_id( $ids, $campaign_id )
+				: (int) end( $ids );
+			if ( $preferred > 0 && $usable( $preferred ) ) {
+				return $preferred;
+			}
+			if ( ! $search_all ) {
+				// Alte Regel unverändert: der eine Griff entscheidet.
+				return 0;
+			}
+			// Erst beim Ersatz: die übrigen Seiten derselben Gruppe, in derselben Vorzugsreihenfolge
+			// wie wi_pick_last_campaign_registration_page_id() sie liest (höchste Vorlagen-Nummer
+			// zuerst, bei Gleichstand die frühere Position). Die schon geprüfte Vorzugsseite wird
+			// nicht ein zweites Mal gefragt.
+			$nums = array();
+			foreach ( $ids as $index => $candidate_id ) {
+				$nums[ $index ] = (int) get_post_meta( (int) $candidate_id, 'webinarignition_registration_page_number', true );
+			}
+			$order = array_keys( $ids );
+			usort(
+				$order,
+				static function ( $a, $b ) use ( $nums ) {
+					if ( $nums[ $a ] !== $nums[ $b ] ) {
+						return (int) $nums[ $b ] <=> (int) $nums[ $a ];
+					}
+					return (int) $a <=> (int) $b;
+				}
+			);
+			foreach ( $order as $index ) {
+				if ( (int) $ids[ $index ] === $preferred ) {
+					continue;
+				}
+				if ( $usable( (int) $ids[ $index ] ) ) {
+					return (int) $ids[ $index ];
+				}
+			}
+			return 0;
+		};
 		// #A1428: the host's visible pick in the registration pages panel (radio
 		// wi_registration_template_default). Only wi_sync_registration_templates_selection() mirrors it into
 		// default_registration_page, and only when the active[] array is posted — every other save path left
 		// that field empty, so the funnel-slot fallback below handed out a page the host never chose.
 		$wi_tpl_default = isset( $wd->wi_registration_template_default ) ? absint( $wd->wi_registration_template_default ) : 0;
-		if ( $wi_tpl_default > 0 && $wi_reg_candidate_ok( $wi_tpl_default ) && ! $wi_reg_owned_by_other( $wi_tpl_default ) ) {
-			$memo[ $campaign_id ] = $wi_tpl_default;
+		if ( $wi_tpl_default > 0 && $wi_tpl_default !== $wi_reg_broken_default
+			&& $wi_reg_candidate_ok( $wi_tpl_default ) && ! $wi_reg_owned_by_other( $wi_tpl_default )
+			&& $wi_reg_serve_ok( $wi_tpl_default ) ) {
+			$memo[ $memo_key ] = $wi_tpl_default;
 			return $wi_tpl_default;
 		}
 		// A page the host attached themselves beats one the wizard generated. custom_registration_page
@@ -404,11 +635,15 @@ if ( ! function_exists( 'wi_get_default_registration_page_id_for_campaign' ) ) {
 		$_wi_attached = array_values( array_filter( array_map( 'absint', (array) $_wi_attached ) ) );
 		$_wi_own      = array_values( array_diff( $_wi_attached, $_wi_slot_ids ) );
 		if ( ! empty( $_wi_own ) ) {
-			$_wi_own_pick = function_exists( 'wi_pick_last_campaign_registration_page_id' )
-				? wi_pick_last_campaign_registration_page_id( $_wi_own, $campaign_id )
-				: (int) end( $_wi_own );
-			if ( $_wi_own_pick > 0 && $wi_reg_candidate_ok( $_wi_own_pick ) ) {
-				$memo[ $campaign_id ] = $_wi_own_pick;
+			// custom_registration_page ist die ausdrückliche Wahl des Hosts, deshalb prüft die
+			// gewöhnliche Kette hier keinen Besitz (Scheibe A, Falle 2: sonst verschiebt sich die
+			// Adresse gesunder Kampagnen). Im Ersatzfall gilt die Regel des Plans: ein Kandidat,
+			// der einer fremden Kampagne gehört, darf nicht ausgeliefert werden (Kampagne 18 führt
+			// 299 von Kampagne 17 und 249 von Kampagne 29 in dieser Liste). Prüfbericht
+			// 2026-11-11, Fund 1.
+			$_wi_own_pick = $wi_reg_pick( $_wi_own, $wi_reg_broken_default > 0, $wi_reg_broken_default > 0 );
+			if ( $_wi_own_pick > 0 ) {
+				$memo[ $memo_key ] = $_wi_own_pick;
 				return $_wi_own_pick;
 			}
 		}
@@ -417,8 +652,10 @@ if ( ! function_exists( 'wi_get_default_registration_page_id_for_campaign' ) ) {
 			foreach ( (array) $wd->custom_registration_pages as $_wi_crp_slot ) {
 				$_wi_crp_slot = is_object( $_wi_crp_slot ) ? (array) $_wi_crp_slot : (array) $_wi_crp_slot;
 				$_wi_crp_pid = isset( $_wi_crp_slot['page_id'] ) ? absint( $_wi_crp_slot['page_id'] ) : 0;
-				if ( $_wi_crp_pid > 0 && $wi_reg_candidate_ok( $_wi_crp_pid ) && ! $wi_reg_owned_by_other( $_wi_crp_pid ) ) {
-					$memo[ $campaign_id ] = $_wi_crp_pid;
+				if ( $_wi_crp_pid > 0 && $_wi_crp_pid !== $wi_reg_broken_default
+					&& $wi_reg_candidate_ok( $_wi_crp_pid ) && ! $wi_reg_owned_by_other( $_wi_crp_pid )
+					&& $wi_reg_serve_ok( $_wi_crp_pid ) ) {
+					$memo[ $memo_key ] = $_wi_crp_pid;
 					return $_wi_crp_pid;
 				}
 			}
@@ -429,14 +666,18 @@ if ( ! function_exists( 'wi_get_default_registration_page_id_for_campaign' ) ) {
 		}
 		$cr = array_filter( array_map( 'absint', (array) $cr ) );
 		if ( empty( $cr ) ) {
-			$memo[ $campaign_id ] = 0;
-			return 0;
+			$out = $wi_reg_broken_default > 0 ? (int) $wi_reg_broken_default : 0;
+			$memo[ $memo_key ] = $out;
+			return $out;
 		}
-		$last_pick = function_exists( 'wi_pick_last_campaign_registration_page_id' )
-			? wi_pick_last_campaign_registration_page_id( $cr, $campaign_id )
-			: (int) end( $cr );
-		$out = ( $last_pick > 0 && $wi_reg_candidate_ok( $last_pick ) ) ? $last_pick : 0;
-		$memo[ $campaign_id ] = $out;
+		// Dieselbe Regel wie oben: in der gewöhnlichen Kette entscheidet der eine Griff (kein
+		// Besitz-Test), im Ersatzfall wird der Besitz geprüft und die Suche geht über die übrigen
+		// Seiten dieser Liste weiter (Prüfbericht 2026-11-11, Fund 1).
+		$out = $wi_reg_pick( $cr, $wi_reg_broken_default > 0, $wi_reg_broken_default > 0 );
+		if ( $out <= 0 ) {
+			$out = (int) $wi_reg_broken_default;
+		}
+		$memo[ $memo_key ] = $out;
 		return $out;
 	}
 }
@@ -456,8 +697,15 @@ if ( ! function_exists( 'wi_router_flush_default_registration_page_memo' ) ) {
 			return;
 		}
 		$id = (int) substr( $option_name, strlen( 'webinarignition_campaign_' ) );
-		if ( isset( $GLOBALS['wi_router_default_reg_page_memo'][ $id ] ) ) {
-			unset( $GLOBALS['wi_router_default_reg_page_memo'][ $id ] );
+		if ( ! isset( $GLOBALS['wi_router_default_reg_page_memo'] ) || ! is_array( $GLOBALS['wi_router_default_reg_page_memo'] ) ) {
+			return;
+		}
+		// Zwei Einträge je Kampagne (ausgeliefert / gespeichert), dazu alte Schlüssel ohne Zusatz.
+		$prefix = $id . ':';
+		foreach ( array_keys( $GLOBALS['wi_router_default_reg_page_memo'] ) as $key ) {
+			if ( (int) $key === $id || 0 === strpos( (string) $key, $prefix ) ) {
+				unset( $GLOBALS['wi_router_default_reg_page_memo'][ $key ] );
+			}
 		}
 	}
 }
@@ -561,7 +809,8 @@ if ( ! function_exists( 'wi_campaign_collected_page_ids_for_inference' ) ) {
 		if ( $storage > 0 ) {
 			$ids[] = $storage;
 		}
-		$def = wi_get_default_registration_page_id_for_campaign( $campaign_id );
+		// Nur der gespeicherte Stand: diese Liste dient der Typ-/Modus-Erkennung, nicht der Auslieferung.
+		$def = wi_get_default_registration_page_id_for_campaign( $campaign_id, false );
 		if ( $def > 0 ) {
 			$ids[] = $def;
 		}
@@ -850,7 +1099,9 @@ if ( ! function_exists( 'wi_campaign_registration_page_ids_for_url_inference' ) 
 			return array();
 		}
 		$ids = array();
-		$def = wi_get_default_registration_page_id_for_campaign( $campaign_id );
+		// Modus-/Typ-Erkennung liest den gespeicherten Stand, nicht die ausgelieferte Ersatzseite:
+		// ein Ersatz für ein fehlendes Formular darf die Kampagnenart nicht umschreiben.
+		$def = wi_get_default_registration_page_id_for_campaign( $campaign_id, false );
 		if ( $def > 0 ) {
 			$ids[] = $def;
 		}
@@ -1061,7 +1312,9 @@ if ( ! function_exists( 'wi_get_page_mode' ) ) {
 		// True tab3-only: no campaign storage post, no default reg id, no numbered reg pages, no block-export map.
 		// Must NOT treat "default_registration_page unset" as tab3-only when wi_webinar_post_id_* still points at a Page.
 		$has_numbered_reg = wi_campaign_has_registration_pages( $campaign_id );
-		$default_reg_id   = wi_get_default_registration_page_id_for_campaign( $campaign_id );
+		// Gespeicherter Stand: der Modus einer Kampagne hängt nicht daran, welche Seite gerade
+		// ausgeliefert wird (Scheibe B, 2026-11-11).
+		$default_reg_id   = wi_get_default_registration_page_id_for_campaign( $campaign_id, false );
 		$storage_id       = wi_resolve_page_mode_storage_post_id( $campaign_id );
 		if ( ! $has_numbered_reg && $default_reg_id <= 0 && $storage_id <= 0 && wi_campaign_custom_registration_pages_empty( $campaign_id ) ) {
 			$wi_page_mode_request_cache[ $campaign_id ] = 'legacy';
@@ -1074,7 +1327,7 @@ if ( ! function_exists( 'wi_get_page_mode' ) ) {
 			$mode = get_post_meta( $storage_post_id, '_wi_page_mode', true );
 		}
 		if ( '' === $mode || false === $mode ) {
-			$default_reg_page = wi_get_default_registration_page_id_for_campaign( $campaign_id );
+			$default_reg_page = wi_get_default_registration_page_id_for_campaign( $campaign_id, false );
 			if ( $default_reg_page > 0 && metadata_exists( 'post', $default_reg_page, '_wi_page_mode' ) ) {
 				$mode = get_post_meta( $default_reg_page, '_wi_page_mode', true );
 			}

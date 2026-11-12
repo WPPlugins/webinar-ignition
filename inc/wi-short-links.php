@@ -105,6 +105,269 @@ if ( ! function_exists( 'wi_short_link_slug_word' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_short_link_reserved_codes' ) ) {
+	/**
+	 * Single-segment paths WordPress itself answers, so a link code never hijacks them.
+	 *
+	 * @return array<int,string>
+	 */
+	function wi_short_link_reserved_codes() {
+		return array(
+			'feed', 'rss', 'rdf', 'atom',
+			'author', 'category', 'tag', 'search', 'embed', 'trackback', 'comments', 'comment',
+			'wp', 'wp-admin', 'wp-content', 'wp-includes', 'wp-json', 'wp-login', 'xmlrpc', 'sitemap',
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_short_link_normalize_code' ) ) {
+	/**
+	 * Lowercase a-z0-9 only. Never truncates: the length gate decides, so nothing is reshaped
+	 * silently beyond case and punctuation.
+	 *
+	 * @param string $raw Host-supplied code.
+	 * @return string
+	 */
+	function wi_short_link_normalize_code( $raw ) {
+		return (string) preg_replace( '/[^a-z0-9]/', '', strtolower( (string) $raw ) );
+	}
+}
+
+if ( ! function_exists( 'wi_short_link_code_problem' ) ) {
+	/**
+	 * Why a code cannot be used, or null when it is free.
+	 *
+	 * @param string $code        Normalised candidate.
+	 * @param int    $campaign_id Campaign asking for it (same campaign = reusable).
+	 * @return array{type:string,same?:bool,campaign_id?:int,title?:string}|null
+	 */
+	function wi_short_link_code_problem( $code, $campaign_id = 0 ) {
+		$code = (string) $code;
+		if ( '' === $code ) {
+			return array( 'type' => 'empty' );
+		}
+		if ( strlen( $code ) < 3 ) {
+			return array( 'type' => 'short' );
+		}
+		if ( strlen( $code ) > 32 ) {
+			return array( 'type' => 'long' );
+		}
+		if ( in_array( $code, wi_short_link_reserved_codes(), true ) ) {
+			return array( 'type' => 'reserved' );
+		}
+
+		$row = wi_short_link_resolve( $code );
+		if ( $row ) {
+			return array(
+				'type'        => 'link',
+				'campaign_id' => isset( $row->campaign_id ) ? (int) $row->campaign_id : 0,
+				'same'        => isset( $row->campaign_id ) && (int) $row->campaign_id === (int) $campaign_id,
+			);
+		}
+
+		$page = function_exists( 'get_page_by_path' ) ? get_page_by_path( $code, OBJECT, array( 'page', 'post' ) ) : null;
+		if ( $page ) {
+			return array(
+				'type'  => 'page',
+				'title' => function_exists( 'get_the_title' ) ? (string) get_the_title( $page ) : '',
+			);
+		}
+
+		return null;
+	}
+}
+
+if ( ! function_exists( 'wi_short_link_code_error' ) ) {
+	/**
+	 * One honest sentence the model can relay, never a silent rename.
+	 *
+	 * @param string $code    The code the host asked for.
+	 * @param array  $problem Result of wi_short_link_code_problem().
+	 * @return WP_Error
+	 */
+	function wi_short_link_code_error( $code, $problem ) {
+		$type = isset( $problem['type'] ) ? (string) $problem['type'] : '';
+		$msg  = '';
+		if ( 'empty' === $type || 'short' === $type ) {
+			$msg = sprintf( 'The code "%s" is too short. A short link needs at least 3 letters or digits, and nothing was created.', (string) $code );
+		} elseif ( 'invalid' === $type ) {
+			$msg = sprintf( 'The code "%s" has no letter or digit that can be used. A short link allows a-z and 0-9 only, and nothing was created.', (string) $code );
+		} elseif ( 'long' === $type ) {
+			$msg = sprintf( 'The code "%s" is longer than 32 characters, which is the limit for a short link. Nothing was created.', (string) $code );
+		} elseif ( 'reserved' === $type ) {
+			$msg = sprintf( 'The code "%s" is a path WordPress answers itself (feed, author, search and so on), so it cannot be a short link. Nothing was created; suggest another code.', (string) $code );
+		} elseif ( 'page' === $type ) {
+			$msg = sprintf( 'The code "%s" already belongs to a page on this site ("%s"), so nothing was created. Suggest another code.', (string) $code, isset( $problem['title'] ) ? (string) $problem['title'] : '' );
+		} elseif ( 'link' === $type ) {
+			$msg = sprintf( 'The code "%s" already belongs to webinar #%d, so nothing was created. Suggest another code or reuse that link.', (string) $code, isset( $problem['campaign_id'] ) ? (int) $problem['campaign_id'] : 0 );
+		} else {
+			$msg = sprintf( 'The code "%s" cannot be used, so nothing was created.', (string) $code );
+		}
+
+		return new WP_Error( 'wi_short_link_code_taken', $msg );
+	}
+}
+
+if ( ! function_exists( 'wi_short_link_result_from_row' ) ) {
+	/**
+	 * One link in the shape the tools return, built from a stored row.
+	 *
+	 * @param object $row      Link row.
+	 * @param bool   $existing Whether it was reused instead of created.
+	 * @return array
+	 */
+	function wi_short_link_result_from_row( $row, $existing = true ) {
+		$carried = array();
+		if ( ! empty( $row->target_url ) && false !== strpos( (string) $row->target_url, '=' ) && false === strpos( (string) $row->target_url, '?' ) ) {
+			wp_parse_str( (string) $row->target_url, $carried );
+			unset( $carried['register-now'] );
+		}
+
+		return array(
+			'id'         => isset( $row->id ) ? (int) $row->id : 0,
+			'code'       => (string) $row->code,
+			'short_url'  => home_url( '/' . $row->code ),
+			'target_url' => wi_short_link_base_target( $row ),
+			'full_url'   => wi_short_link_target_with_utm( $row ),
+			'utm'        => array(
+				'utm_source'   => isset( $row->utm_source ) ? (string) $row->utm_source : '',
+				'utm_medium'   => isset( $row->utm_medium ) ? (string) $row->utm_medium : '',
+				'utm_campaign' => isset( $row->utm_campaign ) ? (string) $row->utm_campaign : '',
+				'utm_term'     => isset( $row->utm_term ) ? (string) $row->utm_term : '',
+				'utm_content'  => isset( $row->utm_content ) ? (string) $row->utm_content : '',
+			),
+			'fields'     => $carried,
+			'channel'    => isset( $row->channel ) ? (string) $row->channel : '',
+			'label'      => isset( $row->utm_content ) ? (string) $row->utm_content : '',
+			'existing'   => (bool) $existing,
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_short_link_scheme_option_key' ) ) {
+	/**
+	 * The naming scheme a host agreed on for THIS webinar ("lp" plus its parts).
+	 *
+	 * @param int $campaign_id Campaign id.
+	 * @return string
+	 */
+	function wi_short_link_scheme_option_key( $campaign_id ) {
+		return 'wi_link_scheme_' . absint( $campaign_id );
+	}
+}
+
+if ( ! function_exists( 'wi_short_link_scheme_get' ) ) {
+	/**
+	 * @param int $campaign_id Campaign id.
+	 * @return array{prefix:string,note:string,updated:string}
+	 */
+	function wi_short_link_scheme_get( $campaign_id ) {
+		$campaign_id = absint( $campaign_id );
+		$empty       = array(
+			'prefix'  => '',
+			'note'    => '',
+			'updated' => '',
+		);
+		if ( $campaign_id < 1 ) {
+			return $empty;
+		}
+
+		$stored = get_option( wi_short_link_scheme_option_key( $campaign_id ), array() );
+		if ( ! is_array( $stored ) ) {
+			return $empty;
+		}
+
+		return array(
+			'prefix'  => isset( $stored['prefix'] ) ? (string) $stored['prefix'] : '',
+			'note'    => isset( $stored['note'] ) ? (string) $stored['note'] : '',
+			'updated' => isset( $stored['updated'] ) ? (string) $stored['updated'] : '',
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_short_link_scheme_set' ) ) {
+	/**
+	 * Remember the scheme on the webinar, so the next link follows it without asking again.
+	 *
+	 * @param int   $campaign_id Campaign id.
+	 * @param array $scheme      {prefix?:string, note?:string}.
+	 * @return array
+	 */
+	function wi_short_link_scheme_set( $campaign_id, $scheme ) {
+		$campaign_id = absint( $campaign_id );
+		if ( $campaign_id < 1 || ! is_array( $scheme ) ) {
+			return wi_short_link_scheme_get( $campaign_id );
+		}
+
+		$current = wi_short_link_scheme_get( $campaign_id );
+		$prefix  = array_key_exists( 'prefix', $scheme ) ? wi_short_link_normalize_code( $scheme['prefix'] ) : $current['prefix'];
+		$note    = array_key_exists( 'note', $scheme ) ? sanitize_text_field( (string) $scheme['note'] ) : $current['note'];
+		$next    = array(
+			'prefix'  => substr( (string) $prefix, 0, 8 ),
+			'note'    => substr( (string) $note, 0, 300 ),
+			'updated' => current_time( 'mysql' ),
+		);
+		update_option( wi_short_link_scheme_option_key( $campaign_id ), $next, false );
+
+		return $next;
+	}
+}
+
+if ( ! function_exists( 'wi_short_link_label_map' ) ) {
+	/**
+	 * UTM value => the host's own source text, for the tooltip on the statistics chips.
+	 *
+	 * A chip carries one raw UTM value (source, medium, campaign/code, or content/label), so the
+	 * map answers for the code AND for the long text: "lptggrevb" and "TG Gruppe Eva Bild" both
+	 * lead to the same line.
+	 *
+	 * @param int $campaign_id Campaign id, or 0 for every campaign (the site-wide widget).
+	 * @return array<string,string>
+	 */
+	function wi_short_link_label_map( $campaign_id = 0 ) {
+		$campaign_id = absint( $campaign_id );
+		$map         = array();
+
+		global $wpdb;
+		$table = wi_short_link_table();
+		if ( $campaign_id > 0 ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT code, channel, utm_content, clicks FROM `{$table}` WHERE campaign_id = %d ORDER BY id ASC", $campaign_id ) );
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$rows = $wpdb->get_results( "SELECT code, channel, utm_content, clicks FROM `{$table}` ORDER BY id ASC" );
+		}
+		if ( ! is_array( $rows ) ) {
+			return $map;
+		}
+
+		foreach ( $rows as $row ) {
+			$code    = (string) $row->code;
+			$label   = isset( $row->utm_content ) ? trim( (string) $row->utm_content ) : '';
+			$channel = isset( $row->channel ) ? (string) $row->channel : '';
+			$line    = ( '' !== $label ) ? $label : $code;
+			if ( '' !== $channel ) {
+				$line .= ' · ' . $channel;
+			}
+			if ( '' !== $label ) {
+				$line .= ' · ' . $code;
+			}
+			if ( ! empty( $row->clicks ) ) {
+				/* translators: %d: click count */
+				$line .= ' · ' . sprintf( _n( '%d click', '%d clicks', (int) $row->clicks, 'webinar-ignition' ), (int) $row->clicks );
+			}
+			if ( '' !== $code ) {
+				$map[ strtolower( $code ) ] = $line;
+			}
+			if ( '' !== $label ) {
+				$map[ strtolower( $label ) ] = $line;
+			}
+		}
+
+		return $map;
+	}
+}
+
 if ( ! function_exists( 'wi_short_link_resolve' ) ) {
 	/**
 	 * @param string $code Link code.
@@ -136,7 +399,7 @@ if ( ! function_exists( 'wi_short_link_code_taken' ) ) {
 		if ( wi_short_link_resolve( $code ) ) {
 			return true;
 		}
-		return (bool) get_page_by_path( (string) $code );
+		return (bool) get_page_by_path( (string) $code, OBJECT, array( 'page', 'post' ) );
 	}
 }
 
@@ -320,6 +583,40 @@ if ( ! function_exists( 'wi_short_link_create' ) ) {
 		$index = isset( $args['index'] ) ? absint( $args['index'] ) : 0;
 		$code  = wi_short_link_build_code( $word, $index, $spec['code'] );
 
+		// #LinkCode (Tobias 2026-11-09): a code the host dictated is used EXACTLY as given. It is
+		// never renumbered and never silently reshaped, because "lptggrmi" turning into
+		// "endlich1tg" is the failure this exists for. A code that is taken is refused with its
+		// owner; the same campaign hands its existing link back instead of duplicating it.
+		$wi_sl_code_raw  = isset( $args['code'] ) ? trim( (string) $args['code'] ) : '';
+		$wi_sl_explicit  = ( '' !== $wi_sl_code_raw ) ? wi_short_link_normalize_code( $wi_sl_code_raw ) : '';
+		// A code that loses every character ("тест", "!!!") must never fall back to the auto code:
+		// that is the silent rename this feature exists to end.
+		if ( '' !== $wi_sl_code_raw && '' === $wi_sl_explicit ) {
+			return wi_short_link_code_error( $wi_sl_code_raw, array( 'type' => 'invalid' ) );
+		}
+		if ( '' !== $wi_sl_explicit ) {
+			$wi_sl_problem = wi_short_link_code_problem( $wi_sl_explicit, $campaign_id );
+			if ( is_array( $wi_sl_problem ) && 'link' === $wi_sl_problem['type'] && ! empty( $wi_sl_problem['same'] ) ) {
+				// A link that carries a participant value must never be shared: two people would
+				// inherit each other's field value. Refuse instead of handing the first one back.
+				if ( ! empty( $args['fields'] ) ) {
+					return new WP_Error(
+						'wi_short_link_code_shared',
+						sprintf( 'The code "%s" already belongs to another link of this webinar. A link that carries a participant value needs its own code, so nothing was created.', $wi_sl_explicit )
+					);
+				}
+				$wi_sl_existing = wi_short_link_resolve( $wi_sl_explicit );
+				if ( $wi_sl_existing ) {
+					return wi_short_link_result_from_row( $wi_sl_existing, true );
+				}
+			}
+			if ( is_array( $wi_sl_problem ) ) {
+				return wi_short_link_code_error( $wi_sl_explicit, $wi_sl_problem );
+			}
+			$code = $wi_sl_explicit;
+			$word = $wi_sl_explicit;
+		}
+
 		$target = '';
 		if ( ! empty( $args['target'] ) ) {
 			$target = esc_url_raw( (string) $args['target'] );
@@ -360,7 +657,10 @@ if ( ! function_exists( 'wi_short_link_create' ) ) {
 		$utm = array(
 			'utm_source'   => ( isset( $args['utm_source'] ) && '' !== (string) $args['utm_source'] ) ? sanitize_text_field( (string) $args['utm_source'] ) : $spec['source'],
 			'utm_medium'   => ( isset( $args['utm_medium'] ) && '' !== (string) $args['utm_medium'] ) ? sanitize_text_field( (string) $args['utm_medium'] ) : $spec['medium'],
-			'utm_campaign' => ( isset( $args['utm_campaign'] ) && '' !== (string) $args['utm_campaign'] ) ? sanitize_text_field( (string) $args['utm_campaign'] ) : $code,
+			// #LinkCode: utm_campaign stays the code. wi_short_link_stats() and the funnel bucket a
+			// link's events under its code, so a host-set campaign value would make per-link
+			// numbers wrong. The host's own source text travels in utm_content (label) instead.
+			'utm_campaign' => $code,
 			'utm_term'     => isset( $args['utm_term'] ) ? sanitize_text_field( (string) $args['utm_term'] ) : '',
 			'utm_content'  => isset( $args['utm_content'] ) ? sanitize_text_field( (string) $args['utm_content'] ) : '',
 		);
@@ -391,6 +691,30 @@ if ( ! function_exists( 'wi_short_link_create' ) ) {
 				$sep    = ( false === strpos( $target, '?' ) ) ? '?' : '&';
 				$target = $target . $sep . $wi_sl_qs;
 			}
+		}
+
+		// #LinkCode: the preview builds the exact same row in memory and writes nothing. The
+		// caller shows code, short URL and the final UTM URL before the host says yes.
+		if ( ! empty( $args['dry_run'] ) ) {
+			$wi_sl_preview = (object) array(
+				'id'           => 0,
+				'campaign_id'  => $campaign_id,
+				'code'         => $code,
+				'word'         => $word,
+				'target_url'   => $target,
+				'utm_source'   => $utm['utm_source'],
+				'utm_medium'   => $utm['utm_medium'],
+				'utm_campaign' => $utm['utm_campaign'],
+				'utm_term'     => $utm['utm_term'],
+				'utm_content'  => $utm['utm_content'],
+				'channel'      => $spec['key'],
+				'clicks'       => 0,
+			);
+			$wi_sl_out              = wi_short_link_result_from_row( $wi_sl_preview, false );
+			$wi_sl_out['dry_run']   = true;
+			$wi_sl_out['channel']   = $spec['key'];
+			$wi_sl_out['label']     = $utm['utm_content'];
+			return $wi_sl_out;
 		}
 
 		$inserted = $wpdb->insert(
@@ -434,15 +758,10 @@ if ( ! function_exists( 'wi_short_link_create' ) ) {
 			'created_by'   => $by,
 		);
 
-		return array(
-			'id'         => (int) $row->id,
-			'code'       => $code,
-			'short_url'  => home_url( '/' . $code ),
-			'target_url' => wi_short_link_base_target( $row ),
-			'full_url'   => wi_short_link_target_with_utm( $row ),
-			'utm'        => $utm,
-			'fields'     => $wi_sl_fields,
-		);
+		$wi_sl_created            = wi_short_link_result_from_row( $row, false );
+		$wi_sl_created['channel'] = $spec['key'];
+		$wi_sl_created['label']   = $utm['utm_content'];
+		return $wi_sl_created;
 	}
 }
 
@@ -502,9 +821,12 @@ if ( ! function_exists( 'wi_short_link_create_batch' ) ) {
 	 * @param array $sources     List of {channel, label?, word?, count?} maps.
 	 * @return array|WP_Error
 	 */
-	function wi_short_link_create_batch( $campaign_id, $sources ) {
+	function wi_short_link_create_batch( $campaign_id, $sources, $opts = array() ) {
 		$campaign_id = absint( $campaign_id );
 		$sources     = is_array( $sources ) ? array_values( $sources ) : array();
+		$opts        = is_array( $opts ) ? $opts : array();
+		$wi_sl_dry   = ! empty( $opts['dry_run'] );
+		$wi_sl_mode  = ( isset( $opts['mode'] ) && 'replace' === (string) $opts['mode'] ) ? 'replace' : 'add';
 
 		if ( $campaign_id < 1 || empty( $sources ) ) {
 			return new WP_Error( 'wi_short_link_batch_no_input', 'A campaign id and at least one source are required.' );
@@ -567,6 +889,24 @@ if ( ! function_exists( 'wi_short_link_create_batch' ) ) {
 			$label   = isset( $source['label'] ) ? trim( (string) $source['label'] ) : '';
 			$word    = isset( $source['word'] ) ? (string) $source['word'] : '';
 			$cnt     = isset( $source['count'] ) ? (int) $source['count'] : 1;
+			// #LinkCode: a dictated code per source. Same rules as the single path; the source's own
+			// UTM values travel with it, utm_campaign stays the code. A raw code that normalises to
+			// nothing is refused instead of falling back to the auto code.
+			$src_code_raw = isset( $source['code'] ) ? trim( (string) $source['code'] ) : '';
+			$src_code     = ( '' !== $src_code_raw ) ? wi_short_link_normalize_code( $src_code_raw ) : '';
+			$src_utm      = array(
+				'utm_source'  => isset( $source['utm_source'] ) ? (string) $source['utm_source'] : '',
+				'utm_medium'  => isset( $source['utm_medium'] ) ? (string) $source['utm_medium'] : '',
+				'utm_term'    => isset( $source['utm_term'] ) ? (string) $source['utm_term'] : '',
+				'utm_content' => isset( $source['utm_content'] ) ? (string) $source['utm_content'] : '',
+			);
+			// The stored column is utm_content; "label" and "utm_content" are the same slot, so the
+			// reuse lookup and the write must use the SAME value or a repeat call creates duplicates.
+			$src_label = ( '' !== trim( $src_utm['utm_content'] ) ) ? trim( $src_utm['utm_content'] ) : $label;
+			if ( '' !== $src_code_raw && '' === $src_code ) {
+				$errors[ $wi_src_i ] = sprintf( 'The code "%s" has no letter or digit that can be used (a-z and 0-9 only), so nothing was created for this source.', $src_code_raw );
+				continue;
+			}
 			// #wi_field: each source may carry its OWN field values (e.g. one link per person,
 			// each with a different "who referred this person"). When fields ARE set, the reuse
 			// path must NOT be taken — two persons must never end up on the same link.
@@ -584,9 +924,9 @@ if ( ! function_exists( 'wi_short_link_create_batch' ) ) {
 			// - label set   → only the link with the same campaign + channel + utm_content.
 			// - label empty → only an EXISTING label-less link (utm_content = '') of this channel.
 			$existing = null;
-			if ( '' !== $label ) {
+			if ( '' !== $src_label ) {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				$row      = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `{$table}` WHERE campaign_id = %d AND channel = %s AND utm_content = %s ORDER BY id ASC LIMIT 1", $campaign_id, $chan, $label ) );
+				$row      = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `{$table}` WHERE campaign_id = %d AND channel = %s AND utm_content = %s ORDER BY id ASC LIMIT 1", $campaign_id, $chan, $src_label ) );
 				$existing = is_object( $row ) ? $row : null;
 			} else {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -594,7 +934,9 @@ if ( ! function_exists( 'wi_short_link_create_batch' ) ) {
 				$existing = is_object( $row ) ? $row : null;
 			}
 			// A source with its OWN field values is always a fresh link (per-person), never reused.
-			if ( ! empty( $src_fields ) ) {
+			// A dictated code is handled by wi_short_link_create() itself (same campaign = reuse,
+			// anywhere else = refusal), and "replace" never reuses the old link either.
+			if ( ! empty( $src_fields ) || '' !== $src_code || 'replace' === $wi_sl_mode ) {
 				$existing = null;
 			}
 
@@ -607,22 +949,12 @@ if ( ! function_exists( 'wi_short_link_create_batch' ) ) {
 			if ( $existing ) {
 				$used_codes[ (string) $existing->code ] = true;
 				$entry_count++;
-				$links[] = array(
-					'code'            => (string) $existing->code,
-					'short_url'       => home_url( '/' . $existing->code ),
-					'channel'         => (string) $existing->channel,
-					'label'           => isset( $existing->utm_content ) ? (string) $existing->utm_content : $label,
-					'utm'             => array(
-						'utm_source'   => isset( $existing->utm_source ) ? (string) $existing->utm_source : '',
-						'utm_medium'   => isset( $existing->utm_medium ) ? (string) $existing->utm_medium : '',
-						'utm_campaign' => isset( $existing->utm_campaign ) ? (string) $existing->utm_campaign : '',
-						'utm_term'     => isset( $existing->utm_term ) ? (string) $existing->utm_term : '',
-						'utm_content'  => isset( $existing->utm_content ) ? (string) $existing->utm_content : '',
-					),
-					'existing'        => true,
-					'count'           => $entry_count,
-					'requested_count' => $requested_count,
-				);
+				$wi_sl_reuse                 = wi_short_link_result_from_row( $existing, true );
+				$wi_sl_reuse['channel']      = (string) $existing->channel;
+				$wi_sl_reuse['label']        = isset( $existing->utm_content ) ? (string) $existing->utm_content : $label;
+				$wi_sl_reuse['count']        = $entry_count;
+				$wi_sl_reuse['requested_count'] = $requested_count;
+				$links[]                     = $wi_sl_reuse;
 				$count++;
 				$existing_count++;
 				continue;
@@ -630,6 +962,11 @@ if ( ! function_exists( 'wi_short_link_create_batch' ) ) {
 
 			if ( ! isset( $index_by_channel[ $chan ] ) ) {
 				$index_by_channel[ $chan ] = 0;
+			}
+
+			if ( '' !== $src_code && $cnt > 1 ) {
+				$errors[ $wi_src_i ] = sprintf( 'The code "%s" names exactly one link, so nothing was created for this source. Ask for one link or give %d different codes.', $src_code, $cnt );
+				continue;
 			}
 
 			for ( $k = 0; $k < $cnt; $k++ ) {
@@ -640,10 +977,15 @@ if ( ! function_exists( 'wi_short_link_create_batch' ) ) {
 						'channel'     => $chan,
 						'word'        => $word,
 						'index'       => $index,
+						'code'        => $src_code,
 						// gleiches Label nur beim ersten Link des Eintrags; weitere ohne Label,
 						// damit nichts kollidiert und jeder Link einen eigenen Code bekommt.
-						'utm_content' => ( 0 === $k ) ? $label : '',
+						'utm_source'  => $src_utm['utm_source'],
+						'utm_medium'  => $src_utm['utm_medium'],
+						'utm_term'    => $src_utm['utm_term'],
+						'utm_content' => ( 0 === $k ) ? $src_label : '',
 						'fields'      => $src_fields,
+						'dry_run'     => $wi_sl_dry,
 					)
 				);
 				if ( is_wp_error( $created ) ) {
@@ -653,14 +995,19 @@ if ( ! function_exists( 'wi_short_link_create_batch' ) ) {
 				}
 				$used_codes[ (string) $created['code'] ] = true;
 				$entry_count++;
+				if ( ! empty( $created['existing'] ) ) {
+					$existing_count++;
+				}
 				$links[] = array(
 					'code'            => (string) $created['code'],
 					'short_url'       => (string) $created['short_url'],
+					'full_url'        => (string) ( isset( $created['full_url'] ) ? $created['full_url'] : '' ),
 					'channel'         => $chan,
-					'label'           => ( 0 === $k ) ? $label : '',
+					'label'           => isset( $created['label'] ) ? (string) $created['label'] : ( ( 0 === $k ) ? $label : '' ),
 					'utm'             => (array) $created['utm'],
 					'fields'          => (array) ( $created['fields'] ?? array() ),
-					'existing'        => false,
+					'existing'        => ! empty( $created['existing'] ),
+					'dry_run'         => $wi_sl_dry,
 					'count'           => $entry_count,
 					'requested_count' => $requested_count,
 				);
@@ -674,12 +1021,137 @@ if ( ! function_exists( 'wi_short_link_create_batch' ) ) {
 			return new WP_Error( 'wi_short_link_batch_failed', implode( '; ', array_values( $errors ) ) );
 		}
 
+		// "replace" never deletes: the old links keep working, because a host may already have
+		// sent them. They are reported as `previous` so the model can say plainly that only the
+		// new set is handed out from now on.
+		$wi_sl_previous = array();
+		if ( 'replace' === $wi_sl_mode && ! empty( $links ) ) {
+			$wi_sl_channels = array();
+			foreach ( $sources as $wi_sl_src ) {
+				if ( is_array( $wi_sl_src ) && isset( $wi_sl_src['channel'] ) ) {
+					$wi_sl_channels[ wi_short_link_channel_spec( $wi_sl_src['channel'] )['key'] ] = true;
+				}
+			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wi_sl_rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM `{$table}` WHERE campaign_id = %d ORDER BY id ASC", $campaign_id ) );
+			if ( is_array( $wi_sl_rows ) ) {
+				foreach ( $wi_sl_rows as $wi_sl_row ) {
+					$wi_sl_row_code = (string) $wi_sl_row->code;
+					if ( isset( $used_codes[ $wi_sl_row_code ] ) ) {
+						continue;
+					}
+					if ( ! isset( $wi_sl_channels[ (string) $wi_sl_row->channel ] ) ) {
+						continue;
+					}
+					$wi_sl_prev                 = wi_short_link_result_from_row( $wi_sl_row, true );
+					$wi_sl_prev['channel']      = (string) $wi_sl_row->channel;
+					$wi_sl_prev['label']        = isset( $wi_sl_row->utm_content ) ? (string) $wi_sl_row->utm_content : '';
+					$wi_sl_prev['clicks']       = isset( $wi_sl_row->clicks ) ? (int) $wi_sl_row->clicks : 0;
+					$wi_sl_previous[]           = $wi_sl_prev;
+				}
+			}
+		}
+
 		return array(
 			'links'          => $links,
 			'count'          => $count,
 			'existing_count' => $existing_count,
 			'errors'         => $errors,
+			'mode'           => $wi_sl_mode,
+			'dry_run'        => $wi_sl_dry,
+			'previous'       => $wi_sl_previous,
 		);
+	}
+}
+
+if ( ! function_exists( 'wi_short_link_update' ) ) {
+	/**
+	 * Improve one link: its source text (label) and its UTM values, and its code while it has
+	 * never been clicked. A code change on a used link is refused on purpose: the old code is in
+	 * somebody's chat, and deleting it would make that message point nowhere.
+	 *
+	 * @param int    $campaign_id Campaign id.
+	 * @param string $code        Current code.
+	 * @param array  $args        label, utm_source/medium/term/content, code (rename).
+	 * @return array|WP_Error
+	 */
+	function wi_short_link_update( $campaign_id, $code, $args = array() ) {
+		$campaign_id = absint( $campaign_id );
+		$args        = is_array( $args ) ? $args : array();
+		$row         = wi_short_link_resolve( $code );
+		if ( ! $row || (int) $row->campaign_id !== $campaign_id ) {
+			return new WP_Error( 'wi_short_link_not_found', sprintf( 'No short link "%s" belongs to this webinar, so nothing was changed.', (string) $code ) );
+		}
+
+		$data = array();
+		if ( array_key_exists( 'label', $args ) ) {
+			$data['utm_content'] = substr( sanitize_text_field( (string) $args['label'] ), 0, 255 );
+		} elseif ( array_key_exists( 'utm_content', $args ) ) {
+			// The tool documents utm_content as "same as label"; without this branch it was a
+			// silent no-op that still reported "changed".
+			$data['utm_content'] = substr( sanitize_text_field( (string) $args['utm_content'] ), 0, 255 );
+		}
+		foreach ( array( 'utm_source', 'utm_medium', 'utm_term' ) as $wi_sl_key ) {
+			if ( array_key_exists( $wi_sl_key, $args ) ) {
+				$data[ $wi_sl_key ] = substr( sanitize_text_field( (string) $args[ $wi_sl_key ] ), 0, 255 );
+			}
+		}
+
+		$wi_sl_new_raw = isset( $args['code'] ) ? trim( (string) $args['code'] ) : '';
+		$new_code      = ( '' !== $wi_sl_new_raw ) ? wi_short_link_normalize_code( $wi_sl_new_raw ) : '';
+		if ( '' !== $wi_sl_new_raw && '' === $new_code ) {
+			return wi_short_link_code_error( $wi_sl_new_raw, array( 'type' => 'invalid' ) );
+		}
+		if ( '' !== $new_code && $new_code !== (string) $row->code ) {
+			$clicks = isset( $row->clicks ) ? (int) $row->clicks : 0;
+			if ( $clicks > 0 ) {
+				return new WP_Error(
+					'wi_short_link_clicked',
+					sprintf(
+						'The code "%s" was already clicked %d times, so it keeps working and is not renamed. Nothing was changed. Create a new link with the new code instead; tell the host the old one still works.',
+						(string) $row->code,
+						$clicks
+					)
+				);
+			}
+			$problem = wi_short_link_code_problem( $new_code, $campaign_id );
+			if ( is_array( $problem ) ) {
+				if ( 'link' === $problem['type'] && ! empty( $problem['same'] ) ) {
+					$other = wi_short_link_resolve( $new_code );
+					if ( ! $other || (int) $other->id !== (int) $row->id ) {
+						return wi_short_link_code_error( $new_code, $problem );
+					}
+				} else {
+					return wi_short_link_code_error( $new_code, $problem );
+				}
+			}
+			$data['code']         = $new_code;
+			$data['word']         = $new_code;
+			// utm_campaign IS the code (the funnel buckets a link's events by it), so a rename
+			// that leaves the old value would count the new code's clicks under the old one.
+			$data['utm_campaign'] = $new_code;
+		}
+
+		if ( empty( $data ) ) {
+			return wi_short_link_result_from_row( $row, false );
+		}
+
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$updated = $wpdb->update( wi_short_link_table(), $data, array( 'id' => (int) $row->id ) );
+		if ( false === $updated ) {
+			return new WP_Error( 'wi_short_link_update_failed', 'The short link could not be updated, so nothing was changed.' );
+		}
+
+		$fresh = wi_short_link_resolve( isset( $data['code'] ) ? $data['code'] : (string) $row->code );
+		if ( ! $fresh ) {
+			return new WP_Error( 'wi_short_link_update_failed', 'The short link could not be read back after the change.' );
+		}
+
+		$out            = wi_short_link_result_from_row( $fresh, false );
+		$out['channel'] = (string) $fresh->channel;
+		$out['label']   = isset( $fresh->utm_content ) ? (string) $fresh->utm_content : '';
+		return $out;
 	}
 }
 

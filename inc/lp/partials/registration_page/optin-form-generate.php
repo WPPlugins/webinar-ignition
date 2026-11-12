@@ -515,7 +515,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							name="optName"
 							aria-label="<?php esc_attr_e( 'Full Name', 'webinar-ignition' ); ?>"
 							placeholder="<?php
-								webinarignition_display( $webinar_data->lp_optin_name, _x( 'Your name', 'user_journey', 'webinar-ignition' ) );
+								webinarignition_display( function_exists( 'wi_participant_field_text' ) ? wi_participant_field_text( 'name', isset( $webinar_data->lp_optin_name ) ? $webinar_data->lp_optin_name : '', $webinar_data ) : $webinar_data->lp_optin_name, _x( 'Your name', 'user_journey', 'webinar-ignition' ) );
 								echo $required ? '*' : '';
 							?>"
 							value="<?php echo esc_html( $user_full_name ); ?>" 
@@ -552,7 +552,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 							name="optName" 
 							aria-label="<?php esc_attr_e( 'First Name', 'webinar-ignition' ); ?>"
 							placeholder="<?php
-								webinarignition_display( $webinar_data->lp_optin_name, _x( 'Your first name', 'user_journey', 'webinar-ignition' ) );
+								webinarignition_display( function_exists( 'wi_participant_field_text' ) ? wi_participant_field_text( 'name', isset( $webinar_data->lp_optin_name ) ? $webinar_data->lp_optin_name : '', $webinar_data ) : $webinar_data->lp_optin_name, _x( 'Your first name', 'user_journey', 'webinar-ignition' ) );
 							?>"
 							value="<?php echo esc_html( $user_first_name ); ?>" 
 							autocomplete="off"
@@ -770,7 +770,9 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 						aria-label="<?php echo esc_attr( WebinarignitionManager::webinarignition_ar_field_translated_name( 'optEmail', $applang ) ); ?>"
 						placeholder="<?php
 							webinarignition_display(
-								$webinar_data->lp_optin_email,
+								function_exists( 'wi_participant_field_text' )
+									? wi_participant_field_text( 'email', isset( $webinar_data->lp_optin_email ) ? $webinar_data->lp_optin_email : '', $webinar_data )
+									: $webinar_data->lp_optin_email,
 								WebinarignitionManager::webinarignition_ar_field_translated_name('optEmail', $applang)
 							);
 						?>"

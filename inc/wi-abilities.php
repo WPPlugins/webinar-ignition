@@ -257,11 +257,8 @@ function wi_abilities_register() {
 				// DREI TUEREN, EINE QUELLE (Tobias 2026-09-12): dasselbe Modul-Wissen wie im
 				// Mini/Studio, additiv an die Werkzeug-Beschreibung — der MCP-Client liest sie,
 				// nicht einen Prompt. Ohne Modul (Relay fehlt) bleibt der Text unveraendert.
-				// Diese Tuer speist AUCH den WordPress/mcp-adapter, also denselben 1024-Byte-
-				// Hostlimit wie wi_mcp_server_tool_catalog: erst trimmen, dann registrieren.
-				'description'         => function_exists( 'wi_mcp_server_trim_description' )
-					? wi_mcp_server_trim_description( wi_abilities_description_with_modules( (string) $tool['description'], $name ) )
-					: wi_abilities_description_with_modules( (string) $tool['description'], $name ),
+				// Der Text geht vollstaendig raus (Tobias 2026-11-10): kein Byte-Deckel mehr.
+				'description'         => wi_abilities_description_with_modules( (string) $tool['description'], $name ),
 				'category'            => wi_abilities_category_for_tool( $name ),
 				'input_schema'        => is_array( $tool['schema'] ) ? $tool['schema'] : array( 'type' => 'object', 'properties' => array() ),
 				'output_schema'       => array( 'type' => 'object' ),

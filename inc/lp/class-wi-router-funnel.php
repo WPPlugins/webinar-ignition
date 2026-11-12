@@ -48,7 +48,9 @@ if ( ! function_exists( 'wi_router_funnel_handle_flow_page' ) ) {
 				$input_get['replay'] = '1';
 			}
 		}
-		if ( WebinarignitionManager::webinarignition_url_is_preview_page() ) {
+		$wi_is_preview_page = WebinarignitionManager::webinarignition_url_is_preview_page();
+		if ( $wi_is_preview_page ) {
+			$wi_status_before_preview = $webinar_status;
 			if ( isset( $input_get['thankyou'] ) ) {
 				$webinar_status = 'countdown';
 			} elseif ( isset( $input_get['countdown'] ) ) {
@@ -60,6 +62,17 @@ if ( ! function_exists( 'wi_router_funnel_handle_flow_page' ) ) {
 				$webinar_status = 'replay';
 			} else {
 				$webinar_status = '';
+			}
+
+			// #Vorschau-B (2026-11-10, Tobias): the host preview shows what participants see.
+			// A campaign whose master switch is closed gives every participant the closed page
+			// (inc/lp/closed.php). The preview used to force `live` from the URL alone and opened a
+			// room nobody could join, while participants read "Webinar Is Over" (measured on QA,
+			// campaign 99574). The closed state now wins in the preview too, and closed.php adds one
+			// calm line that names it.
+			if ( 'closed' === $wi_status_before_preview && ( 'live' === $webinar_status || 'replay' === $webinar_status ) ) {
+				$GLOBALS['wi_preview_participant_closed'] = true;
+				$webinar_status                           = 'closed';
 			}
 		}
 		if ( isset( $_GET['unsubnextwebinar'] ) || isset( $_GET['unsuballwebinar'] ) ) {
@@ -118,7 +131,7 @@ if ( ! function_exists( 'wi_router_funnel_handle_flow_page' ) ) {
 				webinarignition_display_webinar_attending_page( $webinar_data, $webinar_id );
 			} else {
 				set_query_var( 'webinarignition_page', 'webinar' );
-				webinarignition_do_late_lockout_redirect( $webinar_data );
+				webinarignition_do_late_lockout_redirect( $webinar_data, ( isset( $lead ) ? $lead : null ) );
 				webinarignition_display_webinar_page( $webinar_data, $webinar_id );
 			}
 		} elseif (

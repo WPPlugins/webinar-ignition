@@ -28,6 +28,12 @@ if ( ! function_exists( 'wi_optin_overlay_active' ) ) {
 	 * @return bool
 	 */
 	function wi_optin_overlay_active() {
+		// Tobias 2026-11-09: kein Modal auf der Webinar-Liste. Das Angebot kommt dort, wo der
+		// Assistent gebraucht wird, nicht als Fenster ueber der Liste. Der Rest der Funktion
+		// bleibt absichtlich stehen: die Datei und ihre Partials bleiben liegen, der Schalter
+		// ist nur zu.
+		return false;
+
 		if ( ! is_admin() || ! current_user_can( 'manage_options' ) ) {
 			return false;
 		}

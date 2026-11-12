@@ -64,7 +64,7 @@ if ( webinarignition_fs()->is_anonymous() ) {
 					<span class="wi-optin-success-icon" aria-hidden="true"><span class="dashicons dashicons-admin-users"></span></span>
 
 					<div class="wi-desc-wrap">
-						<h4><?php esc_html_e( 'Opt-in 4 success', 'webinar-ignition' ); ?></h4>
+						<h4><?php esc_html_e( 'Connect site', 'webinar-ignition' ); ?></h4>
 
 
 						<?php
@@ -81,7 +81,7 @@ if ( webinarignition_fs()->is_anonymous() ) {
 						<?php endif; ?>
 						<?php if ( $wi_optin_overlay_mode && $show_optin_card && ! $wi_fs_raw_registered ) : ?>
 						<p class="wi-optin-success-lead">
-							<?php esc_html_e( 'Turn visitors into customers faster, with help that shows up when you need it.', 'webinar-ignition' ); ?>
+							<?php esc_html_e( 'Turn visitors into customers faster, with AI help that shows up when you need it.', 'webinar-ignition' ); ?>
 						</p>
 						<ul class="wi-optin-success-bullets">
 							<li><?php esc_html_e( 'Finished webinar in minutes, not weeks', 'webinar-ignition' ); ?></li>
@@ -143,7 +143,7 @@ if ( webinarignition_fs()->is_anonymous() ) {
 						</form>
 						<?php else : ?>
 						<p class="wi-optin-success-lead">
-							<?php esc_html_e( 'Turn visitors into customers faster, with help that shows up when you need it.', 'webinar-ignition' ); ?>
+							<?php esc_html_e( 'Turn visitors into customers faster, with AI help that shows up when you need it.', 'webinar-ignition' ); ?>
 						</p>
 						<ul class="wi-optin-success-bullets">
 							<li><?php esc_html_e( 'Finished webinar in minutes, not weeks', 'webinar-ignition' ); ?></li>

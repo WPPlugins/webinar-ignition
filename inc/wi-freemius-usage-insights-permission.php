@@ -35,24 +35,28 @@ function wi_freemius_usage_insights_register_permission_filters() {
 
 	$fs = webinarignition_fs();
 
+	// Tobias 2026-11-09: der Block sagt positiv, was er gibt. Der Haken meint WebinarIgnition
+	// selbst (Hilfe, Produkt-Updates, Angebote rund ums Webinar), nie andere Produkte. Er ist
+	// kein Tor fuer die Nutzungssignale, die haengen am Dienst und haben ihren eigenen
+	// Ausschalter auf dieser Seite.
 	$fs->add_filter(
 		'permission_newsletter_label',
 		function () {
-			return esc_html__( 'WebinarIgnition usage insights', 'webinar-ignition' );
+			return esc_html__( 'Help, updates and offers for WebinarIgnition, plus usage signals from this site so the help fits your webinar.', 'webinar-ignition' );
 		}
 	);
 
 	$fs->add_filter(
 		'permission_newsletter_desc',
 		function () {
-			return esc_html__( 'Dashboard opens, new webinars, and go-live activity only. No participant or lead data.', 'webinar-ignition' );
+			return esc_html__( 'Product updates and help when a step is stuck; usage signals from your checklist, never participant or lead data.', 'webinar-ignition' );
 		}
 	);
 
 	$fs->add_filter(
 		'permission_newsletter_tooltip',
 		function () {
-			return esc_html__( 'Anonymous admin activity only: dashboard opens, new webinars, and go-live signals. No participant or lead data. You can turn this off with the toggle below.', 'webinar-ignition' );
+			return esc_html__( 'One click in any email unsubscribes you, and there you choose whether you want product updates only or offers too. The usage signals stop with your local switch on this page.', 'webinar-ignition' );
 		}
 	);
 

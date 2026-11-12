@@ -1795,6 +1795,48 @@ if ( ! function_exists( 'wi_mail_heartbeat_due' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_mail_heartbeat_request_allowed' ) ) {
+
+	/**
+	 * Whether THIS request may carry the traffic heartbeat (background mail work).
+	 *
+	 * Tobias 2026-11-10: a request someone is waiting on must never pay for background work.
+	 * A real page view is the place for the fallback. admin-ajax and REST are not: the QA poll,
+	 * the editor and the live console are exactly where a host notices a slow answer, and AJAX is
+	 * the bulk of all PHP requests on a busy install (measured on QA: 11.354 admin-ajax calls in
+	 * one hour, and one admin-ajax round trip costs 1,4 to 2,7 s of bootstrap alone before any
+	 * handler runs).
+	 *
+	 * Safety net: an install whose only traffic is AJAX still gets the work, but no more often
+	 * than once per wi_mail_heartbeat_ajax_idle_sec (default 15 minutes). A site with real page
+	 * views keeps running every minute, from the page views.
+	 *
+	 * @param string $context page|ajax|rest. Empty: detect from the current request.
+	 * @return bool
+	 */
+	function wi_mail_heartbeat_request_allowed( $context = '' ) {
+		if ( '' === $context ) {
+			if ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) {
+				$context = 'ajax';
+			} elseif ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
+				$context = 'rest';
+			} else {
+				$context = 'page';
+			}
+		}
+		if ( ! in_array( $context, array( 'ajax', 'rest' ), true ) ) {
+			return true;
+		}
+
+		$last = get_option( 'wi_mail_cron_last_run', array() );
+		$ts   = ( is_array( $last ) && ! empty( $last['ts'] ) ) ? (int) $last['ts'] : 0;
+		$idle = ( $ts > 0 ) ? max( 0, time() - $ts ) : PHP_INT_MAX;
+		$max  = max( 60, (int) apply_filters( 'wi_mail_heartbeat_ajax_idle_sec', 900 ) );
+
+		return (bool) apply_filters( 'wi_mail_heartbeat_request_allowed', ( $idle >= $max ), $context, $idle );
+	}
+}
+
 if ( ! function_exists( 'wi_mail_traffic_heartbeat' ) ) {
 
 	/**
@@ -1808,6 +1850,9 @@ if ( ! function_exists( 'wi_mail_traffic_heartbeat' ) ) {
 	 */
 	function wi_mail_traffic_heartbeat() {
 		if ( ! apply_filters( 'wi_mail_heartbeat_enabled', true ) ) {
+			return;
+		}
+		if ( function_exists( 'wi_mail_heartbeat_request_allowed' ) && ! wi_mail_heartbeat_request_allowed() ) {
 			return;
 		}
 		if ( ( function_exists( 'wp_doing_cron' ) && wp_doing_cron() ) || ( defined( 'WP_CLI' ) && WP_CLI ) ) {

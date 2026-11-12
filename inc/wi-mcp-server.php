@@ -180,63 +180,6 @@ function wi_mcp_server_public_abilities() {
 }
 
 /**
- * Keep a tool description inside the host clients' hard limit.
- *
- * OpenAI/ChatGPT rejects the WHOLE connector with HTTP 400 when a single description in
- * tools/list is longer than 1024 bytes. Many kernel descriptions (plus the shared module
- * block the abilities door appends) are far longer, so every catalogue entry passes through
- * here. The budget is measured in BYTES, not characters: the host limit is bytes, and a
- * multi-byte umlaut would otherwise slip past a character count. The cut prefers a paragraph
- * break, then a sentence end, then a word break — all ASCII — so it never lands inside a
- * multi-byte character and the result stays valid UTF-8.
- *
- * @param string $text Description as produced by the ability/kernel.
- * @param int    $max  Byte limit; defaults to the 1024 that broke the connector.
- * @return string Unchanged when already short enough, otherwise shortened with a marker.
- */
-function wi_mcp_server_trim_description( $text, $max = 1024 ) {
-	$text = (string) $text;
-	$max  = (int) $max;
-	if ( $max < 1 || '' === $text || strlen( $text ) <= $max ) {
-		return $text;
-	}
-
-	$marker = "\n\n… (shortened for the tool list)";
-	$budget = $max - strlen( $marker );
-	if ( $budget < 1 ) {
-		$budget = 1;
-	}
-
-	$cut = substr( $text, 0, $budget );
-
-	// Last paragraph break first, then the last full sentence, then a word break. If a
-	// boundary sits too close to the start it would throw away most of the text, so fall
-	// back to the word break instead.
-	$end = 0;
-	$nl  = strrpos( $cut, "\n" );
-	if ( false !== $nl ) {
-		$end = max( $end, $nl );
-	}
-	foreach ( array( '. ', '! ', '? ' ) as $sep ) {
-		$pos = strrpos( $cut, $sep );
-		if ( false !== $pos ) {
-			$end = max( $end, $pos + 1 );
-		}
-	}
-	if ( $end < (int) ( $budget * 0.5 ) ) {
-		$sp  = strrpos( $cut, ' ' );
-		$end = ( false !== $sp ) ? $sp : $budget;
-	}
-
-	$piece = rtrim( substr( $cut, 0, $end ) );
-	if ( '' === $piece ) {
-		$piece = rtrim( $cut );
-	}
-
-	return $piece . $marker;
-}
-
-/**
  * The tools/list payload.
  *
  * @return array<int,array<string,mixed>>
@@ -261,7 +204,7 @@ function wi_mcp_server_tool_catalog() {
 			$tools[] = array(
 				'name'        => wi_mcp_server_tool_name( $name ),
 				'title'       => (string) $ability->get_label(),
-				'description' => wi_mcp_server_trim_description( (string) $ability->get_description() ),
+				'description' => (string) $ability->get_description(),
 				'inputSchema' => $input,
 				'annotations' => array(
 					'title' => (string) $ability->get_label(),
@@ -323,11 +266,9 @@ function wi_mcp_server_kernel_catalog() {
 			// DREI TUEREN, EINE QUELLE (Tobias 2026-09-12): derselbe additive Modul-Baustein wie
 			// in wi-abilities.php — auf Cores ohne Abilities API ist DIESER Katalog die MCP-Tuer.
 			// Fehlt der Relay, bleibt die Beschreibung Byte fuer Byte wie vorher.
-			'description' => wi_mcp_server_trim_description(
-				function_exists( 'wi_abilities_description_with_modules' )
-					? wi_abilities_description_with_modules( (string) $tool['description'], (string) $tool['name'] )
-					: (string) $tool['description']
-			),
+			'description' => function_exists( 'wi_abilities_description_with_modules' )
+				? wi_abilities_description_with_modules( (string) $tool['description'], (string) $tool['name'] )
+				: (string) $tool['description'],
 			'inputSchema' => wi_capability_build_tool_input_schema( $tool ),
 			'annotations' => array(
 				'readOnlyHint'    => $read,
@@ -593,7 +534,7 @@ function wi_mcp_server_initialize( array $params ) {
 			'title'   => 'WebinarIgnition',
 			'version' => defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1.0.0',
 		),
-		'instructions'    => __( 'Webinars on this WordPress site. Use tools/list to see what is available, then tools/call. Everything runs as the WordPress administrator who approved this connection, so anything they could click, you can do. Ask the host where they are before setting a webinar time, and never invent the name of the person presenting.', 'webinar-ignition' ),
+		'instructions'    => __( 'Webinars on this WordPress site. Use tools/list to see what is available, then tools/call. Everything runs as the WordPress administrator who approved this connection, so anything they could click, you can do. Ask the host where they are before setting a webinar time, and never invent the name of the person presenting. To rebuild a page, read it with wi_reg_page_blocks and its presets with wi_reg_page_presets, then send the whole plan as one wi_reg_page_layout call (dry_run:true first for a rebuild, and the read-back decides whether it worked). A path, a colour slug or a font size that is not in those read-backs does not exist on this site, so never guess one. A block that comes back read_only names the door where its content really lives, so say that door instead of only refusing. When a page belongs to another editor (Elementor, Divi, Thrive, Oxygen, Beaver Builder, OptimizePress, WPBakery), wi_list_abilities names that editor and what it offers here, and wi_apply_ability runs one of those abilities.', 'webinar-ignition' ),
 	);
 }
 
@@ -902,13 +843,35 @@ function wi_mcp_server_tool_failure( $id, $message, $payload = null ) {
 		}
 	}
 
-	return wi_mcp_server_result(
+	$response = wi_mcp_server_result(
 		$id,
 		array(
 			'content' => $content,
 			'isError' => true,
 		)
 	);
+
+	// #scope-token (2026-10-27): a connection may only read. The kernel refuses with
+	// code "insufficient_scope" (WI_Capability_Kernel::check_token_scope); here that becomes
+	// an HTTP answer a client can act on, exactly as the MCP authorization specification asks:
+	// 403 plus WWW-Authenticate with error="insufficient_scope" and the scope that was needed.
+	// The body stays a normal JSON-RPC result, so a client that only reads the body still sees
+	// the sentence and the code: no stack trace, no internals, no half-written data.
+	if ( is_array( $payload ) && isset( $payload['code'] ) && 'insufficient_scope' === (string) $payload['code'] ) {
+		$needed = isset( $payload['required_scope'] ) ? (string) $payload['required_scope'] : '';
+		$response->set_status( 403 );
+		$response->header(
+			'WWW-Authenticate',
+			wi_oauth_www_authenticate(
+				'insufficient_scope',
+				__( 'This connection may only read. Reconnect and allow changes to write.', 'webinar-ignition' ),
+				$needed
+			)
+		);
+		$response->header( 'Cache-Control', 'no-store' );
+	}
+
+	return $response;
 }
 
 /**

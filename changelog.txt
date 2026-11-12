@@ -1,3 +1,689 @@
+= 4.27.125 =
+
+* Die Verbinden-Karte sagt jetzt "with AI help that shows up when you need it". Nach dem Verbinden antwortet die KI sofort, statt die Karte noch einmal zu zeigen. Auf einer Testseite fragt die Karte nicht mehr nach einer anderen Adresse.
+
+= 4.27.124 =
+
+* Die Verbinden-Karte sagt jetzt "with AI help that shows up when you need it". Nach dem Verbinden antwortet die KI sofort, statt die Karte noch einmal zu zeigen. Auf einer Testseite fragt die Karte nicht mehr nach einer anderen Adresse.
+
+= 4.27.123 =
+
+* Sandbox-Liste leer: kein Hostname mehr besonders, Opt-in-Karte ohne Sandbox-Hinweis; Token gilt nur fuer die Kennung, mit der er geholt wurde
+
+= 4.27.122 =
+
+* CTA-Push: eine Zeile, Antwort ohne Rohzeilen, Host sieht einen fehlenden Push
+
+= 4.27.121 =
+
+* CTA-Push traegt nur die geaenderte CTA-Zeile, Grenze des Relays gemessen
+
+= 4.27.120 =
+
+* CTA-Inhalt eine Tuer: Toggle-Push traegt showHTML und hash, Antwort ohne Rohzeilen, Host sieht fehlenden Push
+
+= 4.27.119 =
+
+* Oxygen 6 wird als eingeschaltet erkannt (BREAKDANCE_MODE); die Webinarliste zeigt die Seite wieder als sichtbar statt als pausiert
+
+= 4.27.118 =
+
+* Editor-Schutz: Hinweis nur mit gemessener Aussage
+
+= 4.27.117 =
+
+* Editor-Schutz immer geladen (Messbarkeit per wp-cli)
+
+= 4.27.116 =
+
+* Doppelte Abschnitte: Satz trennt Kopie jetzt und vorher
+
+= 4.27.115 =
+
+* Editor-Schutz: Builder-Abschalten abfangen, Seiten des Funnels listen
+
+= 4.27.114 =
+
+* Doppelte Abschnitte: Satz trennt Kopie jetzt und vorher
+
+= 4.27.113 =
+
+* Scheibe B: Panel-Satz nennt nur das Ziel, wenn die Seite rendert
+
+= 4.27.112 =
+
+* Scheibe B: Besitz im Ersatzfall, Panel-Satz an der richtigen Zeile
+
+= 4.27.111 =
+
+* Scheibe B: Ersatzseite wenn der Standard kein Formular zeigt
+
+= 4.27.110 =
+
+* Marker-Praezisierung nach Staging-Messung (Seite 861)
+
+= 4.27.109 =
+
+* Scheibe A Seitenquelle: Urteil, Detach, Panel, Notices (Pruefrunde 4)
+
+= 4.27.108 =
+
+* Builder-Rahmen: alle Builder-Flags bleiben auf ihrer Seite, kein Redirect in den Editor-Rahmen
+
+= 4.27.107 =
+
+* Chat: Lesezeile in Menschensprache
+
+= 4.27.106 =
+
+* Builder-Rahmen: kein Redirect im Editor, Divi/Beaver/WPBakery/Bricks in der einen Builder-Liste
+
+= 4.27.105 =
+
+* S2: Rueckgaengig als Werkzeug
+
+= 4.27.104 =
+
+* S1: Plan-Stempel, Steuer-JSON aus der Sprechblase
+
+= 4.27.103 =
+
+* Read ist ein Schritt, task_continue
+
+= 4.27.102 =
+
+* Umriss findet Formular und Video
+
+= 4.27.101 =
+
+* Mini-Agent: fokussiert lesen, fragen dann handeln, keine Block-Dumps
+
+= 4.27.100 =
+
+* Mini-Agent: Tausch ohne Rueckfrage, Regel 9
+
+= 4.27.99 =
+
+* Mini-Agent: Layout-Faehigkeit in der Werkzeugliste, links/rechts als Move
+
+= 4.27.98 =
+
+* Erneut senden bei gleicher Adresse sagt die Wahrheit und nutzt einen vorhandenen, in allen 26 Sprachen uebersetzten Satz; Mini-Agent auf der Webinar-Liste geprueft (Sperre und Entsperren ohne Neuladen)
+
+= 4.27.97 =
+
+* E-Mail-Bestaetigung als Tor: Relay prueft die Bestaetigung (KI gesperrt, Live-Raum offen), Seite entsperrt ohne Neuladen, Groundhogg erst nach der Bestaetigung, halbe Verbindungen kommen ueber eine andere Adresse weiter; lokal auf sieben WordPress-Seiten gemessen
+
+= 4.27.96 =
+
+* Doppelte Abschnitte: Doppelung beidseitig gelesen
+
+= 4.27.95 =
+
+* Doppelte Abschnitte: duplicate_of und Satz in der Antwort
+* Assistent: Antworten erst nach bestaetigter E-Mail-Adresse, Entsperren ohne Neuladen, Bestaetigung erneut senden
+* Relay prueft die Bestaetigung selbst: ohne Bestaetigung kein KI-Token, der Live-Raum laeuft weiter
+* Groundhogg bekommt den Kontakt erst nach der Bestaetigung
+
+= 4.27.94 =
+
+* Assistent: Verbinden-Karte im Verlauf, entsperrt ohne Neuladen, Menue fuehrt in den Assistenten
+
+= 4.27.93 =
+
+* Verbinden-Karte steht als letzte Nachricht im Verlauf (auch mobil) und entsperrt ohne Neuladen nach der Bestaetigung
+* Karte mit anderer Adresse und erneutem Senden, Menue-Eintrag fuehrt in den Assistenten
+
+= 4.27.92 =
+
+* Opt-in: Seite verbinden statt internem Namen, 4.27.91
+
+= 4.27.91 =
+
+* Die Verbinden-Karte und der Menue-Eintrag heissen "Seite verbinden": der interne Name der vierten Opt-in-Fassung war fuer den Gastgeber sichtbar
+
+= 4.27.90 =
+
+* Live-Raum: Uhr im Kopf nur fuer Hosts, Teilnehmer sehen Titel und Host
+
+= 4.27.89 =
+
+* Hinweis fuer den Gastgeber: Chrome fuer Spracheingabe, Teleprompter-Mitlauf und Ton beim Teilen (Pre-Flight und Live-Raum)
+
+= 4.27.88 =
+
+* Die Sperre nimmt auch die Startkarte mit: Datei, Link, eigene Seite und Sprechen verschwinden, solange die Verbindung fehlt
+* Der Platzhalter im gesperrten Feld kommt aus der Sprachdatei statt aus einem englischen Ersatztext
+
+= 4.27.87 =
+
+* Eine Handlung je Bildschirm: steht die Verbinden-Karte im Assistenten, faellt der zweite Knopf 'Seite verbinden' darueber weg
+* Die Karte im Assistenten bringt nur Feld und Knopf, ohne zweite Ueberschrift und ohne Sprunglink
+
+= 4.27.86 =
+
+* Verbinden im Assistenten laeuft in einem Fenster: ein Satz, ein Feld, ein Knopf, die Karte steht offen, und 'Bestaetigungsmail erneut senden' bleibt im Assistenten
+* Die Karte wiederholt den Satz des Hinweises nicht mehr und verliert im Assistenten den Sprunglink zur manuellen Einrichtung
+
+= 4.27.85 =
+
+* Verbinden im Assistenten: die Karte steht immer im Chat, der Knopf deckt sie auf statt ins Leere zu fuehren, und die Beschriftung ist ohne Hover lesbar
+* Solange der Assistent auf die Verbindung wartet, sind Textfeld, Senden, Mikrofon und Datei-Upload gesperrt
+
+= 4.27.84 =
+
+* Vorschau: geschlossener Zustand gewinnt in der Statusaufloesung, Host sieht die Seite 'Webinar ist beendet' mit einer Zeile
+
+= 4.27.83 =
+
+* Vorschau zeigt den Teilnehmerzustand: ist der Schalter zu, sieht der Host die Seite 'Webinar ist beendet' mit einer Zeile, die es benennt (4.27.82)
+
+= 4.27.82 =
+
+* Vorschau zeigt den Teilnehmerzustand: ist der Schalter zu, sieht auch der Host die Seite 'Webinar ist beendet' mit einer Zeile, die es benennt
+
+= 4.27.81 =
+
+* Agenten-Leser loest wie der Schreiber (wi_agent_surface_page_id, elf Stellen, Rueckfall Permalink)
+
+= 4.27.80 =
+
+* Webinar-Liste laedt beim Scrollen nach: Pruefung an der Position
+
+= 4.27.79 =
+
+* Add registrants: Hinweis sagt nur noch 'already registered', Sprachrunde folgt
+
+= 4.27.78 =
+
+* Suche und Tabs ohne Neuladen, KI-Chat mit drei Wegen
+
+= 4.27.77 =
+
+* Debug Beobachter
+
+= 4.27.76 =
+
+* Beschreibungen vollstaendig: 1024-Schnitt entfernt, Docblock, Satzschnitt
+
+= 4.27.75 =
+
+* Debug Titel
+
+= 4.27.74 =
+
+* Debug mehr-Lader
+
+= 4.27.73 =
+
+* Nachladen am Scroll
+
+= 4.27.72 =
+
+* Suche versteckt, Tab-Zahlen sichtbar
+
+= 4.27.71 =
+
+* Fix: PHP-Block nach dem Intel-Rahmen
+
+= 4.27.70 =
+
+* KI-Chat-Einstieg mit ChatGPT, Claude und Agent; Suche und Tabs ohne Neuladen
+
+= 4.27.69 =
+
+* ChatGPT-Einstieg in der Werkzeugzeile der Webinar-Liste, Create with AI startet neu
+
+= 4.27.68 =
+
+* Messsonde scripts/wi-perf-probe.php fuer die Abnahme
+
+= 4.27.67 =
+
+* Pruefer-Befunde behoben: Liste und Index robust, Preflight-Texte je Zustand
+
+= 4.27.66 =
+
+* Code-Lesen: Satz statt Quellcode-Dump, Waechter-Satz in 26 Sprachen
+
+= 4.27.65 =
+
+* Code-Namen-Waechter
+
+= 4.27.64 =
+
+* Mail-Slot-Beweise in einer Query je Kampagne statt je Lead
+
+= 4.27.63 =
+
+* wi_code_find im Prompt, Code-Fakten im selben Zug
+
+= 4.27.62 =
+
+* Preflight: Hintergrund-Schalter fuer jeden Host sichtbar, drei Zustaende, Link zum Kopieren
+
+= 4.27.61 =
+
+* Drei fehlende Cache-Flushes in der Funnel-Statistik
+
+= 4.27.60 =
+
+* Webinar-Liste: Nachladen beim Scrollen und Suche beim Tippen, Links bleiben die Basis
+
+= 4.27.59 =
+
+* wi_code_find (Code lesen im echten Quellcode)
+
+= 4.27.58 =
+
+* Bridge-Zeilen je Request gebuendelt, 40 Queries je Liste werden zu einer
+
+= 4.27.57 =
+
+* Intel-Zaehler 5 Minuten zwischengespeichert, Loeschen bei Speichern einer Seite oder Kampagne
+
+= 4.27.56 =
+
+* Listen-Index vergleicht Zeilenstand der Tabelle statt Indexlaenge, kein Neubau je Aufruf
+
+= 4.27.55 =
+
+* Version 4.27.54: Liste 20 Zeilen je Seite, Suche, Blaettern, Zaehler aus kompaktem Kampagnen-Index; Funnel-Karte nutzt vorhandene Zahlen
+
+= 4.27.54 =
+
+* Webinar-Liste zeigt 20 Zeilen je Seite, mit Suche und Blaettern, Zaehler aus einem kompakten Index
+* Funnel-Karte rechnet die Zahlen nicht mehr je Zeile neu, die Diagnose nutzt die vorhandenen Zahlen
+
+= 4.27.53 =
+
+* Herzschlag nur bei Seitenaufrufen: admin-ajax und REST zahlen keine Hintergrundarbeit mehr
+
+= 4.27.52 =
+
+* Antwortlaenge zwei Saetze plus Chip, Waechter: bedingtes Angebot ist kein Falsch-Claim
+
+= 4.27.51 =
+
+* E4: Linkumbruch in der ChatGPT-Karte
+
+= 4.27.50 =
+
+* E3: Bild-Anhang im Mini-Agenten reparieren
+
+= 4.27.49 =
+
+* E4: ChatGPT-Karte unten auch auf der Liste
+
+= 4.27.48 =
+
+* E3/E4: Quellen am Mini-Agenten, reference_url am MCP-Tor, ChatGPT-Karte unten
+
+= 4.27.47 =
+
+* Sprachen: fuenf Teile-Texte in 26 Sprachen, Sprachdateien vollstaendig
+
+= 4.27.46 =
+
+* Teile: ein bestaetigter Write schliesst den laufenden Teil (Server), Studio-Zeile zeigt die Nummer
+
+= 4.27.45 =
+
+* Startkarte: frische Seite behaelt Ueberschrift und Einladung
+
+= 4.27.44 =
+
+* Startkarte: Leit-Satz ohne Beispiel-Hinweis, Schleier statt doppelter Drop-Ansage
+
+= 4.27.43 =
+
+* Startkarte: Quellen bleiben in der Auswahl stehen, Beispiel-Hinweis nur wenn Beispiele sichtbar
+
+= 4.27.42 =
+
+* Mini gross: Knopf und Zustand sind getrennte Klassen, die Admin-Leiste verdeckt den Kopf nicht mehr
+
+= 4.27.41 =
+
+* Startkarte: Kopf faellt mit dem Pitch weg, Seitenliste scrollt
+
+= 4.27.40 =
+
+* Agent: Werkzeug-Saetze sind Hinweise, nie der sichtbare Text
+
+= 4.27.39 =
+
+* Zahlen: Selbsttest-Leads nicht mitzaehlen, Summe und Dashboard gleich
+
+= 4.27.38 =
+
+* Agenten-Startkarte: fuenf Quellen als erste Nachricht, Drop-Schleier ueber dem ganzen Chat, Anhang-Chips fuer gelesene Dateien
+
+= 4.27.37 =
+
+* Startkarte: Datei-Taste ohne Aufnahme, Text wandert in den Link
+
+= 4.27.36 =
+
+* Teile: die Auftragsliste darf als eigenes Antwortfeld pieces kommen und wird als Fakt abgelegt
+
+= 4.27.35 =
+
+* Mini gross mit Teile-Spalte: Knopf oben links, Zustand gemerkt, Fakt pieces mit Zustaenden, Studio zeigt die Teile
+
+= 4.27.34 =
+
+* Startkarte mit Quellen (Datei, Link, eigene Seite), Beispielen und neuer Headline
+
+= 4.27.33 =
+
+* Zahlenzeile aus uebersetzten Labels fuer die sichtbare Antwort
+
+= 4.27.32 =
+
+* Teilnehmerzahlen: Antwortzeile im Werkzeug, Katalog-Satz, CSS Waechter, Prompt-Regel
+
+= 4.27.31 =
+
+* Teilnehmerzahlen: totals im Kernel, Nutzlast statt Kuerzung, Prompt-Regel, CSS weisse Schrift auf Marken-Grund
+
+= 4.27.30 =
+
+* Torwache entscheidet serverseitig (Besuchscookie, verify-Endpunkt)
+
+= 4.27.29 =
+
+* Agent: Blacklist-Beschreibung nennt Domains
+
+= 4.27.28 =
+
+* Kurzlink: existing_count im Einzelpfad
+
+= 4.27.27 =
+
+* Kurzlink: Pruefer-Funde behoben
+
+= 4.27.26 =
+
+* Kurzlink-Fixes aus den 34 Faellen
+
+= 4.27.25 =
+
+* Kurzlinks: dry_run no/yes gehaertet, Testskript
+
+= 4.27.24 =
+
+* Kurzlinks: code, dry_run, UTM je Quelle, Tooltip, update
+
+= 4.27.23 =
+
+* Batch kennt beide Id-Raeume
+
+= 4.27.22 =
+
+* drei N+1-Schleifen entfernt
+
+= 4.27.21 =
+
+* Chart ohne Zahlen rechnet nicht mehr
+
+= 4.27.20 =
+
+* Leistung: Funnel-Zahlen je Request einmal statt 3000 Abfragen
+
+= 4.27.19 =
+
+* Cloudways QA mit Premium aktiv und gehaertetem Downgrade, gruener Nachlauf nach Fehlmessung durch aktive Free-Kopie
+
+= 4.27.18 =
+
+* Downgrade haerten: Warnung ohne mu-Kopie, Netzwerk-Admin, verwaister Zustand, Timeout 5s
+
+= 4.27.17 =
+
+* Cloudways WI QA zurueck auf den Stand mit dem Knopf, Downgrade-Zustand und mu-Kopie zurueckgesetzt
+
+= 4.27.16 =
+
+* Auto-Update-Zelle zeigt waehrend des Downgrades Paused by the downgrade; Plugin-Zeile und Premium-Test
+
+= 4.27.15 =
+
+* Sprachen: 52 neue Texte in 26 Sprachen (Opt-in-Tuer, Downgrade)
+
+= 4.27.14 =
+
+* Downgrade-Hinweis: Fassung von der Platte
+
+= 4.27.13 =
+
+* Sperre blendet die Beispiel-Chips wirklich aus (hidden verliert gegen display:flex)
+
+= 4.27.12 =
+
+* Downgrade: Betriebsart korrigiert, Bremse wirkungsvoll, mu-Kopie
+
+= 4.27.11 =
+
+* Ohne Verbindung steht im Assistenten eine Zeile mit einem Knopf: Seite verbinden. Er oeffnet die Verbinden-Karte an Ort und Stelle, ohne Seitenwechsel. Der Chat ist dabei sichtbar gesperrt, Feld und Senden aus, der Platzhalter sagt warum.
+* Der Knopf Update Plugins erscheint nur, wenn WordPress wirklich eine neuere Fassung kennt. Vorher stand er immer da, auch bei der neuesten Fassung.
+* Unter dem Knopf steht der Weg ohne Assistent: Schritt fuer Schritt manuell erstellen, auf denselben Bau wie der Link in der Webinar-Liste.
+* Der Wizard nennt bei fehlender Verbindung den Satz des Dienstes statt einer JSON-Fehlermeldung, und er zeigt die Chips zum Verbinden.
+
+= 4.27.10 =
+
+* Composer in der Satz-Karte: Admin-Schrift
+
+= 4.27.9 =
+
+* Ein-Klick-Downgrade in der Plugin-Liste (Free und Premium, Beta bleibt Beta)
+
+= 4.27.8 =
+
+* Sprachleiste: Sprachen mit Zahl, Sortierung, mobil untereinander
+
+= 4.27.7 =
+
+* Leerer Zustand der Webinarliste, zwei Erstellen-Knoepfe, Sprachleiste nur bei pausierten Sprachen, Composer in der Satz-Karte
+
+= 4.27.6 =
+
+* Der Verbinden-Hinweis im Assistenten nennt jetzt zuerst den Weg zum Plugin-Update und danach das Verbinden, beides direkt unter der Antwort.
+* Die Erstellen-Karte sagt, dass der Assistent hilft statt erstellt.
+* Der Knopf Lizenz aktivieren fuehrt bei einer nicht verbundenen Seite zur Verbindungskarte. Vorher endete er auf einer Seite, die es dort nicht gibt.
+
+= 4.27.5 =
+
+* Der Berechtigungsblock im Verbinden-Fenster sagt jetzt positiv, was er gibt: Hilfe, Produkt-Updates und Angebote rund um WebinarIgnition, dazu Nutzungssignale dieser Seite. Aussteigen geht mit einem Klick in jeder Mail, und dort waehlt man zwischen nur Produkt-Updates und auch Angeboten.
+* Nutzungssignale haengen am Dienst und nicht mehr am Werbehaekchen. Der lokale Ausschalter bleibt, und ein Ausstieg wird nicht mehr zurueckgesetzt, wenn sich die Seite neu verbindet.
+
+= 4.27.4 =
+
+* Der Assistent sagt jetzt, dass er hilft und ausfuehrt. Er stellt kein Webinar allein her, er arbeitet nach dem Ja des Gastgebers. Vier sichtbare Stellen sagten das Gegenteil und sind neu formuliert, darunter die Karte fuer Claude und ChatGPT und die Ueberschrift im Prompter.
+* Ohne Verbindung ist der Assistent sichtbar und nennt den einen Schritt. Bisher erschien die Verbinden-Karte erst nach einer fehlgeschlagenen Nachricht, jetzt steht sie beim Oeffnen da. Uebergebene Inhalte bleiben sichtbar.
+* Kein "Unlock" und kein Fenster ueber der Webinar-Liste mehr. Die Lern-Einwilligung sperrt seit August nichts, die Oberflaeche behauptete es weiter und ist entfernt. Das Opt-in-Angebot erscheint dort, wo der Assistent gebraucht wird.
+* Nach dem Verbinden antwortet der Assistent sofort. Der fuenf Minuten lange Fehlercache aus der Zeit vor dem Opt-in wird verworfen, sobald eine Install-ID da ist.
+* Drei neue Opt-in-Texte. Sie sagen, was der Assistent tut, was ohne Verbindung weiterlaeuft, was wir schicken (Hinweise bei Fixes oder haengenden Schritten, Nutzungssignale ohne Teilnehmerdaten) und verlinken Bedingungen und Datenschutz. Der Absprung heisst jetzt "Ohne Assistent weiter, jederzeit nachholbar".
+
+= 4.27.3 =
+
+* Uebersetzungsarbeit aus wi/sammel-20261108 gelandet, gemeinsamer Stand komplett
+
+= 4.27.2 =
+
+* Linien-Werkzeug und Fahrtenbuch eingefuehrt, Auslieferung aus der gemeinsamen Linie
+
+= 4.27.1 =
+
+* **Der Assistent sagt jetzt, auf welchen Pfad er geschrieben hat, und wenn derselbe Text ein zweites Mal auf der Seite steht.** Gemessen an einer echten Kampagne: derselbe Abschnitt stand zweimal im Blockinhalt der Seite, sichtbar war nur eine Kopie, die andere lag hinter der Seitenvorlage. Der erste Schreibvorgang traf die verdeckte Kopie, antwortete "ok", der Rueckweg stimmte, und auf der Seite aenderte sich nichts. Jetzt meldet die Blockliste je Block duplicate_of mit den anderen Pfaden, an denen derselbe sichtbare Text steht, und die Schreibantwort nennt in einem Satz den geaenderten Pfad und die Doppelung, auch im Probelauf. So weiss der Host, dass er die Seite pruefen muss. Auf der Seite selbst aendert sich nichts, die Felder sind additiv.
+* **Ein Umbau wird vor dem Schreiben auf Render-Risiken geprueft.** Der Motor liest den geplanten Inhalt zweimal und meldet, was der Block-Editor spaeter bemaengeln wuerde: einen Blocktyp, den diese Seite nicht kennt, und Markup, das ein zweites Lesen nicht uebersteht. Genau diese beiden blockieren das Schreiben mit dem Code unsafe_markup und nennen Pfad und Grund. Ueberspruenge in der Ueberschriften-Reihenfolge, eine Seite ohne Ueberschrift und leerer Inhalt werden nur gemeldet und blockieren nie, ein Probelauf wird nie abgelehnt. Bisher war "null Meldungen im Editor" ein Test, jetzt steht es in jeder Antwort.
+* **Der Assistent kann jetzt die ganze Seite im Block-Editor lesen und umbauen.** Er sieht jeden Block mit Pfad, Typ, Text, Attributen und den direkten Kindern, dazu die Farben, Schriftgroessen, Abstaende und Breiten des Themes und das Attribut-Schema jedes Blocktyps. Damit erfindet er keine Klassennamen mehr und keine Attribute, die es auf dieser Seite nicht gibt.
+* **Mehrere Aenderungen an einer Seite gehen in einem Aufruf und sind atomar.** Text, Bild, Attribute, Link und Seitentitel lassen sich als ein Plan schicken: erst wird der ganze Plan auf einer Kopie gerechnet, dann wird einmal geschrieben. Schlaegt eine Stelle fehl, wird nichts geschrieben und die Antwort nennt die Stelle. Ein Probelauf zeigt vorher den Unterschied, nach dem Schreiben wird die Seite zurueckgelesen und der Plan muss dort stehen, sonst wird der alte Stand wiederhergestellt.
+* **Gesperrte Bloecke nennen ihren Weg.** Die eigenen Webinar-Bloecke, wiederverwendbare Bloecke, Template-Teile, rohes HTML und Einbettungen werden als gesperrt gemeldet und nennen im selben Satz, wo ihr Inhalt wirklich liegt.
+* **Eine Seite aus echten Bloecken wird nicht mehr als fremder Page-Builder erkannt.** Vorher antwortete die Editor-Erkennung bei einer Seite mit 177 Bloecken mit "unbekannt", jetzt erkennt sie den Block-Editor.
+* **Ein Text mit Backslash behaelt ihn.** Wer eine Zeile mit einem Pfad wie C:\Users\x ueber den Assistenten aendert, bekommt genau diesen Text auf der Seite. Vorher verlor das Werkzeug den Backslash, im Seitentext und im Seitentitel.
+* **Alle Werkzeuge zeigen jetzt auf dieselbe Seite, die ein Teilnehmer wirklich oeffnet.** Bisher folgte ein Aufloeser dem Permalink der Kampagne, ein zweiter der verlinkten Anmeldeseite, und beide galten als richtig. Von 275 Kampagnen wichen sie bei der Anmeldeseite in 5 ab, bei der Danke-Seite in 10, sodass ein Werkzeug den Seitentitel auf die eine Seite schrieb und den Blocktext auf die andere, bei Kampagne 161 etwa 3626 gegen 3616. Jetzt loesen Leser, Block-Schreiber, Text-Ersetzung, Editor-Abilities und Ruecknahme Anmeldung, Danke-Seite, Raum, Replay und geschlossene Seite ueber eine Regel auf, und ein Entwurf oder eine Seite im Papierkorb gilt auf allen fuenf als keine Seite.
+
+* **Die Abilities-Liste ohne Kampagne sagt jetzt, was diese Seite kann, statt auf eine Kampagne zu verweisen.** Ohne Kampagnen-Kennung antwortete das Werkzeug mit der Editor-Kennung "unknown" und drei Kern-Abilities, obwohl die Frage "was kann diese Seite" eine echte Antwort hat. Jetzt durchsucht die Liste alle Tueren, die diese Seite ueberhaupt tragen darf, und nennt im selben Satz, dass nur aktive Plugins erscheinen. Gemessen auf einer Seite mit 115 Abilities: ohne aktiven Editor 3, mit Oxygen 54, mit dem Block-Editor-Paket 70.
+
+* **Ein Textblock wechselt jetzt seinen Typ und behaelt seinen Inhalt.** Aus einem Absatz wird eine Ueberschrift oder umgekehrt, in einem Aufruf mit transform {path, name}, die Ebene ueber attributes.level. Fett, Kursiv und Links bleiben stehen, Anker und eigene Klassen reisen mit, und was der Zieltyp nicht tragen kann, steht als dropped in der Antwort statt still zu verschwinden. Zitate, Listeneintraege, Knoepfe und Bilder werden mit Grund und Weg abgelehnt, weil ihre Markup-Form am Container haengt. Gemessen auf einer Seite mit 181 Bloecken: Umbau geschrieben, Ruecklese-Tor gruen, Block-Editor null Meldungen, Seite danach byte-gleich zurueckgesetzt.
+* **Der Assistent liest dieselbe Seite, auf die er schreibt.** Die Anzeige im Chat (Seitentitel, Ueberschrift, das Zitat nach einer Aenderung), die Revisionsliste und die Ruecknahme fragten bisher nur den Permalink der Flaeche, waehrend jeder Schreibweg den eigenen Zeiger der Kampagne zuerst nimmt. Bei einer Kampagne zeigte die Danke-Seite damit auf zwei verschiedene Seiten, und der Assistent zitierte den Text der Webinar-Seite. Jetzt loesen Leser und Schreiber ueber dieselbe Funktion auf, mit dem Permalink als Rueckfall.
+
+= 4.27.0 =
+
+* **Der Assistent sagt jetzt, was zu tun ist, statt still zu bleiben.** Hat der Dienst einen Aufruf abgelehnt, erscheint eine Zeile mit dem naechsten Schritt: bei einer alten Fassung der Hinweis auf das eine Update, bei einer nicht verbundenen Seite der Knopf zur Verbindungskarte, bei einer Premium-Bauart ohne bestaetigte Lizenz der Lizenz-Satz mit beiden Ursachen. Bisher blieb an diesen Stellen nur ein Fehler im Hintergrund, den niemand sah.
+* **Eine Premium-Bauart ohne bestaetigte Lizenz behaelt kein KI-faehiges Token mehr.** Bauart und Lizenz werden getrennt geprueft, der Zugang zum Live-Raum bleibt bestehen, aber nur mit dem Scope realtime.
+* **Der Update-Knopf fuehrt auf die gefilterte Plugin-Liste.** plugins.php?s=WebinarIgnition zeigt Free und Premium in einer Liste, statt auf eine Seite zu gehen, auf der nur eine der beiden steht.
+
+= 4.26.29 =
+
+* **Die ersten beiden Schritte der Einrichtungs-Checkliste nennen ihre naechste Aktion.** Bisher blieb die Zeile "naechster Schritt" bei Registrierung und Danke-Seite leer, weil den beiden Schritten ein Knopfname fehlte. Jetzt heissen sie "Review registration pages" und "Open the thank-you page", damit der Chat sagen kann, was zu tun ist.
+* **Die Beschreibung des CSV-Imports im Kernel behauptet nicht mehr, dass importiert und gemailt wird.** Sie sagt jetzt, was gilt: Standard ist kein Versand, die Mail geht nur auf ausdruecklichen Wunsch mit.
+
+= 4.26.28 =
+
+* **Ein CSV-Import schreibt niemanden mehr an, ohne dass du es sagst.** Bisher ging beim Import die Bestaetigungsmail an jede importierte Adresse. Jetzt wird nur importiert; die Mail geht nur mit, wenn du sie ausdruecklich willst, und der Chat sagt vorher, dass niemand Mail bekommt.
+
+= 4.26.27 =
+
+* **Der Chat kann jetzt die Einrichtungs-Checkliste lesen.** Fragt der Gastgeber, was vor dem Webinar noch fehlt, antwortet der Agent mit derselben Liste, die das Dashboard im Tab 1 zeigt: jeder Schritt mit seinem Zustand, was der Host selbst abgehakt hat, was die Seite von allein erkennt, und der Preflight-Stand. Neues Kernel-Werkzeug wi_setup_checklist, rein lesend, auf allen drei Tueren: Mini-Agent auf der Seite, Studio in wp-admin und MCP als wi_get_webinar_checklist.
+
+= 4.26.26 =
+
+* **Der Ausgang aus dem Bedienschutz ist sichtbar und gibt sich selbst frei.** Wer ins Videobild klickt, um den Player zu bedienen, war bisher auf einen kleinen Knopf am Bildrand angewiesen, und der lag hinter dem eingeblendeten CTA. Jetzt sitzt der Knopf oben rechts ueber allem, mit weissem Rahmen und gelbem Ring, und der Schutz gibt nach drei Sekunden von selbst frei, damit die Seite ueber dem Bild weiter scrollt. Rechner und Handy gleich.
+
+= 4.26.25 =
+
+* **Der eingeblendete CTA beginnt oben im Bild, nicht an der Unterkante.** Liegt der CTA als Einblendung neben dem Video, war seine Flaeche an der Unterkante verankert. In einer kurzen Spalte, etwa in der Admin-Vorschau, tauchte er dadurch ganz unten auf und war halb abgeschnitten. Jetzt haengt er an der Oberkante und ist von Anfang an zu sehen, im Raum unveraendert, weil er dort im Fluss steht.
+
+= 4.26.24 =
+
+* **Die Seite scrollt wieder ueber dem Videobild.** Auch bei 100ms, Daily.co und fremden Playern, mit Maus, Trackpad und Finger. Ein Tippen auf das Bild bedient weiter den Player, ein kleiner Knopf holt das Scrollen zurueck.
+
+= 4.26.23 =
+
+* **Eingeschaltete CTAs erscheinen beim Oeffnen des Raums wieder.** Auf einer Raumseite, die als Baustein auf einer normalen Seite liegt, schrieb die Seite die CTA-Daten zweimal in die Seite. Die zweite Fassung kam ohne den Startbestand und loeschte ihn damit im Browser, sodass der Raum beim Laden keine CTA baute und ein Reload gar nicht erst nachfragte. Jetzt traegt jede Fassung den Startbestand, und die zweite Fassung wird weggelassen.
+* **Der Replay-Besuch wird wieder erfasst.** Auf demselben Raum lieferte die Seite den 30-Sekunden-Timer der klassischen Vorlage nicht, deshalb schrieb ein Replay-Besuch weder `replay=Yes` noch eine gesehene Zeile. Der Teilnehmer-Melder bringt jetzt den Replay-Fall mit: nach 30 Sekunden sichtbarem Zusehen wird der Replay-Besuch geschrieben, die Live-Teilnahme bleibt davon unberuehrt.
+
+= 4.26.22 =
+
+* **Der Raum zaehlt den Teilnehmer jetzt selbst, auch wenn das Besucher-Skript nie geladen wird.** Auf einem Raum, der als Baustein auf einer normalen Seite liegt, lieferte die Seite weder den 30-Sekunden-Timer noch den Empfangs-Melder. Michael hatte am 4. November 55 Teilnehmerlinks im Raum und 0 gezaehlte Teilnehmer. Jetzt schreibt der Server die Teilnahme beim Betreten des Raums, nur im Webinarfenster und nur mit einem echten Teilnehmerlink dieser Kampagne.
+* **Die 30 Sekunden machen aus "im Raum" ein "teilgenommen".** Wer den Raum oeffnet, steht als anwesend da, und nach 30 Sekunden echtem Zusehen wird daraus die volle Teilnahme. Das gilt jetzt auch fuer Zeilen, die noch gar keinen Status hatten.
+* **Der Empfangs-Melder wird nur noch dort uebersprungen, wo der Timer wirklich laeuft.** Bisher schwieg er auch auf Raeumen, auf denen der Timer nie erschien.
+
+= 4.26.21 =
+
+* **Teilnahme zaehlt nur waehrend des Webinars.** Wer vor dem Start den Warteraum oeffnete, stand danach als Teilnehmer in der Liste, und auch nach dem Ende zaehlte ein Besuch des Replays als Live-Teilnahme. Michael hatte vor seinem Webinar 12 von 64 Anmeldungen als "Live-Event besucht" stehen. Jetzt gilt eine Uhr fuer alle Stellen: Teilnahme nur zwischen Start und Ende, das Replay nur nach dem Ende und nur nach 30 Sekunden echtem Zusehen, und die Danke-Seite zaehlt nie.
+* **Die Kachel "Live-Event besucht" zaehlt nur noch echte Anwesenheit.** Ein Replay-Besucher und ein alter Status wie "watched" wurden mitgezaehlt und blaehten die Zahl auf.
+* **Der Empfangsstatus im Raum heisst nicht mehr "Yes", wenn jemand nur die Warteseite geoeffnet hat.** Die Zeile zeigt Ja erst, wenn jemand waehrend des Webinars im Raum war.
+
+= 4.26.20 =
+
+* **Der Veranstalter kann einen Teilnehmerlink wieder selbst testen.** War er als Administrator angemeldet, galt der Link als ungültig, und der Raum zeigte das Anmeldeformular mit „Dieser Link ist nicht mehr gültig“, obwohl der Link in Ordnung war. Jetzt sieht er den Raum als Teilnehmer, mit einer Zeile „Host-Vorschau“ darüber, und sein Besuch zählt nicht als Teilnahme.
+* **Der Teilen-Hinweis im Raum sagt jetzt je Gerät, was wirklich geht.** Auf einem iPhone oder iPad steht, dass Safari den Bildschirm ab iOS 27 direkt teilt, und für ältere Geräte der Weg über die Spiegelung auf einen Rechner; die QR-Codes verschwinden dort. Auf Android nennt der Satz die 100ms-App ab Android 14, und ist das System älter, steht der ehrliche Satz da, dass die Aufnahme endet, sobald man in eine andere App wechselt, ebenfalls ohne QR-Codes. Die Version liest das Gerät selbst, der User-Agent wird nicht mehr als Ersatz genommen. Der Kasten in den 100ms-Einstellungen sagt jetzt, dass ein schwarzes Bild am Gerät liegt, mit dem gemessenen Fall Android 10 vom 3. November 2026.
+* **Ein CTA, der beim Laden aus war, erscheint beim Einschalten jetzt auch im Raum.** Bisher wurde nur die Kachel grün, Reiter und Fläche des eingeschalteten CTA entstanden nie, weil die Seite einen CTA, der beim Laden aus war, gar nicht kannte. Beim Umschalten kommt der vollständige Stand vom Server nach, und die offene Seite setzt ihn sofort ein.
+
+= 4.26.19 =
+
+* **Der Reiter der zweiten Handlungsaufforderung zeigt nicht mehr zweimal dieselbe Zahl.** Wer den Namen des Reiters nie geaendert hat, hatte im Feld den Platzhalter "2" stehen, und die Leiste im Raum machte daraus "2. 2". Jetzt steht die Zahl einmal da, und ein Reiter ohne eigenen Namen bleibt als reine Nummer erkennbar.
+* **Ein Webinar hat nur noch einen Eintrag, auch nach einer Migration.** Zeigte die Verbindung zwischen Webinar und Eintrag ins Leere oder war sie leer, legte das Speichern einen zweiten Eintrag an, und in der Liste standen zwei Webinare mit demselben Namen. Jetzt wird der vorhandene Eintrag uebernommen, ein veroeffentlichter vor einem alten Entwurf.
+
+= 4.26.18 =
+
+* **Der Bildschirm-Hinweis stoert nicht mehr, sondern zeigt nur den Weg, wenn das Geraet es wirklich nicht kann.** Auf einem Rechner, der teilen kann, erscheint gar nichts. Auf einem Android-Handy oder -Tablet, also etwa einem Honor, wo kein Browser den Bildschirm aufnehmen kann, steht der ehrliche Satz da, wegklickbar fuer dieses Webinar. Den Testknopf gibt es nicht mehr.
+* **Bei 100ms zeigt der Hinweis den Ausweg ueber die App, mit QR-Code.** Eine App kann den Bildschirm aufnehmen, auch wenn der Browser es nicht kann. Ein vierter Reiter "Handy-App" in den 100ms-Einstellungen enthaelt den QR-Code mit dem Raum-Link: mit dem Handy scannen, in der 100ms-App im Raum landen und dort teilen. Dazu der Raum-Code, der Link zum Play Store und ein Satz, warum der Browser das nicht kann. Bei Daily bleibt es beim ehrlichen Satz, dort gibt es keine App.
+
+= 4.26.17 =
+
+* **Der Host findet das Teilen seines Bildschirms im Raum, und er weiss vorher, ob sein Geraet es kann.** Die Teilen-Funktion des Anbieters stand im Live-Raum, aber nichts sagte, wo sie liegt. Jetzt steht fuer den Host ein kleiner Hinweis unten links im Bild: unten in der Leiste auf "Teilen", dann ein Fenster waehlen. Der Knopf "Bildschirm testen" fragt die Freigabe einmal an und gibt sie sofort wieder frei; damit ist vor dem Webinar klar, ob das Geraet teilen kann. Geraete ohne Bildschirmaufnahme im Browser, etwa Android-Tablets und iPads, bekommen die ehrliche Zeile statt eines Knopfes, der nichts tut. Teilnehmer sehen den Hinweis nie.
+
+= 4.26.16 =
+
+* **Fremde Anmeldedaten sind nicht mehr abrufbar, auch nicht mit einer gebastelten Kennung.** Jeder Teilnehmerlink traegt einen 40-stelligen Code. Der Server pruefte diesen Code, holte fuer die Abfrage aber eine zweite, anders gefilterte Kopie derselben Angabe, und aus einem Code wie "aaaa...aaa1" wurde dabei die Zahl 1. Damit liess sich der Eintrag von Lead 1 lesen, ohne Anmeldung. Jetzt gilt eine Regel an einer Stelle: ein Code wird gegen den Code geprueft, eine Zahl nur gegen den eigenen Eintrag, sonst passiert keine Abfrage.
+* **Telefonnummer und Kaufquittung aendern sich nur am eigenen Eintrag.** Dieselbe Luecke steckte in zwei Telefon-Endpunkten und in der Kaufbestaetigung: sie schrieben nach einer nackten Zahl und trafen damit jeden beliebigen Eintrag. Beide gehen jetzt durch dieselbe Pruefung wie der Link und schreiben nur die Zeile, die zur eigenen Kennung gehoert.
+
+= 4.26.15 =
+
+* **Die Startseite ist wieder da, auch mit vielen Webinaren.** Sie fragte für jedes Webinar bei WordPress.org nach den Sprachnamen, und wo diese Adresse nicht erreichbar war, blieb nach 90 Sekunden eine leere Seite. Jetzt bringt das Plugin die Namen selbst mit, die Startseite baut in 0,7 Sekunden und zeigt alle 13 Webinare vollständig, mit unveränderten Namen in jeder Sprache.
+* **Die Seite der Teilnehmer antwortet sofort, ohne auf den Live-Server zu warten.** Die Prüfung, ob der Live-Server erreichbar ist, lief bei jedem Seitenaufbau mit und kostete bei langsamer Namensauflösung bis zu 11 Sekunden vor dem ersten Byte. Sie läuft jetzt nur noch in der Verwaltung und im Hintergrund, und der Browser merkt selbst, ob die Live-Verbindung steht; wenn nicht, übernimmt die normale Abfrage.
+* **Der Besucher bekommt die Seite, bevor die Hintergrundarbeit beginnt, auch auf LiteSpeed.** Dort heißt die Funktion für den frühen Abschluss anders, das Plugin rief nur den Namen von PHP-FPM auf, der Aufruf lief dort ins Leere, und jeder ungecachte Besuch wartete 5 Sekunden auf die Weiterleitung im Hintergrund. Jetzt wird der LiteSpeed-Name zuerst probiert: 0,79 Sekunden statt 5,92, der Seiteninhalt bleibt Byte für Byte gleich.
+
+= 4.26.14 =
+
+* **Export nur mit Lizenz, auch wenn die Prueffunktion fehlt.** Bisher liess ein fehlendes Tor den Export durch, ein Fehler in einer Datei galt also als Erlaubnis. Jetzt sperrt es, antwortet mit 403 und meldet sich im Admin. Drei Tests belegen die drei Zustaende.
+* **Oberflaeche: 100 Prozent oder Englisch.** Ist der Sprachserver kurz nicht erreichbar, bleibt die Oberflaeche englisch statt auf ein altes Sprachpaket zurueckzufallen, das zu 99 Prozent unuebersetzt war und die Seite gemischt aussehen liess. Ein ruhiger Hinweis sagt dem Veranstalter, dass seine Sprache in etwa 30 Sekunden von selbst da ist.
+
+= 4.26.13 =
+
+* **Feldnamen in der Webinarsprache, auch bei englischen und japanischen Kampagnen.** Die Uebersetzung hing an der Sprache, die gerade in WordPress geladen war: ein englisches Webinar bekam "Vorname", ein japanisches japanische Namen. Kampagnen ohne eigene Sprachdatei (Quellsprache Englisch) bleiben jetzt fest englisch.
+* **Alte Feldnamen in den Daten bereinigt.** Gespeicherte Labels, die nur den Schluessel wiederholten oder in fremder Schrift standen (arabisch bei einem englischen Webinar), tragen jetzt den Namen der Kampagne. Die Werte sind unangetastet, vorher wurde gesichert.
+
+= 4.26.12 =
+
+* **UTM-Filter: aktiv und inaktiv sind wieder zu unterscheiden.** Alle Chips waren gleich orange, weil die Knopf-Farbe der Konsole sie ueberstimmte. Inaktiv ist jetzt leicht gelb, aktiv orange, mehrere Werte lassen sich weiter kombinieren (alle muessen passen).
+* **"Zuruecksetzen" neben dem Filter.** Sobald ein Filter gesetzt ist, steht dort ein kleiner Link, der alle aufhebt. Vorher kam man aus einer Kombination ohne Treffer nicht mehr heraus.
+
+= 4.26.11 =
+
+* **"Add registrants" ist rot, solange das Panel offen ist, und nur der offene Reiter ist gefuellt.** Bisher waren alle drei Reiter orange und der obere Knopf blass, weil die Knopf-Farbe des Themes die Regeln ueberstimmt hat.
+* **Der Reiter "CSV file" ist durchgehend englisch.** Das Dateifeld beschriftete der Browser in seiner eigenen Sprache ("Datei auswaehlen"), jetzt steht dort ein eigener Knopf mit "Choose file" und dem Dateinamen daneben.
+* **Schritt 2 ist nicht mehr leer.** Ohne Datei steht dort der ruhige Text "Read and map", mit Datei wird daraus der Knopf. Der Ablauf liest sich 1, 2, 3.
+
+= 4.26.10 =
+
+* **Beispiel-CSV und Export stehen in der Sprache der Kampagne.** Ein englisches Webinar gab eine deutsche Datei ("Registrierungsdatum, Teilgenommen"), weil die Verwaltungssprache des Hosts galt. Jetzt gilt die Kampagnensprache, auch fuer die Beispiel-Datei.
+* **Beispiel-CSV ist eine echte Vorlage.** Klare Spalten (First Name, Email, Phone Number, Timezone, dann die Felder der Kampagne) und eine Beispielzeile, damit man sieht, wie eine Zeile aussieht. Die Spaltennamen sind dieselben, die der Import beim Zuordnen anbietet, also passt die Zuordnung ohne Handarbeit.
+* **"Export example CSV" ist ein Link**, kein halber Knopf.
+
+= 4.26.9 =
+
+* **Feldnamen in der Webinarsprache, nicht in der Sprache des Browsers.** Das Anmeldeformular schickte den sichtbaren Feldnamen mit, und eine Browser-Uebersetzung schrieb ihn dauerhaft in die Daten: bei einem aegyptischen Teilnehmer standen arabische Feldnamen in der Karte und als Spaltennamen im CSV. Karte und Export benennen die Felder jetzt aus dem Katalog der Kampagne; das gespeicherte Label bleibt nur Rueckfall fuer unbekannte Schluessel. Alte Daten bleiben liegen, es wird nichts umgeschrieben.
+* **Technische Felder raus aus Karte und CSV.** Kampagnen-ID, Raum- und Danke-Adressen, Slot, Geraete-Zeitzone und die Identitaets-Dubletten stehen nicht mehr in der Karteikarte und nicht mehr als Spalten im Export. Eine gemeinsame Liste haelt beide Seiten gleich.
+* **CSV-Zellen starten in Excel keine Formel mehr.** Werte und Feldnamen kommen vom Teilnehmer, deshalb wird jede Zelle, die mit =, @, Tabulator oder einem Vorzeichen beginnt, entschaerft. Telefonnummern mit + bleiben unveraendert.
+* **"Change timezone" in der Teilnehmerkarte ist weg.** Der Link tat nichts und wird nicht gebraucht. Die Zeitzone bleibt sichtbar, auch die erkannte Zone.
+
+= 4.26.8 =
+
+* **Loeschen bestaetigt in der Zeile selbst.** Klick auf das X zeigt "Delete" und "Cancel" direkt am Registranten, der zweite Klick loescht. Kein Browser-Dialog mehr, und der leere Dialog von vorher ist weg (zwei Handler, einer ohne Text).
+* **Die naechste Zeile kommt schon nach dem Namen.** Telefon und E-Mail sind optional und halten das Nachwachsen nicht mehr auf. Eine Zeile mit Namen ohne E-Mail wird sichtbar markiert, weil die Adresse die Identitaet des Leads bleibt.
+* **Warme Flaechen statt Grau** im Block "Add registrants", Kacheln von hell nach kraeftig, nur der offene Reiter ist gefuellt.
+
+= 4.26.7 =
+
+* **Registranten hinzufuegen: drei Wege, jeder in seinem Reiter.** "Add registrants" oeffnet ein Panel mit "Von Hand", "CSV" und "CSV-Datei". Jeder Reiter ist in sich fertig, mit eigenem Haekchen "Send confirmation email" und eigenem Knopf. Kein Mischen mehr von Textfeld und Datei, die Format-Zeile "NAME, EMAIL, PHONE" ist weg.
+* **Eine Kontaktzeile ist eine Zeile wie in der Anmeldung.** Name, E-Mail, Telefon und Zeitzone nebeneinander, die Zeitzone mit Suchfeld. Die Zusatzfelder der Kampagne stehen auf Wunsch in jeder Zeile und als dieselben Bedienelemente wie in der Anmeldung (Text, mehrzeilig, Auswahlliste mit den Optionen der Kampagne). Die naechste Zeile entsteht von selbst, sobald die letzte gefuellt ist.
+* **Die CSV-Zeile bringt ihre Zeitzone selbst mit.** Eine vierte Spalte gilt als Zone der Zeile; nur wo sie fehlt, greift "Zeitzone fuer Zeilen ohne Zone". Das gilt auch fuer den Datei-Import, der die Zone jetzt in die Teilnehmer-Spalte schreibt statt in die Spalte "im Browser erkannt".
+* **Der Datei-Import laeuft in Schritten.** Datei waehlen, dann "Read and map", dann Spalten zuordnen und importieren; jeder Schritt erscheint erst, wenn der vorige fertig ist.
+* Die Bestaetigungsmail ist in allen drei Wegen standardmaessig aus und wird je Reiter einzeln gesetzt.
+
+= 4.26.6 =
+
+* **Zeitzone in der Konsole: tippen statt scrollen.** Ueber jeder Zeitzonen-Auswahl in der Registranten-Konsole steht jetzt ein Suchfeld: tippen filtert, Pfeiltasten waehlen, Enter setzt. Das gilt fuer "Change timezone" in jeder Zeile, fuer die Zeilen beim manuellen Anlegen und fuer die Zeitzone des Einfuege-Imports. Dieselbe Bedienung wie im Dashboard und dieselbe Beschriftung wie im Anmeldeformular ("Cairo, Africa (UTC+2)"), gesucht wird also auch nach Stadt und Region, nicht nur nach dem technischen Namen.
+
+= 4.26.14 =
+
+* **Der Import nimmt die Teilnehmer und ihre Fragen mit.** Der Import von Hard-coded auf Gutenberg trug Seiten und Einstellungen und keinen einzigen Teilnehmer. Nach der Migration zeigte deshalb jeder bereits verschickte persoenliche Link auf einen Lead, den die Kampagne nicht mehr kannte: der Teilnehmer landete wieder im Anmeldeformular, mit "This link is no longer valid". Leads und Q&A wandern jetzt mit (gleicher Hash, keine Dubletten), und wer sich nach der Migration noch auf der alten Kampagne anmeldet, wird ueber das Import-Gedaechtnis weiter gefunden, in genau einer Richtung.
+* **Jede Seite, die die alte Kampagnen-ID noch traegt, wird gefunden und uebergeben.** Der Import sah nur die zwei eigenen Seiten. Eine zweite Landingpage, die der Gastgeber spaeter gebaut hat, behielt die alte ID im Block, der Navigationspunkt zeigte dorthin, und jeder Besucher von dort hat sich fuer die ueberholte Kampagne angemeldet. Solche Seiten stehen jetzt in der Antwort und werden auf die neue Kampagne gezogen; im Modus replace_url passiert das vor dem Loeschen.
+* **Eine alte Adresse nimmt den Teilnehmer mit.** Der 301 der Migration verlor die gesamte Query, ein bereits verschickter Link also seinen Lead. Die Adresse behaelt die Query jetzt und korrigiert wi_id auf die Kampagne, zu der die Zielseite wirklich gehoert. Die 301s entstehen auch bei adopt_pages, nicht nur bei replace_url.
+* **Eine Raum-Adresse wird nie auf einen umgebogenen Permalink gebaut.** Ein Link-Plugin, das eine alte Seite woandershin zeigt, liess die alte Kampagne die Seite der neuen als eigenen Raum ausgeben, mit der eigenen ID. So eine Seite wird verworfen, der naechste Kandidat greift.
+* **Ein Join-Link folgt der Kampagne, die er nennt.** Der Live-Join nahm die Kampagne von der Seite und verwarf ein ausdrueckliches wi_id: ein Link von Kampagne A auf der Seite von B wurde zu B mit dem Lead von A, ein Paar, das nicht aufloesen kann. Jetzt gewinnt die ausdrueckliche ID, und eine uebernommene Kampagne fuehrt zu ihrer Nachfolgerin.
+* **Die alte Kampagne mailt nicht mehr.** Nach einer Uebergabe bleiben ihre Benachrichtigungs-Slots aus (einzeln gemeldet); sie bleibt veroeffentlicht, damit die Abmeldelinks der schon verschickten Mails weiter rendern.
+* **Der Seiten- und Link-Pruefer nennt die Tuer.** Neue Lese-Abfrage fuer alle drei Tueren: gewaehlte Registrierungs- und Danke-Seite, jede weitere Seite mit der Kampagnen-ID, die Menuepunkte, die dorthin zeigen, die Seiten, die darauf verlinken, und ob die Kampagne uebernommen wurde. Dazu meldet die Gesundheitspruefung eine uebernommene, aber noch veroeffentlichte Kampagne.
+* **Eine uebernommene Kampagne steht sichtbar als uebernommen in der Liste.** Sie war nach dem Import ein Eintrag wie jeder andere, und der Gastgeber hat wochenlang an der alten weitergearbeitet, obwohl Teilnehmer und Links laengst ueber die neue liefen. Die Zeile ist jetzt gedaempft, traegt das Abzeichen "Importiert nach #77" mit Name und Teilnehmerzahl des Nachfolgers, und der ganze Eintrag fuehrt in die Einstellungen des NEUEN Webinars statt in die alte Kampagne.
+* **Veroeffentlichen geht nur noch mit ausdruecklicher Bestaetigung.** In der Kampagne steht der Hinweis mit dem Nachfolger und dem Haekchen "Trotzdem veroeffentlichen"; ohne dieses Haekchen bleibt das Speichern Entwurf und nennt den Grund. Der Agent bekommt dieselbe Absage (Code superseded_campaign), damit Dashboard, Chat und MCP nicht auseinanderlaufen. Die Kampagne bleibt erreichbar, damit Abmeldelinks schon verschickter Mails weiter rendern.
+
+= 4.26.5 =
+
+* **Der Demo-Kauf-Schalter in der Konsole geht wieder.** Seine Beschriftung wurde aus einer Liste gelesen, die eine Zeile zu spaet deklariert war: das Skript warf einen Fehler und der Rest des Blocks lief nicht mehr. Der Schalter zeigt jetzt seine Beschriftung, reagiert wieder, und die Handler dahinter leben.
+
+= 4.26.4 =
+
+* **Die Zeitzone des Teilnehmers ist wieder sichtbar.** Die Registrantenliste zeigte eine Zone nur, wenn sie sich vom Wert derselben Zeile unterschied. Seit der Trennung der beiden Zonen versteckte sie damit fast jedem die Zone. Jede Zeile nennt jetzt die gewaehlte Teilnehmerzone und, wenn sie abweicht, die im Browser erkannte Zone. Die Ereignis-Zeitzone steht einmal ueber der Tabelle.
+* **Zeitzone pro Registrant nachtragen.** "Change timezone" schreibt nur die Teilnehmer-Spalte, die erkannte Browserzone bleibt als erkannt stehen. Fuer Instant-Webinare bleibt der Eintrag gesperrt, weil die Zone dort den Slot und alle Reminder-Zeiten bestimmt.
+* **Registranten von Hand anlegen, mit Zeitzone.** Name, Mail, Telefon und Zeitzone, eine Zeile pro Person, mehrere Zonen also mehrere Zeilen. Eine Adresse, die schon registriert ist, wird nicht ueberschrieben, der Hinweis zeigt auf die bestehende Zeile. Die Bestaetigungsmail ist optional und standardmaessig aus.
+* **Der eingefuegte CSV-Import bekommt eine Zeitzone fuer alle Zeilen.** Er schreibt jetzt auch die Teilnehmer-Spalte, die er nie gefuellt hat, und derselbe optionale Schalter entscheidet ueber die Bestaetigungsmail.
+* Der alte zweite Handler fuer den Einfuege-Import ist entfernt: er schickte den Import ohne Zeitzone und lud die Seite neu, statt den Report zu zeigen.
+
 = 4.26.2 =
 
 * **Who is in the room and the cadence of a series survive a turn again.** Release 4.25.1 announced both facts, and the 4.26.1 build went out with the list of known facts without them, so a turn could lose them once more. Both are on the list again.

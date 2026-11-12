@@ -505,7 +505,7 @@ jQuery.fn.extend({
 				var $pane = $(this);
 				$pane.css('position', 'relative');
 				if (!$pane.children('.wi-cta-sidebar-hide-icon').length) {
-					$pane.prepend('<button type="button" class="wi-cta-sidebar-hide-icon wi-evergreen-sidebar-hide" aria-label="Hide offer" title="Hide offer">&times;</button>');
+					$pane.prepend('<button type="button" class="wi-cta-sidebar-hide-icon wi-evergreen-sidebar-hide" aria-label="' + ((window.wiJsObj && window.wiJsObj.hideOffer) || 'Hide offer') + '" title="' + ((window.wiJsObj && window.wiJsObj.hideOffer) || 'Hide offer') + '">&times;</button>');
 				}
 			});
 		}

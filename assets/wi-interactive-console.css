@@ -245,52 +245,55 @@
 	gap: 4px;
 }
 .wi-prompter-mic {
-	width: 28px;
+	/* Icon + short label (Tobias 2026-11-07: "das Icon wirkt rot, auch wenn das Mikro aus ist").
+	   The button says in words what it does and which state it is in, so nothing has to be
+	   guessed from a colour. Off is neutral grey, never red. */
+	width: auto;
 	height: 28px;
-	padding: 0;
+	padding: 0 9px;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
+	gap: 6px;
 	border: 1px solid #c3c4c7;
 	border-radius: 4px;
-	background: #f6f6f6;
+	background: #f6f7f7;
+	color: #50575e;
+	font: inherit;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1;
+	white-space: nowrap;
 	cursor: pointer;
+}
+.wi-prompter-mic:hover {
+	color: #1d2327;
+	border-color: #8c8f94;
+	background: #f0f0f1;
 }
 .wi-prompter-mic[disabled] {
 	cursor: not-allowed;
 	opacity: .5;
 }
 .wi-prompter-mic-icon {
-	width: 14px;
-	height: 14px;
-	position: relative;
+	width: 16px;
+	height: 16px;
+	flex: 0 0 16px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+.wi-prompter-mic-icon svg {
+	width: 16px;
+	height: 16px;
 	display: block;
 }
-.wi-prompter-mic-icon::before {
-	content: "";
-	position: absolute;
-	left: 4px;
-	top: 1px;
-	width: 6px;
-	height: 9px;
-	border-radius: 3px;
-	background: #1d2327;
-}
-.wi-prompter-mic-icon::after {
-	content: "";
-	position: absolute;
-	left: 2px;
-	top: 7px;
-	width: 10px;
-	height: 6px;
-	border: 2px solid #1d2327;
-	border-top: 0;
-	border-radius: 0 0 6px 6px;
-}
-.wi-prompter-mic.is-active .wi-prompter-mic-icon::before,
-.wi-prompter-mic.is-active .wi-prompter-mic-icon::after {
-	background: #fff;
-	border-color: #fff;
+/* Two icons, one visible: crossed mic while off or blocked, filled mic while listening. */
+.wi-prompter-mic .wi-mic-on { display: none; }
+.wi-prompter-mic.is-active .wi-mic-off { display: none; }
+.wi-prompter-mic.is-active .wi-mic-on { display: block; }
+.wi-prompter-mic-label {
+	display: inline-block;
 }
 .wi-prompter-lang {
 	max-width: 110px;
@@ -1228,17 +1231,53 @@ body.wi-prompter-resizing iframe { pointer-events: none; }
 	background: #ba3f17;
 }
 
-/* Voice mic: square icon control, same height as the rest. */
+/* Voice mic: icon plus short label, same height as the rest. The width follows the label
+   (Tobias 2026-11-07: the button has to say what it does), so it is no longer a square. */
 .wi-prompter-toolbar .wi-prompter-mic {
-	width: 32px;
+	width: auto;
+	min-width: 32px;
 	height: 32px;
+	padding: 0 10px;
+	gap: 6px;
 	border-radius: 6px;
 	border: 1px solid #c3c4c7;
 	background: #fff;
 }
 .wi-prompter-toolbar .wi-prompter-mic:hover {
-	border-color: #e64f1d;
-	background: #f0f6fc;
+	border-color: #8c8f94;
+	background: #f0f0f1;
+}
+
+/* The console's cream skin paints EVERY button in the brand colour with !important
+   (body#webinarignition_console button, inc/lp/css/wi-console-cream.css). That rule is more
+   specific than .wi-prompter-mic.is-active, so the mic stayed brand-red in every state — the
+   button looked "on" while the microphone was off. Measured on QA 2026-11-07. The four states
+   are re-asserted here with the same id in the selector so they win, and only the error state
+   keeps red. The room strip (no body id) is unaffected and uses the plain rules above. */
+body#webinarignition_console .wi-prompter-mic {
+	background: #fff !important;
+	border-color: #c3c4c7 !important;
+	color: #50575e !important;
+}
+body#webinarignition_console .wi-prompter-mic:hover {
+	background: #f0f0f1 !important;
+	border-color: #8c8f94 !important;
+}
+body#webinarignition_console .wi-prompter-mic.is-loading {
+	background: #fdf6e9 !important;
+	border-color: #dba617 !important;
+	color: #8a5300 !important;
+}
+body#webinarignition_console .wi-prompter-mic.is-active,
+body#webinarignition_console .wi-prompter-mic.is-active:hover {
+	background: #0f7a3d !important;
+	border-color: #0f7a3d !important;
+	color: #fff !important;
+}
+body#webinarignition_console .wi-prompter-mic.is-error {
+	background: #d63638 !important;
+	border-color: #d63638 !important;
+	color: #fff !important;
 }
 
 /* Language dropdown: styled to match, not the raw browser select. */
@@ -1298,28 +1337,31 @@ body.wi-prompter-resizing iframe { pointer-events: none; }
 	font-weight: 600;
 }
 
-/* Mic states: loading, active, error, unavailable */
+/* Mic states: off (neutral grey, the base rule), loading (orange, pulsing), active (green),
+   error (red). Tobias 2026-11-07: red is the ERROR state only. An idle mic must never look
+   active, and an active one must never look like a warning. */
 .wi-prompter-mic.is-loading {
-	background: #f0f6fc !important;
-	border-color: #e64f1d !important;
+	color: #8a5300 !important;
+	background: #fdf6e9 !important;
+	border-color: #dba617 !important;
 	animation: wiMicPulse 1s ease-in-out infinite;
 }
 @keyframes wiMicPulse {
-	0%, 100% { box-shadow: 0 0 0 0 rgba(34, 113, 177, .3); }
-	50% { box-shadow: 0 0 0 6px rgba(34, 113, 177, .1); }
+	0%, 100% { box-shadow: 0 0 0 0 rgba(219, 166, 23, .35); }
+	50% { box-shadow: 0 0 0 6px rgba(219, 166, 23, .12); }
 }
 .wi-prompter-mic.is-active {
-	background: #46b450 !important;
-	border-color: #46b450 !important;
+	color: #fff !important;
+	background: #0f7a3d !important;
+	border-color: #0f7a3d !important;
 }
 .wi-prompter-mic.is-error {
+	color: #fff !important;
 	background: #d63638 !important;
 	border-color: #d63638 !important;
 }
-.wi-prompter-mic.is-error .wi-prompter-mic-icon::before,
-.wi-prompter-mic.is-error .wi-prompter-mic-icon::after {
-	background: #fff;
-	border-color: #fff;
+@media (prefers-reduced-motion: reduce) {
+	.wi-prompter-mic.is-loading { animation: none; }
 }
 .wi-prompter-mic[disabled] {
 	cursor: not-allowed;
@@ -1414,4 +1456,415 @@ body.wi-prompter-resizing iframe { pointer-events: none; }
 }
 .wi-prompter-touch-btn.wi-prompter-touch-fire:hover {
 	background: #ba3f17;
+}
+
+/*
+ * Zeitzonen-Suche in der Konsole (assets/wi-tz-search.js): ein Suchfeld ueber der
+ * Auswahlliste, die Liste darunter als eigene Ebene. Gleiche Bedienung wie im Dashboard.
+ */
+.wi-tz-search-wrap {
+	display: inline-block;
+	position: relative;
+	width: 100%;
+	max-width: 320px;
+	vertical-align: middle;
+}
+.wi-tz-search-input {
+	width: 100%;
+	box-sizing: border-box;
+	padding: 5px 8px;
+	font-size: 13px;
+	color: #1d1d1d;
+	-webkit-text-fill-color: #1d1d1d;
+	background: #fff;
+	border: 1px solid #aeaeae;
+	border-radius: 4px;
+}
+.wi-tz-search-input:focus {
+	outline: 2px solid #e64f1d;
+	outline-offset: 0;
+}
+/* Das Select bleibt als Wertespeicher im DOM, ist aber nicht mehr sichtbar. */
+.wi-tz-search-native {
+	display: none !important;
+}
+.ui-autocomplete.wi-tz-search-list {
+	position: absolute;
+	color: #1d1d1d;
+	-webkit-text-fill-color: #1d1d1d;
+	z-index: 100050;
+	max-height: 260px;
+	min-width: 220px;
+	margin: 2px 0 0;
+	padding: 4px 0;
+	overflow-y: auto;
+	list-style: none;
+	background: #fff;
+	border: 1px solid #aeaeae;
+	border-radius: 4px;
+	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+}
+.wi-tz-search-list .ui-menu-item {
+	margin: 0;
+	padding: 0;
+}
+.wi-tz-search-list .ui-menu-item-wrapper {
+	display: block;
+	padding: 6px 10px;
+	font-size: 13px;
+	cursor: pointer;
+	/* Die Konsole erbt in der dunklen/creme Haut eine helle Textfarbe. Auf der weissen
+	   Vorschlagsliste war der Wert damit weiss auf weiss und nicht lesbar (gemessen
+	   2026-11-08 an der Zeitzone im Formular "Registrants hinzufuegen"). Die Liste setzt
+	   ihre Farbe deshalb selbst, samt text-fill, weil das die color-Angabe uebermalen kann. */
+	color: #1d1d1d;
+	-webkit-text-fill-color: #1d1d1d;
+}
+.wi-tz-search-list .ui-state-active,
+.wi-tz-search-list .ui-menu-item-wrapper:hover {
+	background: #f1f1f1;
+	color: #111111;
+	-webkit-text-fill-color: #111111;
+}
+
+/* ── Registrants hinzufuegen: drei Reiter (inc/lp/console/lead.php) ────────────
+ * Ein Panel (#importLeads oeffnet es) mit den Reitern "By hand", "CSV" und
+ * "CSV file". Alles hier ist eigenstaendig: keine Abhaengigkeit von WP-Admin-
+ * Button-Styles, weil die Konsole auch als eigene Seite laeuft.
+ */
+#importLeads.wi-add-open {
+	color: #fff;
+	background: #e64f1d;
+	border-color: #ba3f17;
+}
+
+.wi-add-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin: 0 0 14px;
+	padding: 0 0 10px;
+	border-bottom: 1px solid #dcdcde;
+}
+
+.wi-add-tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 30px;
+	padding: 0 14px;
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 28px;
+	color: #1d2327;
+	background: #f6f7f7;
+	border: 1px solid #dcdcde;
+	border-radius: 999px;
+	cursor: pointer;
+}
+
+.wi-add-tab:hover {
+	border-color: #e64f1d;
+	color: #ba3f17;
+}
+
+.wi-add-tab--active,
+.wi-add-tab--active:hover {
+	color: #fff;
+	background: #e64f1d;
+	border-color: #ba3f17;
+}
+
+/* Nur der offene Reiter ist sichtbar; die Auswahl setzt das JS. */
+.importCSVArea [data-wi-tab-panel] {
+	display: none;
+}
+
+.importCSVArea [data-wi-tab-panel].is-active {
+	display: block;
+}
+
+.importCSVArea #importCSV {
+	width: 100%;
+	min-height: 140px;
+	padding: 8px;
+	font-family: Menlo, Consolas, monospace;
+	font-size: 13px;
+	line-height: 1.5;
+	background: #fff;
+	border: 1px solid #aeaeae;
+	border-radius: 4px;
+	box-sizing: border-box;
+}
+
+.importCSVArea .wi-import-tz-wrap {
+	margin: 10px 0 0;
+	font-size: 13px;
+}
+
+.importCSVArea .wi-import-tz-wrap label {
+	display: inline-block;
+	margin-right: 8px;
+	font-weight: 600;
+}
+
+/* Kontakt-Kasten: eine Karte, oben die vier Pflichtfelder, darunter die
+ * Zusatzfelder der Kampagne. */
+.wi-lead-add-list {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	margin: 12px 0 0;
+}
+
+.wi-lead-add-line {
+	padding: 10px 12px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+}
+
+.wi-lead-add-main {
+	display: grid;
+	grid-template-columns: 1.1fr 1.3fr 1fr 1.4fr auto;
+	gap: 8px;
+	align-items: center;
+}
+
+.wi-lead-add-main input,
+.wi-lead-add-main select,
+.wi-lead-add-extra-row input,
+.wi-lead-add-extra-row select,
+.wi-lead-add-extra-row textarea {
+	width: 100%;
+	min-height: 30px;
+	padding: 4px 8px;
+	font-size: 13px;
+	color: #1d2327;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+	box-sizing: border-box;
+}
+
+.wi-lead-add-main input:focus,
+.wi-lead-add-main select:focus,
+.wi-lead-add-extra-row input:focus,
+.wi-lead-add-extra-row select:focus,
+.wi-lead-add-extra-row textarea:focus {
+	border-color: #e64f1d;
+	outline: 1px solid #e64f1d;
+	outline-offset: 0;
+}
+
+.wi-lead-add-remove {
+	font-size: 12px;
+	white-space: nowrap;
+	color: #b32d2e;
+	text-decoration: none;
+}
+
+.wi-lead-add-remove:hover {
+	text-decoration: underline;
+}
+
+/* Zusatzfelder: ein Feld je Spalte, nur sichtbar wenn der Schalter oben an ist. */
+.wi-lead-add-extra-row {
+	display: none;
+	grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+	gap: 8px 12px;
+	margin-top: 10px;
+	padding-top: 10px;
+	border-top: 1px dashed #dcdcde;
+}
+
+.wi-lead-add-area.wi-lead-add-extra .wi-lead-add-extra-row {
+	display: grid;
+}
+
+.wi-lead-add-extra-field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+}
+
+.wi-lead-add-extra-label {
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: .02em;
+	text-transform: uppercase;
+	color: #646970;
+}
+
+/* stream.css setzt "… .importCSVArea textarea { height: 150px }"; die Zusatzfelder
+ * sollen aber klein bleiben, darum hier hoehere Spezifitaet statt !important. */
+.importCSVArea .wi-lead-add-line .wi-lead-add-extra-row textarea {
+	height: auto;
+	min-height: 44px;
+	resize: vertical;
+}
+
+.wi-lead-add-head {
+	margin: 0;
+}
+
+.wi-lead-add-extra-toggle {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 6px;
+	font-size: 13px;
+	color: #2271b1;
+	text-decoration: none;
+}
+
+.wi-lead-add-extra-toggle:hover {
+	text-decoration: underline;
+}
+
+.wi-lead-add-extra-sign {
+	font-weight: 700;
+}
+
+.wi-lead-add-extra-count {
+	color: #646970;
+}
+
+.wi-lead-add-foot,
+.wi-add-foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	margin-top: 12px;
+}
+
+.wi-lead-add-foot .wi-lead-add-sendmail-wrap,
+.wi-add-foot .wi-import-sendmail-wrap {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 13px;
+	margin: 0;
+	/* Eigene Farbe, damit die Beschriftung nicht die Schriftfarbe der Umgebung erbt
+	   (weiss auf creme war nicht lesbar, gemessen 2026-11-08). */
+	color: #3c2f26;
+	-webkit-text-fill-color: #3c2f26;
+}
+
+.wi-lead-add-status,
+.wi-lead-add-limit {
+	font-size: 12px;
+	color: #646970;
+}
+
+/* Schritte im Datei-Reiter. */
+.wi-add-step {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 14px 0 8px;
+	font-size: 13px;
+}
+
+.wi-add-step-num {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 22px;
+	width: 22px;
+	height: 22px;
+	font-size: 12px;
+	font-weight: 700;
+	color: #fff;
+	background: #e64f1d;
+	border-radius: 50%;
+}
+
+.wi-add-step-label {
+	font-weight: 600;
+	color: #1d2327;
+}
+
+#csv-upload-form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	padding: 10px 12px;
+	background: #f6f7f7;
+	border: 1px dashed #aeaeae;
+	border-radius: 6px;
+}
+
+/* Der Knopf des Formulars bleibt im DOM (Enter, Klick ohne JS), sichtbar ist
+ * aber der Schritt darunter. */
+.wi-add-native-submit {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+/* Gesperrter Knopf: sichtbar, aber nicht klickbar (JS prueft zusaetzlich). */
+.wi-btn-locked,
+.wi-btn-locked:hover {
+	color: #a7aaad;
+	background: #f0f0f1;
+	border-color: #dcdcde;
+	cursor: not-allowed;
+	box-shadow: none;
+}
+
+.wi-add-foot-file .wi-add-example-btn {
+	margin-left: auto;
+	padding: 0;
+	font-size: 12px;
+	color: #646970;
+	background: none;
+	border: 0;
+	cursor: pointer;
+	text-decoration: underline;
+}
+
+.wi-add-foot-file .wi-add-example-btn:hover {
+	color: #ba3f17;
+}
+
+#mapping-container {
+	margin: 8px 0 0;
+}
+
+#mapping-container:empty {
+	margin: 0;
+}
+
+@media screen and (max-width: 782px) {
+	.wi-lead-add-main {
+		grid-template-columns: 1fr;
+	}
+	.wi-add-foot,
+	.wi-lead-add-foot {
+		gap: 8px;
+	}
+	.wi-add-foot-file .wi-add-example-btn {
+		margin-left: 0;
+	}
+}
+
+/* Ereignis-Zeitzone im Kopf des Registranten-Blocks (eine Zeile, kein eigener Absatz). */
+.wi-console-event-tz {
+	display: block;
+	margin-top: 4px;
+	font-size: 12.5px;
+	color: #666;
+}
+.wi-console-event-tz b {
+	font-weight: 600;
+	color: #333;
 }

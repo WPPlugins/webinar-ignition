@@ -178,6 +178,15 @@ function wi_free_language_get_name( $locale ) {
 	if ( 'en_US' === $locale ) {
 		return 'English';
 	}
+	// Offline first (inc/wi-locale-names.php): wp_get_available_translations() asks
+	// api.wordpress.org and caches only a success — on a server whose DNS blocks that host the
+	// language list cost 5 s per call (measured 2026-11-02 on the OpenLiteSpeed VPS).
+	if ( function_exists( 'wi_locale_native_name' ) ) {
+		$native = wi_locale_native_name( $locale );
+		if ( '' !== $native ) {
+			return $native;
+		}
+	}
 	if ( ! function_exists( 'wp_get_available_translations' ) ) {
 		require_once ABSPATH . 'wp-admin/includes/translation-install.php';
 	}

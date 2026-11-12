@@ -468,6 +468,9 @@
 		// Damit ueberschrieb er genau die Texte, die aus dem Relay kommen. Darum steht der
 		// Register-Lauf hier NACH dem Paket: eine Quelle gewinnt, und das ist das Relay.
 		if ( typeof wipApplyOberflaeche === 'function' ) { wipApplyOberflaeche(); }
+		// The mic button owns its own two words (Mic off / Mic on) and carries no data-i18n any
+		// more, so a language switch has to re-apply them here (Tobias 2026-11-07).
+		if ( typeof wipMicApplyLabel === 'function' ) { wipMicApplyLabel(); }
 		// Two dropdowns share the same language-name list (langLabels) — refresh both option
 		// texts, keep each dropdown's own selected VALUE untouched (they answer different
 		// questions: interface language vs. webinar language).
@@ -1045,6 +1048,9 @@
 	var turnstileToken = '';
 	var turnstileWidgetId = null;
 	var turnstileFirstCallDone = false;
+	// One early proof per page load (see verifyVisit below). A retry is allowed after a
+	// network failure, never after an answer, so the endpoint is not hammered.
+	var verifyVisitSent = false;
 	// DERSELBE RIEGEL WIE BEI DER ZUSTIMMUNG (Tobias 13.08.2026, woertlich: "genauso den chat
 	// sperren wie bei consens when nicht akzeptiert"). Kein neuer Mechanismus: der Riegel
 	// existiert, sperrt das Eingabefeld, nennt den Grund und ist dem Besucher vertraut — er
@@ -1146,6 +1152,25 @@
 		} );
 	}
 
+	/**
+	 * One proof per page load (Tobias 2026-11-09): the server decides whether a visit has
+	 * passed the check, so the browser hands it the one token it has, right after Turnstile
+	 * produced it. Without this call the first three cheap requests (strings, topics) would
+	 * answer "not verified" and the page would look poorer for a moment. A visitor who never
+	 * gets a token is not blocked here; the gate on the first AI call stays the wall.
+	 */
+	function verifyVisit( token ) {
+		if ( ! turnstileSiteKey || ! token || verifyVisitSent ) { return; }
+		verifyVisitSent = true;
+		var fd = new FormData();
+		fd.append( 'action', 'wi_prompter_verify' );
+		fd.append( 'nonce', nonce );
+		fd.append( 'cf_turnstile_token', token );
+		fetch( ajaxUrl, { method: 'POST', body: fd } ).catch( function () {
+			verifyVisitSent = false; // network only: next token may try again
+		} );
+	}
+
 	function initTurnstile() {
 		var mount = document.getElementById( 'wip_turnstile' );
 		if ( ! turnstileSiteKey || ! mount || ! window.turnstile || null !== turnstileWidgetId ) {
@@ -1173,6 +1198,7 @@
 				turnstileBlocked = false;
 				setError( '' );
 				updateComposerLock();
+				verifyVisit( turnstileToken );
 			},
 			'error-callback': function () {
 				// Der Rahmen meldet selbst, dass er nicht durchkommt (Netzwerk, Blocker, oder
@@ -2952,7 +2978,23 @@
 		if ( micBtn ) {
 			micBtn.classList.toggle( 'is-recording', on );
 			micBtn.setAttribute( 'aria-pressed', on ? 'true' : 'false' );
+			wipMicApplyLabel();
 		}
+	}
+
+	// MIC BUTTON LABEL (Tobias 2026-11-07): "das Icon wirkt rot, auch wenn das Mikro aus ist".
+	// The button now says in words whether the microphone listens, and aria-label plus title say
+	// the same thing, so screenreader and hover never disagree with the icon. Text comes from the
+	// page's own string set (wi_prompter_strings), so it follows the interface language.
+	function wipMicApplyLabel() {
+		if ( ! micBtn ) { return; }
+		var text = mic.recording
+			? ( i18n.mic_state_on || 'Mic on' )
+			: ( i18n.mic_state_off || 'Mic off' );
+		var label = micBtn.querySelector( '.wip-mic__label' );
+		if ( label ) { label.textContent = text; }
+		micBtn.setAttribute( 'aria-label', text );
+		micBtn.setAttribute( 'title', text );
 	}
 
 	// (2026-08-27, Tobias: "mikrofon icons und usability wie im backend") — the mic is ONE icon

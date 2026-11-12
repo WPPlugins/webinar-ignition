@@ -27,12 +27,13 @@ function arCheck() {
     var probeBox = document.createElement("div");
     probeBox.id = "wi_ar_server_probe_box";
     probeBox.style.cssText = "margin-top:14px; padding:10px 12px; background:#f4faff; border:1px solid #cfe3f5; border-radius:4px; font-size:13px;";
-    probeBox.innerHTML = '<strong>Server-mode connection test:</strong> <span id="wi_ar_server_probe_status">running…</span>';
+    var wiTXT = window.wiUiText || {};
+    probeBox.innerHTML = '<strong>' + (wiTXT.arProbeHeading || 'Server-mode connection test:') + '</strong> <span id="wi_ar_server_probe_status">' + (wiTXT.arProbeRunning || 'running…') + '</span>';
     modalBody.appendChild(probeBox);
 
     modal({
         name: "ar_test_modal",
-        head: "AR Integration Test",
+        head: (window.wiUiText && window.wiUiText.arTestTitle) || "AR Integration Test",
         body: modalBody,
         foot: {
             done: function () { modal.exit(); },
@@ -44,7 +45,7 @@ function arCheck() {
                 // A246: Parallel server-side latency probe via AJAX.
                 var cfg = window.wiArTestCfg || {};
                 if (!cfg.ajaxUrl || !cfg.nonce || !cfg.webinarId) {
-                    document.getElementById("wi_ar_server_probe_status").innerHTML = '<em>server probe unavailable (config missing)</em>';
+                    document.getElementById("wi_ar_server_probe_status").innerHTML = '<em>' + ((window.wiUiText && window.wiUiText.arProbeNoConfig) || 'Server check not possible (configuration missing)') + '</em>';
                     return;
                 }
                 var fd = new FormData();
@@ -60,8 +61,8 @@ function arCheck() {
                             var d = res.data;
                             var color = d.ok ? "#138a36" : "#b32d2e";
                             var rec = d.recommend === "server"
-                                ? '<button type="button" class="wi-pick-mode-btn" data-mode="server" style="margin-left:8px; padding:4px 10px; background:#138a36; color:#fff; border:0; border-radius:3px; cursor:pointer;">Use Server mode</button>'
-                                : '<button type="button" class="wi-pick-mode-btn" data-mode="iframe" style="margin-left:8px; padding:4px 10px; background:#0073aa; color:#fff; border:0; border-radius:3px; cursor:pointer;">Keep iframe mode</button>';
+                                ? '<button type="button" class="wi-pick-mode-btn" data-mode="server" style="margin-left:8px; padding:4px 10px; background:#138a36; color:#fff; border:0; border-radius:3px; cursor:pointer;">' + ((window.wiUiText && window.wiUiText.arUseServer) || 'Use Server mode') + '</button>'
+                                : '<button type="button" class="wi-pick-mode-btn" data-mode="iframe" style="margin-left:8px; padding:4px 10px; background:#0073aa; color:#fff; border:0; border-radius:3px; cursor:pointer;">' + ((window.wiUiText && window.wiUiText.arKeepIframe) || 'Keep iframe mode') + '</button>';
                             st.innerHTML = '<span style="color:' + color + '; font-weight:600;">' + (d.message || "") + '</span>' + rec;
                             // Wire up the pick button.
                             var btns = probeBox.querySelectorAll(".wi-pick-mode-btn");
@@ -78,18 +79,18 @@ function arCheck() {
                                     fetch(saveCfg.ajaxUrl, { method: "POST", credentials: "same-origin", body: sfd })
                                         .then(function (r) { return r.json(); })
                                         .then(function () {
-                                            st.innerHTML = '<span style="color:#138a36;">Saved. Reloading…</span>';
+                                            st.innerHTML = '<span style="color:#138a36;">' + ((window.wiUiText && window.wiUiText.arSavedReloading) || 'Saved. Reloading…') + '</span>';
                                             setTimeout(function () { location.reload(); }, 800);
                                         });
                                 });
                             });
                         } else {
-                            st.innerHTML = '<em>server probe error</em>';
+                            st.innerHTML = '<em>' + ((window.wiUiText && window.wiUiText.arProbeError) || 'Server check error') + '</em>';
                         }
                     })
                     .catch(function () {
                         var st = document.getElementById("wi_ar_server_probe_status");
-                        if (st) st.innerHTML = '<em>server probe failed (network)</em>';
+                        if (st) st.innerHTML = '<em>' + ((window.wiUiText && window.wiUiText.arProbeNetwork) || 'Server check failed (network)') + '</em>';
                     });
             },
         },
@@ -112,7 +113,9 @@ jQuery(document).on("change", "#wi_lead_transfer_mode_select", function () {
         .then(function (r) { return r.json(); })
         .then(function (res) {
             jQuery("#wi_lead_transfer_mode_status").text(
-                (res && res.success) ? "Saved." : "Save failed."
+                (res && res.success)
+                    ? ((window.wiUiText && window.wiUiText.arSaved) || "Saved.")
+                    : ((window.wiUiText && window.wiUiText.arSaveFailed) || "Save failed.")
             );
         });
 });
@@ -5963,12 +5966,12 @@ jQuery(document).ready(function ($) {
                 var grayIcon = '<span style="color:#bbb; font-size:20px; line-height:1;">\u25CB</span>';
                 if (opts.resetServer !== false) {
                     $("#wi_test_server_icon").html(grayIcon);
-                    $("#wi_test_server_status").text("Last tested: never");
+                    $("#wi_test_server_status").text((window.wiUiText && window.wiUiText.arLastTestedNever) || "Last tested: never");
                     $("#wi_ar_card_server").removeClass("server-running").find(".wi-ar-fail-help").hide().end().find(".wi-ar-confirm-btn").prop("disabled", false);
                 }
                 if (opts.resetIframe !== false) {
                     $("#wi_test_iframe_icon").html(grayIcon);
-                    $("#wi_test_iframe_status").text("Last tested: never");
+                    $("#wi_test_iframe_status").text((window.wiUiText && window.wiUiText.arLastTestedNever) || "Last tested: never");
                     $("#wi_ar_card_iframe").removeClass("iframe-running").find(".wi-ar-fail-help").hide().end().find(".wi-ar-confirm-btn").prop("disabled", false);
                 }
             }
@@ -6176,7 +6179,7 @@ jQuery(document).ready(function ($) {
                 var showSummaryFlow = $summary.length && (forceRemap || actionChanged);
 
                 if (showSummaryFlow) {
-                    $summary.prop("hidden", false).removeClass("is-visible").html('<div class="wi-ar-setup-summary__loading">Applying AR setup&hellip;</div>').show();
+                    $summary.prop("hidden", false).removeClass("is-visible").html('<div class="wi-ar-setup-summary__loading">' + ((window.wiUiText && window.wiUiText.arApplyingSetup) || 'Applying AR setup…') + '</div>').show();
                 }
 
                 var finishSetup = function () {

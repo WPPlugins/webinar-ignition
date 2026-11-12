@@ -275,6 +275,30 @@ echo esc_html( $wi_header_title );
 				<input <?php echo ( isset( $webinar_data->webinar_status ) && $webinar_data->webinar_status === 'draft' ) ? '' : 'checked'; ?> type="checkbox" id="webinar_status">
 				<span class="toggle"><span class="switch"></span></span>
 		</label>
+
+		<?php
+		// #Import-Handover (Tobias 2026-10-29): eine übernommene Kampagne veröffentlicht nicht mehr
+		// nebenbei. Der Schalter bleibt bedienbar, aber das Speichern verlangt die ausdrückliche
+		// Bestätigung, sonst bleibt die Kampagne Entwurf und der Hinweis nennt den Nachfolger.
+		$wi_handover_ui = function_exists( 'wi_campaign_handover' ) ? wi_campaign_handover( (int) $webinar_data->id ) : array( 'successor_id' => 0 );
+		if ( ! empty( $wi_handover_ui['successor_id'] ) ) :
+			?>
+			<span class="wi-handover-publish-hint" style="margin-left:15px;display:inline-block;max-width:520px;font-size:12px;line-height:1.5;color:#8a6100;background:#fcf3d7;border:1px solid #dba617;border-radius:4px;padding:6px 10px;vertical-align:middle;">
+				<?php
+				printf(
+					/* translators: 1: successor campaign id, 2: successor title */
+					esc_html__( 'Imported into #%1$s (%2$s). Participants, links and emails run through that campaign; this one stays reachable so unsubscribe links keep working, but it does not publish again.', 'webinar-ignition' ),
+					absint( $wi_handover_ui['successor_id'] ),
+					esc_html( '' !== (string) $wi_handover_ui['successor_title'] ? (string) $wi_handover_ui['successor_title'] : __( 'the new campaign', 'webinar-ignition' ) )
+				);
+				?>
+				<a href="<?php echo esc_url( (string) $wi_handover_ui['successor_url'] ); ?>" style="margin-left:6px;font-weight:600;"><?php esc_html_e( 'Open the new campaign', 'webinar-ignition' ); ?></a>
+				<label style="display:block;margin-top:4px;font-weight:600;">
+					<input type="checkbox" name="wi_confirm_republish" id="wi_confirm_republish" value="1" style="margin-right:4px;" />
+					<?php esc_html_e( 'Publish anyway', 'webinar-ignition' ); ?>
+				</label>
+			</span>
+		<?php endif; ?>
 		
 		<span class=" btn blue-btn-4 saveIt " id="saveIt" style="margin-left: 15px;">
 			<a href="#"><i class="icon-save" style="margin-right: 5px;"></i>

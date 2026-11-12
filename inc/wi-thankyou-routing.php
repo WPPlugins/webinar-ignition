@@ -609,7 +609,12 @@ if ( ! function_exists( 'wi_resolve_campaign_thankyou_page_id' ) ) {
 			return 0;
 		}
 		$campaign_id = (int) $webinar_data->id;
-		$reg_id      = (int) wi_get_campaign_registration_page_id( $campaign_id );
+		// Gespeicherte Registrierungsseite, nicht die ausgelieferte: hier geht es um Identität
+		// („diese Seite ist die Anmeldung, also nie die Danke-Seite"), und ein Ersatz für ein
+		// fehlendes Formular darf diese Frage nicht verschieben (Scheibe B, 2026-11-11).
+		$reg_id      = function_exists( 'wi_get_default_registration_page_id_for_campaign' )
+			? (int) wi_get_default_registration_page_id_for_campaign( $campaign_id, false )
+			: (int) wi_get_campaign_registration_page_id( $campaign_id );
 		$default_ty  = function_exists( 'wi_get_campaign_default_thankyou_page_id' )
 			? (int) wi_get_campaign_default_thankyou_page_id( $campaign_id )
 			: 0;
@@ -1517,6 +1522,23 @@ if ( ! function_exists( 'wi_maybe_redirect_live_join_to_canonical_room_base' ) )
 		if ( $campaign_id < 1 && function_exists( 'wi_get_gb_modern_room_edit_page_campaign_id' ) ) {
 			$campaign_id = (int) wi_get_gb_modern_room_edit_page_campaign_id( $post_id );
 		}
+		// #Join-WiId-Vorrang (Tobias 2026-10-29, measured): this function used to take the campaign
+		// ONLY from the page and silently dropped an explicit ?wi_id. A participant link that named
+		// campaign #10 but landed on the page of #77 was therefore rebuilt as "wi_id=77 + the lead
+		// hash of #10" — a pair that cannot resolve, so the room turned into the sign-up form.
+		// The explicit id in the URL is the participant's truth: it wins over the page, and when it
+		// names a campaign that was taken over by an import, the successor wins (one truth: the
+		// import memory in inc/wi-hc-import-redirects.php).
+		$wi_req_campaign = function_exists( 'wi_request_explicit_campaign_id_from_query' )
+			? (int) wi_request_explicit_campaign_id_from_query()
+			: 0;
+		if ( $wi_req_campaign > 0 && $wi_req_campaign !== $campaign_id ) {
+			$wi_req_target = function_exists( 'wi_hc_import_successor' ) ? (int) wi_hc_import_successor( $wi_req_campaign ) : 0;
+			$wi_req_use    = ( $wi_req_target > 0 ) ? $wi_req_target : $wi_req_campaign;
+			if ( class_exists( 'WebinarignitionManager' ) && is_object( WebinarignitionManager::webinarignition_get_webinar_data( $wi_req_use ) ) ) {
+				$campaign_id = $wi_req_use;
+			}
+		}
 		if ( $campaign_id < 1 || ! class_exists( 'WebinarignitionManager' ) ) {
 			return;
 		}
@@ -1917,6 +1939,10 @@ if ( ! function_exists( 'wi_ty_maybe_redirect_guest_without_lead' ) ) {
 		if ( is_admin() || ! is_singular( 'page' ) ) {
 			return;
 		}
+		// A page builder editor frame is never a participant request (2026-11-11, OptimizePress).
+		if ( wi_ty_request_is_builder_surface() ) {
+			return;
+		}
 		if ( function_exists( 'wi_request_live_webinar_query_flags_active' ) && wi_request_live_webinar_query_flags_active() ) {
 			return;
 		}
@@ -2020,6 +2046,12 @@ if ( ! function_exists( 'wi_ty_maybe_redirect_guest_without_lead' ) ) {
 			wi_send_participant_nocache_headers();
 		} elseif ( function_exists( 'nocache_headers' ) ) {
 			nocache_headers();
+		}
+		// Through the one funnel, so the builder guard in wi_ty_safe_redirect_if_different()
+		// covers this redirect too (2026-11-11).
+		if ( function_exists( 'wi_ty_safe_redirect_if_different' ) ) {
+			wi_ty_safe_redirect_if_different( esc_url_raw( $reg_url ) );
+			return;
 		}
 		wp_safe_redirect( esc_url_raw( $reg_url ) );
 		exit;

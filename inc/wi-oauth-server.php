@@ -1144,9 +1144,10 @@ function wi_oauth_metadata_url( $document ) {
  *
  * @param string $error Machine error code.
  * @param string $desc  Human description.
+ * @param string $scope The scope a 403 answer is asking for (empty = none).
  * @return string
  */
-function wi_oauth_www_authenticate( $error = 'invalid_token', $desc = '' ) {
+function wi_oauth_www_authenticate( $error = 'invalid_token', $desc = '', $scope = '' ) {
 	$value = sprintf(
 		'Bearer resource_metadata="%s"',
 		wi_oauth_metadata_url( 'oauth-protected-resource' )
@@ -1157,6 +1158,11 @@ function wi_oauth_www_authenticate( $error = 'invalid_token', $desc = '' ) {
 	}
 	if ( '' !== $desc ) {
 		$value .= sprintf( ', error_description="%s"', str_replace( '"', '', $desc ) );
+	}
+	if ( '' !== $scope ) {
+		// RFC 6750: the scope the request needed, so an OAuth-aware client can ask
+		// the host to widen the connection instead of guessing.
+		$value .= sprintf( ', scope="%s"', str_replace( '"', '', (string) $scope ) );
 	}
 
 	return $value;
@@ -1274,6 +1280,74 @@ function wi_oauth_current_scope() {
 }
 
 /**
+ * The scopes a token carries, one entry per scope.
+ *
+ * Pure string work, no WordPress: the same list the consent screen writes and the
+ * bearer check reads, so a caller does not have to re-split the string by hand.
+ *
+ * @param string $scope Space-separated scope string.
+ * @return array<int,string>
+ */
+function wi_oauth_scope_list( $scope ) {
+	$out = array();
+	foreach ( preg_split( '/\s+/', trim( (string) $scope ) ) as $one ) {
+		if ( '' !== $one ) {
+			$out[] = $one;
+		}
+	}
+	return $out;
+}
+
+/**
+ * Whether a token scope covers an effect the host approved.
+ *
+ * webinars:read covers reading only. webinars:write covers both, because whoever
+ * may change a webinar may also look at it (the consent screen words it that way
+ * too). Nothing else is implied: an empty scope covers nothing.
+ *
+ * This is the ONE reading of "what may this token do". The kernel asks it, so a
+ * per-tool rule can never drift from the consent screen.
+ *
+ * @param string $scope  Space-separated scope string of the token.
+ * @param string $effect 'read' or 'write'.
+ * @return bool
+ */
+function wi_oauth_scope_covers( $scope, $effect ) {
+	$list  = wi_oauth_scope_list( $scope );
+	$write = in_array( 'webinars:write', $list, true );
+
+	if ( 'write' === $effect ) {
+		return $write;
+	}
+
+	return $write || in_array( 'webinars:read', $list, true );
+}
+
+/**
+ * The effect a capability scope has.
+ *
+ * The kernel's three scopes are about blast radius, not about reading: 'read' never
+ * changes anything, while 'content' and 'control' both write. An unknown value is
+ * treated as a write, so nothing gets looser than what the catalogue says.
+ *
+ * @param string $capability_scope read|content|control.
+ * @return string 'read' or 'write'.
+ */
+function wi_oauth_effect_for_capability_scope( $capability_scope ) {
+	return ( 'read' === (string) $capability_scope ) ? 'read' : 'write';
+}
+
+/**
+ * The token scope a capability of this scope needs.
+ *
+ * @param string $capability_scope read|content|control.
+ * @return string webinars:read or webinars:write.
+ */
+function wi_oauth_required_token_scope( $capability_scope ) {
+	return ( 'read' === wi_oauth_effect_for_capability_scope( $capability_scope ) ) ? 'webinars:read' : 'webinars:write';
+}
+
+/**
  * Whether the current request's OAuth token carries the standing-confirmation
  * scope ("einmal fuer immer", #C).
  *
@@ -1284,10 +1358,5 @@ function wi_oauth_current_scope() {
  * @return bool
  */
 function wi_oauth_current_request_has_standing_confirm() {
-	$scope = wi_oauth_current_scope();
-	if ( '' === $scope ) {
-		return false;
-	}
-
-	return in_array( 'webinars:switch-unattended', preg_split( '/\s+/', $scope ), true );
+	return in_array( 'webinars:switch-unattended', wi_oauth_scope_list( wi_oauth_current_scope() ), true );
 }

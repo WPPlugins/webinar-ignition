@@ -475,6 +475,11 @@ function wi_funnel_bump( $webinar_id, $step, $page_id = 0, $day = null, $is_admi
 		return false;
 	}
 
+	// A bump changes a funnel number: drop the request cache so the next read recomputes.
+	if ( function_exists( 'wi_funnel_cache_flush' ) ) {
+		wi_funnel_cache_flush();
+	}
+
 	if ( null === $day ) {
 		$day = current_time( 'Y-m-d' );
 	}
@@ -760,10 +765,26 @@ function wi_funnel_reg_unique_incomplete( $webinar_id, $registered ) {
 		return false;
 	}
 
+	// One query per campaign and request is enough: the list asks this once per rendered row.
+	// Der Cache haelt unter diesem Schluessel die rohe Besucherzahl der Kampagne, also eine
+	// ganze Zahl aus SUM(count), und nie ein Array. Die 0 ist ein echter Wert (keine Besucher).
+	$cache_key = function_exists( 'wi_funnel_cache_key' ) ? wi_funnel_cache_key( 'reg_unique_raw', $webinar_id ) : '';
+	if ( $cache_key ) {
+		$raw = wi_funnel_cache_get( $cache_key );
+		if ( null === $raw ) {
+			$raw = false;
+		} elseif ( false !== $raw ) {
+			return (int) $raw < $registered;
+		}
+	}
+
 	$daily = wi_funnel_daily_table();
 	$admin = ( function_exists( 'wi_funnel_daily_has_admin_test_col' ) && wi_funnel_daily_has_admin_test_col() ) ? ' AND is_admin_test = 0' : '';
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	$raw = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(count),0) FROM `{$daily}` WHERE webinar_id = %d AND step = %s{$admin}", $webinar_id, 'reg_unique' ) );
+	if ( $cache_key ) {
+		wi_funnel_cache_get( $cache_key, $raw );
+	}
 
 	return $raw < $registered;
 }
@@ -1138,6 +1159,11 @@ function wi_funnel_reset_lifetime_stats( $webinar_id ) {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	$wpdb->query( $wpdb->prepare( "DELETE FROM `{$touch}` WHERE webinar_id = %d", $webinar_id ) );
 
+	// Die Zeilen sind weg, also darf auch der Antwort-Cache dieses Requests die alten Zahlen nicht mehr liefern.
+	if ( function_exists( 'wi_funnel_cache_flush' ) ) {
+		wi_funnel_cache_flush();
+	}
+
 	update_option( wi_funnel_lifetime_cleared_option_key( $webinar_id ), (string) time(), false );
 	wi_funnel_open_show_window( $webinar_id, true );
 
@@ -1325,6 +1351,60 @@ function wi_funnel_leads_has_ar_delivered_col( $table ) {
 }
 
 /**
+ * Request cache for the funnel count readers.
+ *
+ * Measured 2026-11-09 on staging: one render of the webinar list (admin.php?page=
+ * webinarignition-dashboard) cost 3.213 to 4.020 queries, 3.299 of them from this file:
+ * 276 x "SELECT step, SUM(count) ... GROUP BY step" and ~1.000 x "COUNT(*) FROM
+ * wp_webinarignition_leads WHERE app_id = ...". The same campaign was counted again for
+ * every list tab and every chart block, each time with identical SQL. None of that data can
+ * change inside one request (the writers, wi_funnel_bump() and the lead writers, flush this
+ * cache), so the second call must not query again.
+ *
+ * @param string     $key Cache key, built by wi_funnel_cache_key().
+ * @param array|null $set Value to store; null only reads.
+ * @return array|null Stored value, or null when nothing is cached.
+ */
+function wi_funnel_cache_get( $key, $set = null ) {
+	global $wi_funnel_cache;
+	if ( null !== $set ) {
+		if ( ! is_array( $wi_funnel_cache ) ) {
+			$wi_funnel_cache = array();
+		}
+		$wi_funnel_cache[ (string) $key ] = $set;
+		return $set;
+	}
+	return ( is_array( $wi_funnel_cache ) && isset( $wi_funnel_cache[ (string) $key ] ) )
+		? $wi_funnel_cache[ (string) $key ]
+		: null;
+}
+
+/**
+ * Build the request cache key for one counts set.
+ *
+ * @param string   $reader    Reader name (counts, counts_admin, insight, admin_leads).
+ * @param int      $webinar_id Campaign id.
+ * @param string   $mode      Mode or camtype.
+ * @param string[] $utm_tokens UTM filter tokens.
+ * @return string
+ */
+function wi_funnel_cache_key( $reader, $webinar_id, $mode = '', $utm_tokens = array() ) {
+	$tokens = array_values( array_map( 'strval', (array) $utm_tokens ) );
+	sort( $tokens );
+	return (string) $reader . '|' . absint( $webinar_id ) . '|' . (string) $mode . '|' . implode( ',', $tokens );
+}
+
+/**
+ * Drop the request cache. Called by every writer that changes a funnel number, so a read
+ * after a write in the same request is never served stale.
+ *
+ * @return void
+ */
+function wi_funnel_cache_flush() {
+	$GLOBALS['wi_funnel_cache'] = array();
+}
+
+/**
  * Merged funnel counts by step: event aggregates plus lead-table ground truth.
  *
  * Post-registration stages take the max of event counts and authoritative lead counts, so the
@@ -1336,6 +1416,23 @@ function wi_funnel_leads_has_ar_delivered_col( $table ) {
  * @return array<string,int> step => count.
  */
 function wi_funnel_counts( $webinar_id, $mode = 'lifetime', $utm_tokens = array() ) {
+	$key  = wi_funnel_cache_key( 'counts', $webinar_id, $mode, $utm_tokens );
+	$hits = wi_funnel_cache_get( $key );
+	if ( null !== $hits ) {
+		return $hits;
+	}
+	return wi_funnel_cache_get( $key, wi_funnel_counts_uncached( $webinar_id, $mode, $utm_tokens ) );
+}
+
+/**
+ * Uncached body of wi_funnel_counts(). Never call directly: it costs up to seven queries.
+ *
+ * @param int      $webinar_id Campaign ID.
+ * @param string   $mode       'lifetime' or 'window'.
+ * @param string[] $utm_tokens Optional UTM filter tokens.
+ * @return array<string,int>
+ */
+function wi_funnel_counts_uncached( $webinar_id, $mode = 'lifetime', $utm_tokens = array() ) {
 	global $wpdb;
 
 	$webinar_id = absint( $webinar_id );
@@ -1415,7 +1512,7 @@ function wi_funnel_counts( $webinar_id, $mode = 'lifetime', $utm_tokens = array(
 
 	list( $utm_lead_sql, $utm_lead_args ) = wi_funnel_utm_leads_condition( $utm_tokens );
 
-	// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table names from $wpdb->prefix, the IN list is built from %d placeholders
 	$sql_reg        = "SELECT COUNT(*) FROM `{$leads_table}` WHERE app_id = %d AND email_bounced = 0{$utm_lead_sql}";
 	$lead_registered = (int) $wpdb->get_var( $wpdb->prepare( $sql_reg, array_merge( array( $webinar_id ), $utm_lead_args ) ) );
 
@@ -1430,7 +1527,7 @@ function wi_funnel_counts( $webinar_id, $mode = 'lifetime', $utm_tokens = array(
 	$lead_replay = (int) $wpdb->get_var( $wpdb->prepare( $sql_replay, array_merge( array( $webinar_id ), $utm_lead_args ) ) );
 	$sql_pur     = "SELECT COUNT(*) FROM `{$leads_table}` WHERE app_id = %d AND LOWER(trk2) = 'yes' AND email_bounced = 0{$utm_lead_sql}";
 	$lead_purchased = (int) $wpdb->get_var( $wpdb->prepare( $sql_pur, array_merge( array( $webinar_id ), $utm_lead_args ) ) );
-	// phpcs:enable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	// phpcs:enable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
 
 	// Soft-exclude leads tagged as admin/self-test from Lifetime KPI merge (#A1203).
 	// Only for the unfiltered totals: admin-test seeds carry no UTM, so under a UTM filter
@@ -1470,6 +1567,224 @@ function wi_funnel_counts( $webinar_id, $mode = 'lifetime', $utm_tokens = array(
 	// is_admin_test = 0, mis-bucketed legacy rows via wi_funnel_purge_admin_test_days().
 
 	return $counts;
+}
+
+/**
+ * Totals across many webinars, summed from both lead tables (Tobias 2026-11-09).
+ *
+ * WHY: no door could answer "how many registrations do I have in total". Every read tool covers
+ * ONE webinar and the comparison stops at its own limit, so the model had to add rows up by hand
+ * and got the sum wrong. This function answers the sum itself, in ONE query per table, for every
+ * campaign of the host or for a named list.
+ *
+ * House rule (the same one the dashboard, the CSV export and the funnel use): a row whose address
+ * bounced is not a registration. Live and evergreen leads sit in two tables, so both are counted
+ * and each table is reported on its own under by_table. Campaigns and unique addresses come from
+ * the UNION of both tables, never from a sum, because one campaign or one address can sit in both.
+ *
+ * @param int[] $ids Campaign ids to sum. Empty (default) = every campaign of the host.
+ * @return array<string,mixed> Sums, the exactness flag, the per-table breakdown and the note.
+ */
+function wi_funnel_totals( $ids = array() ) {
+	global $wpdb;
+
+	$ids = array_values( array_unique( array_filter( array_map( 'absint', (array) $ids ) ) ) );
+	$ids = array_slice( $ids, 0, 200 );
+
+	$tables = array(
+		'live'      => $wpdb->prefix . 'webinarignition_leads',
+		'evergreen' => $wpdb->prefix . 'webinarignition_leads_evergreen',
+	);
+	$campaign_table = $wpdb->prefix . 'webinarignition';
+	$has_in         = ! empty( $ids );
+	$in_sql         = $has_in ? ' AND app_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')' : '';
+
+	$by_table = array();
+	$sums     = array(
+		'rows_all'              => 0,
+		'registered'            => 0,
+		'attended'              => 0,
+		'replay'                => 0,
+		'purchased'             => 0,
+		'bounced'               => 0,
+		'rows_without_campaign' => 0,
+	);
+
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table names from $wpdb->prefix, the IN list is built from %d placeholders
+	foreach ( $tables as $key => $table ) {
+		// Self-test leads (leads the host created himself while testing) are NOT registrations:
+		// the dashboard tile, the funnel counts and #A1203 all exclude them. Without the same
+		// exclusion here, the sum and one campaign's own number disagreed (measured 2026-11-09:
+		// 1020 against the dashboard's 931). LEFT JOIN on the meta key plus COUNT(DISTINCT l.ID)
+		// excludes them exactly and cannot double count a lead with several meta rows.
+		$meta_table = ( 'evergreen' === $key )
+			? $wpdb->prefix . 'webinarignition_lead_evergreenmeta'
+			: $wpdb->prefix . 'webinarignition_leadmeta';
+		$has_meta   = ( null !== $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $meta_table ) ) );
+		$join_sql   = $has_meta
+			? " LEFT JOIN `{$meta_table}` m ON m.lead_id = l.ID AND m.meta_key = 'wi_funnel_is_admin_test' AND m.meta_value = '1'"
+			: '';
+		$not_admin  = $has_meta ? ' AND m.lead_id IS NULL' : '';
+		$sql        = "SELECT
+				COUNT(DISTINCT l.ID) AS rows_all,
+				COUNT(DISTINCT CASE WHEN COALESCE(l.email_bounced,0)=0{$not_admin} THEN l.ID END) AS registered,
+				COUNT(DISTINCT CASE WHEN COALESCE(l.email_bounced,0)=0 AND LOWER(l.event)='yes' THEN l.ID END) AS attended,
+				COUNT(DISTINCT CASE WHEN COALESCE(l.email_bounced,0)=0 AND LOWER(l.replay)='yes' THEN l.ID END) AS replay,
+				COUNT(DISTINCT CASE WHEN COALESCE(l.email_bounced,0)=0 AND LOWER(l.trk2)='yes' THEN l.ID END) AS purchased,
+				COUNT(DISTINCT CASE WHEN COALESCE(l.email_bounced,0)=0 THEN l.app_id END) AS campaigns,
+				COUNT(DISTINCT CASE WHEN COALESCE(l.email_bounced,0)=0 THEN l.email END) AS unique_emails,
+				COUNT(DISTINCT CASE WHEN COALESCE(l.email_bounced,0)=1 THEN l.ID END) AS bounced
+			FROM `{$table}` l{$join_sql} WHERE 1=1{$in_sql}";
+		$row = $has_in ? $wpdb->get_row( $wpdb->prepare( $sql, $ids ), ARRAY_A ) : $wpdb->get_row( $sql, ARRAY_A );
+		$row = is_array( $row ) ? $row : array();
+
+		$entry = array(
+			'rows_all'              => (int) ( isset( $row['rows_all'] ) ? $row['rows_all'] : 0 ),
+			'registered'            => (int) ( isset( $row['registered'] ) ? $row['registered'] : 0 ),
+			'attended'              => (int) ( isset( $row['attended'] ) ? $row['attended'] : 0 ),
+			'replay'                => (int) ( isset( $row['replay'] ) ? $row['replay'] : 0 ),
+			'purchased'             => (int) ( isset( $row['purchased'] ) ? $row['purchased'] : 0 ),
+			'campaigns'             => (int) ( isset( $row['campaigns'] ) ? $row['campaigns'] : 0 ),
+			'unique_emails'         => (int) ( isset( $row['unique_emails'] ) ? $row['unique_emails'] : 0 ),
+			'bounced'               => (int) ( isset( $row['bounced'] ) ? $row['bounced'] : 0 ),
+			'rows_without_campaign' => 0,
+		);
+
+		// Rows that point at a campaign which no longer exists: a data-health figure over the
+		// whole table, so it stays readable even when a list of ids was named.
+		$sql_orphan = "SELECT COUNT(*) FROM `{$table}` WHERE app_id NOT IN (SELECT ID FROM `{$campaign_table}`)";
+		$entry['rows_without_campaign'] = (int) $wpdb->get_var( $sql_orphan );
+
+		$by_table[ $key ] = $entry;
+		foreach ( $sums as $sum_key => $sum_value ) {
+			$sums[ $sum_key ] = $sum_value + (int) $entry[ $sum_key ];
+		}
+	}
+	// phpcs:enable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+
+	// Distinct addresses over BOTH tables: UNION ALL, then one count, so an address that
+	// registered for a live and an evergreen webinar is counted once.
+	$unique_exact  = true;
+	$unique_emails = 0;
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table names from $wpdb->prefix, the IN list is built from %d placeholders
+	$sql_union = "SELECT COUNT(DISTINCT email) FROM (
+			SELECT email FROM `{$tables['live']}` WHERE COALESCE(email_bounced,0)=0{$in_sql}
+			UNION ALL
+			SELECT email FROM `{$tables['evergreen']}` WHERE COALESCE(email_bounced,0)=0{$in_sql}
+		) t";
+	$union_val = $has_in ? $wpdb->get_var( $wpdb->prepare( $sql_union, array_merge( $ids, $ids ) ) ) : $wpdb->get_var( $sql_union );
+	if ( null === $union_val ) {
+		// The union failed: report the sum of the two per-table values and say it is not exact.
+		$unique_exact  = false;
+		$unique_emails = (int) $by_table['live']['unique_emails'] + (int) $by_table['evergreen']['unique_emails'];
+	} else {
+		$unique_emails = (int) $union_val;
+	}
+
+	// Distinct campaigns over BOTH tables. Never the sum of the two per-table values: one
+	// campaign can carry live and evergreen leads at the same time.
+	$sql_campaigns = "SELECT COUNT(DISTINCT app_id) FROM (
+			SELECT app_id FROM `{$tables['live']}` WHERE COALESCE(email_bounced,0)=0{$in_sql}
+			UNION
+			SELECT app_id FROM `{$tables['evergreen']}` WHERE COALESCE(email_bounced,0)=0{$in_sql}
+		) t";
+	$campaigns_val = $has_in ? $wpdb->get_var( $wpdb->prepare( $sql_campaigns, array_merge( $ids, $ids ) ) ) : $wpdb->get_var( $sql_campaigns );
+	// phpcs:enable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+	$campaigns = ( null === $campaigns_val )
+		? max( (int) $by_table['live']['campaigns'], (int) $by_table['evergreen']['campaigns'] )
+		: (int) $campaigns_val;
+
+	return array(
+		'range'                 => ( $has_in ? 'selected' : 'all' ),
+		'webinar_ids'           => $ids,
+		'registered'            => (int) $sums['registered'],
+		'attended'              => (int) $sums['attended'],
+		'replay'                => (int) $sums['replay'],
+		'purchased'             => (int) $sums['purchased'],
+		'unique_emails'         => (int) $unique_emails,
+		'unique_emails_exact'   => (bool) $unique_exact,
+		'campaigns'             => (int) $campaigns,
+		'rows_all'              => (int) $sums['rows_all'],
+		'bounced'               => (int) $sums['bounced'],
+		'rows_without_campaign' => (int) $sums['rows_without_campaign'],
+		'by_table'              => $by_table,
+		'note'                  => 'Counts follow the house rule used by the dashboard, the CSV export and the funnel: an address that bounced is not a registration, and a lead the host created himself as a self test is not one either. Both lead tables are counted (live and evergreen) and each table is shown on its own. One known difference to a single campaign screen: when a campaign was switched from live to evergreen, its old registrations stay in the other list. The total counts them, that campaign screen reads its current list only.',
+	);
+}
+
+/**
+ * Registered, attended, replay and purchased per campaign, both lead tables merged.
+ *
+ * One GROUP BY query per table, never one query per campaign. Same bounce rule and the same
+ * expressions as wi_funnel_totals(), so a row in a list and the sum over that list can never
+ * disagree. Used by wi_list_webinars and by wi_funnel_stats (per_webinar).
+ *
+ * @param int[] $ids Campaign ids to read. Empty (default) = every campaign.
+ * @return array<int,array<string,int>> Campaign id => registered/attended/replay/purchased.
+ */
+function wi_funnel_counts_by_campaign( $ids = array() ) {
+	global $wpdb;
+
+	$ids = array_values( array_unique( array_filter( array_map( 'absint', (array) $ids ) ) ) );
+	// 2000, not 200: wi_list_webinars can answer a page of up to 2000 campaigns, and every row
+	// must carry its numbers. The IN list stays one prepared query per table.
+	$ids = array_slice( $ids, 0, 2000 );
+
+	$tables = array(
+		'live'      => $wpdb->prefix . 'webinarignition_leads',
+		'evergreen' => $wpdb->prefix . 'webinarignition_leads_evergreen',
+	);
+	$has_in = ! empty( $ids );
+	$in_sql = $has_in ? ' AND app_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')' : '';
+
+	$out = array();
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table names from $wpdb->prefix, the IN list is built from %d placeholders
+	foreach ( $tables as $key => $table ) {
+		$sql = "SELECT app_id,
+				COALESCE(SUM(COALESCE(email_bounced,0)=0),0) AS registered,
+				COALESCE(SUM(COALESCE(email_bounced,0)=0 AND LOWER(event)='yes'),0) AS attended,
+				COALESCE(SUM(COALESCE(email_bounced,0)=0 AND LOWER(replay)='yes'),0) AS replay,
+				COALESCE(SUM(COALESCE(email_bounced,0)=0 AND LOWER(trk2)='yes'),0) AS purchased
+			FROM `{$table}` WHERE COALESCE(email_bounced,0)=0{$in_sql} GROUP BY app_id";
+		$rows = $has_in ? $wpdb->get_results( $wpdb->prepare( $sql, $ids ), ARRAY_A ) : $wpdb->get_results( $sql, ARRAY_A );
+		if ( ! is_array( $rows ) ) {
+			continue;
+		}
+		// Self-test leads are not registrations, the same rule as wi_funnel_counts() and the
+		// dashboard tile (#A1203). One bulk query per table, never one per campaign.
+		$table_ids   = array();
+		foreach ( $rows as $row ) {
+			$table_ids[] = isset( $row['app_id'] ) ? absint( $row['app_id'] ) : 0;
+		}
+		$admin_tests = ( function_exists( 'wi_funnel_admin_test_lead_count_bulk' ) && ! empty( $table_ids ) )
+			? wi_funnel_admin_test_lead_count_bulk( $table_ids, $key )
+			: array();
+		foreach ( $rows as $row ) {
+			$campaign_id = isset( $row['app_id'] ) ? absint( $row['app_id'] ) : 0;
+			if ( $campaign_id < 1 ) {
+				continue;
+			}
+			if ( ! isset( $out[ $campaign_id ] ) ) {
+				$out[ $campaign_id ] = array(
+					'registered' => 0,
+					'attended'   => 0,
+					'replay'     => 0,
+					'purchased'  => 0,
+				);
+			}
+			$registered = (int) ( isset( $row['registered'] ) ? $row['registered'] : 0 );
+			if ( ! empty( $admin_tests[ $campaign_id ] ) ) {
+				$registered = max( 0, $registered - (int) $admin_tests[ $campaign_id ] );
+			}
+			$out[ $campaign_id ]['registered'] += $registered;
+			$out[ $campaign_id ]['attended']   += (int) ( isset( $row['attended'] ) ? $row['attended'] : 0 );
+			$out[ $campaign_id ]['replay']     += (int) ( isset( $row['replay'] ) ? $row['replay'] : 0 );
+			$out[ $campaign_id ]['purchased']  += (int) ( isset( $row['purchased'] ) ? $row['purchased'] : 0 );
+		}
+	}
+	// phpcs:enable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+
+	return $out;
 }
 
 /**
@@ -2128,6 +2443,10 @@ require_once __DIR__ . '/wi-funnel-purchase.php';
 
 // P1b: middle events + ITM-parity writers.
 require_once __DIR__ . '/wi-funnel-events.php';
+
+// #LIVEDAY: one-time repair of the per-day "live" rows from the leads themselves (the step was
+// only written by the host preview before 4.26.21). Only raises counts, never deletes.
+require_once __DIR__ . '/wi-funnel-backfill.php';
 
 // Mensch-Zählung: "cta_click_human" neben "cta_click" — Honeypot, Interaktions-Nachweis,
 // Mindestzeit, eine Antwort je Teilnehmer und Kampagne. Nichts Altes wird ersetzt.

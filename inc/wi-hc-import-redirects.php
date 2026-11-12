@@ -33,10 +33,19 @@ if ( ! function_exists( 'wi_hc_import_redirects' ) ) {
 			if ( ! is_array( $row ) || empty( $row['from'] ) || empty( $row['to'] ) ) {
 				continue;
 			}
-			$clean[] = array(
+			$entry = array(
 				'from' => (string) $row['from'],
 				'to'   => (string) $row['to'],
 			);
+			// Which campaign the target page belongs to. Needed by the front end: an old
+			// participant link carries ?wi_id=<old campaign>&lid=<hash>, and a 301 that keeps
+			// those arguments hands the NEW page the OLD campaign id (measured 2026-10-29 on
+			// webinarignition.com: campaign #10 mails pointed at the page of #77 with wi_id=10,
+			// the lead was not found, the participant got "This link is no longer valid").
+			if ( isset( $row['to_id'] ) && absint( $row['to_id'] ) > 0 ) {
+				$entry['to_id'] = absint( $row['to_id'] );
+			}
+			$clean[] = $entry;
 		}
 		return $clean;
 	}
@@ -72,41 +81,45 @@ if ( ! function_exists( 'wi_hc_import_resolve_path_target' ) ) {
 	 * @param string     $from  Normalised path the chain starts at.
 	 * @param array|null $rows  Registry rows (defaults to the stored ones).
 	 * @param int        $limit Safety cap on chain length (a loop is reported, never run forever).
-	 * @return array{target:string,url:string,loop:bool,steps:int} target/url empty when looping.
+	 * @return array{target:string,url:string,loop:bool,steps:int,to_id:int} target/url empty when looping.
 	 */
 	function wi_hc_import_resolve_path_target( $from, $rows = null, $limit = 10 ) {
 		$from = (string) $from;
 		$rows = is_array( $rows ) ? $rows : wi_hc_import_redirects();
 		$by   = array();
+		$ids  = array();
 		foreach ( $rows as $row ) {
 			if ( is_array( $row ) && ! empty( $row['from'] ) ) {
-				$by[ (string) $row['from'] ] = (string) ( isset( $row['to'] ) ? $row['to'] : '' );
+				$by[ (string) $row['from'] ]  = (string) ( isset( $row['to'] ) ? $row['to'] : '' );
+				$ids[ (string) $row['from'] ] = isset( $row['to_id'] ) ? absint( $row['to_id'] ) : 0;
 			}
 		}
 		$seen   = array();
 		$target = $from;
 		$url    = '';
 		$steps  = 0;
+		$to_id  = 0;
 		while ( isset( $by[ $target ] ) ) {
 			if ( isset( $seen[ $target ] ) ) {
-				return array( 'target' => '', 'url' => '', 'loop' => true, 'steps' => $steps );
+				return array( 'target' => '', 'url' => '', 'loop' => true, 'steps' => $steps, 'to_id' => 0 );
 			}
 			$seen[ $target ] = true;
 			$raw             = $by[ $target ];
+			$to_id           = (int) $ids[ $target ];
 			$next            = wi_hc_import_normalize_path( $raw );
 			if ( '' === $next ) {
 				// The stored target is not readable as a path (legacy entry) — hand the raw
 				// value back so the front end can still serve it instead of dropping the 301.
-				return array( 'target' => $target, 'url' => $raw, 'loop' => false, 'steps' => $steps + 1 );
+				return array( 'target' => $target, 'url' => $raw, 'loop' => false, 'steps' => $steps + 1, 'to_id' => $to_id );
 			}
 			$target = $next;
 			$url    = $raw;
 			++$steps;
 			if ( $steps > $limit ) {
-				return array( 'target' => '', 'url' => '', 'loop' => true, 'steps' => $steps );
+				return array( 'target' => '', 'url' => '', 'loop' => true, 'steps' => $steps, 'to_id' => 0 );
 			}
 		}
-		return array( 'target' => $target, 'url' => ( '' !== $url ) ? $url : $target, 'loop' => false, 'steps' => $steps );
+		return array( 'target' => $target, 'url' => ( '' !== $url ) ? $url : $target, 'loop' => false, 'steps' => $steps, 'to_id' => $to_id );
 	}
 }
 
@@ -125,9 +138,10 @@ if ( ! function_exists( 'wi_hc_import_register_redirect' ) ) {
 	 *
 	 * @param string $from_url Old registration URL (or path).
 	 * @param string $to_url   New registration URL (or path).
+	 * @param int    $to_id    Campaign id the target page belongs to (0 = unknown).
 	 * @return array{ok:bool,data?:array<string,string>,error?:string,code?:string}
 	 */
-	function wi_hc_import_register_redirect( $from_url, $to_url ) {
+	function wi_hc_import_register_redirect( $from_url, $to_url, $to_id = 0 ) {
 		$from = wi_hc_import_normalize_path( $from_url );
 		$to   = trim( (string) $to_url );
 		if ( '' === $from || '' === $to ) {
@@ -163,13 +177,24 @@ if ( ! function_exists( 'wi_hc_import_register_redirect' ) ) {
 			}
 			$kept[] = $row;
 		}
-		$kept[] = array( 'from' => $from, 'to' => $to );
+		$kept[] = array(
+			'from'  => $from,
+			'to'    => $to,
+			'to_id' => absint( $to_id ),
+		);
 		update_option( 'wi_hc_import_redirects', $kept, false );
 		// Proof, not assumption: the entry must be READ BACK from the stored registry. A failed
 		// or filtered option write leaves ok=false, and the caller therefore deletes nothing.
 		foreach ( wi_hc_import_redirects() as $row ) {
 			if ( $row['from'] === $from && $row['to'] === $to ) {
-				return array( 'ok' => true, 'data' => array( 'from' => $from, 'to' => $to ) );
+				return array(
+					'ok'   => true,
+					'data' => array(
+						'from'  => $from,
+						'to'    => $to,
+						'to_id' => isset( $row['to_id'] ) ? (int) $row['to_id'] : 0,
+					),
+				);
 			}
 		}
 		return array( 'ok' => false, 'code' => 'not_stored', 'error' => 'The 301 entry did not reach the registry (the stored option does not contain it); nothing was registered.' );
@@ -254,6 +279,36 @@ if ( ! function_exists( 'wi_hc_import_serve_redirects' ) ) {
 			if ( '' === $to ) {
 				continue;
 			}
+			// A participant link is not just a page: it carries ?wi_id=<campaign>&lid=<hash>.
+			// The old 301 dropped the whole query, so every already-mailed link landed on the new
+			// page WITHOUT the lead and ended in "This link is no longer valid" (measured
+			// 2026-10-29). The query now rides along, and wi_id is rewritten to the campaign the
+			// target page really belongs to — otherwise the new page gets the OLD campaign id
+			// and cannot resolve the lead.
+			$wi_q = array();
+			if ( ! empty( $_SERVER['QUERY_STRING'] ) ) {
+				parse_str( (string) wp_unslash( $_SERVER['QUERY_STRING'] ), $wi_q ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			}
+			$wi_q = is_array( $wi_q ) ? $wi_q : array();
+			$wi_to_id = isset( $resolved['to_id'] ) ? (int) $resolved['to_id'] : 0;
+			if ( $wi_to_id < 1 && isset( $row['to_id'] ) ) {
+				$wi_to_id = (int) $row['to_id'];
+			}
+			if ( $wi_to_id > 0 && isset( $wi_q['wi_id'] ) ) {
+				$wi_q['wi_id'] = $wi_to_id;
+			}
+			if ( ! empty( $wi_q ) ) {
+				$wi_keep = array();
+				foreach ( $wi_q as $wi_k => $wi_v ) {
+					if ( ! is_string( $wi_k ) || ! is_scalar( $wi_v ) ) {
+						continue;
+					}
+					$wi_keep[ $wi_k ] = sanitize_text_field( (string) $wi_v );
+				}
+				if ( ! empty( $wi_keep ) ) {
+					$to = add_query_arg( $wi_keep, $to );
+				}
+			}
 			wp_redirect( $to, 301 ); // phpcs:ignore WordPress.Security.SafeRedirect
 			exit;
 		}
@@ -261,3 +316,89 @@ if ( ! function_exists( 'wi_hc_import_serve_redirects' ) ) {
 }
 
 add_action( 'template_redirect', 'wi_hc_import_serve_redirects', 0 );
+
+if ( ! function_exists( 'wi_hc_import_successor' ) ) {
+	/**
+	 * Which campaign took over this one? (HC -> GB migration memory.)
+	 *
+	 * Read from the SAME option the kernel tool writes (`wi_hc_import_last`), so import, 301 and
+	 * front end share one truth (§19). Only a target that still EXISTS counts: a memory entry that
+	 * points at a deleted campaign must never send a participant into nothing.
+	 *
+	 * @param int $campaign_id Campaign that may have been superseded.
+	 * @return int Successor campaign id, 0 when there is none.
+	 */
+	function wi_hc_import_successor( $campaign_id ) {
+		$campaign_id = absint( $campaign_id );
+		if ( $campaign_id < 1 ) {
+			return 0;
+		}
+		$map = get_option( 'wi_hc_import_last', array() );
+		if ( ! is_array( $map ) || empty( $map[ $campaign_id ] ) || ! is_array( $map[ $campaign_id ] ) ) {
+			return 0;
+		}
+		$best_id = 0;
+		$best_t  = -1;
+		foreach ( $map[ $campaign_id ] as $entry ) {
+			if ( ! is_array( $entry ) || empty( $entry['new_id'] ) ) {
+				continue;
+			}
+			$new_id = absint( $entry['new_id'] );
+			$time   = isset( $entry['time'] ) ? (int) $entry['time'] : 0;
+			if ( $new_id < 1 || $new_id === $campaign_id ) {
+				continue;
+			}
+			if ( $time > $best_t ) {
+				$best_t  = $time;
+				$best_id = $new_id;
+			}
+		}
+		if ( $best_id < 1 ) {
+			return 0;
+		}
+		// The successor must still be readable, otherwise "superseded" would be a dead end.
+		if ( class_exists( 'WebinarignitionManager' ) ) {
+			$row = WebinarignitionManager::webinarignition_get_webinar_data( $best_id );
+			if ( ! is_object( $row ) ) {
+				return 0;
+			}
+		}
+		return $best_id;
+	}
+}
+
+if ( ! function_exists( 'wi_hc_import_sources' ) ) {
+	/**
+	 * Which campaigns were taken over BY this one? (reverse of wi_hc_import_successor())
+	 *
+	 * Used by the lead lookup: a participant who registered BEFORE the migration still carries the
+	 * old lead hash, so the new campaign has to know where to look for it.
+	 *
+	 * @param int $campaign_id Successor campaign id.
+	 * @return int[] Source campaign ids, newest first.
+	 */
+	function wi_hc_import_sources( $campaign_id ) {
+		$campaign_id = absint( $campaign_id );
+		if ( $campaign_id < 1 ) {
+			return array();
+		}
+		$map = get_option( 'wi_hc_import_last', array() );
+		if ( ! is_array( $map ) || empty( $map ) ) {
+			return array();
+		}
+		$found = array();
+		foreach ( $map as $source_id => $entries ) {
+			$source_id = absint( $source_id );
+			if ( $source_id < 1 || $source_id === $campaign_id || ! is_array( $entries ) ) {
+				continue;
+			}
+			foreach ( $entries as $entry ) {
+				if ( is_array( $entry ) && ! empty( $entry['new_id'] ) && (int) $entry['new_id'] === $campaign_id ) {
+					$found[] = $source_id;
+					break;
+				}
+			}
+		}
+		return $found;
+	}
+}

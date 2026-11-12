@@ -147,6 +147,15 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 					wi_asset_version( 'assets/wi-short-link-qr.js' ),
 					true
 				);
+				// 100ms "Phone app" tab: QR with the room link so a host can join in the 100ms app
+				// and share the screen there (no Android browser can capture the screen).
+				wp_enqueue_script(
+					'wi-100ms-app-qr',
+					WEBINARIGNITION_URL . 'assets/wi-100ms-app-qr.js',
+					array( 'wi-qrcode-generator' ),
+					wi_asset_version( 'assets/wi-100ms-app-qr.js' ),
+					true
+				);
 			}
 			// A246 — AR connection test + lead transfer mode AJAX config.
 			// Target `webinarignition-admin`, not `webinarignition-admin-two`: on the dashboard the
@@ -171,6 +180,39 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 				array(
 					'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 					'nonce'   => wp_create_nonce( 'wi_save_lead_transfer_mode' ),
+				)
+			);
+			// Feste Texte aus den Admin-JS-Dateien. Sie stehen hier, damit gettext sie
+			// mitnimmt und alle 26 Sprachen sie bekommen; die JS-Dateien lesen sie mit
+			// englischem Rueckfall, falls das Objekt auf einer Seite fehlt.
+			wp_localize_script(
+				'webinarignition-admin',
+				'wiUiText',
+				array(
+					'arTestTitle'         => esc_html__( 'AR Integration Test', 'webinar-ignition' ),
+					'arProbeHeading'      => esc_html__( 'Server-mode connection test:', 'webinar-ignition' ),
+					'arProbeRunning'      => esc_html__( 'running…', 'webinar-ignition' ),
+					'arProbeNoConfig'     => esc_html__( 'Server check not possible (configuration missing)', 'webinar-ignition' ),
+					'arProbeError'        => esc_html__( 'Server check error', 'webinar-ignition' ),
+					'arProbeNetwork'      => esc_html__( 'Server check failed (network)', 'webinar-ignition' ),
+					'arUseServer'         => esc_html__( 'Use Server mode', 'webinar-ignition' ),
+					'arKeepIframe'        => esc_html__( 'Keep iframe mode', 'webinar-ignition' ),
+					'arSavedReloading'    => esc_html__( 'Saved. Reloading…', 'webinar-ignition' ),
+					'arSaved'             => esc_html__( 'Saved.', 'webinar-ignition' ),
+					'arSaveFailed'        => esc_html__( 'Save failed.', 'webinar-ignition' ),
+					'arLastTestedNever'   => esc_html__( 'Last tested: never', 'webinar-ignition' ),
+					/* translators: AR is the autoresponder service the host connected (Aweber, MailChimp, ...), keep the abbreviation AR */
+					'arApplyingSetup'     => esc_html__( 'Applying AR setup…', 'webinar-ignition' ),
+					/* translators: status line under a test button: the host himself pressed it a moment ago */
+					'arConfirmedNow'      => esc_html__( 'Confirmed by you just now', 'webinar-ignition' ),
+					/* translators: status line under a test button: the host himself marked the test as failed */
+					'arMarkedFailed'      => esc_html__( 'Marked failed by you', 'webinar-ignition' ),
+					'arConfirmedServer'   => esc_html__( 'Confirmed. Server mode.', 'webinar-ignition' ),
+					'arRecommendedIframe' => esc_html__( 'Recommended: run iframe test as fallback.', 'webinar-ignition' ),
+					'arUseIframe'         => esc_html__( 'Use iframe mode, confirmed by you', 'webinar-ignition' ),
+					'mailTestFailed'      => esc_html__( 'Could not send the test email.', 'webinar-ignition' ),
+					'ctaErrors'           => esc_html__( 'Please fix the following errors:', 'webinar-ignition' ),
+					'copied'              => esc_html__( 'Copied!', 'webinar-ignition' ),
 				)
 			);
 			// Edit-Lock (Ziel D): the editor posts its dirty state so the MCP/kernel can ask
@@ -215,8 +257,21 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 						'mode_conference'    => esc_html__( 'Conference-style', 'webinar-ignition' ),
 						'mode_webinar'       => esc_html__( 'Webinar-style', 'webinar-ignition' ),
 						'mode_unknown'       => esc_html__( 'Unknown style', 'webinar-ignition' ),
+						/* translators: %s: 100ms participant role name */
+						'mode_webinar_stage' => __('Webinar: only the stage sends. Participants join as "%s" and watch.', 'webinar-ignition' ),
+						/* translators: %s: 100ms participant role name */
+						'mode_conference_open' => __('Conference: everyone can send and watch. The participant role "%s" may publish audio and video.', 'webinar-ignition' ),
+						/* translators: %s: 100ms participant role name */
+						'mode_conference_view_only' => __('Conference: participants watch only. The role "%s" cannot publish audio or video.', 'webinar-ignition' ),
+						/* translators: %s: 100ms participant role name */
+						'mode_unknown_publish' => __('Style not detected. The participant role "%s" may publish audio and video.', 'webinar-ignition' ),
+						/* translators: %s: 100ms participant role name */
+						'mode_unknown_view_only' => __('Style not detected. The participant role "%s" cannot publish audio or video.', 'webinar-ignition' ),
+						'mode_roles_missing' => __('Template roles not loaded yet. Load templates from 100ms to see how this webinar behaves for participants.', 'webinar-ignition' ),
+						/* translators: 1: saved role name, 2: role name used instead */
+						'join_role_repaired' => __('Saved join role "%1$s" does not exist in this template. Using "%2$s" instead.', 'webinar-ignition' ),
 						/* translators: %1$s: template name, %2$s: detected value */
-						'template_mode_line' => esc_html__( 'Template: %1$s: detected: %2$s', 'webinar-ignition' ),
+						'template_mode_line' => __('Template: %1$s: detected: %2$s', 'webinar-ignition' ),
 						'role_view_only'     => esc_html__( 'View-only', 'webinar-ignition' ),
 						'role_poll_write'    => esc_html__( 'Poll write', 'webinar-ignition' ),
 						'role_host'          => esc_html__( 'Host', 'webinar-ignition' ),
@@ -484,6 +539,13 @@ if ( ! class_exists( 'Webinar_Ignition_Admin_Scripts' ) ) {
 				'save_saved' => esc_html__( 'Saved', 'webinar-ignition' ),
 
 				'save_error' => esc_html__( 'Could not save settings.', 'webinar-ignition' ),
+
+				// Registrierungsseiten-Panel: dieselben msgids und derselbe Kontext wie im
+				// Panel-Markup (inc/wi-admin-zero-tech.php). Vorher fehlten beide Schlüssel, und
+				// die Zeile sprang nach dem ersten Speichern auf Englisch zurück (vierter
+				// Durchgang, Fund 6). Kein zweiter Text: gleiche msgid, gleiche Übersetzung.
+				'reg_page_no_form'       => esc_html_x( 'Participants do not see a form on this page. Pick a page that shows it.', 'admin_ui', 'webinar-ignition' ),
+				'reg_activate_blocked'   => esc_html_x( 'Not activated:', 'admin_ui', 'webinar-ignition' ),
 
 				/* translators: %1$d: reminder number, %2$s: reminder suffix */
 				'reminder_title_format' => esc_html__( 'Reminder #%1$d: %2$s', 'webinar-ignition' ),

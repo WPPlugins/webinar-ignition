@@ -38,7 +38,7 @@ if ( ! function_exists( 'wi_optin_ab_is_disabled' ) ) {
 
 if ( ! function_exists( 'wi_optin_ab_variants' ) ) {
 	function wi_optin_ab_variants() {
-		$variants = array( 'current', 'default', 'tobias', 'kreativ', 'proof', 'quick', 'anchor', 'coupon', 'suggestive', 'weiter', 'inklusive', 'success', 'sicherheit' );
+		$variants = array( 'dienst', 'gegenwert', 'kurz' );
 		return array_values( array_intersect( (array) apply_filters( 'wi_optin_ab_variants', $variants ), $variants ) );
 	}
 }
@@ -63,7 +63,9 @@ if ( ! function_exists( 'wi_optin_ab_get_variant' ) ) {
 
 		$variants = wi_optin_ab_variants();
 		if ( empty( $variants ) ) {
-			return 'current';
+			// 4.27.4 Nachbesserung: der Rueckfall traegt den Rechts-Absatz. Die alte Fassung
+			// 'current' lieferte den Freemius-Text ohne ihn, deshalb ist 'dienst' der Rueckfall.
+			return 'dienst';
 		}
 
 		$stored = sanitize_key( (string) get_option( 'wi_optin_ab_variant', '' ) );
@@ -686,7 +688,7 @@ if ( ! function_exists( 'wi_optin_ab_build_success_body' ) ) {
 	function wi_optin_ab_build_success_body() {
 		return
 			'<span style="display:block; margin-bottom:6px;">'
-				. esc_html_x( 'Turn visitors into customers faster, with help that shows up when you need it:', 'admin_marketing', 'webinar-ignition' )
+				. esc_html_x( 'Turn visitors into customers faster, with AI help that shows up when you need it:', 'admin_marketing', 'webinar-ignition' )
 			. '</span>'
 			. '<span style="display:block; margin-left:4px; line-height:2;">'
 				. wi_optin_bullet() . esc_html_x( 'Finished webinar in minutes, not weeks', 'admin_marketing', 'webinar-ignition' ) . '<br>'
@@ -732,6 +734,103 @@ if ( ! function_exists( 'wi_optin_ab_build_sicherheit_message' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_optin_ab_build_legal_line' ) ) {
+	/**
+	 * The one legal paragraph every live opt-in version carries (Tobias 2026-11-09).
+	 *
+	 * Own paragraph, two links: terms and privacy policy. Both addresses were checked
+	 * on 2026-11-09 and answer with 200.
+	 *
+	 * @return string HTML span, already escaped except the two link tags.
+	 */
+	function wi_optin_ab_build_legal_line() {
+		$terms = '<a href="https://webinarignition.com/terms" target="_blank" rel="noopener noreferrer">'
+			. esc_html_x( 'terms', 'admin_marketing', 'webinar-ignition' )
+			. '</a>';
+		$privacy = '<a href="https://webinarignition.com/privacy-policy-agreement/" target="_blank" rel="noopener noreferrer">'
+			. esc_html_x( 'privacy policy', 'admin_marketing', 'webinar-ignition' )
+			. '</a>';
+
+		$text = sprintf(
+			/* translators: 1: link to terms, 2: link to privacy policy */
+			esc_html_x( 'The connection runs through Freemius (USA) and our service, and what you write in the assistant goes to an AI provider to be answered. You can disconnect your site anytime in your account. Our %1$s and %2$s apply.', 'admin_marketing', 'webinar-ignition' ),
+			$terms,
+			$privacy
+		);
+
+		return '<span style="display:block; margin-top:10px; font-size:0.9em; color:#666;">' . $text . '</span>';
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_dienst_body' ) ) {
+	function wi_optin_ab_build_dienst_body() {
+		return
+			'<span style="display:block; margin-bottom:6px;">'
+				. esc_html_x( 'The assistant helps you build, it suggests, you decide.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. '<span style="display:block; margin-top:10px;">'
+				. esc_html_x( 'It runs on our servers for that, your site connects once. Webinars, registrations, and emails keep running without this connection, only the assistant pauses. We send you a note when we fixed something or a step is stuck, plus usage signals from this site, never participant data.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. wi_optin_ab_build_legal_line();
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_dienst_message' ) ) {
+	function wi_optin_ab_build_dienst_message( $mode ) {
+		return wi_optin_ab_build_shell(
+			_x( 'Your assistant needs one connection.', 'admin_marketing', 'webinar-ignition' ),
+			_x( 'Then it gets to work for you.', 'admin_marketing', 'webinar-ignition' ),
+			wi_optin_ab_build_dienst_body()
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_gegenwert_body' ) ) {
+	function wi_optin_ab_build_gegenwert_body() {
+		return
+			'<span style="display:block; margin-bottom:6px;">'
+				. esc_html_x( 'Tell the assistant what you want, it builds with you, faster than alone.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. '<span style="display:block; margin-top:10px;">'
+				. esc_html_x( 'Here is what that connection buys you: it runs on our servers, your site connects once. Webinars, registrations, and emails keep running without this connection. We send you a note when we fixed something or a step is stuck, plus usage signals from this site, never participant data.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. wi_optin_ab_build_legal_line();
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_gegenwert_message' ) ) {
+	function wi_optin_ab_build_gegenwert_message( $mode ) {
+		return wi_optin_ab_build_shell(
+			_x( 'More speed for your webinar.', 'admin_marketing', 'webinar-ignition' ),
+			_x( 'One connection, a lot of result.', 'admin_marketing', 'webinar-ignition' ),
+			wi_optin_ab_build_gegenwert_body()
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_kurz_body' ) ) {
+	function wi_optin_ab_build_kurz_body() {
+		return
+			'<span style="display:block; margin-bottom:6px;">'
+				. esc_html_x( 'The assistant helps you build.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. '<span style="display:block; margin-top:10px;">'
+				. esc_html_x( 'You decide, it suggests and sets things up. It runs on our servers for that, your site connects once. Webinars, registrations, and emails keep running without it. We send a note for fixes or stuck steps, plus usage signals from this site, never participant data.', 'admin_marketing', 'webinar-ignition' )
+			. '</span>'
+			. wi_optin_ab_build_legal_line();
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_kurz_message' ) ) {
+	function wi_optin_ab_build_kurz_message( $mode ) {
+		return wi_optin_ab_build_shell(
+			_x( 'Connect the assistant?', 'admin_marketing', 'webinar-ignition' ),
+			'',
+			wi_optin_ab_build_kurz_body()
+		);
+	}
+}
+
 if ( ! function_exists( 'wi_optin_ab_render_connect_message' ) ) {
 	function wi_optin_ab_render_connect_message( $message, $mode ) {
 		if ( wi_optin_ab_is_disabled() ) {
@@ -741,8 +840,17 @@ if ( ! function_exists( 'wi_optin_ab_render_connect_message' ) ) {
 		}
 
 		$variant = wi_optin_ab_get_variant();
-		if ( 'default' === $variant ) {
-			return $message;
+		// 4.27.4 Nachbesserung: 'current' und 'default' bleiben als Namen erhalten, zeigen aber
+		// die dienst-Fassung samt Rechts-Absatz. Vorher fiel 'default' auf den Freemius-Text
+		// zurueck, und der traegt keinen Rechts-Absatz.
+		if ( 'dienst' === $variant || 'current' === $variant || 'default' === $variant ) {
+			return wi_optin_ab_build_dienst_message( $mode );
+		}
+		if ( 'gegenwert' === $variant ) {
+			return wi_optin_ab_build_gegenwert_message( $mode );
+		}
+		if ( 'kurz' === $variant ) {
+			return wi_optin_ab_build_kurz_message( $mode );
 		}
 		if ( 'tobias' === $variant ) {
 			return wi_optin_ab_build_tobias_message( $mode );
@@ -779,9 +887,8 @@ if ( ! function_exists( 'wi_optin_ab_render_connect_message' ) ) {
 			return wi_optin_ab_build_sicherheit_message( $mode );
 		}
 
-		return 'update' === $mode && function_exists( 'wi_build_connect_message_on_update' )
-			? wi_build_connect_message_on_update()
-			: ( function_exists( 'wi_build_connect_message' ) ? wi_build_connect_message() : $message );
+		// Letzter Rueckfall: nie ein Text ohne Rechts-Absatz.
+		return wi_optin_ab_build_dienst_message( $mode );
 	}
 }
 
@@ -839,6 +946,18 @@ if ( ! function_exists( 'wi_optin_ab_buttons' ) ) {
 			'sicherheit' => array(
 				'connect' => _x( '👉 Yes, open my account', 'admin_marketing', 'webinar-ignition' ),
 				'skip'    => _x( 'No thanks, not right now', 'admin_marketing', 'webinar-ignition' ),
+			),
+			'dienst'  => array(
+				'connect' => _x( 'Connect now', 'admin_marketing', 'webinar-ignition' ),
+				'skip'    => _x( 'Without the assistant for now, I can add it anytime', 'admin_marketing', 'webinar-ignition' ),
+			),
+			'gegenwert' => array(
+				'connect' => _x( 'Yes, connect', 'admin_marketing', 'webinar-ignition' ),
+				'skip'    => _x( 'Without the assistant for now, I can add it anytime', 'admin_marketing', 'webinar-ignition' ),
+			),
+			'kurz'    => array(
+				'connect' => _x( 'Connect', 'admin_marketing', 'webinar-ignition' ),
+				'skip'    => _x( 'Without the assistant for now, I can add it anytime', 'admin_marketing', 'webinar-ignition' ),
 			),
 		);
 

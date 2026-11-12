@@ -59,6 +59,20 @@ function wi_campaign_health_assess( $campaign_id, $webinar_data ) {
 		}
 	}
 
+	// #Seiten-Pruefer (Tobias 2026-10-29): a campaign that an import took over must not keep selling
+	// as if it were the current one. Cheap check on purpose (one option read, no page scan), so this
+	// runs on every dashboard list; the deep page/link list lives in wi_campaign_pages_audit().
+	if ( ! $wi_is_draft && function_exists( 'wi_hc_import_successor' ) ) {
+		$wi_successor = (int) wi_hc_import_successor( $campaign_id );
+		if ( $wi_successor > 0 ) {
+			$reasons[] = sprintf(
+				/* translators: %d = successor campaign id. */
+				__( 'This campaign was taken over by campaign #%d but is still published: its pages, mails and form can still reach participants. Check the pages it still shows (page audit) or set it to draft.', 'webinar-ignition' ),
+				$wi_successor
+			);
+		}
+	}
+
 	return array(
 		'broken'  => ! empty( $reasons ),
 		'reasons' => $reasons,

@@ -39,6 +39,31 @@ Two locks: the bearer token gets the caller in, and every ability's own
 `permission_callback` plus the kernel's `manage_options` and scope checks
 decide what may actually run.
 
+## Managed connector (no plugin install needed for the chat side)
+
+Besides a site being its own MCP server, WebinarIgnition runs a managed connector that an AI
+client can use right away, without touching wp-json. It is the same tool surface, one address
+per client, and the host approves the connection on their own site (no password is seen):
+
+    Any client that can sign in (OpenChamber, Cursor, VS Code, Claude Code)
+        https://mcpapp.webinarignition.com/
+    Claude (web, desktop, directory)
+        https://mcp4claude.webinarignition.com/
+    ChatGPT
+        https://mcp.webinarignition.com/            (installed from the ChatGPT directory)
+    A client without any sign-in (script, n8n)
+        a key from `wi_create_app_key`, sent as `Authorization: Bearer wi_app_...`
+
+Each door describes itself, so a client can find the rest on its own:
+
+    /.well-known/oauth-protected-resource      (RFC 9728)
+    /.well-known/oauth-authorization-server    (RFC 8414)
+    /.well-known/mcp/server-card.json          (name, version, tools, sign-in needed)
+    /llms.txt                                  (all four ways, in one file)
+    /ways                                      (the same as a page)
+    /docs                                      (setup and tool list)
+    /health                                    (version and state, no personal data)
+
 ## Legacy MCP route (off by default)
 
 The older MCP route speaks protocol **2024-11-05**, authenticates with a
@@ -93,3 +118,23 @@ Macro: `wi_quick_create` = preview + apply in one confirmed call.
 Each license includes a generous allowance of AI compute units for built-in
 generation. When the allowance is exhausted, add your own provider API key
 (BYOK) under WebinarIgnition Settings to keep generating.
+
+## Known limits an agent should not promise away
+
+**Screen sharing from a phone or tablet.** No browser on Android can capture the
+screen, so no share button appears there. The native provider app can (100ms: free
+sample app `live.hms.app2`), and from Android 14 on it shares reliably, confirmed
+on a real device on 2026-11-03. With Android 10, tested on a tablet on 2026-11-03,
+the capture ends as soon as the host switches to another app and does not come
+back; battery settings and `DuraSpeed` do not change that, so a device with
+Android 14 or newer, or a computer, is the way. iOS is different: from iOS 27 on
+Safari has `getDisplayMedia` and shares the screen directly in the browser, below
+that no iOS browser can, and the only way is to mirror the device to a computer
+and share that window. The Android app and its QR code are useless on iOS.
+
+**Languages on a self-hosted site.** The plugin loads
+`languages/webinar-ignition-<locale>.mo` from its own folder first and only falls
+back to the relay copy under `uploads/wi-l10n/<version>/`. A text that stays
+English after a catalog update is usually the bundled `.mo` that was deployed
+before the new entry existed.
+

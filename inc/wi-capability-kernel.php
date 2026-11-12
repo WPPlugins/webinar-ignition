@@ -274,6 +274,39 @@ class WI_Capability_Kernel {
 
 	/**
 	 * Register the built-in tools. Safe to call repeatedly.
+	 *
+	 * THE ONE PLACE A TOOL DESCRIPTION IS WRITTEN.
+	 *
+	 * Every door reads the text registered here. None of them keeps its own copy:
+	 *
+	 * - Mini agent and Studio: the first sentence only, plus the argument names
+	 *   (inc/wi-agent-chat.php).
+	 * - WordPress Abilities API and the WordPress MCP adapter (inc/wi-abilities.php):
+	 *   the whole text, with the shared module block appended.
+	 * - The plugin's own MCP door, /wp-json/wi-mcp/v1/mcp (inc/wi-mcp-server.php):
+	 *   the whole text.
+	 *
+	 * The ChatGPT app at mcp.webinarignition.com is a fourth door and NOT this one: it
+	 * serves its own tool list with its own texts from the connector project. A change
+	 * here does not reach it, and a change there does not reach these doors.
+	 *
+	 * Write in this order. Measured 2026-11-10 on the staging site: 97 tools, 93 public,
+	 * 50493 characters in total, the longest 3082, and nothing is cut on the way out.
+	 *
+	 * 1. Takes when: one sentence, in the words the host uses. It must stand alone,
+	 *    because the Mini door shows this sentence and nothing else. No abbreviation or
+	 *    domain name that ends it early (e.g., i.e., webhook.site), and no clause that
+	 *    needs the next sentence to make sense.
+	 * 2. Returns: what comes back, so the model reads the answer instead of guessing.
+	 * 3. Needs: what has to exist before the call, including the tool that produces it.
+	 * 4. Does not: the honest limit, and the door where that thing does live instead.
+	 * 5. After: what the caller does with the answer, and what to read back.
+	 * 6. Side effect: what changes on the site, what costs money, what cannot be undone.
+	 *
+	 * There is no length limit. The whole text goes out at every door, nothing cuts it,
+	 * and no cut is to be added back: a long honest description beats a short blind one.
+	 *
+	 * For a new tool this is the contract, not advice.
 	 */
 	public static function boot() {
 		if ( self::$booted ) {
@@ -285,11 +318,13 @@ class WI_Capability_Kernel {
 			'wi_list_webinars',
 			array(
 				'scope'       => 'read',
-				'description' => 'List webinar campaigns (id, title, type, status, schedule_kind, instant_access, created, date, time, timezone, duration_minutes). type is normalised to "live" or "evergreen" (never a raw database value); schedule_kind "recurring" means it runs automatically/wiederkehrend — then the stored time is at most ONE air-time, never a single start — while "fixed" means date/time are the one real start. date/time/timezone/duration_minutes are the real start schedule read from each campaign — an Evergreen campaign carries date "AUTO" (it starts automatically, never a calendar day), and an empty value means NOT SET.',
+				'description' => 'List webinar campaigns (id, title, type, status, schedule_kind, instant_access, created, date, time, timezone, duration_minutes). type is normalised to "live" or "evergreen" (never a raw database value); schedule_kind "recurring" means it runs automatically/wiederkehrend — then the stored time is at most ONE air-time, never a single start — while "fixed" means date/time are the one real start. date/time/timezone/duration_minutes are the real start schedule read from each campaign — an Evergreen campaign carries date "AUTO" (it starts automatically, never a calendar day), and an empty value means NOT SET.'
+					. ' Every row also carries registered, attended, replay and purchased, counted from both participant lists with the house rule (a bounced address is not a registration), so "which webinar had the most participants" is answerable from this one answer. On the first page (no offset, no search) the answer also carries totals over every webinar of the host.',
 				'args'        => array(
 					'limit'  => 'int — max rows (default 50, max 2000)',
 					'offset' => 'int — optional, default 0. Skip this many of the newest campaigns before collecting rows, so a list longer than one page can be walked in pages (limit 200 + offset 200 …). Newest first, stable order.',
 					'search' => 'string — optional filter: an exact campaign id (e.g. "8") or a case-insensitive substring of the campaign title (the title the list itself shows). Exact id matches come first, then title matches, newest first; with limit the result is capped, without it every match (up to the 2000-row scan) is returned.',
+					'fields' => 'string: comma separated column names to keep per row (id and title are always kept), for example "id,title,registered,attended".',
 				),
 				'callback'    => array( __CLASS__, 'tool_list_webinars' ),
 			)
@@ -308,13 +343,34 @@ class WI_Capability_Kernel {
 		);
 
 		self::register(
+			'wi_pages_audit',
+			array(
+				'scope'       => 'read',
+				'description' => 'Read which PAGES and LINKS really belong to a campaign: the chosen registration and thank-you page, every other page that still carries the campaign id (page meta or a [wi_webinar_block id="X"] shortcode), which navigation menu items point at those pages, which published pages link to them, and whether the campaign was taken over by another one. Read-only, writes nothing. Use it before an import, after an import, and whenever a participant landed somewhere unexpected: a second landing page that still carries the old id is exactly how visitors keep registering into a retired campaign.',
+				'args'        => array(
+					'id' => 'int — campaign id (required)',
+				),
+				'callback'    => array( __CLASS__, 'tool_pages_audit' ),
+			)
+		);
+
+		self::register(
 			'wi_create_webinar',
 			array(
 				'scope'       => 'content',
-				'description' => 'Create a new draft webinar campaign with AI-themed registration/thank-you pages and email copy (falls back to a plain draft if AI generation is unavailable).',
+				// E3 (Tobias 2026-11-09): was ein MCP-Client mitgeben kann, ist Text und ein Link —
+				// Dateien kann er nicht schicken. Der Satz macht das ehrlich und nennt den Weg:
+				// eine Adresse in reference_url (oder in topic) wird gelesen.
+				'description' => 'Create a new draft webinar campaign with AI-themed registration/thank-you pages and email copy (falls back to a plain draft if AI generation is unavailable). Material: text goes in topic/target_audience/primary_goal, and a link to the host\'s own page in reference_url is read and used as material. Files cannot be uploaded through this tool.',
 				'args'        => array(
 					'title'          => 'string — webinar title. With a "source" seed it may be EMPTY: the title is then derived from the source and shown to the host for confirmation (texts_approval_required) instead of being a required empty field. Without a source the title stays required.',
 					'topic'          => 'string — what the webinar is about / target audience & goal (used to generate themed content; falls back to title)',
+					// E3 (Tobias 2026-11-09): die EINE Adresse, die der Client ausdruecklich als
+					// Material mitgibt. Sie wird gelesen (harvest_host_sources + research_web_facts)
+					// und danach auf der Kampagne gespeichert (wi_reference_url), damit sie nicht
+					// mit dem Bau verschwindet. Dieselbe Wirkung hat eine Adresse in topic; dieses
+					// Feld macht sie nur eindeutig.
+					'reference_url'  => 'string — a link to the host\'s own page (their website, an offer page, an about page). It is read and used as material for the copy, and stored on the campaign as its reference page. Text is handed over through topic and friends; files cannot be sent through this tool.',
 					'target_audience' => 'string — who this webinar is FOR (separate from topic — sharpens the generated copy). With a "source" seed it may be EMPTY and is derived from the source; otherwise falls back to topic/title when omitted.',
 					'primary_goal'   => 'string — what should be DIFFERENT for the participants afterwards, in the host\'s own words ("sie trauen sich, im Meeting das Wort zu ergreifen"). Separate from topic (what it is ABOUT). With a "source" seed it may be EMPTY and is derived from the source; otherwise falls back to topic/title when omitted.',
 					// #Saat (Tobias 2026-09-17): der Inhalt einer QUELLE (z. B. die
@@ -617,27 +673,26 @@ class WI_Capability_Kernel {
 			)
 		);
 
-		// #Erklaervideo (Tobias 2026-10-14): "mach einen Auftrag für ein Video von Webinar im CTA,
-		// Woo-Upsell-CTA" — "das Video zeigt WooCommerce-Upsell im Live-Webinar-Raum". The clip is
-		// for the HOST and for sales/marketing: it SHOWS what the WooCommerce upsell CTA in the
-		// live room looks like. It is NOT a participant video, and it changes NOTHING in the room.
+		// #Erklaervideo (Tobias 2026-10-14, re-aimed 2026-11-06): a short clip the host can use where
+		// he would otherwise upload a video, on his registration page or on his thank-you page. It
+		// is a generated scene: not a recording of the host, and no picture of this site's real
+		// pages. On its own it changes NOTHING in the live room.
 		//
 		// ONE SOURCE, ONE STEP: both tools are thin wrappers around wi_explainer_video_submit() /
-		// wi_explainer_video_poll() (inc/wi-explainer-video.php) — the same two functions the
-		// console panel calls, exactly like wi_woo_offer_in_room → wi_woo_offer_setup(). Nobody
-		// builds a second request of their own, so panel and chat can never describe two different
-		// clips.
+		// wi_explainer_video_poll() (inc/wi-explainer-video.php), the same two functions the panel
+		// calls, exactly like wi_woo_offer_in_room → wi_woo_offer_setup(). Nobody builds a second
+		// request of their own, so panel and chat can never describe two different clips.
 		self::register(
 			'wi_explainer_video',
 			array(
 				'scope'         => 'control',
 				// Money leaves the host's provider account and the provider stores the clip: the
-				// host confirms before the first call, exactly like the console button does.
+				// host confirms before the first call, exactly like the panel button does.
 				'needs_confirm' => true,
-				'description'   => 'Starts a SHORT EXPLAINER CLIP of the hosted webinar with MiniMax-H3 through engy (text to clip, an asynchronous task): after a few minutes there is an MP4 that SHOWS what the WooCommerce upsell CTA in the live webinar room looks like — the offer card with product, price, voucher and buy button, in motion — for the host, sales and marketing. The description is prefilled with exactly that scene and may be changed word by word; the length is 6 seconds by default (4 to 15 whole seconds are allowed, the provider charges per produced second). This is a demo for the HOST: it is NOT a participant video and it touches NOTHING in the room — no CTA, no coupon, no checkout, no campaign field; the only thing it writes is which task this webinar started. It needs an engy key — without one the call answers honestly and creates nothing. The provider stores the finished clip and its description until the task is deleted and video is NOT covered by zero data retention; say that to the host before the first clip. Read the result: "submitted" true means the task is really running. While "status" is queued or running ask again with wi_explainer_video_status — never claim a finished clip before the status says succeeded and a URL is there.',
+				'description'   => 'Starts a SHORT CLIP of 4 to 15 seconds with MiniMax-H3 through engy (text to clip, an asynchronous task). Usually 10 to 20 minutes later (sometimes longer, and the service sometimes repeats the job on its own) there is an MP4 the host can use as the video of his registration page or his thank-you page, where he would otherwise upload a video. It is a GENERATED SCENE for mood, atmosphere and a product in motion: it is not a recording of the host, it shows no real screen of this site and it cannot show his pages the way they really look. The description is prefilled with a slow push through a bright, empty auditorium in daylight and may be changed word by word; the length is 6 seconds by default (4 to 15 whole seconds are allowed, the provider charges per produced second). This call writes NOTHING to the campaign and touches NOTHING in the room: no CTA, no coupon, no checkout, no campaign field; the only thing it writes is which task this webinar started. Putting the clip on a page is the host\'s own step in the panel under the video field ("Use this clip"), which writes the field and saves the webinar. It needs an engy key, without one the call answers honestly and creates nothing. The provider stores the finished clip and its description until the task is deleted and video is NOT covered by zero data retention; say that to the host before the first clip. Read the result: "submitted" true means the task is really running. While "status" is queued or running ask again with wi_explainer_video_status, never claim a finished clip before the status says succeeded and a URL is there.',
 				'args'          => array(
 					'id'      => 'int — the campaign this clip belongs to (required). It is only used to remember the task, so the host finds it again after a reload; no campaign field is written.',
-					'prompt'  => 'string — what the clip should show. Optional: without it the prefilled description of the WooCommerce upsell CTA in the live webinar room is used. At most 7,000 characters.',
+					'prompt'  => 'string — what the clip should show. Optional: without it the prefilled description is used (a bright, empty auditorium in daylight). At most 7,000 characters. Mood, atmosphere, light and a product in motion work best; faces, hands and small text in the frame are where this model breaks, and it can never show the host\'s real pages.',
 					'seconds' => 'int — length in whole seconds, 4 to 15 (default 6). The provider charges per produced second.',
 					'confirm' => 'bool — must be true; the host has to confirm this before it runs (required)',
 				),
@@ -671,7 +726,7 @@ class WI_Capability_Kernel {
 			array(
 				'scope'         => 'control',
 				'needs_confirm' => true,
-				'description'   => 'Stops or deletes the explainer clip of a webinar at the video service (MiniMax-H3 through engy): DELETE on the task. While the task is still queued or running this is the way out of the queue — a queued task has produced nothing and is cancelled at no charge; a task that is already producing may still be billed for the seconds it produced. On a clip that is already FINISHED the same call deletes the task AND the video file with it, so the 24-hour link stops working and the clip is gone — only do that when the host really wants it gone. Nothing in the room changes. Read the state first with wi_explainer_video_status and tell the host which of the two cases he is in.',
+				'description'   => 'Stops or deletes the explainer clip of a webinar at the video service (MiniMax-H3 through engy): DELETE on the task. While the task is still queued or running this is the way out of the queue — a queued task has produced nothing and is cancelled at no charge; a task that is already producing may still be billed for the seconds it produced. On a clip that is already FINISHED the same call deletes the task AND the provider\'s video file, so the 24-hour link stops working and the stored description is gone; a copy that was saved in the host\'s own media library stays there and keeps working. Only delete a finished one when the host really wants it gone. Nothing in the room changes. Read the state first with wi_explainer_video_status and tell the host which of the two cases he is in.',
 				'args'          => array(
 					'id'      => 'int — the campaign whose clip should be cancelled (optional when task_id is given). It is only used to find the stored task.',
 					'task_id' => 'string — the task id of the clip, when it is known (optional).',
@@ -782,12 +837,33 @@ class WI_Capability_Kernel {
 			'wi_reg_page_blocks',
 			array(
 				'scope'       => 'read',
-				'description' => 'Read the registration or thank-you page of a campaign as a flat list of Gutenberg blocks. Each block has a path (e.g. "4.0.0.1"), its type (core/paragraph, core/heading, core/image, core/list-item, core/button, …) and its visible text or image src. WebinarIgnition dynamic blocks (core/shortcode) are shown but marked read_only. Use the path from here in wi_reg_page_edit to change a block.',
+				'description' => 'Read the registration or thank-you page of a campaign as a list of Gutenberg blocks, every block of the tree. Each block has a path (e.g. "4.0.0.1"), its type (core/paragraph, core/heading, core/image, core/column, core/group, …), its visible text or image, its attributes (font size, colours, style, url, level, align, className, lock), the style families its type supports (anchor, color, typography, spacing, layout, align), and the direct children of a container with their paths and types. Pass path to read one section only ("2.0") and depth to keep it short: a whole page is 200+ nodes and only one section is usually meant. WebinarIgnition blocks (core/shortcode), reusable blocks, template parts, raw HTML and embeds are marked read_only and name the door where their content really lives, so a refusal always comes with the next step. A path with children is a container: it is read-only for text, so change one of its child paths instead. Read wi_reg_page_presets before setting a style.',
 				'args'        => array(
 					'id'      => 'int — campaign id (required)',
-					'surface' => 'string — "registration" (default) or "thankyou" — which page to read.',
+					'surface' => 'string — "registration" (default), "thankyou", "webinar" (the room), "replay" or "closed" — which page to read.',
+					'path'    => 'string — optional: read only this block and its children (or this section), e.g. "2.0". Use it for a change in one section instead of the whole page.',
+					'depth'   => 'int — optional: how many levels under path to return (0 = all).',
 				),
 				'callback'    => array( __CLASS__, 'tool_reg_page_blocks' ),
+			)
+		);
+
+		// #G1 (Tobias 2026-11-07): the reference book next to the page reader. Every block change
+		// needs presets that exist in THIS theme and an attribute schema that exists in THIS site,
+		// otherwise the agent invents a class name and the editor reports invalid content.
+		self::register(
+			'wi_reg_page_presets',
+			array(
+				'scope'       => 'read',
+				'description' => 'Read the reference book for changing this campaign page: the palette (slug, name, hex, origin), font sizes, font families and spacing steps of the theme, both layout widths (contentSize, wideSize), the attribute schema of the block types (type, enum, default), the patterns, and the editor that owns the page together with the abilities it offers. Read it before setting any style or inserting a block, and use these slugs; a slug that is not listed does not exist on this site. Cached for one hour per page.',
+				'args'        => array(
+					'id'          => 'int — campaign id (required)',
+					'surface'     => 'string — "registration" (default), "thankyou", "webinar" (the room), "replay" or "closed" — which page.',
+					'block_types' => 'string — "page" (default: the block types used on this page plus the common layout types) or "all" (every registered block type, capped at 300).',
+					'search'      => 'string — only block types and editor abilities whose name, title or description contains this.',
+					'fresh'       => 'bool — bypass the one-hour cache (after a theme or palette change).',
+				),
+				'callback'    => array( __CLASS__, 'tool_reg_page_presets' ),
 			)
 		);
 
@@ -795,10 +871,10 @@ class WI_Capability_Kernel {
 			'wi_reg_page_edit',
 			array(
 				'scope'       => 'content',
-				'description' => 'Change one block on the campaign\'s registration or thank-you page: set "text" for a text block (paragraph/heading/list-item/quote/button) or "image_url" (+ image_alt/image_id) for an image block. The block is addressed by its path from wi_reg_page_blocks. This is exactly what a host does in the Gutenberg editor — participants see the change on their next visit. A block that carries its own formatting (bold, link) never loses it silently: plain text replaces only that text, and when the spot is not unambiguous the call refuses with code "formatting_would_be_lost" and writes nothing (name only the piece that should change, or send the new text with the formatting you want to keep). ALTERNATIVELY pass "page_title" (and no path) to change the VISIBLE PAGE HEADING — the WordPress page title shown above the content (the heading of a page built from shortcodes, which has no editable heading block); participants see it on their next visit.',
+				'description' => 'Change one block on a campaign page: registration (default), thank-you, webinar room, replay or closed. Set "text" for a text block (paragraph/heading/list-item/quote/button) or "image_url" (+ image_alt/image_id) for an image block. The block is addressed by its path from wi_reg_page_blocks. This is exactly what a host does in the Gutenberg editor — participants see the change on their next visit. A block that carries its own formatting (bold, link) never loses it silently: plain text replaces only that text, and when the spot is not unambiguous the call refuses with code "formatting_would_be_lost" and writes nothing (name only the piece that should change, or send the new text with the formatting you want to keep). ALTERNATIVELY pass "page_title" (and no path) to change the VISIBLE PAGE HEADING — the WordPress page title shown above the content (the heading of a page built from shortcodes, which has no editable heading block); participants see it on their next visit.',
 				'args'        => array(
 					'id'        => 'int — campaign id (required)',
-					'surface'   => 'string — "registration" (default), "thankyou" or "webinar" — which page to edit.',
+					'surface'   => 'string — "registration" (default), "thankyou", "webinar" (the room), "replay" or "closed" — which page to edit.',
 					'confirm'   => 'bool — the host confirmed overwriting unsaved wp-admin changes on this campaign (only needed after code "admin_editing").',
 					'path'      => 'string — block path from wi_reg_page_blocks, e.g. "4.0.0.1" (required unless page_title is passed)',
 					// #Titel (Tobias 2026-09-14): the visible PAGE HEADING on a shortcode-built page is
@@ -813,6 +889,69 @@ class WI_Capability_Kernel {
 				'callback'    => array( __CLASS__, 'tool_reg_page_edit' ),
 			)
 		);
+
+		// #wi_sc_colors (Tobias 2026-11-08): the surface and the ink of a registration block live
+		// in its own shortcode (background_color / contrast_color), not in a global setting, so a
+		// host can paint one page and leave the other alone. This tool sets exactly those two
+		// attributes on one block of one page and refuses a pair below 4.5:1 with the ink that
+		// would work — a valid colour pair that no one can read is still unreadable.
+		self::register(
+			'wi_sc_colors',
+			array(
+				'scope'       => 'content',
+				'description' => 'Set the surface and the text colour of a registration block (by default the opt-in form: block "reg_optin_section"). Both are plain shortcode attributes on the page, so one page can look different from the other. "background_color" paints the block surface, "contrast_color" paints its text; "transparent" or "inherit" hands the surface back to the page. The pair is measured before anything is written: below 4.5:1 the call refuses with code "contrast_too_low" and names the ink that would reach it, so a host never gets pale text on a pale box. Only these two attributes change: every other attribute, the order and the rest of the page stay as they are. The answer reports the values read back from the stored page plus the measured ratio, and "page_url" is the page to look at. Confirmation required — this is a visible change on a participant page.',
+				'needs_confirm' => true,
+				'args'        => array(
+					'id'               => 'int — campaign id (required)',
+					'background_color' => 'string — the surface: a hex value like #f6e7a8, an rgb()/hsl() value, a CSS colour name, or "transparent"/"inherit" to leave the surface to the page.',
+					'contrast_color'   => 'string — the text colour of that block: a hex value like #3a2c00, an rgb() value or a CSS colour name.',
+					'surface'          => 'string — "registration" (default), "thankyou" or "webinar" — which page carries the block.',
+					'block'            => 'string — the block slug, default "reg_optin_section" (the sign-up form).',
+					'page_id'          => 'int — optional: the page id, when the host is on a page other than the campaign default one.',
+					'confirm'          => 'bool — must be true; the host confirms this visible change first (required)',
+				),
+				'callback'    => array( __CLASS__, 'tool_sc_colors' ),
+			)
+		);
+
+		// #G2 (Tobias 2026-11-07): one atomic writer for a whole plan. Several changes on one
+		// page in one call: all operations are applied to a copy of the block tree, then the
+		// page is written exactly once. A failure names the operation and the path, and nothing
+		// is written. dry_run returns the same diff without touching the page.
+		// #S2 (Tobias 2026-11-11): undo after a change. The chat and the studio both write pages,
+		// and the host needs one button back. WordPress keeps a revision per write, so undo is a
+		// restore of the newest revision, not a second copy of the page. Opus found that the old
+		// undo_token was written but never read; this is the read.
+		self::register(
+			'wi_reg_page_undo',
+			array(
+				'scope'       => 'content',
+				'description' => 'Undo the last change to a campaign page: puts the newest earlier revision back as the page. Use it when the host says "mach das rueckgaengig", "zurueck" or "das wollte ich nicht", and right after a change he rejects. Returns the restored length and the revision that was restored; a second call goes one step further back. Only the page content comes back, not campaign fields (title, mails, date) — those have their own tools and keep their own history.',
+				'args'        => array(
+					'id'      => 'int — campaign id (required)',
+					'surface' => 'string — "registration" (default), "thankyou", "webinar", "replay" or "closed" — which page.',
+				),
+				'callback'    => array( __CLASS__, 'tool_reg_page_undo' ),
+			)
+		);
+
+		self::register(
+			'wi_reg_page_layout',
+			array(
+				'scope'       => 'content',
+				'description' => 'Change the LAYOUT and the style of a campaign page in ONE atomic write: move, insert, delete, duplicate and wrap blocks (wrap puts siblings into one group or into two columns side by side, which is how the form goes left and the video right), and set text, image, attributes, link and style. Pass operations as a list of objects, each with an "op": set_text {path, text} replaces one line and keeps its style; set_image {path, url?, id?, alt?, size?, link?} swaps a picture; set_style {path, style{}} sets colour, background, font size, font family, text alignment, block alignment and padding/margin from the presets of this theme (the keys are color, background, font_size, font_family, text_align, align, padding{top,right,bottom,left}, margin{...}; a value is a preset slug from wi_reg_page_presets, a hex colour for color/background, or a CSS length like 24px); set_attributes {path, attributes{}} merges attributes this writer can print (anchor, className, metadata, lock, and level on a heading) and refuses unknown keys and everything that would need new CSS classes; set_link {path, url?, target?, rel?, remove?} gives a button, an image or one line of text a real link (target _blank opens a new tab, an empty target removes it; the fields are written as given); transform {path, name, attributes?} changes the TYPE of one text block (core/paragraph, core/heading, core/quote) and keeps its text with its bold, italic and links, its alignment and its anchor, a heading taking level from attributes.level; the answer names under from, to and dropped what the source carried that the target cannot hold; insert {parent, index?, block{name, attributes, text, inner_blocks[]}} adds a new block (paragraph, heading, list, list-item, quote, button, buttons, image, separator, spacer, group, columns, column) at a position, parent "" being the top of the page; delete {path} takes a block out and returns its markup under previous; move {from, to_parent, to_index?} moves a block; duplicate {path, parent?, index?} copies one; wrap {paths[], wrapper} puts sibling blocks into one new group or into columns; set_page {title?, template?, featured_image?} changes the page itself. Every operation is applied to a copy first: if one fails, nothing is written and the answer names the operation index and the path. Pass dry_run:true to get the same diff without writing. After a write the page is read back from the database and text, attributes, markup, title and template must all still match the plan; otherwise nothing is reported as done and the previous page is written back. The previous markup of every touched block comes back under "previous", so a change can be undone, and "undo_token" names a stored copy of the previous page (24 hours, the last three calls) for support. Caps: 40 operations and 20000 characters of block markup per call. Before the write the old and the new content are both checked for render risks: an unknown block type or unstable markup makes a real write fail with code "unsafe_markup" naming the path and the reason, while heading jumps, a page without a heading and empty content are only reported under warnings, and a dry run never refuses. Read wi_reg_page_blocks for the paths and wi_reg_page_presets before choosing attribute or style values.',
+				'args'        => array(
+					'id'          => 'int — campaign id (required)',
+					'surface'     => 'string — "registration" (default), "thankyou", "webinar" (the room), "replay" or "closed" — which page.',
+					'operations'  => 'array — the plan, e.g. [{"op":"set_text","path":"4.0.0.1","text":"New line"}] (required).',
+					'dry_run'     => 'bool — compute and return the diff without writing (default false).',
+					'plan_token'  => 'string — the stamp a dry_run returned. Pass it with the real write: then nothing is written if the page changed since the preview (code "plan_stale") and the same stamp cannot write twice.',
+					'confirm'     => 'bool — the host confirmed overwriting unsaved wp-admin changes on this campaign (only needed after code "admin_editing").',
+				),
+				'callback'    => array( __CLASS__, 'tool_reg_page_layout' ),
+			)
+		);
+
 
 		// #wi_replace_text (Tobias 2026-10-03): the ONE common exit Mini, Backend and MCP share
 		// for "change THIS text" — one existing passage is replaced in place, the webinar is never
@@ -865,7 +1004,7 @@ class WI_Capability_Kernel {
 		// Terminaenderung lief ueber wi_improve_webinar und schrieb dabei die GANZEN Texte neu,
 		// und eine Zielgruppen-/Ziel-Korrektur loeste regenerate_journey_copy_onto automatisch aus.
 		// Dieses Werkzeug ist der EINE Ausgang fuer die Checkliste: der Host WAEHLT (Reg-Seite,
-		// Danke-Seite, Mails, Titel, Raum), und ohne confirm:true laeuft NICHTS — der Aufruf
+		// Mails), und ohne confirm:true laeuft NICHTS — der Aufruf
 		// antwortet dann nur mit der Vorschau (was genau neu getextet wuerde). Es benutzt
 		// denselben einen Texter (regenerate_journey_copy_onto), nur auf die gewaehlten Ziele
 		// begrenzt; was das Modell nicht liefert, wird ehrlich als "nichts neu" gemeldet.
@@ -873,10 +1012,10 @@ class WI_Capability_Kernel {
 			'wi_regenerate_texts',
 			array(
 				'scope'         => 'content',
-				'description'   => 'Re-write the campaign\'s own texts for the facts that just changed — ONLY the parts the host picked, and only after he confirmed. "targets" is the checklist: "registration" (registration page copy, headline, description), "thankyou" (thank-you headline/sub-headline and message box), "mails" (confirmation mail + reminder mails), "title" (the webinar title), "room" (the room info text) — or "all" for every one of them. WITHOUT confirm:true nothing is written: the answer is the PREVIEW (which parts would be re-written, in one line each) and the host picks — never regenerate on your own initiative. With confirm:true the chosen parts are re-written by the same copy writer the build uses, the untouched parts stay byte-for-byte as they were, and the answer names what really changed (a fresh read-back) plus what the writer returned nothing for. Facts move FIRST (wi_configure_webinar for date/time/timezone, wi_update_settings for the title) — this tool never moves a date, a time or a title field, it only re-writes copy around facts that already stand.',
+				'description'   => 'Re-write the campaign\'s own texts for the facts that just changed — ONLY the parts the host picked, and only after he confirmed. "targets" is the checklist and carries exactly TWO parts: "registration" (registration page copy, headline, description) and "mails" (confirmation mail + reminder mails), or "all" for both. The thank-you page (headline, sub-headline, message box), the webinar title and the room info text are NOT checklist parts: they are campaign FIELDS, changed with wi_update_settings (thankyou_headline, thankyou_subheadline, title) or wi_configure_webinar (ty_settings, webinar_info_settings). A name outside these two is dropped, and when nothing valid is left the call refuses with the two valid parts, so never offer them as checklist entries. WITHOUT confirm:true nothing is written: the answer is the PREVIEW (which parts would be re-written, in one line each) and the host picks — never regenerate on your own initiative. With confirm:true the chosen parts are re-written by the same copy writer the build uses, the untouched parts stay byte-for-byte as they were, and the answer names what really changed (a fresh read-back) plus what the writer returned nothing for. Facts move FIRST (wi_configure_webinar for date/time/timezone, wi_update_settings for the title) — this tool never moves a date, a time or a title field, it only re-writes copy around facts that already stand.',
 				'args'          => array(
 					'id'              => 'int — campaign id (required)',
-					'targets'         => 'string — the checklist the host picked, comma-separated: any of "registration", "thankyou", "mails", "title", "room", or "all" (required). Example: "mails,registration".',
+					'targets'         => 'string — the checklist the host picked, comma-separated: "registration", "mails" or "all" (required). The thank-you page, the webinar title and the room text are NOT valid here (they are campaign fields); such a name is dropped and the call refuses when nothing valid is left. Example: "mails,registration".',
 					'confirm'         => 'bool — must be true to write. Without it the call only returns the preview and changes nothing.',
 					'topic'           => 'string — optional: the subject the copy should be about (defaults to the campaign\'s own description/title).',
 					'target_audience' => 'string — optional: who the webinar is for, in the host\'s own words, when that is what changed.',
@@ -1046,15 +1185,59 @@ class WI_Capability_Kernel {
 			)
 		);
 
+		// #Editor-Abilities (Tobias 2026-11-07): THE THIRD DOOR. A page whose layout belongs
+		// to Elementor, Divi, Thrive, Oxygen, Beaver Builder, OptimizePress or WPBakery cannot
+		// be reached with the block tools, and the agent used to stop at "open it in Elementor".
+		// The editors register their own abilities in the WordPress Abilities API, so the read
+		// side names the editor and what it offers, and the write side runs exactly one of
+		// those abilities after the host said yes and reads the page back afterwards.
+		self::register(
+			'wi_list_abilities',
+			array(
+				'scope'       => 'read',
+				'description' => 'Show which editor owns a campaign page and what that editor can do on this site: each ability with its name, label, description, argument names and whether it is destructive. This is the door for a page whose layout another editor keeps, so read it before wi_apply_ability, which accepts exactly the names listed here. Without a campaign_id it does not answer "unknown" and stop: it lists every editor namespace this site allows, which is the honest answer to "what can this site do at all" and is what the host asks before he has picked a page.',
+				'args'        => array(
+					'campaign_id' => 'int — campaign id. Optional: without it no page is resolved and the list spans every editor door this site allows (only active plugins appear, scope is "site").',
+					'surface'     => 'string — "registration" (default), "thankyou", "webinar", "replay" or "closed" — which page of the campaign.',
+					'search'      => 'string — only abilities whose name, label or description contains this text (optional).',
+				),
+				'callback'    => array( __CLASS__, 'tool_list_abilities' ),
+			)
+		);
+
+		self::register(
+			'wi_apply_ability',
+			array(
+				'scope'       => 'content',
+				'description' => 'Run one ability of the editor that owns a campaign page, for the page whose layout the block tools cannot reach, using the exact name wi_list_abilities returned. Say in one sentence what it will change and ask the host before a site-wide ability runs, then report the read-back: changed tells you whether the page really moved. The ability runs on the page named by surface, so pass the same surface you read with wi_list_abilities.',
+				'args'        => array(
+					'name'        => 'string — the ability name exactly as wi_list_abilities returned it, for example "gutenberg/get-style-guide" (required).',
+					'args'        => array(
+						'type'        => 'object',
+						'description' => 'The input the ability expects, as one object with the argument names wi_list_abilities listed. Omit it when the ability takes no arguments.',
+					),
+					'campaign_id' => 'int — campaign id, so the page can be read back and the call recorded (optional).',
+					'surface'     => 'string, "registration" (default), "thankyou", "webinar", "replay" or "closed": which page of the campaign, so the rights check and the read-back use the page the host means.',
+					'confirm'     => 'bool — true once the host agreed; required for a site-wide change (template, part, navigation, styles) and for a create/update without a page.',
+				),
+				'callback'    => array( __CLASS__, 'tool_apply_ability' ),
+			)
+		);
+
 		// #Leads (2026-08-31): read registrants; the export_leads wall from the live console.
+		// #leads-count (2026-10-27): count and list now use ONE filter. A live site reported
+		// "72 counted, 0 listed": the counter counted every row of the table while the list
+		// skipped bounced addresses and capped at 200 with no way to page. count is now the
+		// number behind `leads`, and offset reaches the rest.
 		self::register(
 			'wi_list_leads',
 			array(
 				'scope'       => 'read',
-				'description' => 'Read a campaign\'s registrants (name, email, phone, signup time, attended, replay, purchased, utm_source). License-gated: needs the plan that includes the registrant export (export_leads) — otherwise returns code "license_required" with the upgrade link.',
+				'description' => 'Read a campaign\'s registrants (name, email, phone, signup time, attended, replay, purchased, utm_source). count is exactly the number of registrants this list covers (bounced addresses are not in it, same rule as the console and the CSV export), returned is how many came back now, total_registrants includes bounced addresses, and has_more says whether paging with offset finds more. License-gated: needs the plan that includes the registrant export (export_leads), otherwise returns code "license_required" with the upgrade link.',
 				'args'        => array(
-					'id'    => 'int — campaign id (required)',
-					'limit' => 'int — maximum leads to return, default 50 (max 200)',
+					'id'     => 'int, campaign id (required)',
+					'limit'  => 'int, maximum leads to return, default 50 (max 200)',
+					'offset' => 'int, optional, default 0. Skip this many registrants (newest first) so a campaign with more than 200 can be walked in pages: limit 200 + offset 200, and so on.',
 				),
 				'callback'    => array( __CLASS__, 'tool_list_leads' ),
 			)
@@ -1538,12 +1721,15 @@ class WI_Capability_Kernel {
 			'wi_funnel_stats',
 			array(
 				'scope'       => 'read',
-				'description' => 'Read a webinar\'s funnel and conversion numbers — unique visitors, registered, watched enough, offer shown, offer click, offer page, attended live, replay, purchased — with the step-to-step rates and a minimum-sample guard (never judge a rate from a handful of people). Optional utm filters the whole funnel by one source/medium/campaign (e.g. "facebook"). Omit id (or pass all:true) to compare the host\'s webinars and rank them by volume, so "which webinar performs best" is answerable. Never returns registrant data: it says where the registrant list lives (paid plan for CSV) and how many watched but never saw the offer.',
+				'description' => 'Answer "how many registrations, participants, replay viewers or buyers do I have in total" with ONE sum, and read any webinar\'s funnel numbers — unique visitors, registered, watched enough, offer shown, offer click, offer page, attended live, replay, purchased — with the step-to-step rates and a minimum-sample guard (never judge a rate from a handful of people). Optional utm filters the whole funnel by one source/medium/campaign (e.g. "facebook"). Omit id (or pass all:true) to compare the host\'s webinars and rank them by volume, so "which webinar performs best" is answerable.'
+					. ' ALWAYS carries a SUM in "totals" as well: it covers every webinar of the host, or exactly the webinars named in ids, and it does not depend on limit, so the total is ONE number and never a list to add up. Leave ids out for the whole account, or pass ids ("12,34,56") to sum exactly those, and read the number out of totals. The house rule applies: an address that bounced is not a registration, and both participant lists (live and evergreen) are counted. Never returns registrant data: it says where the registrant list lives (paid plan for CSV) and how many watched but never saw the offer.',
 				'args'        => array(
 					'id'    => 'int — campaign id to read, 1 or higher (optional; omit it to compare the host\'s webinars)',
 					'utm'   => 'string — one UTM value (source, medium or campaign) to filter the funnel by (optional)',
 					'all'   => 'bool — true compares all of the host\'s webinars and ranks them by volume (optional)',
 					'limit' => 'int — when comparing, how many webinars to rank, 1-50 (optional, default 10)',
+					'ids'     => 'string or list of ints: the campaigns to sum, comma separated ("12,34,56") or an array. Omit it (or pass all:true) to sum every webinar of the host.',
+					'metrics' => 'string: comma separated list of the numbers to return, any of registered, attended, replay, purchased, unique_emails, campaigns, rows_all, bounced, rows_without_campaign (optional; default returns all).',
 				),
 				'callback'    => array( __CLASS__, 'tool_funnel_stats' ),
 			)
@@ -1587,6 +1773,21 @@ class WI_Capability_Kernel {
 					'force'      => 'bool — measure again even if a fresh result exists (default false)',
 				),
 				'callback'    => array( __CLASS__, 'tool_run_preflight' ),
+			)
+		);
+
+		// Die Einrichtungs-Checkliste (Tobias 2026-11-05): dieselbe Liste, die Tab 1 im Dashboard
+		// zeigt, hier lesbar fuer alle drei Tueren (Mini-Agent, Backend/Studio, MCP). Rein lesend:
+		// kein Haken wird gesetzt, nichts auf der Seite veraendert.
+		self::register(
+			'wi_setup_checklist',
+			array(
+				'scope'       => 'read',
+				'description' => 'Read the setup checklist of one campaign: every step with its state, what the host ticked off by hand, what the site detects by itself, and the last preflight score. Read-only, writes nothing.',
+				'args'        => array(
+					'id' => 'int — campaign id (required)',
+				),
+				'callback'    => array( __CLASS__, 'tool_setup_checklist' ),
 			)
 		);
 
@@ -1665,11 +1866,13 @@ class WI_Capability_Kernel {
 			'wi_import_leads_csv',
 			array(
 				'scope'         => 'content',
-				'description'   => 'Import registrants from a CSV string into a campaign\'s lead table.',
+				'description'   => 'Import registrants from a CSV string into a campaign\'s lead table. An optional timezone sets the timezone of every imported row. No mail goes out by default: send_mail is false, and true sends the sign-up email to every imported registrant, only after the host asked for it.',
 				'needs_confirm' => true,
 				'args'          => array(
 					'id'  => 'int — campaign id (required)',
 					'csv' => 'string — the CSV text (required)',
+					'timezone' => 'string: optional IANA timezone for every imported row (for example Europe/Berlin); empty or missing keeps the campaign timezone',
+					'send_mail' => 'bool: default false, imports the rows without a mail; true sends the sign-up email to every imported registrant, and only after the host said so',
 				),
 				'callback'      => array( __CLASS__, 'tool_import_leads_csv' ),
 			)
@@ -1836,17 +2039,45 @@ class WI_Capability_Kernel {
 			'wi_create_short_link',
 			array(
 				'scope'       => 'content',
-				'description' => 'Create short tracking links for a campaign. Use this to hand the host a pretty link (https://HOST/CODE) for their invitation texts: it redirects to the campaign registration page with automatic UTM parameters and counts the click server-side, so it stays measurable even when a participant blocks scripts or uses Do Not Track. Write the returned short_url out in full inside invitation texts; never paste a long UTM URL instead. This only creates tracking links — it does not change the campaign. A link can also CARRY a form-field value for the participant via "fields" (e.g. a hidden "who referred this person" field): the value rides in the link, lands in the hidden field on the page and can be handed on to a shop. Use "fields" to make ONE link PER PERSON (each with their own value) — generate them all in one batch. UTM and a field value are two different things and can travel together: UTM filters the statistics, the field value is the real data. When the host wants SEVERAL sources (e.g. 1 WhatsApp + 3 Telegram groups), pass them ALL in ONE call under "sources" — one entry per source ({channel, label?, word?, count?, fields?}), one link per entry; the same channel+label is reused instead of duplicated (an entry with "fields" always gets a fresh link). In this batch path no "target" is supported — every link goes to the campaign registration page, which is the default and what invitation links should do.',
+				'description' => 'Create short tracking links for a campaign. Use this to hand the host a pretty link (https://HOST/CODE) for their invitation texts: it redirects to the campaign registration page with automatic UTM parameters and counts the click server-side, so it stays measurable even when a participant blocks scripts or uses Do Not Track. Write the returned short_url out in full inside invitation texts; never paste a long UTM URL instead. This only creates tracking links — it does not change the campaign. A host may dictate the address itself (for example lp + tg + gr + mi = lptggrmi): pass the whole code as "code" per source (or on the single call). A dictated code is used exactly as given, never renumbered; if it is taken, the answer names the owner and nothing is created. Pass "dry_run":true to show code, short URL and the final UTM URL before anything is written, then call again without it. "mode":"replace" means the new set replaces the old one; the old links keep working and come back as "previous", nothing is deleted. The host\'s own source text belongs in "label": it stays on the link and appears in the statistics tooltip. A link can also CARRY a form-field value for the participant via "fields" (e.g. a hidden "who referred this person" field): the value rides in the link, lands in the hidden field on the page and can be handed on to a shop. Use "fields" to make ONE link PER PERSON (each with their own value) — generate them all in one batch. UTM and a field value are two different things and can travel together: UTM filters the statistics, the field value is the real data. When the host wants SEVERAL sources (e.g. 1 WhatsApp + 3 Telegram groups), pass them ALL in ONE call under "sources" — one entry per source ({channel, label?, word?, code?, count?, fields?, utm_source?, utm_medium?, utm_term?, utm_content?}), one link per entry; the same channel+label is reused instead of duplicated (an entry with "fields" or a dictated "code" always gets its own link). In this batch path no "target" is supported — every link goes to the campaign registration page, which is the default and what invitation links should do.',
 				'args'        => array(
 					'id'      => 'int — campaign id (required)',
 					'channel' => 'string — where the link is shared: list | personal | facebook | whatsapp | instagram | linkedin | telegram | youtube, or a custom channel name',
-					'word'    => 'string — optional short topic word (3-10 letters) for the link, e.g. "ants" for an ants webinar. Invent one that fits the topic.',
+					'word'    => 'string — optional short topic word (3-10 letters) for the link, e.g. "ants" for an ants webinar. Invent one that fits the topic. Do NOT use it when the host dictates a code.',
+					'code'    => 'string — optional. The exact address the host asked for, letters and digits only, 3 to 32 characters, e.g. "lptggrmi". Used exactly as given, never renumbered. If it is taken, the answer names the owner and nothing is created. Do not pass it together with count > 1.',
+					'label'   => 'string — the host\'s own source text for this link (same as utm_content). It stays on the link and shows in the statistics tooltip.',
 					'count'   => 'int — how many links to create at once (1-10, default 1). Use when the host wants several campaigns: they share the word and differ by running number.',
 					'target'  => 'string — optional override; LEAVE IT OUT to use the campaign registration page (recommended). When given, only a full http(s) URL or an absolute path ("/…") is kept; anything else is ignored.',
+					'dry_run' => 'bool — true returns the planned links (code, short_url, the final URL with UTM) and writes NOTHING. Show them to the host first, then call again without it.',
+					'mode'    => 'enum:add|replace — default add (old links stay). replace means the new set is the one to hand out now; the old links keep working and are returned under "previous", nothing is deleted.',
+					'scheme'  => 'object — optional {prefix, note}: the naming scheme agreed for THIS webinar (e.g. prefix "lp", note "lp + tg/wa/em + gr/st/nl + mi/ev/anu"). Remembered on the campaign for next time.',
+					'utm_source'   => 'string — optional per link; default from the channel (telegram, whatsapp, email …).',
+					'utm_medium'   => 'string — optional per link; default from the channel (social, email, message …).',
+					'utm_term'     => 'string — optional per link.',
+					'utm_content'  => 'string — optional per link. Use it for the host\'s own source text when it is not already the label.',
 					'fields'  => 'object — optional. Form-field values the link should CARRY and fill in for the participant, as query parameters {param: value}, e.g. {"wi_8": "Anna Muster"} for a hidden field ("who referred this person"). Use the slot parameter name wi_<N> for a hidden registration field (ar_custom_N, see wi_get_registration_fields). The value lands in the hidden field on the registration page and can be handed on (e.g. to a shop). This is DIFFERENT from the UTM parameters: UTM is for filtering the statistics, a field value is the real data. The link always gets the prefill flag ("register-now") added automatically. Generate one link PER person when each person should carry a different value.',
-					'sources' => 'array — optional. Several sources in ONE call: a list of objects, each {channel, label?, word?, count?, fields?}. One link per source; the same channel+label is reused (no duplicate) — UNLESS the entry carries its own "fields", then a fresh link is always made (one link per person). In this batch path no "target" is supported — every link goes to the campaign registration page, which is the default and what invitation links should do. Use "fields" here to hand EACH person their own link with their own value, e.g. [{channel:"personal", label:"Anna", fields:{"wi_8":"Anna"}}, {channel:"personal", label:"Ben", fields:{"wi_8":"Ben"}}].',
+					'sources' => 'array — optional. Several sources in ONE call: a list of objects, each {channel, label?, word?, code?, count?, fields?, utm_source?, utm_medium?, utm_term?, utm_content?}. One link per source; the same channel+label is reused (no duplicate) — UNLESS the entry carries its own "fields" or a dictated "code", then a fresh link is always made. In this batch path no "target" is supported — every link goes to the campaign registration page, which is the default and what invitation links should do. Use "fields" here to hand EACH person their own link with their own value, e.g. [{channel:"personal", label:"Anna", fields:{"wi_8":"Anna"}}, {channel:"personal", label:"Ben", fields:{"wi_8":"Ben"}}].',
 				),
 				'callback'    => array( __CLASS__, 'tool_create_short_link' ),
+			)
+		);
+
+		self::register(
+			'wi_update_short_link',
+			array(
+				'scope'       => 'content',
+				'description' => 'Improve ONE existing short link: its source text ("label", which also shows in the statistics tooltip), its UTM source/medium/term, and its code while it has never been clicked. A code that was already clicked is never renamed, because it sits in somebody\'s message; the answer refuses and asks for a new link instead. Nothing else on the campaign changes. Use it when the host says a link should be called differently or its source text is wrong.',
+				'args'        => array(
+					'id'          => 'int — campaign id (required)',
+					'code'        => 'string — the CURRENT code of the link (required)',
+					'new_code'    => 'string — optional: the new code, letters and digits, 3 to 32. Only while the link has 0 clicks.',
+					'label'       => 'string — the host\'s own source text (utm_content), shown in the statistics tooltip',
+					'utm_source'  => 'string — optional',
+					'utm_medium'  => 'string — optional',
+					'utm_term'    => 'string — optional',
+					'utm_content' => 'string — optional, same as label',
+				),
+				'callback'    => array( __CLASS__, 'tool_update_short_link' ),
 			)
 		);
 
@@ -1963,6 +2194,7 @@ class WI_Capability_Kernel {
 					'type'      => 'string — optional live | evergreen override (defaults to the source)',
 					'language'  => 'string — optional webinar language for the new campaign (e.g. en_US, de_DE, fr_FR, or a name like "English"). Set it whenever the host names a language, so the participant pages (registration, thank-you, live) match the webinar instead of the source\'s language. Defaults to the imported source\'s language.',
 					'force'     => 'bool — optional, default false. A repeated run on the SAME source does NOT import again, no matter which mode it names; it answers already_imported with the campaign that already exists (id + registration/thank-you/room links + the recorded outcome of the first run — outcome complete | incomplete | kept | unknown | not_run, and not_run means the mode asked for now has never run), so a follow-up message can never create a duplicate. Pass force=true only when the host explicitly wants a second, deliberate copy.',
+					'rebind_pages' => 'bool — optional, default true. Every OTHER page that still carries the source campaign id (page meta or the [wi_webinar_block id="X"] shortcode) is pointed at the new campaign and named in the answer (pages_with_source_id / pages_rebound). Set false to only REPORT those pages and change nothing. Ignored for mode keep_both, where both campaigns stay side by side on purpose.',
 				),
 				'callback'    => array( __CLASS__, 'tool_import_hc_campaign' ),
 			)
@@ -1980,7 +2212,7 @@ class WI_Capability_Kernel {
 			array(
 				'scope'         => 'control',
 				'needs_confirm' => true,
-				'description'   => 'Change the advanced campaign settings that affect ACCESS, create users, decide page routing or rewire an integration: protected access (blacklist/whitelist, email verification, single-lead limit), WP integration (wp_head_footer, asset-guard allow-list), the additional-host / support-staff lists, page linking (which existing page registration/thank-you/live/replay/closed use), the autoresponder field names (ar_settings) and the privacy-checkbox wording (privacy_settings). CONFIRM REQUIRED (confirm:true): say what will change, say a member entry also CREATES A WORDPRESS USER, warn that a page link moves where participants land, and read back the privacy wording first. Read the current state with wi_get_webinar/wi_status. Only the groups you pass change; an unknown key or unreadable value refuses the WHOLE group (nothing of that group is written).',
+				'description'   => 'Change the advanced campaign settings that affect ACCESS, create users, decide page routing or rewire an integration: protected access (email blacklist/whitelist of DOMAINS and address fragments, email verification, single-lead limit), WP integration (wp_head_footer, asset-guard allow-list), the additional-host / support-staff lists, page linking (which existing page registration/thank-you/live/replay/closed use), the autoresponder field names (ar_settings) and the privacy-checkbox wording (privacy_settings). CONFIRM REQUIRED (confirm:true): say what will change, say a member entry also CREATES A WORDPRESS USER, warn that a page link moves where participants land, and read back the privacy wording first. Read the current state with wi_get_webinar/wi_status. Only the groups you pass change; an unknown key or unreadable value refuses the WHOLE group (nothing of that group is written).',
 				'args'          => array(
 					'id'               => 'int — campaign id (required)',
 					'confirm'          => 'bool — must be true; the host has explicitly confirmed this access/user/page-routing change (required)',
@@ -2018,8 +2250,16 @@ class WI_Capability_Kernel {
 			// surface
 			'wi_list_webinars'            => array( 'surface' => 'webinar' ),
 			'wi_get_webinar'              => array( 'surface' => 'webinar' ),
+			// #Seiten-Pruefer (Tobias 2026-10-29): pages and links that belong to a campaign.
+			'wi_pages_audit'              => array( 'surface' => 'webinar' ),
 			'wi_improve_webinar'          => array( 'surface' => 'webinar' ),
 			'wi_status'                   => array( 'surface' => 'webinar' ),
+			// #Editor-Abilities (Tobias 2026-11-07): the third door. Listing the abilities of
+			// the editor that owns a page is a pure read of the registry. Running one is a real
+			// write whose effect only the ability knows, so it is neither readonly nor
+			// idempotent; NOT destructive, because a removing name is refused before it runs.
+			'wi_list_abilities'           => array( 'surface' => 'gutenberg' ),
+			'wi_apply_ability'            => array( 'surface' => 'gutenberg', 'annotations' => array( 'readonly' => false, 'destructive' => false, 'idempotent' => false ) ),
 			'wi_update_settings'          => array( 'surface' => 'config', 'annotations' => array( 'readonly' => false, 'destructive' => false, 'idempotent' => true ) ),
 			// #tier3-fields: the confirm-gated access/asset/host settings. Idempotent, but the
 			// member lists create WordPress users — say so in the description, not as destructive.
@@ -2037,10 +2277,11 @@ class WI_Capability_Kernel {
 				'surface'     => 'content',
 				'annotations' => array( 'readonly' => true, 'destructive' => false, 'idempotent' => true ),
 			),
-			// #Erklaervideo (Tobias 2026-10-14): the explainer clip a host can make in the console —
-			// MiniMax-H3 through engy, an asynchronous task. Both tools are additive: they write ONE
-			// option of their own and no campaign field at all. Visible on all three doors (Mini,
-			// Backend agent, MCP) — deliberately NOT 'internal'.
+			// #Erklaervideo (Tobias 2026-10-14, re-aimed 2026-11-06): the short clip a host can make
+			// and put on his registration or thank-you page, MiniMax-H3 through engy, an
+			// asynchronous task. Both tools are additive: they write ONE option of their own and no
+			// campaign field at all. Visible on all three doors (Mini, Backend agent, MCP),
+			// deliberately NOT 'internal'.
 			//
 			// The submit spends real money on the host's provider account and every run creates a
 			// NEW task (a second call is not the same clip again, it is a second charge), so it is
@@ -2078,7 +2319,16 @@ class WI_Capability_Kernel {
 			'wi_get_webhook_mirror_token' => array( 'surface' => 'webhook' ),
 			'wi_read_webhook_history'     => array( 'surface' => 'webhook' ),
 			'wi_reg_page_blocks'          => array( 'surface' => 'gutenberg' ),
+			'wi_reg_page_presets'         => array( 'surface' => 'gutenberg', 'annotations' => array( 'readonly' => true, 'destructive' => false, 'idempotent' => true ) ),
 			'wi_reg_page_edit'            => array( 'surface' => 'gutenberg', 'annotations' => array( 'readonly' => false, 'destructive' => false, 'idempotent' => true ) ),
+			// #wi_sc_colors (Tobias 2026-11-08): a visible write on a participant page, reversible (the
+			// answer carries the pair it replaced) and idempotent (the same pair leaves the same page).
+			'wi_sc_colors'                => array( 'surface' => 'gutenberg', 'annotations' => array( 'readonly' => false, 'destructive' => false, 'idempotent' => true ) ),
+			// #G2 (Tobias 2026-11-07): one atomic plan of several block changes. Not destructive:
+			// it only rewrites the campaign's own page, the previous markup comes back in the
+			// answer, and re-running the same plan changes nothing (the second run reports
+			// "nothing_changed"). Not idempotent in the MCP sense either: the first run does work.
+			'wi_reg_page_layout'          => array( 'surface' => 'gutenberg', 'annotations' => array( 'readonly' => false, 'destructive' => false, 'idempotent' => false ) ),
 			// #wi_replace_text (Tobias 2026-10-03): the shared in-place text replace for page
 			// blocks, journey copy and the page heading. A real, reversible write (not destructive,
 			// idempotent: re-running with the new text as find is a no-op), and deliberately NOT
@@ -2148,7 +2398,7 @@ class WI_Capability_Kernel {
 			'wi_renotification_status'    => array( 'surface' => 'mail' ),
 			'wi_repair_registration_pages'=> array( 'surface' => 'gutenberg', 'annotations' => array( 'readonly' => false, 'destructive' => false, 'idempotent' => true ) ),
 			'wi_adopt_campaign_pages'     => array( 'surface' => 'gutenberg', 'annotations' => array( 'readonly' => false, 'destructive' => false, 'idempotent' => true ) ),
-			'wi_import_leads_csv'         => array( 'surface' => 'leads', 'annotations' => array( 'readonly' => false, 'destructive' => false, 'idempotent' => false ), 'rate_floor' => array( 'bucket' => 'import_leads_csv', 'max' => 10, 'window' => 600, 'refusal' => 'Ten CSV imports have already run in the last ten minutes, and each import can send a sign-up email to every imported registrant. Pausing here.' ) ),
+			'wi_import_leads_csv'         => array( 'surface' => 'leads', 'annotations' => array( 'readonly' => false, 'destructive' => false, 'idempotent' => false ), 'rate_floor' => array( 'bucket' => 'import_leads_csv', 'max' => 10, 'window' => 600, 'refusal' => 'Ten CSV imports have already run in the last ten minutes, and each import may carry a sign-up email to every imported registrant when the host asks for one. Pausing here.' ) ),
 			'wi_set_qa_status'            => array( 'surface' => 'control' ),
 			'wi_delete_logs'              => array( 'surface' => 'config', 'annotations' => array( 'readonly' => false, 'destructive' => true, 'idempotent' => true ), 'rate_floor' => array( 'bucket' => 'delete_logs', 'max' => 5, 'window' => 600, 'refusal' => 'The log files have already been cleared five times in the last ten minutes, and clearing is not reversible. Pausing here — the logs only hold diagnostics, so this can wait.' ) ),
 			'wi_answer_question'          => array( 'surface' => 'control', 'annotations' => array( 'readonly' => false, 'destructive' => false, 'idempotent' => false ), 'rate_floor' => array( 'bucket' => 'answer_question', 'max' => 20, 'window' => 600, 'refusal' => 'Twenty answer emails have already gone out in the last ten minutes, and each one is a real mail to an attendee. Pausing here so attendees do not get flooded.' ) ),
@@ -2173,6 +2423,7 @@ class WI_Capability_Kernel {
 			// no rate floor on a writer. Explicit now: creating links is a real write (not
 			// destructive, not idempotent — each call adds a link), listing is a read.
 			'wi_create_short_link'        => array( 'surface' => 'webinar', 'annotations' => array( 'readonly' => false, 'destructive' => false, 'idempotent' => false ), 'rate_floor' => array( 'bucket' => 'create_short_link', 'max' => 20, 'window' => 600, 'refusal' => 'Twenty short links have already been created in the last ten minutes. Pausing here — tell the host which links already exist and which are still needed.' ) ),
+			'wi_update_short_link'        => array( 'surface' => 'webinar', 'annotations' => array( 'readonly' => false, 'destructive' => false, 'idempotent' => true ) ),
 			'wi_list_short_links'         => array( 'surface' => 'webinar' ),
 			// #read-tools (2026-09-16): the six read-only discovery/report tools. 'settings'
 			// and 'report' are the new surfaces the abilities file maps to the new categories;
@@ -2563,6 +2814,24 @@ class WI_Capability_Kernel {
 			return self::refuse( $name, $scope_check, 'scope_denied' );
 		}
 
+		// #scope-token (2026-10-27): the OAuth connection's own permission. The connector asks the
+		// host for webinars:read and webinars:write separately (inc/wi-oauth-server.php,
+		// wi_oauth_supported_scopes), and the host ticks them one by one on the consent screen.
+		// Until now only the standing-confirmation scope was ever read back here, so a token the
+		// host granted with read ONLY could still create and change webinars: the permission was
+		// asked for, displayed, and then ignored. Checked at this one choke point, so every door
+		// (wp-admin assistant, REST /agent/invoke, MCP, apply_plan) goes through invoke(), so no
+		// per-tool rule can forget it and no new tool can be added without it.
+		// No token in play (the host's own assistant, wp-admin, WP-CLI) means no restriction here:
+		// this gate only ever narrows what a token may do, never what a logged-in admin may do.
+		$token_scope_check = self::check_token_scope( $tool['scope'], $name );
+		if ( true !== $token_scope_check ) {
+			$refused                  = self::refuse( $name, $token_scope_check, 'insufficient_scope' );
+			$refused['required_scope'] = self::required_token_scope( $tool['scope'] );
+
+			return $refused;
+		}
+
 		if ( ! is_array( $args ) ) {
 			$args = array();
 		}
@@ -2798,6 +3067,66 @@ class WI_Capability_Kernel {
 		return apply_filters( 'wi_capability_scope_check', true, $scope, $name );
 	}
 
+	/**
+	 * Whether the OAuth connection that made this request may use a capability of this scope.
+	 *
+	 * The kernel scope says what a capability DOES ('read' changes nothing, 'content' and
+	 * 'control' write). The token scope says what the HOST approved when they connected
+	 * (webinars:read, webinars:write, plus the standing-confirmation scope). Until
+	 * 2026-10-27 only the standing-confirmation scope was ever read back, so a connection the
+	 * host granted with read only could still create and change webinars, a widening of what
+	 * was ticked on their own consent screen.
+	 *
+	 * Returns true whenever no OAuth token is in play: the host's own assistant, wp-admin, the
+	 * REST /agent/invoke door and WP-CLI carry no token, and this gate must never take anything
+	 * away from a logged-in admin. The one truth about what a token covers lives in
+	 * wi_oauth_scope_covers() (inc/wi-oauth-server.php), not repeated here.
+	 *
+	 * @param string $scope Capability scope: read|content|control.
+	 * @param string $name  Tool name. Kept so the signature matches check_scope(); the refusal
+	 *                      sentence is the same for every tool and names no internals.
+	 * @return true|string True when allowed, else a sentence for the caller.
+	 */
+	private static function check_token_scope( $scope, $name ) {
+		unset( $name ); // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		if ( ! function_exists( 'wi_oauth_current_scope' ) || ! function_exists( 'wi_oauth_scope_covers' ) ) {
+			return true;
+		}
+
+		$token_scope = (string) wi_oauth_current_scope();
+		if ( '' === $token_scope ) {
+			// No token on this request: nothing to narrow.
+			return true;
+		}
+
+		$effect = function_exists( 'wi_oauth_effect_for_capability_scope' )
+			? (string) wi_oauth_effect_for_capability_scope( $scope )
+			: ( ( 'read' === (string) $scope ) ? 'read' : 'write' );
+
+		if ( wi_oauth_scope_covers( $token_scope, $effect ) ) {
+			return true;
+		}
+
+		return sprintf(
+			'This connection may only read. Changing anything needs a connection the host allows to create and change webinars (scope %s). Ask the host to reconnect and allow that, then try again.',
+			self::required_token_scope( $scope )
+		);
+	}
+
+	/**
+	 * The OAuth scope a capability of this kernel scope needs.
+	 *
+	 * @param string $scope Capability scope: read|content|control.
+	 * @return string webinars:read or webinars:write.
+	 */
+	private static function required_token_scope( $scope ) {
+		if ( function_exists( 'wi_oauth_required_token_scope' ) ) {
+			return (string) wi_oauth_required_token_scope( $scope );
+		}
+
+		return ( 'read' === (string) $scope ) ? 'webinars:read' : 'webinars:write';
+	}
+
 	/* ------------------------------------------------------------------ *
 	 * Tool callbacks.
 	 * ------------------------------------------------------------------ */
@@ -2822,6 +3151,18 @@ class WI_Capability_Kernel {
 		// so the dropdown is complete with and without that cap (one list, no second source).
 		$search = isset( $args['search'] ) ? trim( (string) $args['search'] ) : '';
 		$offset = isset( $args['offset'] ) ? absint( $args['offset'] ) : 0;
+		// Tobias 2026-11-09: a caller that needs only a few columns says so; id and title stay.
+		$fields = array();
+		if ( isset( $args['fields'] ) ) {
+			$raw_fields = is_array( $args['fields'] ) ? $args['fields'] : explode( ',', (string) $args['fields'] );
+			foreach ( $raw_fields as $raw_field ) {
+				$field = strtolower( trim( (string) $raw_field ) );
+				if ( '' !== $field ) {
+					$fields[ $field ] = $field;
+				}
+			}
+			$fields = array_values( $fields );
+		}
 		// A search must find the title the host SEES, and that title is read from the campaign data
 		// (webinar_title(): webinarURLName2 first, then the appname column) — it is not a column of
 		// its own, so SQL cannot match it. The scan therefore reads the newest rows (bounded, never
@@ -2888,6 +3229,32 @@ class WI_Capability_Kernel {
 		}
 		if ( '' !== $search ) {
 			$out = array_slice( array_merge( $exact, $wide ), 0, $limit );
+		}
+
+		// Numbers per row (Tobias 2026-11-09): ONE map for the whole page, never a query per
+		// campaign, so "which webinar had the most participants" needs no second call. A campaign
+		// with no lead row keeps zeros instead of dropping out of the list.
+		if ( ! empty( $out ) ) {
+			$row_ids = array();
+			foreach ( $out as $entry ) {
+				$row_ids[] = (int) $entry['id'];
+			}
+			$counts_by_id = function_exists( 'wi_funnel_counts_by_campaign' ) ? wi_funnel_counts_by_campaign( $row_ids ) : array();
+			foreach ( $out as $index => $entry ) {
+				$counts_row = isset( $counts_by_id[ (int) $entry['id'] ] ) ? $counts_by_id[ (int) $entry['id'] ] : array();
+				$out[ $index ]['registered'] = (int) ( isset( $counts_row['registered'] ) ? $counts_row['registered'] : 0 );
+				$out[ $index ]['attended']   = (int) ( isset( $counts_row['attended'] ) ? $counts_row['attended'] : 0 );
+				$out[ $index ]['replay']     = (int) ( isset( $counts_row['replay'] ) ? $counts_row['replay'] : 0 );
+				$out[ $index ]['purchased']  = (int) ( isset( $counts_row['purchased'] ) ? $counts_row['purchased'] : 0 );
+			}
+		}
+		if ( ! empty( $fields ) ) {
+			foreach ( $out as $index => $entry ) {
+				$out[ $index ] = self::funnel_stats_pick( $entry, $fields, array( 'id', 'title' ) );
+			}
+		}
+
+		if ( '' !== $search ) {
 			return self::ok(
 				array(
 					'webinars' => $out,
@@ -2903,12 +3270,28 @@ class WI_Capability_Kernel {
 				)
 			);
 		}
+
+		// The first page is the whole account, so the sum rides along: a total is one number and
+		// never something a caller has to add up out of the rows it can see. It stands FIRST in the
+		// answer, so the number a host asked for survives every shortening of the digest.
+		$first = array();
+		if ( 0 === $offset ) {
+			$totals                  = function_exists( 'wi_funnel_totals' ) ? wi_funnel_totals() : array();
+			$first['answer']         = self::funnel_stats_answer( $totals );
+			$first['answer_line']    = self::funnel_stats_answer_line( $totals );
+			$first['totals']         = $totals;
+			$first['webinars_total'] = (int) ( isset( $totals['campaigns'] ) ? $totals['campaigns'] : 0 );
+		}
+
 		return self::ok(
-			array(
-				'webinars' => $out,
-				'count'    => count( $out ),
-				'offset'   => $offset,
-				'has_more' => ( $row_count >= $scan ),
+			array_merge(
+				$first,
+				array(
+					'webinars' => $out,
+					'count'    => count( $out ),
+					'offset'   => $offset,
+					'has_more' => ( $row_count >= $scan ),
+				)
 			)
 		);
 	}
@@ -2916,6 +3299,29 @@ class WI_Capability_Kernel {
 	/**
 	 * @return array
 	 */
+	/**
+	 * Page/link audit for one campaign (#Seiten-Pruefer, Tobias 2026-10-29).
+	 *
+	 * @param array $args {id:int}
+	 * @return array
+	 */
+	public static function tool_pages_audit( $args ) {
+		$id = isset( $args['id'] ) ? absint( $args['id'] ) : 0;
+		if ( $id < 1 ) {
+			return self::error( 'A campaign id is required.', 'missing_id' );
+		}
+		if ( ! class_exists( 'WebinarignitionManager' ) || ! is_object( WebinarignitionManager::webinarignition_get_webinar_data( $id ) ) ) {
+			return self::error( sprintf( 'Campaign #%d was not found. Nothing was read.', $id ), 'not_found' );
+		}
+		if ( ! function_exists( 'wi_campaign_pages_audit' ) ) {
+			return self::error( 'The page audit is not available in this build.', 'unavailable' );
+		}
+		$audit = wi_campaign_pages_audit( $id );
+		$audit['summary'] = function_exists( 'wi_campaign_pages_audit_summary' ) ? wi_campaign_pages_audit_summary( $audit ) : '';
+		$audit['note']    = 'Read-only. Nothing was changed. A page under pages[] that is published, not the chosen registration page and flagged page_not_selected is the one the host usually does not know about; if a nav link points at it, that is the way visitors still reach the old campaign.';
+		return self::ok( $audit );
+	}
+
 	public static function tool_get_webinar( $args ) {
 		$id = isset( $args['id'] ) ? absint( $args['id'] ) : 0;
 		if ( $id < 1 ) {
@@ -3012,6 +3418,18 @@ class WI_Capability_Kernel {
 			return self::error( 'Short links are not available on this install.', 'unavailable' );
 		}
 
+		$wi_csl_mode = ( isset( $args['mode'] ) && 'replace' === (string) $args['mode'] ) ? 'replace' : 'add';
+		// "dry_run":"no"/"false"/"0" must NOT start a preview (or worse, a write) by accident.
+		$wi_csl_dry_raw = isset( $args['dry_run'] ) ? $args['dry_run'] : false;
+		$wi_csl_dry     = is_bool( $wi_csl_dry_raw )
+			? $wi_csl_dry_raw
+			: ! in_array( strtolower( trim( (string) $wi_csl_dry_raw ) ), array( '', '0', 'false', 'no', 'off' ), true );
+
+		// #LinkCode (Tobias 2026-11-09): the naming scheme agreed for THIS webinar is remembered
+		// once the call really created something. A dry run or a refused call writes nothing.
+		$wi_csl_scheme      = null;
+		$wi_csl_scheme_args = ( ! $wi_csl_dry && isset( $args['scheme'] ) && is_array( $args['scheme'] ) ) ? $args['scheme'] : null;
+
 		// Mehrere Quellen in EINEM Aufruf: der Host will z. B. 1 WhatsApp + 3 Telegram-Gruppen.
 		// Da ein Agent-Turn nur EINEN Tool-Aufruf kann, muss alles in einem Rutsch übergeben werden;
 		// wi_short_link_create_batch() legt je Quelle einen Link an und wiederverwendet gleiche
@@ -3020,7 +3438,14 @@ class WI_Capability_Kernel {
 			if ( ! function_exists( 'wi_short_link_create_batch' ) ) {
 				return self::error( 'Short links are not available on this install.', 'unavailable' );
 			}
-			$batch = wi_short_link_create_batch( $id, $args['sources'] );
+			$batch = wi_short_link_create_batch(
+				$id,
+				$args['sources'],
+				array(
+					'dry_run' => $wi_csl_dry,
+					'mode'    => $wi_csl_mode,
+				)
+			);
 			if ( is_wp_error( $batch ) ) {
 				$code = $batch->get_error_code();
 				return self::error( $batch->get_error_message(), $code ? $code : 'error' );
@@ -3029,11 +3454,21 @@ class WI_Capability_Kernel {
 				'links'          => (array) $batch['links'],
 				'count'          => (int) $batch['count'],
 				'existing_count' => (int) $batch['existing_count'],
+				'mode'           => isset( $batch['mode'] ) ? (string) $batch['mode'] : $wi_csl_mode,
+				'dry_run'        => ! empty( $batch['dry_run'] ),
 			);
 			// Teilsuccess ehrlich durchreichen: nur wenn Quellen wirklich fehlschlugen, damit
 			// der Agent sieht, welche Quelle nicht ging, statt still von Voll-Erfolg zu reden.
 			if ( ! empty( $batch['errors'] ) ) {
 				$resp['errors'] = (array) $batch['errors'];
+			}
+			// "replace" never deletes: these old links still work.
+			if ( ! empty( $batch['previous'] ) ) {
+				$resp['previous'] = (array) $batch['previous'];
+			}
+			if ( null !== $wi_csl_scheme_args && ! empty( $resp['links'] ) && function_exists( 'wi_short_link_scheme_set' ) ) {
+				$wi_csl_scheme  = wi_short_link_scheme_set( $id, $wi_csl_scheme_args );
+				$resp['scheme'] = $wi_csl_scheme;
 			}
 			return self::ok( $resp );
 		}
@@ -3060,16 +3495,35 @@ class WI_Capability_Kernel {
 			$target = '';
 		}
 
+		$wi_csl_code = isset( $args['code'] ) ? trim( (string) $args['code'] ) : '';
+		if ( '' !== $wi_csl_code && $count > 1 ) {
+			return self::error( 'A dictated code names exactly one link. Pass count 1, or give one code per link.', 'invalid_code' );
+		}
+
+		$wi_csl_utm = array(
+			'utm_source'  => isset( $args['utm_source'] ) ? (string) $args['utm_source'] : '',
+			'utm_medium'  => isset( $args['utm_medium'] ) ? (string) $args['utm_medium'] : '',
+			'utm_term'    => isset( $args['utm_term'] ) ? (string) $args['utm_term'] : '',
+			'utm_content' => isset( $args['utm_content'] ) && '' !== (string) $args['utm_content'] ? (string) $args['utm_content'] : ( isset( $args['label'] ) ? (string) $args['label'] : '' ),
+		);
+
 		$links = array();
+		$wi_csl_existing_count = 0;
 		for ( $i = 0; $i < $count; $i++ ) {
 			$created = wi_short_link_create(
 				$id,
 				array(
-					'channel' => $channel,
-					'word'    => $word,
-					'index'   => $i,
-					'target'  => $target,
-					'fields'  => $wi_csl_fields,
+					'channel'     => $channel,
+					'word'        => $word,
+					'index'       => $i,
+					'code'        => $wi_csl_code,
+					'target'      => $target,
+					'fields'      => $wi_csl_fields,
+					'utm_source'  => $wi_csl_utm['utm_source'],
+					'utm_medium'  => $wi_csl_utm['utm_medium'],
+					'utm_term'    => $wi_csl_utm['utm_term'],
+					'utm_content' => $wi_csl_utm['utm_content'],
+					'dry_run'     => $wi_csl_dry,
 				)
 			);
 			if ( is_wp_error( $created ) ) {
@@ -3082,13 +3536,58 @@ class WI_Capability_Kernel {
 			$links[] = array(
 				'code'      => (string) $created['code'],
 				'short_url' => (string) $created['short_url'],
-				'full_url'  => (string) $created['full_url'],
+				'full_url'  => (string) ( $created['full_url'] ?? '' ),
+				'channel'   => (string) ( $created['channel'] ?? $channel ),
+				'label'     => (string) ( $created['label'] ?? '' ),
 				'utm'       => (array) $created['utm'],
 				'fields'    => (array) ( $created['fields'] ?? array() ),
+				'existing'  => ! empty( $created['existing'] ),
+				'dry_run'   => $wi_csl_dry,
 			);
+			if ( ! empty( $created['existing'] ) ) {
+				$wi_csl_existing_count++;
+			}
 		}
 
-		return self::ok( array( 'links' => $links, 'count' => count( $links ) ) );
+		$resp = array(
+			'links'          => $links,
+			'count'          => count( $links ),
+			'existing_count' => $wi_csl_existing_count,
+			'dry_run'        => $wi_csl_dry,
+			'mode'           => $wi_csl_mode,
+		);
+		// "replace" never deletes: the older links of this channel keep working and are named here.
+		if ( 'replace' === $wi_csl_mode && ! empty( $links ) && ! $wi_csl_dry ) {
+			global $wpdb;
+			$new_codes   = array();
+			foreach ( $links as $wi_csl_new ) {
+				$new_codes[] = (string) $wi_csl_new['code'];
+			}
+			$chan_key   = wi_short_link_channel_spec( $channel );
+			$chan_key   = $chan_key['key'];
+			$table      = wi_short_link_table();
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$old_rows   = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM `{$table}` WHERE campaign_id = %d AND channel = %s ORDER BY id ASC", $id, $chan_key ) );
+			$wi_previous = array();
+			if ( is_array( $old_rows ) ) {
+				foreach ( $old_rows as $old_row ) {
+					if ( in_array( (string) $old_row->code, $new_codes, true ) ) {
+						continue;
+					}
+					$prev             = wi_short_link_result_from_row( $old_row, true );
+					$prev['clicks']   = isset( $old_row->clicks ) ? (int) $old_row->clicks : 0;
+					$wi_previous[]    = $prev;
+				}
+			}
+			if ( ! empty( $wi_previous ) ) {
+				$resp['previous'] = $wi_previous;
+			}
+		}
+		if ( null !== $wi_csl_scheme_args && ! empty( $resp['links'] ) && ! $wi_csl_dry && function_exists( 'wi_short_link_scheme_set' ) ) {
+			$wi_csl_scheme  = wi_short_link_scheme_set( $id, $wi_csl_scheme_args );
+			$resp['scheme'] = $wi_csl_scheme;
+		}
+		return self::ok( $resp );
 	}
 
 	/**
@@ -3118,7 +3617,58 @@ class WI_Capability_Kernel {
 		$stats = wi_short_link_stats( $id );
 		$links = ( is_array( $stats ) && isset( $stats['links'] ) ) ? $stats['links'] : array();
 
-		return self::ok( array( 'links' => $links, 'count' => count( $links ) ) );
+		$resp = array(
+			'links' => $links,
+			'count' => count( $links ),
+		);
+		if ( function_exists( 'wi_short_link_scheme_get' ) ) {
+			$resp['scheme'] = wi_short_link_scheme_get( $id );
+		}
+		return self::ok( $resp );
+	}
+
+	/**
+	 * Improve one short link (label, UTM values, and the code while it was never clicked).
+	 *
+	 * @param array $args {id, code, label?, utm_source?, utm_medium?, utm_term?, utm_content?, code? (new)}
+	 * @return array
+	 */
+	public static function tool_update_short_link( $args ) {
+		$id   = isset( $args['id'] ) ? absint( $args['id'] ) : 0;
+		$code = isset( $args['code'] ) ? (string) $args['code'] : '';
+		if ( $id < 1 ) {
+			return self::error( 'A campaign id is required.', 'missing_id' );
+		}
+		if ( '' === trim( $code ) ) {
+			return self::error( 'Which short link should change? Pass its current code.', 'missing_code' );
+		}
+		if ( ! function_exists( 'wi_short_link_update' ) ) {
+			return self::error( 'Short links are not available on this install.', 'unavailable' );
+		}
+
+		$args['id'] = $id;
+		$update     = array();
+		foreach ( array( 'label', 'utm_source', 'utm_medium', 'utm_term', 'utm_content' ) as $wi_usl_key ) {
+			if ( array_key_exists( $wi_usl_key, $args ) ) {
+				$update[ $wi_usl_key ] = $args[ $wi_usl_key ];
+			}
+		}
+		if ( isset( $args['new_code'] ) && '' !== trim( (string) $args['new_code'] ) ) {
+			$update['code'] = (string) $args['new_code'];
+		}
+
+		$updated = wi_short_link_update( $id, $code, $update );
+		if ( is_wp_error( $updated ) ) {
+			$err = $updated->get_error_code();
+			return self::error( $updated->get_error_message(), $err ? $err : 'error' );
+		}
+
+		return self::ok(
+			array(
+				'link'    => $updated,
+				'changed' => array_keys( $update ),
+			)
+		);
 	}
 
 	/**
@@ -3716,6 +4266,20 @@ class WI_Capability_Kernel {
 			);
 		}
 
+		// Live-schedule rule (Tobias 2026-11-07): a live campaign is created with a date and a
+		// start time or not at all. A JSON import used to be written as-is, which is how
+		// campaign 99571 on staging became a live webinar whose registration page showed no
+		// date. Asking for the missing part is honest; the applier would refuse it anyway.
+		if ( class_exists( 'WiEventSchedule' ) ) {
+			$wi_import_gaps = WiEventSchedule::live_event_gaps(
+				isset( $payload['webinar_date'] ) ? (string) $payload['webinar_date'] : '',
+				isset( $payload['webinar_start_time'] ) ? (string) $payload['webinar_start_time'] : ''
+			);
+			if ( ! $is_auto && ! empty( $wi_import_gaps ) ) {
+				return self::error( self::live_schedule_refusal_message( $wi_import_gaps ), 'live_schedule_required' );
+			}
+		}
+
 		if ( ! function_exists( 'wi_ai_create_webinar_from_json' ) ) {
 			return self::error( 'Campaign import is not available in this build.', 'unavailable' );
 		}
@@ -4036,6 +4600,17 @@ class WI_Capability_Kernel {
 		}
 
 		// STEP 1 (fixed order): create the new GB campaign + verify it is readable.
+		// Live-schedule rule (Tobias 2026-11-07): the carried-over campaign must bring a date and
+		// a start time, or the new live campaign would be born without a term.
+		if ( 'evergreen' !== $type && class_exists( 'WiEventSchedule' ) ) {
+			$wi_migrate_gaps = WiEventSchedule::live_event_gaps(
+				isset( $clean['webinar_date'] ) ? (string) $clean['webinar_date'] : '',
+				isset( $clean['webinar_start_time'] ) ? (string) $clean['webinar_start_time'] : ''
+			);
+			if ( ! empty( $wi_migrate_gaps ) ) {
+				return self::error( self::live_schedule_refusal_message( $wi_migrate_gaps ), 'live_schedule_required' );
+			}
+		}
 		$campaign_id = wi_ai_create_webinar_from_json( $clean, $clone, $title );
 		if ( ! $campaign_id || $campaign_id < 1 ) {
 			return self::error( 'The import failed: the applier could not create the new campaign. Nothing new was created.', 'import_failed' );
@@ -4062,6 +4637,20 @@ class WI_Capability_Kernel {
 		// entry is updated with the real outcome after STEP 2/3 (Fund 2) — the marker alone said
 		// "imported" while the migration could still be half done.
 		self::hc_import_memory_record( $source_id, $mode, $campaign_id );
+
+		// STEP 1b (#Import-Uebergabe, Tobias 2026-10-29, measured on webinarignition.com): the
+		// REGISTRANTS travel with the campaign. Until now the import carried pages and settings and
+		// not one participant, so after the migration every already-mailed link belonged to a lead
+		// that no longer existed in the campaign the page now serves: the room became the sign-up
+		// form ("This link is no longer valid"). Measured: 10 leads and 2 questions stayed in the
+		// hard-coded campaign, 0 in the new one, while the new campaign sent the mails.
+		$registrants          = array();
+		if ( 'keep_both' !== $mode ) {
+			// Not for keep_both: there the host deliberately keeps two campaigns side by side, and
+			// copying the registrants would mail the same people from both.
+			$registrants = self::hc_import_copy_registrants( $source_id, $campaign_id, $source, $new );
+		}
+		$out['registrants']   = $registrants;
 
 		// STEP 2 (way c): adopt the old campaign's OWN pages onto the new one — no base templates.
 		if ( 'adopt_pages' === $mode ) {
@@ -4122,14 +4711,24 @@ class WI_Capability_Kernel {
 		// page died as a 404 without any 301. The import now plans one 301 per page the delete will
 		// really remove, read BEFORE anything is deleted, and only deletes when EVERY planned entry
 		// is proven to be in the stored registry.
-		if ( 'replace_url' === $mode ) {
-			$plan        = self::hc_import_redirect_plan( $source_id, $source, $new );
+		// #Handover-301 (Tobias 2026-10-29): the 301s also run for mode adopt_pages. Until now they
+		// ran for replace_url only, so an adopted campaign left every old address untouched: the
+		// hard-coded pages stayed online next to the new one and kept selling the old campaign
+		// (measured: the site's own navigation still pointed at the old page five weeks later).
+		// Nothing is deleted in adopt_pages — the old addresses only point at the new pages.
+		if ( 'replace_url' === $mode || 'adopt_pages' === $mode ) {
+			// For an adopted campaign the 301 must land on the page the adoption really wrote into
+			// (the target's registration page), not on whatever webinar_permalink happens to hold.
+			$wi_reg_override = ( 'adopt_pages' === $mode && ! empty( $out['adopt']['data']['target']['reg_url'] ) )
+				? (string) $out['adopt']['data']['target']['reg_url']
+				: '';
+			$plan        = self::hc_import_redirect_plan( $source_id, $source, $new, $wi_reg_override );
 			$registered  = array();
 			$failed      = array();
 			$registry_ok = function_exists( 'wi_hc_import_register_redirect' );
 			if ( $registry_ok ) {
 				foreach ( $plan['entries'] as $entry ) {
-					$reg    = wi_hc_import_register_redirect( $entry['from'], $entry['to'] );
+					$reg    = wi_hc_import_register_redirect( $entry['from'], $entry['to'], $campaign_id );
 					$stored = self::hc_import_redirect_is_stored( $entry['from'], $entry['to'] );
 					if ( ! empty( $reg['ok'] ) && $stored ) {
 						$registered[] = $entry;
@@ -4158,15 +4757,24 @@ class WI_Capability_Kernel {
 				$out['redirect']['code']  = $plan['blocked'];
 				$out['redirect']['error'] = (string) $plan['blocked_reason'];
 			}
-			if ( $all_ok && function_exists( 'webinarignition_delete_campaign_core' ) ) {
-				webinarignition_delete_campaign_core( $source_id );
-				if ( self::hc_import_campaign_row_exists( $source_id ) ) {
-					// The delete did not go through: say so instead of claiming success.
-					$out['old_deleted']      = 0;
-					$out['redirect']['note'] = sprintf( 'All %1$d 301s are registered, but campaign #%2$d is STILL in the database — the deletion did not go through. Check the 301s and delete the old campaign by hand.', count( $registered ), $source_id );
-				} else {
-					$out['old_deleted'] = $source_id;
-				}
+			$delete_pending = false;
+			if ( 'replace_url' === $mode && $all_ok && function_exists( 'webinarignition_delete_campaign_core' ) ) {
+				// The DELETE itself runs after STEP 4: the 301s are in the registry, but the pages
+				// that carry the old id have to be handed to the new campaign FIRST. The deleter
+				// removes every page with meta = source id, so deleting now would also remove a page
+				// the host built and linked himself (measured class of damage: page 8077 on
+				// webinarignition.com). Rebound first, the page survives and its old address is
+				// still a 301 to the new one.
+				$delete_pending     = true;
+				$out['old_deleted'] = 0;
+			} elseif ( 'adopt_pages' === $mode ) {
+				// adopt_pages never deletes. The old campaign stays for history and for the
+				// unsubscribe links of already-sent mails, but its addresses now point at the new
+				// pages, so nobody registers or watches there any more.
+				$out['old_deleted'] = 0;
+				$out['redirect']['note'] = $all_ok
+					? sprintf( 'Campaign #%1$d stays in place (nothing is deleted); its %2$d old addresses now point at the new pages and carry the participant query along.', $source_id, count( $registered ) )
+					: sprintf( 'Campaign #%1$d stays in place, but only %2$d of %3$d old addresses could be redirected — the rest stay reachable on the old campaign.', $source_id, count( $registered ), count( $plan['entries'] ) );
 			} else {
 				// Fund 4 (Prüfer 2026-09-17): name the REAL reason — the old note claimed
 				// "the 301 was not registered" even when the 301 was fine and something else
@@ -4185,6 +4793,60 @@ class WI_Capability_Kernel {
 					$reason = 'the delete helper webinarignition_delete_campaign_core() is not available in this build';
 				}
 				$out['redirect']['note'] = sprintf( 'The old campaign #%1$d was NOT deleted: %2$s.', $source_id, rtrim( (string) $reason, '.' ) );
+			}
+		}
+
+		// STEP 4 (#Seiten-Inventar, Tobias 2026-10-29, measured): every OTHER page that still carries
+		// the source campaign id is found here — via meta OR the [wi_webinar_block id="X"] shortcode.
+		// On webinarignition.com one such page kept [wi_webinar_block id="10"], the site's own
+		// navigation pointed at it, and every visitor from there registered into the retired campaign
+		// five weeks after the import. It runs AFTER the 301 plan on purpose: that plan finds the old
+		// pages through their meta, so rebinding first would hide them from it.
+		// With rebind_pages (default) those pages now belong to the new campaign; without it they are
+		// only NAMED in the answer.
+		$rebind_pages      = ! isset( $args['rebind_pages'] ) || wp_validate_boolean( wp_unslash( $args['rebind_pages'] ) );
+		$pages_found       = self::hc_import_pages_carrying_id( $source_id );
+		$pages_rebound     = array();
+		$pages_untyped     = array();
+		if ( ! empty( $pages_found ) && 'keep_both' !== $mode && $rebind_pages ) {
+			foreach ( $pages_found as $page_row ) {
+				// Only real WP pages are handed over. A reusable block, an auto-generated
+				// ai_content_page or a draft helper is only NAMED: they are rebuilt per campaign
+				// anyway, and rewriting them would touch surfaces the host never pointed at a
+				// campaign (measured on staging: 20+ iframe CTA pages and one block).
+				if ( 'page' !== (string) $page_row['type'] ) {
+					$pages_untyped[] = (int) $page_row['id'];
+					continue;
+				}
+				if ( self::hc_import_rebind_page( (int) $page_row['id'], $source_id, $campaign_id ) ) {
+					$pages_rebound[] = (int) $page_row['id'];
+				}
+			}
+		}
+		$out['pages_with_source_id'] = $pages_found;
+		$out['pages_rebound']        = $pages_rebound;
+		if ( ! empty( $pages_untyped ) ) {
+			$out['pages_not_a_page'] = $pages_untyped;
+		}
+
+		// STEP 5 (#Quelle-still, Tobias 2026-10-29): the source campaign must not keep mailing its
+		// registrants. Measured: nine live-notification mails left campaign #10 at 16:11 while its
+		// links already pointed at #77's page. The campaign itself stays published so the
+		// unsubscribe links of the mails already sent keep rendering. Only for the handover modes:
+		// keep_both leaves the source exactly as the host left it.
+		$out['source_mails'] = ( 'keep_both' === $mode )
+			? array( 'off' => array(), 'still_on' => array(), 'note' => 'left untouched (mode keep_both)' )
+			: self::hc_import_silence_source( $source_id );
+
+		// Now the old campaign may go (mode replace_url): its pages were handed to the new campaign
+		// above, its addresses are 301s in the registry, and only then is the row removed.
+		if ( ! empty( $delete_pending ) ) {
+			webinarignition_delete_campaign_core( $source_id );
+			if ( self::hc_import_campaign_row_exists( $source_id ) ) {
+				$out['old_deleted']      = 0;
+				$out['redirect']['note'] = sprintf( 'All %1$d 301s are registered, but campaign #%2$d is STILL in the database — the deletion did not go through. Check the 301s and delete the old campaign by hand.', count( $registered ), $source_id );
+			} else {
+				$out['old_deleted'] = $source_id;
 			}
 		}
 
@@ -4264,6 +4926,268 @@ class WI_Capability_Kernel {
 			'ty_url'   => $ty_url,
 			'room_url' => $room_url,
 		);
+	}
+
+	/**
+	 * Copy the source campaign's REGISTRANTS and Q&A into the target (#Import-Uebergabe).
+	 *
+	 * Why one-directional copying instead of "the new campaign reads the old one": a participant's
+	 * lid is the ONLY key in every already-mailed link, and it is bound to `app_id`. Copying the row
+	 * (same hash_ID) makes the old links work in the new campaign immediately, keeps the old campaign
+	 * intact for history and unsubscribes, and needs no per-request lookup. Leads added to the source
+	 * AFTER the import are covered by the one-directional bridge in wi_lead_lookup_canonical().
+	 *
+	 * Idempotent: a lead that already exists in the target (same hash_ID, or same e-mail) is counted
+	 * as "present" and not duplicated. Mail marks travel unchanged, so nobody gets the reminder
+	 * series a second time from the new campaign.
+	 *
+	 * @param int    $source_id Source campaign id.
+	 * @param int    $target_id Target campaign id.
+	 * @param object $source    Source campaign row.
+	 * @param object $target    Target campaign row.
+	 * @return array{leads_total:int,leads_copied:int,leads_present:int,questions_total:int,questions_copied:int}
+	 */
+	private static function hc_import_copy_registrants( $source_id, $target_id, $source, $target ) {
+		global $wpdb;
+
+		$out = array(
+			'leads_total'      => 0,
+			'leads_copied'     => 0,
+			'leads_present'    => 0,
+			'questions_total'  => 0,
+			'questions_copied' => 0,
+		);
+
+		$src_auto = ( class_exists( 'WebinarignitionManager' ) && is_object( $source ) )
+			? WebinarignitionManager::webinarignition_is_auto_webinar( $source )
+			: false;
+		$tgt_auto = ( class_exists( 'WebinarignitionManager' ) && is_object( $target ) )
+			? WebinarignitionManager::webinarignition_is_auto_webinar( $target )
+			: false;
+		$src_tbl  = $wpdb->prefix . ( $src_auto ? 'webinarignition_leads_evergreen' : 'webinarignition_leads' );
+		$tgt_tbl  = $wpdb->prefix . ( $tgt_auto ? 'webinarignition_leads_evergreen' : 'webinarignition_leads' );
+
+		// Only columns the TARGET table really has: live and evergreen carry different sets, and
+		// an insert with an unknown column would fail silently for every single row.
+		$tgt_cols = $wpdb->get_col( "SHOW COLUMNS FROM `{$tgt_tbl}`" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$tgt_cols = is_array( $tgt_cols ) ? array_flip( $tgt_cols ) : array();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$leads = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM `{$src_tbl}` WHERE app_id = %d", absint( $source_id ) ) );
+		foreach ( (array) $leads as $lead ) {
+			++$out['leads_total'];
+			$row = (array) $lead;
+			$hash = isset( $row['hash_ID'] ) ? trim( (string) $row['hash_ID'] ) : '';
+			$mail = isset( $row['email'] ) ? trim( (string) $row['email'] ) : '';
+
+			$dup = 0;
+			if ( '' !== $hash ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$dup = (int) $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM `{$tgt_tbl}` WHERE app_id = %d AND hash_ID = %s LIMIT 1", absint( $target_id ), $hash ) );
+			}
+			if ( $dup < 1 && '' !== $mail ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$dup = (int) $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM `{$tgt_tbl}` WHERE app_id = %d AND email = %s LIMIT 1", absint( $target_id ), $mail ) );
+			}
+			if ( $dup > 0 ) {
+				++$out['leads_present'];
+				continue;
+			}
+
+			unset( $row['ID'] );
+			$row['app_id'] = absint( $target_id );
+			foreach ( array_keys( $row ) as $col ) {
+				if ( ! empty( $tgt_cols ) && ! isset( $tgt_cols[ $col ] ) ) {
+					unset( $row[ $col ] );
+				}
+			}
+			if ( $wpdb->insert( $tgt_tbl, $row ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				++$out['leads_copied'];
+			}
+		}
+
+		$q_tbl = $wpdb->prefix . 'webinarignition_questions';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$questions = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM `{$q_tbl}` WHERE app_id = %d", absint( $source_id ) ) );
+		foreach ( (array) $questions as $question ) {
+			++$out['questions_total'];
+			$row = (array) $question;
+			unset( $row['ID'] );
+			$row['app_id'] = absint( $target_id );
+			if ( $wpdb->insert( $q_tbl, $row ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				++$out['questions_copied'];
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Every page that carries a campaign id — via meta OR the [wi_webinar_block id="X"] shortcode.
+	 *
+	 * The import used to look at the campaign's OWN pages only, so a second landing page that the
+	 * host built later kept the old id in its block and stayed invisible to the migration. Measured
+	 * on webinarignition.com: page 8077 carried [wi_webinar_block id="10"], the site navigation
+	 * pointed at it, and every visitor from there registered into the retired campaign.
+	 *
+	 * @param int $campaign_id Campaign id.
+	 * @return array<int,array{id:int,title:string,slug:string,permalink:string,status:string,via:string}>
+	 */
+	private static function hc_import_pages_carrying_id( $campaign_id ) {
+		global $wpdb;
+
+		$campaign_id = absint( $campaign_id );
+		if ( $campaign_id < 1 ) {
+			return array();
+		}
+
+		$ids = array();
+		// 1) meta — the fast, exact path.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$meta_ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT p.ID FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} m ON m.post_id = p.ID
+				 WHERE m.meta_key = 'webinarignitionx_webinar_id' AND m.meta_value = %s
+				   AND p.post_status IN ('publish','draft','private') AND p.post_type NOT IN ('revision','nav_menu_item')",
+				(string) $campaign_id
+			)
+		);
+		foreach ( (array) $meta_ids as $pid ) {
+			$ids[ (int) $pid ] = 'meta';
+		}
+
+		// 2) content — a block shortcode can name a campaign the page meta does not know about.
+		$pattern = '/\[wi_webinar_block\b[^\]]*\bid\s*=\s*["\']?' . preg_quote( (string) $campaign_id, '/' ) . '["\']?(?:\s|\])/i';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$content_ids = $wpdb->get_results(
+			"SELECT ID, post_content FROM {$wpdb->posts}
+			 WHERE post_content LIKE '%wi_webinar_block%'
+			   AND post_status IN ('publish','draft','private') AND post_type NOT IN ('revision','nav_menu_item')"
+		);
+		foreach ( (array) $content_ids as $row ) {
+			if ( preg_match( $pattern, (string) $row->post_content ) && ! isset( $ids[ (int) $row->ID ] ) ) {
+				$ids[ (int) $row->ID ] = 'shortcode';
+			}
+		}
+
+		$out = array();
+		foreach ( $ids as $pid => $via ) {
+			$post = get_post( $pid );
+			if ( ! $post instanceof WP_Post ) {
+				continue;
+			}
+			$out[] = array(
+				'id'        => (int) $pid,
+				'title'     => (string) get_the_title( $pid ),
+				'slug'      => (string) $post->post_name,
+				'type'      => (string) $post->post_type,
+				'permalink' => (string) get_permalink( $pid ),
+				'status'    => (string) $post->post_status,
+				'via'       => (string) $via,
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Point one page at another campaign: meta AND the block shortcode, then prove it.
+	 *
+	 * @param int $page_id Page id.
+	 * @param int $from_id Old campaign id.
+	 * @param int $to_id   New campaign id.
+	 * @return bool True only when the page really carries the new id afterwards.
+	 */
+	private static function hc_import_rebind_page( $page_id, $from_id, $to_id ) {
+		$page_id = absint( $page_id );
+		$from_id = absint( $from_id );
+		$to_id   = absint( $to_id );
+		if ( $page_id < 1 || $from_id < 1 || $to_id < 1 || $from_id === $to_id ) {
+			return false;
+		}
+		$post = get_post( $page_id );
+		if ( ! $post instanceof WP_Post ) {
+			return false;
+		}
+
+		$content = (string) $post->post_content;
+		$new     = preg_replace_callback(
+			'/\[wi_webinar_block\b[^\]]*\]/i',
+			static function ( $m ) use ( $from_id, $to_id ) {
+				return preg_replace(
+					'/(\bid\s*=\s*)(["\']?)' . $from_id . '(["\']?)/',
+					'${1}${2}' . $to_id . '${3}',
+					$m[0]
+				);
+			},
+			$content
+		);
+		if ( is_string( $new ) && $new !== $content ) {
+			wp_update_post(
+				array(
+					'ID'           => $page_id,
+					'post_content' => wp_slash( (string) $new ),
+				)
+			);
+		}
+
+		update_post_meta( $page_id, 'webinarignitionx_webinar_id', $to_id );
+		update_post_meta( $page_id, 'webinarignitionx_meta_box_select', $to_id );
+		clean_post_cache( $page_id );
+
+		// Proof, not claim: meta and content must both carry the new id now.
+		$meta_ok = ( (int) get_post_meta( $page_id, 'webinarignitionx_webinar_id', true ) === $to_id )
+			&& ( (int) get_post_meta( $page_id, 'webinarignitionx_meta_box_select', true ) === $to_id );
+		$body    = (string) get_post_field( 'post_content', $page_id );
+		$stale   = preg_match(
+			'/\[wi_webinar_block\b[^\]]*\bid\s*=\s*["\']?' . $from_id . '["\']?(?:\s|\])/i',
+			$body
+		);
+		return $meta_ok && ! $stale;
+	}
+
+	/**
+	 * Silence the source campaign's notification mails (it stays published on purpose).
+	 *
+	 * Draft would stop the mails too, but it also stops the unsubscribe page of the mails already
+	 * sent — that is a compliance question, not a comfort one. So only the five notification slots
+	 * are switched off, and every slot that was changed is named.
+	 *
+	 * @param int $source_id Source campaign id.
+	 * @return array{off:int[],still_on:int[]}
+	 */
+	private static function hc_import_silence_source( $source_id ) {
+		$source_id = absint( $source_id );
+		$out       = array( 'off' => array(), 'still_on' => array() );
+		if ( $source_id < 1 ) {
+			return $out;
+		}
+		$data = get_option( 'webinarignition_campaign_' . $source_id );
+		if ( ! is_object( $data ) ) {
+			return $out;
+		}
+		for ( $slot = 1; $slot <= 5; $slot++ ) {
+			$key = 'email_notiff_' . $slot;
+			if ( ! property_exists( $data, $key ) ) {
+				continue;
+			}
+			if ( 'off' === (string) $data->$key ) {
+				continue;
+			}
+			$data->$key = 'off';
+			$out['off'][] = $slot;
+		}
+		if ( ! empty( $out['off'] ) ) {
+			update_option( 'webinarignition_campaign_' . $source_id, $data );
+			$check = get_option( 'webinarignition_campaign_' . $source_id );
+			foreach ( $out['off'] as $slot ) {
+				$key = 'email_notiff_' . $slot;
+				if ( ! is_object( $check ) || ! property_exists( $check, $key ) || 'off' !== (string) $check->$key ) {
+					$out['still_on'][] = $slot;
+				}
+			}
+			$out['off'] = array_values( array_diff( $out['off'], $out['still_on'] ) );
+		}
+		return $out;
 	}
 
 	/**
@@ -4594,11 +5518,14 @@ class WI_Capability_Kernel {
 	 * @param object $new       New campaign object.
 	 * @return array{entries:array<int,array<string,string>>,skipped:array<int,array<string,string>>,blocked:string,blocked_reason:string}
 	 */
-	private static function hc_import_redirect_plan( $source_id, $source, $new ) {
+	private static function hc_import_redirect_plan( $source_id, $source, $new, $reg_target_override = '' ) {
 		global $wpdb;
 
 		$source_id  = absint( $source_id );
-		$reg_target = isset( $new->webinar_permalink ) ? trim( (string) $new->webinar_permalink ) : '';
+		$reg_target = trim( (string) $reg_target_override );
+		if ( '' === $reg_target ) {
+			$reg_target = isset( $new->webinar_permalink ) ? trim( (string) $new->webinar_permalink ) : '';
+		}
 		$ty_target  = $reg_target;
 		if ( isset( $new->custom_thankyou_page ) ) {
 			$new_ty = absint( $new->custom_thankyou_page );
@@ -5564,7 +6491,9 @@ class WI_Capability_Kernel {
 	 */
 	private static function extract_agent_urls_from_args( $args ) {
 		$blob = '';
-		foreach ( array( 'intent', 'topic', '_agent_thread_dialog', '_clarify_dialog' ) as $key ) {
+		// E3 (Tobias 2026-11-09): reference_url ZUERST — die Adresse, die der Client ausdruecklich
+		// als Material mitgibt, ist die erste Adresse im Blob und wird damit website_url.
+		foreach ( array( 'reference_url', 'intent', 'topic', '_agent_thread_dialog', '_clarify_dialog' ) as $key ) {
 			if ( ! empty( $args[ $key ] ) ) {
 				$blob .= ' ' . (string) $args[ $key ];
 			}
@@ -6609,6 +7538,28 @@ class WI_Capability_Kernel {
 			$wi_create_opts['defer'] = true;
 		}
 
+		// Live-schedule rule (Tobias 2026-11-07): a live webinar is created with a day and a
+		// start time, or not at all. When the generated template lacks one of them, this stops
+		// BEFORE the write and asks the host — the old flow wrote the campaign and its
+		// registration page then carried no date. A question, not a failure: nothing broke.
+		if ( 'evergreen' !== $type && class_exists( 'WiEventSchedule' ) ) {
+			$wi_tpl_for_schedule = isset( $generated['template'] ) && is_array( $generated['template'] ) ? $generated['template'] : array();
+			$wi_tpl_gaps         = WiEventSchedule::live_event_gaps(
+				isset( $wi_tpl_for_schedule['webinar_date'] ) ? (string) $wi_tpl_for_schedule['webinar_date'] : '',
+				isset( $wi_tpl_for_schedule['webinar_start_time'] ) ? (string) $wi_tpl_for_schedule['webinar_start_time'] : ''
+			);
+			if ( ! empty( $wi_tpl_gaps ) ) {
+				self::agent_debug_log( 'H3', 'create_webinar_via_ai', 'live_schedule_required', array( 'gaps' => $wi_tpl_gaps ) );
+				return array(
+					'ok'       => false,
+					'error'    => __( 'A live webinar needs a day and a start time, and I do not have both yet, so nothing was created. Which day and what time should it start?', 'webinar-ignition' ),
+					'code'     => 'live_schedule_required',
+					// A host question, not a failed build: the learn book must not count it as one.
+					'question' => true,
+				);
+			}
+		}
+
 		$campaignID = wi_ai_create_webinar_from_json( $generated['template'], $clone, $title, $wi_create_opts );
 		if ( $campaignID < 1 ) {
 			self::agent_debug_log( 'H3', 'create_webinar_via_ai', 'json_create_fail', array( 'clone' => $clone ) );
@@ -6977,6 +7928,10 @@ class WI_Capability_Kernel {
 				'edit_url'  => admin_url( 'admin.php?page=webinarignition-dashboard&id=' . $campaignID ),
 				'lp_url'    => $lp_url,
 				'ty_url'    => $ty_url,
+				// E3 (Tobias 2026-11-09): der Ausgang an der MCP-Tuer. Die Adresse, aus der gebaut
+				// wurde, steht im Ergebnis — der Client kann ehrlich sagen "ich habe deine Seite
+				// gelesen" statt es zu behaupten. Leer, wenn keine Adresse mitkam.
+				'reference_url' => isset( $url_info['website_url'] ) ? (string) $url_info['website_url'] : '',
 				'room_url'  => function_exists( 'wi_webinar_admin_dashboard_preview_url' ) ? (string) wi_webinar_admin_dashboard_preview_url( $data, (int) $campaignID ) : '',
 				'next_pulse' => self::suggest_next_pulse( $data, $campaignID ),
 				'open_tasks' => self::open_tasks_for_campaign( $data, $campaignID ),
@@ -7935,6 +8890,26 @@ class WI_Capability_Kernel {
 		// this tool has to accept the day itself, not only a clock time.
 		$start_date_raw  = isset( $args['start_date'] ) ? (string) $args['start_date'] : '';
 		$start_date_info = self::parse_start_date_expression( $start_date_raw );
+		// #E4d (Tobias 2026-11-08): a date nobody can read is NOT a success. Measured on QA:
+		// wi_configure_webinar with start_date "10-16-2026" answered ok=1, and the stored date
+		// stayed 12-15-2026. Nothing was written, so this must not look like a change: name the
+		// value, say why it cannot be read and which two spellings work. The parser is right to
+		// refuse ("8.9.2026" is 8 September in Germany and 9 August in the US); only the answer
+		// was too friendly. A spelled month ("September 8, 2026") or ISO ("2026-09-08") reads
+		// without guessing, so those two are named.
+		if ( '' !== trim( $start_date_raw ) && 'ambiguous' === $start_date_info['status'] ) {
+			$wi_current_date = ( isset( $data->webinar_date ) && '' !== (string) $data->webinar_date )
+				? (string) $data->webinar_date
+				: '';
+			return self::error(
+				sprintf(
+					'The date "%1$s" was NOT changed: that spelling could mean two different days, so nothing was written and the old date still stands%2$s. Say the day with the month as a word ("September 8, 2026") or as ISO ("2026-09-08").',
+					$start_date_raw,
+					'' !== $wi_current_date ? ' (' . $wi_current_date . ')' : ''
+				),
+				'date_not_understood'
+			);
+		}
 		$wi_schedule_touched = false;
 		if ( 'ok' === $start_time_info['status'] || 'ok' === $start_date_info['status'] ) {
 			self::apply_start_offset_days( $data, 0, $start_time_raw, '', $start_date_raw );
@@ -8089,6 +9064,12 @@ class WI_Capability_Kernel {
 		if ( ! $unchanged ) {
 			$verify = self::persist_and_verify_campaign( $id, $data, $data_before_diff, $changed, array( 'id', 'wi_text_conversion_booster' ) );
 			if ( ! $verify['ok'] ) {
+				// Live-schedule rule (Tobias 2026-11-07): a refused schedule write has its own
+				// sentence. Nothing was written, so this is not "the old value is still there"
+				// but "the term is still missing" — the host needs the second, not the first.
+				if ( ! empty( $verify['schedule_gaps'] ) ) {
+					return self::error( self::live_schedule_refusal_message( $verify['schedule_gaps'] ), 'missing_schedule' );
+				}
 				// #Axxx (2026-07-28): the in-memory diff said these fields changed, but a FRESH
 				// database read shows they did not persist. Say that plainly — never "gefixt".
 				return self::error(
@@ -8648,10 +9629,10 @@ class WI_Capability_Kernel {
 	/**
 	 * Start the explainer clip of this webinar (Tobias 2026-10-14).
 	 *
-	 * Thin by design — it hands the host's description to the SAME one step the console panel
-	 * calls (wi_explainer_video_submit(), inc/wi-explainer-video.php) and reports honestly what
-	 * came back. There is deliberately no second write path: the panel and the chat must not be
-	 * able to start two different kinds of clip.
+	 * Thin by design — it hands the host's description to the SAME one step the panel under the
+	 * video field calls (wi_explainer_video_submit(), inc/wi-explainer-video.php) and reports
+	 * honestly what came back. There is deliberately no second write path: the panel and the chat
+	 * must not be able to start two different kinds of clip.
 	 *
 	 * The result carries 'submitted'. When it is FALSE no task exists — 'notice' says why and
 	 * 'next_step' what the host has to do. The reply must follow those two fields and never
@@ -8720,16 +9701,20 @@ class WI_Capability_Kernel {
 			);
 		}
 
+		// #FUND-1 (Prüfer 2026-11-06): a new task starts without a file. Clearing the attachment id
+		// and the local URL here keeps the file of the previous task from being read as this one.
 		$state = wi_explainer_video_state_put(
 			$id,
 			array(
-				'task_id' => (string) $result['task_id'],
-				'status'  => (string) $result['status'],
-				'notice'  => (string) $result['notice'],
-				'prompt'  => wi_explainer_video_clamp_prompt( $prompt ),
-				'seconds' => (int) $result['seconds'],
-				'url'     => '',
-				'code'    => '',
+				'task_id'       => (string) $result['task_id'],
+				'status'        => (string) $result['status'],
+				'notice'        => (string) $result['notice'],
+				'prompt'        => wi_explainer_video_clamp_prompt( $prompt ),
+				'seconds'       => (int) $result['seconds'],
+				'url'           => '',
+				'expires_at'    => 0,
+				'attachment_id' => 0,
+				'code'          => '',
 			)
 		);
 
@@ -8750,7 +9735,7 @@ class WI_Capability_Kernel {
 				'engine'        => 'engy',
 				'notice'        => (string) $result['notice'],
 				'next_step'     => sprintf(
-					'The clip is being made. Ask again with wi_explainer_video_status (campaign %1$d) in a few minutes — while the status is queued or running there is nothing else to do, and never say the clip is finished before a URL is there.',
+					'The clip is being made. Ask again with wi_explainer_video_status (campaign %1$d) in about 10 to 20 minutes, sometimes longer; while the status is queued or running there is nothing else to do, and never say the clip is finished before a URL is there. The host does not have to keep the page open: the finished clip is fetched into his media library on the next status read.',
 					$id
 				),
 				// The privacy fact travels WITH the answer, so it cannot be lost between turns.
@@ -8792,7 +9777,7 @@ class WI_Capability_Kernel {
 		}
 		if ( '' === $task_id ) {
 			return self::error(
-				'No explainer clip was started for this webinar yet. Start one with wi_explainer_video (or the "Erklärvideo" panel in the console).',
+				'No explainer clip was started for this webinar yet. Start one with wi_explainer_video (or with the clip panel under the video field of the Registration and Thank You tabs).',
 				'no_task_id'
 			);
 		}
@@ -8808,18 +9793,28 @@ class WI_Capability_Kernel {
 		$status = (string) $result['status'];
 		$state  = array();
 		if ( $id > 0 ) {
-			$state = wi_explainer_video_state_put(
-				$id,
-				array(
-					'task_id'    => (string) $result['task_id'],
-					'status'     => $status,
-					'notice'     => (string) $result['notice'],
-					'url'        => (string) $result['url'],
-					'expires_at' => (int) $result['expires_at'],
-					'seconds'    => (int) round( (float) $result['video_seconds'] ),
-				)
+			$incoming = array(
+				'task_id'    => (string) $result['task_id'],
+				'status'     => $status,
+				'notice'     => (string) $result['notice'],
+				'url'        => (string) $result['url'],
+				'expires_at' => (int) $result['expires_at'],
+				'seconds'    => (int) round( (float) $result['video_seconds'] ),
 			);
+			// The same one step the panel walks: a finished clip is fetched once into the media
+			// library, so the chat can hand over a link that is still there tomorrow.
+			if ( function_exists( 'wi_explainer_video_keep_clip' ) ) {
+				$incoming = wi_explainer_video_keep_clip( $id, $incoming );
+			}
+			$state = wi_explainer_video_state_put( $id, $incoming );
 		}
+
+		$video_url = ( isset( $state['url'] ) && '' !== (string) $state['url'] ) ? (string) $state['url'] : (string) $result['url'];
+		// #FUND-P4/P6 (Prüfer 2026-11-02): "saved" is only true while a link to the saved file
+		// exists. A deleted attachment left the flag true with an empty URL, and the reply told the
+		// chat to hand over a link that was not there; a fresh signed provider URL was also
+		// promised as "permanent". Both follow ONE fact: is there a local file right now.
+		$saved      = ( isset( $state['attachment_id'] ) && absint( $state['attachment_id'] ) > 0 && '' !== $video_url );
 
 		return self::ok(
 			array(
@@ -8830,14 +9825,19 @@ class WI_Capability_Kernel {
 				// 'running' | 'queued' | 'succeeded' | 'failed' — true means "ask again".
 				'pending'       => in_array( $status, array( 'queued', 'running' ), true ),
 				// The finished clip. Empty until the status says succeeded.
-				'video_url'     => (string) $result['url'],
-				'expires_at'    => (int) $result['expires_at'],
+				'video_url'     => $video_url,
+				// true: the clip was fetched into the site's media library, so the link stays.
+				'saved_in_media_library' => $saved,
+				// Only a provider link expires; a kept clip has no expiry at all.
+				'expires_at'    => $saved ? 0 : (int) $result['expires_at'],
 				'video_seconds' => (float) $result['video_seconds'],
-				'notice'        => (string) $result['notice'],
+				'notice'        => ( isset( $state['notice'] ) && '' !== (string) $state['notice'] ) ? (string) $state['notice'] : (string) $result['notice'],
 				'next_step'     => in_array( $status, array( 'queued', 'running' ), true )
-					? 'Still being made — ask again in a few minutes. Say nothing about the clip itself before then.'
+					? 'Still being made, usually 10 to 20 minutes in total, sometimes longer. Ask again later. Say nothing about the clip itself before then.'
 					: ( ( 'succeeded' === $status )
-						? 'The clip is finished. The link works for 24 hours only; read it again for a fresh one, and download it if the host wants to keep it.'
+						? ( $saved
+							? 'The clip is finished and saved in the media library — hand that link over, it does not expire.'
+							: 'The clip is finished. The link works for 24 hours only; read it again for a fresh one, and download it if the host wants to keep it.' )
 						: 'The clip did not finish. Tell the host the reason above and offer a new attempt with a changed description.' ),
 				'state'         => $state,
 				'changed_room'  => false,
@@ -8900,15 +9900,18 @@ class WI_Capability_Kernel {
 		$state = array();
 		if ( $id > 0 ) {
 			// The task is gone at the provider: keeping its id would only make the next poll fail.
+			// #FUND-1: the task is gone at the provider, so the file no longer belongs to a task
+			// (the file itself stays in the media library).
 			$state = wi_explainer_video_state_put(
 				$id,
 				array(
-					'task_id'    => '',
-					'status'     => 'cancelled',
-					'notice'     => (string) $result['notice'],
-					'url'        => '',
-					'expires_at' => 0,
-					'code'       => '',
+					'task_id'       => '',
+					'status'        => 'cancelled',
+					'notice'        => (string) $result['notice'],
+					'url'           => '',
+					'expires_at'    => 0,
+					'attachment_id' => 0,
+					'code'          => '',
 				)
 			);
 		}
@@ -9639,7 +10642,7 @@ class WI_Capability_Kernel {
 	}
 
 	/**
-	 * Read the registration page of a campaign as a flat list of Gutenberg blocks.
+	 * Read the registration page of a campaign as a list of Gutenberg blocks, every node.
 	 *
 	 * @param array $args Tool args.
 	 * @return array
@@ -9649,8 +10652,13 @@ class WI_Capability_Kernel {
 		if ( $id < 1 ) {
 			return self::error( 'A campaign id is required.' );
 		}
-		$surface = ( isset( $args['surface'] ) && 'thankyou' === (string) $args['surface'] ) ? 'thankyou' : 'registration';
-		$pid = function_exists( 'wi_gb_page_id' ) ? wi_gb_page_id( $id, $surface ) : 0;
+		// #G6 (Tobias 2026-11-07): five surfaces, the same list the writer uses.
+		$surface = isset( $args['surface'] ) ? (string) $args['surface'] : 'registration';
+		$surface = in_array( $surface, array( 'registration', 'thankyou', 'webinar', 'replay', 'closed' ), true ) ? $surface : 'registration';
+		$pid = function_exists( 'wi_surface_post_id' ) ? (int) wi_surface_post_id( $id, $surface ) : 0;
+		if ( $pid < 1 && function_exists( 'wi_gb_page_id' ) ) {
+			$pid = (int) wi_gb_page_id( $id, $surface );
+		}
 		if ( $pid < 1 ) {
 			return self::error( sprintf( 'Campaign %d has no %s page.', $id, $surface ) );
 		}
@@ -9658,26 +10666,104 @@ class WI_Capability_Kernel {
 		if ( ! $post ) {
 			return self::error( sprintf( 'Page %d not found.', $pid ) );
 		}
-		$blocks = function_exists( 'wi_gb_flatten_blocks' ) ? wi_gb_flatten_blocks( $post->post_content ) : array();
+		// #G1 (Tobias 2026-11-07): full reading. Every block of the tree, containers included,
+		// because a plan must see the columns and groups it will insert into or wrap. The older
+		// callers inside the agent stack keep the compact reading they were written for.
+		$blocks = function_exists( 'wi_gb_flatten_blocks' ) ? wi_gb_flatten_blocks( $post->post_content, array( 'full' => true ) ) : array();
+		// #Focus (Tobias 2026-11-11): a full page is 200+ nodes with shortened children, which no
+		// model can plan from and which floods the chat. `path` narrows the read to one section,
+		// `depth` keeps only that many levels under it. Both are optional; without them the old
+		// full reading stands byte for byte.
+		$focus_path  = isset( $args['path'] ) ? trim( (string) $args['path'] ) : '';
+		$focus_depth = isset( $args['depth'] ) ? (int) $args['depth'] : 0;
+		if ( '' !== $focus_path ) {
+			$focus_path = trim( $focus_path, '.' );
+			$base_depth = substr_count( $focus_path, '.' ) + 1;
+			$blocks     = array_values(
+				array_filter(
+					$blocks,
+					static function ( $wi_node ) use ( $focus_path, $focus_depth, $base_depth ) {
+						$wi_path = isset( $wi_node['path'] ) ? (string) $wi_node['path'] : '';
+						if ( $wi_path !== $focus_path && 0 !== strpos( $wi_path, $focus_path . '.' ) ) {
+							return false;
+						}
+						if ( $focus_depth > 0 && ( substr_count( $wi_path, '.' ) + 1 - $base_depth ) > $focus_depth ) {
+							return false;
+						}
+						return true;
+					}
+				)
+			);
+		}
 		// Pruefer-Fund MITTEL-6 (2026-10-17): `raw` (byte-gleiches innerHTML) ist ein Beweis-Feld
 		// fuer den Schreibpfad, kein Angebot an das Modell. In der Tool-Antwort trage jeder Block
 		// nur, was er vorher auch trug — sonst wandert bei jeder Bestandsaufnahme der komplette
 		// Shortcode-Markup mit (Token, Kosten, rohe Attribute, die das Modell nie sah).
+		$types = array();
 		foreach ( $blocks as $wi_bk => $wi_b ) {
-			if ( is_array( $wi_b ) && array_key_exists( 'raw', $wi_b ) ) {
+			if ( ! is_array( $wi_b ) ) {
+				continue;
+			}
+			if ( array_key_exists( 'raw', $wi_b ) ) {
 				unset( $blocks[ $wi_bk ]['raw'] );
 			}
+			$wi_name = isset( $wi_b['name'] ) ? (string) $wi_b['name'] : '';
+			if ( '' !== $wi_name ) {
+				$types[ $wi_name ] = isset( $types[ $wi_name ] ) ? (int) $types[ $wi_name ] + 1 : 1;
+			}
 		}
+		ksort( $types );
 		return self::ok(
 			array(
-				'id'         => $id,
-				'surface'    => $surface,
-				'page_id'    => $pid,
-				'page_title' => (string) $post->post_title,
-				'page_url'   => (string) get_permalink( $pid ),
-				'blocks'     => $blocks,
+				'id'          => $id,
+				'surface'     => $surface,
+				'page_id'     => $pid,
+				'page_title'  => (string) $post->post_title,
+				'page_url'    => (string) get_permalink( $pid ),
+				'block_count' => count( $blocks ),
+				'block_types' => $types,
+				'blocks'      => $blocks,
 			)
 		);
+	}
+
+	/**
+	 * The reference book for block work on this page: presets, block type schemas, editor abilities.
+	 *
+	 * @param array $args Tool args.
+	 * @return array
+	 */
+	public static function tool_reg_page_presets( $args ) {
+		$id = isset( $args['id'] ) ? absint( $args['id'] ) : 0;
+		if ( $id < 1 ) {
+			return self::error( 'A campaign id is required.' );
+		}
+		$surface = isset( $args['surface'] ) ? (string) $args['surface'] : 'registration';
+		$surface = in_array( $surface, array( 'registration', 'thankyou', 'webinar', 'replay', 'closed' ), true ) ? $surface : 'registration';
+		$pid = function_exists( 'wi_surface_post_id' ) ? (int) wi_surface_post_id( $id, $surface ) : 0;
+		if ( $pid < 1 && function_exists( 'wi_gb_page_id' ) ) {
+			$pid = (int) wi_gb_page_id( $id, $surface );
+		}
+		if ( $pid < 1 ) {
+			return self::error( sprintf( 'Campaign %d has no %s page.', $id, $surface ) );
+		}
+		if ( ! function_exists( 'wi_gb_page_presets' ) ) {
+			return self::error( 'The presets reader is not loaded on this site.', 'not_available' );
+		}
+		$data = wi_gb_page_presets(
+			$pid,
+			array(
+				'block_types' => isset( $args['block_types'] ) ? (string) $args['block_types'] : 'page',
+				'search'      => ( isset( $args['search'] ) && is_scalar( $args['search'] ) ) ? (string) $args['search'] : '',
+				'fresh'       => ! empty( $args['fresh'] ),
+			)
+		);
+		if ( empty( $data['found'] ) ) {
+			return self::error( sprintf( 'Page %d not found.', $pid ) );
+		}
+		$data['id']      = $id;
+		$data['surface'] = $surface;
+		return self::ok( $data );
 	}
 
 	/**
@@ -9686,6 +10772,71 @@ class WI_Capability_Kernel {
 	 * @param array $args Tool args.
 	 * @return array
 	 */
+	/**
+	 * #wi_sc_colors (Tobias 2026-11-08): surface and ink of one registration block.
+	 *
+	 * Thin by design: the contrast check, the attribute rewrite and the read-back live in
+	 * inc/wi-sc-paint.php (wi_sc_paint_write()). One path for the Mini, the Backend agent, MCP
+	 * and `wp eval`, so the chat and the page can never disagree about what is stored.
+	 *
+	 * @param array $args Tool arguments.
+	 * @return array
+	 */
+	public static function tool_sc_colors( $args ) {
+		if ( ! function_exists( 'wi_sc_paint_write' ) ) {
+			return self::error( 'The colour tool is not loaded in this build.', 'unavailable' );
+		}
+		$args = is_array( $args ) ? $args : array();
+		$id   = isset( $args['id'] ) ? absint( $args['id'] ) : 0;
+		if ( $id < 1 ) {
+			return self::error( 'A campaign id is required.' );
+		}
+		$dirty_guard = self::guard_admin_dirty( $id, ! empty( $args['confirm'] ) );
+		if ( null !== $dirty_guard ) {
+			return $dirty_guard;
+		}
+		$result = wi_sc_paint_write(
+			array(
+				'id'               => $id,
+				'surface'          => isset( $args['surface'] ) ? (string) $args['surface'] : 'registration',
+				'block'            => isset( $args['block'] ) ? (string) $args['block'] : 'reg_optin_section',
+				'page_id'          => isset( $args['page_id'] ) ? absint( $args['page_id'] ) : 0,
+				'background_color' => isset( $args['background_color'] ) ? (string) $args['background_color'] : '',
+				'contrast_color'   => isset( $args['contrast_color'] ) ? (string) $args['contrast_color'] : '',
+			)
+		);
+
+		if ( empty( $result['ok'] ) ) {
+			$code = isset( $result['code'] ) ? (string) $result['code'] : 'invalid_value';
+			$out  = self::error( isset( $result['error'] ) ? (string) $result['error'] : 'The colours were not set.', $code );
+			if ( isset( $result['contrast'] ) && is_array( $result['contrast'] ) ) {
+				$out['contrast'] = $result['contrast'];
+			}
+			return $out;
+		}
+
+		return self::ok(
+			array(
+				'id'        => $id,
+				'page_id'   => (int) $result['page_id'],
+				'page'      => (string) $result['page'],
+				'page_url'  => (string) $result['page_url'],
+				'block'     => (string) $result['block'],
+				'before'    => $result['before'],
+				'after'     => $result['after'],
+				// The ratio a person can check: "3.9:1, below 4.5" or "10.6:1, readable".
+				'contrast'  => $result['contrast'],
+				'shortcode' => (string) $result['shortcode'],
+				'note'      => sprintf(
+					'Surface %s, text %s, %s:1 (minimum 4.5:1).',
+					'' !== (string) $result['after']['background_color'] ? (string) $result['after']['background_color'] : 'not set',
+					'' !== (string) $result['after']['contrast_color'] ? (string) $result['after']['contrast_color'] : 'not set',
+					isset( $result['contrast']['ratio'] ) && null !== $result['contrast']['ratio'] ? (string) $result['contrast']['ratio'] : 'not measurable'
+				),
+			)
+		);
+	}
+
 	public static function tool_reg_page_edit( $args ) {
 		$id   = isset( $args['id'] ) ? absint( $args['id'] ) : 0;
 		$path = isset( $args['path'] ) ? (string) $args['path'] : '';
@@ -9706,17 +10857,18 @@ class WI_Capability_Kernel {
 		if ( $title_edit && '' !== $path ) {
 			return self::error( 'Pass either a block "path" or "page_title" (the visible page heading) — not both — so no requested change is silently skipped. Nothing was changed.', 'invalid_value' );
 		}
+		// #G7 (Tobias 2026-11-07): the block reader (wi_reg_page_blocks) and the atomic writer
+		// (wi_reg_page_layout) already address all five surfaces through the same helper. This
+		// writer used to collapse everything but thankyou to registration, so a block edit on the
+		// room, replay or closed page looked in the registration tree and answered "Block path
+		// not found" for a path that exists on the requested page only. Heading and blocks now
+		// resolve through the same helper wi_surface_post_id, so a path or a heading can never
+		// land on two different pages.
 		$raw_surface = isset( $args['surface'] ) ? (string) $args['surface'] : 'registration';
-		$raw_surface = in_array( $raw_surface, array( 'registration', 'thankyou', 'webinar' ), true ) ? $raw_surface : 'registration';
-		$surface     = ( 'thankyou' === $raw_surface ) ? 'thankyou' : 'registration';
-		$pid         = 0;
-		if ( $title_edit && function_exists( 'wi_fea_surface_post' ) ) {
-			// The canonical resolver the participant-page agent already uses (registration/thankyou/
-			// webinar): the heading is written on EXACTLY the page the host is standing on.
-			$pid = (int) wi_fea_surface_post( $id, $raw_surface );
-		}
-		if ( $pid < 1 ) {
-			$pid = function_exists( 'wi_gb_page_id' ) ? wi_gb_page_id( $id, $surface ) : 0;
+		$raw_surface = in_array( $raw_surface, array( 'registration', 'thankyou', 'webinar', 'replay', 'closed' ), true ) ? $raw_surface : 'registration';
+		$pid = function_exists( 'wi_surface_post_id' ) ? (int) wi_surface_post_id( $id, $raw_surface ) : 0;
+		if ( $pid < 1 && function_exists( 'wi_gb_page_id' ) ) {
+			$pid = (int) wi_gb_page_id( $id, $raw_surface );
 		}
 		if ( $pid < 1 ) {
 			return self::error( sprintf( 'Campaign %d has no %s page.', $id, $raw_surface ) );
@@ -9740,7 +10892,7 @@ class WI_Capability_Kernel {
 			$updated = wp_update_post(
 				array(
 					'ID'         => $pid,
-					'post_title' => $new_title,
+					'post_title' => wp_slash( $new_title ),
 				),
 				true
 			);
@@ -9854,10 +11006,12 @@ class WI_Capability_Kernel {
 			}
 		}
 
+		// wp_update_post expects slashed data and unslashes it internally, so an un-slashed
+		// backslash is lost. Measured on staging 2026-11-07: "C:\Users\x" was stored as "C:Usersx".
 		$updated = wp_update_post(
 			array(
 				'ID'           => $pid,
-				'post_content' => $res['content'],
+				'post_content' => wp_slash( (string) $res['content'] ),
 			),
 			true
 		);
@@ -9900,6 +11054,488 @@ class WI_Capability_Kernel {
 	}
 
 	/**
+	 * Change several things on one page in one atomic write: wi_reg_page_layout (G2).
+	 *
+	 * The plan is applied to an in-memory copy of the block tree first. Only when every
+	 * operation succeeded is the page written, exactly once. Afterwards the page is read back
+	 * from the database and the stored state must match the planned state; otherwise the answer
+	 * says so and nothing is reported as done.
+	 *
+	 * @param array $args Tool args.
+	 * @return array
+	 */
+	/**
+	 * Undo the last change to a campaign page: restore the newest earlier revision.
+	 *
+	 * @param array $args Tool args: id, surface.
+	 * @return array
+	 */
+	public static function tool_reg_page_undo( $args ) {
+		$id = isset( $args['id'] ) ? absint( $args['id'] ) : 0;
+		if ( $id < 1 ) {
+			return self::error( 'A campaign id is required.', 'invalid_value' );
+		}
+		$surface = isset( $args['surface'] ) ? (string) $args['surface'] : 'registration';
+		$surface = in_array( $surface, array( 'registration', 'thankyou', 'webinar', 'replay', 'closed' ), true ) ? $surface : 'registration';
+		$target  = function_exists( 'wi_gb_layout_resolve_page' ) ? wi_gb_layout_resolve_page( $id, $surface ) : array( 'pid' => 0, 'surface' => $surface );
+		$pid     = (int) $target['pid'];
+		if ( $pid < 1 ) {
+			return self::error( sprintf( 'Campaign %d has no %s page.', $id, (string) $target['surface'] ), 'not_found' );
+		}
+		$post = get_post( $pid );
+		if ( ! $post ) {
+			return self::error( sprintf( 'Page %d not found.', $pid ), 'not_found' );
+		}
+		$current = (string) $post->post_content;
+		$revs    = wp_get_post_revisions( $pid, array( 'numberposts' => 4, 'order' => 'DESC' ) );
+		if ( empty( $revs ) ) {
+			return self::error( 'Diese Seite hat keine Revision, es gibt nichts zurueckzunehmen.', 'no_revision' );
+		}
+		$target_rev = null;
+		foreach ( $revs as $rev ) {
+			$candidate = (string) $rev->post_content;
+			if ( '' !== trim( $candidate ) && md5( $candidate ) !== md5( $current ) ) {
+				$target_rev = $rev;
+				break;
+			}
+		}
+		if ( null === $target_rev ) {
+			return self::error( 'Die letzte Revision ist identisch mit der Seite, es gibt nichts zurueckzunehmen.', 'nothing_to_undo' );
+		}
+		$restore = (string) $target_rev->post_content;
+		$res     = wp_update_post( wp_slash( array( 'ID' => $pid, 'post_content' => $restore ) ), true );
+		if ( is_wp_error( $res ) ) {
+			return self::error( 'Konnte die Seite nicht zuruecksetzen: ' . $res->get_error_message(), 'save_failed' );
+		}
+		clean_post_cache( $pid );
+		$fresh = get_post( $pid );
+		self::record_audit( 'reg_page_undo', array( 'campaign_id' => $id, 'page_id' => $pid, 'surface' => (string) $target['surface'], 'revision' => (int) $target_rev->ID ) );
+		return self::ok(
+			array(
+				'id'                => $id,
+				'surface'           => (string) $target['surface'],
+				'page_id'           => $pid,
+				'page_url'          => (string) get_permalink( $pid ),
+				'restored_revision' => (int) $target_rev->ID,
+				'restored_at'       => (string) $target_rev->post_date_gmt,
+				'changed'           => ( md5( (string) $fresh->post_content ) !== md5( $current ) ),
+				'bytes_before'      => strlen( $current ),
+				'bytes_after'       => strlen( (string) $fresh->post_content ),
+			)
+		);
+	}
+
+	public static function tool_reg_page_layout( $args ) {
+		$id = isset( $args['id'] ) ? absint( $args['id'] ) : 0;
+		if ( $id < 1 ) {
+			return self::error( 'A campaign id is required.' );
+		}
+		if ( ! function_exists( 'wi_gb_layout_apply' ) ) {
+			return self::error( 'The block layout writer is not loaded on this site.', 'not_available' );
+		}
+		$ops = ( isset( $args['operations'] ) && is_array( $args['operations'] ) ) ? array_values( $args['operations'] ) : array();
+		if ( empty( $ops ) ) {
+			return self::error( 'operations: expected a list like [{"op":"set_text","path":"4.0.0.1","text":"…"}].', 'invalid_value' );
+		}
+		$caps = function_exists( 'wi_gb_layout_limits' ) ? wi_gb_layout_limits() : array( 'operations' => 40, 'chars' => 20000 );
+		if ( count( $ops ) > (int) $caps['operations'] ) {
+			return self::error(
+				sprintf( '%d operations were sent, at most %d are allowed in one call. Split the plan; nothing was written.', count( $ops ), (int) $caps['operations'] ),
+				'too_many_operations'
+			);
+		}
+		$dry_run = ! empty( $args['dry_run'] );
+		$surface = isset( $args['surface'] ) ? (string) $args['surface'] : 'registration';
+		$target  = function_exists( 'wi_gb_layout_resolve_page' ) ? wi_gb_layout_resolve_page( $id, $surface ) : array( 'pid' => 0, 'surface' => 'registration' );
+		$pid     = (int) $target['pid'];
+		if ( $pid < 1 ) {
+			return self::error( sprintf( 'Campaign %d has no %s page.', $id, (string) $target['surface'] ) );
+		}
+		// A dry run reads and computes only, so the unsaved-changes guard must not block it.
+		// #PlanStempel (Tobias 2026-11-11, Opus-Gutachten): "erst zeigen, dann schreiben" war eine
+		// Zusage ohne Einloesung. Der Vorschlag und der Schreibvorgang sind zwei Laeufe: zwischen
+		// ihnen kann der Host die Seite aendern (Editor offen, zweite Sitzung), oder der echte Lauf
+		// trifft wegen der Index-Pfade eine andere Zeile. Deshalb legt der Probelauf seine
+		// Operationen samt Basis-Hash ab, und der echte Lauf nimmt NUR mit diesem Stempel und nur
+		// auf demselben Stand. Ohne Stempel bleibt der alte Weg (MCP, Studio) unveraendert.
+		$plan_token = isset( $args['plan_token'] ) ? preg_replace( '/[^A-Za-z0-9]/', '', (string) $args['plan_token'] ) : '';
+		if ( ! $dry_run && '' !== $plan_token ) {
+			$stored = get_transient( 'wi_layout_plan_' . $plan_token );
+			if ( ! is_array( $stored ) ) {
+				return self::error( 'Der Vorschlag ist abgelaufen. Zeig ihn neu, dann schreib.', 'plan_expired' );
+			}
+			if ( (int) ( $stored['pid'] ?? 0 ) !== $pid ) {
+				return self::error( 'Dieser Vorschlag gehoert zu einer anderen Seite. Nichts wurde geschrieben.', 'plan_mismatch' );
+			}
+			$current_md5 = md5( (string) ( get_post( $pid ) ? get_post( $pid )->post_content : '' ) );
+			if ( $current_md5 !== (string) ( $stored['base_md5'] ?? '' ) ) {
+				return self::error( 'Die Seite hat sich seit dem Vorschlag geaendert. Zeig den Vorschlag neu, dann schreib.', 'plan_stale' );
+			}
+		}
+		$dirty_guard = self::guard_admin_dirty( $id, ! empty( $args['confirm'] ) );
+		if ( ! $dry_run ) {
+			if ( null !== $dirty_guard ) {
+				return $dirty_guard;
+			}
+		}
+		$post = get_post( $pid );
+		if ( ! $post ) {
+			return self::error( sprintf( 'Page %d not found.', $pid ) );
+		}
+
+		$plan = wi_gb_layout_apply( (string) $post->post_content, $ops, $pid, $dry_run );
+		if ( empty( $plan['ok'] ) ) {
+			// The engine's refusal already carries code, message, op_index and path.
+			return $plan;
+		}
+		$before = wi_gb_layout_before_markup( $plan['log'] );
+		$write_note = self::layout_write_note(
+			(array) $plan['diff'],
+			( isset( $plan['maps']['before'] ) && is_array( $plan['maps']['before'] ) ) ? $plan['maps']['before'] : array(),
+			( isset( $plan['maps']['after'] ) && is_array( $plan['maps']['after'] ) ) ? $plan['maps']['after'] : array()
+		);
+
+		if ( $dry_run ) {
+			$base_md5 = md5( (string) $post->post_content );
+			$new_tok  = substr( preg_replace( '/[^A-Za-z0-9]/', '', (string) wp_generate_password( 16, false, false ) ), 0, 16 );
+			set_transient(
+				'wi_layout_plan_' . $new_tok,
+				array( 'pid' => $pid, 'surface' => (string) $target['surface'], 'base_md5' => $base_md5, 'ops' => $ops, 'at' => time() ),
+				30 * MINUTE_IN_SECONDS
+			);
+			$schema = array(
+				'id'              => $id,
+				'surface'         => (string) $target['surface'],
+				'page_id'         => $pid,
+				'page_url'        => (string) get_permalink( $pid ),
+				'dry_run'         => true,
+				'plan_token'      => $new_tok,
+				'base_md5'        => $base_md5,
+				'would_refuse'    => ( null !== $dirty_guard ) ? (string) ( $dirty_guard['error'] ?? 'The page is open in the admin editor.' ) : '',
+				'operations'      => (int) $plan['ops'],
+				'chars'           => (int) $plan['chars'],
+				'diff'            => $plan['diff'],
+				'note'            => (string) $write_note['note'],
+				'duplicates'      => (array) $write_note['duplicates'],
+				'render_safe'     => (bool) ( isset( $plan['render_safe'] ) ? $plan['render_safe'] : true ),
+				'warnings'        => isset( $plan['warnings'] ) ? (array) $plan['warnings'] : array(),
+				'new_warnings'    => isset( $plan['new_warnings'] ) ? (array) $plan['new_warnings'] : array(),
+				'page'            => $plan['page'],
+				'previous'        => $before[0],
+				'previous_capped' => $before[1],
+			);
+			return self::ok( $schema );
+		}
+
+		// What the page looks like right now, so a failed read-back can be rolled back exactly.
+		$old_content  = (string) $post->post_content;
+		$old_title    = (string) $post->post_title;
+		$old_template = (string) get_post_meta( $pid, '_wp_page_template', true );
+		$old_thumb    = (int) get_post_thumbnail_id( $pid );
+
+		// Backup first: even a failed write leaves the previous state recoverable for 24 hours.
+		$token = wi_gb_layout_backup( $pid, $old_content );
+
+		// wp_update_post expects SLASHED data (it unslashes internally). Measured on staging
+		// 2026-11-07: an un-slashed "C:\Users\x" was stored as "C:Usersx".
+		$update = array(
+			'ID'           => $pid,
+			'post_content' => wp_slash( (string) $plan['content'] ),
+		);
+		if ( isset( $plan['page']['title'] ) ) {
+			$update['post_title'] = wp_slash( (string) $plan['page']['title'] );
+		}
+		if ( isset( $plan['page']['template'] ) ) {
+			$update['page_template'] = (string) $plan['page']['template'];
+		}
+		$updated = wp_update_post( $update, true );
+		if ( is_wp_error( $updated ) ) {
+			return self::error( 'Could not save the page: ' . $updated->get_error_message(), 'save_failed' );
+		}
+		if ( array_key_exists( 'featured_image', $plan['page'] ) ) {
+			$fid = (int) $plan['page']['featured_image'];
+			if ( $fid > 0 ) {
+				set_post_thumbnail( $pid, $fid );
+			} else {
+				delete_post_thumbnail( $pid );
+			}
+		}
+
+		// Read-back gate: text, attributes, markup, title and template must all be what the plan
+		// said. A mismatch is not reported as done; the previous state is written back.
+		$problems   = array();
+		$fresh_post = get_post( $pid );
+		if ( ! $fresh_post ) {
+			$problems[] = 'the page cannot be read back at all';
+		} else {
+			$fresh_map = wi_gb_layout_map( parse_blocks( (string) $fresh_post->post_content ) );
+			$verify    = wi_gb_layout_verify( $plan, $fresh_map );
+			$problems  = array_merge( $problems, (array) $verify['problems'] );
+			if ( empty( $verify['markup_matches'] ) ) {
+				$problems[] = 'the stored block markup is not the planned markup';
+			}
+			if ( isset( $plan['page']['title'] ) && (string) $fresh_post->post_title !== (string) $plan['page']['title'] ) {
+				$problems[] = 'the stored page title is not the planned title';
+			}
+			if ( isset( $plan['page']['template'] ) ) {
+				$stored_tpl = (string) get_post_meta( $pid, '_wp_page_template', true );
+				if ( $stored_tpl !== (string) $plan['page']['template'] ) {
+					$problems[] = 'the stored page template is not the planned template';
+				}
+			}
+		}
+		if ( ! empty( $problems ) ) {
+			$rolled_back = self::layout_rollback( $pid, $old_content, $old_title, $old_template, $old_thumb );
+			return array(
+				'ok'          => false,
+				'error'       => sprintf(
+					'The write did not survive the read-back, so it was %s. Details: %s',
+					$rolled_back ? 'rolled back to the previous page' : 'NOT rolled back, check the page now',
+					implode( ' | ', array_slice( $problems, 0, 5 ) )
+				),
+				'code'        => 'persist_mismatch',
+				'page_id'     => $pid,
+				'rolled_back' => $rolled_back,
+				'diff'        => $plan['diff'],
+			);
+		}
+		$visible = 'unknown';
+		foreach ( (array) $plan['log'] as $entry ) {
+			if ( isset( $entry['op'] ) && 'set_text' === $entry['op'] && ! empty( $entry['after_html'] ) ) {
+				$visible = self::page_render_visibility( $pid, (string) $entry['after_html'] );
+				break;
+			}
+		}
+
+		$page_state = array(
+			'title'    => (string) $fresh_post->post_title,
+			'template' => (string) get_post_meta( $pid, '_wp_page_template', true ),
+		);
+		if ( array_key_exists( 'featured_image', $plan['page'] ) ) {
+			$page_state['featured_image'] = (int) get_post_thumbnail_id( $pid );
+			if ( (int) $plan['page']['featured_image'] !== (int) $page_state['featured_image'] ) {
+				return array(
+					'ok'      => false,
+					'error'   => sprintf( 'The page content was written, but the featured image still reads %d instead of %d. Everything else is in place.', (int) $page_state['featured_image'], (int) $plan['page']['featured_image'] ),
+					'code'    => 'featured_image_failed',
+					'page_id' => $pid,
+					'diff'    => $plan['diff'],
+				);
+			}
+		}
+
+		self::record_audit(
+			'reg_page_layout',
+			array(
+				'campaign_id' => $id,
+				'page_id'     => $pid,
+				'surface'     => (string) $target['surface'],
+				'operations'  => (int) $plan['ops'],
+				'ops'         => array_map(
+					static function ( $entry ) {
+						return (string) ( isset( $entry['op'] ) ? $entry['op'] : '' ) . ( isset( $entry['path'] ) && '' !== $entry['path'] ? '@' . $entry['path'] : '' );
+					},
+					array_slice( (array) $plan['log'], 0, 40 )
+				),
+				'chars'       => (int) $plan['chars'],
+				'undo_token'  => (string) $token,
+			)
+		);
+
+		// Der Stempel ist eingeloest: derselbe Vorschlag darf nicht ein zweites Mal schreiben.
+		if ( '' !== $plan_token ) {
+			delete_transient( 'wi_layout_plan_' . $plan_token );
+		}
+
+		return self::ok(
+			array(
+				'id'           => $id,
+				'surface'      => (string) $target['surface'],
+				'page_id'      => $pid,
+				'page_url'     => (string) get_permalink( $pid ),
+				'dry_run'      => false,
+				'operations'   => (int) $plan['ops'],
+				'chars'        => (int) $plan['chars'],
+				'diff'         => $plan['diff'],
+				'note'         => (string) $write_note['note'],
+				'duplicates'   => (array) $write_note['duplicates'],
+				'render_safe'  => (bool) ( isset( $plan['render_safe'] ) ? $plan['render_safe'] : true ),
+				'warnings'     => isset( $plan['warnings'] ) ? (array) $plan['warnings'] : array(),
+				'new_warnings' => isset( $plan['new_warnings'] ) ? (array) $plan['new_warnings'] : array(),
+				'previous'     => $before[0],
+				'previous_capped' => $before[1],
+				'read_back'    => array(
+					'ok'             => true,
+					'problems'       => array(),
+					'markup_matches' => (bool) $verify['markup_matches'],
+				),
+				'page'         => $page_state,
+				'visible'      => $visible,
+				'undo_token'   => (string) $token,
+				'caps'         => array(
+					'operations' => (int) $caps['operations'],
+					'chars'      => (int) $caps['chars'],
+				),
+			)
+		);
+	}
+
+	/**
+	 * One sentence that names the path this call changed and where the same section stands.
+	 *
+	 * A page can carry the same section twice: one copy is rendered and the other one is hidden
+	 * by the page template. Both live in the same post_content, so a write into the hidden copy
+	 * used to answer "done" while the page showed nothing (#Doppelung, 2026-11-11). The answer now
+	 * names the changed path and the duplicate in one sentence, and lists the duplicates as data.
+	 *
+	 * The duplicate is read from BOTH sides of the plan: before the write, because changing one of
+	 * two equal copies makes them differ and the twin would be missed afterwards, and after the
+	 * write, because one operation can create the second copy as well.
+	 *
+	 * @param array $diff   Diff of wi_gb_layout_apply().
+	 * @param array $before Block map before the plan, path => row with text.
+	 * @param array $after  Block map after the plan, path => row with text.
+	 * @return array{note:string,duplicates:array<int,array{path:string,also_at:string[],was_at:string[]}>}
+	 */
+	private static function layout_write_note( $diff, $before, $after ) {
+		$paths = array();
+		foreach ( array( 'changed', 'added' ) as $kind ) {
+			$rows = ( isset( $diff[ $kind ] ) && is_array( $diff[ $kind ] ) ) ? $diff[ $kind ] : array();
+			foreach ( $rows as $row ) {
+				if ( isset( $row['path'] ) && '' !== (string) $row['path'] ) {
+					$paths[] = (string) $row['path'];
+				}
+			}
+		}
+		$paths = array_values( array_unique( $paths ) );
+		if ( empty( $paths ) ) {
+			return array( 'note' => '', 'duplicates' => array() );
+		}
+		// One reading of a block map: the text of every editable path, grouped by that text.
+		// Read-only blocks stay out with the same rule the block list uses: their text is a
+		// fallback name, and two shortcodes are not "the same text twice" the host could confuse.
+		$group = static function ( $map ) {
+			$side = array(
+				'text'    => array(),
+				'by_text' => array(),
+			);
+			foreach ( (array) $map as $path => $row ) {
+				if ( ! is_array( $row ) ) {
+					continue;
+				}
+				if ( function_exists( 'wi_gb_read_only_door' ) ) {
+					$door = wi_gb_read_only_door( isset( $row['name'] ) ? (string) $row['name'] : '', '' );
+					if ( '' !== (string) $door['door'] ) {
+						continue;
+					}
+				}
+				$text                           = isset( $row['text'] ) ? (string) $row['text'] : '';
+				$side['text'][ (string) $path ] = $text;
+				if ( '' !== $text ) {
+					$side['by_text'][ $text ][] = (string) $path;
+				}
+			}
+			return $side;
+		};
+		$was        = $group( $before );
+		$is         = $group( $after );
+		$duplicates = array();
+		foreach ( $paths as $path ) {
+			$sides = array();
+			foreach ( array( 'after' => $is, 'before' => $was ) as $key => $side ) {
+				$text = isset( $side['text'][ $path ] ) ? (string) $side['text'][ $path ] : '';
+				if ( '' === $text || empty( $side['by_text'][ $text ] ) ) {
+					continue;
+				}
+				$sides[ $key ] = array_values( array_diff( (array) $side['by_text'][ $text ], array( $path ) ) );
+			}
+			$still = empty( $sides['after'] ) ? array() : array_values( array_unique( $sides['after'] ) );
+			$then  = empty( $sides['before'] ) ? array() : array_values( array_unique( array_diff( $sides['before'], $still ) ) );
+			if ( empty( $still ) && empty( $then ) ) {
+				continue;
+			}
+			$duplicates[] = array(
+				'path'    => (string) $path,
+				'also_at' => $still,
+				'was_at'  => $then,
+			);
+		}
+		$label = ( 1 === count( $paths ) ) ? 'path ' . $paths[0] : 'paths ' . implode( ', ', $paths );
+		if ( empty( $duplicates ) ) {
+			return array(
+				'note'       => sprintf( 'Changed %s.', $label ),
+				'duplicates' => array(),
+			);
+		}
+		// A twin that still carries the same text after the write is a duplicate the host can see
+		// now. A twin that only shared the text before the write is the case this note exists for:
+		// a copy stayed behind with the old wording, so say that instead of claiming a duplicate.
+		foreach ( $duplicates as $row ) {
+			if ( ! empty( $row['also_at'] ) ) {
+				return array(
+					'note'       => sprintf(
+						'Changed %s; the same section also stands at %s, so the page carries it more than once and shows one copy, open the page to see the one this call changed.',
+						$label,
+						implode( ', ', (array) $row['also_at'] )
+					),
+					'duplicates' => $duplicates,
+				);
+			}
+		}
+		return array(
+			'note'       => sprintf(
+				'Changed %s; before this write the same section stood at %s as well, so a copy with the old wording stays behind, open the page to see which one is shown.',
+				$label,
+				implode( ', ', (array) $duplicates[0]['was_at'] )
+			),
+			'duplicates' => $duplicates,
+		);
+	}
+
+	/**
+	 * Put a page back exactly as it was before a failed layout write.
+	 *
+	 * Used only by wi_reg_page_layout when the read-back does not match the plan: the answer
+	 * then says "rolled back" instead of leaving a half written page behind.
+	 *
+	 * @param int    $pid      Page id.
+	 * @param string $content  Previous post_content (unslashed).
+	 * @param string $title    Previous post_title.
+	 * @param string $template Previous _wp_page_template value ('' = none).
+	 * @param int    $thumb    Previous featured image id (0 = none).
+	 * @return bool True when the stored page reads as the old one again.
+	 */
+	private static function layout_rollback( $pid, $content, $title, $template, $thumb ) {
+		$pid = (int) $pid;
+		if ( $pid < 1 ) {
+			return false;
+		}
+		$updated = wp_update_post(
+			array(
+				'ID'           => $pid,
+				'post_content' => wp_slash( (string) $content ),
+				'post_title'   => wp_slash( (string) $title ),
+			),
+			true
+		);
+		if ( is_wp_error( $updated ) ) {
+			return false;
+		}
+		if ( '' === (string) $template ) {
+			delete_post_meta( $pid, '_wp_page_template' );
+		} else {
+			update_post_meta( $pid, '_wp_page_template', (string) $template );
+		}
+		if ( (int) $thumb > 0 ) {
+			set_post_thumbnail( $pid, (int) $thumb );
+		} else {
+			delete_post_thumbnail( $pid );
+		}
+		$fresh = get_post( $pid );
+		return ( $fresh && (string) $fresh->post_content === (string) $content && (string) $fresh->post_title === (string) $title );
+	}
+
+	/**
 	 * Replace ONE existing text at exactly one place — no regenerate (#wi_replace_text, Tobias 2026-10-03).
 	 *
 	 * The one common exit Mini, Backend and MCP share for "change this text": it never re-runs a
@@ -9934,7 +11570,7 @@ class WI_Capability_Kernel {
 		$find   = ( isset( $args['find'] ) && is_scalar( $args['find'] ) ) ? (string) $args['find'] : '';
 		$value  = ( isset( $args['value'] ) && is_scalar( $args['value'] ) ) ? (string) $args['value'] : '';
 		$raw_surface = isset( $args['surface'] ) ? (string) $args['surface'] : 'registration';
-		$raw_surface = in_array( $raw_surface, array( 'registration', 'thankyou', 'webinar' ), true ) ? $raw_surface : 'registration';
+		$raw_surface = in_array( $raw_surface, array( 'registration', 'thankyou', 'webinar', 'replay', 'closed' ), true ) ? $raw_surface : 'registration';
 		$confirm     = ! empty( $args['confirm'] );
 		$all         = ! empty( $args['all'] );
 
@@ -10098,7 +11734,10 @@ class WI_Capability_Kernel {
 		} else {
 			$needle = isset( $labels[ $key ]['text'] ) ? (string) $labels[ $key ]['text'] : '';
 			foreach ( array( 'registration', 'thankyou', 'webinar' ) as $wi_surface ) {
-				$pid = function_exists( 'wi_fea_surface_post' ) ? (int) wi_fea_surface_post( $id, $wi_surface ) : 0;
+				$pid = function_exists( 'wi_surface_post_id' ) ? (int) wi_surface_post_id( $id, $wi_surface ) : 0;
+				if ( $pid < 1 && function_exists( 'wi_gb_page_id' ) ) {
+					$pid = (int) wi_gb_page_id( $id, $wi_surface );
+				}
 				if ( $pid < 1 ) {
 					continue;
 				}
@@ -10142,19 +11781,18 @@ class WI_Capability_Kernel {
 	 * Set the visible page heading (post_title) — same source as wi_reg_page_edit's title branch.
 	 *
 	 * @param int    $id      Campaign id.
-	 * @param string $surface registration|thankyou|webinar.
+	 * @param string $surface registration|thankyou|webinar|replay|closed.
 	 * @param string $value   New heading, verbatim (plain text).
 	 * @param bool   $confirm Dirty-guard confirmation.
 	 * @return array
 	 */
 	private static function replace_text_page_heading( $id, $surface, $value, $confirm ) {
-		if ( ! function_exists( 'wi_fea_surface_post' ) && ! function_exists( 'wi_gb_page_id' ) ) {
+		if ( ! function_exists( 'wi_surface_post_id' ) && ! function_exists( 'wi_gb_page_id' ) ) {
 			return self::error( 'Page access is not available.', 'error' );
 		}
-		$page_surface = ( 'thankyou' === $surface ) ? 'thankyou' : 'registration';
-		$pid          = function_exists( 'wi_fea_surface_post' ) ? (int) wi_fea_surface_post( $id, $surface ) : 0;
-		if ( $pid < 1 ) {
-			$pid = function_exists( 'wi_gb_page_id' ) ? (int) wi_gb_page_id( $id, $page_surface ) : 0;
+		$pid = function_exists( 'wi_surface_post_id' ) ? (int) wi_surface_post_id( $id, $surface ) : 0;
+		if ( $pid < 1 && function_exists( 'wi_gb_page_id' ) ) {
+			$pid = (int) wi_gb_page_id( $id, $surface );
 		}
 		if ( $pid < 1 ) {
 			return self::error( sprintf( 'Campaign %d has no %s page.', $id, $surface ), 'not_found' );
@@ -10196,7 +11834,7 @@ class WI_Capability_Kernel {
 	 * Replace exactly one Gutenberg leaf block whose visible text equals find.
 	 *
 	 * @param int    $id      Campaign id.
-	 * @param string $surface registration|thankyou|webinar.
+	 * @param string $surface registration|thankyou|webinar|replay|closed.
 	 * @param string $find    Current visible block text, verbatim.
 	 * @param string $value   New block text, verbatim (HTML-sanitized).
 	 * @return array
@@ -10205,10 +11843,9 @@ class WI_Capability_Kernel {
 		if ( ! function_exists( 'wi_gb_flatten_blocks' ) || ! function_exists( 'wi_gb_edit_block_in_content' ) ) {
 			return self::error( 'Gutenberg access is not available.', 'error' );
 		}
-		$page_surface = ( 'thankyou' === $surface ) ? 'thankyou' : 'registration';
-		$pid          = function_exists( 'wi_fea_surface_post' ) ? (int) wi_fea_surface_post( $id, $surface ) : 0;
-		if ( $pid < 1 ) {
-			$pid = function_exists( 'wi_gb_page_id' ) ? (int) wi_gb_page_id( $id, $page_surface ) : 0;
+		$pid = function_exists( 'wi_surface_post_id' ) ? (int) wi_surface_post_id( $id, $surface ) : 0;
+		if ( $pid < 1 && function_exists( 'wi_gb_page_id' ) ) {
+			$pid = (int) wi_gb_page_id( $id, $surface );
 		}
 		if ( $pid < 1 ) {
 			return self::error( sprintf( 'Campaign %d has no %s page.', $id, $surface ), 'not_found' );
@@ -10364,7 +12001,7 @@ class WI_Capability_Kernel {
 		$updated = wp_update_post(
 			array(
 				'ID'           => $pid,
-				'post_content' => $res['content'],
+				'post_content' => wp_slash( (string) $res['content'] ),
 			),
 			true
 		);
@@ -10483,7 +12120,7 @@ class WI_Capability_Kernel {
 	 * erwarteten Ergebnis — damit ist belegt, dass genau diese eine Stelle anders ist.
 	 *
 	 * @param int    $id      Kampagnen-ID.
-	 * @param string $surface registration|thankyou|webinar.
+	 * @param string $surface registration|thankyou|webinar|replay|closed.
 	 * @param string $find    Aktueller Text, verbatim.
 	 * @param string $value   Neuer Text, verbatim (nur fuer das Ziel saniert).
 	 * @param bool   $all     Alle woertlichen Treffer ausserhalb der Shortcodes ersetzen.
@@ -10493,13 +12130,12 @@ class WI_Capability_Kernel {
 	 * @return array
 	 */
 	private static function replace_text_page_code( $id, $surface, $find, $value, $all, $confirm ) {
-		if ( ! function_exists( 'wi_fea_surface_post' ) && ! function_exists( 'wi_gb_page_id' ) ) {
+		if ( ! function_exists( 'wi_surface_post_id' ) && ! function_exists( 'wi_gb_page_id' ) ) {
 			return self::error( 'Page access is not available.', 'error' );
 		}
-		$page_surface = ( 'thankyou' === $surface ) ? 'thankyou' : 'registration';
-		$pid          = function_exists( 'wi_fea_surface_post' ) ? (int) wi_fea_surface_post( $id, $surface ) : 0;
-		if ( $pid < 1 ) {
-			$pid = function_exists( 'wi_gb_page_id' ) ? (int) wi_gb_page_id( $id, $page_surface ) : 0;
+		$pid = function_exists( 'wi_surface_post_id' ) ? (int) wi_surface_post_id( $id, $surface ) : 0;
+		if ( $pid < 1 && function_exists( 'wi_gb_page_id' ) ) {
+			$pid = (int) wi_gb_page_id( $id, $surface );
 		}
 		if ( $pid < 1 ) {
 			return self::error( sprintf( 'Campaign %d has no %s page.', $id, $surface ), 'not_found' );
@@ -10511,7 +12147,7 @@ class WI_Capability_Kernel {
 			// nichts zu ersetzen — ehrlich sagen WO der Text liegt, statt nur "kein Inhalt".
 			$builder = self::page_code_builder_name( $pid );
 			if ( '' !== $builder ) {
-				return self::error( sprintf( 'This %1$s page is built with %2$s, which keeps its layout outside the page content — I cannot change its text from here. Open the page in %2$s itself to edit that line. Nothing was changed.', $surface, $builder ), 'builder_owned' );
+				return self::error( sprintf( 'This %1$s page is built with %2$s, which keeps its layout outside the page content. The block tools cannot change its text from here. Open the page in %2$s itself to edit that line, or say yes and I try it through the abilities of %2$s: wi_list_abilities shows what %2$s offers on this site. Nothing was changed.', $surface, $builder ), 'builder_owned' );
 			}
 			return self::error( sprintf( 'The %s page of this campaign has no content to change.', $surface ), 'not_found' );
 		}
@@ -10652,7 +12288,7 @@ class WI_Capability_Kernel {
 		$updated = wp_update_post(
 			array(
 				'ID'           => $pid,
-				'post_content' => $expected,
+				'post_content' => wp_slash( (string) $expected ),
 			),
 			true
 		);
@@ -11141,6 +12777,19 @@ class WI_Capability_Kernel {
 	 * @param int   $pos     Byte-Position.
 	 * @return array|null
 	 */
+	/**
+	 * Public name of the editor that owns a page's layout, '' when none does.
+	 *
+	 * The same detection the kernel's own honest message uses, exposed for the editor door
+	 * (inc/wi-editor-abilities.php): one list of builders, not two that could drift apart.
+	 *
+	 * @param int $pid Page id.
+	 * @return string Builder name or ''.
+	 */
+	public static function page_builder_name( $pid ) {
+		return self::page_code_builder_name( $pid );
+	}
+
 	/**
 	 * Name the page builder that owns a page's layout, if any (Prüfer-Fund NIEDRIG 2026-10-15).
 	 *
@@ -12222,7 +13871,7 @@ class WI_Capability_Kernel {
 		);
 	}
 
-	/** The five checklist targets, in the menu order the host sees. */
+	/** The two checklist targets, in the menu order the host sees. */
 	private static function regenerate_texts_catalog() {
 		// Prüfer-Fund HOCH (2026-10-14): hier standen fünf Punkte (registration/thankyou/mails/
 		// title/room) — aber der Texter (merge_content_into_template) füllt NUR Felder aus
@@ -12271,7 +13920,7 @@ class WI_Capability_Kernel {
 	}
 
 	/**
-	 * Normalise the host's checklist answer to the five known targets.
+	 * Normalise the host's checklist answer to the known checklist targets.
 	 *
 	 * Accepts a list or a comma/space separated string, "all" expands to every target, unknown
 	 * words are dropped (never guessed) — an empty result makes the caller refuse honestly.
@@ -12469,7 +14118,7 @@ class WI_Capability_Kernel {
 		$written     = wp_update_post(
 			array(
 				'ID'           => $pid,
-				'post_content' => $new_content,
+				'post_content' => wp_slash( (string) $new_content ),
 			),
 			true
 		);
@@ -12525,9 +14174,9 @@ class WI_Capability_Kernel {
 		if ( ! is_object( $data ) ) {
 			return array( 'status' => 'no_page' );
 		}
-		$pid = function_exists( 'wi_gb_page_id' ) ? (int) wi_gb_page_id( $id, 'thankyou' ) : 0;
-		if ( $pid < 1 && function_exists( 'wi_fea_surface_post' ) ) {
-			$pid = (int) wi_fea_surface_post( $id, 'thankyou' );
+		$pid = function_exists( 'wi_surface_post_id' ) ? (int) wi_surface_post_id( $id, 'thankyou' ) : 0;
+		if ( $pid < 1 && function_exists( 'wi_gb_page_id' ) ) {
+			$pid = (int) wi_gb_page_id( $id, 'thankyou' );
 		}
 		if ( $pid < 1 && ! empty( $data->custom_thankyou_page ) ) {
 			$pid = (int) $data->custom_thankyou_page;
@@ -12967,16 +14616,95 @@ class WI_Capability_Kernel {
 	 * @param string[] $changed_keys Raw campaign field keys that really changed.
 	 * @return string
 	 */
+	/**
+	 * The ONE line for a fact change: what changed and where it shows. One sentence, under
+	 * 140 characters, no explanation (Tobias 2026-11-07: "DAS ist zuviel").
+	 *
+	 * The detailed list stays in fact_change_places(); this is the line a host reads.
+	 *
+	 * @param string[] $changed_keys Raw campaign field keys that really changed.
+	 * @return string
+	 */
 	private static function fact_change_line( $changed_keys ) {
-		$places = self::fact_change_places( $changed_keys );
-		if ( empty( $places ) ) {
+		$keys = array_map( 'strval', (array) $changed_keys );
+		if ( empty( $keys ) ) {
 			return '';
 		}
-		return sprintf(
-			/* translators: %s: list of the places where the changed fact shows */
-			__( 'This is where the changed fact shows: %s. I changed only that fact — your texts stand as they were. Say which parts I should write around it (registration, e-mails) and I will re-write exactly those.', 'webinar-ignition' ),
-			implode( '; ', $places )
-		);
+
+		$has = static function ( $group_keys ) use ( $keys ) {
+			return ! empty( array_intersect( $keys, $group_keys ) );
+		};
+		$has_mail = false;
+		foreach ( $keys as $key ) {
+			if ( 0 === strpos( $key, 'email_' ) ) {
+				$has_mail = true;
+			}
+		}
+
+		$labels = array();
+		$places = array();
+
+		if ( $has( array( 'start_date', 'start_time', 'start_timezone', 'start_offset', 'duration_minutes', 'schedule', 'webinar_date', 'webinar_start_time', 'webinar_timezone', 'webinar_start_duration' ) ) ) {
+			$labels[] = __( 'date and time', 'webinar-ignition' );
+			$places[] = __( 'registration page', 'webinar-ignition' );
+			$places[] = __( 'thank-you page', 'webinar-ignition' );
+			$places[] = __( 'reminder emails', 'webinar-ignition' );
+		}
+		if ( $has( array( 'title', 'webinarURLName2', 'appname' ) ) ) {
+			$labels[] = __( 'the title', 'webinar-ignition' );
+			$places[] = __( 'every text that quotes it', 'webinar-ignition' );
+		}
+		if ( $has( array( 'host', 'webinar_host' ) ) ) {
+			$labels[] = __( 'the host', 'webinar-ignition' );
+			$places[] = __( 'host line on the pages and in the mails', 'webinar-ignition' );
+		}
+		if ( $has( array( 'webinar_desc', 'cd_headline', 'lp_main_headline', 'lp_sales_copy', 'lp_host_info', 'lp_offer_description' ) ) ) {
+			$labels[] = __( 'the registration texts', 'webinar-ignition' );
+		}
+		if ( $has( array( 'ty_ticket_headline', 'ty_ticket_subheadline', 'ty_cta_html', 'tycd_countdown' ) ) ) {
+			$labels[] = __( 'the thank-you texts', 'webinar-ignition' );
+		}
+		if ( $has_mail ) {
+			$labels[] = __( 'the emails', 'webinar-ignition' );
+		}
+		if ( $has( array( 'webinar_info_block_title', 'webinar_info_block_eventtitle', 'webinar_info_block_desc', 'webinar_info_block_host' ) ) ) {
+			$labels[] = __( 'the room text', 'webinar-ignition' );
+		}
+
+		$labels = array_values( array_unique( $labels ) );
+		$places = array_values( array_unique( $places ) );
+		if ( empty( $labels ) ) {
+			return '';
+		}
+
+		$len = static function ( $text ) {
+			return function_exists( 'mb_strlen' ) ? mb_strlen( $text ) : strlen( $text );
+		};
+
+		/* translators: %s: what changed, e.g. "date and time". */
+		$line = sprintf( __( 'Changed: %s.', 'webinar-ignition' ), implode( ', ', $labels ) );
+
+		// Add places only while the whole line still fits; whole places, never half a word.
+		$place_txt = '';
+		foreach ( $places as $place ) {
+			$candidate_places = ( '' === $place_txt ) ? $place : $place_txt . ', ' . $place;
+			/* translators: %s: comma-separated places that show the changed fact. */
+			$candidate = $line . ' ' . sprintf( __( 'Shown on: %s.', 'webinar-ignition' ), $candidate_places );
+			if ( $len( $candidate ) >= 140 ) {
+				break;
+			}
+			$place_txt = $candidate_places;
+		}
+		if ( '' !== $place_txt ) {
+			/* translators: %s: comma-separated places that show the changed fact. */
+			$line .= ' ' . sprintf( __( 'Shown on: %s.', 'webinar-ignition' ), $place_txt );
+		}
+
+		if ( $len( $line ) >= 140 ) {
+			$line = function_exists( 'mb_substr' ) ? mb_substr( $line, 0, 137 ) : substr( $line, 0, 137 );
+		}
+
+		return $line;
 	}
 
 	/**
@@ -13090,7 +14818,10 @@ class WI_Capability_Kernel {
 			$pages = function_exists( 'wi_reg_hero_animation_target_pages' ) ? wi_reg_hero_animation_target_pages( $id ) : array();
 		}
 		if ( empty( $pages ) ) {
-			$fallback = function_exists( 'wi_gb_page_id' ) ? (int) wi_gb_page_id( $id, 'registration' ) : 0;
+			$fallback = function_exists( 'wi_surface_post_id' ) ? (int) wi_surface_post_id( $id, 'registration' ) : 0;
+			if ( $fallback < 1 && function_exists( 'wi_gb_page_id' ) ) {
+				$fallback = (int) wi_gb_page_id( $id, 'registration' );
+			}
 			if ( $fallback > 0 ) {
 				$pages = array( $fallback );
 			}
@@ -13640,7 +15371,14 @@ class WI_Capability_Kernel {
 		$leads_table = ( function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $data ) )
 			? $wpdb->prefix . 'webinarignition_leads_evergreen'
 			: $wpdb->prefix . 'webinarignition_leads';
-		$out['registrants'] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM `{$leads_table}` WHERE app_id = %d", $id ) ); // phpcs:ignore WordPress.DB
+		// #leads-count (2026-10-27): the overview says how many registrants the LIST covers, with
+		// exactly the filter wi_list_leads uses, so the two numbers can never disagree again. What
+		// the console tile counts (UI/partials/webinar-dashboard-row.php) is the same set. The
+		// whole table, bounced addresses included, stays visible as registrants_all, so nothing
+		// that used to be readable here is gone.
+		$bounce_sql         = self::leads_table_has_bounce_column( $leads_table ) ? ' AND ( email_bounced = 0 OR email_bounced IS NULL )' : '';
+		$out['registrants'] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM `{$leads_table}` WHERE app_id = %d{$bounce_sql}", $id ) ); // phpcs:ignore WordPress.DB
+		$out['registrants_all'] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM `{$leads_table}` WHERE app_id = %d", $id ) ); // phpcs:ignore WordPress.DB
 
 		$out['licence'] = array(
 			'plan'        => function_exists( 'wi_plan_slug' ) ? wi_plan_slug() : 'unknown',
@@ -13661,6 +15399,448 @@ class WI_Capability_Kernel {
 	}
 
 	/**
+	 * #Editor-Abilities (Tobias 2026-11-07): the READ side of the third door.
+	 *
+	 * A page built by Elementor, Divi, Thrive, Oxygen, Beaver Builder, OptimizePress or
+	 * WPBakery keeps its layout outside post_content, so the block tools cannot reach it and
+	 * the agent used to answer "go and edit it in Elementor". WordPress carries the Abilities
+	 * API, and those editors register their own abilities there. This tool answers three
+	 * things in one call: which editor owns the page, whether that editor is switched on, and
+	 * what it offers here (name, label, short description, argument names, destructive flag).
+	 *
+	 * @param array $args Tool args: campaign_id, surface, search.
+	 * @return array
+	 */
+	public static function tool_list_abilities( $args ) {
+		$campaign_id = isset( $args['campaign_id'] ) ? absint( $args['campaign_id'] ) : 0;
+		$surface     = isset( $args['surface'] ) ? sanitize_key( (string) $args['surface'] ) : 'registration';
+		if ( ! in_array( $surface, array( 'registration', 'thankyou', 'webinar', 'replay', 'closed' ), true ) ) {
+			$surface = 'registration';
+		}
+		$search = isset( $args['search'] ) ? (string) $args['search'] : '';
+
+		$page_id = self::ability_surface_page_id( $campaign_id, $surface );
+
+		if ( ! function_exists( 'wi_page_editor' ) || ! function_exists( 'wi_editor_ability_list' ) ) {
+			return self::error( 'This plugin version does not carry the editor door yet. The page can still be edited in its own editor.', 'unavailable' );
+		}
+
+		$editor = wi_page_editor( $page_id );
+		// #OhneSeite (2026-11-08): without a page there is no editor to name, but there is still
+		// a real question, namely what this site offers at all. Asking for a campaign id and
+		// answering three core abilities taught the agent the wrong thing.
+		$site_wide = ( $page_id < 1 );
+		$list      = wi_editor_ability_list( isset( $editor['key'] ) ? $editor['key'] : 'unknown', $search, $site_wide );
+
+		$note = 'Name one of these to the host, then run it with wi_apply_ability and the exact name.';
+		if ( $site_wide ) {
+			$note = 'No campaign page was named, so this list spans every editor door this site allows (core, elementor, gutenberg, oxygen, divi, thrive, wpbakery). Only namespaces of ACTIVE plugins appear, so an editor that is switched off shows nothing here. Pass a campaign_id to narrow the list to the editor that owns that page; a site-wide ability runs only for an administrator and, when its name says create, update or mutate, only after a yes.';
+			if ( empty( $list['abilities'] ) ) {
+				$note = 'No campaign page was named and no editor plugin of this site registers an ability, so this list is empty. Pass a campaign_id to see the abilities of the editor that owns that page, or switch the editor on first.';
+			}
+		} elseif ( empty( $list['abilities'] ) ) {
+			$note = sprintf( 'The editor of this page (%s) offers no ability here, so the page has to be edited in %s itself.', isset( $editor['label'] ) ? $editor['label'] : 'that editor', isset( $editor['label'] ) ? $editor['label'] : 'its editor' );
+		} elseif ( ! empty( $list['capped'] ) ) {
+			$note = sprintf( 'This list is capped at %d of %d abilities. Narrow it with search, then run one with wi_apply_ability and the exact name.', count( $list['abilities'] ), (int) $list['total'] );
+		}
+
+		return self::ok(
+			array(
+				'campaign_id'   => $campaign_id,
+				'surface'       => $surface,
+				'page_id'       => $page_id,
+				'page_editor'   => array(
+					'key'   => isset( $editor['key'] ) ? (string) $editor['key'] : 'unknown',
+					'label' => isset( $editor['label'] ) ? (string) $editor['label'] : 'Unknown editor',
+				),
+				'editor_active' => ! empty( $editor['active'] ),
+				'api'           => ! empty( $list['api'] ),
+				'scope'         => ! empty( $list['scope'] ) ? (string) $list['scope'] : 'page',
+				'abilities'     => isset( $list['abilities'] ) ? $list['abilities'] : array(),
+				'total'         => isset( $list['total'] ) ? (int) $list['total'] : 0,
+				'capped'        => ! empty( $list['capped'] ),
+				'note'          => $note,
+			)
+		);
+	}
+
+	/**
+	 * #Editor-Abilities (Tobias 2026-11-07): the WRITE side of the third door.
+	 *
+	 * Runs ONE ability of the editor that owns the page, after wi_list_abilities named it.
+	 * The order of the checks is the point: namespace first (another plugin's door is not
+	 * ours), then the destructive name, then the rights on this page, then the host's
+	 * confirmation for anything site-wide, and only then the call itself. Afterwards the page
+	 * is read back, so "changed" is a measurement and not a claim.
+	 *
+	 * @param array $args Tool args: name, args, campaign_id, surface, confirm.
+	 * @return array
+	 */
+	public static function tool_apply_ability( $args ) {
+		$name        = isset( $args['name'] ) ? trim( (string) $args['name'] ) : '';
+		$campaign_id = isset( $args['campaign_id'] ) ? absint( $args['campaign_id'] ) : 0;
+		$surface     = isset( $args['surface'] ) ? sanitize_key( (string) $args['surface'] ) : 'registration';
+		if ( ! in_array( $surface, array( 'registration', 'thankyou', 'webinar', 'replay', 'closed' ), true ) ) {
+			$surface = 'registration';
+		}
+		$confirm     = ! empty( $args['confirm'] );
+
+		if ( '' === $name ) {
+			return self::error( 'An ability name is required. Call wi_list_abilities first: it returns the exact names this site accepts.', 'missing_name' );
+		}
+
+		// #ArgsAlsText (2026-11-07): a model often sends its arguments as a JSON string. That is
+		// not "no arguments": it is decoded. A value that is not an object is refused instead of
+		// being dropped silently, because running the ability with nothing would report a change
+		// that was never asked for. A blank string carries no arguments at all.
+		$raw_args = isset( $args['args'] ) ? $args['args'] : array();
+		if ( is_array( $raw_args ) ) {
+			$call_args = $raw_args;
+		} elseif ( is_string( $raw_args ) ) {
+			$call_args = array();
+			if ( '' !== trim( $raw_args ) ) {
+				$decoded = json_decode( $raw_args, true );
+				if ( ! is_array( $decoded ) ) {
+					self::ability_audit_refusal( $name, $campaign_id, 0, 'invalid_args' );
+					return self::error( 'The "args" value must be an object. Nothing was changed.', 'invalid_args' );
+				}
+				$call_args = $decoded;
+			}
+		} elseif ( null === $raw_args ) {
+			$call_args = array();
+		} else {
+			self::ability_audit_refusal( $name, $campaign_id, 0, 'invalid_args' );
+			return self::error( 'The "args" value must be an object. Nothing was changed.', 'invalid_args' );
+		}
+
+		// The page this call is checked against and read back from, resolved before the first
+		// refusal so every rejection can name that page in its audit line.
+		$page_id = $campaign_id > 0 ? self::ability_surface_page_id( $campaign_id, $surface ) : 0;
+
+		// (a) The namespace decides whose door this is. A shop ability belongs to the shop and
+		// a WebinarIgnition ability belongs to the campaign tools; running either one through
+		// an editor call would hide what really happened from the host.
+		if ( ! function_exists( 'wi_ability_namespace_allowed' ) || ! wi_ability_namespace_allowed( $name ) ) {
+			self::ability_audit_refusal( $name, $campaign_id, $page_id, 'namespace_denied' );
+			return self::error(
+				sprintf(
+					'The ability "%1$s" belongs to another door, so this call does not run it: the editor door only carries elementor/, gutenberg/, oxygen/, divi/, thrive/, wpbakery/ and core/. A campaign task belongs to the WebinarIgnition tools (wi_list_tools lists them, wi_list_abilities names the page editor), and a shop task belongs to the shop itself. Nothing was changed.',
+					$name
+				),
+				'namespace_denied'
+			);
+		}
+
+		// (b) A removing ability cannot be read back and cannot be offered as a small change.
+		if ( function_exists( 'wi_ability_is_destructive' ) && wi_ability_is_destructive( $name ) ) {
+			self::ability_audit_refusal( $name, $campaign_id, $page_id, 'destructive_denied' );
+			return self::error(
+				sprintf(
+					'The ability "%1$s" removes or clears something, and nothing on this door removes anything. Open the editor itself for that, or ask the host which single item may go, and name that editor in the same sentence. Nothing was changed.',
+					$name
+				),
+				'destructive_denied'
+			);
+		}
+
+		// (h) An older WordPress has no Abilities API. Say so with the version instead of dying.
+		if ( ! function_exists( 'wp_get_ability' ) ) {
+			return self::error( 'This site\'s WordPress is older than 7.0 and has no Abilities API, so an editor\'s abilities cannot be called here. The page can still be edited in its own editor, and where the content is blocks the block tools still work.', 'no_abilities_api' );
+		}
+
+		$ability = wp_get_ability( $name );
+		if ( ! is_object( $ability ) || ! method_exists( $ability, 'execute' ) ) {
+			self::ability_audit_refusal( $name, $campaign_id, $page_id, 'unknown_ability' );
+			return self::error( sprintf( 'This site has no ability called "%s". Call wi_list_abilities to see the names that exist here.', $name ), 'unknown_ability' );
+		}
+
+		// (c) Rights. A page-scoped call needs the right to edit THAT page; a site-wide one
+		// needs the administrator right the whole kernel already demands.
+		// #Seitenaufloeser (2026-11-07): the surface names the page this call is checked against
+		// and read back from. An ability that carries its own page id could write somewhere else,
+		// and the read-back would then report "did not change" about a page that was never the
+		// target. A contradicting value is refused instead of being checked on the wrong page.
+		if ( $page_id > 0 ) {
+			foreach ( array( 'post_id', 'page_id' ) as $wi_apply_page_arg ) {
+				if ( isset( $call_args[ $wi_apply_page_arg ] ) && is_scalar( $call_args[ $wi_apply_page_arg ] )
+					&& absint( $call_args[ $wi_apply_page_arg ] ) > 0
+					&& absint( $call_args[ $wi_apply_page_arg ] ) !== $page_id ) {
+					return self::error(
+						sprintf(
+							'The ability "%1$s" is asked for page %2$d in its args, but the %3$s surface of campaign %4$d is page %5$d. Pass the same page in both places, or leave the page out of args and let surface decide. Nothing was changed.',
+							$name,
+							absint( $call_args[ $wi_apply_page_arg ] ),
+							$surface,
+							$campaign_id,
+							$page_id
+						),
+						'invalid_value'
+					);
+				}
+			}
+		}
+		if ( $page_id > 0 ) {
+			if ( ! current_user_can( 'edit_post', $page_id ) ) {
+				self::ability_audit_refusal( $name, $campaign_id, $page_id, 'forbidden' );
+				return self::error( sprintf( 'This account may not edit page %d, so the ability "%s" is not run for it. Nothing was changed.', $page_id, $name ), 'forbidden' );
+			}
+			// The same edit lock every other page writer honours.
+			$dirty = self::guard_admin_dirty( $campaign_id, $confirm );
+			if ( null !== $dirty ) {
+				return $dirty;
+			}
+		} elseif ( ! current_user_can( 'manage_options' ) ) {
+			self::ability_audit_refusal( $name, $campaign_id, $page_id, 'forbidden' );
+			return self::error( 'This account may not run a site-wide ability. Nothing was changed.', 'forbidden' );
+		}
+
+		// (d) Site-wide changes and a create/update/mutate without a page need the host's yes.
+		$needs_confirm = false;
+		if ( function_exists( 'wi_ability_is_global_change' ) && wi_ability_is_global_change( $name ) ) {
+			$needs_confirm = true;
+		}
+		// #OhneSeite (2026-11-07): "mutate" writes a whole block tree and can name a template in
+		// its args, so without a page there is nothing this call is checked against.
+		if ( $page_id < 1 && ( false !== strpos( $name, 'create' ) || false !== strpos( $name, 'update' ) || false !== strpos( $name, 'mutate' ) ) ) {
+			$needs_confirm = true;
+		}
+		if ( $needs_confirm && ! $confirm ) {
+			self::ability_audit_refusal( $name, $campaign_id, $page_id, 'needs_confirm' );
+			return self::error(
+				sprintf(
+					'The ability "%1$s" changes something site-wide (a template, a part, the navigation or the styles), or it creates/updates without a page, so it needs the host\'s yes first. Say in one sentence what it will change, then call again with confirm:true. Nothing was changed.',
+					$name
+				),
+				'needs_confirm'
+			);
+		}
+
+		// What the page looks like BEFORE the call, so "changed" is measured, not assumed.
+		// The content itself is the measure (post_content and post_title, raw): a write into a
+		// template, a reusable pattern or the global styles leaves this page untouched, and a
+		// wp_update_post without a content change only moves the timestamp.
+		$readback_page   = $page_id;
+		$before_modified = '';
+		$before_blocks   = 0;
+		$before_content  = '';
+		$before_title    = '';
+		if ( $readback_page > 0 ) {
+			$before_modified = (string) get_post_field( 'post_modified_gmt', $readback_page, 'raw' );
+			$before_blocks   = self::ability_block_count( $readback_page );
+			$before_content  = (string) get_post_field( 'post_content', $readback_page, 'raw' );
+			$before_title    = (string) get_post_field( 'post_title', $readback_page, 'raw' );
+		}
+
+		// (e) The ability checks its own permissions, then runs with the arguments as given.
+		$allowed = method_exists( $ability, 'check_permissions' ) ? $ability->check_permissions( $call_args ) : true;
+		if ( true !== $allowed ) {
+			$why = is_wp_error( $allowed )
+				? $allowed->get_error_message()
+				: 'the account behind this call is not allowed to use that ability';
+			self::record_audit(
+				'apply_ability',
+				array(
+					'name'        => $name,
+					'campaign_id' => $campaign_id,
+					'page_id'     => $page_id,
+					'ok'          => false,
+					'error'       => (string) $why,
+				)
+			);
+			return self::error( sprintf( 'The ability "%1$s" refused this call itself: %2$s. Nothing was changed by it.', $name, $why ), 'ability_denied' );
+		}
+
+		$result = $ability->execute( $call_args );
+
+		// #FehlerIstKeinErfolg (2026-11-07): the Abilities API answers a validation error, a
+		// rights error or a failing callback with WP_Error, and a filter that ends the call
+		// early with null. Both used to travel back as ok:true with the error object as
+		// "result", so MCP reported isError:false and the agent told the host about a change
+		// that never happened.
+		if ( is_wp_error( $result ) ) {
+			$failure = $result->get_error_message();
+			self::record_audit(
+				'apply_ability',
+				array(
+					'name'        => $name,
+					'campaign_id' => $campaign_id,
+					'page_id'     => $page_id,
+					'ok'          => false,
+					'error'       => (string) $failure,
+				)
+			);
+			return self::error(
+				sprintf( 'The ability "%1$s" failed: %2$s. Nothing on the page was changed by this call.', $name, $failure ),
+				'ability_error'
+			);
+		}
+		if ( null === $result ) {
+			self::ability_audit_refusal( $name, $campaign_id, $page_id, 'ability_empty' );
+			return self::error(
+				sprintf( 'The ability "%s" returned nothing at all. It gave no answer, so this answer does not say that anything changed; read the page back before you describe it.', $name ),
+				'ability_empty'
+			);
+		}
+
+		// (f) Read back, always. changed compares the content of the page before and after; the
+		// timestamps ride along as evidence and decide nothing. A silent no-op is never success.
+		$changed         = false;
+		$after_modified  = '';
+		$after_blocks    = 0;
+		$content_changed = false;
+		$title_changed   = false;
+		$readback_reason = 'No page is attached to this call, so there is nothing to read back. The ability answer is the result.';
+		if ( $readback_page > 0 ) {
+			clean_post_cache( $readback_page );
+			$after_modified  = (string) get_post_field( 'post_modified_gmt', $readback_page, 'raw' );
+			$after_blocks    = self::ability_block_count( $readback_page );
+			$content_changed = ( (string) get_post_field( 'post_content', $readback_page, 'raw' ) !== $before_content );
+			$title_changed   = ( (string) get_post_field( 'post_title', $readback_page, 'raw' ) !== $before_title );
+			$changed         = ( $content_changed || $title_changed );
+			$readback_reason = $changed
+				? ''
+				: sprintf( 'Page %d did not change: its post_content and post_title are the same as before the call. A write into a template, a reusable pattern or the global styles does not touch this page.', $readback_page );
+		}
+
+		// (g) One audit entry per call, with the name, the page and the outcome.
+		self::record_audit(
+			'apply_ability',
+			array(
+				'name'        => $name,
+				'campaign_id' => $campaign_id,
+				'page_id'     => $page_id,
+				'changed'     => $changed,
+				'ok'          => ! is_wp_error( $result ),
+			)
+		);
+
+		$out = array(
+			'name'        => $name,
+			'args'        => $call_args,
+			'campaign_id' => $campaign_id,
+			'surface'     => $surface,
+			'page_id'     => $page_id,
+			'changed'     => $changed,
+			'result'      => $result,
+		);
+		if ( $readback_page > 0 ) {
+			$out['read_back'] = array(
+				'page_id'         => $readback_page,
+				'modified_gmt'    => $after_modified,
+				'modified_before' => $before_modified,
+				'modified_after'  => $after_modified,
+				'blocks'          => $after_blocks,
+				'blocks_before'   => $before_blocks,
+				'content_changed' => $content_changed,
+				'title_changed'   => $title_changed,
+			);
+		}
+		// The ability's own word ("changed", "success") rides next to the measurement, so the
+		// agent sees both and can tell a self-report from a read-back of the page.
+		$ability_report = array();
+		if ( is_array( $result ) ) {
+			foreach ( array( 'changed', 'success' ) as $report_key ) {
+				if ( array_key_exists( $report_key, $result ) ) {
+					$ability_report[ $report_key ] = $result[ $report_key ];
+				}
+			}
+		}
+		if ( ! empty( $ability_report ) ) {
+			$out['ability_report'] = $ability_report;
+		}
+		if ( '' !== $readback_reason ) {
+			$out['changed_reason'] = $readback_reason;
+		}
+
+		return self::ok( $out );
+	}
+
+	/**
+	 * One audit line for a refusal in tool_apply_ability (ok false, the code, never the arguments).
+	 *
+	 * @param string $name        Ability name.
+	 * @param int    $campaign_id Campaign id.
+	 * @param int    $page_id     Page id, 0 when the call has none.
+	 * @param string $code        Refusal code from the answer.
+	 * @return void
+	 */
+	private static function ability_audit_refusal( $name, $campaign_id, $page_id, $code ) {
+		self::record_audit(
+			'apply_ability',
+			array(
+				'name'        => (string) $name,
+				'campaign_id' => absint( $campaign_id ),
+				'page_id'     => absint( $page_id ),
+				'ok'          => false,
+				'error'       => (string) $code,
+			)
+		);
+	}
+
+	/**
+	 * Page id of one campaign surface, through the same resolver the page readers and writers use.
+	 *
+	 * All five surfaces (registration, thankyou, webinar, replay, closed) resolve through
+	 * wi_surface_post_id(); wi_gb_page_id() is the fallback when that helper is not loaded.
+	 *
+	 * @param int    $campaign_id Campaign id.
+	 * @param string $surface     registration | thankyou | webinar | replay | closed.
+	 * @return int Page id, or 0.
+	 */
+	private static function ability_surface_page_id( $campaign_id, $surface ) {
+		$campaign_id = absint( $campaign_id );
+		$surface     = (string) $surface;
+		if ( $campaign_id < 1 ) {
+			return 0;
+		}
+		$pid = function_exists( 'wi_surface_post_id' ) ? (int) wi_surface_post_id( $campaign_id, $surface ) : 0;
+		if ( $pid < 1 && function_exists( 'wi_gb_page_id' ) ) {
+			$pid = (int) wi_gb_page_id( $campaign_id, $surface );
+		}
+		return $pid > 0 ? (int) $pid : 0;
+	}
+
+	/**
+	 * How many blocks does a page carry (nested ones counted, so an inner edit is visible)?
+	 *
+	 * @param int $page_id Page id.
+	 * @return int
+	 */
+	private static function ability_block_count( $page_id ) {
+		$content = get_post_field( 'post_content', (int) $page_id, 'raw' );
+		if ( ! is_string( $content ) || '' === $content ) {
+			return 0;
+		}
+		if ( ! function_exists( 'parse_blocks' ) ) {
+			return (int) substr_count( $content, '<!-- wp:' );
+		}
+		return self::ability_count_block_list( parse_blocks( $content ) );
+	}
+
+	/**
+	 * Recursive block counter for ability_block_count().
+	 *
+	 * @param array $blocks parse_blocks() result.
+	 * @return int
+	 */
+	private static function ability_count_block_list( $blocks ) {
+		$count = 0;
+		foreach ( (array) $blocks as $block ) {
+			if ( ! is_array( $block ) ) {
+				continue;
+			}
+			$name = isset( $block['blockName'] ) ? (string) $block['blockName'] : '';
+			if ( '' !== $name ) {
+				$count++;
+			}
+			if ( ! empty( $block['innerBlocks'] ) ) {
+				$count += self::ability_count_block_list( $block['innerBlocks'] );
+			}
+		}
+		return $count;
+	}
+
+	/**
 	 * Read a campaign's registrants (name, email, attended, purchased, utm). License-gated on
 	 * export_leads — the same wall as the CSV export in the live console.
 	 *
@@ -13677,7 +15857,10 @@ class WI_Capability_Kernel {
 			return self::error( sprintf( 'Webinar %d not found.', $id ) );
 		}
 
-		if ( function_exists( 'wi_license_can_export_leads' ) && ! wi_license_can_export_leads() ) {
+		if ( ! wi_export_is_allowed() ) {
+			if ( wi_export_gate_is_broken() ) {
+				return self::error( 'The registrant export is switched off right now because a plugin file did not load. Upload the plugin files of this version once more and it works again.', 'internal' );
+			}
 			return self::license_required_error( 'export_leads', __( 'Registrant export', 'webinar-ignition' ) );
 		}
 
@@ -13685,9 +15868,33 @@ class WI_Capability_Kernel {
 		$leads_table = ( function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $data ) )
 			? $wpdb->prefix . 'webinarignition_leads_evergreen'
 			: $wpdb->prefix . 'webinarignition_leads';
-		$limit = min( 200, max( 1, (int) ( isset( $args['limit'] ) ? $args['limit'] : 50 ) ) );
-		$count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM `{$leads_table}` WHERE app_id = %d", $id ) ); // phpcs:ignore WordPress.DB
-		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT ID, hash_ID, name, email, phone, created, event, replay, trk2, trk1 FROM `{$leads_table}` WHERE app_id = %d AND ( email_bounced = 0 OR email_bounced IS NULL ) ORDER BY ID DESC LIMIT %d", $id, $limit ) ); // phpcs:ignore WordPress.DB
+		$limit  = min( 200, max( 1, (int) ( isset( $args['limit'] ) ? $args['limit'] : 50 ) ) );
+		$offset = isset( $args['offset'] ) ? absint( $args['offset'] ) : 0;
+
+		// #leads-count (2026-10-27): ONE filter for count and list.
+		//
+		// Measured on a live site: 72 registrations reported, the list empty. The counter counted
+		// every row (COUNT(*)) while the list also skipped bounced addresses and capped at 200
+		// with no offset, so the answer could say 72 and return nothing, and the 201st registrant
+		// was unreachable. Both sides now read the same WHERE clause, and the answer says where
+		// the list stands: count (behind this filter), returned (came back now), total_registrants
+		// (the whole table, bounced included, so nothing is silently hidden) and has_more.
+		//
+		// The bounce filter itself is the house rule, unchanged: the dashboard tile
+		// (UI/partials/webinar-dashboard-row.php), the CSV export (inc/callback3.php) and the
+		// funnel stats (inc/wi-funnel-stats.php) all count and list the same way. The list here
+		// was the only place that read the number and the rows from two different rules.
+		// A table from before inc/wi-mail-bounce.php added the column would answer "Unknown
+		// column" for every row. Fall back to the plain id filter there instead of returning an
+		// empty list that looks like "no registrants at all". The extra clause carries no
+		// placeholder of its own, so the placeholder count stays exact for prepare() in both
+		// queries below.
+		$where_extra = self::leads_table_has_bounce_column( $leads_table )
+			? ' AND ( email_bounced = 0 OR email_bounced IS NULL )'
+			: '';
+		$count           = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM `{$leads_table}` WHERE app_id = %d{$where_extra}", $id ) ); // phpcs:ignore WordPress.DB
+		$total_any_state = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM `{$leads_table}` WHERE app_id = %d", $id ) ); // phpcs:ignore WordPress.DB
+		$rows            = $wpdb->get_results( $wpdb->prepare( "SELECT ID, hash_ID, name, email, phone, created, event, replay, trk2, trk1 FROM `{$leads_table}` WHERE app_id = %d{$where_extra} ORDER BY ID DESC LIMIT %d OFFSET %d", $id, $limit, $offset ) ); // phpcs:ignore WordPress.DB
 		$leads = array();
 		// Was jeder Lead gekauft hat (2026-10-20): eine Abfrage fuer die ganze Liste, kein N+1.
 		$spend = function_exists( 'wi_bridge_sales_by_lead' ) ? wi_bridge_sales_by_lead( $id ) : array();
@@ -13711,7 +15918,62 @@ class WI_Capability_Kernel {
 				);
 			}
 		}
-		return self::ok( array( 'id' => $id, 'count' => $count, 'returned' => count( $leads ), 'leads' => $leads ) );
+		$returned = count( $leads );
+		if ( $returned < 1 && $count > 0 ) {
+			// The number the host just heard about is above zero but this page is empty: say so
+			// instead of letting "count 72, 0 leads" read like a broken list. Only reachable when
+			// offset is past the end.
+			$note = sprintf(
+				'offset %d is past the last of the %d registrants this list covers (%d in the table including bounced addresses).',
+				$offset,
+				$count,
+				$total_any_state
+			);
+		} else {
+			$note = '';
+		}
+
+		$out = array(
+			'id'                => $id,
+			'count'             => $count,
+			'returned'          => $returned,
+			'limit'             => $limit,
+			'offset'            => $offset,
+			'total_registrants' => $total_any_state,
+			'has_more'          => ( $offset + $returned ) < $count,
+			'leads'             => $leads,
+		);
+		if ( '' !== $note ) {
+			$out['note'] = $note;
+		}
+		return self::ok( $out );
+	}
+
+	/**
+	 * Does the leads table carry the bounce column? (asked once per request)
+	 *
+	 * The column is created by inc/wi-mail-bounce.php and declared in inc/wi-schema-registry.php,
+	 * so on every current install it is there. This check exists for one case only: an install
+	 * whose leads table predates it. There a query filtered on email_bounced would fail, and the
+	 * caller would get an empty list that looks exactly like "no registrants", which is the very
+	 * confusion #leads-count is about.
+	 *
+	 * @param string $table Full table name.
+	 * @return bool
+	 */
+	private static function leads_table_has_bounce_column( $table ) {
+		static $cache = array();
+		$table        = (string) $table;
+		if ( isset( $cache[ $table ] ) ) {
+			return $cache[ $table ];
+		}
+
+		global $wpdb;
+		// phpcs:ignore WordPress.DB
+		$found             = $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM `{$table}` LIKE %s", 'email_bounced' ) );
+		$cache[ $table ]   = ( null !== $found && '' !== (string) $found );
+
+		return $cache[ $table ];
 	}
 
 	/**
@@ -15102,17 +17364,9 @@ class WI_Capability_Kernel {
 		} elseif ( $want_copy && ! $wi_copy_allowed && $wi_has_existing_copy
 			&& ( '' !== $topic || '' !== $audience || '' !== $goal ) ) {
 			// Der Fakt hat sich geaendert, der Host hat aber NICHT um neue Texte gebeten und es
-			// stehen schon welche da. Nichts wird angefasst; er hoert in EINER Zeile, was neu
-			// getextet werden KANN, und entscheidet selbst (wi_regenerate_texts, Checkliste).
-			$wi_offer_labels = array();
-			foreach ( array( 'registration', 'thankyou', 'mails', 'title', 'room' ) as $wi_offer_key ) {
-				$wi_offer_labels[] = self::regenerate_texts_label( $wi_offer_key );
-			}
-			$wi_copy_offer_notice = sprintf(
-				/* translators: %s: comma-separated list of the text parts that could be re-written */
-				__( 'I changed only what you said and left your texts exactly as they were. If you want them written around the new fact, tell me which parts: %s.', 'webinar-ignition' ),
-				implode( ', ', $wi_offer_labels )
-			);
+			// stehen schon welche da. Nichts wird angefasst; er hoert EINEN Satz und entscheidet
+			// selbst ueber den Chip (wi_regenerate_texts, Checkliste, Tobias 2026-11-07).
+			$wi_copy_offer_notice = __( 'Your texts stand as they were. Re-write them around the new fact?', 'webinar-ignition' );
 		} elseif ( $want_copy && ! empty( $changed ) ) {
 			$data->wi_text_conversion_booster = '1';
 		}
@@ -15203,6 +17457,10 @@ class WI_Capability_Kernel {
 		if ( ! $unchanged ) {
 			$verify = self::persist_and_verify_campaign( $id, $data, $data_before_diff, $changed, array( 'id', 'wi_text_conversion_booster' ) );
 			if ( ! $verify['ok'] ) {
+				// Same sentence as the configure path and the wp-admin save: one rule, one wording.
+				if ( ! empty( $verify['schedule_gaps'] ) ) {
+					return self::error( self::live_schedule_refusal_message( $verify['schedule_gaps'] ), 'missing_schedule' );
+				}
 				// #Axxx (2026-07-28): the in-memory diff said these fields changed, but a FRESH
 				// database read shows they did not persist. Say that plainly — never "gefixt".
 				return self::error(
@@ -15484,9 +17742,11 @@ class WI_Capability_Kernel {
 		// #Sprachwechsel: nur wenn der Host die Inhalte ausdrücklich in die neue Sprache ziehen
 		// wollte ($language gesetzt), übernimmt der neu geschriebene Titel. improve/create lassen
 		// $language leer — dort bleibt der Host-Titel unangetastet (sie tragen ihn selbst ein).
-		// #wi_regenerate_texts: der Host kann den Titel auch ÜBER DIE CHECKLISTE wählen ("title") —
-		// dann schreibt der Schreiber ihn, und der Aufrufer zieht dieselben Titel-Syncs nach.
-		$wi_title_wanted = ( '' !== (string) $language ) || in_array( 'title', (array) $targets, true );
+		// Der Titel wird nur beim Sprachwechsel uebernommen. Die fruehere Zusatzbedingung auf den
+		// Checklisten-Punkt "title" war seit dem ehrlichen Katalog unerreichbar: die Checkliste
+		// fuehrt "title" nicht mehr, weil der Texter den Titel nie neu liefert (Prüfer-Fund
+		// 2026-11-02, toter Zweig entfernt statt Wirkung vorzutaeuschen).
+		$wi_title_wanted = ( '' !== (string) $language );
 		if ( $wi_title_wanted && ! empty( $tpl['webinarURLName2'] ) && is_string( $tpl['webinarURLName2'] ) ) {
 			$new_title = self::finalize_agent_webinar_title( sanitize_text_field( wp_strip_all_tags( $tpl['webinarURLName2'] ) ), '' );
 			$new_title = isset( $new_title['title'] ) ? $new_title['title'] : '';
@@ -17251,6 +19511,14 @@ class WI_Capability_Kernel {
 				return self::error( $wi_can['message'] );
 			}
 		}
+		// #Import-Handover (Tobias 2026-10-29): the agent must not publish a replaced campaign by
+		// itself. Same gate as the dashboard; only a host answer on the dashboard lifts it.
+		if ( 'published' === $status && function_exists( 'wi_campaign_may_publish' ) ) {
+			$wi_handover_gate = wi_campaign_may_publish( $id, false );
+			if ( empty( $wi_handover_gate['ok'] ) ) {
+				return self::error( $wi_handover_gate['message'], 'superseded_campaign' );
+			}
+		}
 		self::snapshot( $id );
 		$before               = self::campaign_field_snapshot( $data );
 		$was                  = isset( $before->webinar_status ) ? (string) $before->webinar_status : '';
@@ -17559,10 +19827,16 @@ class WI_Capability_Kernel {
 			return self::error( 'A campaign id is required.' );
 		}
 		// License-gated exactly like the wp-admin export button; the kernel only delegates to the
-		// same gate, it does not build its own.
-		if ( function_exists( 'wi_license_can_export_leads' ) && ! wi_license_can_export_leads() ) {
+		// same gate, it does not build its own. Deny by default (inc/wi-export-gate.php).
+		if ( ! wi_export_is_allowed() ) {
+			if ( wi_export_gate_is_broken() ) {
+				return self::error(
+					'The registrant export is switched off right now because a plugin file did not load. Upload the plugin files of this version once more and it works again.',
+					'internal'
+				);
+			}
 			return self::error(
-				'Downloading your registrant list needs an active paid licence. Your registrants stay right here in this webinar — nothing is lost, and the download unlocks the moment your licence is active.',
+				'Downloading your registrant list needs an active paid licence. Your registrants stay in this webinar and nothing is lost. As soon as your licence is active, the download works.',
 				'license_required'
 			);
 		}
@@ -17647,6 +19921,37 @@ class WI_Capability_Kernel {
 			$limit = 50;
 		}
 
+		// Tobias 2026-11-09: "how many in total" is a SUM, not a list to add up. ids names the
+		// campaigns to sum (comma separated or an array), metrics narrows the answer to the
+		// numbers that were asked for. Both are optional and leave the old behaviour intact.
+		$ids = array();
+		if ( isset( $args['ids'] ) && '' !== $args['ids'] ) {
+			$raw_ids = is_array( $args['ids'] ) ? $args['ids'] : explode( ',', (string) $args['ids'] );
+			foreach ( $raw_ids as $raw_id ) {
+				$campaign_id = absint( $raw_id );
+				if ( $campaign_id > 0 ) {
+					$ids[ $campaign_id ] = $campaign_id;
+				}
+			}
+			$ids = array_slice( array_values( $ids ), 0, 200 );
+		}
+
+		$metric_all = array( 'registered', 'attended', 'replay', 'purchased', 'unique_emails', 'campaigns', 'rows_all', 'bounced', 'rows_without_campaign' );
+		$metrics    = $metric_all;
+		$asked_metrics = false;
+		if ( isset( $args['metrics'] ) && '' !== trim( is_array( $args['metrics'] ) ? implode( ',', $args['metrics'] ) : (string) $args['metrics'] ) ) {
+			$raw_metrics = is_array( $args['metrics'] ) ? $args['metrics'] : explode( ',', (string) $args['metrics'] );
+			$wanted      = array();
+			foreach ( $raw_metrics as $raw_metric ) {
+				$wanted[] = strtolower( trim( (string) $raw_metric ) );
+			}
+			$picked = array_values( array_intersect( $metric_all, $wanted ) );
+			if ( ! empty( $picked ) ) {
+				$metrics       = $picked;
+				$asked_metrics = true;
+			}
+		}
+
 		// Same floor as the Mini/Studio payload (wi_agent_funnel_insight_state): below this many
 		// people in the earlier step, a rate is not reported as a percent.
 		$min_sample = (int) apply_filters( 'wi_agent_funnel_min_sample', 20 );
@@ -17671,6 +19976,8 @@ class WI_Capability_Kernel {
 
 			return self::ok(
 				array(
+					'answer'              => self::funnel_stats_answer( $counts, 1 ),
+					'answer_line'         => self::funnel_stats_answer_line( $counts ),
 					'webinar_id'          => $id,
 					'range'               => 'lifetime',
 					'min_sample'          => $min_sample,
@@ -17688,6 +19995,49 @@ class WI_Capability_Kernel {
 			);
 		}
 
+		// A named list of campaigns: the SUM comes first in the answer, then one row per webinar.
+		if ( $id < 1 && ! empty( $ids ) ) {
+			$totals = function_exists( 'wi_funnel_totals' ) ? wi_funnel_totals( $ids ) : array();
+			$per    = function_exists( 'wi_funnel_counts_by_campaign' ) ? wi_funnel_counts_by_campaign( $ids ) : array();
+
+			$always = array( 'range', 'webinar_ids', 'unique_emails_exact', 'note' );
+			if ( ! $asked_metrics ) {
+				$always[] = 'by_table';
+			}
+
+			$per_webinar = array();
+			foreach ( $ids as $campaign_id ) {
+				$counts = isset( $per[ $campaign_id ] ) ? $per[ $campaign_id ] : array();
+				$title  = '';
+				if ( class_exists( 'WebinarignitionManager' ) && self::campaign_has_data( $campaign_id ) ) {
+					$data  = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
+					$title = self::webinar_title( $data, '' );
+				}
+				$row = array(
+					'id'         => $campaign_id,
+					'title'      => $title,
+					'registered' => (int) ( isset( $counts['registered'] ) ? $counts['registered'] : 0 ),
+					'attended'   => (int) ( isset( $counts['attended'] ) ? $counts['attended'] : 0 ),
+					'replay'     => (int) ( isset( $counts['replay'] ) ? $counts['replay'] : 0 ),
+					'purchased'  => (int) ( isset( $counts['purchased'] ) ? $counts['purchased'] : 0 ),
+				);
+				$per_webinar[] = $asked_metrics ? self::funnel_stats_pick( $row, $metrics, array( 'id', 'title' ) ) : $row;
+			}
+
+			return self::ok(
+				array(
+					'answer'      => self::funnel_stats_answer( $totals, count( $ids ) ),
+					'answer_line' => self::funnel_stats_answer_line( $totals ),
+					'range'       => 'selected',
+					'webinar_ids' => $ids,
+					'totals'      => self::funnel_stats_pick( $totals, $metrics, $always ),
+					'per_webinar' => $per_webinar,
+					'count'       => count( $per_webinar ),
+					'source'      => 'both lead tables',
+				)
+			);
+		}
+
 		// No campaign named: compare the host's webinars and rank by volume (the on-screen
 		// dashboard order), so "which webinar has the best numbers" has a direct answer.
 		$data = function_exists( 'wi_funnel_dashboard_data' ) ? wi_funnel_dashboard_data() : array( 'rows' => array() );
@@ -17698,25 +20048,45 @@ class WI_Capability_Kernel {
 			if ( (int) ( isset( $c['registered'] ) ? $c['registered'] : 0 ) < 1 && (int) ( isset( $c['reg_unique'] ) ? $c['reg_unique'] : 0 ) < 1 ) {
 				continue;
 			}
-			$out[] = array(
+			$entry = array(
 				'id'         => (int) ( isset( $row['id'] ) ? $row['id'] : 0 ),
 				'title'      => (string) ( isset( $row['title'] ) ? $row['title'] : '' ),
 				'unique'     => (int) ( isset( $c['reg_unique'] ) ? $c['reg_unique'] : 0 ),
 				'registered' => (int) ( isset( $c['registered'] ) ? $c['registered'] : 0 ),
 				'attended'   => (int) ( isset( $c['live'] ) ? $c['live'] : 0 ),
+				'replay'     => (int) ( isset( $c['replay'] ) ? $c['replay'] : 0 ),
 				'purchased'  => (int) ( isset( $c['purchased'] ) ? $c['purchased'] : 0 ),
 			);
+			$out[] = $asked_metrics ? self::funnel_stats_pick( $entry, $metrics, array( 'id', 'title' ) ) : $entry;
 			if ( count( $out ) >= $limit ) {
 				break;
 			}
 		}
 
+		// The total over EVERY webinar of the host, whatever the ranking shows (Tobias 2026-11-09):
+		// the sum is one number out of one query, never the rows of this list added up.
+		$totals         = function_exists( 'wi_funnel_totals' ) ? wi_funnel_totals() : array();
+		$webinars_total = (int) ( isset( $totals['campaigns'] ) ? $totals['campaigns'] : 0 );
+		$always         = array( 'range', 'webinar_ids', 'unique_emails_exact', 'note' );
+		if ( ! $asked_metrics ) {
+			$always[] = 'by_table';
+		}
+
 		return self::ok(
 			array(
-				'range'      => 'lifetime',
-				'min_sample' => $min_sample,
-				'ranking'    => $out,
-				'count'      => count( $out ),
+				'answer'         => self::funnel_stats_answer( $totals ),
+				'answer_line'    => self::funnel_stats_answer_line( $totals ),
+				'range'          => 'lifetime',
+				'min_sample'     => $min_sample,
+				'totals'         => self::funnel_stats_pick( $totals, $metrics, $always ),
+				'webinars_total' => $webinars_total,
+				'truncated'      => ( count( $out ) >= $limit && $webinars_total > count( $out ) ),
+				'ranking'        => $out,
+				'count'          => count( $out ),
+				'note'           => sprintf(
+					'totals covers every webinar of the host; ranking shows only the first %d by volume.',
+					count( $out )
+				),
 			)
 		);
 	}
@@ -17824,6 +20194,97 @@ class WI_Capability_Kernel {
 	}
 
 	/**
+	 * The one sentence a host reads when he asked for a number (Tobias 2026-11-09).
+	 *
+	 * Why it is built here and not by the model: measured on staging, the model called the tool,
+	 * got totals, and then answered with nothing at all while the dump sat behind "Details". The
+	 * number has to survive a lazy turn, so the server hands back the sentence AND uses it as the
+	 * visible answer when the model says nothing. English like every other server line, the model
+	 * repeats it in the host's language.
+	 *
+	 * @param array<string,mixed> $totals wi_funnel_totals() output or a funnel counts row.
+	 * @param int                 $scope  0 = every webinar, n = exactly n named webinars.
+	 * @return string
+	 */
+	private static function funnel_stats_answer( $totals, $scope = 0 ) {
+		$registered = (int) ( isset( $totals['registered'] ) ? $totals['registered'] : 0 );
+		$attended   = (int) ( isset( $totals['attended'] ) ? $totals['attended'] : ( isset( $totals['live'] ) ? $totals['live'] : 0 ) );
+		$replay     = (int) ( isset( $totals['replay'] ) ? $totals['replay'] : 0 );
+		$webinars   = (int) ( isset( $totals['campaigns'] ) ? $totals['campaigns'] : 0 );
+
+		if ( $scope > 0 ) {
+			$where = ( 1 === $scope )
+				? 'for this webinar'
+				: sprintf( 'across the %d webinars you named', $scope );
+		} else {
+			$where = ( 1 === $webinars )
+				? 'across 1 webinar'
+				: sprintf( 'across %d webinars', $webinars );
+		}
+
+		return sprintf(
+			'%s registrations %s, %s of them attended live and %s watched the replay.',
+			number_format_i18n( $registered ),
+			$where,
+			number_format_i18n( $attended ),
+			number_format_i18n( $replay )
+		);
+	}
+
+	/**
+	 * The same answer as ONE line built from strings the plugin already translates.
+	 *
+	 * Why a second line: the model never gets a second turn to phrase the number (the server
+	 * appends the tool result to the same turn), so this line IS the visible answer. An English
+	 * sentence would put English under a German question, and a new translatable string would
+	 * have to be filled in 26 languages first. Composed from existing labels, it is correct in
+	 * every language today.
+	 *
+	 * @param array<string,mixed> $totals wi_funnel_totals() output or a funnel counts row.
+	 * @return string
+	 */
+	private static function funnel_stats_answer_line( $totals ) {
+		$registered = (int) ( isset( $totals['registered'] ) ? $totals['registered'] : 0 );
+		$attended   = (int) ( isset( $totals['attended'] ) ? $totals['attended'] : ( isset( $totals['live'] ) ? $totals['live'] : 0 ) );
+		$replay     = (int) ( isset( $totals['replay'] ) ? $totals['replay'] : 0 );
+
+		return sprintf(
+			'%s: %s (%s: %s, %s: %s)',
+			__( 'Total Registrations', 'webinar-ignition' ),
+			number_format_i18n( $registered ),
+			__( 'Attended live', 'webinar-ignition' ),
+			number_format_i18n( $attended ),
+			__( 'Replay', 'webinar-ignition' ),
+			number_format_i18n( $replay )
+		);
+	}
+
+	/**
+	 * Keep only the asked-for number fields of one result row (Tobias 2026-11-09).
+	 *
+	 * A host who asks for one number should not get twelve. The always keys stay whatever the
+	 * filter says, because they carry the meaning (id, title, range, note), never a metric.
+	 *
+	 * @param array<string,mixed> $row    One row of a read result.
+	 * @param string[]            $metrics Whitelisted number names to keep.
+	 * @param string[]            $always  Keys that are never filtered out.
+	 * @return array<string,mixed>
+	 */
+	private static function funnel_stats_pick( $row, $metrics, $always = array() ) {
+		if ( ! is_array( $row ) ) {
+			return array();
+		}
+		$keep = array_merge( (array) $always, (array) $metrics );
+		$out  = array();
+		foreach ( $row as $key => $value ) {
+			if ( in_array( $key, $keep, true ) ) {
+				$out[ $key ] = $value;
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Where the participants are — a pointer, never the rows.
 	 *
 	 * @param int $id Campaign id.
@@ -17891,6 +20352,87 @@ class WI_Capability_Kernel {
 			wi_setup_checklist_sync_preflight_manual( $webinar_id, isset( $result['score'] ) ? (int) $result['score'] : null );
 		}
 		return self::ok( $result );
+	}
+
+	/**
+	 * Die Einrichtungs-Checkliste eines Webinars lesen (Tobias 2026-11-05).
+	 *
+	 * Dieselbe Liste wie Tab 1 im Dashboard: jeder Schritt mit seinem Zustand, ob der Host ihn
+	 * selbst abgehakt hat, ob die Seite ihn von allein erkennt, und der zuletzt gespeicherte
+	 * Preflight-Score. Lesend, es wird nichts geschrieben.
+	 *
+	 * `wi_setup_checklist_get_items()` liegt in `inc/wi-admin-zero-tech.php`, und die Datei laedt
+	 * nur mit `is_admin()` (webinarignition.php:476). Ein REST- oder MCP-Aufruf kommt ohne
+	 * Admin-Kontext, deshalb wird sie hier nachgeladen, statt still eine leere Liste zu liefern.
+	 *
+	 * @param array<string,mixed> $args id.
+	 * @return array
+	 */
+	public static function tool_setup_checklist( $args ) {
+		$id = isset( $args['id'] ) ? absint( $args['id'] ) : 0;
+		if ( $id < 1 ) {
+			return self::error( 'A campaign (webinar) id is required.' );
+		}
+		if ( ! function_exists( 'wi_setup_checklist_get_items' ) && defined( 'WEBINARIGNITION_PATH' ) ) {
+			$checklist_file = WEBINARIGNITION_PATH . 'inc/wi-admin-zero-tech.php';
+			if ( is_readable( $checklist_file ) ) {
+				require_once $checklist_file;
+			}
+		}
+		if ( ! function_exists( 'wi_setup_checklist_get_items' ) ) {
+			return self::error( 'The setup checklist is not available in this build.', 'no_checklist' );
+		}
+		$data = class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_get_webinar_data( $id ) : null;
+		if ( ! is_object( $data ) ) {
+			return self::error( sprintf( 'Campaign %d not found.', $id ), 'not_found' );
+		}
+		// $ignore_age = true: der Host fragt hier bewusst nach, auch bei einer aelteren Kampagne.
+		// Ohne das Argument liefert die Funktion fuer alte Kampagnen eine leere Liste, und die
+		// Antwort waere "nichts offen", obwohl Schritte fehlen.
+		$items    = wi_setup_checklist_get_items( $id, $data, null, true );
+		$steps    = array();
+		$open     = 0;
+		$required = 0;
+		foreach ( $items as $item ) {
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+			$manual = ! empty( $item['done'] );
+			$auto   = ! empty( $item['auto_done'] );
+			$done   = $manual || $auto;
+			$group  = isset( $item['group'] ) ? (string) $item['group'] : 'required';
+			if ( 'required' === $group ) {
+				$required++;
+				if ( ! $done ) {
+					$open++;
+				}
+			}
+			$steps[] = array(
+				'id'               => isset( $item['id'] ) ? (string) $item['id'] : '',
+				'label'            => isset( $item['label'] ) ? wp_strip_all_tags( (string) $item['label'] ) : '',
+				'group'            => $group,
+				'done'             => $done,
+				'ticked_by_host'   => $manual,
+				'detected_on_site' => $auto,
+				'next'             => isset( $item['cta'] ) ? wp_strip_all_tags( (string) $item['cta'] ) : '',
+			);
+		}
+		$score = function_exists( 'wi_setup_checklist_preflight_score' )
+			? wi_setup_checklist_preflight_score( $id )
+			: null;
+		return self::ok(
+			array(
+				'id'              => $id,
+				'title'           => isset( $data->webinar_title ) ? (string) $data->webinar_title : '',
+				'steps'           => $steps,
+				'required_total'  => $required,
+				'required_open'   => $open,
+				'preflight_score' => null === $score ? null : (int) $score,
+				'note'            => $open > 0
+					? sprintf( '%d required step(s) are still open. Nothing was changed: this list only reads.', $open )
+					: 'Every required step is done. Nothing was changed: this list only reads.',
+			)
+		);
 	}
 
 	/**
@@ -18678,7 +21220,7 @@ class WI_Capability_Kernel {
 	}
 
 	/**
-	 * @param array<string,mixed> $args id + csv.
+	 * @param array<string,mixed> $args id + csv + optional timezone + optional send_mail.
 	 * @return array
 	 */
 	public static function tool_import_leads_csv( $args ) {
@@ -18693,7 +21235,18 @@ class WI_Capability_Kernel {
 		if ( ! function_exists( 'webinarignition_import_csv_leads_core' ) ) {
 			return self::error( 'CSV import is not available in this build.', 'no_importer' );
 		}
-		$stats = webinarignition_import_csv_leads_core( $id, $csv );
+		$opts     = array();
+		$timezone = isset( $args['timezone'] ) ? sanitize_text_field( (string) $args['timezone'] ) : '';
+		if ( '' !== trim( $timezone ) ) {
+			if ( class_exists( 'WiCalendarExport' ) && ! WiCalendarExport::is_valid_timezone_candidate( $timezone ) ) {
+				return self::error( sprintf( '"%s" is not a valid timezone. Pass an IANA id such as Europe/Berlin, or leave timezone out to keep the campaign timezone.', $timezone ), 'invalid_timezone' );
+			}
+			$opts['timezone'] = $timezone;
+		}
+		// Standard FALSE (Tobias 2026-11-05): eine fremde Liste wird nicht angeschrieben, nur weil
+		// sie importiert wird. Wer die Bestaetigungsmail will, sagt es ausdruecklich mit send_mail true.
+		$opts['send_mail'] = array_key_exists( 'send_mail', $args ) ? (bool) $args['send_mail'] : false;
+		$stats = webinarignition_import_csv_leads_core( $id, $csv, $opts );
 		return self::ok( array( 'id' => $id, 'stats' => $stats ) );
 	}
 

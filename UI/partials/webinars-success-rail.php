@@ -87,7 +87,7 @@ $wi_show_plus_upgrade = $wi_trial_utilized && ! $wi_is_on_trial && ! $wi_is_payi
 		<?php if ( $show_compact_optin ) : ?>
 			<div class="wi-optin-compact" id="opt-in-box-compact">
 				<p class="wi-optin-compact__eyebrow"><?php esc_html_e( 'While you get started', 'webinar-ignition' ); ?></p>
-				<h4 class="wi-optin-compact__title"><?php esc_html_e( 'Opt-in 4 success', 'webinar-ignition' ); ?></h4>
+				<h4 class="wi-optin-compact__title"><?php esc_html_e( 'Connect site', 'webinar-ignition' ); ?></h4>
 				<p class="wi-optin-compact__text">
 					<?php esc_html_e( 'Connect so tips and live help match your setup. Product activity only, no participant data.', 'webinar-ignition' ); ?>
 				</p>

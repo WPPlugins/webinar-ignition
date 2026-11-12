@@ -141,6 +141,12 @@ function wi_campaign_touch_admin_saved_at( $webinar_id ) {
 		return;
 	}
 	update_option( 'wi_campaign_admin_saved_at_' . $webinar_id, time(), false );
+	// Dieser Zeitstempel ist das Sortierfeld der Webinar-Liste. Der Listen-Index
+	// (inc/wi-campaign-index.php) haelt eine Kopie davon, also muss er danach neu gebaut
+	// werden, sonst steht die eben gespeicherte Kampagne weiter an ihrer alten Stelle.
+	if ( function_exists( 'wi_campaign_index_mark_dirty' ) ) {
+		wi_campaign_index_mark_dirty();
+	}
 }
 
 /**
@@ -1227,6 +1233,16 @@ function wi_get_campaign_registration_page_posts( $webinar_id ) {
 	if ( $webinar_id <= 0 ) {
 		return array();
 	}
+	// Einmal je Request und Kampagne rechnen (Fund 9): Panel-Payload, Checkliste und Hinweise
+	// fragen dieselbe Liste, und der Aufbau kostet je Aufruf mehrere Abfragen. Der Speicher liegt
+	// in $GLOBALS, damit wi_campaign_registration_pages_memo_flush() ihn nach einem echten
+	// Schreibvorgang (Statuswechsel im Häkchen) leeren kann.
+	if ( ! isset( $GLOBALS['wi_campaign_registration_pages_memo'] ) || ! is_array( $GLOBALS['wi_campaign_registration_pages_memo'] ) ) {
+		$GLOBALS['wi_campaign_registration_pages_memo'] = array();
+	}
+	if ( isset( $GLOBALS['wi_campaign_registration_pages_memo'][ $webinar_id ] ) ) {
+		return $GLOBALS['wi_campaign_registration_pages_memo'][ $webinar_id ];
+	}
 	$pages = array();
 	$seen  = array();
 
@@ -1400,7 +1416,23 @@ function wi_get_campaign_registration_page_posts( $webinar_id ) {
 	}
 	$GLOBALS['wi_campaign_non_reg_pages'][ $webinar_id ] = $not_reg;
 
+	$GLOBALS['wi_campaign_registration_pages_memo'][ $webinar_id ] = $kept;
 	return $kept;
+}
+
+/**
+ * Liste der Registrierungsseiten einer Kampagne für diesen Request vergessen.
+ *
+ * @param int $webinar_id Kampagnen-ID, 0 für alle.
+ * @return void
+ */
+function wi_campaign_registration_pages_memo_flush( $webinar_id = 0 ) {
+	$webinar_id = absint( $webinar_id );
+	if ( $webinar_id > 0 ) {
+		unset( $GLOBALS['wi_campaign_registration_pages_memo'][ $webinar_id ] );
+		return;
+	}
+	$GLOBALS['wi_campaign_registration_pages_memo'] = array();
 }
 
 /**
@@ -1485,22 +1517,45 @@ function wi_page_has_reg_shortcode_for_campaign( $page_id, $campaign_id ) {
 	if ( $page_id < 1 || $campaign_id < 1 ) {
 		return false;
 	}
-	$content = (string) get_post_field( 'post_content', $page_id, 'raw' );
-	if ( '' === $content ) {
+	// Alle Quellen, nicht nur post_content (Tobias 2026-11-10): eine Oxygen-, Elementor- oder
+	// Thrive-Seite trägt ihren Shortcode in ihren eigenen Daten. Vorher galt sie als „ohne
+	// Shortcode", obwohl sie ihn hat, und ließ sich deshalb nicht anhängen.
+	$blobs = function_exists( 'wi_page_source_blobs' ) ? wi_page_source_blobs( $page_id ) : array();
+	if ( empty( $blobs ) ) {
+		$blobs = array( 'post_content' => (string) get_post_field( 'post_content', $page_id, 'raw' ) );
+	}
+	$cid   = preg_quote( (string) $campaign_id, '/' );
+	$found = false;
+	foreach ( $blobs as $blob ) {
+		$content = (string) $blob;
+		if ( '' === $content ) {
+			continue;
+		}
+		// #Builder-Escape: decode builder-escaped quotes before the id=/block= lookaheads.
+		if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+			$content = wi_normalize_shortcode_quotes( $content );
+		}
+		if ( preg_match( '/\[\s*wi_webinar_block\b(?=[^\]]*id=\\\\?["\']' . $cid . '\\\\?["\'])(?=[^\]]*block=\\\\?["\']reg_)/is', $content ) ) {
+			$found = true;
+			break;
+		}
+		if ( preg_match( '/\[\s*wi_webinar_block\b(?=[^\]]*block=\\\\?["\']reg_)(?=[^\]]*id=\\\\?["\']' . $cid . '\\\\?["\'])/is', $content ) ) {
+			$found = true;
+			break;
+		}
+	}
+	if ( ! $found ) {
 		return false;
 	}
-	// #Builder-Escape: decode builder-escaped quotes before the id=/block= lookaheads.
-	if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
-		$content = wi_normalize_shortcode_quotes( $content );
+	// Ein Shortcode, den niemand sieht, ist kein Grund zum Anhängen: liegt er in einem
+	// ausgeschalteten Builder, sagt das Urteil „editor_off" und die Seite bleibt draußen.
+	if ( function_exists( 'wi_page_render_verdict' ) ) {
+		$verdict = wi_page_render_verdict( $page_id );
+		if ( empty( $verdict['renders'] ) ) {
+			return false;
+		}
 	}
-	$cid = preg_quote( (string) $campaign_id, '/' );
-	if ( preg_match( '/\[\s*wi_webinar_block\b(?=[^\]]*id=\\\\?["\']' . $cid . '\\\\?["\'])(?=[^\]]*block=\\\\?["\']reg_)/is', $content ) ) {
-		return true;
-	}
-	if ( preg_match( '/\[\s*wi_webinar_block\b(?=[^\]]*block=\\\\?["\']reg_)(?=[^\]]*id=\\\\?["\']' . $cid . '\\\\?["\'])/is', $content ) ) {
-		return true;
-	}
-	return false;
+	return true;
 }
 
 /**
@@ -1715,12 +1770,142 @@ function wi_registration_pages_search_candidates( $webinar_id, $search, $exclude
 	return $out;
 }
 
+if ( ! function_exists( 'wi_page_render_state_label' ) ) {
+	/**
+	 * Menschenlesbares Etikett zum Urteil (wi_page_render_verdict) einer Seite.
+	 *
+	 * Der Server übersetzt, das Dashboard-JS zeigt nur an: eine Zeile sieht damit im ersten Aufbau
+	 * und nach jedem AJAX-Rund gleich aus, und die 26 Sprachkataloge bleiben eine Quelle.
+	 *
+	 * @param string $state   Zustand aus dem Urteil (ok, editor_off, no_shortcode, draft, gone).
+	 * @param array  $verdict Vollständiges Urteil (für `needs` und `renders`).
+	 * @return string
+	 */
+	function wi_page_render_state_label( $state, $verdict = array() ) {
+		$state   = (string) $state;
+		$renders = ! empty( $verdict['renders'] );
+		$needs   = isset( $verdict['needs'] ) ? (string) $verdict['needs'] : '';
+		if ( '' !== $needs ) {
+			// `needs` ist nur bei editor_off gesetzt. Es bleibt auch dann die richtige Auskunft,
+			// wenn der Zustand „draft" heißt: der Builder ist aus, nicht der Shortcode weg.
+			if ( 'draft' === $state ) {
+				return sprintf(
+					/* translators: %s: page builder name, for example Oxygen Builder. */
+					_x( 'Draft, paused: %s is off', 'admin_ui', 'webinar-ignition' ),
+					$needs
+				);
+			}
+			return sprintf(
+				/* translators: %s: page builder name, for example Oxygen Builder. */
+				_x( 'Paused: %s is switched off', 'admin_ui', 'webinar-ignition' ),
+				$needs
+			);
+		}
+		if ( 'draft' === $state ) {
+			return $renders
+				? _x( 'Draft, shows the form once published', 'admin_ui', 'webinar-ignition' )
+				: _x( 'Draft, no form yet', 'admin_ui', 'webinar-ignition' );
+		}
+		if ( 'gone' === $state ) {
+			return _x( 'Page no longer exists', 'admin_ui', 'webinar-ignition' );
+		}
+		if ( 'no_shortcode' === $state ) {
+			return _x( 'No form on this page', 'admin_ui', 'webinar-ignition' );
+		}
+		if ( $renders ) {
+			// Der Chip nennt den Renderer nur, wenn ein Builder die Seite ausgibt („Shows the form ·
+			// Oxygen Builder"). Bei `post_content` wäre „ · Page content" ein Zusatz ohne Inhalt:
+			// dort bleibt es beim kurzen Satz (dritter Durchgang).
+			$label        = _x( 'Shows the form', 'admin_ui', 'webinar-ignition' );
+			$source       = isset( $verdict['source'] ) ? (string) $verdict['source'] : '';
+			$source_label = isset( $verdict['source_label'] ) ? trim( (string) $verdict['source_label'] ) : '';
+			if ( '' !== $source_label && 0 === strpos( $source, 'builder:' ) ) {
+				$label .= ' · ' . $source_label;
+			}
+			return $label;
+		}
+		return _x( 'No form on this page', 'admin_ui', 'webinar-ignition' );
+	}
+}
+
+if ( ! function_exists( 'wi_page_render_chip_text' ) ) {
+	/**
+	 * Chip-Text für die Panel-Zeile, auf eine lesbare Länge gekürzt.
+	 *
+	 * Mit dem Renderer im Text wurde der Chip lang („Shows the form · Oxygen Builder" plus
+	 * Seitenleiste). Er wird deshalb abgeschnitten; der volle Satz steht im `title`.
+	 *
+	 * @param string $label Vollständiges Etikett.
+	 * @param int    $max   Höchstlänge in Zeichen.
+	 * @return array{text:string,full:string,shortened:bool}
+	 */
+	function wi_page_render_chip_text( $label, $max = 44 ) {
+		$full = trim( (string) $label );
+		$max  = (int) $max > 8 ? (int) $max : 44;
+		if ( '' === $full ) {
+			return array(
+				'text'      => '',
+				'full'      => '',
+				'shortened' => false,
+			);
+		}
+		$length = function_exists( 'mb_strlen' ) ? mb_strlen( $full ) : strlen( $full );
+		if ( $length <= $max ) {
+			return array(
+				'text'      => $full,
+				'full'      => $full,
+				'shortened' => false,
+			);
+		}
+		$cut = function_exists( 'mb_substr' ) ? mb_substr( $full, 0, $max - 1 ) : substr( $full, 0, $max - 1 );
+		return array(
+			'text'      => rtrim( $cut ) . '…',
+			'full'      => $full,
+			'shortened' => true,
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_page_activation_blocked_reason' ) ) {
+	/**
+	 * Warum das Häkchen „Aktiv" für diese Seite gesperrt ist, in einem Satz für den Host.
+	 *
+	 * Leerer Text heißt: das Häkchen ist frei. Ein gesperrtes Häkchen ohne sichtbaren Grund ist ein
+	 * stiller Klick, der nichts tut, und genau das war der Fehler.
+	 *
+	 * @param array $verdict  Urteil aus wi_page_render_verdict().
+	 * @param bool  $is_mixed Seite mischt Registrierung und Danke.
+	 * @return string
+	 */
+	function wi_page_activation_blocked_reason( $verdict, $is_mixed = false ) {
+		if ( $is_mixed ) {
+			return _x( 'This page mixes registration and thank-you shortcodes. Open it and choose one surface first.', 'admin_ui', 'webinar-ignition' );
+		}
+		if ( ! empty( $verdict['renders'] ) ) {
+			return '';
+		}
+		$state = isset( $verdict['state'] ) ? (string) $verdict['state'] : '';
+		$needs = isset( $verdict['needs'] ) ? (string) $verdict['needs'] : '';
+		if ( '' !== $needs ) {
+			return sprintf(
+				/* translators: %s: page builder name, for example Oxygen Builder. */
+				_x( '%s is switched off, so this page shows no form. Switch the builder on first.', 'admin_ui', 'webinar-ignition' ),
+				$needs
+			);
+		}
+		if ( 'gone' === $state ) {
+			return _x( 'This page no longer exists.', 'admin_ui', 'webinar-ignition' );
+		}
+		return _x( 'This page has no WebinarIgnition shortcode, so visitors would see no form.', 'admin_ui', 'webinar-ignition' );
+	}
+}
+
 /**
  * Build panel/AJAX row payloads for linked registration pages.
  *
  * @param int         $webinar_id   Webinar ID.
  * @param object|null $webinar_data Campaign object.
- * @return array{rows:array<int,array<string,mixed>>,active:int[],default:int,attachable:array<int,array{id:int,title:string}>}
+ * @return array{rows:array<int,array<string,mixed>>,stale:array<int,array<string,mixed>>,active:int[],default:int,attachable:array<int,array{id:int,title:string}>,not_reg:array<int,array<string,mixed>>,paused:array<int,array<string,mixed>>}
  */
 function wi_registration_pages_panel_payload( $webinar_id, $webinar_data = null ) {
 	$webinar_id = absint( $webinar_id );
@@ -1729,8 +1914,41 @@ function wi_registration_pages_panel_payload( $webinar_id, $webinar_data = null 
 	}
 	$active  = wi_registration_pages_active_ids( $webinar_id, $webinar_data );
 	$default = wi_admin_resolve_default_registration_page_id( $webinar_id, $webinar_data );
+	// Ausgeliefert wird nicht immer die gespeicherte Seite: zeigt der gespeicherte Standard kein
+	// Formular, springt die nächste nutzbare Seite ein (Scheibe B, 2026-11-11). Das Panel muss das
+	// sagen, sonst behauptet die Warnzeile „Teilnehmer sehen kein Formular", während sie eins sehen.
+	// Beide Antworten kommen aus derselben Funktion, damit Anzeige und Adresse nicht auseinanderlaufen.
+	//
+	// Der Satz hängt an der Zeile, deren Radio wirklich gesperrt ist, also an `$default` (dem
+	// gespeicherten Stand, den das Panel als Wahrheit zeigt), nicht an der Antwort des Resolvers
+	// (Prüfbericht 2026-11-11, Fund 3). Sonst stünde er an einer Zeile, an der nichts zu erklären ist.
+	$served_id       = 0;
+	$served_note     = '';
+	$served_note_for = 0;
+	if ( $webinar_id > 0 && function_exists( 'wi_get_default_registration_page_id_for_campaign' ) ) {
+		$served_id = (int) wi_get_default_registration_page_id_for_campaign( $webinar_id );
+		if ( (int) $default > 0 && $served_id > 0 && $served_id !== (int) $default ) {
+			$served_note_for = (int) $default;
+			// Der Satz muss wahr sein, egal warum die gespeicherte Seite nicht ausgeliefert wird
+			// (gemessen 2026-11-11 an Kampagne 161: Seite 3616 hat keine Raum-Basis-URL, ist also
+			// gar nicht erreichbar, rendert aber). „Zeigt kein Formular" steht deshalb nur da, wo
+			// das Urteil es sagt; sonst nennt der Satz nur das Ziel.
+			$wi_reg_stored_verdict = function_exists( 'wi_page_render_verdict' )
+				? wi_page_render_verdict( (int) $default )
+				: array( 'renders' => true );
+			$served_note = sprintf(
+				! empty( $wi_reg_stored_verdict['renders'] )
+					/* translators: %s: title of the page participants are sent to. */
+					? _x( 'Participants are sent to “%s”.', 'admin_ui', 'webinar-ignition' )
+					/* translators: %s: title of the page participants are sent to. */
+					: _x( 'This page shows no form, so participants are sent to “%s” instead.', 'admin_ui', 'webinar-ignition' ),
+				(string) get_the_title( $served_id )
+			);
+		}
+	}
 	$pages   = wi_get_campaign_registration_page_posts( $webinar_id );
 	$rows    = array();
+	$stale   = array();
 	$linked  = array();
 	foreach ( $pages as $page ) {
 		if ( ! ( $page instanceof WP_Post ) ) {
@@ -1751,6 +1969,47 @@ function wi_registration_pages_panel_payload( $webinar_id, $webinar_data = null 
 		$linked[]   = $pid;
 		$wp_status  = (string) get_post_status( $pid );
 		$is_wp_draft = in_array( $wp_status, array( 'draft', 'pending' ), true );
+
+		// Eine Wahrheit für „zeigt diese Seite ein Formular?" und „wie hängt sie an dieser
+		// Kampagne?". Beides stand bisher nirgends: das Häkchen hieß „aktiv", die Zeile sah
+		// aus wie „läuft", und eine Seite mit abgeschaltetem Builder stand wie eine kaputte da.
+		$verdict      = function_exists( 'wi_page_render_verdict' ) ? wi_page_render_verdict( $pid ) : array();
+		$render_state = isset( $verdict['state'] ) ? (string) $verdict['state'] : '';
+		$render_label = '' !== $render_state ? wi_page_render_state_label( $render_state, $verdict ) : '';
+		$blocked      = '' !== $render_state ? wi_page_activation_blocked_reason( $verdict, $is_mixed ) : '';
+		$can_activate = ( '' === $blocked );
+		$link_state   = function_exists( 'wi_page_link_state' )
+			? wi_page_link_state( $pid, $webinar_id, $webinar_data )
+			: array( 'link' => 'none' );
+		$detachable   = ! ( function_exists( 'wi_page_is_truly_wi_created' ) && wi_page_is_truly_wi_created( $pid ) );
+
+		// Nur eine alte Kampagnen-Markierung, keine Auswahl: das ist keine Zeile in dieser
+		// Kampagne, sondern ein Rest. Er kommt in den eigenen Block darunter, damit die
+		// Hauptliste wieder sagt, was sie meint. WI-Vorlagen (has_number) und die
+		// Kampagnen-Hauptseite bleiben, sie gehören zur Kampagne.
+		//
+		// Rest heißt seit Fund 1 (2026-11-10) dreierlei zusammen: nur Meta, die Seite rendert
+		// nicht, und sie bedient keinen anderen Schritt. Auf Staging trugen acht Raum-Seiten
+		// (1189, 1190, 1241, 1705 bis 1710) genau dieses Meta, und ein Detach hätte die
+		// Raum-Bindung gelöscht: wi_try_standalone_modern_room_funnel_for_post liest es.
+		$is_stale = ( 'meta_only' === (string) ( $link_state['link'] ?? '' ) )
+			&& ! $has_number
+			&& empty( $verdict['renders'] )
+			&& ! ( function_exists( 'wi_page_serves_another_funnel_step' ) && wi_page_serves_another_funnel_step( $pid ) );
+		if ( $is_stale && function_exists( 'wi_page_is_campaign_main_page' ) && wi_page_is_campaign_main_page( $pid, $webinar_id ) ) {
+			$is_stale = false;
+		}
+		if ( $is_stale ) {
+			$stale[] = array(
+				'id'           => $pid,
+				'title'        => get_the_title( $pid ),
+				'edit_url'     => (string) get_edit_post_link( $pid, 'raw' ),
+				'render_label' => $render_label,
+				'detachable'   => $detachable,
+			);
+			continue;
+		}
+
 		$view_url   = get_permalink( $pid );
 		if ( $view_url && $webinar_id > 0 ) {
 			$view_url = untrailingslashit( preg_replace( '/#.*$/', '', $view_url ) ) . '#wi-sc-anchor-' . $webinar_id;
@@ -1779,19 +2038,42 @@ function wi_registration_pages_panel_payload( $webinar_id, $webinar_data = null 
 			'status_label' => $is_mixed
 				? wi_page_role_admin_label( 'mixed' )
 				: ( $is_wp_draft ? __( 'Draft', 'webinar-ignition' ) : __( 'Live', 'webinar-ignition' ) ),
+			// Das Urteil: was ein Besucher sieht, und ob „Aktiv" überhaupt etwas bewirken kann.
+			'render_state'            => $render_state,
+			'render_label'            => $render_label,
+			'render_needs'            => isset( $verdict['needs'] ) ? (string) $verdict['needs'] : '',
+			'can_render'              => ! empty( $verdict['renders'] ) ? 1 : 0,
+			'link_state'              => (string) ( $link_state['link'] ?? 'none' ),
+			'can_activate'            => $can_activate ? 1 : 0,
+			'activate_blocked_reason' => $blocked,
 			'edit_url'   => get_edit_post_link( $pid, 'raw' ),
 			'view_url'   => $view_url,
 			'is_default' => ( $pid === (int) $default ),
+			// Der Satz steht nur an der Zeile der gespeicherten Seite: nur dort ist er wahr.
+			'served_note' => ( $pid === (int) $served_note_for ) ? $served_note : '',
 			'is_active'  => $row_is_active,
-			'detachable' => ! ( function_exists( 'wi_page_is_truly_wi_created' ) && wi_page_is_truly_wi_created( $pid ) ),
+			'detachable' => $detachable,
 		);
 	}
+	// Pausierte Seiten gehören in denselben Durchlauf: der Block unter der Liste muss nach einer
+	// AJAX-Aktion neu gezeichnet werden, sonst steht er mit dem alten Stand da (Fund 7).
+	$paused = array();
+	if ( function_exists( 'wi_campaign_pages_needing_attention' ) ) {
+		$attention = wi_campaign_pages_needing_attention( $webinar_id, $webinar_data );
+		$paused    = isset( $attention['editor_off'] ) ? (array) $attention['editor_off'] : array();
+	}
+
 	return array(
-		'rows'       => $rows,
-		'active'     => $active,
-		'default'    => (int) $default,
+		'rows'        => $rows,
+		'stale'       => $stale,
+		'active'      => $active,
+		'default'     => (int) $default,
+		// Die Seite, die wirklich ausgeliefert wird, und der Satz dazu (leer, wenn beide gleich sind).
+		'served'      => (int) $served_id,
+		'served_note' => $served_note,
 		'attachable' => wi_registration_pages_attachable_list( $webinar_id, $linked ),
 		'not_reg'    => wi_get_campaign_non_registration_page_posts( $webinar_id ),
+		'paused'     => $paused,
 	);
 }
 
@@ -1841,6 +2123,130 @@ function wi_registration_pages_notreg_block_html( $not_reg ) {
 				</div>
 	<?php
 	return (string) ob_get_clean();
+}
+
+if ( ! function_exists( 'wi_registration_pages_stale_block_html' ) ) {
+	/**
+	 * Markup für den Block „Not part of this campaign" unter der Panel-Liste.
+	 *
+	 * Eine Seite, die nur noch `webinarignitionx_webinar_id` trägt, aber in keiner Auswahl der
+	 * Kampagne steht, ist kein Teil dieser Kampagne. Sie verschwindet nicht (dann könnte niemand sie
+	 * reparieren), sie steht hier mit einem eigenen Weg: „Detach" entfernt nur die Behauptung, Inhalt
+	 * und Builder-Daten bleiben unangetastet.
+	 *
+	 * Welche Seite hier landet, entscheidet wi_registration_pages_panel_payload(): nur eine, die
+	 * nicht rendert und keinen anderen Schritt bedient (Raum, Danke, Closed, Fund 1).
+	 *
+	 * @param array<int,array<string,mixed>> $stale       Zeilen aus wi_registration_pages_panel_payload().
+	 * @param int                            $campaign_id Kampagnen-ID (für den Satz darunter).
+	 * @return string Escaped HTML, leer wenn nichts da ist.
+	 */
+	function wi_registration_pages_stale_block_html( $stale, $campaign_id = 0 ) {
+		$campaign_id = absint( $campaign_id );
+		if ( empty( $stale ) || ! is_array( $stale ) ) {
+			return '';
+		}
+		ob_start();
+		?>
+					<div class="wi-reg-pages-panel__notreg wi-reg-pages-panel__notreg--stale">
+						<p class="wi-reg-pages-panel__notreg-title"><?php echo esc_html( _x( 'Not part of this campaign', 'admin_ui', 'webinar-ignition' ) ); ?></p>
+						<p class="wi-reg-pages-panel__notreg-lead">
+							<?php
+							echo esc_html(
+								$campaign_id > 0
+									/* translators: %d: campaign id. */
+									? sprintf( _x( 'These pages only carry an old campaign mark for campaign #%d. Their content is untouched. Remove the mark to take a page out of this list.', 'admin_ui', 'webinar-ignition' ), $campaign_id )
+									: _x( 'These pages only carry an old campaign mark. Their content is untouched. Remove the mark to take a page out of this list.', 'admin_ui', 'webinar-ignition' )
+							);
+							?>
+						</p>
+						<ul class="wi-reg-pages-panel__notreg-list">
+							<?php foreach ( $stale as $wi_stale_row ) : ?>
+								<?php
+								$wi_stale_id = ! empty( $wi_stale_row['id'] ) ? (int) $wi_stale_row['id'] : 0;
+								if ( $wi_stale_id < 1 ) {
+									continue;
+								}
+								$wi_stale_title = ! empty( $wi_stale_row['title'] ) ? (string) $wi_stale_row['title'] : ( '#' . $wi_stale_id );
+								?>
+								<li class="wi-reg-pages-panel__notreg-item" data-page-id="<?php echo esc_attr( (string) $wi_stale_id ); ?>">
+									<span class="wi-reg-pages-panel__notreg-name"><?php echo esc_html( $wi_stale_title ); ?></span>
+									<?php if ( ! empty( $wi_stale_row['render_label'] ) ) : ?>
+										<span class="wi-reg-page-render"><?php echo esc_html( (string) $wi_stale_row['render_label'] ); ?></span>
+									<?php endif; ?>
+									<span class="wi-reg-pages-panel__notreg-id"><?php echo esc_html( sprintf( /* translators: %d: WordPress page ID. */ _x( 'Page ID %d', 'admin_ui', 'webinar-ignition' ), $wi_stale_id ) ); ?></span>
+									<span class="wi-reg-pages-panel__notreg-actions">
+										<?php if ( ! empty( $wi_stale_row['edit_url'] ) ) : ?>
+											<a class="button button-small" href="<?php echo esc_url( (string) $wi_stale_row['edit_url'] ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Edit', 'webinar-ignition' ); ?></a>
+										<?php endif; ?>
+										<?php if ( ! empty( $wi_stale_row['detachable'] ) ) : ?>
+											<button type="button" class="button button-small wi-reg-pages-panel__detach" data-page-id="<?php echo esc_attr( (string) $wi_stale_id ); ?>"><?php esc_html_e( 'Detach', 'webinar-ignition' ); ?></button>
+										<?php endif; ?>
+									</span>
+								</li>
+							<?php endforeach; ?>
+						</ul>
+					</div>
+		<?php
+		return (string) ob_get_clean();
+	}
+}
+
+if ( ! function_exists( 'wi_registration_pages_paused_block_html' ) ) {
+	/**
+	 * Block „Paused pages" für die Checkliste: Builder aus, Seite unversehrt.
+	 *
+	 * Bewusst kein Problem: nichts ist kaputt, nichts muss repariert werden. Der Host soll nur sehen,
+	 * dass diese Seite gerade nichts anzeigt, damit er sich nicht über eine leere Vorschau wundert.
+	 *
+	 * @param array<int,array<string,mixed>> $paused Zeilen mit id, title, builder, edit_url.
+	 * @return string Escaped HTML, leer wenn nichts da ist.
+	 */
+	function wi_registration_pages_paused_block_html( $paused ) {
+		if ( empty( $paused ) || ! is_array( $paused ) ) {
+			return '';
+		}
+		ob_start();
+		?>
+					<div class="wi-reg-pages-panel__notreg wi-reg-pages-panel__notreg--paused">
+						<p class="wi-reg-pages-panel__notreg-title"><?php echo esc_html( _x( 'Paused pages', 'admin_ui', 'webinar-ignition' ) ); ?></p>
+						<p class="wi-reg-pages-panel__notreg-lead"><?php echo esc_html( _x( 'These pages belong to this webinar, but the page builder that holds their content is switched off, so visitors see no form. Nothing is broken: switch the builder on when you need the page.', 'admin_ui', 'webinar-ignition' ) ); ?></p>
+						<ul class="wi-reg-pages-panel__notreg-list">
+							<?php foreach ( $paused as $wi_paused_row ) : ?>
+								<?php
+								$wi_paused_id = ! empty( $wi_paused_row['id'] ) ? (int) $wi_paused_row['id'] : 0;
+								if ( $wi_paused_id < 1 ) {
+									continue;
+								}
+								$wi_paused_title   = ! empty( $wi_paused_row['title'] ) ? (string) $wi_paused_row['title'] : ( '#' . $wi_paused_id );
+								$wi_paused_builder = ! empty( $wi_paused_row['builder'] ) ? (string) $wi_paused_row['builder'] : _x( 'The page builder', 'admin_ui', 'webinar-ignition' );
+								?>
+								<li class="wi-reg-pages-panel__notreg-item" data-page-id="<?php echo esc_attr( (string) $wi_paused_id ); ?>">
+									<span class="wi-reg-pages-panel__notreg-name"><?php echo esc_html( $wi_paused_title ); ?></span>
+									<span class="wi-reg-page-render wi-reg-page-render--editor_off">
+										<?php
+										echo esc_html(
+											sprintf(
+												/* translators: %s: page builder name, for example Oxygen Builder. */
+												_x( 'Paused: %s is switched off', 'admin_ui', 'webinar-ignition' ),
+												$wi_paused_builder
+											)
+										);
+										?>
+									</span>
+									<span class="wi-reg-pages-panel__notreg-id"><?php echo esc_html( sprintf( /* translators: %d: WordPress page ID. */ _x( 'Page ID %d', 'admin_ui', 'webinar-ignition' ), $wi_paused_id ) ); ?></span>
+									<span class="wi-reg-pages-panel__notreg-actions">
+										<?php if ( ! empty( $wi_paused_row['edit_url'] ) ) : ?>
+											<a class="button button-small" href="<?php echo esc_url( (string) $wi_paused_row['edit_url'] ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Edit', 'webinar-ignition' ); ?></a>
+										<?php endif; ?>
+									</span>
+								</li>
+							<?php endforeach; ?>
+						</ul>
+					</div>
+		<?php
+		return (string) ob_get_clean();
+	}
 }
 
 /**
@@ -1930,6 +2336,31 @@ function wi_registration_pages_shortcodes_missing_block_html( $page_id, $campaig
 	if ( $campaign_id > 0 ) {
 		$edit = add_query_arg( 'wi_campaign_id', $campaign_id, $edit );
 	}
+	// Liegt der Shortcode in einem ausgeschalteten Builder, ist „Shortcodes fehlen" die falsche
+	// Auskunft: sie stehen da, nur das Plugin ist aus. Der Host bekommt den Builder-Namen.
+	$verdict = function_exists( 'wi_page_render_verdict' ) ? wi_page_render_verdict( $page_id ) : array();
+	$needs   = isset( $verdict['needs'] ) ? (string) $verdict['needs'] : '';
+	if ( 'editor_off' === (string) ( $verdict['state'] ?? '' ) && '' !== $needs ) {
+		ob_start();
+		?>
+				<div class="wi-reg-pages-panel__notreg wi-reg-pages-panel__notreg--shortcodes wi-reg-pages-panel__notreg--editor-off">
+					<p class="wi-reg-pages-panel__notreg-title"><?php echo esc_html( _x( 'Your registration page is paused', 'admin_ui', 'webinar-ignition' ) ); ?></p>
+					<p class="wi-reg-pages-panel__notreg-lead">
+						<?php
+						echo esc_html(
+							sprintf(
+								/* translators: %s: page builder name, for example Oxygen Builder. */
+								_x( 'This page keeps its WebinarIgnition shortcodes in %s, and %s is switched off right now. Switch the builder on and the registration form appears again. Nothing on the page has been changed.', 'admin_ui', 'webinar-ignition' ),
+								$needs,
+								$needs
+							)
+						);
+						?>
+					</p>
+				</div>
+		<?php
+		return (string) ob_get_clean();
+	}
 	ob_start();
 	?>
 				<div class="wi-reg-pages-panel__notreg wi-reg-pages-panel__notreg--shortcodes">
@@ -1945,7 +2376,13 @@ function wi_registration_pages_shortcodes_missing_block_html( $page_id, $campaig
 
 if ( ! function_exists( 'wi_campaign_custom_page_missing_shortcodes' ) ) {
 	/**
-	 * First custom registration page of a campaign whose content has no [wi_webinar_block].
+	 * First custom registration page of a campaign that shows no form.
+	 *
+	 * Bis 2026-11-10 hieß die Frage „enthält post_content einen Shortcode?". Für eine Builder-Seite
+	 * war das die falsche Frage: sie trägt ihn in ihren eigenen Daten. Jetzt entscheidet das Urteil
+	 * (wi_page_render_verdict): rendert die Seite, gibt es nichts zu melden; liegt der Shortcode in
+	 * einem ausgeschalteten Builder, ist das ein eigener Hinweis (den der Renderer unten mit dem
+	 * Builder-Namen ausspricht), und nur ohne Shortcode kommt der alte Hinweis.
 	 *
 	 * @param int         $webinar_id   Campaign id.
 	 * @param object|null $webinar_data Optional pre-loaded data.
@@ -1976,18 +2413,92 @@ if ( ! function_exists( 'wi_campaign_custom_page_missing_shortcodes' ) ) {
 			if ( function_exists( 'wi_page_role' ) && in_array( (string) wi_page_role( $pid ), array( 'thankyou', 'closed' ), true ) ) {
 				continue;
 			}
-			// A third-party builder stores the shortcode in its own data, not post_content —
-			// the block editor is not the place to fix that (and the wizard does not run there).
-			if ( function_exists( 'webinarignition_post_built_with_layout_builder' ) && webinarignition_post_built_with_layout_builder( $pid ) ) {
-				continue;
+			if ( ! function_exists( 'wi_page_render_verdict' ) ) {
+				$raw = (string) get_post_field( 'post_content', $pid, 'raw' );
+				if ( preg_match( '/\\[\\s*wi_webinar_block\\b/i', $raw ) ) {
+					continue;
+				}
+				return $pid;
 			}
-			$raw = (string) get_post_field( 'post_content', $pid, 'raw' );
-			if ( preg_match( '/\\[\\s*wi_webinar_block\\b/i', $raw ) ) {
+			$verdict = wi_page_render_verdict( $pid );
+			if ( ! empty( $verdict['renders'] ) ) {
+				// Der Besucher sieht ein Formular, egal wo der Shortcode liegt.
 				continue;
 			}
 			return $pid;
 		}
 		return 0;
+	}
+}
+
+if ( ! function_exists( 'wi_campaign_pages_needing_attention' ) ) {
+	/**
+	 * Was an den Registrierungsseiten einer Kampagne den Host braucht, nach Urteil getrennt.
+	 *
+	 * `no_shortcode` ist ein Problem (die Seite ist gewählt und zeigt nichts).
+	 * `editor_off`  ist keines: der Builder ist aus, die Seite ist unversehrt. Getrennt, weil die
+	 * Checkliste beides verschieden anspricht.
+	 *
+	 * @param int         $campaign_id  Campaign id.
+	 * @param object|null $webinar_data Optional pre-loaded campaign object.
+	 * @return array{no_shortcode:int,editor_off:array<int,array{id:int,title:string,builder:string,edit_url:string}>}
+	 */
+	function wi_campaign_pages_needing_attention( $campaign_id, $webinar_data = null ) {
+		$campaign_id = absint( $campaign_id );
+		$out         = array(
+			'no_shortcode' => 0,
+			'editor_off'   => array(),
+		);
+		if ( $campaign_id < 1 || ! function_exists( 'wi_page_render_verdict' ) ) {
+			return $out;
+		}
+		$pages = wi_get_campaign_registration_page_posts( $campaign_id );
+		foreach ( (array) $pages as $page ) {
+			if ( ! ( $page instanceof WP_Post ) ) {
+				continue;
+			}
+			$pid = (int) $page->ID;
+			if ( $pid < 1 || 'page' !== get_post_type( $pid ) ) {
+				continue;
+			}
+			// WI-Vorlagen bringen ihre Shortcodes mit; sie sind nie der Grund für einen Hinweis.
+			if ( (int) get_post_meta( $pid, 'webinarignition_registration_page_number', true ) > 0 ) {
+				continue;
+			}
+			if ( function_exists( 'wi_page_is_campaign_main_page' ) && wi_page_is_campaign_main_page( $pid, $campaign_id ) ) {
+				continue;
+			}
+			if ( function_exists( 'wi_page_role' ) && in_array( (string) wi_page_role( $pid ), array( 'thankyou', 'closed' ), true ) ) {
+				continue;
+			}
+			// Eine Seite mit nur noch einer alten Kampagnen-Markierung ist nicht Teil dieser
+			// Kampagne; sie steht im eigenen Block und gehört nicht in „Paused pages".
+			if ( function_exists( 'wi_page_link_state' ) ) {
+				$link = wi_page_link_state( $pid, $campaign_id, $webinar_data );
+				if ( 'meta_only' === (string) ( $link['link'] ?? 'none' ) ) {
+					continue;
+				}
+			}
+			$verdict = wi_page_render_verdict( $pid );
+			if ( ! empty( $verdict['renders'] ) ) {
+				continue;
+			}
+			// `needs` setzt das Urteil nur bei editor_off, auch wenn der Zustand „draft" heißt.
+			$needs_builder = isset( $verdict['needs'] ) ? (string) $verdict['needs'] : '';
+			if ( '' !== $needs_builder ) {
+				$out['editor_off'][] = array(
+					'id'       => $pid,
+					'title'    => (string) get_the_title( $pid ),
+					'builder'  => $needs_builder,
+					'edit_url' => (string) get_edit_post_link( $pid, 'raw' ),
+				);
+				continue;
+			}
+			if ( 0 === $out['no_shortcode'] ) {
+				$out['no_shortcode'] = $pid;
+			}
+		}
+		return $out;
 	}
 }
 
@@ -2021,7 +2532,9 @@ function wi_admin_resolve_default_registration_page_id( $webinar_id, $webinar_da
 			$saved = 0;
 		}
 	} elseif ( function_exists( 'wi_get_default_registration_page_id_for_campaign' ) ) {
-		$saved = (int) wi_get_default_registration_page_id_for_campaign( $webinar_id );
+		// Gespeicherter Stand, nicht die ausgelieferte Ersatzseite: das Radio ist die Wahrheit des
+		// Panels, und der Ersatz-Satz steht an genau dieser Zeile (Scheibe B, 2026-11-11).
+		$saved = (int) wi_get_default_registration_page_id_for_campaign( $webinar_id, false );
 	} else {
 		$saved = 0;
 	}
@@ -2139,6 +2652,16 @@ function wi_sync_registration_templates_selection( $webinar_id, $active_ids, $de
 		if ( $toggle_page_id > 0 && in_array( $toggle_page_id, $template_ids, true ) ) {
 			$toggle_active  = ! empty( $toggle_one['active'] ) || (int) $toggle_page_id === (int) $default_page_id;
 			$current_status = (string) get_post_status( $toggle_page_id );
+			// Eine Seite, die einem Besucher kein Formular zeigt, wird nicht NEU veröffentlicht
+			// (dritter Durchgang, Fund 3): der Speicher-Handler filtert seine eigene Anfrage schon,
+			// diese Sperre steht für jeden anderen Aufrufer. Eine Seite, die online ist, bleibt
+			// online, und abwählen (auf Entwurf) ist immer erlaubt.
+			if ( $toggle_active && 'publish' !== $current_status && function_exists( 'wi_page_render_verdict' ) ) {
+				$wi_toggle_verdict = wi_page_render_verdict( $toggle_page_id );
+				if ( empty( $wi_toggle_verdict['renders'] ) ) {
+					$toggle_active = false;
+				}
+			}
 			if ( in_array( $current_status, array( 'publish', 'draft', 'pending' ), true ) ) {
 				$new_status = $toggle_active ? 'publish' : 'draft';
 				if ( $current_status !== $new_status ) {
@@ -2148,6 +2671,15 @@ function wi_sync_registration_templates_selection( $webinar_id, $active_ids, $de
 							'post_status' => $new_status,
 						)
 					);
+					// Dieselbe Anfrage liest gleich wieder: das Urteil (renders hängt am Status),
+					// die Quellen und die Kampagnenseiten-Liste. Ohne das Leeren zeigte die
+					// Antwort den Stand von vor dem Klick (Fund 3).
+					if ( function_exists( 'wi_page_source_flush' ) ) {
+						wi_page_source_flush( $toggle_page_id );
+					}
+					if ( function_exists( 'wi_campaign_registration_pages_memo_flush' ) ) {
+						wi_campaign_registration_pages_memo_flush( $webinar_id );
+					}
 				}
 			}
 		}
@@ -2263,6 +2795,12 @@ function wi_setup_checklist_get_items( $webinar_id, $webinar_data, $data = null,
 	$reg_default    = $reg_payload['default'];
 	$reg_attachable = $reg_payload['attachable'];
 	$reg_not_reg    = isset( $reg_payload['not_reg'] ) ? $reg_payload['not_reg'] : array();
+	$reg_stale      = isset( $reg_payload['stale'] ) ? $reg_payload['stale'] : array();
+	// Pausiert ist kein Problem (Tobias 2026-11-10): der Builder ist aus, die Seite ist heil.
+	// Der Block darunter sagt es, damit niemand eine leere Vorschau für einen Fehler hält.
+	// Die Zeilen kommen aus dem Panel-Payload, damit Panel und Checkliste denselben Stand zeigen
+	// (und die Kampagnenseiten nicht zweimal geladen werden).
+	$reg_paused = isset( $reg_payload['paused'] ) ? (array) $reg_payload['paused'] : array();
 	$reg_page_id = $reg_default;
 	// An empty panel list alone does not mean "nothing there": the eight legacy campaigns on staging
 	// (4, 9, 10, 11, 108, 113, 157, 158) show no rows and still hand out a working page through the
@@ -2355,12 +2893,15 @@ function wi_setup_checklist_get_items( $webinar_id, $webinar_data, $data = null,
 			'edit_url'    => $reg_edit,
 			'view_url'    => $reg_view,
 			'edit_label'  => __( 'Edit page', 'webinar-ignition' ),
+			'cta'         => __( 'Review registration pages', 'webinar-ignition' ),
 			'actions'     => $reg_actions,
 			'reg_pages'    => $reg_rows,
 			'reg_active'   => $reg_active,
 			'reg_default'  => $reg_default,
 			'reg_attachable' => $reg_attachable,
 			'reg_not_reg'    => $reg_not_reg,
+			'reg_stale'      => $reg_stale,
+			'reg_paused'     => $reg_paused,
 			'reg_missing'    => $reg_missing,
 			'reg_artifact'   => $reg_artifact,
 			'reg_shortcodes_missing' => $reg_shortcodes_page,
@@ -2372,6 +2913,7 @@ function wi_setup_checklist_get_items( $webinar_id, $webinar_data, $data = null,
 			'group'   => 'required',
 			'done'    => ! empty( $manual_done['thankyou'] ),
 			'auto_done' => wi_setup_checklist_item_auto_done( 'thankyou', $webinar_data ),
+			'cta'     => __( 'Open the thank-you page', 'webinar-ignition' ),
 			'actions' => $ty_actions,
 		),
 		array(
@@ -2553,7 +3095,7 @@ function wi_render_setup_checklist_item( $item, $webinar_id, $manual_done ) {
 			$wi_reg_default    = ! empty( $item['reg_default'] ) ? (int) $item['reg_default'] : 0;
 			$wi_reg_pages_list = ! empty( $item['reg_pages'] ) && is_array( $item['reg_pages'] ) ? $item['reg_pages'] : array();
 			?>
-			<div class="wi-reg-pages-panel" id="wi-reg-pages-panel" data-webinar-id="<?php echo esc_attr( (string) $webinar_id ); ?>" data-nonce="<?php echo esc_attr( $wi_reg_mode_nonce ); ?>">
+			<div class="wi-reg-pages-panel" id="wi-reg-pages-panel" data-webinar-id="<?php echo esc_attr( (string) $webinar_id ); ?>" data-nonce="<?php echo esc_attr( $wi_reg_mode_nonce ); ?>" data-wi-radio-hint="<?php echo esc_attr( _x( 'Turn Active on first. Only an active page can be the fallback.', 'admin_ui', 'webinar-ignition' ) ); ?>">
 				<p class="wi-reg-pages-panel__lead"><?php echo esc_html_x( 'Active publishes the page. Turn Active off and the page becomes a draft, so visitors who open its link land on your default registration page instead. Default = fallback when a link is wrong or expired. Detach removes a custom page from this webinar.', 'admin_ui', 'webinar-ignition' ); ?></p>
 				<ul class="wi-reg-pages-panel__list">
 					<?php foreach ( $wi_reg_pages_list as $wi_reg_page ) : ?>
@@ -2568,14 +3110,42 @@ function wi_render_setup_checklist_item( $item, $webinar_id, $manual_done ) {
 						} else {
 							$wi_reg_row_class .= ' is-draft';
 						}
+						if ( 'editor_off' === (string) ( $wi_reg_page['render_state'] ?? '' ) ) {
+							$wi_reg_row_class .= ' is-paused';
+						}
 						if ( (int) $wi_reg_page['id'] === (int) $wi_reg_default ) {
 							$wi_reg_row_class .= ' is-default';
 						}
+						// Das Häkchen ist gesperrt, wenn die Seite nichts anzeigen kann. Ein
+						// gesperrtes Häkchen ohne Grund ist ein stiller Klick, der nichts tut.
+						// Gesperrt wird nur das EINSCHALTEN (Fund 2): eine Seite, die gerade aktiv
+						// ist und nicht mehr rendert, muss der Host abwählen können, sonst bleibt
+						// eine leere Seite für Teilnehmer aktiv und es gibt keinen Ausweg.
+						$wi_reg_can_activate  = ! isset( $wi_reg_page['can_activate'] ) || ! empty( $wi_reg_page['can_activate'] );
+						$wi_reg_blocked        = isset( $wi_reg_page['activate_blocked_reason'] ) ? (string) $wi_reg_page['activate_blocked_reason'] : '';
+						$wi_reg_render_state   = isset( $wi_reg_page['render_state'] ) ? (string) $wi_reg_page['render_state'] : '';
+						$wi_reg_render_label   = isset( $wi_reg_page['render_label'] ) ? (string) $wi_reg_page['render_label'] : '';
+						$wi_reg_page_is_active = ! empty( $wi_reg_page['is_active'] );
+						$wi_reg_lock_active    = ( ! $wi_reg_page_is_active && ! $wi_reg_can_activate );
+						$wi_reg_why_id         = 'wi-reg-page-why-' . (int) $wi_reg_page['id'];
+						// Der Grund am Häkchen steht da, wo das Häkchen wirklich gesperrt ist.
+						$wi_reg_show_why       = ( $wi_reg_lock_active && '' !== $wi_reg_blocked );
+						// Das Standard-Radio bleibt bei einer gesunden Seite bedienbar; eine Seite, die
+						// nichts anzeigt, ist dort gesperrt (vierter Durchgang, Fund 4). Die sichtbare
+						// Zeile darunter sagt, was ein Teilnehmer sieht, und seit Scheibe B auch, an
+						// welche Seite er stattdessen kommt.
+						$wi_reg_radio_why_id   = 'wi-reg-page-radio-why-' . (int) $wi_reg_page['id'];
+						// Der Ersatz-Satz (Scheibe B) ersetzt die Warnzeile, wenn eine andere Seite
+						// ausgeliefert wird: er nennt beide Wahrheiten, diese Seite und die Adresse.
+						$wi_reg_served_note    = isset( $wi_reg_page['served_note'] ) ? (string) $wi_reg_page['served_note'] : '';
+						$wi_reg_show_radio_why = ( $wi_reg_page_is_active && ! $wi_reg_can_activate );
+						$wi_reg_radio_reason   = ( $wi_reg_show_radio_why || '' !== $wi_reg_served_note );
+						$wi_reg_chip           = '' !== $wi_reg_render_label ? wi_page_render_chip_text( $wi_reg_render_label ) : array( 'text' => '', 'full' => '', 'shortened' => false );
 						?>
-						<li class="<?php echo esc_attr( $wi_reg_row_class ); ?>" data-page-id="<?php echo esc_attr( (string) $wi_reg_page['id'] ); ?>" data-detachable="<?php echo ! empty( $wi_reg_page['detachable'] ) ? '1' : '0'; ?>">
+						<li class="<?php echo esc_attr( $wi_reg_row_class ); ?>" data-page-id="<?php echo esc_attr( (string) $wi_reg_page['id'] ); ?>" data-detachable="<?php echo ! empty( $wi_reg_page['detachable'] ) ? '1' : '0'; ?>" data-can-activate="<?php echo $wi_reg_can_activate ? '1' : '0'; ?>">
 							<span class="wi-reg-pages-panel__active">
 								<label>
-									<input type="checkbox" class="wi-reg-pages-panel__active-cb" value="<?php echo esc_attr( (string) $wi_reg_page['id'] ); ?>" <?php checked( ! empty( $wi_reg_page['is_active'] ) ); ?> />
+									<input type="checkbox" class="wi-reg-pages-panel__active-cb" value="<?php echo esc_attr( (string) $wi_reg_page['id'] ); ?>" <?php checked( ! empty( $wi_reg_page['is_active'] ) ); ?> <?php disabled( $wi_reg_lock_active ); ?><?php echo ( $wi_reg_show_why ) ? ' title="' . esc_attr( $wi_reg_blocked ) . '" aria-describedby="' . esc_attr( $wi_reg_why_id ) . '"' : ''; ?> />
 									<?php esc_html_e( 'Active', 'webinar-ignition' ); ?>
 								</label>
 							</span>
@@ -2596,11 +3166,27 @@ function wi_render_setup_checklist_item( $item, $webinar_id, $manual_done ) {
 									<?php if ( ! empty( $wi_reg_page['role_label'] ) ) : ?>
 										<span class="wi-reg-page-type" data-role="<?php echo esc_attr( isset( $wi_reg_page['role'] ) ? (string) $wi_reg_page['role'] : '' ); ?>"><?php echo esc_html( (string) $wi_reg_page['role_label'] ); ?></span>
 									<?php endif; ?>
+									<?php if ( '' !== $wi_reg_render_label ) : ?>
+										<span class="wi-reg-page-render wi-reg-page-render--<?php echo esc_attr( '' !== $wi_reg_render_state ? $wi_reg_render_state : 'ok' ); ?>" title="<?php echo esc_attr( $wi_reg_chip['full'] ); ?>"><?php echo esc_html( $wi_reg_chip['text'] ); ?></span>
+									<?php endif; ?>
 									<span class="wi-reg-pages-panel__status"><?php echo esc_html( ! empty( $wi_reg_page['status_label'] ) ? (string) $wi_reg_page['status_label'] : ( ! empty( $wi_reg_page['is_active'] ) ? __( 'Live', 'webinar-ignition' ) : __( 'Draft', 'webinar-ignition' ) ) ); ?></span>
 							</span>
 							<span class="wi-reg-pages-panel__pick">
 								<label>
-									<input type="radio" name="wi_registration_template_default" class="wi-reg-pages-panel__default-pick wi-reg-default-input" value="<?php echo esc_attr( (string) $wi_reg_page['id'] ); ?>" <?php checked( (int) $wi_reg_page['id'], $wi_reg_default ); ?> <?php disabled( empty( $wi_reg_page['is_active'] ) ); ?> />
+									<?php
+									// Gesperrt, wenn die Seite nicht aktiv ist, und wieder gesperrt, wenn
+									// sie nichts anzeigt (vierter Durchgang, Fund 4). Die Fälle-Tabelle,
+									// die der Host abgesegnet hat, sagt für eine Seite ohne Formular
+									// „Default gesperrt". Der Ausweg bleibt: eine gesunde Seite wählen
+									// oder die kaputte abwählen/detachen, ihr Radio ist nie mitgesperrt.
+									$wi_reg_radio_disabled = empty( $wi_reg_page['is_active'] ) || ! $wi_reg_can_activate;
+									// Der Grund steht als sichtbare Warnzeile darunter, nicht als Tooltip:
+									// auf dem Handy gibt es keinen Tooltip (dritter Durchgang).
+									$wi_reg_radio_hint     = empty( $wi_reg_page['is_active'] )
+										? _x( 'Turn Active on first. Only an active page can be the fallback.', 'admin_ui', 'webinar-ignition' )
+										: '';
+									?>
+									<input type="radio" name="wi_registration_template_default" class="wi-reg-pages-panel__default-pick wi-reg-default-input" value="<?php echo esc_attr( (string) $wi_reg_page['id'] ); ?>" <?php checked( (int) $wi_reg_page['id'], $wi_reg_default ); ?> <?php disabled( $wi_reg_radio_disabled ); ?><?php echo ( $wi_reg_radio_disabled && '' !== $wi_reg_radio_hint ) ? ' title="' . esc_attr( $wi_reg_radio_hint ) . '"' : ''; ?><?php echo ( $wi_reg_radio_reason ) ? ' aria-describedby="' . esc_attr( $wi_reg_radio_why_id ) . '"' : ''; ?> />
 									<?php esc_html_e( 'Default fallback', 'webinar-ignition' ); ?>
 								</label>
 							</span>
@@ -2615,6 +3201,14 @@ function wi_render_setup_checklist_item( $item, $webinar_id, $manual_done ) {
 									<button type="button" class="button button-small wi-reg-pages-panel__detach" data-page-id="<?php echo esc_attr( (string) $wi_reg_page['id'] ); ?>"><?php esc_html_e( 'Detach', 'webinar-ignition' ); ?></button>
 								<?php endif; ?>
 							</span>
+							<?php if ( $wi_reg_show_why ) : ?>
+								<span class="wi-reg-pages-panel__why" id="<?php echo esc_attr( $wi_reg_why_id ); ?>"><?php echo esc_html( $wi_reg_blocked ); ?></span>
+							<?php endif; ?>
+							<?php if ( '' !== $wi_reg_served_note ) : ?>
+								<span class="wi-reg-pages-panel__why wi-reg-pages-panel__why--radio" id="<?php echo esc_attr( $wi_reg_radio_why_id ); ?>"><?php echo esc_html( $wi_reg_served_note ); ?></span>
+							<?php elseif ( $wi_reg_show_radio_why ) : ?>
+								<span class="wi-reg-pages-panel__why wi-reg-pages-panel__why--radio" id="<?php echo esc_attr( $wi_reg_radio_why_id ); ?>"><?php echo esc_html( _x( 'Participants do not see a form on this page. Pick a page that shows it.', 'admin_ui', 'webinar-ignition' ) ); ?></span>
+							<?php endif; ?>
 						</li>
 					<?php endforeach; ?>
 				</ul>
@@ -2623,6 +3217,13 @@ function wi_render_setup_checklist_item( $item, $webinar_id, $manual_done ) {
 				// dropped: a page that silently disappears cannot be repaired by anyone.
 				$wi_reg_not_reg = ! empty( $item['reg_not_reg'] ) && is_array( $item['reg_not_reg'] ) ? $item['reg_not_reg'] : array();
 				echo wi_registration_pages_notreg_block_html( $wi_reg_not_reg ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the renderer.
+				// Seiten, die nur noch eine alte Kampagnen-Markierung tragen: eigener Block,
+				// eigener Weg (nur die Behauptung entfernen).
+				$wi_reg_stale_rows = ! empty( $item['reg_stale'] ) && is_array( $item['reg_stale'] ) ? $item['reg_stale'] : array();
+				echo wi_registration_pages_stale_block_html( $wi_reg_stale_rows, $webinar_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the renderer.
+				// Pausierte Seiten: Builder aus, Seite heil. Kein Problem, nur eine Auskunft.
+				$wi_reg_paused_rows = ! empty( $item['reg_paused'] ) && is_array( $item['reg_paused'] ) ? $item['reg_paused'] : array();
+				echo wi_registration_pages_paused_block_html( $wi_reg_paused_rows ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the renderer.
 				echo wi_registration_pages_missing_block_html( ! empty( $item['reg_missing'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the renderer.
 				echo wi_registration_pages_reg_artifact_block_html( ! empty( $item['reg_artifact'] ) ? (int) $webinar_id : 0 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the renderer.
 				echo wi_registration_pages_shortcodes_missing_block_html( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the renderer.
@@ -2863,20 +3464,22 @@ add_action( 'wp_ajax_wi_setup_checklist_collapse', 'wi_setup_checklist_ajax_coll
  * @param int         $webinar_id   Webinar ID.
  * @param object|null $webinar_data Campaign object (unchanged).
  * @param string      $message      Why this was refused, in the host's language.
+ * @param array       $extra        Additional answer fields, e.g. the refused pages with their reason.
  * @return void
  */
-function wi_registration_pages_reject( $webinar_id, $webinar_data, $message ) {
+function wi_registration_pages_reject( $webinar_id, $webinar_data, $message, $extra = array() ) {
 	$payload = wi_registration_pages_panel_payload( $webinar_id, $webinar_data );
-	wp_send_json_error(
-		array(
-			'message'    => $message,
-			'pages'      => $payload['rows'],
-			'active'     => $payload['active'],
-			'default'    => $payload['default'],
-			'attachable' => $payload['attachable'],
-		),
-		400
+	$data    = array(
+		'message'    => $message,
+		'pages'      => $payload['rows'],
+		'active'     => $payload['active'],
+		'default'    => $payload['default'],
+		'attachable' => $payload['attachable'],
 	);
+	if ( is_array( $extra ) && ! empty( $extra ) ) {
+		$data = array_merge( $data, $extra );
+	}
+	wp_send_json_error( $data, 400 );
 }
 
 /**
@@ -2939,6 +3542,10 @@ function wi_registration_pages_usage_ajax_save() {
 		wp_send_json_error( array( 'message' => __( 'Invalid request.', 'webinar-ignition' ) ), 400 );
 	}
 
+	// Seiten, deren Aktivieren der Server abgelehnt hat (dritter Durchgang, Fund 3). Steht vor den
+	// Zweigen, damit jede Antwort das Feld trägt und das JS es immer lesen kann.
+	$wi_blocked_activations = array();
+
 	if ( 'attach' === $op ) {
 		if ( $page_id < 1 || 'page' !== get_post_type( $page_id ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid page.', 'webinar-ignition' ) ), 400 );
@@ -2985,6 +3592,31 @@ function wi_registration_pages_usage_ajax_save() {
 		if ( ! current_user_can( 'publish_pages' ) && ! current_user_can( 'edit_post', $page_id ) ) {
 			wp_send_json_error( array( 'message' => __( 'You cannot publish this page.', 'webinar-ignition' ) ), 403 );
 		}
+		// Dieselbe Sperre wie am Häkchen (vierter Durchgang, Fund 5): der Publish-Knopf stand
+		// neben einer Entwurfszeile, deren Aktivieren der Server schon verweigert, und
+		// veröffentlichte ohne Urteil. Eine Seite, die nichts anzeigt oder Registrierung und
+		// Danke mischt, bleibt Entwurf, und die Antwort nennt den Grund.
+		$wi_pub_verdict = function_exists( 'wi_page_render_verdict' ) ? wi_page_render_verdict( $page_id ) : array();
+		$wi_pub_mixed   = wi_page_content_is_mixed_reg_ty( $page_id );
+		$wi_pub_reason  = function_exists( 'wi_page_activation_blocked_reason' )
+			? (string) wi_page_activation_blocked_reason( $wi_pub_verdict, $wi_pub_mixed )
+			: '';
+		if ( '' !== $wi_pub_reason ) {
+			$wi_blocked_activations[] = array(
+				'page_id' => (int) $page_id,
+				'title'   => (string) get_the_title( $page_id ),
+				'reason'  => $wi_pub_reason,
+			);
+			wi_registration_pages_reject(
+				$webinar_id,
+				$webinar_data,
+				$wi_pub_reason,
+				array(
+					'blocked' => $wi_blocked_activations,
+					'op'      => $op,
+				)
+			);
+		}
 		$result = wp_update_post(
 			array(
 				'ID'          => $page_id,
@@ -2994,6 +3626,11 @@ function wi_registration_pages_usage_ajax_save() {
 		);
 		if ( is_wp_error( $result ) ) {
 			wp_send_json_error( array( 'message' => $result->get_error_message() ), 400 );
+		}
+		// Dieselbe Anfrage liest gleich wieder: das Urteil hing am alten Status. Ohne das Leeren
+		// zeigte die Antwort die Zeile weiter als Entwurf, obwohl sie gerade online ging.
+		if ( function_exists( 'wi_page_source_flush' ) ) {
+			wi_page_source_flush( $page_id );
 		}
 		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id );
 	} elseif ( 'detach' === $op ) {
@@ -3042,6 +3679,88 @@ function wi_registration_pages_usage_ajax_save() {
 				wi_registration_pages_reject( $webinar_id, $webinar_data, _x( 'Keep at least one registration page active. An inactive page goes offline, so this webinar would have no page left for visitors.', 'admin_ui', 'webinar-ignition' ) );
 			}
 			$wi_active_before  = wi_registration_pages_active_ids( $webinar_id, $webinar_data );
+			// Eine Seite, die nichts anzeigt, wird nicht NEU aktiviert (dritter Durchgang, Fund 3).
+			// Die Oberfläche sperrt das Häkchen, aber ein POST kommt an ihr vorbei, und dann würde
+			// die Seite veröffentlicht und in die Auswahl genommen, obwohl kein Teilnehmer ein
+			// Formular sieht. Der Rest der Anfrage läuft normal weiter; die Antwort nennt die
+			// abgelehnten Seiten, damit das JS es in der Notizzeile sagt.
+			$wi_kept_active = array();
+			foreach ( $wi_active_in_panel as $wi_candidate_id ) {
+				// „Neu aktiviert" hängt am WordPress-Status, nicht an der Auswahl (vierter
+				// Durchgang, Fund 2). Der alte Test fragte custom_registration_page, nicht das
+				// Häkchen: eine Seite, die in der Auswahl steht, aber Entwurf ist, zeigte ein
+				// leeres Häkchen und galt hier als „schon aktiv". Sie wurde ohne Urteil
+				// durchgewinkt, also still veröffentlicht, und der Host sah keinen Grund.
+				if ( 'publish' === (string) get_post_status( $wi_candidate_id ) ) {
+					// Schon veröffentlicht: ein Häkchen ist keine neue Aktivierung. Bestehende
+					// Seiten bleiben abwählbar und werden nicht erneut geprüft, auch wenn sie
+					// gerade nichts anzeigen.
+					$wi_kept_active[] = $wi_candidate_id;
+					continue;
+				}
+				$wi_candidate_verdict = function_exists( 'wi_page_render_verdict' ) ? wi_page_render_verdict( $wi_candidate_id ) : array();
+				// Gemischt heißt: Registrierung und Danke auf einer Seite. Das Urteil sagt dort
+				// renders = true, die Oberfläche sperrt die Seite aber trotzdem (Fund 3), also
+				// muss der Server denselben Wert kennen wie das Panel.
+				$wi_candidate_mixed = wi_page_content_is_mixed_reg_ty( $wi_candidate_id );
+				if ( empty( $wi_candidate_mixed ) && ! empty( $wi_candidate_verdict['renders'] ) ) {
+					$wi_kept_active[] = $wi_candidate_id;
+					continue;
+				}
+				$wi_blocked_activations[] = array(
+					'page_id' => (int) $wi_candidate_id,
+					'title'   => (string) get_the_title( $wi_candidate_id ),
+					'reason'  => function_exists( 'wi_page_activation_blocked_reason' )
+						? (string) wi_page_activation_blocked_reason( $wi_candidate_verdict, $wi_candidate_mixed )
+						: '',
+				);
+			}
+			if ( ! empty( $wi_blocked_activations ) ) {
+				$wi_blocked_ids = array();
+				foreach ( $wi_blocked_activations as $wi_blocked_row ) {
+					$wi_blocked_ids[] = (int) $wi_blocked_row['page_id'];
+				}
+				// $wi_kept_active ist die Wahrheit (vierter Durchgang, Fund 1). Der alte Stand darf
+				// keine Seite zurückholen, die der Host in derselben Anfrage abgehakt hat: ihr
+				// Toggle bleibt gültig, sie würde also zum Entwurf und stünde trotzdem wieder in
+				// der Auswahl. Nur wenn die Anfrage gar keinen Schalter trägt (Sidebar-Speichern,
+				// Radio ohne Häkchen), bleibt der gespeicherte Stand stehen.
+				if ( empty( $wi_kept_active ) && empty( $toggle ) ) {
+					$wi_kept_active = array_values( array_intersect( $wi_active_before, $template_ids ) );
+				}
+				if ( empty( $wi_kept_active ) ) {
+					// Nichts von dem, was der Host angehakt hat, darf online gehen, und der alte
+					// Stand wird nicht wiederhergestellt: die Anfrage wird ganz abgelehnt, die
+					// Antwort trägt die unveränderten Zeilen und die abgelehnten Seiten mit Grund.
+					wi_registration_pages_reject(
+						$webinar_id,
+						$webinar_data,
+						_x( 'Keep at least one registration page active. An inactive page goes offline, so this webinar would have no page left for visitors.', 'admin_ui', 'webinar-ignition' ),
+						array(
+							'blocked' => $wi_blocked_activations,
+							'op'      => $op,
+						)
+					);
+				}
+				$wi_active_in_panel = $wi_kept_active;
+				// Auswahl und Schalter: beide ohne die abgelehnte Seite. Ohne das würde der
+				// Toggle-Zweig von wi_sync_registration_templates_selection() genau die Seite
+				// veröffentlichen, die das Häkchen gerade nicht bekommen hat.
+				$active_ids     = $wi_active_in_panel;
+				$wi_toggle_kept = array();
+				foreach ( $toggle as $wi_toggle_row ) {
+					$wi_toggle_kept_id = isset( $wi_toggle_row['page_id'] ) ? (int) $wi_toggle_row['page_id'] : 0;
+					if ( in_array( $wi_toggle_kept_id, $wi_blocked_ids, true ) ) {
+						continue;
+					}
+					$wi_toggle_kept[] = $wi_toggle_row;
+				}
+				$toggle = $wi_toggle_kept;
+				// Eine Seite, die nicht aktiv werden darf, kann auch nicht der Standard sein.
+				if ( in_array( (int) $default_id, $wi_blocked_ids, true ) ) {
+					$default_id = 0;
+				}
+			}
 			$wi_wanted_default = $default_id > 0
 				? $default_id
 				: (int) wi_admin_resolve_default_registration_page_id( $webinar_id, $webinar_data );
@@ -3118,6 +3837,15 @@ function wi_registration_pages_usage_ajax_save() {
 			// the row list, so a JS that only refreshes the list would leave this block — and its
 			// Detach button — showing a page that was just detached.
 			'not_reg_html' => wi_registration_pages_notreg_block_html( $payload['not_reg'] ),
+			// Der Stale-Block ist ein Geschwister der Liste, also gilt hier dasselbe: der Server
+			// rendert ihn, damit nach einem Detach kein Knopf für eine gelöste Seite stehen bleibt.
+			'stale_html'   => wi_registration_pages_stale_block_html( isset( $payload['stale'] ) ? $payload['stale'] : array(), $webinar_id ),
+			// Derselbe Grund für den Paused-Block (Fund 7): ohne ihn zeigt er nach dem Abschalten
+			// einer Seite weiter den alten Stand, und dieselbe Seite steht zweimal da, einmal alt.
+			'paused_html'  => wi_registration_pages_paused_block_html( isset( $payload['paused'] ) ? $payload['paused'] : array() ),
+			// Seiten, deren Aktivieren der Server abgelehnt hat (dritter Durchgang): sie sind
+			// nicht veröffentlicht und nicht in der Auswahl, der Host muss es erfahren.
+			'blocked'      => $wi_blocked_activations,
 			'op'           => $op,
 		)
 	);
@@ -3175,6 +3903,8 @@ function wi_registration_pages_provision_defaults_ajax() {
 			'pages'        => $payload['rows'],
 			'attachable'   => $payload['attachable'],
 			'not_reg_html' => wi_registration_pages_notreg_block_html( $payload['not_reg'] ),
+			'stale_html'   => wi_registration_pages_stale_block_html( isset( $payload['stale'] ) ? $payload['stale'] : array(), $webinar_id ),
+			'paused_html'  => wi_registration_pages_paused_block_html( isset( $payload['paused'] ) ? $payload['paused'] : array() ),
 			'message'      => $created > 0
 				? _x( 'Standard pages created. The registration page is live.', 'admin_ui', 'webinar-ignition' )
 				: _x( 'No page was created. Please build your page with the wizard instead.', 'admin_ui', 'webinar-ignition' ),

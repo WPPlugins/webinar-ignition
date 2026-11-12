@@ -133,19 +133,8 @@
 					wi_add_lead_auto_reg(ajaxurl, data);
 					return;
 				}
-				/**
-				 * Before send email verification code. Let's get permission from settings.
-				 */
-				var webinar_email_verification_setting = auto_register_wrapper.data('email-verification-setting');
-				var webinar_email_verification_enabled = auto_register_wrapper.data('email-verification-enabled');
-			
-				var email_verification_enabled = true;
-				if (webinar_email_verification_setting === 'global') {
-					email_verification_enabled = webinar_email_verification_enabled;
-				} else if (webinar_email_verification_setting !== 'global' && webinar_email_verification_setting === 'no') {
-					email_verification_enabled = false;
-				}
-			
+				// The server decides whether this address needs a code. Ask it once, before the
+				// code mail goes out.
 				$.ajax({
 					type: 'post',
 					url: ajaxurl,
@@ -160,18 +149,10 @@
 							alert(response.message || translations.email_real_access);
 							return;
 						}
-						if (!email_verification_enabled) {
-							wi_add_lead_auto_reg(ajaxurl, data);
-						} else {
-							sendVerificationCode();
-						}
+						sendVerificationCode();
 					},
 					error: function () {
-						if (!email_verification_enabled) {
-							wi_add_lead_auto_reg(ajaxurl, data);
-						} else {
-							sendVerificationCode();
-						}
+						sendVerificationCode();
 					}
 				});
 			
@@ -188,16 +169,30 @@
 						success: function (response) {
 							var decoded;
 							try {
-								decoded = JSON.parse(response);
+								// jQuery parses the answer itself when the response carries a JSON
+								// type; the plain string is the usual case.
+								decoded = (response && typeof response === 'object') ? response : JSON.parse(response);
 							} catch (err) {
 								console.log(err);
 								decoded = false;
 							}
-			
+							// The server says no code is needed: register right away.
+							if (decoded && decoded['verification_required'] === false) {
+								wi_add_lead_auto_reg(ajaxurl, data);
+								return;
+							}
 							if (decoded && decoded['success'] == 1) {
 								var popup = '<div style="position:absolute;top:0;height:100%;background-color:rgba(0,0,0,0.7);width:100%;font-size:14px;min-height:300px;"><div class="wiContainer container" style="height:100%;width:100%;display:flex;align-items:center;justify-content:center;"><div style="color:white;width:fit-content;margin:auto;padding:15px;border-radius:5px;background-color:#0496ac;text-align: center;"><div class="code_note">Please enter the code was sent to your email.</div><input class="email_code" name="email_code" style="color: black;height: 35px;margin:0;margin-top:0px;font-family:inherit;font-size:inherit;line-height:inherit;display:block;width:100%;margin-top:5px;"/><button class="verify_now" style="width:auto;background-color:#6fb200;margin-top:4px;color:white;font-weight:bold;border:1px solid rgba(0,0,0,0.2);padding: 8px 30px;">Verify</button></div></div></div>';
 								$('body').append(popup);
+								return;
 							}
+							// An unreadable or unclear answer must never leave a registration
+							// hanging on a pre-check.
+							wi_add_lead_auto_reg(ajaxurl, data);
+						},
+						error: function () {
+							// A failed pre-check is not a failed registration: go through.
+							wi_add_lead_auto_reg(ajaxurl, data);
 						}
 					});
 				}

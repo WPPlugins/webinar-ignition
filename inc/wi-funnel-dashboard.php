@@ -965,7 +965,16 @@ function wi_funnel_dashboard_svg( $days, $primary, $overlay = array(), $mode = '
 
 	ob_start();
 	?>
-	<svg class="wi-fd-svg" viewBox="0 0 <?php echo esc_attr( (string) $w ); ?> <?php echo esc_attr( (string) $h ); ?>" role="img" aria-label="<?php echo esc_attr( $aria_label ); ?>" preserveAspectRatio="none">
+	<?php
+	/*
+	 * The chart used to be stretched into any card width with preserveAspectRatio="none"
+	 * (measured 2026-11-07: card 1250 px wide, CSS max-height 140 px, so a 560x180 drawing was
+	 * rendered as 1250x140). Text and strokes were stretched horizontally and the axis labels
+	 * came out huge and wide. The drawing now keeps its own ratio, never grows past its natural
+	 * width, and only gets smaller on narrow pages.
+	 */
+	?>
+	<svg class="wi-fd-svg" width="<?php echo esc_attr( (string) $w ); ?>" height="<?php echo esc_attr( (string) $h ); ?>" viewBox="0 0 <?php echo esc_attr( (string) $w ); ?> <?php echo esc_attr( (string) $h ); ?>" role="img" aria-label="<?php echo esc_attr( $aria_label ); ?>" preserveAspectRatio="xMidYMid meet">
 		<style>
 			.wi-fd-hot__line { opacity: 0; stroke: #98a2b3; stroke-width: 1; stroke-dasharray: 3 3; }
 			.wi-fd-hot:hover .wi-fd-hot__line { opacity: 1; }
@@ -1367,7 +1376,7 @@ function wi_funnel_dashboard_render() {
 				?></span>
 			</div>
 			<?php else : ?>
-			<div class="wi-fd-utm" data-utm-all="<?php echo esc_attr( wp_json_encode( $utm_all ) ); ?>">
+			<div class="wi-fd-utm" data-utm-all="<?php echo esc_attr( wp_json_encode( $utm_all ) ); ?>" data-utm-labels="<?php echo esc_attr( wp_json_encode( function_exists( 'wi_short_link_label_map' ) ? wi_short_link_label_map( 0 ) : array() ) ); ?>">
 				<span class="wi-fd-utm__label"><?php esc_html_e( 'Filter by UTM:', 'webinar-ignition' ); ?></span>
 				<span class="wi-fd-utm__info" role="note" tabindex="0" aria-label="<?php esc_attr_e( 'Click one value — or several (all must match).', 'webinar-ignition' ); ?>">
 					<span class="wi-fd-utm__info-glyph" aria-hidden="true">i</span>

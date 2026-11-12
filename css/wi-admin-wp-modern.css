@@ -130,6 +130,18 @@ body.wi-admin-screen .button-primary:active {
 	border-color: var(--wi-brand-20);
 }
 
+/* Weisse Schrift auf Marken-Grund gilt auch fuer LINKS, die wie ein Button
+ * aussehen (gemessen 2026-11-09: der Connect-Knopf auf dem Dashboard trug
+ * rgb(60,47,38) auf rgb(230,79,29), weil die Listen-Regel weiter unten per
+ * !important Dunkel auf jeden Link setzte). Der Waechter haelt das Weiss,
+ * auch wenn eine spaetere Liste wieder alle Links treffen will. */
+body.wi-admin-screen a.button-primary,
+body.wi-admin-screen a.button-primary:hover,
+body.wi-admin-screen a.button-primary:focus,
+body.wi-admin-screen a.button-primary:active {
+	color: #fff !important;
+}
+
 /* WICHTIG — die Korrektur zum gemeldeten Fehler:
  * Ein gruener oder neutraler Button (z. B. „Save & Update", Icon-Buttons) darf
  * beim Hover NICHT orange werden. Vorher zog eine globale Regel den Grund auf
@@ -215,6 +227,7 @@ body.wi-admin-screen .wi-wire__hero,
 body.wi-admin-screen .wi-create-mode-card__badge,
 body.wi-admin-screen .wi-create-mode-compare__num {
 	background: var(--wi-brand);
+	color: #fff;
 }
 
 body.wi-admin-screen .wi-create-type-card:hover,
@@ -532,15 +545,18 @@ body.wi-admin-screen .editArea small {
 
 /* --- 5.6 Die Webinar-LISTE: Filter-Tabs + Karten-Titel ---
  * Gemessen 2026-10-05: die Filter-Links ("All (264)", "Active" ...) und die
- * Karten-Header erbten color:#fff und waren auf Creme unsichtbar. */
+ * Karten-Header erbten color:#fff und waren auf Creme unsichtbar.
+ * Gemessen 2026-11-09: #container ul li a traf per !important auch den Connect-
+ * Knopf (a.button-primary) und machte ihn auf Orange dunkel. Buttons bleiben
+ * darum ausgenommen, ihr Weiss haelt der Waechter weiter oben. */
 
 body.wi-admin-screen #container .dashHeaderListing,
-body.wi-admin-screen #container .dashHeaderListing a,
-body.wi-admin-screen #container ul li a,
+body.wi-admin-screen #container .dashHeaderListing a:not(.button):not(.button-primary),
+body.wi-admin-screen #container ul li a:not(.button):not(.button-primary),
 body.wi-admin-screen #container .editableSectionHeadingDASH .wi-heading,
 body.wi-admin-screen #container .editableSectionHeadingDASH .editableSectionTitleDash,
-body.wi-admin-screen .wi-list-apps a,
-body.wi-admin-screen .wi-webinars-admin-toolbar a {
+body.wi-admin-screen .wi-list-apps a:not(.button):not(.button-primary),
+body.wi-admin-screen .wi-webinars-admin-toolbar a:not(.button):not(.button-primary) {
 	color: var(--wi-ink) !important;
 }
 
@@ -913,6 +929,22 @@ body.wi-admin-screen .wi-onboarding-hero__secondary a {
 body.wi-admin-screen .wi-onboarding-hero__mcp {
 	background: var(--wi-cream-3) !important;
 	color: var(--wi-ink-soft) !important;
+}
+
+/* --- 5.15 Composer der Satz-Karte (Tobias 2026-11-09) ---
+ * Das Mikrofon ist ein Link, wuerde hier aber die Linkfarbe der Karte (Flamme)
+ * erben und wie ein zweiter Absende-Knopf wirken. Es bleibt dunkel, der Pfeil
+ * traegt die Flamme. Die Textarea haelt WordPress' Eingabefarbe fest. */
+body.wi-admin-screen .wi-onboarding-hero a.wi-idea-composer__mic,
+body.wi-admin-screen #listapps .wi-onboarding-hero a.wi-idea-composer__mic,
+body.wi-admin-screen .wi-onboarding-hero a.wi-idea-source,
+body.wi-admin-screen #listapps .wi-onboarding-hero a.wi-idea-source {
+	color: #3c2f26 !important;
+	text-decoration: none;
+}
+
+body.wi-admin-screen .wi-onboarding-hero .wi-idea-composer__input {
+	color: #1d2327 !important;
 }
 
 

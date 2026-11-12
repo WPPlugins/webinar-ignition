@@ -41,6 +41,11 @@
 	<div class="webinarWrapper container">
 		<!-- CLOSED WEBINAR -->
 		<div id="closed" class="webinarExtraBlock2">
+			<?php
+			if ( function_exists( 'wi_preview_closed_state_note_html' ) && ! empty( $GLOBALS['wi_preview_participant_closed'] ) ) {
+				echo wi_preview_closed_state_note_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper escapes its own text.
+			}
+			?>
 			<?php webinarignition_display( $webinar_data->replay_closed, '<h1>' . __( 'Webinar Is Over', 'webinar-ignition' ) . '</h1>' ); ?>
 		</div>
 

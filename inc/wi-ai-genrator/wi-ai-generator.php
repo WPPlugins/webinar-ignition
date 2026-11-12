@@ -493,6 +493,10 @@ class WI_AI_Generator {
 		if ( empty( $chat['ok'] ) ) {
 			return array( 'ok' => false, 'error' => isset( $chat['error'] ) ? $chat['error'] : 'AI planner call failed.' );
 		}
+		$wi_notice = $this->wi_notice_answer( $chat );
+		if ( '' !== $wi_notice ) {
+			return array( 'ok' => false, 'error' => $wi_notice, 'notice' => $this->wi_notice_kind( $chat ) );
+		}
 		$data = $this->parse_perplexity_json_content( $chat['content'], 'agent_plan' );
 		if ( ! is_array( $data ) ) {
 			return array( 'ok' => false, 'error' => 'Could not parse the AI planner response.' );
@@ -560,6 +564,10 @@ class WI_AI_Generator {
 				// Leere/kaputte Relay-Antwort (relay_error_http_200): einmal frisch versuchen.
 				$wi_last_error = '' !== $wi_code ? $wi_code : 'AI structure planner call failed.';
 				continue;
+			}
+			$wi_notice = $this->wi_notice_answer( $chat );
+			if ( '' !== $wi_notice ) {
+				return array( 'ok' => false, 'error' => $wi_notice, 'notice' => $this->wi_notice_kind( $chat ) );
 			}
 			$data = $this->parse_perplexity_json_content( $chat['content'], 'agent_structures' );
 			if ( is_array( $data ) ) {
@@ -630,6 +638,10 @@ class WI_AI_Generator {
 		);
 		if ( empty( $chat['ok'] ) ) {
 			return array( 'ok' => false, 'error' => isset( $chat['error'] ) ? $chat['error'] : 'Clarify options call failed.' );
+		}
+		$wi_notice = $this->wi_notice_answer( $chat );
+		if ( '' !== $wi_notice ) {
+			return array( 'ok' => false, 'error' => $wi_notice, 'notice' => $this->wi_notice_kind( $chat ) );
 		}
 		$data = $this->parse_perplexity_json_content( $chat['content'], 'agent_clarify_options' );
 		if ( ! is_array( $data ) ) {
@@ -720,6 +732,10 @@ class WI_AI_Generator {
 		);
 		if ( empty( $chat['ok'] ) ) {
 			return array( 'ok' => false, 'error' => isset( $chat['error'] ) ? $chat['error'] : 'Mail depth clarify failed.' );
+		}
+		$wi_notice = $this->wi_notice_answer( $chat );
+		if ( '' !== $wi_notice ) {
+			return array( 'ok' => false, 'error' => $wi_notice, 'notice' => $this->wi_notice_kind( $chat ) );
 		}
 		$data = $this->parse_perplexity_json_content( $chat['content'], 'agent_mail_depth_clarify' );
 		if ( ! is_array( $data ) || empty( $data['options'] ) || ! is_array( $data['options'] ) ) {
@@ -1019,6 +1035,24 @@ class WI_AI_Generator {
 
 		$result = $this->generate_campaign_json( $wizard_session, $webinar_type, $content_from_urls, $images_from_urls, $website_url, $social_urls, $attached_images, $attached_text );
 		if ( empty( $result['ok'] ) ) {
+			// Ein Hinweis des Relays (`connect`, `license`, `update` …) ist eine Meldung an den
+			// Gastgeber mit einem naechsten Schritt, kein Technik-Fehler: der Satz geht ohne
+			// "AI Error:"-Praefix raus, dazu die Karte mit den vorhandenen Chips (Update zuerst,
+			// Verbinden danach). Die Karte wird EINMAL gelesen, nicht je Feld neu aufgebaut.
+			if ( ! empty( $result['notice'] ) ) {
+				$wi_notice_card = function_exists( 'wi_agent_version_notice' ) ? wi_agent_version_notice() : null;
+				wp_send_json_error(
+					array(
+						'message' => isset( $result['error'] )
+							? $result['error']
+							: _x( 'Failed to generate content. Please try again.' , 'admin_ui', 'webinar-ignition'),
+						'notice'  => (string) $result['notice'],
+						'chips'   => ( is_array( $wi_notice_card ) && isset( $wi_notice_card['chips'] ) ) ? $wi_notice_card['chips'] : array(),
+						'text'    => ( is_array( $wi_notice_card ) && isset( $wi_notice_card['text'] ) ) ? $wi_notice_card['text'] : '',
+					)
+				);
+				return;
+			}
 			wp_send_json_error(
 				array(
 					'message' => isset( $result['error'] )
@@ -1555,7 +1589,11 @@ class WI_AI_Generator {
 				if ( function_exists( 'wi_build_receipt_close' ) ) {
 					wi_build_receipt_close( 'failed' );
 				}
-				return array( 'ok' => false, 'error' => $wi_phase['error'] );
+				return array(
+					'ok'     => false,
+					'error'  => $wi_phase['error'],
+					'notice' => isset( $wi_phase['notice'] ) ? (string) $wi_phase['notice'] : '',
+				);
 			}
 		}
 
@@ -1618,8 +1656,8 @@ class WI_AI_Generator {
 		$images            = isset( $ctx['images'] ) && is_array( $ctx['images'] ) ? $ctx['images'] : array();
 		$research_needed   = ! empty( $ctx['research_needed'] );
 
-		$wi_err = static function ( $message ) {
-			return array( 'status' => 'error', 'error' => $message );
+		$wi_err = static function ( $message, $notice = '' ) {
+			return array( 'status' => 'error', 'error' => $message, 'notice' => $notice );
 		};
 
 		switch ( $phase ) {
@@ -1680,7 +1718,7 @@ class WI_AI_Generator {
 					: 'all';
 				$ai_content = $this->generate_webinar_content( $wizard_session, $content_from_urls, $wi_text_scope );
 				if ( isset( $ai_content['error'] ) ) {
-					return $wi_err( $ai_content['error'] );
+					return $wi_err( $ai_content['error'], isset( $ai_content['notice'] ) ? $ai_content['notice'] : '' );
 				}
 
 				$detected_language = isset( $ai_content['language'] ) ? $ai_content['language'] : 'en';
@@ -3553,6 +3591,44 @@ class WI_AI_Generator {
 	}
 
 	/**
+	 * Der Satz, den der Relay statt einer Modell-Antwort schickt, wenn ein Hinweis ansteht
+	 * (`connect`, `license`, `update` …).
+	 *
+	 * WARUM (gemessen 2026-11-09, Wizard "Schritt 2 von 2: Inhaltsquellen", Seite ohne
+	 * Verbindung): der Relay antwortet HTTP 200 mit ok:true, content = "The AI assistant
+	 * needs this site connected once…" und notice = "connect". Ohne diese Wache lief der
+	 * Satz durch parse_perplexity_json_content(), json_decode scheiterte, und der Gastgeber
+	 * las "AI returned invalid JSON. Error: Syntax error.": ein Technik-Satz fuer eine
+	 * Lage, die er mit einem Klick loesen kann.
+	 *
+	 * Ein Hinweis ist eine Meldung, kein JSON: er geht unveraendert nach oben und wird dort
+	 * als Text gezeigt, mit dem naechsten Schritt als Chip.
+	 *
+	 * @param array $chat Ergebnis von call_provider_chat().
+	 * @return string Der Hinweis-Satz, oder '' wenn kein Hinweis ansteht.
+	 */
+	private function wi_notice_answer( $chat ) {
+		if ( ! is_array( $chat ) || empty( $chat['notice'] ) || empty( $chat['content'] ) ) {
+			return '';
+		}
+		return (string) $chat['content'];
+	}
+
+	/**
+	 * Die Art des Hinweises (`connect`, `license`, `update` …), wie wi_ai_node_client() sie
+	 * aus der Relay-Antwort mitgibt. Die Oberflaeche entscheidet daran, welche Chips sie zeigt.
+	 *
+	 * @param array $chat Ergebnis von call_provider_chat().
+	 * @return string Leer, wenn kein Hinweis gesetzt ist.
+	 */
+	private function wi_notice_kind( $chat ) {
+		if ( ! is_array( $chat ) || empty( $chat['notice'] ) ) {
+			return '';
+		}
+		return (string) $chat['notice'];
+	}
+
+	/**
 	 * Parse Perplexity model JSON content with repair fallback.
 	 *
 	 * @param string $raw_content Model message content.
@@ -4655,6 +4731,15 @@ class WI_AI_Generator {
 					'error' => _x( 'The AI answer was cut off even after a retry. Please try again.' , 'admin_ui', 'webinar-ignition'),
 				);
 			}
+		}
+
+		// Ein Hinweis des Relays (`connect`, `license`, `update` …) ist eine Meldung an den
+		// Gastgeber, kein Modell-JSON: der Satz geht unveraendert nach oben, damit die
+		// Oberflaeche ihn zeigt und den naechsten Schritt als Chip anbietet. Die Wache steht
+		// NACH dem Retry-Zweig, deckt also auch die Wiederholung mit ab.
+		$wi_notice = $this->wi_notice_answer( $chat );
+		if ( '' !== $wi_notice ) {
+			return array( 'error' => $wi_notice, 'notice' => $this->wi_notice_kind( $chat ) );
 		}
 
 		$content = $chat['content'];
@@ -6811,8 +6896,10 @@ class WI_AI_Generator {
 				$wi_tz_raw,
 				intval( $template['webinar_start_duration'] ?? 60 )
 			);
-			$template['webinar_event_start_gmt'] = $wi_ev['webinar_event_start_gmt'];
-			$template['webinar_timezone']        = $wi_ev['webinar_timezone'];
+			if ( is_array( $wi_ev ) ) {
+				$template['webinar_event_start_gmt'] = $wi_ev['webinar_event_start_gmt'];
+				$template['webinar_timezone']        = $wi_ev['webinar_timezone'];
+			}
 		}
 
 		// #A1300 Platzhalter-/Qualitaets-Guards (Tobias 2026-09-15): drei Sicherheitsnetze
@@ -7922,7 +8009,7 @@ class WI_AI_Generator {
 				'lp_optin_btn_short' => 'Anmelden',
 				'gdpr_heading'    => 'Bitte bestätigen Sie, dass Sie den Newsletter abonnieren möchten:',
 				'raw_optin_code'  => 'Vollständiger Name: <br>E-Mail-Adresse: <br>',
-				'live_dash_btn_text' => 'Nutzen Sie die integrierte Meeting- und Streaming-Lösung',
+				'live_dash_btn_text' => 'Eingebaut: Meetings und Streaming',
 				'live_console_footer_area_content' => '<p>Live-Konsole für WebinarIgnition - Alle Rechte vorbehalten @ {{currentYear}}</p>',
 				'email_signup_heading' => 'Informationen zum Webinar',
 				'email_signup_preview' => 'Hier sind die Informationen zum Webinar, für das Sie sich angemeldet haben...',
@@ -7953,7 +8040,7 @@ class WI_AI_Generator {
 				'lp_optin_btn_short' => 'Register',
 				'gdpr_heading'    => 'Please confirm that you agree to receive our newsletter',
 				'raw_optin_code'  => 'Full Name: <br>Best Email: <br>',
-				'live_dash_btn_text' => 'Use the build in meeting and streaming solution',
+				'live_dash_btn_text' => 'Built in: meetings and streaming',
 				'live_console_footer_area_content' => '<p>Live Console For WebinarIgnition - All Rights Reserved @ {{currentYear}}</p>',
 				'email_signup_heading' => 'Information On The Webinar',
 				'email_signup_preview' => "Here's info on the webinar you've signed up for...",
@@ -7984,7 +8071,7 @@ class WI_AI_Generator {
 				'lp_optin_btn_short' => 'Reservar',
 				'gdpr_heading'    => 'Por favor confirme que desea recibir nuestro boletín',
 				'raw_optin_code'  => 'Nombre completo: <br>Correo electrónico: <br>',
-				'live_dash_btn_text' => 'Use la solución integrada de reuniones y transmisión',
+				'live_dash_btn_text' => 'Integrado: reuniones y transmisión',
 				'live_console_footer_area_content' => '<p>Consola en vivo para WebinarIgnition - Todos los derechos reservados @ {{currentYear}}</p>',
 				'email_signup_heading' => 'Información sobre el webinar',
 				'email_signup_preview' => 'Aquí está la información sobre el webinar para el que se registró...',
@@ -8017,7 +8104,7 @@ class WI_AI_Generator {
 				'lp_optin_btn_short' => "S'inscrire",
 				'gdpr_heading'    => 'Veuillez confirmer que vous acceptez de recevoir notre newsletter',
 				'raw_optin_code'  => 'Nom complet : <br>Adresse e-mail : <br>',
-				'live_dash_btn_text' => 'Utilisez la solution intégrée de réunion et de diffusion',
+				'live_dash_btn_text' => 'Intégré : réunions et diffusion',
 				'live_console_footer_area_content' => '<p>Console en direct pour WebinarIgnition - Tous droits réservés @ {{currentYear}}</p>',
 				'email_signup_heading' => 'Informations sur le webinar',
 				'email_signup_preview' => 'Voici les informations sur le webinar pour lequel vous vous êtes inscrit...',
@@ -8050,7 +8137,7 @@ class WI_AI_Generator {
 				'lp_optin_btn_short' => '报名',
 				'gdpr_heading'    => '请确认您同意接收我们的新闻通讯：',
 				'raw_optin_code'  => '全名：<br>电子邮箱：<br>',
-				'live_dash_btn_text' => '使用内置会议和流媒体解决方案',
+				'live_dash_btn_text' => '内置：会议和流媒体',
 				'live_console_footer_area_content' => '<p>WebinarIgnition 直播控制台 - 版权所有 @ {{currentYear}}</p>',
 				'email_signup_heading' => '网络研讨会信息',
 				'email_signup_preview' => '这是您已报名的网络研讨会信息...',

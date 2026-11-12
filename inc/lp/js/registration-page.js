@@ -324,6 +324,10 @@
                 errorEl.text(message);
             }
             errorEl.removeAttr('aria-hidden');
+            // #dunkel (Tobias 2026-11-08): the capsule (rose surface, dark ink, padding) hangs on
+            // .visible in wi-sc-form.css. jQuery show() only toggled display, so a dark role palette
+            // left the message as bare dark red text on the dark card (measured 1.51:1).
+            errorEl.addClass('visible');
             errorEl.show();
         },
 
@@ -509,6 +513,8 @@
                     emailErrorHide.text(emailErrorHide.attr('data-wi-original-message'));
                 }
                 emailErrorHide.attr('aria-hidden', 'true');
+                // #dunkel: take the capsule off with the text, never leave an empty rose box.
+                emailErrorHide.removeClass('visible');
                 emailErrorHide.hide();
             }
             emailField.removeAttr('aria-describedby');
@@ -544,6 +550,8 @@
                     phoneErrorHide.text(phoneErrorHide.attr('data-wi-original-message'));
                 }
                 phoneErrorHide.attr('aria-hidden', 'true');
+                // #dunkel: take the capsule off with the text, never leave an empty rose box.
+                phoneErrorHide.removeClass('visible');
                 phoneErrorHide.hide();
             }
             phoneField.removeAttr('aria-describedby');
@@ -612,6 +620,8 @@
             field.removeAttr("aria-invalid");
 
             if (errorEl.length) {
+                // #dunkel: the capsule lives on .visible, so it has to go with the message.
+                errorEl.removeClass('visible');
                 errorEl.hide();
             }
         },
@@ -1069,11 +1079,6 @@
 
             var email = v.email;
 
-            if (!wi.emailVerificationEnabled) {
-                wi.handleSubmit();
-                return;
-            }
-
             const send_email_verification_code_data = {
                 action: 'webinarignition_send_email_verification_code',
                 security: window.WEBINARIGNITION.nonce,
@@ -1086,67 +1091,99 @@
             }
 
             let optinBtn = document.getElementById("optinBTN");
-            let classes = optinBtn.classList;
-            let computedStyles = window.getComputedStyle(optinBtn);
             let btnClasses = '';
 
-            classes.forEach(cl => {
-                console.log(cl);
-                if (cl === 'addedArrow') {
-                    btnClasses += ` ${cl}`;
-                }
-                if (cl === 'wiButton') {
-                    btnClasses += ` ${cl}`;
-                }
-                if (cl === 'wiButton-block') {
-                    btnClasses += ` ${cl}`;
-                }
-                if (cl === 'wiButton-lg') {
-                    btnClasses += ` ${cl}`;
-                }
-            });
+            // Forms that only carry .wi-optin-submit have no #optinBTN element.
+            if (optinBtn) {
+                let classes = optinBtn.classList;
+                classes.forEach(cl => {
+                    console.log(cl);
+                    if (cl === 'addedArrow') {
+                        btnClasses += ` ${cl}`;
+                    }
+                    if (cl === 'wiButton') {
+                        btnClasses += ` ${cl}`;
+                    }
+                    if (cl === 'wiButton-block') {
+                        btnClasses += ` ${cl}`;
+                    }
+                    if (cl === 'wiButton-lg') {
+                        btnClasses += ` ${cl}`;
+                    }
+                });
+            }
 
             $.ajax({
                 type: 'post',
                 url: wi.ajaxUrl,
                 data: send_email_verification_code_data,
                 success: function (response) {
-                    var decoded;                    
+                    var decoded;
                     try {
-                        decoded = $.parseJSON(response);
-                        
+                        // jQuery parses the answer itself when the response carries a JSON type; the
+                        // plain string is the usual case.
+                        decoded = (response && typeof response === 'object') ? response : $.parseJSON(response);
                     } catch(err) {
                         console.log(err);
                         decoded = false;
-                    }                    
-                    if(decoded){
-                        if (wi.emailVerificationEnabled) {
-                            var verifyEmailText = wi.translations.verify_email_text;
-                            var popup = `
-                            <div style="position: fixed;top: 0;height: 100%;background-color: rgba(0,0,0,0.7);width: 100%;font-size: 14px;z-index:99999;">
-                                <div class="wiContainer container" style="position: relative;top: 50%;width: 100%;">
-                                    <div style="color:black; width: 300px; max-width: 100%; margin: auto; padding: 10px;border-radius: 5px;background-color: #fff;">
-                                        <p class="code_note" style="text-align: center; margin-bottom:5px;">
-                                            ${verifyEmailText}
-                                        </p>
-                                        <div class="wiFormGroup wiFormGroup-lg" style="display: block;">
-                                            <input class="email_code" name="email_code" type="text" style="width: 100%;">
-                                        </div>
-                                        <button id="verifyEmailBTN" class="wp-block-button__link verify_now${btnClasses}" style="margin-top:5px;">
-                                            ${wi.translations.verify_email_btn}
-                                        </button>
+                    }
+                    // The server decides, and it says one of three things.
+                    if (decoded && typeof decoded === 'object' && decoded.success == 1 && decoded.verification_required === false) {
+                        // No code needed: submit right away, without a modal and without a mail.
+                        window.webinarignition_send_email_verification_code = false;
+                        wi.verificationNotRequired = true;
+                        wi.handleSubmit(e);
+                        return;
+                    }
+                    if (decoded && typeof decoded === 'object' && decoded.success == 1 && decoded.verification_required === true) {
+                        // A code was sent. Any earlier "no code" answer must not survive this submit.
+                        wi.verificationNotRequired = false;
+                        wi.verifyRecoveryAttempted = false;
+                        var verifyEmailText = wi.translations.verify_email_text;
+                        var popup = `
+                        <div style="position: fixed;top: 0;height: 100%;background-color: rgba(0,0,0,0.7);width: 100%;font-size: 14px;z-index:99999;">
+                            <div class="wiContainer container" style="position: relative;top: 50%;width: 100%;">
+                                <div style="color:black; width: 300px; max-width: 100%; margin: auto; padding: 10px;border-radius: 5px;background-color: #fff;">
+                                    <p class="code_note" style="text-align: center; margin-bottom:5px;">
+                                        ${verifyEmailText}
+                                    </p>
+                                    <div class="wiFormGroup wiFormGroup-lg" style="display: block;">
+                                        <input class="email_code" name="email_code" type="text" style="width: 100%;">
                                     </div>
+                                    <button id="verifyEmailBTN" class="wp-block-button__link verify_now${btnClasses}" style="margin-top:5px;">
+                                        ${wi.translations.verify_email_btn}
+                                    </button>
                                 </div>
                             </div>
-                            `;
-                            $('body').append(popup);
-                            $('input.email_code').focus();
-                            $('input.email_code').css("pointer-events", "auto");
-							$('.mfp-wrap.mfp-auto-cursor.mfp-ready').removeAttr("tabindex");
-
-                        }
+                        </div>
+                        `;
+                        $('body').append(popup);
+                        $('input.email_code').focus();
+                        $('input.email_code').css("pointer-events", "auto");
+                        $('.mfp-wrap.mfp-auto-cursor.mfp-ready').removeAttr("tabindex");
                         return;
-                    }                    
+                    }
+                    if (decoded && typeof decoded === 'object' && (decoded.success == 0 || decoded.success === false)) {
+                        // The server could not do its part, usually the code mail failed. Say so
+                        // and keep the visitor on the form instead of guessing.
+                        window.webinarignition_send_email_verification_code = false;
+                        var serverMessage = (decoded.data && decoded.data.message) ? decoded.data.message : decoded.message;
+                        alert(serverMessage || 'Please try again in a moment.');
+                        return;
+                    }
+                    // An unreadable answer is not a decision. Claim the skip and let the server
+                    // decide: its gate refuses the skip when a code is required, and the submit
+                    // handler then asks for the code.
+                    window.webinarignition_send_email_verification_code = false;
+                    wi.verificationNotRequired = true;
+                    wi.handleSubmit(e);
+                },
+                error: function () {
+                    // A failed pre-check is not a failed registration: go through, the server gate
+                    // still refuses the skip when a code is required.
+                    window.webinarignition_send_email_verification_code = false;
+                    wi.verificationNotRequired = true;
+                    wi.handleSubmit(e);
                 }
             });
         },
@@ -1197,8 +1234,8 @@
                 v = window.registrationData;
             }
 
-            let skipVerifyEmail = !wi.emailVerificationEnabled ? true : false;
-            let code = wi.emailVerificationEnabled ? $('.email_code').val() : '';
+            let skipVerifyEmail = !!wi.verificationNotRequired;
+            let code = skipVerifyEmail ? '' : ($('.email_code').val() || '');
 
             // Get timezone from the current form's scope
             var $formScope = wi.currentForm && wi.currentForm.length
@@ -1325,6 +1362,19 @@
                 url: wi.ajaxUrl,
                 data: verifyEmailData,
                 error: function (xhr) {
+                    var payload = (xhr && xhr.responseJSON) ? xhr.responseJSON : null;
+                    var serverMessage = (payload && payload.data && payload.data.message) ? String(payload.data.message) : '';
+                    if (xhr && xhr.status === 403 && serverMessage.indexOf('verification is required') !== -1 && !wi.verifyRecoveryAttempted) {
+                        // The server wants a code although this submit carried none. Ask for one,
+                        // the modal follows. wiResetBusyButton() first, otherwise the second
+                        // handleSubmit() inside verifyEmail() returns early on isSubmittingLead.
+                        wi.verifyRecoveryAttempted = true;
+                        wiResetBusyButton();
+                        window.webinarignition_send_email_verification_code = false;
+                        wi.verificationNotRequired = false;
+                        wi.verifyEmail(e);
+                        return;
+                    }
                     wiResetBusyButton();
                     var msg = (wi.translations && wi.translations.generic_error)
                         ? wi.translations.generic_error
@@ -1466,7 +1516,7 @@
                             return;
                         }
 
-                        if (wi.emailVerificationEnabled) {
+                        if (!skipVerifyEmail) {
                             // Toggle registration button busy loading animation - scope to current form
                             var $currentBtn = wi.currentForm && wi.currentForm.length
                                 ? wi.currentForm.find('#optinBTN, .wi-optin-submit').first()
@@ -1748,16 +1798,10 @@
                 }
             };
 
-            if (skipVerifyEmail) {
-                // Email verification is off for this webinar — the server would only ever
-                // echo back { verified: 1, status: 'success' } for this exact case (see
-                // webinarignition_verify_user_email() in class.WebinarignitionAjax.php).
-                // Call the same success handler directly instead of spending a full
-                // request/response round trip to learn something we already know.
-                verifyEmailAjaxOptions.success({ verified: 1, status: 'success' });
-            } else {
-                $.ajax(verifyEmailAjaxOptions);
-            }
+            // Always let the server decide, also when the form claims that no code is needed: the
+            // skip is a request, not a permission. webinarignition_verify_user_email() answers it
+            // with the same rule and refuses it when a code is required.
+            $.ajax(verifyEmailAjaxOptions);
         },
 
 

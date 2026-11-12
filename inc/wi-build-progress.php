@@ -1205,9 +1205,7 @@ function wi_build_register_status_ability() {
 		'webinarignition/get-build-status',
 		array(
 			'label'               => 'Read build progress',
-			'description'         => function_exists( 'wi_mcp_server_trim_description' )
-				? wi_mcp_server_trim_description( $description )
-				: $description,
+			'description'         => $description,
 			'category'            => 'webinars',
 			'input_schema'        => array(
 				'type'                 => 'object',

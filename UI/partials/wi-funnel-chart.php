@@ -52,16 +52,30 @@ $wi_sub_unique = $wi_unique_incomplete
 // no count; cookie-free fingerprint; registrations come from the DB). No legal advice.
 $wi_unique_info = __( 'Not every visitor is counted: without JavaScript, with an ad blocker, or when statistics consent or Do Not Track is set, no count is made. Counting is cookie-free and per browser (a fingerprint from IP address and user agent), so a full page cache does not distort the number. Registrations come from the database and are always exact.', 'webinar-ignition' );
 
-$wi_fc_window = ( ! $wi_compact ) ? wi_funnel_counts( $wi_funnel_campaign_id, 'window' ) : array();
-$wi_fc_admin  = ( ! $wi_compact && function_exists( 'wi_funnel_counts_admin_test' ) )
+// A chart with no numbers in it has nothing to show for the window or the admin-test overlay
+// either: the window is a subset of lifetime, and an overlay needs rows in the same table.
+// Measured 2026-11-09: the list renders 276 rows, and every row without a single number still
+// paid five lead-table count queries plus a daily-table aggregate, 1.500 queries per page load
+// for numbers that are provably zero.
+$wi_fc_total = 0;
+foreach ( (array) $wi_fc as $wi_fc_k => $wi_fc_v ) {
+	if ( 'visitors_incomplete' === $wi_fc_k ) {
+		continue;
+	}
+	$wi_fc_total += (int) $wi_fc_v;
+}
+$wi_fc_has_numbers = ( $wi_fc_total > 0 );
+
+$wi_fc_window = ( ! $wi_compact && $wi_fc_has_numbers ) ? wi_funnel_counts( $wi_funnel_campaign_id, 'window' ) : array();
+$wi_fc_admin  = ( ! $wi_compact && $wi_fc_has_numbers && function_exists( 'wi_funnel_counts_admin_test' ) )
 	? wi_funnel_counts_admin_test( $wi_funnel_campaign_id, 'lifetime' )
 	: array();
-$wi_fc_admin_window = ( ! $wi_compact && function_exists( 'wi_funnel_counts_admin_test' ) )
+$wi_fc_admin_window = ( ! $wi_compact && $wi_fc_has_numbers && function_exists( 'wi_funnel_counts_admin_test' ) )
 	? wi_funnel_counts_admin_test( $wi_funnel_campaign_id, 'window' )
 	: array();
 $wi_show_admin_overlay = ( ! $wi_compact && function_exists( 'wi_funnel_admin_test_counts_nonzero' ) && wi_funnel_admin_test_counts_nonzero( $wi_fc_admin ) );
 $wi_purchase  = ( isset( $data ) && is_object( $data ) && isset( $data->purchase_thankyou_page ) ) ? (int) $data->purchase_thankyou_page : 0;
-$wi_window_started = ( ! $wi_compact && function_exists( 'wi_funnel_window_started_label' ) )
+$wi_window_started = ( ! $wi_compact && $wi_fc_has_numbers && function_exists( 'wi_funnel_window_started_label' ) )
 	? wi_funnel_window_started_label( $wi_funnel_campaign_id )
 	: '';
 $wi_window_btn = __( 'This show', 'webinar-ignition' );
@@ -229,10 +243,19 @@ $wi_mod_class = ( $wi_compact ? ' wi-funnel-chart--compact' : '' ) . ' is-collap
 		</ul>
 		<?php endif; ?>
 		<?php
-		if ( function_exists( 'wi_funnel_diagnosis' ) && function_exists( 'wi_agent_funnel_insight_state' ) ) {
+		if ( $wi_fc_has_numbers && function_exists( 'wi_funnel_diagnosis' ) && function_exists( 'wi_agent_funnel_insight_state' ) ) {
 			// Raten kommen aus derselben Quelle wie das Werkzeug; die Diagnose steht schon fertig
 			// im Agent-Zustand (eine Wahrheit, keine zweite Rechnung).
-			$wi_fx_state = wi_agent_funnel_insight_state( $wi_funnel_campaign_id );
+			// Die Zahlen des Charts werden mitgegeben (Tobias 2026-11-10): der Zustand rechnete
+			// sie bisher je Zeile neu, sechs Lead-Tabellen-Zaehlungen pro Zeile, obwohl sie hier
+			// schon vorliegen (gemessen 10.11.: 105 Aufrufe x 6 = 630 Queries je Seitenaufbau).
+			$wi_fx_state = wi_agent_funnel_insight_state(
+				$wi_funnel_campaign_id,
+				array(
+					'counts'              => $wi_fc,
+					'visitors_incomplete' => $wi_unique_incomplete,
+				)
+			);
 			$wi_fx_diag  = isset( $wi_fx_state['diagnosis'] ) ? (array) $wi_fx_state['diagnosis'] : array();
 			if ( ! empty( $wi_fx_diag['sentence'] ) ) :
 				?>
@@ -265,9 +288,13 @@ $wi_mod_class = ( $wi_compact ? ' wi-funnel-chart--compact' : '' ) . ' is-collap
 		<?php
 		// #A1UTMF: clickable UTM filter chips (values found on this campaign's leads).
 		$wi_utm_chips = ( ! $wi_compact && function_exists( 'wi_funnel_utm_values' ) ) ? wi_funnel_utm_values( $wi_funnel_campaign_id ) : array();
+		// #LinkCode (Tobias 2026-11-09): the host's own source text for the tooltip. A chip that
+		// belongs to a short link shows "TG Gruppe Eva Bild · telegram · lptggrevb" instead of
+		// only the filter sentence, so a cryptic code is never the only thing on screen.
+		$wi_utm_labels = ( ! $wi_compact && function_exists( 'wi_short_link_label_map' ) ) ? wi_short_link_label_map( $wi_funnel_campaign_id ) : array();
 		if ( ! $wi_compact ) :
 			?>
-		<div class="wi-funnel-chart__utm" data-webinar-id="<?php echo esc_attr( $wi_funnel_campaign_id ); ?>" data-utm-all="<?php echo esc_attr( wp_json_encode( array_values( $wi_utm_chips ) ) ); ?>">
+		<div class="wi-funnel-chart__utm" data-webinar-id="<?php echo esc_attr( $wi_funnel_campaign_id ); ?>" data-utm-all="<?php echo esc_attr( wp_json_encode( array_values( $wi_utm_chips ) ) ); ?>" data-utm-labels="<?php echo esc_attr( wp_json_encode( $wi_utm_labels ) ); ?>">
 			<span class="wi-funnel-chart__utm-title"><?php esc_html_e( 'Filter by UTM', 'webinar-ignition' ); ?>:</span>
 			<span class="wi-funnel-chart__utm-hint"><?php esc_html_e( 'Click one value — or several (all must match). Ideal to see how an email, Facebook or affiliate campaign performed.', 'webinar-ignition' ); ?><?php
 			if ( function_exists( 'wi_agent_ask_link' ) ) {
@@ -629,6 +656,15 @@ if ( empty( $GLOBALS['wi_funnel_chart_script_printed'] ) ) :
 				utmAll = [];
 			}
 		}
+		// #LinkCode: value => host's own source text, for the chip tooltip.
+		var utmLabels = {};
+		if (utmRoot) {
+			try {
+				utmLabels = JSON.parse(utmRoot.getAttribute('data-utm-labels') || '{}') || {};
+			} catch (e) {
+				utmLabels = {};
+			}
+		}
 		var utmActive = [];
 		function utmLower(s) { return String(s == null ? '' : s).toLowerCase(); }
 		function utmIsActive(v) {
@@ -681,7 +717,8 @@ if ( empty( $GLOBALS['wi_funnel_chart_script_printed'] ) ) :
 				btn.type = 'button';
 				btn.className = 'wi-funnel-chart__chip';
 				btn.textContent = String(v).trim();
-				btn.title = chipTitle;
+				var wiLabel = utmLabels[String(v).trim().toLowerCase()] || '';
+				btn.title = wiLabel ? (wiLabel + '\n' + chipTitle) : chipTitle;
 				btn.setAttribute('data-value', String(v).trim());
 				btn.addEventListener('click', function () {
 					var i = -1;
@@ -1061,6 +1098,9 @@ if ( empty( $GLOBALS['wi_funnel_chart_script_printed'] ) ) :
 			wiBindFunnel(roots[i]);
 		}
 	}
+	// Die Liste laedt Zeilen nach, die Funnel-Kacheln darin muessen danach gebunden werden,
+	// sonst bleiben sie tot. Deshalb haengt die Funktion am Fenster.
+	window.wiFunnelBindAll = wiBindAllFunnels;
 	if (document.readyState === 'loading') {
 		document.addEventListener('DOMContentLoaded', wiBindAllFunnels);
 	} else {

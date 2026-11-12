@@ -1523,10 +1523,7 @@ function wi_preflight_item_mail_server_cron() {
 		$item['cron_host_examples'] = wi_mail_cron_host_examples( (string) $stability['cron_url'] );
 	}
 	if ( function_exists( 'wi_mail_cron_visitor_trigger_payload' ) ) {
-		$visitor_trigger = wi_mail_cron_visitor_trigger_payload();
-		if ( null !== $visitor_trigger ) {
-			$item['cron_visitor_trigger'] = $visitor_trigger;
-		}
+		$item['cron_visitor_trigger'] = wi_mail_cron_visitor_trigger_payload();
 	}
 	return $item;
 }
@@ -1753,27 +1750,78 @@ function wi_mail_cron_visitor_trigger_watchdog() {
 add_action( 'init', 'wi_mail_cron_visitor_trigger_watchdog', 1 );
 
 /**
- * Preflight sub-payload for the visitor-cron toggle, only added to the mail_server_cron row
- * when it is currently off (so the admin can always turn it back on) or eligible to turn off.
+ * Preflight sub-payload for the visitor-cron toggle. Always returns an array, so every host sees
+ * the line and not only the ones with a confirmed server timer. Three states travel in `mode`:
  *
- * @return array<string,mixed>|null
+ * - ready:    the switch is usable (timer confirmed) or already off, so it can be turned back on.
+ * - almost:   a timer signal exists but the green bar is not reached yet; the address is offered
+ *             to copy, the switch stays locked.
+ * - no_timer: no scheduled work at all; the line only explains what happens today.
+ *
+ * @return array<string,mixed>
  */
 function wi_mail_cron_visitor_trigger_payload() {
 	$state    = wi_mail_cron_visitor_trigger_state();
 	$eligible = wi_mail_cron_visitor_trigger_eligible();
-	if ( 'on' === $state && ! $eligible ) {
-		return null;
+
+	// Signal fuer einen laufenden Timer, auch wenn die gruene Schwelle noch nicht erreicht ist.
+	// eligible() prueft den Snapshot schon selbst, deshalb nur im nicht-eligible Fall nachsehen.
+	$timer_signal = false;
+	if ( ! $eligible ) {
+		if ( function_exists( 'wi_mail_cron_trigger_snapshot' ) ) {
+			$snap         = wi_mail_cron_trigger_snapshot();
+			$timer_signal = ! empty( $snap['host_active'] ) || ! empty( $snap['host_one_min'] ) || ! empty( $snap['run_fresh'] );
+		}
+		if ( ! $timer_signal && function_exists( 'wi_mail_cron_get_trigger_gaps' ) ) {
+			// Aufgezeichnete Host-Aufrufe zaehlen als Signal, auch ohne frischen Lauf.
+			$gaps         = wi_mail_cron_get_trigger_gaps();
+			$timer_signal = null !== $gaps['host'];
+		}
 	}
+
+	if ( $eligible || 'off' === $state ) {
+		$mode = 'ready';
+	} elseif ( $timer_signal ) {
+		$mode = 'almost';
+	} else {
+		$mode = 'no_timer';
+	}
+
 	$payload = array(
 		'value'    => $state,
 		'eligible' => $eligible,
-		'label'    => __( 'Let the server run background work instead of your visitors', 'webinar-ignition' ),
-		'hint'     => _x(
-			'Your server cron is confirmed and running every minute. Turn this on and WordPress stops spawning a background request on every visit — the server keeps doing it on its own schedule.',
-			'admin_marketing',
-			'webinar-ignition'
-		),
+		'mode'     => $mode,
+		'label'    => __( 'Faster pages, reminders still on time', 'webinar-ignition' ),
 	);
+
+	if ( 'almost' === $mode ) {
+		$payload['locked_note'] = __( 'Locked while the check next to it confirms the timer, and it unlocks by itself once that passes.', 'webinar-ignition' );
+		$payload['copy_line']   = __( 'Ask your hosting provider to call this address every minute, or use a free service.', 'webinar-ignition' );
+		$payload['copy_button'] = __( 'Copy link', 'webinar-ignition' );
+		$payload['copy_done']   = __( 'Copied', 'webinar-ignition' );
+		$payload['cron_url']    = site_url( 'wp-cron.php' );
+	}
+
+	if ( 'no_timer' === $mode ) {
+		// Kein Timer, und WordPress darf selbst nicht starten (Hoster setzt DISABLE_WP_CRON): dann
+		// laeuft die Hintergrundarbeit gar nicht, es gehen also keine Erinnerungen und keine
+		// Nachfassmails raus. Der Satz mit "mit deinen Besuchen" waere hier falsch.
+		$wp_cron_blocked = defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON;
+		if ( $wp_cron_blocked ) {
+			$payload['no_timer_blocked_note']   = __( 'Reminders and follow-up emails are not going out right now.', 'webinar-ignition' );
+			$payload['no_timer_blocked_action'] = __( 'Ask your hosting provider to run the mailing task every minute, nothing on your site needs to change.', 'webinar-ignition' );
+		} else {
+			$payload['no_timer_note']   = __( 'The background work runs with your visits, so reminders go out when someone is on the site.', 'webinar-ignition' );
+			$payload['no_timer_action'] = __( 'Ask your hosting provider to run the work every minute, and nothing on your site has to change.', 'webinar-ignition' );
+		}
+	}
+
+	if ( 'ready' === $mode && 'off' === $state ) {
+		// Der Hinweis gehoert nur an den gesetzten Haken: nur dann startet ein Seitenaufruf nichts mehr.
+		$payload['hint']     = __( "Background work now runs on the server's own schedule, so a page view no longer starts it.", 'webinar-ignition' );
+		$payload['off_note'] = __( 'Switch this off to let visits carry the background work again, as before.', 'webinar-ignition' );
+	}
+
 	$autorevert = get_option( 'wi_mail_cron_visitor_trigger_autorevert', array() );
 	if ( is_array( $autorevert ) && ! empty( $autorevert['ts'] ) && ( time() - (int) $autorevert['ts'] ) < DAY_IN_SECONDS ) {
 		$payload['autorevert_note'] = __( 'Switched back on automatically: server cron went quiet, so visitors are helping again.', 'webinar-ignition' );

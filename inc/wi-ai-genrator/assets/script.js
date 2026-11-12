@@ -514,15 +514,26 @@ jQuery(document).ready(function($) {
                     // Hide loading
                     $('#wi-loading').hide();
 
+                    // Ein Hinweis von einem frueheren Lauf gilt nicht mehr: dieser ist durch.
+                    $('#wi-ai-notice').prop('hidden', true).empty();
+
                     // Show edit button popup
                     showPublishPathStep(jsonContent);
                 } else {
                     const errorMsg = response.data.message || (wiAiGen.unknownErrormsg || 'Unknown error occurred');
                     console.error('Generation failed:', errorMsg);
-                    alert((wiAiGen.errorPrefix || 'Error: ') + errorMsg);
 
                     $('#wi-loading').hide();
                     $btn.prop('disabled', false).text(wiAiGen.generatewebinarBtnmsg || 'Generate Webinar →');
+
+                    // Ein Hinweis des Relays (Verbindung, Lizenz, Update) ist eine Meldung mit
+                    // naechstem Schritt, kein Technik-Fehler: Satz unter dem Knopf zeigen und
+                    // die Chips anbieten, statt einen alert vor die Lage zu setzen.
+                    if (response.data && response.data.notice) {
+                        showGenerationNotice(response.data);
+                    } else {
+                        alert((wiAiGen.errorPrefix || 'Error: ') + errorMsg);
+                    }
                 }
             },
             error: function(xhr, status, error) {
@@ -618,6 +629,56 @@ jQuery(document).ready(function($) {
             html += ' · <a href="' + ref.ty_view_url + '" target="_blank" rel="noopener noreferrer">' + (wiAiGen.pathReferenceTy || 'Thank-you') + '</a>';
         }
         $el.html(html).show();
+    }
+
+    /**
+     * Zeigt die Meldung des Relays (Verbindung, Lizenz, Update) unter dem Generieren-Knopf,
+     * mit den vorhandenen Chips als naechsten Schritt.
+     *
+     * Der Relay schickt in diesen Faellen keinen Modell-Text, sondern einen Satz plus
+     * `notice` ("connect", "license", "update" …). Ein alert() nahm dem Gastgeber den
+     * naechsten Schritt weg; hier bleibt er stehen und ist klickbar.
+     *
+     * Fehlt der Kasten (aeltere Vorlage im Browser-Cache), bleibt es beim alert, damit
+     * die Meldung nie verschluckt wird.
+     */
+    function showGenerationNotice(data) {
+        const $box = $('#wi-ai-notice');
+        const text = (data && data.text) ? data.text : ((data && data.message) ? data.message : '');
+
+        if (!$box.length) {
+            alert(text);
+            return;
+        }
+
+        $box.empty().append($('<p class="wi-ai-notice__text"></p>').text(text));
+
+        const chips = (data && data.chips && data.chips.length) ? data.chips : [];
+        if (chips.length) {
+            const $chips = $('<div class="wi-ai-notice__chips"></div>');
+            chips.forEach(function (chip) {
+                const href = chip ? (chip.url || chip.href || '') : '';
+                if (!chip || !chip.label || !href) {
+                    return;
+                }
+                const $a = $('<a class="button"></a>')
+                    .addClass(chip.primary ? 'button-primary' : 'button-secondary')
+                    .attr('href', href)
+                    .text(chip.label);
+                if (chip.new_tab) {
+                    $a.attr('target', '_blank').attr('rel', 'noopener noreferrer');
+                }
+                $chips.append($a);
+            });
+            if ($chips.children().length) {
+                $box.append($chips);
+            }
+        }
+
+        $box.prop('hidden', false);
+        if ($box[0] && typeof $box[0].scrollIntoView === 'function') {
+            $box[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
     }
 
     /**

@@ -22,6 +22,14 @@
  */
 
 body#webinarignition_console {
+	/* Die Konsole erbte eine weisse Schriftfarbe und malte sie auf den cremefarbenen Grund.
+	   Jedes Element ohne eigene Farbe war damit unsichtbar (gemessen 2026-11-08: Body
+	   rgb(255,255,255) auf #f9f6ee, zum Beispiel "Send confirmation email" und die
+	   Zeitzonen-Vorschlaege). Die Grundfarbe ist Tinte, text-fill folgt mit, weil es die
+	   color-Angabe sonst uebermalen kann. Elemente auf farbigen Flaechen setzen ihre Farbe
+	   weiterhin selbst. */
+	color: var(--wi-ink);
+	-webkit-text-fill-color: var(--wi-ink);
 	--wi-cream: #f9f6ee;
 	--wi-cream-2: #fdfbf6;
 	--wi-cream-3: #f3ede0;
@@ -896,4 +904,307 @@ body#webinarignition_console .wi-woo-cta-ways .wi-woo-cta-radio {
 }
 body#webinarignition_console .wi-woo-cta-ways .wi-woo-cta-radio:last-child {
 	padding-bottom: 12px;
+}
+
+/* --- 7.20 Registranten-Konsole: warme Flaechen statt Grau (Tobias 2026-10-30) ---
+ * Das Panel "Add registrants" und die KPI-Kacheln waren grau (#E9E9E9, #a8a29b).
+ * Jetzt dieselbe cremige Flaeche wie der Registrantenkopf, mit warmem Rand statt
+ * grauer Strichlinie. Die Kacheln laufen von hell nach kraeftig: Stufe 1 total,
+ * Stufe 2 attended, Stufe 3 purchased am staerksten. */
+body#webinarignition_console .importCSVArea {
+	background-color: var(--wi-cream-2) !important;
+	border: 1px solid #ead9bd !important;
+	border-radius: 8px;
+	box-shadow: 0 1px 2px rgba(90, 60, 30, 0.05);
+}
+body#webinarignition_console .importCSVArea h2,
+body#webinarignition_console .importCSVArea h4 {
+	color: var(--wi-ink) !important;
+}
+body#webinarignition_console .wi-add-step,
+body#webinarignition_console .wi-add-tabs {
+	border-bottom-color: #eadfca !important;
+}
+body#webinarignition_console .wi-add-step-num {
+	background-color: #e8895c !important;
+	color: #fff !important;
+}
+body#webinarignition_console .wi-add-step-num.wi-add-step-num-off {
+	background-color: #e3d5bd !important;
+	color: #7a6a52 !important;
+}
+
+/* KPI-Kacheln: hell -> kraeftig, ohne Grau. */
+body#webinarignition_console .leadStat1 {
+	background-color: #f3c8a9 !important;   /* Stufe 1: helles Apricot */
+	color: #5b2f16 !important;
+}
+body#webinarignition_console .leadStat2 {
+	background-color: #e5895a !important;   /* Stufe 2: Apricot */
+	color: #fff !important;
+}
+body#webinarignition_console .leadStat3 {
+	background-color: #d9c3a5 !important;   /* Evergreen: awaiting playback */
+	color: #4a3a26 !important;
+}
+body#webinarignition_console .leadStat4 {
+	background-color: #c13f10 !important;   /* Stufe 3: purchased, am kraeftigsten */
+	color: #fff !important;
+}
+body#webinarignition_console .leadStat1 .leadStatLabel,
+body#webinarignition_console .leadStat3 .leadStatLabel {
+	background-color: rgba(90, 60, 30, 0.12) !important;
+	color: #5b2f16 !important;
+}
+body#webinarignition_console .leadStat2 .leadStatLabel,
+body#webinarignition_console .leadStat4 .leadStatLabel {
+	background-color: rgba(60, 47, 38, 0.22) !important;
+	color: #fff !important;
+}
+
+/* Fusszeile der Reiter: Haekchen und Knopf auf einer Linie, mittig. */
+body#webinarignition_console .wi-add-foot,
+body#webinarignition_console .wi-lead-add-foot {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin-top: 12px;
+	padding-top: 12px;
+	border-top: 1px solid #eadfca;
+}
+body#webinarignition_console .wi-add-foot label,
+body#webinarignition_console .wi-lead-add-foot label,
+body#webinarignition_console .wi-import-sendmail-wrap,
+body#webinarignition_console .wi-lead-add-sendmail-wrap {
+	display: inline-flex !important;
+	align-items: center;
+	gap: 7px;
+	margin: 0 !important;
+	line-height: 1.2;
+	cursor: pointer;
+}
+body#webinarignition_console .wi-add-foot input[type="checkbox"],
+body#webinarignition_console .wi-lead-add-foot input[type="checkbox"] {
+	margin: 0 !important;
+	flex: none;
+}
+body#webinarignition_console .wi-add-foot .button,
+body#webinarignition_console .wi-lead-add-foot .button {
+	margin: 0 !important;
+}
+
+/* Die globale Knopf-Regel oben malt JEDEN <button> in Flammen-Orange. Fuer die
+ * Reiter der Registranten-Konsole gilt das nicht: nur der offene Reiter ist
+ * gefuellt, die anderen bleiben ruhig (Tobias 2026-10-30). */
+body#webinarignition_console .wi-add-tabs .wi-add-tab {
+	background-color: #fffdf8 !important;
+	border-color: #e3d5bd !important;
+	color: #6b5540 !important;
+	background-image: none !important;
+	font-weight: 600;
+}
+body#webinarignition_console .wi-add-tabs .wi-add-tab:hover {
+	border-color: #d8a179 !important;
+	color: #b8481c !important;
+	background-color: #fff7ef !important;
+}
+body#webinarignition_console .wi-add-tabs .wi-add-tab.wi-add-tab--active,
+body#webinarignition_console .wi-add-tabs .wi-add-tab.wi-add-tab--active:hover {
+	background-color: var(--wi-brand) !important;
+	border-color: var(--wi-brand-10) !important;
+	color: #fff !important;
+}
+/* "Export example CSV" ist eine Randnotiz, kein Knopf. */
+body#webinarignition_console .wi-add-example-btn {
+	background: transparent !important;
+	border: 0 !important;
+	padding: 2px 4px !important;
+	color: #b8481c !important;
+	font-size: 12.5px;
+	text-decoration: underline;
+	box-shadow: none !important;
+}
+body#webinarignition_console .wi-add-example-btn:hover {
+	color: #8f3613 !important;
+	background: transparent !important;
+}
+
+/* Gesperrter Knopf und Datei-Feld im Reiter "CSV file": kein Grau, warme Toene. */
+body#webinarignition_console .wi-btn-locked,
+body#webinarignition_console .wi-btn-locked:hover {
+	background-color: #f6efe2 !important;
+	border-color: #e6dac6 !important;
+	color: #b3a48d !important;
+	cursor: not-allowed;
+	box-shadow: none !important;
+}
+body#webinarignition_console #csv-upload-form {
+	border: 1px solid #e6dac6 !important;
+	border-radius: 6px;
+	background: #fffdf8;
+	padding: 10px 12px;
+}
+body#webinarignition_console .wi-add-step-label {
+	color: #4a3f31 !important;
+}
+
+/* Pflichtfeld ohne Wert: warmer roter Rand statt stiller Absage (Tobias 2026-10-30). */
+body#webinarignition_console .wi-lead-add-email.wi-lead-add-email-missing {
+	border-color: #c0392b !important;
+	box-shadow: 0 0 0 2px rgba(192, 57, 43, 0.12) !important;
+}
+
+/* Inline-Bestaetigung beim Loeschen eines Registranten (Tobias 2026-10-30):
+ * klein, warm, direkt in der Zeile, kein Browser-Dialog. */
+body#webinarignition_console .wi-delete-confirm {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+body#webinarignition_console .wi-delete-confirm button {
+	padding: 2px 8px !important;
+	font-size: 11.5px !important;
+	line-height: 1.6 !important;
+	border-radius: 4px !important;
+	background-color: #fffdf8 !important;
+	border: 1px solid #e3d5bd !important;
+	color: #6b5540 !important;
+	box-shadow: none !important;
+}
+body#webinarignition_console .wi-delete-confirm .wi-delete-yes {
+	background-color: #c0392b !important;
+	border-color: #a93226 !important;
+	color: #fff !important;
+}
+body#webinarignition_console .wi-delete-confirm .wi-delete-yes:hover {
+	background-color: #a93226 !important;
+}
+body#webinarignition_console .wi-delete-confirm .wi-delete-no:hover {
+	border-color: #d8a179 !important;
+	color: #b8481c !important;
+}
+body#webinarignition_console .wi-delete-error {
+	display: block;
+	margin-top: 4px;
+	font-size: 11px;
+	color: #c0392b;
+}
+
+/* "Export example CSV" als echter Link, nicht als halber Knopf (Tobias 2026-10-30). */
+body#webinarignition_console .wi-add-example-btn,
+body#webinarignition_console .wi-add-example-btn:hover,
+body#webinarignition_console .wi-add-example-btn:focus {
+	background: none !important;
+	background-image: none !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+	box-shadow: none !important;
+	padding: 0 !important;
+	color: #b8481c !important;
+	font-size: 13px;
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	text-shadow: none !important;
+}
+body#webinarignition_console .wi-add-example-btn:hover {
+	color: #8f3613 !important;
+	text-decoration: none;
+}
+
+/* Der Knopf "Add registrants" ist rot gefuellt, solange das Panel offen ist. Die Regel in
+ * wi-interactive-console.css hat kein !important und verliert gegen die Knopf-Farbe des Themes
+ * (Tobias 2026-10-30). */
+body#webinarignition_console #importLeads.wi-add-open,
+body#webinarignition_console #importLeads.wi-add-open:hover,
+body#webinarignition_console #importLeads.wi-add-open:focus {
+	background-color: var(--wi-brand) !important;
+	border-color: var(--wi-brand-10) !important;
+	color: #fff !important;
+}
+
+/* Dateifeld: eigener Knopf und eigener Dateiname, damit die Beschriftung englisch bleibt,
+ * egal welche Sprache der Browser spricht. */
+body#webinarignition_console .wi-file-pick {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	cursor: pointer;
+	width: 100%;
+}
+body#webinarignition_console .wi-file-native {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 1px;
+	height: 1px;
+	opacity: 0;
+	pointer-events: none;
+}
+body#webinarignition_console .wi-file-btn {
+	display: inline-flex;
+	align-items: center;
+	padding: 5px 12px;
+	font-size: 13px;
+	font-weight: 600;
+	color: #6b5540;
+	background: #fffdf8;
+	border: 1px solid #e3d5bd;
+	border-radius: 6px;
+}
+body#webinarignition_console .wi-file-pick:hover .wi-file-btn {
+	border-color: #d8a179;
+	color: #b8481c;
+}
+body#webinarignition_console .wi-file-name {
+	font-size: 13px;
+	color: #7a6a52;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* UTM-Filterchips: inaktiv leicht gelb, aktiv orange, Zuruecksetzen als kleiner Link.
+ * Die allgemeine Knopf-Farbe der Konsole hat alle Chips gleich orange gemalt, aktiv und
+ * inaktiv waren nicht zu unterscheiden (Tobias 2026-10-30). */
+body#webinarignition_console .wi-console-leads-chip,
+body#webinarignition_console .wi-console-leads-chip:hover {
+	background-color: #fdf6e3 !important;
+	border: 1px solid #e6d9b8 !important;
+	color: #6b5540 !important;
+	box-shadow: none !important;
+	font-weight: 600;
+}
+body#webinarignition_console .wi-console-leads-chip:hover {
+	background-color: #fbf0d7 !important;
+	border-color: #d9b061 !important;
+	color: #8a5a13 !important;
+}
+body#webinarignition_console .wi-console-leads-chip.is-active,
+body#webinarignition_console .wi-console-leads-chip.is-active:hover {
+	background-color: var(--wi-brand) !important;
+	border-color: var(--wi-brand-10) !important;
+	color: #fff !important;
+}
+body#webinarignition_console .wi-console-leads-utm-chips-bar {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+body#webinarignition_console .wi-console-leads-utm-reset {
+	background: none !important;
+	border: 0 !important;
+	box-shadow: none !important;
+	padding: 0 2px !important;
+	font-size: 12px !important;
+	color: #b8481c !important;
+	text-decoration: underline;
+	cursor: pointer;
+}
+body#webinarignition_console .wi-console-leads-utm-reset:hover {
+	color: #8f3613 !important;
+	text-decoration: none;
 }

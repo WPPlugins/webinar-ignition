@@ -43,6 +43,8 @@ if ( ! function_exists( 'wi_icon_registry' ) ) {
 			'bot'            => 'AI / automation',
 			'circle-x'       => 'Error',
 			'mic'            => 'Microphone, speech',
+			'mic-off'        => 'Microphone switched off (crossed out)',
+			'mic-active'     => 'Microphone listening (filled capsule)',
 			'circle-pause'   => 'Paused',
 			'book-open'      => 'Read, documentation',
 			'pencil'         => 'Edit',

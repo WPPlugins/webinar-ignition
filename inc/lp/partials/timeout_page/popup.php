@@ -1,12 +1,11 @@
 <?php
 
-if ( !defined( 'ABSPATH' ) ) {
-    exit;
-}
-// Exit if accessed directly
+if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
+
 $watch_time_limit_string = __( '45 Minutes', 'webinar-ignition' );
+
 if ( webinarignition_fs()->is__premium_only() && function_exists( 'wi_live_watch_limit_display_string' ) ) {
-    $watch_time_limit_string = wi_live_watch_limit_display_string();
+	$watch_time_limit_string = wi_live_watch_limit_display_string();
 }
 ?>
 <style type="text/css">
@@ -70,13 +69,19 @@ if ( webinarignition_fs()->is__premium_only() && function_exists( 'wi_live_watch
 </style>
 <div id="wi-timeout-popup1" class="wi-timeout-overlay">
 	<div class="wi-timeout-popup">
-		<h2><?php 
-esc_html_e( 'Webinar is closed', 'webinar-ignition' );
-?></h2>
+		<h2><?php esc_html_e( 'Webinar is closed', 'webinar-ignition' ); ?></h2>
 		<a class="close" href="#">&times;</a>
 		<div class="content">
-			<?php 
-?>
+			<?php
+			if(webinarignition_fs()->is__premium_only()){
+
+				printf(
+					/* translators: %s: Watch time limit */
+					esc_html__( 'Webinar watch time is limited to %s only. Contact to site administrator for more details.', 'webinar-ignition' ),
+					esc_html( $watch_time_limit_string )
+				);
+			}
+			?>
 		</div>
 	</div>
 </div>

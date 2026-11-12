@@ -37,8 +37,17 @@ $wi_tr                      = isset( $_wi_prompter_data['translations'] ) ? $_wi
 					<span class="wi-prompter-mode-label"><?php echo esc_html__( 'Edit', 'webinar-ignition' ); ?></span>
 				</button>
 				<label class="wi-prompter-speech" title="<?php echo esc_attr__( 'Microphone: listens to you while you read. Switch on to mark what you said and to fire beats by speaking their name. Nothing is recorded or sent anywhere but the recognition service.', 'webinar-ignition' ); ?>">
-					<button type="button" id="wiPrompterMic" class="wi-prompter-mic" aria-label="<?php echo esc_attr( $wi_tr['stt_on'] ?? __( 'Voice triggers', 'webinar-ignition' ) ); ?>" aria-pressed="false">
-						<span class="wi-prompter-mic-icon" aria-hidden="true"></span>
+					<?php /* MIC BUTTON (Tobias 2026-11-07): "das Icon wirkt rot, auch wenn das Mikro aus
+					        ist". Jetzt trägt der Knopf ein zustandsabhängiges Icon (aus = durchgestrichenes
+					        Mikrofon, an = gefülltes) und eine kurze sichtbare Beschriftung. showMicState()
+					        in assets/wi-interactive-console.js hält Beschriftung, aria-label, title und
+					        aria-pressed im Gleichklang. Kein Emoji: das färbt der Browser selbst. */ ?>
+					<button type="button" id="wiPrompterMic" class="wi-prompter-mic" aria-label="<?php echo esc_attr__( 'Mic off', 'webinar-ignition' ); ?>" aria-pressed="false" title="<?php echo esc_attr__( 'Mic off', 'webinar-ignition' ); ?>">
+						<span class="wi-prompter-mic-icon" aria-hidden="true">
+							<?php echo wi_icon( 'mic-off', array( 'size' => '16px', 'class' => 'wi-mic-off', 'valign' => '0px' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG aus dem Plugin, in wi_icon() maskiert. ?>
+							<?php echo wi_icon( 'mic-active', array( 'size' => '16px', 'class' => 'wi-mic-on', 'valign' => '0px' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG aus dem Plugin, in wi_icon() maskiert. ?>
+						</span>
+						<span class="wi-prompter-mic-label"><?php echo esc_html__( 'Mic off', 'webinar-ignition' ); ?></span>
 					</button>
 					<select id="wiPrompterLang" class="wi-prompter-lang" title="<?php echo esc_attr__( 'Language the recognition listens in. "Auto" uses the language of this webinar. Change it and the recognition restarts with the new language straight away.', 'webinar-ignition' ); ?>">
 						<?php /* "Automatisch (<Webinar-Sprache>)" — der Host sieht die wirksame Sprache (Tobias 2026-10-07). */ ?>

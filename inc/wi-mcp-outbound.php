@@ -630,6 +630,21 @@ function wi_mcp_outbound_execute( array $message ) {
 		);
 	}
 
+	// Derselbe Kanal-Waechter wie auf dem HTTP-Weg (Prüfbericht 2026-10-24).
+	//
+	// Der ausgehende Weg bekommt die Anfrage vom Connector, also kommt `wi_channel` hier
+	// genauso an wie ueber wi-mcp/v1. Behandelt wird er an dieser Stelle, weil hier aus dem
+	// ausgehenden Weg ein Aufruf wird: ein Wert, der kein Kanal ist (`site-<vid>` von der
+	// Landingpage, Tippfehler, leer), wird auf '' gesetzt, bevor irgendetwas ihn sieht. Die
+	// Site merkt sich nur den ersten Kanal und behaelt ihn fuer immer, deshalb darf ein
+	// unbrauchbarer Wert gar nicht erst in die Naehe von wi_mcp_channel kommen.
+	//
+	// Die Regel selbst steht genau einmal in wi_mcp_server_usable_channel() (wi-mcp-server.php,
+	// dort geladen vor dieser Datei), damit beide Tueren nicht auseinanderlaufen.
+	if ( array_key_exists( 'wi_channel', $message ) ) {
+		$message['wi_channel'] = wi_mcp_server_usable_channel( $message['wi_channel'] );
+	}
+
 	return wi_mcp_server_dispatch( $message );
 }
 
@@ -834,10 +849,13 @@ add_action( 'wp_ajax_wi_mcp_outbound_poll', 'wi_mcp_outbound_ajax_poll' );
  * @return void
  */
 function wi_mcp_outbound_admin_menu() {
+	// Label seit 2026-10-26 "Build with AI" (Tobias): der Bildschirm ist kein Anhang der
+	// Technik mehr, sondern der Ort, an dem ein gebautes Webinar entsteht. Der Slug bleibt
+	// `webinarignition_mcp_outbound`, damit kein bestehender Link bricht.
 	add_submenu_page(
 		'webinarignition-dashboard',
-		__( 'AI connection', 'webinar-ignition' ),
-		__( 'AI connection', 'webinar-ignition' ),
+		__( 'Build with AI', 'webinar-ignition' ),
+		__( 'Build with AI', 'webinar-ignition' ),
 		'manage_options',
 		'webinarignition_mcp_outbound',
 		'wi_mcp_outbound_render_page'
@@ -897,17 +915,22 @@ function wi_mcp_outbound_render_page() {
 	}
 	?>
 	<div class="wrap">
-		<h1><?php esc_html_e( 'AI connection', 'webinar-ignition' ); ?></h1>
+		<h1><?php esc_html_e( 'Build with AI', 'webinar-ignition' ); ?></h1>
 
 		<?php
 		/* Die Einladung steht VOR der Technik (Tobias 2026-10-20: eigener Kanal, 1000+
 		 * Installationen, die diesen Bildschirm sehen). Bis heute erklärte die Seite nur den
 		 * Notweg („von innen nach außen") — wer hier ankam, suchte eine Verbindung und fand
-		 * Technik. Jetzt steht zuerst, wozu das gut ist, und darunter die zwei Handgriffe in
+		 * Technik. Jetzt steht zuerst, wozu das gut ist, und darunter die Handgriffe in
 		 * Claude und ChatGPT. Die Adresse trägt ?src=plugin, damit der Kanal in
 		 * /api/stats/sources messbar ist (AGENTS: jeder ausgehende Link trägt Tracking).
+		 *
+		 * Drei Wege, ein Ziel (Tobias 2026-10-26): MCP (ChatGPT), MCP (Claude) und der
+		 * Frontend-Agent auf dieser Installation. Dazu der fertige Satz mit der EIGENEN
+		 * Adresse dieses Betriebs, damit niemand sie abschreiben muss — der Grund, warum
+		 * viele Installationen diesen Bildschirm sehen und dann nichts passiert.
 		 */
-		$wi_channel   = 'plugin';
+		$wi_channel    = 'plugin';
 		$wi_invite_url = 'https://mcp.webinarignition.com/?utm_source=' . $wi_channel
 			. '&utm_medium=wp_admin&utm_campaign=mcp&src=' . $wi_channel;
 		// Ein-Klick in Claude: der Dialog "Connector hinzufügen" öffnet sich mit Namen und
@@ -917,40 +940,79 @@ function wi_mcp_outbound_render_page() {
 		$wi_claude_link = 'https://claude.ai/customize/connectors?modal=add-custom-connector'
 			. '&connectorName=WebinarIgnition'
 			. '&connectorUrl=' . rawurlencode( $wi_invite_url );
+		// Der Frontend-Agent dieser Installation: derselbe Chat, ohne Connector, ohne Konto.
+		$wi_agent_link = add_query_arg(
+			array(
+				'utm_source'   => $wi_channel,
+				'utm_medium'   => 'wp_admin',
+				'utm_campaign' => 'frontend-agent',
+				'src'          => 'plugin-tobiasai',
+			),
+			home_url( '/ai-webinar-writer/' )
+		);
+		// Der fertige Satz: die Adresse dieses Betriebs steht schon drin.
+		$wi_site_host  = wp_parse_url( home_url(), PHP_URL_HOST );
+		$wi_ready_line = sprintf(
+			/* translators: %s: the host of this site. */
+			__( 'Build a webinar on my site %s: ask me for the topic, the audience and the date, then write the texts, the registration page and the room. Change nothing before I say yes.', 'webinar-ignition' ),
+			$wi_site_host
+		);
 		?>
 		<div style="max-width:760px;margin:16px 0 24px;padding:16px 18px;border:1px solid #dcdcde;border-left:4px solid #5fa426;background:#f6fbf2">
-			<h2 style="margin:0 0 6px;font-size:16px"><?php esc_html_e( 'Your AI builds your webinar.', 'webinar-ignition' ); ?></h2>
+			<h2 style="margin:0 0 6px;font-size:16px"><?php esc_html_e( 'Your AI helps you build the webinar, step by step.', 'webinar-ignition' ); ?></h2>
 			<p style="margin:0 0 12px">
-				<?php esc_html_e( 'Claude and ChatGPT can plan your webinar with you and set it up here — in your own words, nothing to copy into a form.', 'webinar-ignition' ); ?>
+				<?php esc_html_e( 'Claude and ChatGPT can plan your webinar with you and set it up here, in your own words, nothing to copy into a form. The third button does the same on this site, without any connector.', 'webinar-ignition' ); ?>
 			</p>
 			<p style="margin:0 0 12px">
 				<a href="<?php echo esc_url( $wi_claude_link ); ?>" target="_blank" rel="noopener" class="button button-primary"><?php esc_html_e( 'Connect in Claude', 'webinar-ignition' ); ?></a>
 				<a href="https://chatgpt.com/plugins" target="_blank" rel="noopener" class="button"><?php esc_html_e( 'Connect in ChatGPT', 'webinar-ignition' ); ?></a>
+				<a href="<?php echo esc_url( $wi_agent_link ); ?>" target="_blank" rel="noopener" class="button"><?php esc_html_e( 'Start here now (Tobias AI)', 'webinar-ignition' ); ?></a>
+			</p>
+			<p style="margin:0 0 6px">
+				<?php esc_html_e( 'Then send this sentence in the chat:', 'webinar-ignition' ); ?>
+			</p>
+			<p style="margin:0 0 12px">
+				<code style="display:block;font-size:13px;padding:8px 10px;background:#fff;border:1px solid #dcdcde;line-height:1.5"><?php echo esc_html( $wi_ready_line ); ?></code>
 			</p>
 			<p style="margin:0 0 12px">
 				<?php esc_html_e( 'Or paste this address into your assistant:', 'webinar-ignition' ); ?>
 				<code style="font-size:13px;padding:4px 6px;background:#fff;border:1px solid #dcdcde"><?php echo esc_html( $wi_invite_url ); ?></code>
 			</p>
 			<ol style="margin:0 0 10px 18px;line-height:1.6">
-				<li><?php esc_html_e( 'Claude: the button opens "Add custom connector" with name and address already filled in — just save.', 'webinar-ignition' ); ?></li>
+				<li><?php esc_html_e( 'Claude: the button opens "Add custom connector" with name and address already filled in, just save.', 'webinar-ignition' ); ?></li>
 				<li><?php esc_html_e( 'ChatGPT: Plugins → Add custom MCP server → name it WebinarIgnition → paste the address → authentication "No authentication" → create.', 'webinar-ignition' ); ?></li>
-				<li><?php esc_html_e( 'Then say what you are good at. The connector asks the rest and builds the webinar on this site.', 'webinar-ignition' ); ?></li>
+				<li><?php esc_html_e( 'Then tell it what you are good at. It asks the rest and helps you build the webinar, right here on your site.', 'webinar-ignition' ); ?></li>
 			</ol>
+			<p class="description" style="margin:0 0 8px">
+				<?php esc_html_e( 'Claude asks for permission once per tool and remembers it. To stop the questions for good, set the group to "Always allow" in the connector settings; after an update the new tools ask once.', 'webinar-ignition' ); ?>
+			</p>
 			<p class="description" style="margin:0">
 				<?php esc_html_e( 'Nothing on this site is created, changed or deleted without your OK: the first write happens only after you approve a connect link in your own browser. No password is ever sent to the AI.', 'webinar-ignition' ); ?>
 			</p>
 		</div>
 
-		<h2 style="margin:24px 0 6px;font-size:14px"><?php esc_html_e( 'Technical: connect from the inside out', 'webinar-ignition' ); ?></h2>
 		<p style="max-width:720px">
-			<?php esc_html_e( 'Use this when the normal connection cannot be made — for example when a bot wall or a firewall blocks incoming requests to /wp-json. The site then polls the connector itself; nothing has to reach this site from outside.', 'webinar-ignition' ); ?>
+			<?php esc_html_e( 'When a bot wall or a firewall blocks incoming requests to /wp-json, this site can poll the connector itself instead. That is the outbound connection, and it now lives in the settings, where all the other connections are.', 'webinar-ignition' ); ?>
+			<a href="<?php echo esc_url( admin_url( 'admin.php?page=webinarignition_settings' ) ); ?>"><?php esc_html_e( 'Open the settings', 'webinar-ignition' ); ?></a>
 		</p>
 
-		<?php wi_mcp_outbound_render_panel( 'wi-mcp-outbound', true ); ?>
+		<?php
+		/* Der technische Aufbau bleibt erreichbar, aber nicht mehr im Weg: das Panel steht
+		 * absichtlich hier UND in den Einstellungen, damit ein bereits angefangener
+		 * Outbound-Lauf nicht abbricht, wenn jemand nur den Knopf sucht. */
+		?>
+		<details style="max-width:760px;margin:8px 0 0">
+			<summary style="cursor:pointer"><?php esc_html_e( 'Technical: connect from the inside out', 'webinar-ignition' ); ?></summary>
+			<p>
+				<?php esc_html_e( 'The site then polls the connector itself; nothing has to reach this site from outside.', 'webinar-ignition' ); ?>
+			</p>
 
-		<p class="description" style="max-width:720px">
-			<?php esc_html_e( 'The connection stays until you disable or disconnect it, or deactivate the plugin. While this page is open it serves commands immediately. When it is closed, a WordPress scheduled task checks once a minute and reconnects by itself if the connector ever forgets this site.', 'webinar-ignition' ); ?>
-		</p>
+			<?php wi_mcp_outbound_render_panel( 'wi-mcp-outbound', true ); ?>
+
+			<p class="description" style="max-width:720px">
+				<?php esc_html_e( 'The connection stays until you disable or disconnect it, or deactivate the plugin. While this page is open it serves commands immediately. When it is closed, a WordPress scheduled task checks once a minute and reconnects by itself if the connector ever forgets this site.', 'webinar-ignition' ); ?>
+			</p>
+		</details>
 	</div>
 	<?php
 }

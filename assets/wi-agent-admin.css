@@ -823,7 +823,11 @@ option.wi-agent-target-hc {
 	margin: 0 0 6px;
 }
 
-.wi-agent-msg--agent a {
+/* Linkfarbe im Antworttext. Die Chips tragen ihre eigene Farbe (weiss auf blau bzw. dunkel
+   auf weiss); ohne :not() gewann diese Regel gegen .wi-agent-version-chip--primary und die
+   Beschriftung stand blau auf blau, also unsichtbar bis zum Hover (Tobias 2026-11-10,
+   TasteWP-Sandbox gemessen). */
+.wi-agent-msg--agent a:not(.wi-agent-version-chip) {
 	color: #2271b1;
 }
 
@@ -1633,6 +1637,24 @@ option.wi-agent-target-hc {
 .wi-agent-attachment__remove:hover {
 	background: #d63638;
 	color: #fff;
+}
+
+/* E2: ein gelesener Text, ein PDF oder ein Office-Dokument bekommt denselben Chip wie ein
+   Bild, nur ohne Vorschau — der Host sieht, WAS mitgeht, und kann es wieder herausnehmen.
+   Die Datei steht als Block im Feld darunter; der ×-Knopf nimmt genau diesen Block heraus. */
+.wi-agent-attachment--file {
+	background: #f6f7f7;
+	border-color: #dcdcde;
+	padding-left: 8px;
+}
+
+.wi-agent-attachment--file .dashicons {
+	font-size: 16px;
+	width: 16px;
+	height: 16px;
+	line-height: 1;
+	flex: 0 0 auto;
+	color: #646970;
 }
 
 .wi-agent-composer-bar {
@@ -2802,6 +2824,16 @@ option.wi-agent-target-hc {
 	border-color: #135e96;
 	color: #ffffff;
 }
+/* Tastatur und Lesbarkeit (Tobias 2026-11-10): der Chip ist ein Knopf, er braucht einen
+   sichtbaren Fokus auch ohne Maus. */
+.wi-agent-version-chip:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
+}
+/* Gesperrt bis die Seite verbunden ist: das Feld sagt den Grund, alles daneben ist still. */
+.wi-agent-composer--blocked .wi-agent-composer-bar {
+	opacity: 0.6;
+}
 /* Sekundaerer Reload-Knopf (Fall A, Pruefer-Fund FUND 4) — klein + zurueckhaltend, wie
    .wi-fea-hardreload im Mini. */
 .wi-agent-version-reload {
@@ -2818,6 +2850,62 @@ option.wi-agent-target-hc {
 }
 .wi-agent-version-reload:hover {
 	background-color: #f0f0f1;
+}
+
+/* Verbinden-Karte im Assistenten (Tobias 2026-11-09): derselbe Slot-Gedanke wie beim
+   Versions-Banner. Leer heisst kein Platz; aufgedeckt wird sie vom Chip [Connect site],
+   damit der Host an Ort und Stelle verbindet statt die Seite zu wechseln. */
+.wi-agent-connect-card-slot:empty {
+	display: none;
+}
+.wi-connect-card {
+	margin: 4px 0 12px;
+	padding: 12px;
+	background: #ffffff;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+}
+.wi-connect-card__form {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+	margin: 0 0 4px;
+}
+.wi-connect-card__form input[type="email"] {
+	flex: 1 1 240px;
+	min-width: 0;
+}
+.wi-connect-card__status {
+	margin: 0 0 10px;
+	padding: 8px 10px;
+	border-radius: 4px;
+	background: #f0f6fc;
+	border: 1px solid #c5d9ed;
+	color: #1d2327;
+	font-size: 13px;
+	line-height: 1.45;
+}
+.wi-connect-card__manual {
+	margin: 0;
+	font-size: 12px;
+	color: #646970;
+}
+/* Kompakt im Assistenten (Tobias 2026-11-10): der Satz steht im Hinweis darueber, die Karte
+   bringt nur Feld, Knopf und Status. Die Statuszeile steht unter dem Formular, nicht darueber. */
+.wi-connect-card--compact {
+	margin: 0 0 12px;
+	padding: 10px 12px;
+	background: #f6f7f7;
+}
+.wi-connect-card--compact .wi-connect-card__status {
+	margin: 8px 0 0;
+}
+.wi-connect-card__resend {
+	margin: 6px 0 0;
+}
+.wi-connect-card__resend .button-link {
+	font-size: 12px;
 }
 
 /* #0f: one-time "select text to quote it" hint (shown once ever per user, see wi-agent-admin.js). */
@@ -3402,6 +3490,249 @@ option.wi-agent-target-hc {
 .wi-agent-empty-openers { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 8px; }
 @media (max-width: 600px) { .wi-agent-empty-scope { gap: 14px; } }
 
+/* ---------------------------------------------------------------------------
+   E2 (Tobias 2026-11-09): die Startkarte im Chat. Sie liest sich wie die erste
+   Nachricht des Agenten: Kopf mit Flamme, ein Satz, dann die fünf Quellen, die
+   er wirklich lesen kann. Linksbuendig, weil eine Nachricht links steht und
+   nicht zentriert wie ein Werbebanner. Bewusst in der hellen WP-Palette: der
+   Agent ist eine Arbeitsflaeche, kein Verkaufsfenster.
+   --------------------------------------------------------------------------- */
+.wi-agent-startcard {
+	max-width: 560px;
+	margin: 0 auto;
+	padding: 18px 20px 18px;
+	border: 1px solid #dcdcde;
+	border-radius: 12px;
+	background: #fff;
+	text-align: left;
+	box-shadow: 0 1px 2px rgba( 0, 0, 0, 0.04 );
+}
+
+.wi-agent-startcard__head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 8px;
+}
+
+.wi-agent-startcard__avatar {
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+	flex: 0 0 auto;
+}
+
+.wi-agent-startcard .wi-agent-empty-kicker {
+	margin: 0;
+}
+
+.wi-agent-startcard .wi-agent-empty-title {
+	font-size: 22px;
+	margin: 0 0 8px;
+}
+
+.wi-agent-startcard .wi-agent-empty-lead {
+	margin: 0 0 14px;
+	font-size: 14px;
+}
+
+.wi-agent-startcard__sources-head {
+	margin: 0 0 8px;
+	font-size: 12px;
+	letter-spacing: 0.02em;
+	color: #646970;
+}
+
+.wi-agent-startcard__row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.wi-agent-src {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	min-height: 30px;
+	margin: 0;
+	padding: 4px 12px 4px 9px;
+	border: 1px solid #dcdcde;
+	border-radius: 16px;
+	background: #f6f7f7;
+	color: #1d2327;
+	font-size: 12.5px;
+	font-weight: 600;
+	line-height: 1.6;
+	cursor: pointer;
+}
+
+.wi-agent-src:hover,
+.wi-agent-src:focus {
+	border-color: #2271b1;
+	background: #f0f6fc;
+	color: #135e96;
+}
+
+.wi-agent-src .dashicons {
+	font-size: 15px;
+	width: 15px;
+	height: 15px;
+	line-height: 1;
+}
+
+/* Ohne Webinare gibt es nichts zu waehlen: der Knopf verschwindet, statt eine
+   leere Liste zu oeffnen (dieselbe Regel wie in der Startseite). */
+.wi-agent-src[hidden],
+.wi-agent-startcard__pages[hidden] {
+	display: none;
+}
+
+.wi-agent-startcard__pages {
+	margin: 10px 0 0;
+	padding: 8px 10px;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+	background: #fbfbfc;
+	/* Acht Seiten duerfen die Karte nicht zur halben Seite machen: der Kasten scrollt
+	   selbst, die Karte bleibt kurz und der Composer im Blick. */
+	max-height: 220px;
+	overflow-y: auto;
+}
+
+.wi-agent-startcard__pages-title {
+	margin: 0 0 6px;
+	font-size: 12px;
+	color: #646970;
+}
+
+.wi-agent-startcard__page {
+	display: block;
+	width: 100%;
+	margin: 0;
+	padding: 6px 8px;
+	border: 0;
+	border-radius: 5px;
+	background: transparent;
+	color: #2271b1;
+	font-size: 13px;
+	text-align: left;
+	cursor: pointer;
+}
+
+.wi-agent-startcard__page:hover,
+.wi-agent-startcard__page:focus {
+	background: #f0f6fc;
+	color: #135e96;
+}
+
+.wi-agent-startcard__drop {
+	margin: 10px 0 0;
+	font-size: 12px;
+	color: #8c8f94;
+}
+
+/* E4 (Tobias 2026-11-09): der eigene KI-Chat steht UNTEN in der Startkarte, leise und mit
+   einem Satz Grund. Kein zweiter Hauptweg: wer dort schon schreibt, hat Material, alle
+   anderen fangen oben an. Der Link ist unterstrichen (Farbe allein reicht nicht). */
+.wi-agent-startcard__connect {
+	margin: 14px 0 0;
+	padding: 10px 12px;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+	background: #f6f7f7;
+	font-size: 12.5px;
+	line-height: 1.5;
+	color: #50575e;
+}
+
+.wi-agent-startcard__connect a {
+	color: #135e96;
+	text-decoration: underline;
+}
+
+.wi-agent-startcard__scope {
+	margin: 14px 0 4px;
+}
+
+.wi-agent-startcard__scope-summary {
+	cursor: pointer;
+	font-size: 12.5px;
+	color: #50575e;
+}
+
+.wi-agent-startcard__scope[open] .wi-agent-startcard__scope-summary {
+	margin-bottom: 6px;
+}
+
+/* Die Startkarte bringt die Quellen schon mit. Die drei alten "Wege in das Gespraech"
+   (Ich habe Material / Ich kenne mein Thema / Ich starte bei null) sagen jetzt dasselbe
+   wie die Quellenreihe darueber und kosten eine Entscheidung, bevor der erste Satz im Feld
+   steht (dieselbe Begruendung wie "ein Eingang, nicht vier Kacheln" auf der Startseite).
+   Das Markup und renderEmptyOpeners() bleiben stehen: nichts ist abgeschaltet, die Karte
+   zeigt die Zeile nur nicht mehr. */
+.wi-agent-startcard #wi-agent-empty-openers {
+	display: none;
+}
+
+.wi-agent-startcard .wi-agent-empty-start {
+	margin: 14px 0 10px;
+	font-size: 13.5px;
+	color: #3c434a;
+}
+
+/* ---------------------------------------------------------------------------
+   E2: der Drop-Schleier ueber dem GANZEN Chat. pointer-events: none ist Absicht —
+   der Schleier ist eine Ansage, kein Ziel: die Datei faellt weiter auf den Chat
+   darunter, und dort haengt der eine Zuhörer (initAgentUpload in wi-agent-admin.js).
+   --------------------------------------------------------------------------- */
+.wi-agent-dropveil {
+	position: absolute;
+	inset: 0;
+	z-index: 60;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 24px;
+	background: rgba( 255, 255, 255, 0.86 );
+	pointer-events: none;
+}
+
+.wi-agent-dropveil[hidden] {
+	display: none;
+}
+
+.wi-agent-dropveil__box {
+	max-width: 420px;
+	padding: 24px 28px;
+	border: 2px dashed #2271b1;
+	border-radius: 14px;
+	background: #fff;
+	text-align: center;
+	box-shadow: 0 4px 18px rgba( 0, 0, 0, 0.08 );
+}
+
+.wi-agent-dropveil__box .dashicons {
+	font-size: 30px;
+	width: 30px;
+	height: 30px;
+	line-height: 1;
+	color: #2271b1;
+}
+
+.wi-agent-dropveil__title {
+	margin: 8px 0 4px;
+	font-size: 15px;
+	font-weight: 600;
+	color: #1d2327;
+}
+
+.wi-agent-dropveil__hint {
+	margin: 0;
+	font-size: 12.5px;
+	line-height: 1.5;
+	color: #646970;
+}
+
 /* P131/2 "Short and done today" — its own way in, above the three openers.
    Kept visually calm on purpose: short is a deliberate format, not a cheap
    fallback, so no loud badge and no "save time" framing. */
@@ -3511,15 +3842,10 @@ option.wi-agent-target-hc {
 }
 
 /* Restart-with-facts (#A1279): the cold-start pitch is wrong here — those questions are
-   already answered. Only the resumed block and the composer remain. */
-.wi-agent-empty--resumed .wi-agent-empty-kicker,
-.wi-agent-empty--resumed .wi-agent-empty-title,
-.wi-agent-empty--resumed .wi-agent-empty-lead,
-.wi-agent-empty--resumed .wi-agent-empty-scope,
-.wi-agent-empty--resumed .wi-agent-empty-start,
-.wi-agent-empty--resumed #wi-agent-shortpath,
-.wi-agent-empty--resumed #wi-agent-empty-openers,
-.wi-agent-empty--resumed #wi-agent-empty-chips {
+   already answered. Only the resumed block and the composer remain.
+   E2 (2026-11-09): die Startkarte ist EIN Kind, also faellt sie als Ganzes weg, statt dass
+   ihr Rahmen ohne Inhalt stehen bleibt. */
+.wi-agent-empty--resumed .wi-agent-startcard {
 	display: none;
 }
 
@@ -3548,7 +3874,8 @@ option.wi-agent-target-hc {
 .wi-agent-empty--awaiting-choice #wi-agent-empty-start,
 .wi-agent-empty--awaiting-choice #wi-agent-shortpath,
 .wi-agent-empty--awaiting-choice #wi-agent-empty-openers,
-.wi-agent-empty--awaiting-choice #wi-agent-empty-chips {
+.wi-agent-empty--awaiting-choice #wi-agent-empty-chips,
+.wi-agent-empty--awaiting-choice .wi-agent-startcard__scope {
 	display: none;
 }
 
@@ -3556,10 +3883,13 @@ option.wi-agent-target-hc {
    auf den ersten Screen. Sobald der Host entschieden hat (Knopf gedrückt / ein Zug gelaufen),
    fällt der obere Pitch weg — dann steht das Neue sofort oben, statt dass er den schon
    gelesenen Text nochmal überfliegt und sich im Scrollen verliert. */
+.wi-agent-empty--decided .wi-agent-startcard__head,
 .wi-agent-empty--decided .wi-agent-empty-kicker,
 .wi-agent-empty--decided .wi-agent-empty-title,
 .wi-agent-empty--decided .wi-agent-empty-lead,
 .wi-agent-empty--decided .wi-agent-empty-scope,
+.wi-agent-empty--decided .wi-agent-startcard__scope,
+.wi-agent-empty--decided .wi-agent-startcard__connect,
 .wi-agent-empty--decided #wi-agent-choice {
 	display: none;
 }
@@ -4104,3 +4434,90 @@ body.wi-agent-admin-page:not(.wi-agent-admin-embed) .wi-agent-rail-card__demo a:
 /* #Create-Seite = KI-Agent (Tobias 2026-09-08): Kopfzeilen-Styles der Standalone-Agent-Seite
    stehen INLINE in inc/wi-agent-rest.php (wp-admin wird nie gecacht) — hier bewusst keine
    Duplikat-Regeln, damit es nur eine Quelle gibt. */
+
+/* #ruhe (Tobias 2026-11-08): Werkzeugdaten hinter "Details".
+   Der Server schickt den gelesenen Rohdump zusaetzlich als `details`; das JS schneidet ihn aus
+   der Blase und legt ihn hier ab. Zu, damit die Sprechblase ruhig bleibt, offen in einer
+   eigenen Flaeche, zeilenweise, damit eine Feldliste lesbar ist statt einer Wand. */
+.wi-agent-details {
+	margin: 6px 0 2px;
+	font-size: 12px;
+	line-height: 1.45;
+}
+.wi-agent-details > summary {
+	cursor: pointer;
+	color: #50575e;
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	list-style: none;
+}
+.wi-agent-details > summary::-webkit-details-marker {
+	display: none;
+}
+.wi-agent-details > summary::before {
+	content: "\25B8";
+	display: inline-block;
+	margin-right: 5px;
+	transition: transform 0.12s ease;
+}
+.wi-agent-details[open] > summary::before {
+	transform: rotate(90deg);
+}
+.wi-agent-details > summary:hover,
+.wi-agent-details > summary:focus-visible {
+	color: #1d2327;
+}
+.wi-agent-details__body {
+	margin: 6px 0 0;
+	padding: 8px 10px;
+	max-height: 260px;
+	overflow: auto;
+	white-space: pre-wrap;
+	word-break: break-word;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 11.5px;
+	line-height: 1.5;
+	color: #1d2327;
+	background: #f6f7f7;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+}
+
+/* DIE TEILE (Tobias 2026-11-09): der laufende Auftrag im Faktenpanel. Optik der To-do-Liste,
+   zwei Unterschiede: ein erledigter Teil bleibt mit Haken stehen (Durchstreichen zeigt, dass er
+   durch ist, ohne ihn zu verstecken), und der laufende Teil ist hervorgehoben. */
+.wi-agent-task--piece .wi-agent-task__check.dashicons-update {
+	color: #b26b00;
+}
+
+/* Geplanter Teil: die Nummer im Kreis, wie in der Teile-Spalte des Minis (Tobias 2026-11-09).
+   Vorher stand hier ein ">" (dashicons-arrow-right-alt2) — dieselbe Sache sah an zwei Tueren
+   anders aus. Die Nummer sagt, welcher Teil gemeint ist, und passt zum "Step 3"-Tipp. */
+.wi-agent-task__num {
+	flex: 0 0 auto;
+	width: 16px;
+	height: 16px;
+	border: 1.5px solid #c3c4c7;
+	border-radius: 50%;
+	font-size: 11px;
+	line-height: 13px;
+	text-align: center;
+	color: #50575e;
+}
+
+.wi-agent-task--piece.is-done .wi-agent-task__label {
+	text-decoration: line-through;
+}
+
+.wi-agent-task__note {
+	display: block;
+	margin-top: 2px;
+	font-size: 11.5px;
+	font-weight: 400;
+	opacity: 0.72;
+}
+
+.wi-agent-facts-acc--pieces .wi-agent-facts-acc__count {
+	background: #1a7f37;
+}

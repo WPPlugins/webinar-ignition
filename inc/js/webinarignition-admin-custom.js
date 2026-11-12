@@ -624,6 +624,8 @@ async function wiAdminCustomInit() {
 	const joinRolesWrap = document.getElementById("wi-100ms-join-roles");
 	const adminRoleSel = document.getElementById("wi_100ms_admin_role");
 	const participantRoleSel = document.getElementById("wi_100ms_participant_role");
+	let wi100msJoinRoleRepairs = [];
+	let wi100msCurrentMode = "unknown";
 
 
 	const updateJoinRolePublishHints = function () {
@@ -649,32 +651,175 @@ async function wiAdminCustomInit() {
 		hintEl.textContent = parts.join(" · ");
 	};
 
-	const populateJoinRoleSelect = function (selectEl, roles, preferredValue) {
-		if (!selectEl) {
-			return;
+	const deriveJoinRoleFallback = function (roles, kind, mode, excludeName) {
+		const rows = (Array.isArray(roles) ? roles : []).filter(function (role) {
+			return role && role.name && role.name !== excludeName;
+		});
+		const has = function (name) {
+			return rows.some(function (role) {
+				return role.name === name;
+			});
+		};
+		if (kind === "admin") {
+			const preferred = ["host", "broadcaster", "stage"];
+			for (let i = 0; i < preferred.length; i++) {
+				if (has(preferred[i])) {
+					return preferred[i];
+				}
+			}
+			const hostRow = rows.find(function (role) {
+				return role.suggested_for === "host";
+			});
+			return hostRow ? hostRow.name : rows.length ? rows[0].name : "";
 		}
-		const keep = preferredValue || selectEl.value || "";
-		selectEl.innerHTML = "";
+		const direct = ["guest", "participant"];
+		for (let i = 0; i < direct.length; i++) {
+			if (has(direct[i])) {
+				return direct[i];
+			}
+		}
+		let attendees = rows.filter(function (role) {
+			return role.suggested_for === "attendee" || role.suggested_for === "language_stream";
+		});
+		if (!attendees.length) {
+			attendees = rows.filter(function (role) {
+				return role.name.indexOf("viewer") === 0 || role.name.indexOf("participant-") === 0;
+			});
+		}
+		if (mode === "conference") {
+			const publishing = attendees.find(function (role) {
+				return !!role.can_publish;
+			});
+			if (publishing) {
+				return publishing.name;
+			}
+		} else if (mode === "webinar") {
+			const watching = attendees.find(function (role) {
+				return !role.can_publish;
+			});
+			if (watching) {
+				return watching.name;
+			}
+		}
+		if (attendees.length) {
+			return attendees[0].name;
+		}
+		return rows.length ? rows[0].name : "";
+	};
+
+	const populateJoinRoleSelect = function (selectEl, roles, preferredValue, fallbackValue, kind, excludeName) {
+		if (!selectEl) {
+			return "";
+		}
 		const names = [];
 		(Array.isArray(roles) ? roles : []).forEach(function (role) {
 			if (role && role.name && names.indexOf(role.name) === -1) {
 				names.push(role.name);
 			}
 		});
+		if (!names.length) {
+			return selectEl.value || preferredValue || "";
+		}
+		let keep = String(preferredValue || selectEl.value || "");
 		if (keep && names.indexOf(keep) === -1) {
-			names.unshift(keep);
+			// Derive from the roles in front of us: a suggestion stored in the payload may come
+			// from an older rule set and must not win over the real role list.
+			let fallback = deriveJoinRoleFallback(roles, kind || "participant", wi100msCurrentMode, excludeName || "");
+			if (!fallback || names.indexOf(fallback) === -1) {
+				fallback = fallbackValue && names.indexOf(fallbackValue) !== -1 ? fallbackValue : "";
+			}
+			if (names.indexOf(fallback) === -1) {
+				fallback = names[0];
+			}
+			wi100msJoinRoleRepairs.push({ saved: keep, used: fallback });
+			keep = fallback;
 		}
-		if (!names.length && keep) {
-			names.push(keep);
+		if (!keep) {
+			keep = names[0];
 		}
+		selectEl.innerHTML = "";
 		names.forEach(function (name) {
 			const opt = document.createElement("option");
 			opt.value = name;
 			opt.textContent = name;
 			selectEl.appendChild(opt);
 		});
-		if (keep) {
-			selectEl.value = keep;
+		selectEl.value = keep;
+		return keep;
+	};
+
+	const renderJoinRoleWarnings = function () {
+		const wrap = document.getElementById("wi-100ms-join-role-warnings");
+		if (!wrap) {
+			return;
+		}
+		wrap.innerHTML = "";
+		wi100msJoinRoleRepairs.forEach(function (repair) {
+			const p = document.createElement("p");
+			p.className = "wi-100ms-insights-warn description";
+			p.textContent = (
+				hmsI18n.join_role_repaired ||
+				'Saved join role "%1$s" does not exist in this template. Using "%2$s" instead.'
+			)
+				.replace("%1$s", repair.saved)
+				.replace("%2$s", repair.used);
+			wrap.appendChild(p);
+		});
+	};
+
+	const updateModeVerdict = function () {
+		const verdictEl = document.getElementById("wi-100ms-mode-verdict");
+		if (!verdictEl) {
+			return;
+		}
+		const textEl = verdictEl.querySelector(".wi-100ms-mode-verdict-text");
+		const partRole = participantRoleSel ? String(participantRoleSel.value || "") : "";
+		const role = partRole ? wi100msRolesByName[partRole] : null;
+		const canPublish = role ? !!role.can_publish : null;
+		const roleText = partRole || "—";
+		let tone = "neutral";
+		let text = "";
+		if (!Object.keys(wi100msRolesByName).length) {
+			tone = "neutral";
+			text =
+				hmsI18n.mode_roles_missing ||
+				"Template roles not loaded yet. Load templates from 100ms to see how this webinar behaves for participants.";
+		} else if (wi100msCurrentMode === "webinar") {
+			tone = "success";
+			text = (hmsI18n.mode_webinar_stage || 'Webinar: only the stage sends. Participants join as "%s" and watch.').replace(
+				"%s",
+				roleText
+			);
+		} else if (wi100msCurrentMode === "conference") {
+			if (canPublish) {
+				tone = "success";
+				text = (
+					hmsI18n.mode_conference_open ||
+					'Conference: everyone can send and watch. The participant role "%s" may publish audio and video.'
+				).replace("%s", roleText);
+			} else {
+				tone = "warning";
+				text = (
+					hmsI18n.mode_conference_view_only ||
+					'Conference: participants watch only. The role "%s" cannot publish audio or video.'
+				).replace("%s", roleText);
+			}
+		} else if (canPublish) {
+			tone = "info";
+			text = (
+				hmsI18n.mode_unknown_publish ||
+				'Style not detected. The participant role "%s" may publish audio and video.'
+			).replace("%s", roleText);
+		} else {
+			tone = "warning";
+			text = (
+				hmsI18n.mode_unknown_view_only ||
+				'Style not detected. The participant role "%s" cannot publish audio or video.'
+			).replace("%s", roleText);
+		}
+		verdictEl.setAttribute("data-tone", tone);
+		if (textEl) {
+			textEl.textContent = text;
 		}
 	};
 
@@ -758,15 +903,19 @@ async function wiAdminCustomInit() {
 		wi100msSuggestedParticipantRole = data.suggested_participant_role || "guest";
 		const savedAdminRole = data.saved_admin_role || (adminRoleSel ? adminRoleSel.value : "");
 		const savedParticipantRole = data.saved_participant_role || (participantRoleSel ? participantRoleSel.value : "");
-		populateJoinRoleSelect(adminRoleSel, data.roles, savedAdminRole || wi100msSuggestedAdminRole);
-		populateJoinRoleSelect(participantRoleSel, data.roles, savedParticipantRole || wi100msSuggestedParticipantRole);
+		wi100msJoinRoleRepairs = [];
+		wi100msCurrentMode = data.template_mode || "unknown";
+		populateJoinRoleSelect(adminRoleSel, data.roles, savedAdminRole, wi100msSuggestedAdminRole, "admin", savedParticipantRole);
+		populateJoinRoleSelect(participantRoleSel, data.roles, savedParticipantRole, wi100msSuggestedParticipantRole, "participant", adminRoleSel ? adminRoleSel.value : savedAdminRole);
 		wi100msRolesByName = {};
 		(Array.isArray(data.roles) ? data.roles : []).forEach(function (role) {
 			if (role && role.name) {
 				wi100msRolesByName[role.name] = role;
 			}
 		});
+		renderJoinRoleWarnings();
 		updateJoinRolePublishHints();
+		updateModeVerdict();
 		if (joinRolesWrap) {
 			joinRolesWrap.style.display = "";
 		}
@@ -915,13 +1064,46 @@ async function wiAdminCustomInit() {
 	};
 
 	const applySuggestedRoles = function () {
-		if (adminRoleSel && wi100msSuggestedAdminRole) {
-			adminRoleSel.value = wi100msSuggestedAdminRole;
+		const hasOption = function (selectEl, value) {
+			if (!selectEl || !value) {
+				return false;
+			}
+			return Array.prototype.some.call(selectEl.options, function (opt) {
+				return opt.value === value;
+			});
+		};
+		if (adminRoleSel) {
+			const adminValue = hasOption(adminRoleSel, wi100msSuggestedAdminRole)
+				? wi100msSuggestedAdminRole
+				: deriveJoinRoleFallback(
+						Array.from(adminRoleSel.options).map(function (opt) {
+							return { name: opt.value };
+						}),
+						"admin",
+						wi100msCurrentMode,
+						participantRoleSel ? participantRoleSel.value : ""
+					);
+			if (adminValue) {
+				adminRoleSel.value = adminValue;
+			}
 		}
-		if (participantRoleSel && wi100msSuggestedParticipantRole) {
-			participantRoleSel.value = wi100msSuggestedParticipantRole;
+		if (participantRoleSel) {
+			const partValue = hasOption(participantRoleSel, wi100msSuggestedParticipantRole)
+				? wi100msSuggestedParticipantRole
+				: deriveJoinRoleFallback(
+						Array.from(participantRoleSel.options).map(function (opt) {
+							return { name: opt.value };
+						}),
+						"participant",
+						wi100msCurrentMode,
+						adminRoleSel ? adminRoleSel.value : ""
+					);
+			if (partValue) {
+				participantRoleSel.value = partValue;
+			}
 		}
 		updateJoinRolePublishHints();
+		updateModeVerdict();
 		if (!wi100msSuggestedStreams.length) {
 			return;
 		}
@@ -961,7 +1143,10 @@ async function wiAdminCustomInit() {
 		adminRoleSel.addEventListener("change", updateJoinRolePublishHints);
 	}
 	if (participantRoleSel) {
-		participantRoleSel.addEventListener("change", updateJoinRolePublishHints);
+		participantRoleSel.addEventListener("change", function () {
+			updateJoinRolePublishHints();
+			updateModeVerdict();
+		});
 	}
 	if (applyRolesBtn) {
 		applyRolesBtn.addEventListener("click", function (event) {
@@ -1118,6 +1303,17 @@ async function wiAdminCustomInit() {
 				activateTab(btn.getAttribute("data-wi-100ms-tab"));
 			});
 		});
+
+		// Deep link from the live-room hint (#wi-100ms-app): open the phone-app tab, then scroll.
+		if (window.location.hash === "#wi-100ms-app") {
+			activateTab("phone");
+			window.setTimeout(function () {
+				var phoneTarget = document.getElementById("wi-100ms-app");
+				if (phoneTarget && phoneTarget.scrollIntoView) {
+					phoneTarget.scrollIntoView({ block: "center" });
+				}
+			}, 60);
+		}
 	}
 
 	// --- Token exp badge (client-side JWT decode) ---------------------------

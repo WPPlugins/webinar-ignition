@@ -62,15 +62,47 @@ if ( ! function_exists( 'wi_ty_current_request_url' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_request_is_builder_frame' ) ) {
+	/**
+	 * True while a page builder loads a page inside its own editor frame.
+	 *
+	 * One name for every builder, so a participant redirect can never be written against a
+	 * single builder again (2026-11-11, Michael / OptimizePress, thank-you page):
+	 * the registration page stood down for the builder, the thank-you page did not, because
+	 * its older guest gate ended in a bare wp_safe_redirect(). OptimizePress then replaces the
+	 * designer frame with the registration page and reports "issue with your editor", although
+	 * the page itself is fine. The flag alone is the signal, exactly like the five TY redirects
+	 * that got this guard on 2026-10-21; the page behind it carries no lead data.
+	 *
+	 * @return bool
+	 */
+	function wi_request_is_builder_frame() {
+		if ( function_exists( 'webinarignition_is_builder_editor_request' ) ) {
+			return (bool) webinarignition_is_builder_editor_request();
+		}
+		if ( function_exists( 'wi_is_optimizepress_builder_request' ) ) {
+			return (bool) wi_is_optimizepress_builder_request();
+		}
+		return false;
+	}
+}
+
 if ( ! function_exists( 'wi_ty_safe_redirect_if_different' ) ) {
 	/**
 	 * wp_safe_redirect only when target differs from current request (loop guard).
+	 *
+	 * Every participant redirect in the registration / thank-you / live flow goes through here,
+	 * so the builder guard lives here once instead of in every caller.
 	 *
 	 * @param string $target Absolute URL.
 	 * @param int    $status HTTP status code.
 	 * @return bool True when redirect was sent.
 	 */
 	function wi_ty_safe_redirect_if_different( $target, $status = 302 ) {
+		// A page builder editor frame is never a participant request: no redirect, no exit.
+		if ( wi_request_is_builder_frame() ) {
+			return false;
+		}
 		$target = untrailingslashit( (string) $target );
 		if ( '' === $target ) {
 			return false;

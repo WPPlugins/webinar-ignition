@@ -368,6 +368,18 @@ body#webinarignition_console .wi-console-external-link {
     color: #FFF;
 }
 
+/* #LIVEMAX: the live tile shows the current presence count and, small behind it, the highest
+   count this campaign ever reached (option wi_online_max_{ID}). */
+.webinarignition .dash-stat-number .wi-online-max {
+    display: inline-block;
+    font-size: 13px;
+    font-weight: normal;
+    line-height: 1.2;
+    color: rgba(255, 255, 255, 0.75);
+    margin-left: 6px;
+    vertical-align: middle;
+}
+
 .webinarignition .dash-stat-label {
     color: rgba(255, 255, 255, 0.9);
     font-size: 16px;
@@ -813,17 +825,56 @@ a.dashTopBTN:hover, a.dashTopBTN{
 }
 
 .webinarignition .leadName {
-    display: block;
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
     margin-bottom: 10px;
     font-size: 16px;
     font-weight: bold;
 }
 
 .webinarignition .leadInfoSub {
-    display: block;
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
     font-size: 12px;
     color: #a2a2a2;
     font-weight: bold;
+}
+
+/* Eine feste Spalte fuer jedes Symbol (Tobias 2026-11-08): gleiche Breite, gleiche Groesse,
+ * gleicher Abstand, damit die fuenf Zeilen untereinander stehen wie eine Liste und nicht wie
+ * ein Flickenteppich. Das Symbol steht in .wi-lead-ico, der Text daneben; die Inline-Abstaende
+ * der alten Zeilen sind damit hinfaellig. */
+.webinarignition .leadName .wi-lead-ico,
+.webinarignition .leadInfoSub .wi-lead-ico {
+    flex: 0 0 18px;
+    width: 18px;
+    min-height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.webinarignition .leadName .wi-lead-ico i,
+.webinarignition .leadInfoSub .wi-lead-ico i,
+.webinarignition .leadName .wi-lead-ico svg,
+.webinarignition .leadInfoSub .wi-lead-ico svg {
+    font-size: 14px !important;
+    width: 14px !important;
+    height: 14px !important;
+    line-height: 14px !important;
+    margin: 0 !important;
+    display: block;
+}
+
+/* Der Name ist kein Symbol und keine Zeile: er bleibt eine Zeile Text neben dem Symbol. */
+.webinarignition .leadName .wi-lead-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    word-break: break-word;
 }
 
 .webinarignition .leadHead {
@@ -1324,6 +1375,195 @@ body#webinarignition_console .wi-console-leads-pager {
 body#webinarignition_console .wi-console-leads-pager .button[disabled] {
     cursor: default;
     opacity: 0.5;
+}
+
+/* Teilnehmer-Zentrale (Tobias 2026-11-07): die drei Kacheln sind Filter, die
+ * Spaltenkoepfe sortieren, unten steht der Nachlade-Stand. */
+body#webinarignition_console .wi-console-leads-search-wrap {
+    display: block;
+    margin: 0 0 8px;
+}
+
+body#webinarignition_console a.leadStat,
+body#webinarignition_console a.leadStat:hover,
+body#webinarignition_console a.leadStat:focus {
+    text-decoration: none;
+    cursor: pointer;
+}
+
+body#webinarignition_console a.leadStat.is-active {
+    box-shadow: inset 0 0 0 3px #1d4ed8;
+}
+
+body#webinarignition_console .leadStat.is-active .leadStatLabel {
+    background-color: rgba(0, 0, 0, 0.42);
+}
+
+/* Die Klammer "(12 gebounct)" steht IN der Kachel "Leads gesamt", rechts neben der Zahl
+ * (Tobias 2026-11-08). Gebouncte Leads zaehlen nicht in den Kacheln, stehen aber in der
+ * Liste; die Klammer erklaert die Differenz und ist selbst der Filter auf diese Zeilen. */
+body#webinarignition_console .leadStat .leadStatTop {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: 2px 7px;
+}
+
+body#webinarignition_console .leadStat .wi-leadstat-num,
+body#webinarignition_console .leadStat .wi-leadstat-label {
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+/* Die Beschriftungszeile traegt "total leads (4 bounced)" in einer Linie (Tobias
+ * 2026-11-08). Sie bricht auf schmalen Kacheln um, bleibt aber im selben Kasten. */
+body#webinarignition_console .leadStat .leadStatLabel {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0 4px;
+    min-width: 0;
+}
+
+/* Die Beschriftung selbst darf schrumpfen, die Klammer nicht: sonst wandert
+ * "(3 bounced)" in die naechste Zeile (Tobias 2026-11-08). Auf 390 px muss
+ * "total leads (2 bounced)" in eine ~120 px breite Kachel passen, deshalb hier
+ * etwas engere Schrift und kein Polster zwischen den beiden Teilen, aber keine
+ * Auslassungspunkte: "total le…" ist schlechter als eine Zeile mehr. */
+body#webinarignition_console .leadStat .leadStatLabel {
+    font-size: 10px;
+    padding: 10px 2px;
+}
+
+body#webinarignition_console .leadStat .leadStatLabel .wi-leadstat-label {
+    min-width: 0;
+    overflow: visible;
+    white-space: nowrap;
+}
+
+body#webinarignition_console .wi-leads-bounced-link {
+    /* 0.78em: die Klammer erklaert die Zahl, sie soll sie nicht ueberholen. */
+    font-size: 0.78em;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0;
+    /* Dunkle Tinte, weil die Kachel in beiden Haeusern hell ist (blau im Standard, apricot
+       in der Creme-Haut). Weiss auf hell war genau der unlesbare Fall. */
+    color: inherit;
+    opacity: 0.92;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    white-space: nowrap;
+    flex: 0 0 auto;
+    cursor: pointer;
+    /* Die Flaeche ist in BEIDEN Zustaenden gleich gross, sonst springt die Klammer beim
+       Klick in die naechste Zeile (gemessen 2026-11-08). */
+    padding: 1px 3px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+}
+
+body#webinarignition_console .wi-leads-bounced-link:hover,
+body#webinarignition_console .wi-leads-bounced-link:focus {
+    opacity: 1;
+    text-decoration: none;
+    border-color: #12303d;
+}
+
+/* Gewaehlt: die Klammer selbst wird zur Marke, damit man sieht, welcher Filter laeuft. */
+body#webinarignition_console .wi-leads-bounced-link.is-active {
+    opacity: 1;
+    color: #ffffff;
+    background-color: #10233f;
+    border-color: #10233f;
+    text-decoration: none;
+}
+
+body#webinarignition_console .leadStat.is-active {
+    box-shadow: inset 0 0 0 3px #1d4ed8;
+}
+
+body#webinarignition_console th[data-wi-sort] a.wi-leads-sort {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    color: inherit;
+    text-decoration: none;
+}
+
+body#webinarignition_console th[data-wi-sort] a.wi-leads-sort:hover,
+body#webinarignition_console th[data-wi-sort] a.wi-leads-sort:focus {
+    color: #1d4ed8;
+    text-decoration: none;
+}
+
+body#webinarignition_console .wi-leads-sort-arrow {
+    font-size: 12px;
+    line-height: 1;
+    opacity: 0.45;
+}
+
+body#webinarignition_console th.is-sorted .wi-leads-sort-arrow {
+    opacity: 1;
+}
+
+body#webinarignition_console th.is-sorted {
+    background-color: rgba(29, 78, 216, 0.08);
+}
+
+body#webinarignition_console .wi-console-leads-chip-count {
+    display: inline-block;
+    min-width: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: rgba(29, 78, 216, 0.12);
+    color: #1d4ed8;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+}
+
+body#webinarignition_console .wi-console-leads-chip.is-active .wi-console-leads-chip-count {
+    background: rgba(255, 255, 255, 0.3);
+    color: #ffffff;
+}
+
+body#webinarignition_console a.wi-console-leads-chip,
+body#webinarignition_console a.wi-console-leads-chip:hover {
+    text-decoration: none;
+}
+
+body#webinarignition_console a.wi-console-leads-utm-reset {
+    text-decoration: underline;
+}
+
+body#webinarignition_console .wi-console-leads-utm-reset[hidden],
+body#webinarignition_console .wi-console-leads-showall[hidden] {
+    display: none !important;
+}
+
+body#webinarignition_console .wi-console-leads-foot {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 10px 0 4px;
+    color: #555;
+    font-size: 13px;
+}
+
+body#webinarignition_console .wi-console-leads-showall {
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+body#webinarignition_console .wi-console-leads-sentinel {
+    display: block;
+    width: 100%;
+    height: 1px;
 }
 
 .webinarignition .questionOnHold {

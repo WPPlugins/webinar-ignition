@@ -467,11 +467,21 @@ $lp_metashare_desc               = isset( $webinar_data->lp_metashare_desc ) ? $
 $lead_hash = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( $_GET['lid'] ) ) : '';
 // Stufe B FUND 2 (2026-10-02): resolve through the ONE guarded resolver so a numeric foreign
 // ?lid cannot hand a logged-in host without preview a foreign lead (host preview exempt).
-$leadInfo  = '' !== $lead_hash
+$leadInfo = '' !== $lead_hash
 	? ( function_exists( 'wi_resolve_participant_lead' )
 		? wi_resolve_participant_lead( $lead_hash, $webinar_data, false )
 		: webinarignition_get_lead_info( $lead_hash, $webinar_data, false ) )
 	: false;
+
+// Host-Vorschau (2026-11-03): klickt der Seiten-Administrator einen echten Teilnehmerlink, liest
+// er den Raum als Teilnehmer, aber sein Besuch ist KEIN Besuch: kein Webhook an WP2Leads, kein
+// "confirmed"-Flag am fremden Lead, keine Zählung (die Schreib-Schutze sitzen in
+// wi_ajax_skip_lead_status_write() und wi_funnel_event_ajax()). Sein EIGENER Lead bleibt ein
+// echter Teilnehmer-Besuch, deshalb die E-Mail-Prüfung.
+$wi_admin_test_active     = is_object( $leadInfo )
+	&& function_exists( 'wi_request_is_admin_participant_test' )
+	&& wi_request_is_admin_participant_test()
+	&& ! ( function_exists( 'wi_lead_row_belongs_to_current_user' ) && wi_lead_row_belongs_to_current_user( $leadInfo ) );
 $wi_room_countdown_anchor = function_exists( 'webinarignition_wi_event_countdown_anchor' )
 	? webinarignition_wi_event_countdown_anchor( $webinar_data, ( ! empty( $leadInfo ) && is_object( $leadInfo ) ) ? $leadInfo : null )
 	: null;
@@ -502,7 +512,14 @@ $wi_room_countdown_anchor = function_exists( 'webinarignition_wi_event_countdown
 			// Only count up while the broadcast is actually live. In countdown /
 			// replay / closed the counter stays put (the component renders nothing
 			// once the start has passed), so a past date never runs on as elapsed.
-			'show_elapsed'  => ( 'live' === (string)( $webinar_data->webinar_switch ?? '' ) ),
+			// Die Uhr ist eine Host-Anzeige (Tobias 11.11.2026): sie sagt, wie lange
+			// der Host schon sendet, nicht was der Teilnehmer bekommt. Teilnehmer sehen
+			// im Kopf nur Titel und Host; "Starts in" vor dem Start bleibt fuer alle.
+			// In der Host-Vorschau als Teilnehmer gilt die Teilnehmer-Sicht, sonst
+			// zeigt die Vorschau etwas anderes als der echte Raum.
+			'show_elapsed'  => ( 'live' === (string)( $webinar_data->webinar_switch ?? '' ) )
+				&& $wi_can_live_host_cta_controls
+				&& empty( $wi_admin_test_active ),
 		) );
 		?>
 	<?php endif; ?>
@@ -558,7 +575,7 @@ $wi_room_countdown_anchor = function_exists( 'webinarignition_wi_event_countdown
 	</div>
 </div>
 <?php
-if ( ! empty( $leadInfo ) && ! get_option( 'webinarignition_lead_confirmed_' . $leadInfo->ID ) ) {
+if ( ! empty( $leadInfo ) && ! $wi_admin_test_active && ! get_option( 'webinarignition_lead_confirmed_' . $leadInfo->ID ) ) {
 	do_action( 'webinarignition_wp2leads_lead_confirmed', $leadInfo->ID, $webinar_data->id );
 }
 $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // Default to '0' if not set
@@ -596,6 +613,39 @@ $hide_top_admin_bar = get_option('webinarignition_hide_top_admin_bar', 1); // De
 			<?php
 		}
 		?>
+
+		<?php
+		// Host-Vorschau (2026-11-03): die Zeile sitzt als erstes Element im Raum (über Player und
+		// CTA) und sagt dem testenden Administrator, dass er als Teilnehmer angemeldet ist und sein
+		// Besuch nicht zählt. Sie hängt an $wi_admin_test_active (oben nach dem Auflösen des Leads
+		// gesetzt), nicht am Hash der Zeile. Quelle englisch (§6), die deutsche Fassung steht in
+		// languages/webinar-ignition-de_DE.po.
+		if ( $wi_admin_test_active && is_object( $leadInfo ) ) :
+			$wi_admin_test_who     = ! empty( $leadInfo->name )
+				? (string) $leadInfo->name
+				: ( ! empty( $leadInfo->email ) ? (string) $leadInfo->email : '' );
+			$wi_admin_test_console = function_exists( 'wi_get_console_url' ) ? (string) wi_get_console_url( $webinar_data ) : '';
+			?>
+			<div id="wi-admin-test-notice" style="margin:0 0 .75em;padding:.5em .75em;border:1px solid rgba(0,0,0,.15);border-radius:.35em;font-size:.875em;line-height:1.45;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.35em .75em;">
+				<span>
+					<?php
+					// Ohne Namen nie eine leere Klammer: dann die E-Mail, und ohne beides der Satz ohne Namen.
+					echo esc_html(
+						'' !== $wi_admin_test_who
+							? sprintf(
+								/* translators: %s: name or e-mail address of the participant whose link is being tested. */
+								__( 'Host preview: you are signed in as a participant (%s). Your visit is not counted.', 'webinar-ignition' ),
+								$wi_admin_test_who
+							)
+							: __( 'Host preview: you are signed in as a participant. Your visit is not counted.', 'webinar-ignition' )
+					);
+					?>
+				</span>
+				<?php if ( '' !== $wi_admin_test_console ) : ?>
+					<a href="<?php echo esc_url( $wi_admin_test_console ); ?>"><?php echo esc_html__( 'Leave preview', 'webinar-ignition' ); ?></a>
+				<?php endif; ?>
+			</div>
+		<?php endif; ?>
 
 			<div class="wi-row wi-g-0">
 				<div class="wi-col-12">

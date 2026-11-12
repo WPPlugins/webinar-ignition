@@ -646,8 +646,28 @@ function webinarignition_get_localized_date( $webinar_data, $lead = null ) {
 		}
 	} else {
 		if ( property_exists( $webinar_data, 'webinar_date' ) ) {
-			if ( $lead && is_array( $lead ) && array_key_exists( 'lead_browser_and_os', $lead ) ) {
-				$email_lead_timezone = $lead['lead_browser_and_os'];
+			// Live: die Zeitzone des Teilnehmers. lead_browser_and_os ist die ERKANNTE
+			// Browserzone, lead_timezone die GEWÄHLTE (bei manuell in der Konsole eingetragenen
+			// Registranten die einzige). Ist die erkannte leer und eine Zone eingetragen, gilt
+			// diese; ohne jede Zone bleibt es beim bisherigen Weg (Kampagnen-Datum). Die
+			// eingetragene Zone wird vorher geprüft (wi_lead_participant_tz_iana_from_field).
+			$wi_localized_lead_tz = '';
+			if ( is_array( $lead ) ) {
+				$wi_localized_lead_tz = isset( $lead['lead_browser_and_os'] ) ? trim( (string) $lead['lead_browser_and_os'] ) : '';
+				if ( '' === $wi_localized_lead_tz && ! empty( $lead['lead_timezone'] ) ) {
+					$wi_localized_fallback_tz = trim( (string) $lead['lead_timezone'] );
+					if ( function_exists( 'wi_lead_participant_tz_iana_from_field' ) ) {
+						// Nur eine brauchbare Zone übernehmen: ein Rohwert, den PHP nicht kennt,
+						// würde unten in new DateTimeZone() eine Exception werfen. Kommt leer
+						// zurück, bleibt es beim bisherigen Weg (Kampagnen-Datum).
+						$wi_localized_lead_tz = (string) wi_lead_participant_tz_iana_from_field( $wi_localized_fallback_tz );
+					} else {
+						$wi_localized_lead_tz = $wi_localized_fallback_tz;
+					}
+				}
+			}
+			if ( '' !== $wi_localized_lead_tz ) {
+				$email_lead_timezone = $wi_localized_lead_tz;
 				$webinarDateObject   = DateTime::createFromFormat( 'm-d-Y h:i A', $webinar_data->webinar_date . ' ' . $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );
 				if ( false === $webinarDateObject ) {
 					$webinarDateObject = DateTime::createFromFormat( 'm-d-Y H:i', $webinar_data->webinar_date . ' ' . $webinar_data->webinar_start_time, new DateTimeZone( $webinar_data->webinar_timezone ) );

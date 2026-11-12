@@ -81,8 +81,17 @@ $wi_prompter_close_label    = isset( $wi_tr['close'] ) && '' !== $wi_tr['close']
 					        so the shared JS (assets/wi-interactive-console.js) drives both surfaces unchanged.
 					        Tobias 2026-10-01: the teleprompter must work on the live server, not only staging. */ ?>
 					<label class="wi-prompter-speech" title="<?php echo esc_attr__( 'Microphone: listens to you while you read. Switch on to mark what you said and to fire beats by speaking their name. Nothing is recorded or sent anywhere but the recognition service.', 'webinar-ignition' ); ?>">
-						<button type="button" id="wiPrompterMic" class="wi-prompter-mic" aria-label="<?php echo esc_attr( isset( $wi_tr['stt_on'] ) ? $wi_tr['stt_on'] : __( 'Voice triggers', 'webinar-ignition' ) ); ?>" aria-pressed="false">
-							<span class="wi-prompter-mic-icon" aria-hidden="true"></span>
+						<?php /* MIC BUTTON (Tobias 2026-11-07): same markup, same id and the same shared JS
+						        as the WP-admin console tab. Crossed mic while off, filled mic while
+						        listening, plus a short visible label; showMicState() keeps label,
+						        aria-label, title and aria-pressed in step with the state. No emoji:
+						        the browser colours emoji on its own. */ ?>
+						<button type="button" id="wiPrompterMic" class="wi-prompter-mic" aria-label="<?php echo esc_attr__( 'Mic off', 'webinar-ignition' ); ?>" aria-pressed="false" title="<?php echo esc_attr__( 'Mic off', 'webinar-ignition' ); ?>">
+							<span class="wi-prompter-mic-icon" aria-hidden="true">
+								<?php echo wi_icon( 'mic-off', array( 'size' => '16px', 'class' => 'wi-mic-off', 'valign' => '0px' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG aus dem Plugin, in wi_icon() maskiert. ?>
+								<?php echo wi_icon( 'mic-active', array( 'size' => '16px', 'class' => 'wi-mic-on', 'valign' => '0px' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG aus dem Plugin, in wi_icon() maskiert. ?>
+							</span>
+							<span class="wi-prompter-mic-label"><?php echo esc_html__( 'Mic off', 'webinar-ignition' ); ?></span>
 						</button>
 						<select id="wiPrompterLang" class="wi-prompter-lang" title="<?php echo esc_attr( isset( $wi_tr['stt_lang'] ) ? $wi_tr['stt_lang'] : __( 'Language', 'webinar-ignition' ) ); ?>">
 							<?php /* "Automatisch (<Webinar-Sprache>)": der Host sieht sofort, welche Sprache

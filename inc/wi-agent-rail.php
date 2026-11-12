@@ -194,7 +194,7 @@ if ( ! function_exists( 'wi_agent_rail_optin_card' ) ) {
 			// handler (admin_post_wi_freemius_resend_confirmation). Landing on the dashboard
 			// after the POST shows the same status message the banner shows there.
 			$out  = '<div class="wi-agent-rail-card wi-agent-rail-card--optin">';
-			$out .= '<p class="wi-agent-rail-card__eyebrow">' . esc_html__( 'Opt-in 4 success', 'webinar-ignition' ) . '</p>';
+			$out .= '<p class="wi-agent-rail-card__eyebrow">' . esc_html__( 'Connection', 'webinar-ignition' ) . '</p>';
 			$out .= '<h4 class="wi-agent-rail-card__title">' . esc_html__( 'Almost there: unlock your success path', 'webinar-ignition' ) . '</h4>';
 			$out .= '<p class="wi-agent-rail-card__text">';
 			$out .= wp_kses_post(
@@ -222,7 +222,7 @@ if ( ! function_exists( 'wi_agent_rail_optin_card' ) ) {
 				: wi_agent_rail_optin_connect_url();
 			$out  = '<div class="wi-agent-rail-card wi-agent-rail-card--optin">';
 			$out .= '<p class="wi-agent-rail-card__eyebrow">' . esc_html__( 'While you get started', 'webinar-ignition' ) . '</p>';
-			$out .= '<h4 class="wi-agent-rail-card__title">' . esc_html__( 'Opt-in 4 success', 'webinar-ignition' ) . '</h4>';
+			$out .= '<h4 class="wi-agent-rail-card__title">' . esc_html__( 'Connect site', 'webinar-ignition' ) . '</h4>';
 			$out .= '<p class="wi-agent-rail-card__text">' . esc_html__( 'Connect so tips and live help match your setup. Product activity only, no participant data.', 'webinar-ignition' ) . '</p>';
 			$out .= '<p class="wi-agent-rail-card__actions"><a class="button button-primary wi-agent-rail-card__cta" href="' . esc_url( $reopen ) . '">' . esc_html__( 'Show confirmation again', 'webinar-ignition' ) . '</a></p>';
 			$out .= '</div>';
@@ -234,7 +234,7 @@ if ( ! function_exists( 'wi_agent_rail_optin_card' ) ) {
 		// (second-chance overlay, inline card or the re-opt-in card) — no duplicate logic.
 		$out  = '<div class="wi-agent-rail-card wi-agent-rail-card--optin">';
 		$out .= '<p class="wi-agent-rail-card__eyebrow">' . esc_html__( 'While you get started', 'webinar-ignition' ) . '</p>';
-		$out .= '<h4 class="wi-agent-rail-card__title">' . esc_html__( 'Opt-in 4 success', 'webinar-ignition' ) . '</h4>';
+		$out .= '<h4 class="wi-agent-rail-card__title">' . esc_html__( 'Connect site', 'webinar-ignition' ) . '</h4>';
 		$out .= '<p class="wi-agent-rail-card__text">' . esc_html__( 'Connect so tips and live help match your setup. Product activity only, no participant data.', 'webinar-ignition' ) . '</p>';
 		$out .= '<p class="wi-agent-rail-card__actions"><a class="button button-primary wi-agent-rail-card__cta" href="' . esc_url( wi_agent_rail_optin_connect_url() ) . '">' . esc_html__( 'Connect', 'webinar-ignition' ) . '</a></p>';
 		$out .= '</div>';

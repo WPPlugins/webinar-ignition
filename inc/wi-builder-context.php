@@ -631,7 +631,27 @@ if ( ! function_exists( 'wi_room_base_url_for_page_id' ) ) {
 		if ( ! is_post_type_viewable( get_post_type( $page_id ) ) ) {
 			return '';
 		}
+		// #Page-Hijack (Tobias 2026-10-29, measured on webinarignition.com): a permalink is NOT the
+		// page's address when a link plugin rewrites it. Five pages of campaign #10 carried a
+		// "Page Links To" onto the page of #77, so wi_resolve_webinar_room_base_url(#10) returned
+		// #77's page. Every mail of #10 then sent participants to #77 with ?wi_id=10 and a lead
+		// that cannot be resolved there ("This link is no longer valid"). A room link may only be
+		// built on the page's OWN address, so a rewritten one is refused and the next candidate wins.
+		$wi_own_link = get_post_meta( $page_id, '_links_to', true );
+		if ( ! empty( $wi_own_link ) ) {
+			return '';
+		}
 		$permalink = get_permalink( $page_id );
+		if ( 'page' === get_post_type( $page_id ) ) {
+			$wi_own_uri = (string) get_page_uri( $page_id );
+			if ( '' !== $wi_own_uri ) {
+				$wi_own_path  = '/' . trim( (string) wp_parse_url( home_url( '/' . ltrim( $wi_own_uri, '/' ) . '/' ), PHP_URL_PATH ), '/' ) . '/';
+				$wi_link_path = '/' . trim( (string) wp_parse_url( (string) $permalink, PHP_URL_PATH ), '/' ) . '/';
+				if ( $wi_own_path !== $wi_link_path ) {
+					return '';
+				}
+			}
+		}
 		return is_string( $permalink ) ? $permalink : '';
 	}
 }
@@ -658,7 +678,10 @@ if ( ! function_exists( 'wi_resolve_webinar_room_base_url' ) ) {
 		$campaign_id = ! empty( $webinar_data->id ) ? (int) $webinar_data->id : 0;
 		$candidates  = array();
 		if ( $campaign_id > 0 && function_exists( 'wi_get_default_registration_page_id_for_campaign' ) ) {
-			$candidates[] = (int) wi_get_default_registration_page_id_for_campaign( $campaign_id );
+			// Der Raum folgt der gespeicherten Seite, nicht der ausgelieferten Registrierungsseite:
+			// ein Ersatz für ein fehlendes Formular darf den Beitrittslink nicht auf eine andere
+			// Seite ziehen (Scheibe B, 2026-11-11).
+			$candidates[] = (int) wi_get_default_registration_page_id_for_campaign( $campaign_id, false );
 		}
 		$candidates[] = ! empty( $webinar_data->postID ) ? (int) $webinar_data->postID : (int) $fallback_post_id;
 		if ( $campaign_id > 0 && class_exists( 'WebinarignitionManager' ) ) {
@@ -1568,7 +1591,27 @@ if ( ! function_exists( 'webinarignition_builder_runtime_registry' ) ) {
 				'editor_query_key' => 'oxygen',
 				'editor_query_val' => 'builder',
 				'post_id_keys'     => array( 'id' ),
-				'meta_keys'        => array( 'ct_builder_shortcodes', 'ct_builder_json', 'ct_other_template', '_oxygen_data', '_breakdance_document', 'breakdance_document', '_breakdance_page_settings' ),
+				// Nur Oxygen-eigene Werte. `_breakdance_document`, `breakdance_document` und
+				// `_breakdance_page_settings` standen hier und machten aus einer Gutenberg-Seite
+				// eine Oxygen-Seite, sobald Breakdance sie einmal angefasst hatte; sie gehören
+				// Breakdance (unten). `ct_other_template` bleibt als Scan-Quelle, zählt aber nicht
+				// als Besitz (Oxygen legt dort -1 ab, siehe wi_page_builder_owns_post()).
+				'meta_keys'        => array( 'ct_builder_shortcodes', 'ct_builder_json', 'ct_other_template', '_oxygen_data' ),
+				// Plugin-Dateien, über die dieser Builder installiert ist. Gelesen vom
+				// Editor-Schutz (inc/wi-builder-deactivation-guard.php), damit das Ausschalten
+				// dieses Plugins an genau diesem Builder erkannt wird. Nur belegte Namen:
+				// `oxygen/plugin.php` liegt auf Staging, `oxygen/functions.php` steht in
+				// wi_site_has_third_party_page_builder() in dieser Datei. Oxygen 6 unter anderem
+				// Ordnernamen deckt die Klassenprüfung (OxyEl) im Schutz ab.
+				'plugin_files'     => array( 'oxygen/plugin.php', 'oxygen/functions.php' ),
+				// Laufzeitprüfung als Callable, weil Oxygen 6 sich anders meldet (gemessen am
+				// 2026-11-11 auf Staging): Oxygen 4/5 setzen CT_VERSION, OXYGEN_VSB_VERSION und die
+				// Klasse OxyEl, Oxygen 6.2.0 setzt keine davon, sondern `BREAKDANCE_MODE`.
+				'active_check'     => 'wi_page_builder_oxygen_is_active',
+				// Klassen für den Editor-Schutz (Reflection auf den Plugin-Ordner). Steht getrennt
+				// von active_check, weil das jetzt ein Callable ist: so bleibt die Ordnermeldung
+				// für Oxygen 4/5 erhalten, das unter anderem Ordnernamen liegen kann.
+				'guard_classes'    => array( 'OxyEl' ),
 			),
 			'elementor' => array(
 				'label'            => 'Elementor',
@@ -1577,12 +1620,25 @@ if ( ! function_exists( 'webinarignition_builder_runtime_registry' ) ) {
 				'editor_query_val' => 'elementor',
 				'post_id_keys'     => array( 'post' ),
 				'meta_keys'        => array( '_elementor_data' ),
+				'plugin_files'     => array( 'elementor/elementor.php' ),
+				'active_check'     => array(
+					'constants' => array( 'ELEMENTOR_VERSION' ),
+					'classes'   => array( '\Elementor\Plugin' ),
+				),
 			),
 			'thrive' => array(
 				'label'         => 'Thrive Architect',
 				'theme_runtime' => 'theme_wrapped',
 				'post_id_keys'  => array( 'post', 'post_id' ),
 				'meta_keys'     => array( '_tve_content', 'tve_updated_post', 'tve_landing_page' ),
+				'plugin_files'  => array( 'thrive-visual-editor/thrive-visual-editor.php' ),
+				// Belegt in wi_editor_is_active(): TVD_VERSION, Klasse Thrive_Architect,
+				// Funktion tve_editor_init. TVE_EDITOR_VERSION steht nirgends im Repo.
+				'active_check'  => array(
+					'constants' => array( 'TVD_VERSION' ),
+					'classes'   => array( 'Thrive_Architect' ),
+					'functions' => array( 'tve_editor_init' ),
+				),
 			),
 			'optimizepress' => array(
 				// Parity with elementor/thrive: OptimizePress wraps the host theme (no themeless
@@ -1595,6 +1651,16 @@ if ( ! function_exists( 'webinarignition_builder_runtime_registry' ) ) {
 				'editor_query_val' => '1',
 				'post_id_keys'     => array( 'post', 'post_id', 'id', 'page_id' ),
 				'meta_keys'        => array( 'op3_is_landing_page' ),
+				// OptimizePress 3 hat keinen festen Ordner in jeder Installation; der Schutz
+				// erkennt es zusätzlich über OPBuilder\Providers\BuilderBootstrap (siehe
+				// wi_list_active_page_builders()).
+				'plugin_files'     => array( 'op-builder/op-builder.php', 'optimizepress/optimizepress.php' ),
+				// Belegt im Repo: OP3_VERSION (wi_editor_is_active) und is_op3_page()
+				// (webinarignition_post_built_with_layout_builder).
+				'active_check'     => array(
+					'constants' => array( 'OP3_VERSION' ),
+					'functions' => array( 'is_op3_page' ),
+				),
 			),
 			'breakdance' => array(
 				'label'            => 'Breakdance',
@@ -1603,7 +1669,59 @@ if ( ! function_exists( 'webinarignition_builder_runtime_registry' ) ) {
 				'editor_query_key' => 'breakdance_iframe',
 				'editor_query_val' => 'true',
 				'post_id_keys'     => array( 'breakdance_open_document', 'post_id', 'id' ),
-				'meta_keys'        => array( '_breakdance_data' ),
+				// Breakdance legt seinen Baum in eigenen Schlüsseln ab. `_breakdance_document` und
+				// `_breakdance_page_settings` standen vorher bei Oxygen und ließen eine gesunde
+				// Gutenberg-Seite wie eine Oxygen-Seite aussehen.
+				'meta_keys'        => array( '_breakdance_data', '_breakdance_document', 'breakdance_document', '_breakdance_page_settings', 'breakdance_page_settings' ),
+				'plugin_files'     => array( 'breakdance/plugin.php' ),
+				// Belegt in webinarignition_frontend_render_owned_by_page_builder():
+				// Breakdance definiert __BREAKDANCE_VERSION. Eine Klassennahme
+				// (\Breakdance\Breakdance) steht nirgends im Repo und wird deshalb nicht geraten.
+				'active_check'     => array(
+					'constants' => array( '__BREAKDANCE_VERSION' ),
+				),
+			),
+			/*
+			 * 2026-11-11: the four builders below were only known through ad-hoc checks (Divi in
+			 * class.WebinarignitionManager, the other three not at all). One list, so every consumer
+			 * of this registry (theme override, builder panel, participant-redirect guard) covers them.
+			 * Their editor flag is a presence flag, see editor_query_presence in the resolver.
+			 */
+			'divi' => array(
+				'label'                 => 'Divi',
+				'theme_runtime'         => 'theme_wrapped',
+				'editor_query_key'      => 'et_fb',
+				'editor_query_presence' => true,
+				'post_id_keys'          => array( 'post_id', 'post', 'id' ),
+				'meta_keys'             => array( '_et_pb_use_builder', '_et_pb_old_content' ),
+				'plugin_files'          => array( 'divi-builder/divi-builder.php' ),
+			),
+			'beaver' => array(
+				'label'                 => 'Beaver Builder',
+				'theme_runtime'         => 'theme_wrapped',
+				'editor_query_key'      => 'fl_builder',
+				'editor_query_presence' => true,
+				'post_id_keys'          => array( 'post_id', 'post', 'id' ),
+				'meta_keys'             => array( '_fl_builder_enabled', '_fl_builder_data', '_fl_builder_draft' ),
+				'plugin_files'          => array( 'beaver-builder-lite-version/fl-builder.php', 'beaver-builder/fl-builder.php' ),
+			),
+			'wpbakery' => array(
+				'label'                 => 'WPBakery Page Builder',
+				'theme_runtime'         => 'theme_wrapped',
+				'editor_query_key'      => 'vc_editable',
+				'editor_query_presence' => true,
+				'post_id_keys'          => array( 'post_id', 'post', 'id' ),
+				'meta_keys'             => array( '_wpb_vc_js_status' ),
+				'plugin_files'          => array( 'js_composer/js_composer.php' ),
+			),
+			'bricks' => array(
+				'label'                 => 'Bricks',
+				'theme_runtime'         => 'theme_wrapped',
+				'editor_query_key'      => 'bricks',
+				'editor_query_presence' => true,
+				'post_id_keys'          => array( 'post_id', 'post', 'id' ),
+				'meta_keys'             => array( '_bricks_page_content_2', '_bricks_page_header_2', '_bricks_page_footer_2' ),
+				'plugin_files'          => array( 'bricks/bricks.php' ),
 			),
 		);
 	}
@@ -1637,8 +1755,20 @@ if ( ! function_exists( 'webinarignition_get_builder_editor_context' ) ) {
 		foreach ( webinarignition_builder_runtime_registry() as $id => $builder ) {
 			if ( ! empty( $builder['editor_query_key'] ) ) {
 				$key = (string) $builder['editor_query_key'];
-				$val = isset( $_GET[ $key ] ) ? sanitize_text_field( wp_unslash( $_GET[ $key ] ) ) : '';
-				if ( '' === $val || ( isset( $builder['editor_query_val'] ) && (string) $builder['editor_query_val'] !== $val ) ) {
+				if ( ! isset( $_GET[ $key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+					continue;
+				}
+				$val = sanitize_text_field( wp_unslash( $_GET[ $key ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				/*
+				 * Presence flags (2026-11-11): Divi (`et_fb`), Beaver (`fl_builder`), WPBakery
+				 * (`vc_editable`) and Bricks (`bricks`) send the flag empty or with a short token
+				 * the value of which carries no meaning. Only an explicit off counts as "not editing".
+				 */
+				if ( ! empty( $builder['editor_query_presence'] ) ) {
+					if ( in_array( strtolower( (string) $val ), array( '0', 'false', 'off' ), true ) ) {
+						continue;
+					}
+				} elseif ( '' === $val || ( isset( $builder['editor_query_val'] ) && (string) $builder['editor_query_val'] !== $val ) ) {
 					continue;
 				}
 			} elseif ( 'thrive' === $id ) {
@@ -1657,28 +1787,26 @@ if ( ! function_exists( 'webinarignition_get_builder_editor_context' ) ) {
 					break;
 				}
 			}
-			// OptimizePress designer iframe uses the page permalink + ?op3editor=1 (often no post id).
-			if ( $post_id < 1 && 'optimizepress' === $id ) {
+			// Designer frames reach us on the page permalink, without a post id
+			// (OptimizePress `?op3editor=1`, Divi `?et_fb=1`, Beaver `?fl_builder`).
+			if ( $post_id < 1 ) {
 				$post_id = (int) get_queried_object_id();
 				if ( $post_id < 1 && isset( $GLOBALS['post'] ) && $GLOBALS['post'] instanceof WP_Post ) {
 					$post_id = (int) $GLOBALS['post']->ID;
 				}
 			}
 			if ( $post_id < 1 || ! get_post( $post_id ) ) {
-				// Still stand down for OP editor flag alone (prevents WI shortcodes/PHP noise in designer).
-				if ( 'optimizepress' === $id ) {
-					$result = array(
-						'id'            => $id,
-						'label'         => $builder['label'],
-						'post_id'       => 0,
-						'theme_runtime' => $builder['theme_runtime'],
-						'native_theme'   => isset( $builder['native_theme'] ) ? (string) $builder['native_theme'] : '',
-						'is_editor'     => true,
-						'meta_keys'     => $builder['meta_keys'],
-					);
-					break;
-				}
-				continue;
+				// Flag alone still stands down (prevents WI shortcodes/PHP noise in the designer).
+				$result = array(
+					'id'            => $id,
+					'label'         => $builder['label'],
+					'post_id'       => 0,
+					'theme_runtime' => $builder['theme_runtime'],
+					'native_theme'   => isset( $builder['native_theme'] ) ? (string) $builder['native_theme'] : '',
+					'is_editor'     => true,
+					'meta_keys'     => $builder['meta_keys'],
+				);
+				break;
 			}
 			if ( is_user_logged_in() && ! current_user_can( 'edit_post', $post_id ) ) {
 				continue;
@@ -1829,6 +1957,919 @@ if ( ! function_exists( 'webinarignition_layout_builder_markup_meta_keys' ) ) {
 			}
 		}
 		return array_values( array_unique( array_filter( $keys ) ) );
+	}
+}
+
+if ( ! function_exists( 'wi_page_builder_oxygen_is_active' ) ) {
+	/**
+	 * Läuft Oxygen im Moment, in beiden Linien?
+	 *
+	 * Oxygen 6 meldet sich über `BREAKDANCE_MODE` (gemessen am 2026-11-11 auf Staging:
+	 * `wp-content/plugins/oxygen/plugin.php` Zeile 16 setzt
+	 * `define( 'BREAKDANCE_MODE', 'oxygen' )`), und setzt die Kennungen von Oxygen 4/5 nicht:
+	 * `CT_VERSION`, `OXYGEN_VSB_VERSION` und die Klasse `OxyEl` kommen in Oxygen 6.2.0 nirgends
+	 * vor. Breakdance setzt dieselbe Konstante auf `breakdance`; deshalb zählt hier nur der Wert
+	 * `oxygen`, und die alten Kennungen zählen nur, solange `BREAKDANCE_MODE` nicht gesetzt ist.
+	 *
+	 * @return bool
+	 */
+	function wi_page_builder_oxygen_is_active() {
+		if ( defined( 'BREAKDANCE_MODE' ) ) {
+			return 'oxygen' === strtolower( trim( (string) constant( 'BREAKDANCE_MODE' ) ) );
+		}
+		return defined( 'CT_VERSION' ) || defined( 'OXYGEN_VSB_VERSION' ) || class_exists( 'OxyEl' );
+	}
+}
+
+if ( ! function_exists( 'wi_page_builder_is_active' ) ) {
+	/**
+	 * Ist der Page Builder im Moment eingeschaltet?
+	 *
+	 * Die eine Laufzeitprüfung, die das Urteil (wi_page_render_verdict) braucht: eine Seite kann
+	 * ihren WI-Shortcode in `_oxygen_data` tragen, und solange Oxygen aus ist, sieht kein Besucher
+	 * ein Formular. Die Quelle je Builder steht in der Registry unter `active_check`: ein Callable
+	 * oder eine Liste aus Konstanten, Klassen und Funktionen; nur belegte Namen, keine geratenen.
+	 *
+	 * @param string $builder_id Registry-Schlüssel, z. B. oxygen.
+	 * @return bool
+	 */
+	function wi_page_builder_is_active( $builder_id ) {
+		$builder_id = (string) $builder_id;
+		static $memo = array();
+		if ( isset( $memo[ $builder_id ] ) ) {
+			return $memo[ $builder_id ];
+		}
+		$active   = false;
+		$registry = webinarignition_builder_runtime_registry();
+		$check    = isset( $registry[ $builder_id ]['active_check'] ) ? $registry[ $builder_id ]['active_check'] : array();
+		if ( is_callable( $check ) ) {
+			$active = (bool) call_user_func( $check );
+		} elseif ( is_array( $check ) ) {
+			foreach ( (array) ( $check['constants'] ?? array() ) as $constant ) {
+				if ( '' !== (string) $constant && defined( (string) $constant ) ) {
+					$active = true;
+					break;
+				}
+			}
+			if ( ! $active ) {
+				foreach ( (array) ( $check['classes'] ?? array() ) as $class_name ) {
+					if ( '' !== (string) $class_name && class_exists( (string) $class_name ) ) {
+						$active = true;
+						break;
+					}
+				}
+			}
+			if ( ! $active ) {
+				foreach ( (array) ( $check['functions'] ?? array() ) as $function_name ) {
+					if ( '' !== (string) $function_name && function_exists( (string) $function_name ) ) {
+						$active = true;
+						break;
+					}
+				}
+			}
+		}
+		/**
+		 * Ein Builder, den wir nicht kennen, kann hier melden, dass er läuft.
+		 *
+		 * @param bool   $active     Ergebnis der Registry-Prüfung.
+		 * @param string $builder_id Registry-Schlüssel.
+		 */
+		$active              = (bool) apply_filters( 'wi_page_builder_is_active', $active, $builder_id );
+		$memo[ $builder_id ] = $active;
+		return $active;
+	}
+}
+
+if ( ! function_exists( 'wi_page_builder_owns_post' ) ) {
+	/**
+	 * Besitzt dieser Builder das Layout dieser Seite, also hat er echten Inhalt abgelegt?
+	 *
+	 * „Meta nicht leer" reicht nicht: Oxygen schreibt `ct_other_template = -1` auf Seiten, die es
+	 * gar nicht gebaut hat, und ein einzelner Zahlenwert machte daraus eine Oxygen-Seite. Deshalb
+	 * zählt je Builder nur sein Layout-Inhalt, geprüft mit
+	 * webinarignition_oxygen_layout_meta_has_content() (leer, `[]`, `{}` und Leerraum fallen raus).
+	 * `ct_other_template` ist ein Zeiger auf eine andere Vorlage, kein Layout, und zählt nicht.
+	 *
+	 * @param string $builder_id Registry-Schlüssel, z. B. oxygen.
+	 * @param int    $post_id    Post ID.
+	 * @return bool
+	 */
+	function wi_page_builder_owns_post( $builder_id, $post_id ) {
+		$post_id = (int) $post_id;
+		if ( $post_id < 1 ) {
+			return false;
+		}
+		$has_content = function_exists( 'webinarignition_oxygen_layout_meta_has_content' )
+			? 'webinarignition_oxygen_layout_meta_has_content'
+			: static function ( $val ) {
+				if ( is_array( $val ) ) {
+					return ! empty( $val );
+				}
+				if ( ! is_string( $val ) || '' === trim( $val ) ) {
+					return false;
+				}
+				$t = trim( $val );
+				return ( '[]' !== $t && '{}' !== $t );
+			};
+
+		switch ( (string) $builder_id ) {
+			case 'oxygen':
+				foreach ( array( 'ct_builder_shortcodes', 'ct_builder_json', '_oxygen_data' ) as $key ) {
+					if ( call_user_func( $has_content, get_post_meta( $post_id, $key, true ) ) ) {
+						return true;
+					}
+				}
+				return false;
+
+			case 'breakdance':
+				foreach ( array( '_breakdance_data', '_breakdance_document', 'breakdance_document', '_breakdance_page_settings', 'breakdance_page_settings' ) as $key ) {
+					if ( call_user_func( $has_content, get_post_meta( $post_id, $key, true ) ) ) {
+						return true;
+					}
+				}
+				return false;
+
+			case 'elementor':
+				if ( function_exists( 'webinarignition_elementor_owns_layout' ) ) {
+					return (bool) webinarignition_elementor_owns_layout( $post_id );
+				}
+				return call_user_func( $has_content, get_post_meta( $post_id, '_elementor_data', true ) );
+
+			case 'thrive':
+				// Nur echte Layout-Texte. `tcb_editor_enabled` und `tve_landing_page` sind
+				// Schalter, keine Inhalte: sie stehen auch auf Seiten, die Thrive nur einmal
+				// geöffnet hat, und dürften post_content nicht verdrängen.
+				foreach ( array( '_tve_content', 'tve_updated_post' ) as $key ) {
+					$val = get_post_meta( $post_id, $key, true );
+					if ( is_string( $val ) && '' !== trim( $val ) ) {
+						return true;
+					}
+				}
+				return false;
+
+			case 'optimizepress':
+				$op3_builder = strtolower( trim( (string) get_post_meta( $post_id, 'op3_page_builder', true ) ) );
+				if ( 'yes' === $op3_builder ) {
+					return true;
+				}
+				$op3_landing = strtolower( trim( (string) get_post_meta( $post_id, 'op3_is_landing_page', true ) ) );
+				return ( '' !== $op3_landing && '0' !== $op3_landing && 'no' !== $op3_landing );
+		}
+
+		// Unbekannter Builder: seine Registry-Schlüssel sind die einzige Auskunft, die wir haben.
+		$registry = webinarignition_builder_runtime_registry();
+		foreach ( (array) ( $registry[ (string) $builder_id ]['meta_keys'] ?? array() ) as $key ) {
+			if ( call_user_func( $has_content, get_post_meta( $post_id, (string) $key, true ) ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'wi_page_source_has_wi_marker' ) ) {
+	/**
+	 * Trägt dieser Text einen WebinarIgnition-Shortcode oder -Block?
+	 *
+	 * Dieselbe Erkennung wie WebinarIgnition_Theme_Manager::post_string_contains_wi_markup(), die
+	 * privat ist. Sie steht hier öffentlich, weil das Urteil sie für jede Quelle braucht (Inhalt,
+	 * Builder-Daten, Snapshot). `[wi_grid]` zählt mit: eine Seite mit Grid und ohne Block zeigt
+	 * trotzdem WI-Inhalt.
+	 *
+	 * @param string $blob Roh-Text einer Quelle.
+	 * @return bool
+	 */
+	function wi_page_source_has_wi_marker( string $blob ): bool {
+		if ( '' === $blob ) {
+			return false;
+		}
+		// Nur ein echter Shortcode zählt, nie eine bloße Erwähnung des Namens. Gemessen auf
+		// Staging: Seite 861 trug den Text "wi_webinar_block" als Beschriftung, zeigte aber kein
+		// Formular; die alte Fassung zählte den Text und meldete "Shows the form".
+		// Erlaubt sind "[" mit optionalem Leerzeichen (Classic-Editor, eingefügtes HTML), die
+		// maskierte Fassung "[[…" sowie die HTML- und JSON-Schreibweise der Klammer, wie sie
+		// Builder beim Speichern erzeugen.
+		return 1 === preg_match( '/(?:\[|&#91;|&#x5[bB];|\\\\u005[bB])\s*(?:wi_webinar_block|wi_grid)\b/i', $blob );
+	}
+}
+
+if ( ! function_exists( 'wi_page_source_blobs' ) ) {
+	/**
+	 * Alle gespeicherten Texte einer Seite, in denen ein WI-Shortcode liegen kann.
+	 *
+	 * Eine Quelle, viele Leser: wi_page_sources() entscheidet damit über Marker, der Seiten-Prüfer
+	 * sucht damit eine Kampagnen-ID in Builder-Daten, und die Edit-Notice holt sich dort die
+	 * Kampagnen-IDs. Die Schlüssel sind die Quellen-IDs (`post_content`, `builder:<id>`,
+	 * `meta:<key>`, `filter:<name>`), damit beide Funktionen dieselbe Sprache sprechen.
+	 *
+	 * `get_post_meta( …, true )` packt serialisierte Werte bereits aus; Arrays und Objekte werden
+	 * für die Textsuche als JSON lesbar gemacht. Anführungszeichen werden einmal vereinheitlicht
+	 * (wi_normalize_shortcode_quotes), damit jeder Vergleich gleich trifft.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return array<string,string> Quelle => Text (leerer Text heißt: Quelle vorhanden, aber leer).
+	 */
+	function wi_page_source_blobs( $post_id ) {
+		$post_id = (int) $post_id;
+		$out     = array();
+		if ( $post_id <= 0 ) {
+			return $out;
+		}
+		// Ein Request liest dieselbe Seite mehrfach (Urteil, Anhänge-Liste, Checkliste). Die
+		// Texte ändern sich dabei nicht; geschrieben wird nur `_wi_page_mode` und die
+		// Danke-Markierung, und beide sind keine Quelle. Deshalb ein Memo je Post, das
+		// wi_page_source_flush() nach einem echten Inhalts-Schreibvorgang leeren kann.
+		// Der Schlüssel trägt die Blog-ID: im Multisite-Lauf teilen sich die Blogs dieselben
+		// Post-IDs, und ein Memo ohne Blog-ID lieferte dem zweiten Blog die Texte des ersten.
+		$memo_key = wi_page_memo_key( $post_id );
+		if ( ! isset( $GLOBALS['wi_page_source_blobs_memo'] ) || ! is_array( $GLOBALS['wi_page_source_blobs_memo'] ) ) {
+			$GLOBALS['wi_page_source_blobs_memo'] = array();
+		}
+		if ( isset( $GLOBALS['wi_page_source_blobs_memo'][ $memo_key ] ) ) {
+			return $GLOBALS['wi_page_source_blobs_memo'][ $memo_key ];
+		}
+		$post = get_post( $post_id );
+		if ( ! $post instanceof WP_Post ) {
+			return $out;
+		}
+		// Der Seiteninhalt ist immer eine Quelle, auch wenn er leer ist: sonst könnte das Urteil
+		// nicht sagen, dass dort nichts steht.
+		$out['post_content'] = is_string( $post->post_content ) ? $post->post_content : '';
+
+		foreach ( webinarignition_builder_runtime_registry() as $builder_id => $builder ) {
+			$chunks = array();
+			foreach ( (array) ( $builder['meta_keys'] ?? array() ) as $meta_key ) {
+				$value = get_post_meta( $post_id, (string) $meta_key, true );
+				if ( is_string( $value ) ) {
+					if ( '' !== trim( $value ) ) {
+						$chunks[] = $value;
+					}
+					continue;
+				}
+				if ( is_array( $value ) || is_object( $value ) ) {
+					$encoded = wp_json_encode( $value );
+					if ( is_string( $encoded ) && '' !== $encoded ) {
+						$chunks[] = $encoded;
+					}
+				}
+			}
+			$out[ 'builder:' . (string) $builder_id ] = implode( "\n", $chunks );
+		}
+
+		// WI-eigener Gutenberg-Snapshot: die Layout-Wahrheit, auch wenn ein Builder den
+		// post_content mit maskierten Shortcode-Anführungszeichen neu geschrieben hat.
+		$snapshot = get_post_meta( $post_id, '_wi_gb_layout_snapshot', true );
+		if ( is_string( $snapshot ) && '' !== trim( $snapshot ) ) {
+			$out['meta:_wi_gb_layout_snapshot'] = $snapshot;
+		} elseif ( is_array( $snapshot ) || is_object( $snapshot ) ) {
+			$encoded = wp_json_encode( $snapshot );
+			if ( is_string( $encoded ) && '' !== $encoded ) {
+				$out['meta:_wi_gb_layout_snapshot'] = $encoded;
+			}
+		}
+
+		// Dritte dürfen weitere Texte anmelden (derselbe Filter, den der Theme-Manager nutzt).
+		$extra = apply_filters( 'wi_sc_markup_scan_strings', array(), $post_id );
+		if ( is_array( $extra ) && ! empty( $extra ) ) {
+			$merged = '';
+			foreach ( $extra as $chunk ) {
+				if ( is_string( $chunk ) && '' !== $chunk ) {
+					$merged .= "\n" . $chunk;
+				}
+			}
+			if ( '' !== $merged ) {
+				$out['filter:wi_sc_markup_scan_strings'] = $merged;
+			}
+		}
+
+		if ( function_exists( 'wi_normalize_shortcode_quotes' ) ) {
+			foreach ( $out as $source_id => $blob ) {
+				$out[ $source_id ] = wi_normalize_shortcode_quotes( (string) $blob );
+			}
+		}
+		$GLOBALS['wi_page_source_blobs_memo'][ $memo_key ] = $out;
+		return $out;
+	}
+}
+
+if ( ! function_exists( 'wi_page_memo_key' ) ) {
+	/**
+	 * Schlüssel für die Request-Memos in dieser Datei: Blog-ID und Post-ID.
+	 *
+	 * Im Multisite-Lauf haben zwei Blogs dieselben Post-IDs. Ein Memo, das nur die Post-ID kennt,
+	 * gibt dem zweiten Blog die Texte und das Urteil des ersten. Ein Blog-Wechsel innerhalb eines
+	 * Requests (switch_to_blog) ist damit ebenfalls abgedeckt.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string
+	 */
+	function wi_page_memo_key( $post_id ) {
+		$blog_id = function_exists( 'get_current_blog_id' ) ? (int) get_current_blog_id() : 0;
+		return $blog_id . ':' . (int) $post_id;
+	}
+}
+
+if ( ! function_exists( 'wi_page_source_flush' ) ) {
+	/**
+	 * Memo von Quellen und Urteil leeren, nachdem eine Seite echten Inhalt bekommen hat.
+	 *
+	 * Das Urteil ist je Request gemerkt, weil es sonst je Zeile dreimal dieselben Meta-Werte läse.
+	 * Schreibt ein Pfad innerhalb desselben Requests neuen Inhalt (der Danke-Pfad tut das), ist der
+	 * gemerkte Stand veraltet und würde eine Seite als „ohne Formular" zeigen, die gerade eins
+	 * bekommen hat.
+	 *
+	 * @param int $post_id Eine Seite, oder 0 für alle.
+	 * @return void
+	 */
+	function wi_page_source_flush( $post_id = 0 ) {
+		$post_id = (int) $post_id;
+		if ( $post_id > 0 ) {
+			$memo_key = wi_page_memo_key( $post_id );
+			if ( isset( $GLOBALS['wi_page_source_blobs_memo'][ $memo_key ] ) ) {
+				unset( $GLOBALS['wi_page_source_blobs_memo'][ $memo_key ] );
+			}
+			if ( isset( $GLOBALS['wi_page_render_verdict_memo'][ $memo_key ] ) ) {
+				unset( $GLOBALS['wi_page_render_verdict_memo'][ $memo_key ] );
+			}
+			// Die Verknüpfung ist je Seite UND Kampagne gemerkt, deshalb hier über den Schlüssel.
+			if ( isset( $GLOBALS['wi_page_link_state_memo'] ) && is_array( $GLOBALS['wi_page_link_state_memo'] ) ) {
+				$prefix = $memo_key . ':';
+				foreach ( array_keys( $GLOBALS['wi_page_link_state_memo'] ) as $key ) {
+					if ( 0 === strpos( (string) $key, $prefix ) ) {
+						unset( $GLOBALS['wi_page_link_state_memo'][ $key ] );
+					}
+				}
+			}
+			return;
+		}
+		$GLOBALS['wi_page_source_blobs_memo']   = array();
+		$GLOBALS['wi_page_render_verdict_memo'] = array();
+		$GLOBALS['wi_page_link_state_memo']     = array();
+	}
+}
+
+if ( ! function_exists( 'wi_page_sources' ) ) {
+	/**
+	 * Alle Quellen einer Seite, geordnet: Seiteninhalt zuerst, dann je Builder eine Quelle.
+	 *
+	 * Je Builder eine Quelle (nicht je Meta-Schlüssel): `theme_runtime` und `active` gelten für den
+	 * Builder, und die effektive Quelle im Urteil heißt `builder:oxygen`. Die Meta-Schlüssel des
+	 * Builders stehen in der Registry und fließen alle in diese eine Quelle ein.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return array<int,array{id:string,label:string,has_marker:bool,active:bool,theme_runtime:string,builder:string,owns:bool}>
+	 */
+	function wi_page_sources( $post_id ) {
+		$post_id = (int) $post_id;
+		$out     = array();
+		if ( $post_id <= 0 ) {
+			return $out;
+		}
+		$blobs = wi_page_source_blobs( $post_id );
+		if ( empty( $blobs ) ) {
+			return $out;
+		}
+
+		$out[] = array(
+			'id'            => 'post_content',
+			'label'         => _x( 'Page content', 'admin_ui', 'webinar-ignition' ),
+			'has_marker'    => wi_page_source_has_wi_marker( (string) ( $blobs['post_content'] ?? '' ) ),
+			'active'        => true,
+			'theme_runtime' => '',
+			'builder'       => '',
+			'owns'          => '' !== trim( (string) ( $blobs['post_content'] ?? '' ) ),
+		);
+
+		foreach ( webinarignition_builder_runtime_registry() as $builder_id => $builder ) {
+			$blob   = (string) ( $blobs[ 'builder:' . (string) $builder_id ] ?? '' );
+			$out[] = array(
+				'id'            => 'builder:' . (string) $builder_id,
+				'label'         => (string) ( $builder['label'] ?? $builder_id ),
+				'has_marker'    => wi_page_source_has_wi_marker( $blob ),
+				'active'        => wi_page_builder_is_active( (string) $builder_id ),
+				'theme_runtime' => (string) ( $builder['theme_runtime'] ?? '' ),
+				'builder'       => (string) $builder_id,
+				// owns = der Builder hält ein echtes Layout für diese Seite (nicht: er hält den
+				// Shortcode, und nicht: irgendein Meta-Wert ist gesetzt).
+				'owns'          => wi_page_builder_owns_post( (string) $builder_id, $post_id ),
+			);
+		}
+
+		$extra_labels = array(
+			'meta:_wi_gb_layout_snapshot'      => _x( 'Saved layout snapshot', 'admin_ui', 'webinar-ignition' ),
+			'filter:wi_sc_markup_scan_strings' => _x( 'Markup added by a plugin', 'admin_ui', 'webinar-ignition' ),
+		);
+		foreach ( $extra_labels as $source_id => $label ) {
+			if ( ! isset( $blobs[ $source_id ] ) ) {
+				continue;
+			}
+			$out[] = array(
+				'id'            => $source_id,
+				'label'         => $label,
+				'has_marker'    => wi_page_source_has_wi_marker( (string) $blobs[ $source_id ] ),
+				'active'        => true,
+				'theme_runtime' => '',
+				'builder'       => '',
+				'owns'          => false,
+			);
+		}
+
+		return $out;
+	}
+}
+
+if ( ! function_exists( 'wi_page_renders_by_wi_template' ) ) {
+	/**
+	 * Rendert WebinarIgnition diese Seite selbst, ohne Shortcode im Inhalt?
+	 *
+	 * Manche Seiten brauchen keinen Marker: das Legacy-HC-Template (`legacy_hc`) baut die
+	 * Registrierungsseite komplett, und das WI-Registrierungs-Template
+	 * (`templates/registration/page-webinar-registration.php`) tut dasselbe. Beides ist Rendern,
+	 * nur nicht durch einen Shortcode.
+	 *
+	 * Gemessen auf Staging am 2026-11-11: Seite 93 (Kampagne 8, `webinar_status = published`)
+	 * trägt keinen Shortcode, `wi_page_render_plan()` meldet `legacy_hc`/`hc_lp`, und das Frontend
+	 * liefert 2 Formulare mit 8 `wi_`-Feldern. Das Urteil sagte „kein Formular" und hätte damit
+	 * eine laufende Registrierungsseite für kaputt erklärt.
+	 *
+	 * Ein Builder, der ein eigenes Layout hält, gewinnt nicht hier: dann rendert der Builder, und
+	 * ob dort ein Formular steht, sagt das Urteil über seine Quellen.
+	 *
+	 * **Anfrageunabhängig (Prüfbericht 2026-11-11, Fund 2).** Diese Antwort entscheidet über die
+	 * *Adresse*, an die Teilnehmer geschickt werden (Auslieferungs-Routing in `inc/lp/wi-router.php`).
+	 * Sie darf deshalb nicht davon abhängen, ob gerade `?live`, `?replay` oder `?console` in der
+	 * Anfrage steht: sonst liefert dieselbe Kampagne je nach Aufruf eine andere Adresse, und ein Gast
+	 * auf der echten Registrierungsseite wird während einer Raum-Anfrage weggeleitet.
+	 *   - `pipeline` `legacy_hc` ist eine Eigenschaft der Seite (Kampagnentyp, Modus, Riegel), nicht
+	 *     der Anfrage. `is_room_request` ändert nur den Renderer und wird hier deshalb ignoriert.
+	 *   - Der Renderer `wi_reg_shell` hängt an `webinarignition_wi_landing_should_render_reg_shell()`,
+	 *     die drei Anfrage-Tore (`?replay`, Konsole, Live-Flags) trägt. Hier wird sie mit
+	 *     `$ignore_request = true` gefragt; die Tore bleiben für den echten Rendering-Pfad scharf.
+	 *   - Danke- und Closed-Seiten sind keine Registrierungsseite, auch wenn WI sie rendert: sie
+	 *     zeigen die Danke-Oberfläche, nicht das Formular.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	function wi_page_renders_by_wi_template( $post_id ) {
+		$post_id = (int) $post_id;
+		if ( $post_id <= 0 || ! function_exists( 'wi_page_render_plan' ) ) {
+			return false;
+		}
+		// Reentrancy: `wi_page_render_plan()` zieht über Modus und Rollen wieder in Auflösungen,
+		// die dieses Urteil fragen können. Die zweite Frage derselben Seite antwortet „nein" und
+		// beendet damit den Kreis; die äußere Frage beantwortet sie vollständig.
+		if ( ! empty( $GLOBALS['wi_page_wi_template_stack'][ $post_id ] ) ) {
+			return false;
+		}
+		$GLOBALS['wi_page_wi_template_stack'][ $post_id ] = true;
+		$plan = wi_page_render_plan( $post_id );
+		unset( $GLOBALS['wi_page_wi_template_stack'][ $post_id ] );
+		if ( ! is_array( $plan ) ) {
+			return false;
+		}
+		// Die Legacy-Pipeline ist abgeschaltet: dann sagt dieser Plan nichts über das Formular.
+		if ( ! empty( $plan['hc_disabled'] ) ) {
+			return false;
+		}
+		if ( ! empty( $plan['builder_outside_content'] ) ) {
+			return false;
+		}
+		// Rolle: Danke und Closed zeigen die Danke-Oberfläche, nie das Formular. Eine Raum-Seite
+		// zählt nur dann nicht, wenn WI dort auch nicht die Legacy-Pipeline fährt: im HC-Einseiter
+		// IST die Raum-Seite die Anmeldeseite, und `legacy_hc` rendert das Formular darauf
+		// (Prüfberichte 2026-11-11, Fund 2 / Opus-Punkt 5).
+		$wi_reg_plan_pipeline = (string) ( $plan['pipeline'] ?? '' );
+		if ( function_exists( 'wi_page_role' ) ) {
+			$wi_reg_plan_role = (string) wi_page_role( $post_id );
+			if ( 'thankyou' === $wi_reg_plan_role || 'closed' === $wi_reg_plan_role ) {
+				return false;
+			}
+			if ( 'room' === $wi_reg_plan_role && 'legacy_hc' !== $wi_reg_plan_pipeline ) {
+				return false;
+			}
+		}
+		if ( 'legacy_hc' === $wi_reg_plan_pipeline ) {
+			return true;
+		}
+		// Zweiter Weg: das WI-Registrierungs-Template. Dieselben drei Bedingungen, die auch der
+		// Render-Plan für `wi_reg_shell` prüft, nur ohne die Anfrage-Tore.
+		if ( ! in_array( (string) ( $plan['theme_category'] ?? '' ), array( 'classic_gb', 'classic_no_gb' ), true ) ) {
+			return false;
+		}
+		if ( empty( $plan['has_wi_template'] ) || ! function_exists( 'webinarignition_wi_landing_should_render_reg_shell' ) ) {
+			return false;
+		}
+		$campaign_id = function_exists( 'wi_page_render_plan_resolve_campaign_id' )
+			? (int) wi_page_render_plan_resolve_campaign_id( $post_id )
+			: 0;
+		return (bool) webinarignition_wi_landing_should_render_reg_shell( $post_id, $campaign_id, '', true );
+	}
+}
+
+if ( ! function_exists( 'wi_page_render_verdict' ) ) {
+	/**
+	 * Das Urteil: sieht ein Besucher auf dieser Seite ein WebinarIgnition-Formular?
+	 *
+	 * Drei Begriffe steckten bisher in einem Häkchen: verknüpft, aktiv, rendert. Diese Funktion
+	 * beantwortet nur die letzte Frage, für jede Seite und ohne Kampagne. Sie liest ausschließlich
+	 * vorhandene Daten (Post, Meta) und merkt sich das Ergebnis je Post für den laufenden Request.
+	 *
+	 * Regeln:
+	 * - Ein `theme_disabled`-Builder (Oxygen, Breakdance), der die Seite besitzt und eingeschaltet
+	 *   ist, gewinnt: er rendert die Seite, `post_content` wird nicht ausgegeben.
+	 * - Ist er aus, rendert `post_content` (die normale Theme-Ausgabe).
+	 * - Ein `theme_wrapped`-Builder (Elementor, Thrive, OptimizePress) gewinnt nur, wenn er
+	 *   eingeschaltet ist und seine Daten den Marker tragen; sonst entscheidet `post_content`.
+	 * - `renders` ist die Sperre für „Aktiv". `state` ist nur das Etikett: eine Draft-Seite bleibt
+	 *   `draft`, auch wenn sie rendern könnte.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return array{renders:bool,state:string,source:string,source_label:string,needs:string,markers:string[],wp_status:string}
+	 */
+	function wi_page_render_verdict( $post_id ) {
+		$post_id = (int) $post_id;
+		if ( ! isset( $GLOBALS['wi_page_render_verdict_memo'] ) || ! is_array( $GLOBALS['wi_page_render_verdict_memo'] ) ) {
+			$GLOBALS['wi_page_render_verdict_memo'] = array();
+		}
+		$memo_key = wi_page_memo_key( $post_id );
+		if ( isset( $GLOBALS['wi_page_render_verdict_memo'][ $memo_key ] ) ) {
+			return $GLOBALS['wi_page_render_verdict_memo'][ $memo_key ];
+		}
+
+		$out = array(
+			'renders'      => false,
+			'state'        => 'gone',
+			'source'       => '',
+			'source_label' => '',
+			'needs'        => '',
+			'markers'      => array(),
+			'wp_status'    => '',
+		);
+
+		$post = $post_id > 0 ? get_post( $post_id ) : null;
+		if ( ! $post instanceof WP_Post ) {
+			$GLOBALS['wi_page_render_verdict_memo'][ $memo_key ] = $out;
+			return $out;
+		}
+
+		$wp_status        = (string) $post->post_status;
+		$out['wp_status'] = $wp_status;
+
+		$sources      = wi_page_sources( $post_id );
+		$markers      = array();
+		$content_src  = null;
+		$content_has  = false;
+		$disabled_on  = null; // theme_disabled, besitzt die Seite, ist an.
+		$disabled_off = null; // theme_disabled, besitzt die Seite, ist aus.
+		$wrapped_on   = null; // theme_wrapped, an, Daten tragen den Marker.
+		$wrapped_owned = null; // theme_wrapped, an, besitzt die Seite, aber ohne Marker in den Daten.
+		foreach ( $sources as $source ) {
+			if ( ! empty( $source['has_marker'] ) ) {
+				$markers[] = (string) $source['id'];
+			}
+			if ( 'post_content' === $source['id'] ) {
+				$content_src = $source;
+				$content_has = ! empty( $source['has_marker'] );
+				continue;
+			}
+			if ( '' === (string) $source['builder'] || empty( $source['owns'] ) ) {
+				continue;
+			}
+			$is_disabled_runtime = ( 'theme_disabled' === (string) $source['theme_runtime'] );
+			if ( $is_disabled_runtime ) {
+				if ( ! empty( $source['active'] ) ) {
+					if ( null === $disabled_on ) {
+						$disabled_on = $source;
+					}
+				} elseif ( null === $disabled_off ) {
+					$disabled_off = $source;
+				}
+				continue;
+			}
+			if ( empty( $source['active'] ) ) {
+				continue;
+			}
+			if ( ! empty( $source['has_marker'] ) ) {
+				if ( null === $wrapped_on ) {
+					$wrapped_on = $source;
+				}
+			} elseif ( null === $wrapped_owned ) {
+				// Elementor, Thrive und OptimizePress legen ihren Inhalt über den Theme-Inhalt.
+				// Hält ein eingeschalteter Builder ein echtes Layout für diese Seite, gibt er
+				// post_content nicht aus: dann rendert die Seite ohne Formular, und `ok` über
+				// post_content wäre eine Lüge (Fund 4).
+				$wrapped_owned = $source;
+			}
+		}
+
+		$winner = null;
+
+		if ( null !== $disabled_on ) {
+			// Der Builder rendert die Seite; post_content kommt nicht zum Zug.
+			if ( ! empty( $disabled_on['has_marker'] ) ) {
+				$winner = $disabled_on;
+			}
+		} elseif ( null !== $wrapped_on ) {
+			$winner = $wrapped_on;
+		} elseif ( $content_has && null !== $content_src && null === $wrapped_owned ) {
+			$winner = $content_src;
+		}
+
+		if ( null !== $winner ) {
+			$out['renders']      = true;
+			$out['state']        = 'ok';
+			$out['source']       = (string) $winner['id'];
+			$out['source_label'] = (string) $winner['label'];
+		} elseif ( wi_page_renders_by_wi_template( $post_id ) ) {
+			// Zweiter Weg zum Formular: WI rendert die Seite selbst (Legacy-HC oder das
+			// WI-Registrierungs-Template). Diese Seiten tragen keinen Shortcode und wurden
+			// vorher als „kein Formular" gemeldet, obwohl Teilnehmer dort eins sehen.
+			$out['renders']      = true;
+			$out['state']        = 'ok';
+			$out['source']       = 'wi_template';
+			$out['source_label'] = _x( 'WebinarIgnition template', 'admin_ui', 'webinar-ignition' );
+		} else {
+			// Kein Rendern: liegt der Shortcode in einem ausgeschalteten Builder?
+			$off_builder = null;
+			foreach ( $sources as $source ) {
+				if ( '' === (string) $source['builder'] || empty( $source['has_marker'] ) || ! empty( $source['active'] ) ) {
+					continue;
+				}
+				$off_builder = $source;
+				break;
+			}
+			if ( null !== $off_builder ) {
+				$out['state']        = 'editor_off';
+				$out['needs']        = (string) $off_builder['label'];
+				$out['source']       = (string) $off_builder['id'];
+				$out['source_label'] = (string) $off_builder['label'];
+			} else {
+				$out['state'] = 'no_shortcode';
+				$owner        = null !== $disabled_on ? $disabled_on : $disabled_off;
+				if ( null === $owner && null !== $wrapped_owned ) {
+					// Ein eingeschalteter Builder hält das Layout, nur ohne Formular: dann sagt
+					// die Zeile, wer die Seite rendert, statt auf post_content zu zeigen.
+					$owner = $wrapped_owned;
+				}
+				if ( null !== $owner ) {
+					$out['source']       = (string) $owner['id'];
+					$out['source_label'] = (string) $owner['label'];
+				} else {
+					$out['source']       = 'post_content';
+					$out['source_label'] = null !== $content_src ? (string) $content_src['label'] : '';
+				}
+			}
+		}
+
+		$out['markers'] = $markers;
+
+		// Das Etikett: Draft bleibt Draft. `renders` sagt weiter, ob die Seite es könnte.
+		if ( 'publish' !== $wp_status ) {
+			$out['state'] = 'draft';
+		}
+
+		$GLOBALS['wi_page_render_verdict_memo'][ $memo_key ] = $out;
+		return $out;
+	}
+}
+
+if ( ! function_exists( 'wi_page_link_state' ) ) {
+	/**
+	 * Wie hängt diese Seite an dieser Kampagne?
+	 *
+	 * `selected`   steht in custom_registration_page
+	 * `default`    ist nur default_registration_page
+	 * `both`       beides
+	 * `thankyou`   ist die Danke-Seite der Kampagne
+	 * `meta_only`  steht in keiner Auswahl, trägt aber noch webinarignitionx_webinar_id
+	 * `none`       kein Bezug
+	 *
+	 * Ohne Kampagne ($campaign_id = 0) bleibt nur der Meta-Bezug, damit die Funktion auch dort
+	 * antwortet, wo keine Kampagne geladen ist.
+	 *
+	 * @param int         $post_id     Page ID.
+	 * @param int         $campaign_id Kampagnen-ID, 0 erlaubt.
+	 * @param object|null $webinar_data Optional geladene Kampagne (spart get_option je Zeile).
+	 * @return array{link:string,in_selection:bool,is_default:bool,meta_campaign:int}
+	 */
+	function wi_page_link_state( $post_id, $campaign_id, $webinar_data = null ) {
+		$post_id     = (int) $post_id;
+		$campaign_id = (int) $campaign_id;
+		if ( ! isset( $GLOBALS['wi_page_link_state_memo'] ) || ! is_array( $GLOBALS['wi_page_link_state_memo'] ) ) {
+			$GLOBALS['wi_page_link_state_memo'] = array();
+		}
+		$memo_key = wi_page_memo_key( $post_id ) . ':' . $campaign_id;
+		if ( isset( $GLOBALS['wi_page_link_state_memo'][ $memo_key ] ) ) {
+			return $GLOBALS['wi_page_link_state_memo'][ $memo_key ];
+		}
+
+		$out = array(
+			'link'          => 'none',
+			'in_selection'  => false,
+			'is_default'    => false,
+			'meta_campaign' => 0,
+		);
+		if ( $post_id <= 0 ) {
+			$GLOBALS['wi_page_link_state_memo'][ $memo_key ] = $out;
+			return $out;
+		}
+
+		$meta                   = (int) get_post_meta( $post_id, 'webinarignitionx_webinar_id', true );
+		$out['meta_campaign']   = $meta;
+		$in_selection           = false;
+		$is_default             = false;
+		$is_thankyou            = false;
+
+		if ( $campaign_id > 0 ) {
+			$data = $webinar_data;
+			if ( ! is_object( $data ) ) {
+				$data = get_option( 'webinarignition_campaign_' . $campaign_id );
+				if ( is_array( $data ) ) {
+					$data = json_decode( wp_json_encode( $data ), false );
+				}
+			}
+			if ( is_object( $data ) ) {
+				$linked       = isset( $data->custom_registration_page )
+					? array_values( array_filter( array_map( 'intval', (array) $data->custom_registration_page ) ) )
+					: array();
+				$in_selection = in_array( $post_id, $linked, true );
+				$is_default   = isset( $data->default_registration_page ) && (int) $data->default_registration_page === $post_id;
+				$is_thankyou  = isset( $data->custom_thankyou_page ) && (int) $data->custom_thankyou_page === $post_id;
+				if ( ! $is_thankyou && function_exists( 'wi_page_is_expected_secondary_thankyou_for_campaign' ) ) {
+					$is_thankyou = (bool) wi_page_is_expected_secondary_thankyou_for_campaign( $post_id, $campaign_id );
+				}
+			}
+		}
+
+		$out['in_selection'] = $in_selection;
+		$out['is_default']   = $is_default;
+
+		if ( $in_selection && $is_default ) {
+			$out['link'] = 'both';
+		} elseif ( $in_selection ) {
+			$out['link'] = 'selected';
+		} elseif ( $is_default ) {
+			$out['link'] = 'default';
+		} elseif ( $is_thankyou ) {
+			$out['link'] = 'thankyou';
+		} elseif ( $meta > 0 ) {
+			$out['link'] = 'meta_only';
+		}
+
+		$GLOBALS['wi_page_link_state_memo'][ $memo_key ] = $out;
+		return $out;
+	}
+}
+
+if ( ! function_exists( 'wi_campaign_funnel_step_page_ids' ) ) {
+	/**
+	 * Welche Seiten bedienen für DIESE Kampagne einen anderen Funnel-Schritt?
+	 *
+	 * Nur Felder der Kampagne selbst: Raum (`custom_webinar_page`), Danke
+	 * (`custom_thankyou_page`, plus die kanonische Auflösung) und Ended/Closed
+	 * (`custom_closed_page`). Einmal je Kampagne und Request, weil die Zeilen-Schleife des Panels
+	 * sonst je Seite dieselbe Auflösung anstieße.
+	 *
+	 * @param int $campaign_id Kampagnen-ID.
+	 * @return int[] Page IDs.
+	 */
+	function wi_campaign_funnel_step_page_ids( $campaign_id ) {
+		$campaign_id = (int) $campaign_id;
+		if ( $campaign_id < 1 ) {
+			return array();
+		}
+		if ( ! isset( $GLOBALS['wi_campaign_funnel_step_page_ids_memo'] ) || ! is_array( $GLOBALS['wi_campaign_funnel_step_page_ids_memo'] ) ) {
+			$GLOBALS['wi_campaign_funnel_step_page_ids_memo'] = array();
+		}
+		if ( isset( $GLOBALS['wi_campaign_funnel_step_page_ids_memo'][ $campaign_id ] ) ) {
+			return (array) $GLOBALS['wi_campaign_funnel_step_page_ids_memo'][ $campaign_id ];
+		}
+
+		$data = get_option( 'webinarignition_campaign_' . $campaign_id );
+		if ( is_array( $data ) ) {
+			$data = json_decode( wp_json_encode( $data ), false );
+		}
+		$ids = array();
+		if ( is_object( $data ) ) {
+			foreach ( array( 'custom_webinar_page', 'custom_thankyou_page', 'custom_closed_page' ) as $field ) {
+				if ( ! empty( $data->{$field} ) ) {
+					$ids[] = (int) $data->{$field};
+				}
+			}
+			if ( function_exists( 'wi_resolve_campaign_thankyou_page_id' ) ) {
+				$ty = (int) wi_resolve_campaign_thankyou_page_id( $data );
+				if ( $ty > 0 ) {
+					$ids[] = $ty;
+				}
+			}
+		}
+		$ids = array_values( array_unique( array_filter( $ids ) ) );
+
+		$GLOBALS['wi_campaign_funnel_step_page_ids_memo'][ $campaign_id ] = $ids;
+		return $ids;
+	}
+}
+
+if ( ! function_exists( 'wi_page_serves_another_funnel_step' ) ) {
+	/**
+	 * Trägt diese Seite eine Kampagnen-Markierung, weil sie einen anderen Schritt bedient?
+	 *
+	 * Gemessen auf Staging (2026-11-10): acht Seiten (1189, 1190, 1241, 1705 bis 1710, „… High-Capacity
+	 * Room") tragen nur `webinarignitionx_webinar_id`, stehen in keiner Auswahl und sind trotzdem
+	 * keine Reste: der Raum, die Danke-Seite und die Closed-Seite hängen über genau dieses Meta an
+	 * der Kampagne (wi_try_standalone_modern_room_funnel_for_post liest es). Ein Detach löschte die
+	 * Raum-Bindung. Deshalb sind diese Rollen von „Meta-Rest" ausgenommen.
+	 *
+	 * Zwei Fragen, zwei Antworten (Fund 6, dritter Durchgang):
+	 *
+	 * - **Mit Kampagne** (`$campaign_id > 0`, der Detach-Zweig): ist die Seite FÜR DIESE Kampagne
+	 *   ein anderer Schritt? Nur dann darf ein Detach nicht löschen. Die Rolle allein genügt hier
+	 *   nicht: `_wi_primary_surface = 'reg'` lässt `wi_page_role()` „registration" melden, auch wenn
+	 *   die Seite der Raum ist. Deshalb zählen die Kampagnen-Felder (Raum, Danke, Closed) und die
+	 *   Seiten-Marken, die zusammen mit der Kampagnen-Marke gelten.
+	 * - **Ohne Kampagne** (`$campaign_id = 0`, der Stale-Block): ist die Seite überhaupt ein
+	 *   Funnel-Schritt? Dort geht es nur um „diese Seite ist ein Rest", also bleibt es global bei
+	 *   Rolle und Marken.
+	 *
+	 * Eine Seite, die diese Kampagne selbst als Registrierungsseite führt, ist nie eine Sperre:
+	 * ein HC-Onepager ist Registrierung UND Raum, und die Auswahl der Kampagne entscheidet, nicht
+	 * eine Rollen-Heuristik (nicht `wi_page_role_blocks_registration_use()`).
+	 *
+	 * @param int $page_id     Page ID.
+	 * @param int $campaign_id Kampagnen-ID, 0 für die globale Frage.
+	 * @return bool
+	 */
+	function wi_page_serves_another_funnel_step( $page_id, $campaign_id = 0 ) {
+		$page_id     = (int) $page_id;
+		$campaign_id = (int) $campaign_id;
+		if ( $page_id < 1 ) {
+			return false;
+		}
+
+		if ( $campaign_id > 0 ) {
+			$data = get_option( 'webinarignition_campaign_' . $campaign_id );
+			if ( is_array( $data ) ) {
+				$data = json_decode( wp_json_encode( $data ), false );
+			}
+			// Die Auswahl dieser Kampagne gewinnt: steht die Seite drin, ist sie hier eine
+			// Registrierungsseite, auch wenn sie zusätzlich den Raum trägt.
+			if ( is_object( $data ) && ! empty( $data->custom_registration_page ) ) {
+				$selected = array_values( array_filter( array_map( 'intval', (array) $data->custom_registration_page ) ) );
+				if ( in_array( $page_id, $selected, true ) ) {
+					return false;
+				}
+			}
+			if ( in_array( $page_id, wi_campaign_funnel_step_page_ids( $campaign_id ), true ) ) {
+				return true;
+			}
+			// Marken auf der Seite selbst, die nur mit der Marke dieser Kampagne gelten.
+			$owner = (int) get_post_meta( $page_id, 'webinarignitionx_webinar_id', true );
+			if ( $owner < 1 ) {
+				$owner = (int) get_post_meta( $page_id, 'webinarignitionx_meta_box_select', true );
+			}
+			if ( $owner === $campaign_id ) {
+				if ( '1' === (string) get_post_meta( $page_id, '_wi_high_capacity_gb_room', true ) ) {
+					return true;
+				}
+				// Der Wert ist die Kampagnen-ID des Raums, nicht ein Häkchen.
+				if ( (int) get_post_meta( $page_id, '_wi_gb_modern_room_edit_page', true ) === $campaign_id ) {
+					return true;
+				}
+				$ty_meta = get_post_meta( $page_id, 'webinarignition_thank_you_page', true );
+				if ( 'yes' === (string) $ty_meta || '1' === (string) $ty_meta || 1 === (int) $ty_meta ) {
+					return true;
+				}
+				if ( 'yes' === (string) get_post_meta( $page_id, 'webinarignition_live_over_closed_page', true ) ) {
+					return true;
+				}
+			}
+			if ( function_exists( 'wi_live_over_is_closed_wp_page' ) && wi_live_over_is_closed_wp_page( $page_id, $campaign_id ) ) {
+				return true;
+			}
+			return false;
+		}
+
+		if ( function_exists( 'wi_page_role' ) ) {
+			$role = (string) wi_page_role( $page_id );
+			if ( in_array( $role, array( 'thankyou', 'closed', 'room' ), true ) ) {
+				return true;
+			}
+		}
+		foreach ( array( '_wi_high_capacity_gb_room', '_wi_gb_modern_room_edit_page' ) as $room_key ) {
+			$room_val = get_post_meta( $page_id, $room_key, true );
+			if ( '' !== (string) $room_val && '0' !== (string) $room_val ) {
+				return true;
+			}
+		}
+		$ty_meta = get_post_meta( $page_id, 'webinarignition_thank_you_page', true );
+		if ( 'yes' === (string) $ty_meta || '1' === (string) $ty_meta || 1 === (int) $ty_meta ) {
+			return true;
+		}
+		if ( 'yes' === (string) get_post_meta( $page_id, 'webinarignition_live_over_closed_page', true ) ) {
+			return true;
+		}
+		return false;
 	}
 }
 
@@ -2012,6 +3053,13 @@ if ( ! function_exists( 'wi_enqueue_wi_shortcode_editor_placeholder_script' ) ) 
 			array( 'wp-hooks', 'wp-compose', 'wp-element', 'wp-components', 'wp-block-editor', 'wp-i18n' ),
 			$ver,
 			true
+		);
+		wp_localize_script(
+			'wi-shortcode-editor-placeholder',
+			'wiScPlaceholderText',
+			array(
+				'label' => __( 'WebinarIgnition: registration block (full layout on the live page)', 'webinar-ignition' ),
+			)
 		);
 	}
 	add_action( 'enqueue_block_editor_assets', 'wi_enqueue_wi_shortcode_editor_placeholder_script', 40 );

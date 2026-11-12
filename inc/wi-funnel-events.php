@@ -112,6 +112,28 @@ function wi_funnel_event_ajax() {
 	if ( ! $webinar_id || ! in_array( $step, $allowed, true ) ) {
 		wp_send_json_error( array( 'message' => 'bad_request' ), 400 );
 	}
+	// Host-Test (2026-11-03): ein Administrator, der einen echten Teilnehmerlink öffnet, erzeugt
+	// keine Funnel-Fakten. Der Ausstieg steht vor dem ersten Schreibvorgang (IP-Transient,
+	// live-Bump, Lead-Flags, attended-Promotion), damit weder Zählung noch Lead-Status wandern.
+	// Nicht zu verwechseln mit wi_funnel_lead_is_admin_test() (inc/wi-funnel-admin-test.php): dort
+	// ist der LEAD als Test-Anmeldung geflaggt (Meta-Flag am Datensatz, Bucket in
+	// wi_funnel_bump()), hier ist der BETRACHTER der testende Administrator, und der Lead bleibt
+	// ein echter Teilnehmer, dessen Zeile nur nicht durch diesen Besuch verändert wird.
+	$wi_observer_admin_test = false;
+	if ( function_exists( 'wi_request_is_admin_participant_test' ) ) {
+		$wi_observer_admin_test = ( '' !== $post_lead_raw )
+			? wi_request_is_admin_participant_test( $post_lead_raw )
+			: wi_request_is_admin_participant_test();
+	}
+	if ( $wi_observer_admin_test ) {
+		wp_send_json_success(
+			array(
+				'ok'         => true,
+				'admin_test' => true,
+			)
+		);
+		return;
+	}
 	// Normalized CTA index token (default | 0 | 1 | 2 ...); used for dedupe + per-index impression flag.
 	$cta_index = isset( $_POST['cta_index'] ) ? substr( sanitize_key( wp_unslash( (string) $_POST['cta_index'] ) ), 0, 16 ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 	if ( '' === $cta_index ) {
@@ -168,9 +190,19 @@ function wi_funnel_event_ajax() {
 		$wi_attended_threshold = 30;
 		if ( $online_secs >= $wi_attended_threshold && $lead_id > 0 && in_array( $step, array( 'watch_ok', 'half_viewed', 'exited' ), true ) ) {
 			$wdata = isset( $wdata ) ? $wdata : ( class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id ) : null );
-			if ( $wdata && function_exists( 'webinarignition_get_lead_info' ) ) {
+			// One clock with the other attendance writers (2026-11-04): 30 seconds on the
+			// countdown page or on the replay is not live attendance.
+			if ( $wdata && function_exists( 'wi_live_attendance_allowed' ) && ! wi_live_attendance_allowed( $wdata ) ) {
+				$wdata = null;
+			}
+			if ( $wdata && function_exists( 'webinarignition_get_lead_info' ) && function_exists( 'webinarignition_mark_lead_status' ) ) {
 				$lead_row = webinarignition_get_lead_info( $lead_id, $wdata, false );
-				if ( $lead_row && isset( $lead_row->lead_status ) && 'attending' === $lead_row->lead_status ) {
+				// Promotion from any not-yet-attended state (2026-11-05): the room write already
+				// sets 'attending', but a lead that entered through a surface without that write
+				// (NULL / '' / 'no') must still become 'attended' after 30 honest seconds. The
+				// clock gate above keeps this inside the live window.
+				$wi_lead_status = ( $lead_row && property_exists( $lead_row, 'lead_status' ) ) ? strtolower( trim( (string) $lead_row->lead_status ) ) : null;
+				if ( $lead_row && in_array( $wi_lead_status, array( 'attending', '', 'no' ), true ) ) {
 					webinarignition_mark_lead_status( $wdata, $lead_row, 'attended' );
 					if ( function_exists( 'webinarignition_update_webinar_lead_status' ) ) {
 						$wi_type = function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $wdata ) ? 'auto' : 'live';
@@ -184,6 +216,117 @@ function wi_funnel_event_ajax() {
 }
 add_action( 'wp_ajax_nopriv_wi_funnel_event', 'wi_funnel_event_ajax' );
 add_action( 'wp_ajax_wi_funnel_event', 'wi_funnel_event_ajax' );
+
+if ( ! function_exists( 'wi_attendance_record_room_join' ) ) {
+	/**
+	 * Live attendance when the participant really opens the room (2026-11-05).
+	 *
+	 * Why this exists: on block/master-switch rooms the 30-second client timer never
+	 * shipped (asset gate, thank-you wait dequeue), so nobody was ever written as
+	 * 'attending' while the funnel beacon still counted 'watch_ok'. Michael,
+	 * lebedeinenlebenstraum.com, 04.11.2026: 55 lead links opened the room inside the
+	 * live window, 0 rows counted. The server now writes the fact itself; the client
+	 * timer stays as the path to 'attended'.
+	 *
+	 * Only: live surface (not countdown, not thank-you, not replay), inside the clock
+	 * window from wi_live_attendance_window_state(), a real 40-hex participant link
+	 * that belongs to this campaign, no admin/preview/console request, no host test.
+	 *
+	 * @return void
+	 */
+	function wi_attendance_record_room_join() {
+		if ( is_admin() ) {
+			return;
+		}
+		if ( ! function_exists( 'wi_request_is_webinar_room_frontend_surface' ) || ! wi_request_is_webinar_room_frontend_surface() ) {
+			return;
+		}
+		if ( ! function_exists( 'wi_request_surface_state_from_query' ) || 'live' !== wi_request_surface_state_from_query() ) {
+			return;
+		}
+		if ( isset( $_GET['preview'] ) || isset( $_GET['preview-webinar'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return;
+		}
+		if ( function_exists( 'wi_console_is_request' ) && wi_console_is_request() ) {
+			return;
+		}
+		$wi_lid = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( '' === $wi_lid ) {
+			return;
+		}
+		$wi_webinar_id = 0;
+		if ( isset( $_GET['wi_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$wi_webinar_id = absint( wp_unslash( $_GET['wi_id'] ) );
+		} elseif ( ! empty( $GLOBALS['webinar_id'] ) ) {
+			$wi_webinar_id = absint( $GLOBALS['webinar_id'] );
+		}
+		if ( $wi_webinar_id < 1 ) {
+			$wi_webinar_id = absint( get_query_var( 'webinar_id' ) );
+		}
+		if ( $wi_webinar_id < 1 || ! class_exists( 'WebinarignitionManager' ) ) {
+			return;
+		}
+		$wi_wdata = WebinarignitionManager::webinarignition_get_webinar_data( $wi_webinar_id );
+		if ( empty( $wi_wdata ) || ! is_object( $wi_wdata ) ) {
+			return;
+		}
+		// Fixed-date live only. Evergreen has its own per-lead schedule, and a campaign without
+		// a usable start ('unknown') must keep the old behaviour instead of counting any visit
+		// at any time as live attendance (Opus-Fund 2b, 05.11.2026).
+		if ( function_exists( 'wi_live_attendance_window_state' ) && 'live' !== wi_live_attendance_window_state( $wi_wdata ) ) {
+			return;
+		}
+		// A link preview, a crawler or a prefetch is not a participant. Only a real browser
+		// navigation of the room document counts (Opus-Fund 1a): GET, document/iframe target,
+		// no known scanner user agent. Sec-Fetch-* is only checked when the browser sends it.
+		if ( isset( $_SERVER['REQUEST_METHOD'] ) && 'GET' !== strtoupper( (string) $_SERVER['REQUEST_METHOD'] ) ) {
+			return;
+		}
+		if ( ! empty( $_SERVER['HTTP_SEC_FETCH_DEST'] ) && ! in_array( strtolower( (string) $_SERVER['HTTP_SEC_FETCH_DEST'] ), array( 'document', 'iframe', 'frame' ), true ) ) {
+			return;
+		}
+		if ( ! empty( $_SERVER['HTTP_SEC_FETCH_MODE'] ) && ! in_array( strtolower( (string) $_SERVER['HTTP_SEC_FETCH_MODE'] ), array( 'navigate', 'nested-navigate' ), true ) ) {
+			return;
+		}
+		$wi_ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? strtolower( (string) $_SERVER['HTTP_USER_AGENT'] ) : '';
+		if ( '' === $wi_ua || preg_match( '/bot| crawler|spider|preview|facebookexternalhit|slack|discord|whatsapp|telegram|linkedin|curl\/|wget\/|python-requests|headless/', $wi_ua ) ) {
+			return;
+		}
+		// The rendered state, not only the URL: a countdown or replay room keeps wi_state=live
+		// in its link, and the switch says which surface the participant really sees.
+		$wi_switch = isset( $wi_wdata->webinar_switch ) ? strtolower( trim( (string) $wi_wdata->webinar_switch ) ) : '';
+		if ( '' !== $wi_switch && 'live' !== $wi_switch ) {
+			return;
+		}
+		if ( function_exists( 'wi_request_is_admin_participant_test' ) && wi_request_is_admin_participant_test( $wi_lid ) ) {
+			return;
+		}
+		if ( ! function_exists( 'wi_resolve_participant_lead' ) || ! function_exists( 'webinarignition_mark_lead_status' ) ) {
+			return;
+		}
+		$wi_lead = wi_resolve_participant_lead( $wi_lid, $wi_wdata, false );
+		if ( ! is_object( $wi_lead ) || empty( $wi_lead->ID ) ) {
+			return;
+		}
+		if ( isset( $wi_lead->app_id ) && (int) $wi_lead->app_id !== (int) $wi_wdata->id ) {
+			return;
+		}
+		$wi_status = $wi_lead && property_exists( $wi_lead, 'lead_status' ) ? strtolower( trim( (string) $wi_lead->lead_status ) ) : '';
+		if ( in_array( $wi_status, array( 'attending', 'attended', 'complete', 'watched', 'watched_replay' ), true ) ) {
+			return;
+		}
+		if ( ! webinarignition_mark_lead_status( $wi_wdata, $wi_lead, 'attending' ) ) {
+			return;
+		}
+		// Sync the legacy event column and the funnel "live" step, like the room sentinel does
+		// (#A1206): without it an attendance row exists that no tile, export or webhook sees.
+		// fire_status_hooks=false: the "attended" webhook belongs to the 30-second promotion.
+		if ( function_exists( 'webinarignition_update_webinar_lead_status' ) && ! empty( $wi_wdata->webinar_date ) ) {
+			webinarignition_update_webinar_lead_status( $wi_wdata->webinar_date, $wi_lead->ID, false );
+		}
+	}
+}
+add_action( 'wp', 'wi_attendance_record_room_join', 20 );
 
 /**
  * Calendar add → calendar_added.
@@ -305,10 +448,12 @@ function wi_funnel_events_enqueue() {
 	$webinar_id = 0;
 	if ( isset( $GLOBALS['webinar_id'] ) ) {
 		$webinar_id = absint( $GLOBALS['webinar_id'] );
-	} elseif ( isset( $_GET['wi_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$webinar_id = absint( $_GET['wi_id'] );
-	} elseif ( isset( $_GET['id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$webinar_id = absint( $_GET['id'] );
+	}
+	if ( $webinar_id < 1 && isset( $_GET['wi_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$webinar_id = absint( wp_unslash( $_GET['wi_id'] ) );
+	}
+	if ( $webinar_id < 1 && isset( $_GET['id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$webinar_id = absint( wp_unslash( $_GET['id'] ) );
 	}
 	if ( $webinar_id < 1 && ! empty( $GLOBALS['WEBINARIGNITION'] ) && is_array( $GLOBALS['WEBINARIGNITION'] ) && ! empty( $GLOBALS['WEBINARIGNITION']['id'] ) ) {
 		$webinar_id = absint( $GLOBALS['WEBINARIGNITION']['id'] );

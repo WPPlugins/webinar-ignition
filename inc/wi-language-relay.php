@@ -110,12 +110,28 @@ if ( ! function_exists( 'wi_l10n_ensure' ) ) {
 		set_transient( $lock_key, 1, 20 );
 
 		$url  = wi_l10n_relay_url( $domain, $locale );
+		// Notbremse pro Anfrage: hoechstens zwei Netzversuche, egal wie viele Sprachen ein Aufrufer
+		// durchprobiert. Ohne diese Grenze kostet die Vorwaerm-Schleife nach einem Versionswechsel
+		// N mal die Wartezeit des Relays auf EINER Seite. Gemessen 2026-11-02 auf dem
+		// OpenLiteSpeed-VPS: Startseite nach dem Update auf 4.26.14 lief in einen 90-Sekunden-
+		// Timeout (HTTP 000), wp-json antwortete in 7 s, der Relay von dort in 5,1 s; mit warmem
+		// Cache danach 0,99 s. Die Seite eines Teilnehmers darf nie an einer Sprachdatei haengen.
+		static $net_budget = 2;
+		if ( $net_budget <= 0 ) {
+			return '';
+		}
+		$net_budget--;
 		$resp = wp_remote_get( $url, array( 'timeout' => 5, 'redirection' => 3 ) );
 
 		delete_transient( $lock_key );
 
 		if ( is_wp_error( $resp ) || 200 !== (int) wp_remote_retrieve_response_code( $resp ) ) {
-			set_transient( $neg_key, 1, 10 * MINUTE_IN_SECONDS );
+			// The relay is unreachable. Retry soon instead of keeping the miss for ten minutes:
+			// the promise to the host is "your language is back in about 30 seconds" (Tobias
+			// 2026-11-02). A hash mismatch below keeps the long pause, because that is a content
+			// problem and retrying will not fix it.
+			set_transient( $neg_key, 1, 30 );
+			wi_l10n_mark_waiting( $domain, $locale );
 			return '';
 		}
 		$body = (string) wp_remote_retrieve_body( $resp );
@@ -140,6 +156,7 @@ if ( ! function_exists( 'wi_l10n_ensure' ) ) {
 		// Remember the relay SHA so the periodic revalidation can ask "still current?"
 		// without downloading the file again.
 		update_option( wi_l10n_version_key( $domain, $locale ), strtolower( $expected ), false );
+		wi_l10n_clear_waiting( $domain, $locale );
 		return ( file_exists( $path ) && filesize( $path ) > 0 ) ? $path : '';
 	}
 }
@@ -190,7 +207,13 @@ if ( ! function_exists( 'wi_l10n_filter_mofile' ) ) {
 		if ( '' !== $alt ) {
 			return $alt;
 		}
-		return $mofile;
+		// Nothing from the relay and nothing cached. Never fall back to a WordPress-managed pack:
+		// a wp.org translation that is 99 % untranslated mixes two languages on one page, which is
+		// worse than plain English (Tobias 2026-11-02: "100 Prozent oder Englisch, nie ein fremder
+		// Rest"). An unreadable path makes load_textdomain() return false and keeps the source
+		// strings, so nothing breaks and the next request tries again after 30 seconds.
+		wi_l10n_mark_waiting( $domain, $locale );
+		return '';
 	}
 
 	/**
@@ -386,4 +409,84 @@ if ( ! function_exists( 'wi_l10n_prompter_mofile' ) ) {
 		}
 		return wi_l10n_ensure( 'wi-prompter', $wp_locale );
 	}
+}
+
+if ( ! function_exists( 'wi_l10n_mark_waiting' ) ) {
+	/**
+	 * Remember that a locale is waiting for its file, so the admin can be told calmly.
+	 *
+	 * Why this exists: while the relay is unreachable the page simply shows English, which looks
+	 * like a broken translation. The host needs one calm sentence instead of a support ticket, and
+	 * it must disappear by itself once the file arrives (Tobias 2026-11-02).
+	 *
+	 * @param string $domain Textdomain.
+	 * @param string $locale Locale.
+	 * @return void
+	 */
+	function wi_l10n_mark_waiting( $domain, $locale ) {
+		if ( ! function_exists( 'get_option' ) || ! function_exists( 'update_option' ) ) {
+			return;
+		}
+		$key  = 'wi_l10n_waiting_' . md5( (string) $domain . '|' . (string) $locale );
+		$seen = (int) get_option( $key, 0 );
+		if ( 0 === $seen ) {
+			update_option( $key, time(), false );
+		}
+	}
+}
+
+if ( ! function_exists( 'wi_l10n_clear_waiting' ) ) {
+	/**
+	 * Drop the waiting marker once a file arrived.
+	 *
+	 * @param string $domain Textdomain.
+	 * @param string $locale Locale.
+	 * @return void
+	 */
+	function wi_l10n_clear_waiting( $domain, $locale ) {
+		if ( ! function_exists( 'delete_option' ) ) {
+			return;
+		}
+		$key = 'wi_l10n_waiting_' . md5( (string) $domain . '|' . (string) $locale );
+		if ( '' !== (string) get_option( $key, '' ) ) {
+			delete_option( $key );
+		}
+	}
+}
+
+if ( ! function_exists( 'wi_l10n_admin_notice' ) ) {
+	/**
+	 * One calm sentence while a language is on its way back.
+	 *
+	 * Text written by the texter (2026-11-02): short, no technical word, no blame, nothing to do.
+	 * The source string is English like every other string in this plugin; while the relay is down
+	 * there is no catalogue to translate it, so a German host reads it in English for those few
+	 * seconds. That is the price of "100 % or English" and it is the cheaper one.
+	 *
+	 * @return void
+	 */
+	function wi_l10n_admin_notice() {
+		if ( ! function_exists( 'current_user_can' ) || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$key = 'wi_l10n_waiting_' . md5( 'webinar-ignition|' . ( function_exists( 'determine_locale' ) ? determine_locale() : get_locale() ) );
+		$at  = (int) get_option( $key, 0 );
+		if ( 0 === $at ) {
+			return;
+		}
+		// Older than ten minutes: the relay is not coming back by itself, so stay quiet instead of
+		// repeating a sentence that is no longer true.
+		if ( ( time() - $at ) > 10 * MINUTE_IN_SECONDS ) {
+			return;
+		}
+		echo '<div class="notice notice-info"><p>';
+		echo esc_html__(
+			'Your language is not here yet. It arrives by itself in about 30 seconds, and you do not need to do anything.',
+			'webinar-ignition'
+		);
+		echo '</p></div>';
+	}
+}
+if ( function_exists( 'add_action' ) ) {
+	add_action( 'admin_notices', 'wi_l10n_admin_notice' );
 }

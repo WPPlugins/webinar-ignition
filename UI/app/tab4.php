@@ -191,6 +191,17 @@ webinarignition_display_edit_toggle(
 		?>
 	</div>
 
+	<?php
+	/*
+	 * #Erklaervideo (Tobias 2026-11-06, #FUND-2 Prüfer): outside the CTA type blocks on purpose.
+	 * Those are hidden by the dashboard script until the stored type matches, so a host with a
+	 * different type would never see the control that gives him a video. The field above stays.
+	 */
+	if ( function_exists( 'wi_explainer_video_panel_html' ) ) {
+		wi_explainer_video_panel_html( absint( $input_get['id'] ), array( 'target_field' => 'ty_cta_video_url' ) );
+	}
+	?>
+
 	<div class="ty_cta_type" id="ty_cta_type_image" style="display: none;">
 		<?php
 		webinarignition_display_field_image_upd(

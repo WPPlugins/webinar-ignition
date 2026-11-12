@@ -134,6 +134,35 @@ function wi_daily_is_host_context() {
 }
 
 /**
+ * Free build: no Daily room API, so the mode is unknown.
+ *
+ * @param object|null $webinar_data Webinar option object.
+ * @return array{mode:string,source:string,owner_only_broadcast:bool}
+ */
+function wi_daily_room_mode_snapshot( $webinar_data ) {
+	return array(
+		'mode'                 => 'unknown',
+		'source'               => 'none',
+		'owner_only_broadcast' => false,
+	);
+}
+
+/**
+ * Free build: no Daily room, so there is nothing to say about the mode.
+ *
+ * @param object|null $webinar_data Webinar option object.
+ * @return array{tone:string,text:string,mode:string,can_publish:bool|null}
+ */
+function wi_daily_room_mode_verdict( $webinar_data ) {
+	return array(
+		'tone'        => 'neutral',
+		'text'        => __( 'Daily is part of the Pro version. With a room, participants can send and watch.', 'webinar-ignition' ),
+		'mode'        => 'unknown',
+		'can_publish' => null,
+	);
+}
+
+/**
  * @param object|null $webinar_data Webinar option object.
  * @return bool
  */

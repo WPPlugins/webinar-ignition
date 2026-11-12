@@ -148,6 +148,15 @@ if ( ! function_exists( 'wi_optin_on_freemius_connected_sync_groundhogg' ) ) {
 			$email = ( $user instanceof WP_User ) ? (string) $user->user_email : '';
 		}
 
+		// Tobias 2026-11-11: Groundhogg haengt an der Bestaetigung, nicht am Eintragen der
+		// Adresse. Freemius legt Konto und Installation sofort an, der Klick in der Mail fehlt
+		// dann noch. Wer hier trotzdem schreibt, baut eine Liste aus halben Verbindungen.
+		// Nachgeholt wird der Kontakt im Uebergang selbst
+		// (inc/wi-ai-relay-auth.php, wi_agent_site_verification_refresh).
+		if ( function_exists( 'wi_agent_site_is_verified' ) && ! wi_agent_site_is_verified() ) {
+			return;
+		}
+
 		wi_optin_sync_email_to_groundhogg( $email, $first, $last );
 	}
 }

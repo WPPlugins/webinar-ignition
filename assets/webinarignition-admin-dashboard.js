@@ -1041,7 +1041,14 @@ jQuery(document).ready(function ($) {
 						mapping: mapping,
 						file: filePath,
 						// #A2137: '' means the host left it alone — the server then keeps the old behaviour.
-						fallback_timezone: fallbackTimezone || ''
+						fallback_timezone: fallbackTimezone || '',
+						// Reiter "CSV file" der Konsole: das Haekchen steht in einem versteckten Feld.
+						// Fehlt es, schickt der Aufruf nichts mit und der Server mailt wie bisher.
+						// Nicht "|| '1'": der Wert '0' ist wahrheitswertig falsch und wuerde zu '1'.
+						send_mail: (function () {
+							var $f = $('#wi-csv-sendmail');
+							return $f.length ? String($f.val()) : '';
+						}())
 					},
 					success: function(response) {
 						if (response.success) {
@@ -1061,44 +1068,12 @@ jQuery(document).ready(function ($) {
 					}
 				});
 			}
-			// DELETE LEAD
-			$(".delete_lead").on("click", function () {
-				if (!wiConsoleCanDeleteLeads()) {
-					alert(WEBINARIGNITION.translations.del_leads_admin_only || 'Only a site administrator can delete registrants. You can still import leads.');
-					return false;
-				}
-				$ID = $(this).attr("lead_id");
-				webinar_id = $('input[name="webinarignition_webinar_id"]').val();
-				webinarignition_confirmation2($ID, webinar_id );
+			// DELETE LEAD: liegt ausschliesslich in assets/webinarignition-frontend.js.
+			// Der Handler hier lief zuerst, oeffnete einen leeren confirm() und loeschte ohne
+			// die Inline-Bestaetigung der Zeile (gemessen 2026-10-30). Entfernt, statt ihn zu
+			// einer zweiten Kopie zu machen.
 
-				return false;
-			});
-
-			function webinarignition_confirmation2($LEAD, $webinar_id) {
-				var answer = confirm(WEBINARIGNITION.translations.delete_lead_confirm);
-				if (answer) {
-					var data = {
-						action: "webinarignition_delete_lead",
-						id: "" + $LEAD + "",
-						webinar_id: "" + $webinar_id + "",
-						security: wiConsoleLeadDeleteNonce(),
-					};
-
-					$.post(ajaxurl, data, function (results) {
-						if (results && results.success) {
-							$("#table_lead_" + $LEAD).fadeOut("fast");
-							return;
-						}
-						var msg = (results && results.data && results.data.message) ? results.data.message : 'Something went wrong';
-						alert(msg);
-					}).fail(function (xhr) {
-						alert(wiConsoleAjaxErrorMessage(xhr, 'Something went wrong'));
-					});
-				} else {
-				}
-			}
-
-		// Delete Campaign
+// Delete Campaign
 
 		$("#resetStats").on("click", function () {
 			webinarignition_confirmation44();
@@ -3107,7 +3082,7 @@ jQuery(document).ready(function ($) {
 			var done = function () {
 				var orig = $btn.data("wiOrigLabel") || $btn.text();
 				$btn.data("wiOrigLabel", orig);
-				$btn.text("Copied!");
+				$btn.text(((window.wiUiText && window.wiUiText.copied) || "Copied!"));
 				setTimeout(function () {
 					$btn.text(orig);
 				}, 2000);
@@ -3358,12 +3333,61 @@ jQuery(document).ready(function ($) {
 			}
 		}
 
-		function wiHostPickUser(id, label) {
+		function wiHostPhotoEmptyText() {
+			return (window.webinarignitionTranslations && webinarignitionTranslations.noPhotoYet)
+				? webinarignitionTranslations.noPhotoYet
+				: 'No photo yet';
+		}
+
+		// #HostPhoto (Tobias 2026-11-07): the picked user's photo must be visible at once.
+		// It used to appear only after a reload, because the preview is rendered from the
+		// SAVED user on the server. The avatar is already in the search answer, so it is
+		// simply shown here — an own upload (lp_host_image) still wins and is never replaced.
+		function wiHostPhotoShowAvatar(avatar) {
+			var $picker = $('.wi-host-photo-pick').first();
+			if (!$picker.length) return;
+			var $preview = $picker.find('.wi-host-photo-preview');
+			if (!$preview.length) return;
+
+			var $img = $preview.find('img').first();
+			if ($img.length && $img.attr('src') === avatar) return;
+
+			$preview.removeAttr('data-wi-empty').html('<img src="' + avatar + '" alt="" />');
+			$preview.attr('data-wi-source', ($picker.data('wi-src-gravatar') || '').toString());
+			$picker.find('#wi_host_photo_source').text(($picker.data('wi-src-gravatar') || '').toString());
+
+			// A user without a Gravatar answers 404: show the empty state instead of a
+			// broken image, exactly what the room would show.
+			$preview.find('img').one('error', function () {
+				wiHostPhotoShowEmpty();
+			});
+		}
+
+		function wiHostPhotoShowEmpty() {
+			var $picker = $('.wi-host-photo-pick').first();
+			if (!$picker.length) return;
+			var $preview = $picker.find('.wi-host-photo-preview');
+			if (!$preview.length) return;
+			$preview.attr('data-wi-empty', '1').html('<span class="wi-host-photo-empty">' + wiHostPhotoEmptyText() + '</span>');
+			$preview.attr('data-wi-source', ($picker.data('wi-src-none') || '').toString());
+			$picker.find('#wi_host_photo_source').text(($picker.data('wi-src-none') || '').toString());
+		}
+
+		function wiHostPickUser(id, label, avatar) {
 			id = parseInt(id, 10) || 0;
 			label = (label || '').toString();
+			avatar = (avatar || '').toString();
 			$('#webinar_host_wp_user_id').val(id).data('wi-label', label);
 			$('#wi_host_wp_user_search').val(label);
 			$('#wi_host_wp_user_results').prop('hidden', true).empty();
+
+			var ownPhoto = ($('#lp_host_image').val() || '').toString();
+			if (id > 0 && avatar && !ownPhoto) {
+				wiHostPhotoShowAvatar(avatar);
+			} else if (id < 1 && !ownPhoto) {
+				wiHostPhotoShowEmpty();
+			}
+
 			wiHostCompactRefresh();
 		}
 
@@ -3379,6 +3403,7 @@ jQuery(document).ready(function ($) {
 					$('<button type="button" class="wi-host-user-result wi-host-user-result-me"></button>')
 						.data('wi-user-id', $me.data('wi-host-user-id'))
 						.data('wi-user-label', ($me.data('wi-host-user-label') || '').toString())
+						.data('wi-avatar', ($me.data('wi-avatar') || '').toString())
 						.append($('<span class="wi-host-user-result-name"></span>').text(($me.text() || '').trim()))
 				);
 			}
@@ -3387,7 +3412,8 @@ jQuery(document).ready(function ($) {
 				var label = (item.name || '') + (item.email ? ' (' + item.email + ')' : '');
 				var $item = $('<button type="button" class="wi-host-user-result"></button>')
 					.data('wi-user-id', item.id)
-					.data('wi-user-label', label);
+					.data('wi-user-label', label)
+					.data('wi-avatar', (item.avatar_full || '').toString());
 				if (item.avatar) {
 					$item.append($('<img class="wi-host-user-result-avatar" alt="" />').attr('src', item.avatar));
 				}
@@ -3424,15 +3450,15 @@ jQuery(document).ready(function ($) {
 		});
 
 		$(document.body).on('click', '.wi-host-user-result', function () {
-			wiHostPickUser($(this).data('wi-user-id'), ($(this).data('wi-user-label') || '').toString());
+			wiHostPickUser($(this).data('wi-user-id'), ($(this).data('wi-user-label') || '').toString(), ($(this).data('wi-avatar') || '').toString());
 		});
 
 		$(document.body).on('click', '.wi-host-user-me', function () {
-			wiHostPickUser($(this).data('wi-host-user-id'), ($(this).data('wi-host-user-label') || '').toString());
+			wiHostPickUser($(this).data('wi-host-user-id'), ($(this).data('wi-host-user-label') || '').toString(), ($(this).data('wi-avatar') || '').toString());
 		});
 
 		$(document.body).on('click', '.wi-host-user-reset', function () {
-			wiHostPickUser(0, '');
+			wiHostPickUser(0, '', '');
 		});
 
 		$(document.body).on('click', function (e) {
@@ -8107,6 +8133,21 @@ jQuery(document).ready(function ($) {
 					.replace(/"/g, '&quot;');
 			}
 
+			// Der Chip nennt seit Fund 6 den Renderer ("Shows the form · Oxygen Builder"). Das wird
+			// in der schmalen Zeile zu lang, deshalb hier dieselbe Kürzung wie in PHP
+			// (wi_page_render_chip_text): abschneiden, voller Satz in den title.
+			function wiChipText(label, max) {
+				var full = String(label == null ? '' : label).trim();
+				var limit = parseInt(max, 10) || 44;
+				if (!full) {
+					return { text: '', full: '' };
+				}
+				if (full.length <= limit) {
+					return { text: full, full: full };
+				}
+				return { text: full.slice(0, limit - 1).replace(/\s+$/, '') + '…', full: full };
+			}
+
 			function wiNormalizeSearchText(value) {
 				return String(value || '')
 					.toLowerCase()
@@ -8292,6 +8333,7 @@ jQuery(document).ready(function ($) {
 				if (!$panel.length || !$list.length) {
 					return;
 				}
+				var radioHint = $panel.attr('data-wi-radio-hint') || '';
 				var html = '';
 				(pages || []).forEach(function (row) {
 					if (!row || !row.id) {
@@ -8300,17 +8342,40 @@ jQuery(document).ready(function ($) {
 					var title = row.title || ('Template ' + (row.number || ''));
 					var isMixed = !!row.is_mixed;
 					var isDraft = !!row.is_draft;
-					// Labels come translated from PHP (wi_page_role_admin_label / status_label)
-					// so this row looks the same as the one the server renders. The literals
-					// stay only as a fallback for payloads from an older plugin version.
+					// Labels come translated from PHP (wi_page_role_admin_label / status_label /
+					// render_label) so this row looks the same as the one the server renders. The
+					// literals stay only as a fallback for payloads from an older plugin version.
 					var liveLabel = row.status_label || (isMixed ? 'Mixed' : (row.is_active ? 'Live' : 'Draft'));
 					var roleLabel = row.role_label || '';
+					var renderLabel = row.render_label || '';
+					var renderState = row.render_state || 'ok';
+					// The verdict decides whether "Active" can do anything at all. An older
+					// payload has no can_activate, so fall back to the old mixed/draft rule.
+					var hasVerdict = (typeof row.can_activate !== 'undefined');
+					var canActivate = hasVerdict ? !!parseInt(row.can_activate, 10) : (!isMixed && !isDraft);
+					var blockReason = row.activate_blocked_reason || '';
+					// Gesperrt wird nur das Einschalten (Fund 2). Eine Seite, die aktiv ist und
+					// gerade nichts rendert, muss der Host abwählen können, sonst bleibt eine leere
+					// Seite für Teilnehmer online und es gibt keinen Weg zurück.
+					var lockActive = !row.is_active && !canActivate;
+					// Der Grund steht da, wo das Häkchen wirklich gesperrt ist.
+					var showWhy = lockActive && !!blockReason;
+					var whyId = 'wi-reg-page-why-' + row.id;
+					// Das Standard-Radio ist wieder gesperrt, wenn die Seite nichts anzeigt (vierter
+					// Durchgang, Fund 4); die Warnzeile unten erklärt es sichtbar.
+					var radioWhyId = 'wi-reg-page-radio-why-' + row.id;
+					var showRadioWhy = !!row.is_active && !canActivate;
+					// Seit Scheibe B kann eine andere Seite ausgeliefert werden; dann sagt der Satz
+					// aus PHP, welche. Er kommt fertig übersetzt im Payload, nicht als Schlüssel.
+					var servedNote = row.served_note || '';
+					var showRadioReason = showRadioWhy || !!servedNote;
 					var rowClass = 'wi-reg-pages-panel__row' +
 						(isMixed ? ' is-mixed' : (row.is_active ? ' is-active' : ' is-draft')) +
+						(renderState === 'editor_off' ? ' is-paused' : '') +
 						(row.is_default ? ' is-default' : '');
-					html += '<li class="' + rowClass + '" data-page-id="' + escapeHtml(row.id) + '" data-detachable="' + (row.detachable ? '1' : '0') + '">';
+					html += '<li class="' + rowClass + '" data-page-id="' + escapeHtml(row.id) + '" data-detachable="' + (row.detachable ? '1' : '0') + '" data-can-activate="' + (canActivate ? '1' : '0') + '">';
 					html += '<span class="wi-reg-pages-panel__active"><label>';
-					html += '<input type="checkbox" class="wi-reg-pages-panel__active-cb" value="' + escapeHtml(row.id) + '"' + (row.is_active && !isMixed && !isDraft ? ' checked' : '') + (isMixed || isDraft ? ' disabled' : '') + ' /> Active';
+					html += '<input type="checkbox" class="wi-reg-pages-panel__active-cb" value="' + escapeHtml(row.id) + '"' + (row.is_active && !isMixed && !isDraft ? ' checked' : '') + (lockActive ? ' disabled' : '') + (showWhy ? ' title="' + escapeHtml(blockReason) + '" aria-describedby="' + escapeHtml(whyId) + '"' : '') + ' /> Active';
 					html += '</label></span>';
 					html += '<span class="wi-reg-pages-panel__title"><span class="wi-reg-page-title-clip" title="' + escapeHtml(title) + '"><strong class="wi-reg-page-title-text">' + escapeHtml(title) + '</strong></span>';
 					if (row.has_number) {
@@ -8319,9 +8384,21 @@ jQuery(document).ready(function ($) {
 					if (roleLabel) {
 						html += '<span class="wi-reg-page-type" data-role="' + escapeHtml(row.role || '') + '">' + escapeHtml(roleLabel) + '</span>';
 					}
+					// The chip is the main statement: does a visitor see a form? The WordPress
+					// status stays small next to it. The renderer is part of the text now, so it
+					// is shortened here and spelled out in the title.
+					if (renderLabel) {
+						var chip = wiChipText(renderLabel);
+						html += '<span class="wi-reg-page-render wi-reg-page-render--' + escapeHtml(renderState) + '" title="' + escapeHtml(chip.full) + '">' + escapeHtml(chip.text) + '</span>';
+					}
 					html += '<span class="wi-reg-pages-panel__status">' + escapeHtml(liveLabel) + '</span></span>';
+					// Gesperrt, wenn die Seite nicht aktiv ist, und wieder gesperrt, wenn sie nichts
+					// anzeigt (vierter Durchgang, Fund 4). Der Grund steht als Warnzeile darunter,
+					// nicht als Tooltip.
+					var radioDisabled = !row.is_active || !canActivate;
+					var radioTitle = !row.is_active ? radioHint : '';
 					html += '<span class="wi-reg-pages-panel__pick"><label>';
-					html += '<input type="radio" name="wi_registration_template_default" class="wi-reg-pages-panel__default-pick wi-reg-default-input" value="' + escapeHtml(row.id) + '"' + (row.is_default ? ' checked' : '') + (row.is_active && !isDraft && !isMixed ? '' : ' disabled') + ' /> Default fallback';
+					html += '<input type="radio" name="wi_registration_template_default" class="wi-reg-pages-panel__default-pick wi-reg-default-input" value="' + escapeHtml(row.id) + '"' + (row.is_default ? ' checked' : '') + (radioDisabled ? ' disabled' : '') + (radioDisabled && radioTitle ? ' title="' + escapeHtml(radioTitle) + '"' : '') + (showRadioReason ? ' aria-describedby="' + escapeHtml(radioWhyId) + '"' : '') + ' /> Default fallback';
 					html += '</label></span>';
 					html += '<span class="wi-reg-pages-panel__actions">';
 					if (row.edit_url) {
@@ -8336,7 +8413,18 @@ jQuery(document).ready(function ($) {
 					if (row.detachable) {
 						html += '<button type="button" class="button button-small wi-reg-pages-panel__detach" data-page-id="' + escapeHtml(row.id) + '">Detach</button>';
 					}
-					html += '</span></li>';
+					html += '</span>';
+					// Der Grund stand bisher nur im title: auf dem Handy unsichtbar, und ein
+					// gesperrtes Häkchen ohne Grund ist ein stiller Klick (Fund 2).
+					if (showWhy) {
+						html += '<span class="wi-reg-pages-panel__why" id="' + escapeHtml(whyId) + '">' + escapeHtml(blockReason) + '</span>';
+					}
+					if (servedNote) {
+						html += '<span class="wi-reg-pages-panel__why wi-reg-pages-panel__why--radio" data-served="1" id="' + escapeHtml(radioWhyId) + '">' + escapeHtml(servedNote) + '</span>';
+					} else if (showRadioWhy) {
+						html += '<span class="wi-reg-pages-panel__why wi-reg-pages-panel__why--radio" id="' + escapeHtml(radioWhyId) + '">' + escapeHtml(wiGetTranslation('reg_page_no_form', 'Participants do not see a form on this page. Pick a page that shows it.')) + '</span>';
+					}
+					html += '</li>';
 				});
 				$list.html(html);
 				renderAttachOptions(attachable);
@@ -8352,7 +8440,7 @@ jQuery(document).ready(function ($) {
 				if (!$panel.length || !$list.length) {
 					return;
 				}
-				var $block = $panel.find('.wi-reg-pages-panel__notreg:not(.wi-reg-pages-panel__notreg--missing):not(.wi-reg-pages-panel__notreg--shortcodes)');
+				var $block = $panel.find('.wi-reg-pages-panel__notreg:not(.wi-reg-pages-panel__notreg--missing):not(.wi-reg-pages-panel__notreg--shortcodes):not(.wi-reg-pages-panel__notreg--stale):not(.wi-reg-pages-panel__notreg--paused)');
 				if (!html) {
 					$block.remove();
 					return;
@@ -8361,6 +8449,58 @@ jQuery(document).ready(function ($) {
 					$block.replaceWith(html);
 				} else {
 					$list.after(html);
+				}
+			}
+
+			// Same for the "Not part of this campaign" block: it is its own sibling and gets its
+			// own answer from the server (stale_html), so a detach there cannot leave a button
+			// for a page that is already loose.
+			function renderStaleBlock(html) {
+				var $panel = $('#wi-reg-pages-panel');
+				var $list = $panel.find('.wi-reg-pages-panel__list');
+				if (!$panel.length || !$list.length) {
+					return;
+				}
+				var $block = $panel.find('.wi-reg-pages-panel__notreg--stale');
+				if (!html) {
+					$block.remove();
+					return;
+				}
+				if ($block.length) {
+					$block.replaceWith(html);
+				} else {
+					var $notReg = $panel.find('.wi-reg-pages-panel__notreg:not(.wi-reg-pages-panel__notreg--missing):not(.wi-reg-pages-panel__notreg--shortcodes):not(.wi-reg-pages-panel__notreg--stale):not(.wi-reg-pages-panel__notreg--paused)');
+					if ($notReg.length) {
+						$notReg.last().after(html);
+					} else {
+						$list.after(html);
+					}
+				}
+			}
+
+			// Paused pages (Fund 7): derselbe Block, derselbe Grund. Eine pausierte Seite steht als
+			// Zeile und hier; ohne Neuschreiben nach einer AJAX-Aktion stand hier der alte Stand,
+			// und dieselbe Seite war zweimal zu sehen, einmal davon falsch.
+			function renderPausedBlock(html) {
+				var $panel = $('#wi-reg-pages-panel');
+				var $list = $panel.find('.wi-reg-pages-panel__list');
+				if (!$panel.length || !$list.length) {
+					return;
+				}
+				var $block = $panel.find('.wi-reg-pages-panel__notreg--paused');
+				if (!html) {
+					$block.remove();
+					return;
+				}
+				if ($block.length) {
+					$block.replaceWith(html);
+				} else {
+					var $stale = $panel.find('.wi-reg-pages-panel__notreg--stale');
+					if ($stale.length) {
+						$stale.last().after(html);
+					} else {
+						$list.after(html);
+					}
 				}
 			}
 
@@ -8382,8 +8522,72 @@ jQuery(document).ready(function ($) {
 					if (!$row.length) {
 						return;
 					}
-					$row.find('.wi-reg-pages-panel__active-cb').prop('checked', !!row.is_active);
+					var hasVerdict = (typeof row.can_activate !== 'undefined');
+					var canActivate = hasVerdict ? !!parseInt(row.can_activate, 10) : true;
+					var blockReason = row.activate_blocked_reason || '';
+					// Nur das Einschalten ist gesperrt (Fund 2); eine aktive Seite bleibt abwählbar.
+					var lockActive = !row.is_active && !canActivate;
+					// Der Grund steht da, wo das Häkchen wirklich gesperrt ist.
+					var showWhy = lockActive && !!blockReason;
+					var whyId = 'wi-reg-page-why-' + row.id;
+					// Das Standard-Radio ist gesperrt, wenn die Seite nicht aktiv ist oder nichts
+					// anzeigt (vierter Durchgang, Fund 4). Der Grund steht als Warnzeile darunter;
+					// der Tooltip erklärt nur das „erst aktivieren".
+					var radioWhyId = 'wi-reg-page-radio-why-' + row.id;
+					var showRadioWhy = !!row.is_active && !canActivate;
+					// Scheibe B: derselbe Satz wie in renderPanelRows. Fehlt der Schlüssel im Payload
+					// (Teil-Antwort), bleibt ein bereits gezeigter Ersatz-Satz stehen: eine wahre
+					// Zeile darf nicht verschwinden, nur weil die Antwort sie nicht mitschickt.
+					var hasServedNote = (typeof row.served_note === 'string');
+					var servedNote = hasServedNote ? row.served_note : '';
+					var radioReason = servedNote || wiGetTranslation('reg_page_no_form', 'Participants do not see a form on this page. Pick a page that shows it.');
+					var showRadioReason = showRadioWhy || !!servedNote;
+					$row.attr('data-can-activate', canActivate ? '1' : '0');
+					$row.find('.wi-reg-pages-panel__active-cb')
+						.prop('checked', !!row.is_active)
+						.prop('disabled', lockActive)
+						.attr('title', showWhy ? blockReason : null)
+						.attr('aria-describedby', showWhy ? whyId : null);
+					var $why = $row.find('.wi-reg-pages-panel__why:not(.wi-reg-pages-panel__why--radio)');
+					if (showWhy) {
+						if (!$why.length) {
+							$why = $('<span class="wi-reg-pages-panel__why"></span>');
+							$row.append($why);
+						}
+						$why.attr('id', whyId).text(blockReason);
+					} else if ($why.length) {
+						$why.remove();
+					}
+					var $radioWhy = $row.find('.wi-reg-pages-panel__why--radio');
+					if (showRadioReason) {
+						if (!$radioWhy.length) {
+							$radioWhy = $('<span class="wi-reg-pages-panel__why wi-reg-pages-panel__why--radio"></span>');
+							$row.append($radioWhy);
+						}
+						$radioWhy.attr('id', radioWhyId).text(radioReason);
+						if (servedNote) {
+							$radioWhy.attr('data-served', '1');
+						} else {
+							$radioWhy.removeAttr('data-served');
+						}
+					} else if ($radioWhy.length && (hasServedNote || $radioWhy.attr('data-served') !== '1')) {
+						$radioWhy.remove();
+					}
 					$row.toggleClass('is-active', !!row.is_active).toggleClass('is-draft', !row.is_active);
+					if (typeof row.render_state !== 'undefined') {
+						$row.toggleClass('is-paused', row.render_state === 'editor_off');
+						var $chip = $row.find('.wi-reg-page-render');
+						if (row.render_label) {
+							if (!$chip.length) {
+								$chip = $('<span class="wi-reg-page-render"></span>');
+								$row.find('.wi-reg-pages-panel__status').before($chip);
+							}
+							var chip = wiChipText(row.render_label);
+							$chip.attr('class', 'wi-reg-page-render wi-reg-page-render--' + (row.render_state || 'ok'));
+							$chip.text(chip.text);
+							$chip.attr('title', chip.full);
+						}
+					}
 					// Translated by PHP (status_label). The literals below are only a fallback for
 					// a payload from an older plugin version; writing them unconditionally is how
 					// an English "Draft" used to overwrite a translated label.
@@ -8392,7 +8596,13 @@ jQuery(document).ready(function ($) {
 					} else {
 						$row.find('.wi-reg-pages-panel__status').text(row.is_active ? 'Live' : 'Draft');
 					}
-					$row.find('.wi-reg-pages-panel__default-pick').prop('disabled', !row.is_active);
+					// Gesperrt, wenn die Seite nicht aktiv ist oder nichts anzeigt (vierter Durchgang,
+					// Fund 4). Die Warnzeile darunter erklärt den zweiten Fall.
+					var radioDisabled = !row.is_active || !canActivate;
+					$row.find('.wi-reg-pages-panel__default-pick')
+						.prop('disabled', radioDisabled)
+						.attr('title', (!row.is_active && radioDisabled) ? ($panel.attr('data-wi-radio-hint') || null) : null)
+						.attr('aria-describedby', showRadioReason ? radioWhyId : null);
 					if (row.is_default) {
 						$row.find('.wi-reg-pages-panel__default-pick').prop('checked', true);
 						$row.addClass('is-default');
@@ -8430,6 +8640,33 @@ jQuery(document).ready(function ($) {
 						wiRegDefaultSetNote($noteEl, '', '');
 					}, 3200);
 				}
+			}
+
+			// Die abgelehnten Seiten in einem Satz: „Not activated: Titel (#id): Grund · …". Dieselbe
+			// Zeile für „Rest gespeichert, diese Seite nicht" und für die ganz abgelehnte Anfrage
+			// (vierter Durchgang, Fund 1), damit der Host den Grund in beiden Fällen sieht.
+			function wiRegBlockedText(rows) {
+				if (!rows || !rows.length) {
+					return '';
+				}
+				var parts = [];
+				rows.forEach(function (row) {
+					var name = row && row.title ? (row.title + ' (#' + row.page_id + ')') : ('#' + (row ? row.page_id : ''));
+					parts.push(row && row.reason ? (name + ': ' + row.reason) : name);
+				});
+				return wiGetTranslation('reg_activate_blocked', 'Not activated:') + ' ' + parts.join(' · ');
+			}
+
+			// Eine abgelehnte Anfrage nennt den Grund und, falls vorhanden, die Seiten mit Grund.
+			// Steht der Grund schon in der Meldung (Publish-Knopf), wird er nicht doppelt gesagt.
+			function wiRegRefusalText(data, fallback) {
+				data = data || {};
+				var msg = data.message || fallback;
+				var blockedText = wiRegBlockedText(data.blocked);
+				if (blockedText && data.blocked && data.blocked.length && msg !== (data.blocked[0].reason || '')) {
+					msg = msg + ' ' + blockedText;
+				}
+				return msg;
 			}
 
 			function save(defaultId, activeIds, $noteEl, extra) {
@@ -8498,6 +8735,12 @@ jQuery(document).ready(function ($) {
 						if (typeof resp.data.not_reg_html === 'string') {
 							renderNotRegBlock(resp.data.not_reg_html);
 						}
+						if (typeof resp.data.stale_html === 'string') {
+							renderStaleBlock(resp.data.stale_html);
+						}
+						if (typeof resp.data.paused_html === 'string') {
+							renderPausedBlock(resp.data.paused_html);
+						}
 						if (resp.data.default) {
 							applyDefault(resp.data.default);
 						} else if (defaultId) {
@@ -8514,25 +8757,36 @@ jQuery(document).ready(function ($) {
 						} else if (op === 'detach') {
 							okMsg = wiGetTranslation('reg_detach_saved', 'Page detached.');
 						}
-						wiRegDefaultSetNote($noteEl, 'ok', okMsg);
+						// Der Server hat Seiten abgelehnt, deren Häkchen der Host gerade gesetzt hat
+						// (dritter Durchgang): sie sind weder veröffentlicht noch in der Auswahl. Das
+						// gehört als Fehler in die Notizzeile, nicht als „gespeichert" daneben.
+						var blockedText = wiRegBlockedText(resp.data.blocked);
+						if (blockedText) {
+							wiRegDefaultSetNote($noteEl, 'error', blockedText);
+						} else {
+							wiRegDefaultSetNote($noteEl, 'ok', okMsg);
+						}
 					} else {
 						// A refusal now carries the unchanged rows. Without repainting them the
 						// panel would keep the checkbox the host just moved, claiming a page is
 						// offline that the server left perfectly public.
 						if (resp && resp.data && resp.data.pages) {
 							updatePanelRows(resp.data.pages, resp.data.attachable || []);
+							if (typeof resp.data.stale_html === 'string') {
+								renderStaleBlock(resp.data.stale_html);
+							}
+							if (typeof resp.data.paused_html === 'string') {
+								renderPausedBlock(resp.data.paused_html);
+							}
 							if (resp.data.default) {
 								applyDefault(resp.data.default);
 							}
 						}
-						wiRegDefaultSetNote($noteEl, 'error', (resp && resp.data && resp.data.message) ? resp.data.message : 'Could not save registration page choice.');
+						wiRegDefaultSetNote($noteEl, 'error', wiRegRefusalText(resp && resp.data, 'Could not save registration page choice.'));
 					}
 				}).fail(function (xhr) {
-					var msg = 'Could not save registration page choice.';
+					var msg = wiRegRefusalText(xhr && xhr.responseJSON && xhr.responseJSON.data, 'Could not save registration page choice.');
 					if (xhr && xhr.responseJSON && xhr.responseJSON.data) {
-						if (xhr.responseJSON.data.message) {
-							msg = xhr.responseJSON.data.message;
-						}
 						if (xhr.responseJSON.data.pages) {
 							updatePanelRows(xhr.responseJSON.data.pages, xhr.responseJSON.data.attachable || []);
 							if (xhr.responseJSON.data.default) {
@@ -8576,6 +8830,8 @@ jQuery(document).ready(function ($) {
 				collectActiveIds: collectActiveIds,
 				updatePanelRows: updatePanelRows,
 				renderPanelRows: renderPanelRows,
+				renderStaleBlock: renderStaleBlock,
+				renderPausedBlock: renderPausedBlock,
 				renderAttachOptions: renderAttachOptions,
 				seedAttachOptionsFromDom: seedAttachOptionsFromDom,
 				searchCandidates: searchCandidates,
@@ -8602,7 +8858,11 @@ jQuery(document).ready(function ($) {
 					// in WordPress, and only the server knows that after the save has run — this
 					// ran on every page load and on every click and wrote a hardcoded English
 					// "Draft" over the translated label the server had just rendered.
-					$row.find('.wi-reg-pages-panel__default-pick').prop('disabled', !active);
+					// Das Radio bleibt gesperrt, wenn die Seite nichts anzeigen kann (vierter
+					// Durchgang, Fund 4): data-can-activate kommt vom Server bzw. aus der letzten
+					// Antwort. Ohne diese Bedingung hätte jeder Klick die Sperre wieder aufgehoben.
+					var canActivate = $row.attr('data-can-activate') !== '0';
+					$row.find('.wi-reg-pages-panel__default-pick').prop('disabled', !active || !canActivate);
 					$row.toggleClass('is-default', $row.find('.wi-reg-pages-panel__default-pick').is(':checked'));
 				});
 			}
@@ -8684,6 +8944,14 @@ jQuery(document).ready(function ($) {
 						wiDefaultRegistrationUi.updatePanelRows(resp.data.pages || [], resp.data.attachable || []);
 						if (resp.data.default) {
 							wiDefaultRegistrationUi.applyDefault(resp.data.default);
+						}
+						// Die Blöcke unter der Liste kommen fertig vom Server; ohne Neuschreiben
+						// stünde hier der Stand von vor dem Klick (Fund 7).
+						if (typeof resp.data.stale_html === 'string') {
+							wiDefaultRegistrationUi.renderStaleBlock(resp.data.stale_html);
+						}
+						if (typeof resp.data.paused_html === 'string') {
+							wiDefaultRegistrationUi.renderPausedBlock(resp.data.paused_html);
 						}
 						if (resp.data.share_url) {
 							$('#custom_registration_page-shareUrl-1').val(decodeURI(resp.data.share_url));

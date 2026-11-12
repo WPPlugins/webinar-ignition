@@ -51,7 +51,8 @@
 	}
 
 	function placeholderMarkup(parsed) {
-		var label = 'WebinarIgnition: registration block (full layout on the live page)';
+		var label = (window.wiScPlaceholderText && window.wiScPlaceholderText.label)
+			|| 'WebinarIgnition: registration block (full layout on the live page)';
 		var detail = WI_MARKER;
 		if (parsed.block) {
 			detail += ' · ' + parsed.block;

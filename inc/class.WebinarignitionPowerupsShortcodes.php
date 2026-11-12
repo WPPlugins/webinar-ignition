@@ -765,6 +765,7 @@ class WebinarignitionPowerupsShortcodes {
 			'border'           => 'false',
 			'background_color' => 'default',
         	'contrast_color' => 'default',
+			'layout'           => '',
 		);
 
 		$params = shortcode_atts( $params, $atts );
@@ -912,6 +913,41 @@ class WebinarignitionPowerupsShortcodes {
 		$buffer = preg_replace('/>\s+</', '><', $buffer);
 		$buffer = preg_replace('/\s{2,}/', ' ', $buffer);
 
+		// #zweispaltig (Tobias 2026-11-08): layout="two-col" puts the webinar media beside the form
+		// instead of above it — one block, one attribute, no page builder and no second plugin.
+		// The media is the campaign's own video area (the same renderer the reg_video_area block
+		// uses), so there is one video and no copy of it.
+		//
+		// Two guards, both measured (Opus counter-check 2026-11-08): without a video the video
+		// block still prints a 103-byte placeholder (`wi-cta-empty`, display:none), and an empty
+		// track beside the form squeezed it to half the width on a page that had no video at all.
+		// And every legacy template already renders reg_video_area as its own block, so wrapping
+		// there printed the same video twice. Two columns only when a real player exists and the
+		// page does not already place the video itself; every other case stays exactly as before.
+		$_wi_sc_layout  = isset( $params['layout'] ) ? strtolower( trim( (string) $params['layout'] ) ) : '';
+		$_wi_sc_two_col = false;
+		if ( 'two-col' === $_wi_sc_layout && 'reg_optin_section' === $block ) {
+			$_wi_sc_media  = (string) self::html( $id, 'reg_video_area' );
+			$_wi_sc_player = ( false === strpos( $_wi_sc_media, 'wi-cta-empty' ) )
+				&& (bool) preg_match( '/<(video|iframe)\b/i', $_wi_sc_media );
+
+			$_wi_sc_page_content = '';
+			$_wi_sc_page         = function_exists( 'get_post' ) ? get_post() : null;
+			if ( is_object( $_wi_sc_page ) && ! empty( $_wi_sc_page->post_content ) ) {
+				$_wi_sc_page_content = (string) $_wi_sc_page->post_content;
+			}
+			$_wi_sc_video_elsewhere = ( '' !== $_wi_sc_page_content )
+				&& (bool) preg_match( '/\[wi_webinar_block\b[^\]]*\bblock\s*=\s*(["\']?)reg_video_area\1[^\]]*\]/i', $_wi_sc_page_content );
+
+			if ( $_wi_sc_player && ! $_wi_sc_video_elsewhere ) {
+				$buffer = '<div class="wi-sc-two-col">'
+					. '<div class="wi-sc-two-col__media" data-wi-two-col="media">' . $_wi_sc_media . '</div>'
+					. '<div class="wi-sc-two-col__form" data-wi-two-col="form">' . $buffer . '</div>'
+					. '</div>';
+				$_wi_sc_two_col = true;
+			}
+		}
+
 		// SC Custom mode: wrap output for scoped CSS and inject admin hint for unlinked pages.
 		$_sc_page_id = 0;
 		if ( class_exists( 'WebinarIgnition_Theme_Manager' ) && is_callable( array( 'WebinarIgnition_Theme_Manager', 'resolve_frontend_context_post_id' ) ) ) {
@@ -940,6 +976,17 @@ class WebinarignitionPowerupsShortcodes {
 			$_wi_bg_attr       = isset( $params['background_color'] ) ? strtolower( trim( (string) $params['background_color'] ) ) : '';
 			if ( in_array( $_wi_bg_attr, array( 'transparent', 'inherit' ), true ) ) {
 				$_wi_sc_wrap_class .= ' wi-sc-form-wrap--bg-transparent';
+			} else {
+				// #wi_sc_colors (Tobias 2026-11-08): a painted surface decides how native controls
+				// draw (a light surface on a dark page needs light checkboxes). Inline color-scheme
+				// never reaches the page — wp_kses strips it — so the wrap carries a class and the
+				// stylesheet answers.
+				$_wi_bg_rgb = function_exists( 'wi_sc_paint_rgb' ) ? wi_sc_paint_rgb( $_wi_bg_attr ) : null;
+				if ( $_wi_bg_rgb && function_exists( 'wi_sc_paint_luminance' ) ) {
+					$_wi_sc_wrap_class .= ( wi_sc_paint_luminance( $_wi_bg_rgb ) >= 0.5 )
+						? ' wi-sc-form-wrap--surface-light'
+						: ' wi-sc-form-wrap--surface-dark';
+				}
 			}
 			/* Flat wrap: no WI card padding/margin/surface — the host (Thrive column, Elementor section,
 			 * or Thrive Lightbox "WordPress Content" block) owns spacing via Layout & Position. Without
@@ -953,6 +1000,10 @@ class WebinarignitionPowerupsShortcodes {
 			if ( isset( $shortcode_settings['page'] ) && 'registration' === $shortcode_settings['page']
 				&& false === strpos( $_wi_sc_wrap_class, 'wi-sc-form-wrap--flat' ) ) {
 				$_wi_sc_wrap_class .= ' wi-sc-form-wrap--reg-rail';
+				// #zweispaltig: the rail is a single readable column; two columns need the width.
+				if ( $_wi_sc_two_col ) {
+					$_wi_sc_wrap_class .= ' wi-sc-form-wrap--two-col';
+				}
 			}
 			$buffer = '<div class="' . esc_attr( $_wi_sc_wrap_class ) . '">' . $buffer . '</div>';
 		}
@@ -1296,14 +1347,17 @@ class WebinarignitionPowerupsShortcodes {
 		if ( ! $wi_sc_hint_css_done ) {
 			$wi_sc_hint_css_done = true;
 			$hint .= '<style id="wi-sc-admin-hint-base-css">'
-				. '.wi-sc-admin-hint:not(.wi-sc-no-sc-hint),.wi-sc-admin-hint:not(.wi-sc-no-sc-hint) p{color:#1e3a5f!important;}'
-				. '.wi-sc-admin-hint:not(.wi-sc-no-sc-hint) strong{color:#1e3a5f!important;}'
-				. '.wi-sc-admin-hint:not(.wi-sc-no-sc-hint){background:#f0f6fc!important;border:1px solid #b6d4fe!important;border-left:4px solid #0d6efd!important;}'
-				. '.wi-sc-admin-hint:not(.wi-sc-no-sc-hint) a{color:#0a58ca!important;}'
-				. '.wi-sc-admin-hint:not(.wi-sc-no-sc-hint) .wi-sc-hint-msg{color:#1e3a5f!important;}'
-				. '.wi-sc-admin-hint:not(.wi-sc-no-sc-hint) .wi-sc-hint-btn{background:#0a58ca!important;border-color:#0a58ca!important;color:#fff!important;}'
+				// #dunkel (Tobias 2026-11-08): a dark role palette paints -webkit-text-fill-color white on
+				// every descendant, which no `color` rule can beat (measured 1.09:1 white on #f0f6fc).
+				// The box therefore sets the painted ink itself, for itself and for all children,
+				// and declares a light color-scheme so form controls inside stay light.
+				. '.wi-sc-admin-hint:not(.wi-sc-no-sc-hint),.wi-sc-admin-hint:not(.wi-sc-no-sc-hint) *{color:#1e3a5f!important;-webkit-text-fill-color:#1e3a5f!important;}'
+				. '.wi-sc-admin-hint:not(.wi-sc-no-sc-hint){background:#f0f6fc!important;border:1px solid #b6d4fe!important;border-left:4px solid #0d6efd!important;color-scheme:light!important;}'
+				. '.wi-sc-admin-hint:not(.wi-sc-no-sc-hint) a{color:#0a58ca!important;-webkit-text-fill-color:#0a58ca!important;}'
+				. '.wi-sc-admin-hint:not(.wi-sc-no-sc-hint) .wi-sc-hint-msg{color:#1e3a5f!important;-webkit-text-fill-color:#1e3a5f!important;}'
+				. '.wi-sc-admin-hint:not(.wi-sc-no-sc-hint) .wi-sc-hint-btn{background:#0a58ca!important;border-color:#0a58ca!important;color:#fff!important;-webkit-text-fill-color:#fff!important;}'
 				. '.wi-sc-admin-hint:not(.wi-sc-no-sc-hint) .wi-sc-hint-btn.is-saving{opacity:.78;cursor:progress;}'
-				. '.wi-sc-admin-hint:not(.wi-sc-no-sc-hint) .wi-sc-hint-btn.is-saved{background:#198754!important;border-color:#198754!important;color:#fff!important;}'
+				. '.wi-sc-admin-hint:not(.wi-sc-no-sc-hint) .wi-sc-hint-btn.is-saved{background:#198754!important;border-color:#198754!important;color:#fff!important;-webkit-text-fill-color:#fff!important;}'
 				. '.wi-sc-admin-hint:not(.wi-sc-no-sc-hint) .wi-sc-hint-btn .icon-spin{display:inline-block;margin-right:4px;}'
 				. '</style>';
 		}
@@ -2563,6 +2617,9 @@ document.addEventListener('click',function(e){
 			'webinar'               => function_exists( 'wi_strip_private_campaign_fields' ) ? wi_strip_private_campaign_fields( $webinar_data ) : $webinar_data,
 			'globalOffset'          => $globalOffset,
             'nonce' => wp_create_nonce( 'webinarignition_ajax_nonce' ),
+			'l10n'                  => array(
+				'phoneInvalid' => esc_html__( 'Please check your phone number and try again.', 'webinar-ignition' ),
+			),
 		));
 		wp_add_inline_script( 'webinarignition_after_footer_js',
 			webinarignition_inline_js_file( $after_footer_js, $webinar_data ),
@@ -2575,6 +2632,7 @@ document.addEventListener('click',function(e){
 		wp_localize_script( 'webinarignition_webinar_shared_js', 'wiJsObj', array(
 			'ajaxurl'       => admin_url( 'admin-ajax.php' ),
 			'someWrong'     => __( 'Something went wrong', 'webinar-ignition' ),
+			'hideOffer'     => __( 'Hide offer', 'webinar-ignition' ),
 		) );
 	}
 
@@ -2984,6 +3042,9 @@ document.addEventListener('click',function(e){
 			'webinar'               => function_exists( 'wi_strip_private_campaign_fields' ) ? wi_strip_private_campaign_fields( $webinar_data ) : $webinar_data,
 			'globalOffset'          => $globalOffset,
             'nonce' => wp_create_nonce( 'webinarignition_ajax_nonce' ),
+			'l10n'                  => array(
+				'phoneInvalid' => esc_html__( 'Please check your phone number and try again.', 'webinar-ignition' ),
+			),
 		));
 
 		if ( webinarignition_is_auto( $webinar_data ) ) {
@@ -3079,6 +3140,7 @@ document.addEventListener('click',function(e){
 		wp_localize_script( 'webinarignition_webinar_shared_js', 'wiJsObj', array(
 			'ajaxurl'       => admin_url( 'admin-ajax.php' ),
 			'someWrong'     => __( 'Something went wrong', 'webinar-ignition' ),
+			'hideOffer'     => __( 'Hide offer', 'webinar-ignition' ),
 		) );
 	}
 

@@ -45,7 +45,7 @@ webinarignition_add_lead_callback(); ?>
 
 <head>
 	<meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
-	<title>You are being registered for the webinar</title>
+	<title><?php echo esc_html__( 'You are being registered for the webinar', 'webinar-ignition' ); ?></title>
 	<style>
 		.main {
 			margin: 0 auto;
@@ -248,7 +248,7 @@ if ( function_exists( 'wi_url_thankyou_base_for_auto_register' ) ) {
 			<div class="ex"></div>
 			<div class="ex"></div>
 		</div>
-		<h1>Signing you up ...</h1>
+		<h1><?php echo esc_html__( 'Signing you up ...', 'webinar-ignition' ); ?></h1>
 	</section>
 
 	<!-- AR OPTIN INTEGRATION -->

@@ -180,7 +180,15 @@ if ( ! function_exists( 'wi_optin_pending_ui_handle_admin_get' ) ) {
 
 		if ( ! empty( $_GET['wi_optin_reopen'] ) ) {
 			wi_optin_pending_ui_reopen();
-			wp_safe_redirect( $redirect . '#opt-in-box' );
+			// Tobias 2026-11-09: das Ziel war bisher $redirect . '#opt-in-box'. Die alte Karte
+			// haengt an keiner lebenden Seite mehr, der Anker #opt-in-box ist leer: der Host
+			// landete auf dem Dashboard und sah nichts. Der Weg fuehrt jetzt zu der Adresse, an
+			// der die Verbinden-Karte wirklich steht: dieselbe Adresse wie der Chip im
+			// Assistenten (wi_agent_connect_card_url()), nicht ein zweites Mal gebaut.
+			$wi_reopen_target = function_exists( 'wi_agent_connect_card_url' )
+				? wi_agent_connect_card_url()
+				: $redirect . '#opt-in-box';
+			wp_safe_redirect( $wi_reopen_target );
 			exit;
 		}
 	}

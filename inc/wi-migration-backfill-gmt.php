@@ -86,7 +86,7 @@ if ( ! function_exists( 'wi_backfill_event_start_gmt' ) ) {
 				$dur
 			);
 
-			if ( empty( $result['webinar_event_start_gmt'] ) ) {
+			if ( ! is_array( $result ) || empty( $result['webinar_event_start_gmt'] ) ) {
 				++$failed;
 				$log_entries[] = $option_name . ': could not compute GMT from '
 					. $webinar->webinar_date . ' ' . $webinar->webinar_start_time . ' ' . $tz;

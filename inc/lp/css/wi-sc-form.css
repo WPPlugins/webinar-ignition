@@ -73,13 +73,78 @@
 	}
 }
 
-/* Registration-only SC card rail (see PowerupsShortcodes wi-sc-form-wrap--reg-rail). #A1071 */
+/* Registration-only SC card rail (see PowerupsShortcodes wi-sc-form-wrap--reg-rail). #A1071
+ * #FORMULARBREITE (Tobias 2026-11-08): 700 -> 760. The rail is a single readable column, and at
+ * 700 the form and the two-column layout both stopped short of what a 40% template column gives
+ * (measured 2026-11-08 on /wi-breiten-check/: form column 590px at a 1280px window, and a
+ * two-column block needs 2 x 320px plus the gap = 672px of room, so 700 left 14px of slack). */
 .wi-sc-form-wrap.wi-sc-form-wrap--reg-rail {
-	--wi-reg-rail-max: 700px;
-	max-width:  min(100%, var(--wi-reg-rail-max, 700px));
+	--wi-reg-rail-max: 760px;
+	max-width:  min(100%, var(--wi-reg-rail-max, 760px));
 	margin:     0 auto;
 	width:      100%;
 	box-sizing: border-box;
+}
+
+/* #wi_sc_colors (Tobias 2026-11-08): the surface and the ink of a block come from its own
+ * shortcode (background_color / contrast_color). The ink arrives as `color`, and on a page with
+ * a dark role palette the browser paints `-webkit-text-fill-color` instead (it inherits, e.g.
+ * white), so a dark chosen ink was invisible: `color` right, paint wrong (measured 3.9:1 paint
+ * where the colour alone read 7.97:1). `currentColor` makes the paint follow the colour again —
+ * one rule for every element inside a WI surface, no per-colour classes, and it survives
+ * wp_kses (which strips -webkit-text-fill-color and color-scheme out of inline styles).
+ * Rules that must paint differently carry their own `!important` fill (error line, hint box). */
+/* Doubled class names on purpose: the palette rules that paint white are
+ * `.wi-sc-form-wrap :where(...)` and `.wi-sc-hosted :where(...)`, both (0,1,0) with !important and
+ * later in the cascade. (0,2,0) wins over them, and the intentional fills (error line, hint box)
+ * carry more classes still and keep their own ink. */
+.wi-sc-form-wrap.wi-sc-form-wrap,
+.wi-sc-form-wrap.wi-sc-form-wrap *,
+.wi-sc-hosted.wi-sc-hosted,
+.wi-sc-hosted.wi-sc-hosted * {
+	-webkit-text-fill-color: currentColor !important;
+}
+
+/* A chosen surface decides how native controls draw (checkbox, select, scrollbar): a light
+ * surface on a dark page needs light controls. The class comes from the shortcode. */
+.wi-sc-form-wrap--surface-light {
+	color-scheme: light !important;
+}
+
+.wi-sc-form-wrap--surface-dark {
+	color-scheme: dark !important;
+}
+
+/* #zweispaltig (Tobias 2026-11-08): layout="two-col" on reg_optin_section — media left, form
+ * right on a wide screen, stacked on a phone. The rail above is a single readable column, so the
+ * two-column variant gets a wider rail; without the attribute nothing here applies. */
+.wi-sc-form-wrap.wi-sc-form-wrap--two-col {
+	--wi-reg-rail-max: 1120px;
+}
+
+.wi-sc-two-col {
+	display:     grid;
+	/* Two columns appear where there is room for two readable columns, and nowhere else: on a
+	 * phone, and inside a narrow page column (measured 2026-11-08: the block sat in a 576px
+	 * column and a forced 50/50 split squeezed the form to 231px), the same markup stays
+	 * stacked. auto-fit needs no media query and no container query. */
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+	gap:         clamp(1rem, 3vw, 2rem);
+	align-items: start;
+}
+
+/* Two columns need the width, and the hosted registration stack caps itself at one readable column
+ * (32rem, 36rem on flat pages, measured 2026-11-08: the block sat at 512 to 576px, so auto-fit stayed
+ * at one column whatever the attribute said). The cap moves up only while a two-column block is on
+ * the page, and only as far as the room a normal desktop offers. A break-out (full-bleed) is NOT the
+ * answer here: the container clips sideways overflow, and the form column was cut off at the edge
+ * (measured on page 17208). Below the phone breakpoint nothing changes, the columns stack. */
+.wi-sc-hosted--wi-stack-registration.wi-sc-hosted--wi-stack-registration:has(.wi-sc-two-col) {
+	--wi-reg-stack-max: 70rem;
+}
+
+.wi-sc-two-col > * {
+	min-width: 0;
 }
 
 .wi-sc-form-wrap :where(h1,h2,h3,h4,h5,h6,.wiOptinHeadline,.wiOptinHeadline1,.wiOptinHeadline2,label) {
@@ -1315,7 +1380,20 @@
 	border-radius: 4px;
 	font-size:   13px;
 	line-height: 1.5;
+	/* #dunkel (Tobias 2026-11-08): a dark role palette inherits a white
+	 * -webkit-text-fill-color into every child, which wins over `color` and
+	 * turned this box unreadable (1.09:1). Set the painted ink on the box and
+	 * on the text children, and keep form controls light. */
 	color:       #1e3a5f;
+	-webkit-text-fill-color: #1e3a5f;
+	color-scheme: light;
+}
+
+.wi-sc-admin-hint p,
+.wi-sc-admin-hint strong,
+.wi-sc-admin-hint .wi-sc-hint-msg {
+	color: #1e3a5f;
+	-webkit-text-fill-color: #1e3a5f;
 }
 
 .wi-sc-admin-hint strong {
@@ -1325,6 +1403,7 @@
 
 .wi-sc-admin-hint a {
 	color:           #0d6efd;
+	-webkit-text-fill-color: #0d6efd;
 	font-weight:     600;
 	text-decoration: underline;
 }
@@ -1343,6 +1422,7 @@
 	border-radius:   3px;
 	background:      var(--wi-fse-cta-fill, #0d6efd);
 	color:           var(--wi-fse-cta-text, #ffffff);
+	-webkit-text-fill-color: var(--wi-fse-cta-text, #ffffff);
 	font-size:       12px;
 	font-weight:     600;
 	cursor:          pointer;
@@ -1443,3 +1523,56 @@
 	-webkit-text-fill-color: inherit !important;
 }
 
+
+
+/* ─── #kontrast (Tobias 2026-10-26): Fehlerzeile immer dunkel auf hell ─────────
+ *
+ * Gemessen auf der gebauten Seite 99564: „First name required" stand weiss auf hellrosa,
+ * praktisch unsichtbar, waehrend andere Fehlerzeilen dunkel erschienen. Ursache ist die
+ * Kaskade: eine breitere Regel setzt color:#fff, und ohne !important auf einer hoeheren
+ * Spezifitaet gewinnt sie. Diese Regeln stehen bewusst am ENDE der Datei und tragen die
+ * volle Spezifitaet des Formulars, damit sie unabhaengig von der Theme-Reihenfolge greifen.
+ *
+ * Die leere Zeile bleibt display:none (kein reservierter Platz, kein Rand); Rand und
+ * Innenabstand entstehen erst mit .visible. Damit schliesst „please fill the required
+ * fields" nicht mehr in einem grossen Loch.
+ */
+.wi-sc-form-wrap .wi-optin-form .wiFormGroup > .wi-error-message,
+.wi-sc-form-wrap .wi-optin-form .wi-error-message,
+.wi-sc-form-wrap .wi-optin-form .wi-form-error {
+	display: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	color: #7f1d1d !important;
+	-webkit-text-fill-color: #7f1d1d !important;
+	background-color: transparent !important;
+}
+
+.wi-sc-form-wrap .wi-optin-form .wiFormGroup > .wi-error-message.visible,
+.wi-sc-form-wrap .wi-optin-form .wi-error-message.visible,
+.wi-sc-form-wrap .wi-optin-form .wi-form-error.visible {
+	display: block;
+	margin: 0.35em 0 0;
+	padding: 0.45em 0.6em;
+	border: 1px solid #fca5a5;
+	border-radius: 4px;
+	font-size: 0.95em;
+	line-height: 1.4;
+	background-color: #fef2f2 !important;
+	color: #7f1d1d !important;
+	-webkit-text-fill-color: #7f1d1d !important;
+}
+
+/* Der Text in der Animation und auf dem Anmeldeknopf ist eine Beschriftung, kein Inhalt:
+ * er darf sich nicht markieren lassen (blaue Auswahl im Screenshot vom 26.10.).
+ * Formularfelder bleiben selbstverstaendlich markierbar. */
+.wi-sc-form-wrap button,
+.wi-sc-form-wrap .wiButton,
+.wi-sc-form-wrap .wi-optin-submit,
+.wi-sc-form-wrap .wi-cta,
+.wi-sc-form-wrap .wi-cta-button,
+.wi-sc-form-wrap .wi-lp-cta {
+	-webkit-user-select: none;
+	user-select: none;
+}

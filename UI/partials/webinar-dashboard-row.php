@@ -36,8 +36,18 @@ $webinar_url  = add_query_arg(
 	),
 	admin_url( 'admin.php' )
 );
+
+// #Import-Handover (Tobias 2026-10-29, gemessen): eine Kampagne, die in eine andere importiert
+// wurde, sah in der Liste aus wie eine laufende. Der Gastgeber hat deshalb wochenlang an der alten
+// weitergearbeitet (10 statt 77). Sie wird jetzt gedämpft gezeigt, trägt ein Abzeichen mit dem
+// Nachfolger, und der ganze Eintrag führt in die Einstellungen des NEUEN Webinars.
+$wi_handover = function_exists( 'wi_campaign_handover' ) ? wi_campaign_handover( $campaign_id ) : array( 'successor_id' => 0 );
+$wi_is_handover = ( ! empty( $wi_handover['successor_id'] ) );
+if ( $wi_is_handover ) {
+	$webinar_url = (string) $wi_handover['successor_url'];
+}
 ?>
-			<div class="wi-webinar editableSectionHeading editableSectionHeadingDASH<?php echo $wi_is_locked ? ' wi-webinar--locked' : ''; ?>" webinarID="<?php echo absint( $campaign_id ); ?>" editsection="we_edit_webinar_settings" style="margin-right: 0px; margin-left: 0px;<?php echo $wi_is_locked ? 'opacity:0.55;' : ''; ?>">
+			<div class="wi-webinar editableSectionHeading editableSectionHeadingDASH<?php echo $wi_is_locked ? ' wi-webinar--locked' : ''; ?><?php echo $wi_is_handover ? ' wi-webinar--handover' : ''; ?>" webinarID="<?php echo absint( $campaign_id ); ?>" editsection="we_edit_webinar_settings" data-wi-successor="<?php echo $wi_is_handover ? absint( $wi_handover['successor_id'] ) : 0; ?>" style="margin-right: 0px; margin-left: 0px;<?php echo $wi_is_locked ? 'opacity:0.55;' : ''; ?><?php echo $wi_is_handover ? 'opacity:0.72;border-left:3px solid #dba617;' : ''; ?>">
 
 				<?php if ( $wi_is_locked ) : ?>
 				<span class="wi-webinar-row-locked" style="cursor:not-allowed;">
@@ -53,6 +63,29 @@ $webinar_url  = add_query_arg(
 							<span>
 								<?php $wi_display_title = ( is_object( $results2 ) && ! empty( $results2->webinarURLName2 ) ) ? $results2->webinarURLName2 : $row->appname; ?>
 								<span class="editableSectionWebinarTitle" title="<?php echo esc_attr( $wi_display_title ); ?>"><?php echo esc_html( $wi_display_title ); ?></span>
+								<?php if ( $wi_is_handover ) : ?>
+								<span class="wi-handover-badge" style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;border:1px solid #dba617;background:#fcf3d7;color:#8a6100;font-size:10px;font-weight:600;white-space:nowrap;vertical-align:1px;">
+									<?php
+									printf(
+										/* translators: %d: successor campaign id */
+										esc_html__( 'Imported into #%d', 'webinar-ignition' ),
+										absint( $wi_handover['successor_id'] )
+									);
+									?>
+								</span>
+								<?php endif; ?>
+								<?php if ( $wi_is_handover ) : ?>
+								<span class="editableSectionTitleSmall wi-handover-line" style="color:#8a6100;">
+									<?php
+									printf(
+										/* translators: 1: successor title, 2: number of registrants in the successor */
+										esc_html__( 'Taken over by %1$s. Registrants, links and emails run there (%2$d registrants). Clicking this entry opens it.', 'webinar-ignition' ),
+										esc_html( '' !== (string) $wi_handover['successor_title'] ? (string) $wi_handover['successor_title'] : '#' . absint( $wi_handover['successor_id'] ) ),
+										(int) $wi_handover['successor_leads']
+									);
+									?>
+								</span><br />
+								<?php endif; ?>
 								<span class="editableSectionTitleSmall"><strong><?php echo esc_html( $wi_is_ai_created_webinar ? __( 'AI-Created', 'webinar-ignition' ) : __( 'Created', 'webinar-ignition' ) ); ?>:</strong> <?php echo esc_html( $row->created ); ?><?php echo esc_html( function_exists( 'wi_admin_template_structure_suffix' ) ? wi_admin_template_structure_suffix( $campaign_id ) : ' (' . __( 'HC Legacy', 'webinar-ignition' ) . ')' ); ?></span>
 								<?php
 								$translations = isset( $wi_dashboard_translations ) && is_array( $wi_dashboard_translations ) ? $wi_dashboard_translations : array();
@@ -138,6 +171,8 @@ $webinar_url  = add_query_arg(
 							<i class="toggleIcon icon-lock icon-2x" title="<?php esc_attr_e( 'Locked until you choose a language', 'webinar-ignition' ); ?>"></i>
 						<?php elseif ( $wi_is_paused ) : ?>
 							<i class="toggleIcon icon-pause icon-2x" title="<?php esc_attr_e( 'Paused', 'webinar-ignition' ); ?>"></i>
+						<?php elseif ( $wi_is_handover ) : ?>
+							<i class="toggleIcon icon-share icon-2x" title="<?php echo esc_attr( sprintf( /* translators: %d: successor campaign id */ __( 'Imported into #%d', 'webinar-ignition' ), absint( $wi_handover['successor_id'] ) ) ); ?>"></i>
 						<?php elseif ( $results2 && is_object( $results2 ) && ! empty( $results2->webinar_status ) && ( 'draft' === $results2->webinar_status ) ) : ?>
 							<i class="toggleIcon icon-edit-sign icon-2x" title="<?php esc_attr_e( 'Draft', 'webinar-ignition' ); ?>"></i>
 						<?php else : ?>

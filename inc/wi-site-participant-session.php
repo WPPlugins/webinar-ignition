@@ -315,6 +315,20 @@ if ( ! function_exists( 'wi_participant_lead_is_foreign_for_current_host' ) ) {
 			return false;
 		}
 		$webinar_id = is_object( $webinar_data ) && ! empty( $webinar_data->id ) ? absint( $webinar_data->id ) : 0;
+		// Host-Test (2026-11-03): der Seiten-Administrator klickt einen echten Teilnehmerlink und
+		// will den Raum sehen. Er liest dieselbe Zeile ohnehin in der Registranten-Konsole, das
+		// Lesen ist für ihn also kein Geheimnis; gezählt wird sein Besuch trotzdem nicht
+		// (wi_ajax_skip_lead_status_write + wi_funnel_event_ajax). Die Ausnahme hängt an der Lid
+		// aus dem AUFRUF, nicht am Hash dieser Zeile: der ist nach dem Auflösen immer 40-hex und
+		// würde jeden Aufrufer freischalten, der eine fremde Zeile auflöst (Kalender-Export,
+		// inc/wi-frontend-functions.php). Sein eigener Lead bleibt ein echter Teilnehmer-Besuch,
+		// deshalb die E-Mail-Prüfung. Redakteure und die Rolle `webinarignition_host` bleiben
+		// gesperrt, und wi_participant_cookie_block_foreign_host() bleibt unverändert.
+		if ( function_exists( 'wi_request_is_admin_participant_test' )
+			&& wi_request_is_admin_participant_test()
+			&& ! ( function_exists( 'wi_lead_row_belongs_to_current_user' ) && wi_lead_row_belongs_to_current_user( $lead, $email ) ) ) {
+			return false;
+		}
 		return function_exists( 'wi_participant_identity_is_foreign_for_current_host' )
 			&& wi_participant_identity_is_foreign_for_current_host( array( 'email' => $email ), $webinar_id );
 	}

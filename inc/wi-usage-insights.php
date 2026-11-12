@@ -51,6 +51,11 @@ function wi_usage_insights_builder_signal( $event ) {
 /**
  * Whether usage insights may be sent from this site.
  *
+ * Tobias 2026-11-09: die Nutzungssignale sind Teil des Dienstes, nicht eine Werbe-Einwilligung.
+ * Deshalb haengt hier kein zweiter Haken mehr (wi_usage_insights_newsletter_allowed), sondern
+ * nur noch der lokale Ausschalter und das Verbundensein mit dem Dienst. Der Haken im
+ * Freemius-Fenster meint WebinarIgnition-Themen (Hilfe, Produkt-Updates, Angebote).
+ *
  * @return bool
  */
 function wi_usage_insights_is_enabled() {
@@ -62,17 +67,15 @@ function wi_usage_insights_is_enabled() {
 		return false;
 	}
 
-	if ( function_exists( 'wi_usage_insights_newsletter_allowed' ) && ! wi_usage_insights_newsletter_allowed() ) {
-		return false;
-	}
-
-	$consent = get_option( 'wi_usage_insights_consent', '' );
-
-	if ( 'legacy_default' === $consent || 'freemius' === $consent ) {
+	// Signale gehen nur von einer Seite, die mit dem Dienst verbunden ist: entweder ueber die
+	// Freemius-Registrierung oder ueber einen vorhandenen Lizenzschluessel. Der frueher hier
+	// stehende Zweig 'legacy_default' liess eine Seite allein wegen einer alten Migration
+	// senden, und das ist kein Verbundensein (Tobias 2026-11-09).
+	if ( function_exists( 'webinarignition_fs' ) && webinarignition_fs()->is_registered() ) {
 		return true;
 	}
 
-	if ( function_exists( 'webinarignition_fs' ) && webinarignition_fs()->is_registered() ) {
+	if ( function_exists( 'wi_ai_relay_license_key' ) && '' !== wi_ai_relay_license_key() ) {
 		return true;
 	}
 
@@ -100,6 +103,22 @@ function wi_usage_insights_license_plan() {
 	}
 
 	return 'free';
+}
+
+/**
+ * The channel this site was first reached through by the AI connector (Etappe 10).
+ *
+ * Set once, by inc/wi-mcp-server.php, from the `wi_channel` the connector sends with every
+ * request (`?src=chatgpt`, `claude`, `smithery`, …). Stored with autoload=false, so it costs
+ * nothing on ordinary page loads.
+ *
+ * This is the missing link between "someone found us in ChatGPT" and "someone bought":
+ * without it the Groundhogg contact only ever shows csv, Portal or Email in `lead_source`.
+ *
+ * @return string Sanitised channel label, or '' when this site has never been reached that way.
+ */
+function wi_usage_insights_channel() {
+	return sanitize_key( (string) get_option( 'wi_mcp_channel', '' ) );
 }
 
 /**
@@ -282,6 +301,14 @@ function wi_usage_insights_send_immediate( $event, array $props = array() ) {
 		unset( $payload['camtype'] );
 	}
 	unset( $payload['meta'] );
+
+	// Etappe 10: der Kanal, ueber den dieser Gastgeber gekommen ist. Nur wenn er bekannt ist —
+	// sonst bliebe im Webhook ein leeres Feld stehen, das wie "unbekannt" aussieht und jede
+	// Auswertung verzerrt. Der Wert ist ein Label (chatgpt, claude, …), kein Personenbezug.
+	$wi_channel = wi_usage_insights_channel();
+	if ( '' !== $wi_channel ) {
+		$payload['wi_channel'] = $wi_channel;
+	}
 
 	wp_remote_post(
 		$url,
@@ -470,11 +497,15 @@ function wi_usage_insights_on_checklist_changed( $campaign_id, $step_id, $done, 
 }
 
 /**
- * Freemius connect — link consent to opt-in.
+ * Freemius connect, link consent to opt-in.
+ *
+ * Tobias 2026-11-09 (Uebergabe Abschnitt 17): das Verbinden setzt keinen Ausstieg zurueck.
+ * Wer die Nutzungssignale abgeschaltet hat, bleibt abgeschaltet, auch wenn sich die Seite
+ * spaeter neu verbindet. Der Ausstieg wird nur noch durch den Gastgeber selbst aufgehoben,
+ * mit dem Schalter auf der Einstellungsseite.
  */
 function wi_usage_insights_on_freemius_connected() {
 	update_option( 'wi_usage_insights_consent', 'freemius', false );
-	delete_option( 'wi_usage_insights_opt_out' );
 }
 
 /**

@@ -57,6 +57,18 @@ if ( ! function_exists( 'wi_is_participant_cache_bypass_request' ) ) {
 			}
 		}
 
+		// Clean room URLs carry ?wi_state=live|replay|thankyou and no ?live/?webinar pair
+		// (wi-participant-urls.php). Without this the room, the replay and the thank-you page were
+		// cacheable whenever `lid` was missing or stripped from the link — measured 04.11.2026 with
+		// two clean lead links. Only the three real states count; a made-up value renders nothing
+		// special and must not disable the cache.
+		if ( ! empty( $_GET['wi_state'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$wi_state_value = sanitize_key( wp_unslash( (string) $_GET['wi_state'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( in_array( $wi_state_value, array( 'live', 'replay', 'thankyou' ), true ) ) {
+				return true;
+			}
+		}
+
 		// Grid / admin prefill queries render PII into HTML (optin-form-generate).
 		if ( isset( $_GET['register-now'] ) || isset( $_GET['artest'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			return true;
@@ -809,6 +821,129 @@ add_filter( 'default_option_jetpack_boost_ds_minify_js_excludes', 'wi_jetpack_bo
 // 9. Extra cache purge hooks — extends wi-asset-version.php via its action
 // ─────────────────────────────────────────────────────────────────────────────
 
+if ( ! function_exists( 'wi_campaign_public_urls' ) ) {
+	/**
+	 * The public URLs a campaign's participants open, for a per-URL cache purge.
+	 *
+	 * Only pages this campaign really owns: the registration page (permalink plus the
+	 * linked layout pages) and the thank-you page. External thank-you redirects are
+	 * somebody else's site and are never touched.
+	 *
+	 * @param object|int $campaign Campaign object, or its id.
+	 * @return string[] Absolute URLs, unique, in the order they were found.
+	 */
+	function wi_campaign_public_urls( $campaign ) {
+		if ( ! is_object( $campaign ) ) {
+			if ( ! class_exists( 'WebinarignitionManager' ) ) {
+				return array();
+			}
+			$campaign = WebinarignitionManager::webinarignition_get_webinar_data( absint( $campaign ) );
+		}
+		if ( ! is_object( $campaign ) ) {
+			return array();
+		}
+
+		$urls = array();
+
+		if ( ! empty( $campaign->webinar_permalink ) ) {
+			$urls[] = (string) $campaign->webinar_permalink;
+		}
+
+		$page_ids = array();
+		if ( ! empty( $campaign->default_registration_page ) ) {
+			$page_ids[] = absint( $campaign->default_registration_page );
+		}
+		if ( ! empty( $campaign->custom_registration_page ) ) {
+			foreach ( (array) $campaign->custom_registration_page as $page_id ) {
+				$page_ids[] = absint( $page_id );
+			}
+		}
+		if ( ! empty( $campaign->custom_registration_pages ) ) {
+			$slots = $campaign->custom_registration_pages;
+			if ( is_object( $slots ) ) {
+				$slots = get_object_vars( $slots );
+			}
+			foreach ( (array) $slots as $slot ) {
+				if ( is_object( $slot ) && ! empty( $slot->page_id ) ) {
+					$page_ids[] = absint( $slot->page_id );
+				} elseif ( is_array( $slot ) && ! empty( $slot['page_id'] ) ) {
+					$page_ids[] = absint( $slot['page_id'] );
+				}
+			}
+		}
+		if ( ! empty( $campaign->custom_thankyou_page ) ) {
+			$page_ids[] = absint( $campaign->custom_thankyou_page );
+		}
+
+		foreach ( array_unique( array_filter( $page_ids ) ) as $page_id ) {
+			$permalink = get_permalink( $page_id );
+			if ( is_string( $permalink ) && '' !== $permalink ) {
+				$urls[] = $permalink;
+			}
+		}
+
+		return array_values( array_unique( array_filter( $urls ) ) );
+	}
+}
+
+if ( ! function_exists( 'wi_purge_campaign_page_cache' ) ) {
+	/**
+	 * Drop the page cache of one campaign's participant pages.
+	 *
+	 * Measured on staging 2026-11-07 (campaign 99571): the term was written to the database
+	 * and an anonymous visitor still received the old HTML, because nothing in the write path
+	 * ever purged the page cache. The version-change purge (wi_cache_compat_extra_purge())
+	 * was the only purge in the plugin, so a saved campaign could stay invisible for the
+	 * whole cache TTL.
+	 *
+	 * ONE CALLER: wi_fresh_bump() in inc/wi-page-freshness.php. That function already runs on
+	 * every campaign write (`webinar_saved` and `updated_option`), moves the generation of our
+	 * own page copy and then calls this purge. A second hook here purged every save twice
+	 * (measured in review 2026-11-08), so there is none.
+	 *
+	 * The page-cache matrix itself also lives there (wi_fresh_purge_urls(): Breeze disk +
+	 * Varnish, LiteSpeed, WP Rocket, purge_post_cache) and is DELEGATED here, so a fix there
+	 * is a fix everywhere instead of two lists that drift. Only what that list does not cover
+	 * is added below.
+	 *
+	 * @param int|object $campaign Campaign id or data object.
+	 * @return bool True when at least one purge ran.
+	 */
+	function wi_purge_campaign_page_cache( $campaign ) {
+		$urls = wi_campaign_public_urls( $campaign );
+		if ( empty( $urls ) ) {
+			return false;
+		}
+
+		$purged = function_exists( 'wi_fresh_purge_urls' ) ? (bool) wi_fresh_purge_urls( $urls ) : false;
+
+		// SG Optimizer (SiteGround): one URL at a time, and not part of the shared list yet.
+		if ( function_exists( 'sg_cachepress_purge_cache' ) ) {
+			foreach ( $urls as $url ) {
+				sg_cachepress_purge_cache( $url );
+			}
+			$purged = true;
+		}
+
+		// Last resort for caches that only know one purge switch (WP Fastest Cache,
+		// WP-Optimize, NitroPack, Hummingbird, Cache Enabler, …): everything goes.
+		if ( ! $purged && function_exists( 'wi_cache_compat_extra_purge' ) ) {
+			wi_cache_compat_extra_purge();
+			$purged = true;
+		}
+
+		/**
+		 * Fires after the page cache of a campaign was purged.
+		 *
+		 * @param int|object $campaign Campaign id or object.
+		 * @param string[]   $urls     Purged URLs.
+		 */
+		do_action( 'wi_campaign_page_cache_purged', $campaign, $urls );
+
+		return $purged;
+	}
+}
+
 if ( ! function_exists( 'wi_cache_compat_extra_purge' ) ) {
 	/**
 	 * Called by wi_run_version_change_cache_purge() via wi_version_change_cache_purge.
@@ -958,6 +1093,107 @@ if ( ! function_exists( 'wi_asset_optimizer_is_protected_handle' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_optimizer_participant_request' ) ) {
+	/**
+	 * Participant request test that also works before the query exists.
+	 *
+	 * Optimizers read their settings very early (plugins_loaded), and a few of them cache the
+	 * option for the whole request. A decision that needs is_singular() would then answer "not a
+	 * participant page" forever. So this falls back to the query parameters that only appear on
+	 * participant URLs, which are readable from the first byte.
+	 *
+	 * @return bool
+	 */
+	function wi_optimizer_participant_request() {
+		if ( function_exists( 'wi_needs_participant_js_protection' ) && wi_needs_participant_js_protection() ) {
+			return true;
+		}
+
+		$early = array( 'lid', 'live', 'webinar', 'replay', 'confirmed', 'thankyou', 'preview', 'wi_state', 'wi_id', 'wi_ptab' );
+		foreach ( $early as $key ) {
+			if ( isset( $_GET[ $key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				return true;
+			}
+		}
+
+		return false;
+	}
+}
+
+if ( ! function_exists( 'wi_wpo_append_exclude_lines' ) ) {
+	/**
+	 * Append URL fragments to a WP-Optimize exclusion text field, without duplicates.
+	 *
+	 * @param mixed    $existing  Current field value (text, one entry per line).
+	 * @param string[] $fragments Fragments to add.
+	 * @return string
+	 */
+	function wi_wpo_append_exclude_lines( $existing, $fragments ) {
+		$lines = array_filter( array_map( 'trim', explode( "\n", (string) $existing ) ), 'strlen' );
+		foreach ( (array) $fragments as $fragment ) {
+			$fragment = trim( (string) $fragment );
+			if ( '' !== $fragment ) {
+				$lines[] = $fragment;
+			}
+		}
+
+		return implode( "\n", array_values( array_unique( $lines ) ) );
+	}
+}
+
+if ( ! function_exists( 'wi_wpo_minify_config_for_participants' ) ) {
+	/**
+	 * Keep personal room data out of WP-Optimize's combined files.
+	 *
+	 * Measured 04.11.2026 on the customer site that started this: the participant page contained
+	 * no `WI_HMS` at all, the data sat in
+	 * wp-content/cache/wpo-minify/…/wpo-minify-footer-18e10433.min.js with
+	 * `"userName":"Stefan"` and an old room code, and three different lead links loaded that one
+	 * file. The switch behind it is WP-Optimize's "merge inline extra css/js" (default: ON): it
+	 * appends `wp_add_inline_script(…, 'before')` and `…, 'after'` content of every processed
+	 * handle into the same shared file (minify/class-wp-optimize-minify-front-end.php, the
+	 * `$merge_inline_extra_css_js` branch around line 1151).
+	 *
+	 * Turning that off keeps every inline block where WordPress printed it, for this request only.
+	 * That covers all seven WI inline configurations at once (console, overlay, video, CTA,
+	 * auto-video, countdown, plus `webinarignition_stripe_js` and
+	 * `webinarignition_auto_video_inline_js`), including the next one somebody adds.
+	 *
+	 * WP-Optimize reads its settings through get_option('wpo_minify_config'), so this is the
+	 * documented lever; there is no hook inside the minifier for a single request.
+	 *
+	 * @param mixed    $config         Stored settings (array) or the default (false).
+	 * @param string[] $path_fragments WI URL fragments.
+	 * @return mixed
+	 */
+	function wi_wpo_minify_config_for_participants( $config, $path_fragments = array() ) {
+		if ( ! is_array( $config ) || ! wi_optimizer_participant_request() ) {
+			return $config;
+		}
+
+		// 1. Inline data stays inline. This is the leak: the shared file carried one viewer's
+		//    name and room code to every other visitor, and for a video token that means rights.
+		$config['merge_inline_extra_css_js'] = false;
+
+		// 2. Delay JS leaves the room, the countdown and the registration button dead for seconds.
+		$config['enable_delay_js'] = false;
+
+		// 3. No blanket defer on a participant page: deferring moves execution out of the
+		//    registered order, which is the one thing WI's scripts depend on (the same reason the
+		//    other optimizers in this file are excluded from deferring). 'individual' is
+		//    WP-Optimize's own value for "only scripts that ask for it"; defer_js() returns the tag
+		//    untouched for it (minify/class-wp-optimize-minify-front-end.php, defer_js()).
+		//
+		// WI files deliberately stay IN the bundle here. Measured 2026-08-13: concatenating WI's
+		// scripts is harmless. Excluding them from the bundle while jQuery stays inside it made the
+		// room page log "jQuery is not defined" (measured 04.11.2026 on staging), so the safe line
+		// is: bundle everything, keep the data out of the bundle.
+		$config['enable_defer_js'] = 'individual';
+
+		return $config;
+	}
+}
+
 if ( ! function_exists( 'wi_asset_optimizer_register_compat' ) ) {
 	/**
 	 * Hook the exclusion mechanism of each known optimizer.
@@ -1072,6 +1308,19 @@ if ( ! function_exists( 'wi_asset_optimizer_register_compat' ) ) {
 				return implode( ',', array_values( array_unique( array_merge( $existing, $wi_path_fragments ) ) ) );
 			}
 		);
+
+		// WP-Optimize (UpdraftPlus) — the plugin that actually broke the room on 04.11.2026, and
+		// until now the only optimizer in this file's family with no hook here at all. Its settings
+		// live in one option, and both filters below are read through get_option(), so they reach
+		// every place the minifier asks for them (bundling, inline merge, defer).
+		foreach ( array( 'option_wpo_minify_config', 'default_option_wpo_minify_config' ) as $wi_wpo_filter ) {
+			add_filter(
+				$wi_wpo_filter,
+				function ( $config ) use ( $wi_path_fragments ) {
+					return wi_wpo_minify_config_for_participants( $config, $wi_path_fragments );
+				}
+			);
+		}
 	}
 	add_action( 'init', 'wi_asset_optimizer_register_compat', 1 );
 }

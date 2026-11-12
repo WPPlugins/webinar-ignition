@@ -146,6 +146,16 @@ function wi_agent_fact_registry() {
 		// WebinarIgnition weiss, was noch zu tun ist. Auf der Empfangsseite hat der Array-Wert
 		// einen eigenen Zweig (wi_agent_handoff_to_session()).
 		'tasks'            => array( 'arg' => null, 'handoff' => true, 'error' => false, 'label' => __( 'Tasks', 'webinar-ignition' ), 'display' => 'text', 'panel' => false ),
+		// DIE TEILE EINES AUFTRAGS (Tobias 2026-11-09, "WORK IN PIECES"): ein Auftrag mit mehr
+		// als einem Schreibvorgang ist eine Liste von Teilen, die der Host in beliebiger
+		// Reihenfolge abarbeitet. Anders als 'tasks' ist das KEINE To-do-Liste fuer spaeter,
+		// sondern der laufende Auftrag: {id, label, state: planned|running|done|skipped}.
+		// Ein erledigter Teil bleibt mit state=done stehen (er ist der Fortschritt), er
+		// verschwindet nicht. panel bleibt false, weil die Liste einen EIGENEN Abschnitt hat
+		// (Mini: rechte Spalte, Studio: eigenes Akkordeon) und in der Ein-Zeilen-Anzeige nur
+		// als "Array" erschiene.
+		/* translators: name of the fact that holds the list of the running job's steps. */
+		'pieces'           => array( 'arg' => null, 'handoff' => true, 'error' => false, 'label' => __( 'Steps of this job', 'webinar-ignition' ), 'display' => 'text', 'panel' => false ),
 		// Echte Kunden-Zitate von der Referenz-Seite.
 		'testimonials'     => array( 'arg' => null, 'handoff' => false, 'error' => true, 'label' => __( 'References', 'webinar-ignition' ), 'display' => 'array' ),
 		// Drei Bonus-Antworten (je ein eigener Key — je ein anderer Leser).

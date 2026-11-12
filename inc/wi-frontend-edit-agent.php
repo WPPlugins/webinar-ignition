@@ -436,30 +436,36 @@ if ( ! function_exists( 'wi_frontend_edit_agent_permalinks' ) ) {
 
 if ( ! function_exists( 'wi_frontend_edit_agent_undo_available' ) ) {
 	/**
-	 * Prüfer-NIEDRIG-3 (2026-09-05): liegt auf dem Ziel-Post DIESER Seite ein text_draft-Undo-Stand
-	 * (post_meta `_wi_fea_text_draft_undo`), den der Revert wirklich zuruecksetzen koennte?
+	 * Prüfer-NIEDRIG-3 (2026-09-05): is there a text_draft undo state (post_meta
+	 * `_wi_fea_text_draft_undo`) on the target post of THIS page that the revert could really
+	 * restore?
 	 *
-	 * Der Host sieht die uebernommene Aenderung nach dem Reload auf der Teilnehmer-Seite — aber
-	 * der Undo-Knopf der Apply-Bubble ist mit dem Reload weg. Dieses Feld laesst die UI nach dem
-	 * Laden einen Reload-Undo anbieten. Aufloesung des Ziel-Posts exakt wie der Write-Pfad
-	 * (wi_fea_surface_post); der Clobber-Guard von wi_fea_revert_text_draft wird gespiegelt
-	 * (after === aktueller post_content), damit nie ein Knopf erscheint, der mit undo_stale
-	 * scheitert. Im Backend-Editor (surface 'editor') ist der Ziel-Post erst ueber den aktiven
-	 * Tab bekannt — dort bleibt das Feld false (der Apply-Bubble-Undo deckt den Editor ab).
+	 * The host sees the applied change after the reload on the participant page, but the undo
+	 * button of the apply bubble is gone with the reload. This field lets the UI offer a reload
+	 * undo after loading. The target post is resolved exactly like the write path
+	 * (wi_surface_post_id, falling back to wi_fea_surface_post), over the same five surfaces, so
+	 * the offered button never looks at another page than the revert does. The clobber guard of
+	 * wi_fea_revert_text_draft is mirrored (after === current post_content), so a button never
+	 * appears that would fail with undo_stale. In the backend editor (surface 'editor') the
+	 * target post is only known through the active tab: 'editor' is not in the whitelist, so the
+	 * field stays false there (the apply bubble undo covers the editor).
 	 *
-	 * @param int    $webinar_id Kampagnen-ID.
-	 * @param string $surface    registration|thankyou|webinar|editor.
+	 * @param int    $webinar_id Campaign id.
+	 * @param string $surface    registration|thankyou|webinar|replay|closed|editor.
 	 * @return bool
 	 */
 	function wi_frontend_edit_agent_undo_available( $webinar_id, $surface ) {
 		$surface = (string) $surface;
-		if ( ! in_array( $surface, array( 'registration', 'thankyou', 'webinar' ), true ) ) {
+		if ( ! in_array( $surface, array( 'registration', 'thankyou', 'webinar', 'replay', 'closed' ), true ) ) {
 			return false;
 		}
-		if ( ! function_exists( 'wi_fea_surface_post' ) ) {
+		if ( ! function_exists( 'wi_surface_post_id' ) && ! function_exists( 'wi_fea_surface_post' ) ) {
 			return false;
 		}
-		$post_id = wi_fea_surface_post( (int) $webinar_id, $surface );
+		$post_id = function_exists( 'wi_surface_post_id' ) ? (int) wi_surface_post_id( (int) $webinar_id, $surface ) : 0;
+		if ( $post_id < 1 && function_exists( 'wi_fea_surface_post' ) ) {
+			$post_id = (int) wi_fea_surface_post( (int) $webinar_id, $surface );
+		}
 		if ( $post_id < 1 ) {
 			return false;
 		}
@@ -628,7 +634,7 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 				// Support (Tobias 2026-09-12): freundliche erste Zeile auf der Support-/Übersichts-
 				// Fläche. Leer auf allen anderen Flächen — dort zeigt der Mini keine Begrüßung.
 				'supportIntro' => ( isset( $resolved['surface'] ) && 'overview' === $resolved['surface'] )
-					? __( 'Hi! I am your WebinarIgnition assistant. Ask me anything about the plugin, or tell me what you want to set up. If you prefer the written manual, it is at webinarignition.tawk.help.', 'webinar-ignition' )
+					? __( 'Hi! I am your WebinarIgnition assistant. Ask me anything about the plugin, or tell me what you want to set up.', 'webinar-ignition' )
 					: '',
 				// #HC-Migration-Usability (Tobias 2026-09-29): proactive HC opening. When this campaign
 				// is a legacy HC one, the Mini shows the migration offer the moment it opens (see the
@@ -646,6 +652,9 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 				'regUrl'    => esc_url_raw( $perm_links['reg'] ),
 				'tyUrl'     => esc_url_raw( $perm_links['ty'] ),
 				'roomUrl'   => esc_url_raw( $perm_links['room'] ),
+				// E3 (Tobias 2026-11-09): Basis fuer die lokalen Vendor-Skripte (pdf.js, JSZip),
+				// die erst beim ersten PDF/Office-Anhang geladen werden. Kein CDN (wp.org-Regel).
+				'assetsUrl' => WEBINARIGNITION_URL,
 				// sessionId ist die EIGENE Mini-Zeile (fea…u<uid>) — sie geht unveraendert ans JS:
 				// der Mini darf die geteilte Studio-Zeile fe<campaign_id> nicht mehr benutzen, sonst
 				// ueberschreiben sich die beiden Verlaeufe derselben Kampagne (Beleg: Store
@@ -675,6 +684,9 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 				// Mini keinen Banner (Default: kein Byte Unterschied). Traegt Text + fertige Chips,
 				// damit das JS nur rendert und nichts entscheidet.
 				'versionNotice' => wi_agent_version_notice(),
+				// Sperre haengt an der Bestaetigung (Tobias 2026-11-11): 'verified' | 'pending' | 'none'.
+				// Der Mini fragt nur nach, solange 'pending' steht, nicht bei jedem anderen Hinweis.
+				'agentState' => function_exists( 'wi_agent_site_connection_state' ) ? wi_agent_site_connection_state() : 'none',
 				'i18n'      => array(
 					'open'        => __( 'Edit webinar', 'webinar-ignition' ),
 					'title'       => __( 'Edit this webinar', 'webinar-ignition' ),
@@ -703,6 +715,22 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 					// Text erkannt und gesetzt hat. %s = Sprachname z. B. "Türkisch".
 					'micLangDetected' => __( 'I heard %s — set as your language. Speak again and it will be better.', 'webinar-ignition' ),
 					'micBraveFallback' => __( 'Live dictation is not available in this browser, so I will write your words down once you stop speaking.', 'webinar-ignition' ),
+					// E3 (Tobias 2026-11-09): Datei/PDF/Office/Bild in der Leiste des Mini-Agenten.
+					// Gleiche Worte wie im Studio (wi-agent-admin.js), damit beide Tueren gleich klingen.
+					'uploadReading'   => __( 'Reading %s…', 'webinar-ignition' ),
+					'uploadAdded'     => __( 'Added %s to the context below. Edit before you send.', 'webinar-ignition' ),
+					'uploadTooBig'    => __( '%s is too large (over 2 MB). Paste the key parts instead.', 'webinar-ignition' ),
+					'uploadUnsupported' => __( '%s is not a text file. Drop a .txt, .md, .csv or paste the text.', 'webinar-ignition' ),
+					'uploadImagePrivacy' => __( 'Your image goes to the AI service for analysis. Do not attach personal data such as contact lists or card numbers.', 'webinar-ignition' ),
+					'uploadImageTooBig' => __( '%s is over 5 MB. Please use a smaller image.', 'webinar-ignition' ),
+					'uploadImageUnsupported' => __( '%s is not a supported image.', 'webinar-ignition' ),
+					'uploadMaxImages' => __( 'Up to 5 images per message. Remove one first.', 'webinar-ignition' ),
+					'pdfReading'      => __( 'Reading the text in %s…', 'webinar-ignition' ),
+					'pdfNoText'       => __( '%s: no text found. It may be a scanned image PDF, so attach a screenshot instead.', 'webinar-ignition' ),
+					'officeReading'   => __( 'Reading %s…', 'webinar-ignition' ),
+					'officeNoText'    => __( 'No text found in %s.', 'webinar-ignition' ),
+					'removeFile'      => __( 'Remove file', 'webinar-ignition' ),
+					'removeImage'     => __( 'Remove image', 'webinar-ignition' ),
 					'error'       => __( 'Something went wrong. Please try again.', 'webinar-ignition' ),
 					// #relay-502 (Tobias 2026-09-25): the AI relay answering 5xx is a short
 					// overload, not a broken request — the JS retries once and then says this
@@ -715,9 +743,16 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 					'saveFailed'  => __( 'I could not save this conversation. The chat still works, but it may not be here after a reload.', 'webinar-ignition' ),
 					'thinking'    => __( 'Working…', 'webinar-ignition' ),
 					'taskWorking' => __( 'Working on:', 'webinar-ignition' ),
+					// TEILE (Tobias 2026-11-09): der Satz, den ein Tipp auf einen Schritt in den Chat
+					// schickt. Er nennt genau EINEN Teil, damit der Agent nur den ausfuehrt.
+					/* translators: 1: step number, 2: step label. */
+					'pieceRun'    => __( 'Step %1$d: %2$s. Only this step now, the others stay as they are.', 'webinar-ignition' ),
 					'applying'    => __( 'Applying your change…', 'webinar-ignition' ),
 					'appliedReload' => __( 'Applied — reloading to show it…', 'webinar-ignition' ),
 					'appliedDone' => __( 'Done — the change is saved. Reload to show it.', 'webinar-ignition' ),
+					// #E3b (Tobias 2026-11-07): das Angebot nach einem Faktenwechsel ist ein Chip,
+					// kein Absatz.
+					'rewriteTexts' => __( 'Re-write the texts', 'webinar-ignition' ),
 					'hardReload'  => __( 'Reload to show it', 'webinar-ignition' ),
 					// VERSIONS-GATE (Tobias 2026-10-15): sekundaerer Reload-Knopf im Versions-Banner.
 					// Nutzt denselben ?wi_refresh-Cache-Bust wie #hardreload (feaHardReload), damit
@@ -881,6 +916,14 @@ if ( ! function_exists( 'wi_frontend_edit_agent_render' ) ) {
 		$hl          = wi_frontend_edit_agent_module_headline( $resolved );
 		$title       = $hl['title'];
 		$close_label = __( 'Close', 'webinar-ignition' );
+		// GROSS/KLEIN (Tobias 2026-11-09): die Arbeitsflaeche fuer einen Auftrag mit mehreren
+		// Teilen. Klein bleibt der gewohnte 380px-Zettel; gross ist Chat links und Teile rechts.
+		/* translators: button that enlarges the floating assistant panel. */
+		$grow_label  = __( 'Enlarge', 'webinar-ignition' );
+		/* translators: button that shrinks the large floating assistant panel again. */
+		$shrink_label = __( 'Shrink', 'webinar-ignition' );
+		/* translators: heading of the right-hand column that lists the steps of a running job. */
+		$pieces_label = __( 'Your plan, step by step', 'webinar-ignition' );
 		// Support (Tobias 2026-09-12): die Support-Fläche fragt nicht nach einer Änderung,
 		// sondern lädt zum Fragen ein. Platzhalter + FAB-Symbol deshalb surface-abhängig.
 		$placeholder = ( 'overview' === $surface )
@@ -888,6 +931,33 @@ if ( ! function_exists( 'wi_frontend_edit_agent_render' ) ) {
 			: __( 'What would you like to change?', 'webinar-ignition' );
 		$fab_glyph   = ( 'overview' === $surface ) ? '&#63;' : '&#9998;';
 		$send_label  = __( 'Send', 'webinar-ignition' );
+
+		// E3 (Tobias 2026-11-09): die 8 zuletzt geaenderten Seiten, dieselbe Liste wie auf der
+		// Startseite und in der Studio-Startkarte. Serverseitig gerendert, damit der Klick ohne
+		// Netzwerk auskommt. Die Seite, auf der der Host gerade steht, faellt raus: ihr Text
+		// reist ohnehin schon als page_text mit (wi_agent_frontend_page_text).
+		$wi_fea_pages   = array();
+		$wi_fea_current = isset( $resolved['page_url'] ) ? (string) $resolved['page_url'] : '';
+		if ( function_exists( 'get_pages' ) ) {
+			$wi_fea_page_rows = get_pages(
+				array(
+					'post_status' => 'publish',
+					'number'      => 8,
+					'sort_column' => 'post_modified',
+					'sort_order'  => 'DESC',
+				)
+			);
+			foreach ( (array) $wi_fea_page_rows as $wi_fea_page_row ) {
+				$wi_fea_page_url = get_permalink( $wi_fea_page_row );
+				if ( ! is_string( $wi_fea_page_url ) || '' === $wi_fea_page_url || $wi_fea_page_url === $wi_fea_current ) {
+					continue;
+				}
+				$wi_fea_pages[] = array(
+					'title' => get_the_title( $wi_fea_page_row ),
+					'url'   => $wi_fea_page_url,
+				);
+			}
+		}
 
 		echo '<div id="wi-fea-root" class="wi-fea-root" hidden>';
 		echo '<button type="button" id="wi-fea-fab" class="wi-fea-fab" aria-label="' . esc_attr( $open_label ) . '" title="' . esc_attr( $open_label ) . '"><span aria-hidden="true">' . $fab_glyph . '</span></button>';
@@ -902,14 +972,56 @@ if ( ! function_exists( 'wi_frontend_edit_agent_render' ) ) {
 		$studio_url   = admin_url( 'admin.php?page=webinarignition-dashboard&id=' . (int) $resolved['webinar_id'] . '&wi_tab=tabAgent' );
 
 		echo '<div id="wi-fea-panel" class="wi-fea-panel" role="dialog" aria-label="' . esc_attr( $title ) . '" hidden>';
-		echo '<div class="wi-fea-head"><span class="wi-fea-head-title" id="wi-fea-head-title">' . esc_html( $title ) . '</span>';
+		echo '<div class="wi-fea-head">';
+		// GROSS/KLEIN oben links (Tobias 2026-11-09): der Blick landet zuerst dort, und der
+		// Zustand bleibt ueber das Neuladen (localStorage, dasselbe Muster wie offen/zu).
+		echo '<button type="button" id="wi-fea-max" class="wi-fea-max-btn" aria-pressed="false"'
+			. ' data-label-grow="' . esc_attr( $grow_label ) . '"'
+			. ' data-label-shrink="' . esc_attr( $shrink_label ) . '"'
+			. ' aria-label="' . esc_attr( $grow_label ) . '" title="' . esc_attr( $grow_label ) . '">'
+			. '<span aria-hidden="true">&#10530;</span></button>';
+		echo '<span class="wi-fea-head-title" id="wi-fea-head-title">' . esc_html( $title ) . '</span>';
 		if ( $has_campaign ) {
 			echo '<a id="wi-fea-studio" class="wi-fea-studio" href="' . esc_url( $studio_url ) . '" target="_blank" rel="noopener">' . esc_html( $studio_label ) . '</a>';
 		}
 		echo '<button type="button" id="wi-fea-close" class="wi-fea-close" aria-label="' . esc_attr( $close_label ) . '">&times;</button></div>';
+		// DIE ARBEITSFLAECHE (Tobias 2026-11-09): Chat und Teile-Spalte liegen in EINEM Koerper,
+		// damit die grosse Form sie nebeneinander stellen kann. Klein ist die Spalte unsichtbar
+		// (hidden), gross zeigt sie die Teile des laufenden Auftrags.
+		echo '<div class="wi-fea-body">';
 		echo '<div id="wi-fea-thread" class="wi-fea-thread" aria-live="polite"></div>';
+		echo '<aside id="wi-fea-side" class="wi-fea-side" aria-label="' . esc_attr( $pieces_label ) . '" hidden>';
+		echo '<div class="wi-fea-side__head">' . esc_html( $pieces_label ) . '</div>';
+		echo '<div class="wi-fea-side__list" id="wi-fea-pieces"></div>';
+		echo '</aside>';
+		echo '</div>';
 		echo '<div id="wi-fea-quote" class="wi-fea-quote" hidden><span id="wi-fea-quote-text" class="wi-fea-quote-text"></span><button type="button" id="wi-fea-quote-clear" class="wi-fea-quote-clear" aria-label="' . esc_attr__( 'Remove quote', 'webinar-ignition' ) . '">&times;</button></div>';
 		echo '<div class="wi-fea-composer">';
+		// E3 (Tobias 2026-11-09): dieselben Quellen wie die Startkarte im Studio, hier in der
+		// Leiste unter dem Feld. Jeder Knopf tut genau das, was er sagt — und nur, was dieser
+		// Endpunkt wirklich kann: Text/PDF/Office liest der Browser selbst und legt den Inhalt
+		// ins Feld, ein Bild reist als base64 im Turn mit (/agent/chat nimmt "images" fuer jede
+		// Flaeche), Link schreibt "https://" ins Feld und der Server oeffnet die Adresse
+		// (wi_agent_collect_url_refs, unabhaengig von der Flaeche), eigene Seite schreibt die
+		// Permalink-URL hinein, Sprechen startet das Mikrofon, das hier schon sitzt.
+		echo '<div class="wi-fea-sources" id="wi-fea-sources">';
+		echo '<button type="button" class="wi-fea-src" id="wi-fea-src-file" title="' . esc_attr__( 'Attach a file. Text, PDF, Word, a table or a picture is read with you.', 'webinar-ignition' ) . '"><span class="dashicons dashicons-paperclip" aria-hidden="true"></span>' . esc_html__( 'File', 'webinar-ignition' ) . '</button>';
+		echo '<button type="button" class="wi-fea-src" id="wi-fea-src-link" title="' . esc_attr__( 'Paste a link to your own page', 'webinar-ignition' ) . '"><span class="dashicons dashicons-admin-links" aria-hidden="true"></span>' . esc_html__( 'Link', 'webinar-ignition' ) . '</button>';
+		if ( ! empty( $wi_fea_pages ) ) {
+			echo '<button type="button" class="wi-fea-src" id="wi-fea-src-page" aria-expanded="false" aria-controls="wi-fea-src-pages" title="' . esc_attr__( 'Pick one of your pages and I read it with you', 'webinar-ignition' ) . '"><span class="dashicons dashicons-admin-page" aria-hidden="true"></span>' . esc_html__( 'Own page', 'webinar-ignition' ) . '</button>';
+		}
+		echo '<button type="button" class="wi-fea-src" id="wi-fea-src-speak" title="' . esc_attr__( 'Speak: record now, then it is written into the box.', 'webinar-ignition' ) . '"><span class="dashicons dashicons-microphone" aria-hidden="true"></span>' . esc_html__( 'Speak', 'webinar-ignition' ) . '</button>';
+		echo '</div>';
+		if ( ! empty( $wi_fea_pages ) ) {
+			echo '<div class="wi-fea-pages" id="wi-fea-src-pages" hidden>';
+			echo '<p class="wi-fea-pages__title">' . esc_html__( 'Pick a page, I read it with you:', 'webinar-ignition' ) . '</p>';
+			foreach ( $wi_fea_pages as $wi_fea_page ) {
+				echo '<button type="button" class="wi-fea-pages__item" data-url="' . esc_url( $wi_fea_page['url'] ) . '">' . esc_html( $wi_fea_page['title'] ) . '</button>';
+			}
+			echo '</div>';
+		}
+		echo '<input type="file" id="wi-fea-upload-input" class="wi-fea-upload-input" accept=".txt,.md,.markdown,.csv,.tsv,.json,.log,.rtf,.html,.htm,.xml,.yml,.yaml,text/*,image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif,.pdf,.docx,.pptx,.xlsx,.odt,.ods,.odp,application/pdf,text/plain,text/csv,text/markdown,text/html,application/rtf" hidden />';
+		echo '<div id="wi-fea-attachments" class="wi-fea-attachments" hidden aria-live="polite"></div>';
 		echo '<textarea id="wi-fea-input" class="wi-fea-input" rows="2" placeholder="' . esc_attr( $placeholder ) . '"></textarea>';
 		echo '<div class="wi-fea-actions">';
 		// Sprachwahl (Tobias 2026-09-14): der Mikrofon-Knopf bekommt einen kleinen Pfeil und ein

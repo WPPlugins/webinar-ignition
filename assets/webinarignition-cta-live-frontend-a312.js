@@ -2007,8 +2007,19 @@
             this.startupFetchTimer = null;
             this.overlayLayoutRaf = null;
             this.overlayFocusSeq = 110;
+            /** @type {number|null} sammelt settleVisibleCtaPane() je Schwung (#CTA-Reiter-leer). */
+            this.settlePaneTimer = null;
             /** @type {number|null} ms since epoch — last matching socket push from Node in this tab */
             this.lastInboundRelayAt = null;
+            /**
+             * Newest toggle_revision whose CTA CONTENT arrived through the relay push.
+             * The push is the one door for content (2026-11-12), so this is the only proof that
+             * the room has the new state. An older push is dropped, a missing one is reported.
+             * @type {number}
+             */
+            this.appliedCtaPushRevision = 0;
+            /** @type {Object.<string, number>} ctaId -> revision this tab is still waiting for */
+            this.expectedCtaPush = {};
 
             this.init();
         }
@@ -2027,6 +2038,20 @@
                 this.cleanSessionStorage();
             }
             this.setupEventHandlers();
+            // #CTA-Reiter-leer (2026-11-03): sichtbar wird die Leiste erst nach dem ersten
+            // Layout. Deshalb einmal nach dem Laden und nach jedem Drehen nachziehen, damit
+            // ein vorhandener CTA-Reiter nie ohne vorderen Reiter und ohne Inhalt bleibt.
+            if (allowCtaCore || mountHostChrome) {
+                const selfSettle = this;
+                $(window)
+                    .off('load.wiCtaSettle orientationchange.wiCtaSettle')
+                    .on('load.wiCtaSettle orientationchange.wiCtaSettle', function () {
+                        selfSettle.scheduleSettleVisibleCtaPane('window-ready');
+                    });
+                window.setTimeout(function () {
+                    selfSettle.scheduleSettleVisibleCtaPane('startup-settle');
+                }, 1200);
+            }
             if (mountHostChrome || allowCtaCore) {
                 this.ensureParticipantSidebarCollapseFlag();
                 this.initializeCTAControls();
@@ -3042,6 +3067,13 @@
                         this.recentLocalToggleAt[pendingKey] = Date.now();
                         this.pendingCtaGraceUntil[pendingKey] = Date.now() + this.ctaToggleGraceMs;
                         this.applyCtaBarState(ctaId, newState, { syncOverlay: true, source: 'local' });
+                        /* The content now comes through the ONE door: the relay push. The answer to
+                         * this click carries no CTA state any more (Tobias 2026-11-12), so the tab
+                         * that clicked cannot build an empty tab out of raw rows. When the push for
+                         * this revision does not arrive within 5 s, the room says so to the host
+                         * instead of staying silently blank. An offer that was off at page load is
+                         * built from the push too, because the push carries that row. */
+                        this.expectCtaPush(ctaId, rev);
                         if (newState === 'on') {
                             this.scheduleOverlayCtaFocus(ctaId);
                         }
@@ -3306,6 +3338,9 @@
                 $video.addClass('wi-col-lg-9').removeClass('wi-col-lg-12');
                 $toggle.addClass('sidebar-visible').removeClass('showOnVideo');
             }
+            // Erst jetzt ist der Reiter wirklich sichtbar: genau hier scheiterte die Auswahl
+            // vorher, und genau hier wird sie nachgeholt (#CTA-Reiter-leer, 2026-11-03).
+            this.scheduleSettleVisibleCtaPane('sidebar-revealed');
         }
 
         clearLiveSidebarEmptyState() {
@@ -4676,6 +4711,31 @@
                 openOffer + ' is available once Advanced iFrame is active, or use the CTA button below.</p></div>';
         }
 
+        /**
+         * Name part of one CTA tile in the host bar, without the slot number. The tab-name field
+         * in the console arrives pre-filled with the slot number, so a CTA that was never renamed
+         * carries "2" as its name (measured 2026-11-03, host room campaign 3, second CTA: the bar
+         * read "2. 2"). A name that only repeats the slot number adds nothing, so it counts as
+         * unnamed here.
+         */
+        ctaBarName(ctaId, tabText) {
+            const name = String(tabText == null ? '' : tabText).trim().replace(/^\d+\.\s*/, '');
+            if (name === '' || name === String(ctaId == null ? '' : ctaId).trim()) {
+                return '';
+            }
+            return name;
+        }
+
+        /**
+         * Whole tile label: "1. Videokurs …", and "2. CTA" when the CTA has no name of its own.
+         * Der Reiter-Titel in der Seitenleiste bleibt unberuehrt (dort steht weiter der eingetragene
+         * Name, bei Michael "2"), damit die Zuordnung der Reiter gleich bleibt.
+         */
+        ctaBarLabel(ctaId, tabText) {
+            const name = this.ctaBarName(ctaId, tabText);
+            return name === '' ? ctaId + '. CTA' : ctaId + '. ' + name;
+        }
+
         updateCTAControls(liveCtas) {
             const toggleContainer = $('#cta-toggle-container');
             // ALLE CTA-Kacheln stehen im Raum (Tobias 22.10.: "Leider fehlen die CTAs in der
@@ -4687,7 +4747,7 @@
             toggleContainer.find('.cta-toggle').each(function () {
                 const ctaId = $(this).data('cta-id');
                 const toggleBtn = $(this).find('.toggle-btn');
-                const tabText = toggleBtn.find('span').text().replace(/^\d+\.\s*/, '');
+                const tabText = toggleBtn.find('span').text().trim();
                 currentStates[ctaId] = {
                     position: toggleBtn.data('position'),
                     active: toggleBtn.hasClass('active'),
@@ -4704,7 +4764,10 @@
                     const cta = liveCtas[ctaId];
                     const isActive = cta.air_toggle === "on";
                     const positionText = cta.cta_position === 'overlay' ? 'overlay' : 'sidebar';
-                    const tabText = cta.tab_text || 'No tab found.';
+                    // Vergleich gegen denselben Text, den die Kachel anzeigt (Label mit Nummer),
+                    // sonst gilt eine Kachel ohne eigenen Namen bei jedem Abruf als geaendert und
+                    // die Leiste baut sich endlos neu.
+                    const tabText = this.ctaBarLabel(ctaId, cta.tab_text);
 
                     if (!currentStates[ctaId] ||
                         currentStates[ctaId].position !== positionText ||
@@ -4739,7 +4802,7 @@
                     const isNonPremiumCTA = !this.settings.isPremium && ctaId !== "1";
 
                     const positionText = cta.cta_position === 'overlay' ? 'overlay' : 'sidebar';
-                    const tab_text = cta.tab_text || 'No tab found.';
+                    const tab_text = this.ctaBarLabel(ctaId, cta.tab_text);
                     const positionIcon = this.getCtaPositionIconHtml(positionText);
                     const ctaIds = Object.keys(liveCtas);
                     const isLastCTA = ctaId === ctaIds[ctaIds.length - 1];
@@ -4750,7 +4813,7 @@
 
                     const toggleButton = `
                         <div class="cta-toggle ${isNonPremiumCTA ? 'non-premium-cta' : ''}" data-cta-id="${ctaId}">
-                            <button class="hide-show-cta-btn ${isNonPremiumCTA ? 'disabled-btn' : ''}" type="button" title="Hide/Show CTA" aria-label="Hide/Show CTA" style="display:inline-flex;align-items:center;justify-content:center;padding:4px;width:26px;height:26px;border:1px solid rgba(0,0,0,0.2);border-top-left-radius: 8px;border-bottom-left-radius: 8px;border-top-right-radius:0px;border-bottom-right-radius:0px; background:#fff;color:#111;cursor:${isNonPremiumCTA ? 'not-allowed' : 'pointer'};opacity:${isNonPremiumCTA ? '0.5' : '1'};">
+                            <button class="hide-show-cta-btn ${isNonPremiumCTA ? 'disabled-btn' : ''}" type="button" title="${((window.WEBINARIGNITION && window.WEBINARIGNITION.translations && window.WEBINARIGNITION.translations.hide_show_cta) || 'Hide/Show CTA')}" aria-label="${((window.WEBINARIGNITION && window.WEBINARIGNITION.translations && window.WEBINARIGNITION.translations.hide_show_cta) || 'Hide/Show CTA')}" style="display:inline-flex;align-items:center;justify-content:center;padding:4px;width:26px;height:26px;border:1px solid rgba(0,0,0,0.2);border-top-left-radius: 8px;border-bottom-left-radius: 8px;border-top-right-radius:0px;border-bottom-right-radius:0px; background:#fff;color:#111;cursor:${isNonPremiumCTA ? 'not-allowed' : 'pointer'};opacity:${isNonPremiumCTA ? '0.5' : '1'};">
                                 ${isActive ?
                             `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                                         <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z" fill="currentColor"/>
@@ -4762,8 +4825,8 @@
                             </button>
                             <button class="toggle-btn ${isActive ? 'active' : ''} ${isNonPremiumCTA ? 'disabled-btn' : ''}"
                                     style="padding: 5px 10px; background: ${isNonPremiumCTA ? '#ccc' : (isActive ? 'rgba(76,175,80,0.5)' : 'rgba(244,67,54,0.5)')}; 
-                                        color: white; border: none; border-top-left-radius: 0px;border-bottom-left-radius: 0px;${hasIframe ? 'border-top-right-radius:0px;border-bottom-right-radius:0px;' : 'border-top-right-radius:8px; border-bottom-right-radius:8px;'} cursor: ${isNonPremiumCTA ? 'not-allowed' : 'pointer'};opacity:${isNonPremiumCTA ? '0.5' : '1'};" aria-label="${wiEscapeHtmlAttr(ctaId + '. ' + tab_text)}" data-cta-num="${ctaId}" data-position="${positionText}" data-status="${isActive ? 'on' : 'off'}">
-                                        <span aria-hidden="true">${ctaId}. ${tab_text}</span>${positionIcon}
+                                        color: white; border: none; border-top-left-radius: 0px;border-bottom-left-radius: 0px;${hasIframe ? 'border-top-right-radius:0px;border-bottom-right-radius:0px;' : 'border-top-right-radius:8px; border-bottom-right-radius:8px;'} cursor: ${isNonPremiumCTA ? 'not-allowed' : 'pointer'};opacity:${isNonPremiumCTA ? '0.5' : '1'};" aria-label="${wiEscapeHtmlAttr(tab_text)}" title="${wiEscapeHtmlAttr(tab_text)}" data-cta-num="${ctaId}" data-position="${positionText}" data-status="${isActive ? 'on' : 'off'}">
+                                        <span aria-hidden="true">${tab_text}</span>${positionIcon}
                             </button>
                             ${hasIframe ? `
                                 <button class="cta-reload-btn ${isNonPremiumCTA ? 'disabled-btn' : ''}" type="button" title="Reload iframe" aria-label="Reload iframe" style="display:inline-flex;align-items:center;justify-content:center;padding:4px;width:26px;height:26px;border:1px solid rgba(0,0,0,0.2); border-top-right-radius: 8px;border-bottom-right-radius: 8px; border-top-left-radius: 0px; border-bottom-left-radius: 0px;background:#fff;color:#111;cursor:${isNonPremiumCTA ? 'not-allowed' : 'pointer'};opacity:${isNonPremiumCTA ? '0.5' : '1'};">
@@ -6017,6 +6080,84 @@
             wiBindCtaCopyContentReady();
         }
 
+        /**
+         * #CTA-Reiter-leer (Tobias 2026-11-03, generelle Lösung): "noch ohne Inhalt, aber CTA
+         * ist da". Ein frisch gebauter CTA-Reiter landet in einer Seitenleiste, die in diesem
+         * Moment noch als leer markiert ist; `ensureOneSidebarTabActive()` lief dort ins Leere
+         * (`li:visible` war noch falsch), also blieb KEIN Reiter vorn. Das Pane bleibt damit
+         * `display:none`, der Rahmen behält nur `data-wi-lazy-src` und die Fläche bleibt weiß,
+         * bis jemand den Reiter antippt.
+         *
+         * Diese eine Stelle repariert den Zustand unabhängig davon, WER ihn erzeugt hat
+         * (Seed, Poll, Socket, Wiederherstellung, Umschalten Empfänger/Host, Drehen des Geräts):
+         *   1. Ist gar kein Reiter vorn, den vordersten sichtbaren setzen (die bewusste Wahl
+         *      des Teilnehmers schützt `ensureOneSidebarTabActive()` selbst).
+         *   2. Den sichtbaren CTA-Inhalt füllen: `data-wi-lazy-src` wird zu `src`.
+         * Sie ersetzt keinen Reiter und keine Auswahl, sie stellt nur her, was sichtbar sein muss.
+         *
+         * @param {Object} options {source: string}
+         * @return {boolean} true, wenn ein sichtbarer Inhalt nachgeladen wurde.
+         */
+        settleVisibleCtaPane(options) {
+            options = options || {};
+            const $links = $('#webinarTabs a[data-toggle="tab"]');
+            if (!$links.length) {
+                return false;
+            }
+            // Ohne CTA-Reiter gibt es hier nichts zu schlichten. Das hält den Aufruf auf
+            // Countdown-, Danke- und Replay-Seiten und in Räumen ohne Angebot aus dem Weg.
+            if (!$('#webinarTabs li.wi-cta-tab a[data-toggle="tab"]').length) {
+                return false;
+            }
+            const $activeVisible = $links.filter(function () {
+                return $(this).hasClass('active') && $(this).closest('li').is(':visible');
+            });
+            if (!$activeVisible.length) {
+                this.ensureOneSidebarTabActive();
+            }
+            let filled = false;
+            const $front = $('#webinarTabs a[data-toggle="tab"].active').filter(function () {
+                return $(this).closest('li').is(':visible');
+            }).first();
+            if ($front.length) {
+                const href = $front.attr('href') || '';
+                if (href.charAt(0) === '#') {
+                    const $copy = $(href).find(wiCtaCopySelector()).first();
+                    if ($copy.length && !this.isContainerLoadedStable($copy)) {
+                        // Der sichtbare Reiter ist die Erlaubnis: hier darf der Rahmen laden.
+                        this.fixCtaIframePlaceholderSrc($copy, {
+                            source: options.source || 'settle-visible-pane',
+                            reason: 'pane-visible'
+                        });
+                        filled = true;
+                    }
+                }
+            }
+            this.hydrateVisibleCtaIframes();
+            if (filled && !this.wiCtaDeferHydrationBatch) {
+                wiScanVisibleCtaIframeLoading();
+            }
+            return filled;
+        }
+
+        /**
+         * Sammelt die Aufrufe von settleVisibleCtaPane() kurz, damit ein Schwung von Poll,
+         * Socket und Aufbau nicht dreimal dieselbe Fläche anfasst.
+         *
+         * @param {string} reason Kurzer Grund für den Trace.
+         * @return {void}
+         */
+        scheduleSettleVisibleCtaPane(reason) {
+            if (this.settlePaneTimer) {
+                window.clearTimeout(this.settlePaneTimer);
+            }
+            const self = this;
+            this.settlePaneTimer = window.setTimeout(function () {
+                self.settlePaneTimer = null;
+                self.settleVisibleCtaPane({ source: reason || 'scheduled' });
+            }, 60);
+        }
+
         bindParticipantPrefillOnContainer($container) {
             if (!$container || !$container.length || !this.shouldUseClientLeadPlaceholderFill()) {
                 return;
@@ -6767,6 +6908,26 @@
                         this.recordInboundFromNode();
                         return;
                     }
+                    /* Ein Umschalten kommt als `cta_updated` mit `action: 'cta_toggle_changed'` und
+                     * OHNE CTA-Stand. Der bisherige Weg fragte dann den Server nach den CTAs, und
+                     * diese Abfrage endet bei gesundem Relay sofort ohne Anfrage
+                     * (fetchLatestCTAs, Relay-Sperre) — der Raum zeigte den neuen Zustand also erst
+                     * nach dem Neuladen. Gemessen 2026-11-03 auf lebedeinenlebenstraum.com: Ereignis
+                     * kam an, Kachel und Reiter blieben 75 s unveraendert. Der neue Zustand steckt im
+                     * Ereignis selbst, deshalb wird er hier direkt angewendet statt nachgeladen. */
+                    if (payload && payload.action === 'cta_toggle_changed') {
+                        const wiToggleId = (payload.cta_id === undefined || payload.cta_id === '') ? '' : String(payload.cta_id);
+                        const wiToggleState = (payload.new_state === 'on' || payload.new_state === 'off') ? payload.new_state : '';
+                        if (wiToggleId && wiToggleState) {
+                            this.ctaTrace({ phase: 'inbound', source: 'socket-toggle-in-cta-updated', ctaId: wiToggleId, action: 'cta_toggle_changed', state: wiToggleState });
+                            this.handleCTAToggleChange(wiToggleId, wiToggleState, payload);
+                            this.recordInboundFromNode();
+                            return;
+                        }
+                        this.fetchLatestCTAs({ force: true, reason: 'toggle-without-state' });
+                        this.recordInboundFromNode();
+                        return;
+                    }
                     if (!hasScope) {
                         // Legacy broadcast without webinar id: refetch from WordPress for this page only.
                         this.fetchLatestCTAs({ force: true, reason: 'legacy-socket-broadcast' });
@@ -6927,8 +7088,17 @@
         }
 
         // Handle CTA updates from Socket.io
-        handleCTAsUpdate(liveCtas) {
-            liveCtas = this.mergePollLiveCtasForFreshToggles(liveCtas);
+        handleCTAsUpdate(liveCtas, opts) {
+            opts = opts || {};
+            /* A push that answers a toggle is the SERVER's state (Tobias 2026-11-12): the relay is
+             * the one door for content, so its row wins as it is. mergePollLiveCtasForFreshToggles()
+             * exists for the poll, which can arrive while a local click is still in the 4 s grace
+             * window and must not flip the tile back. On the push path that merge would write the
+             * tab's OLD air_toggle into the fresh row, so the offer the host just switched on would
+             * arrive as "off" again. Hence no merge when the push is authoritative. */
+            if (!opts.authoritative) {
+                liveCtas = this.mergePollLiveCtasForFreshToggles(liveCtas);
+            }
             this.syncCtaBarFromRemote(liveCtas, { source: 'socket' });
 
             const ctaIdsToUpdate = new Set();
@@ -7252,6 +7422,12 @@
                 clearTimeout(this.startupFetchTimer);
                 this.startupFetchTimer = null;
             }
+            // #CTA-Reiter-leer: das Nachziehen darf eine tote Instanz nicht überleben.
+            $(window).off('load.wiCtaSettle orientationchange.wiCtaSettle');
+            if (this.settlePaneTimer) {
+                window.clearTimeout(this.settlePaneTimer);
+                this.settlePaneTimer = null;
+            }
             this.stopMasterSwitchFallbackPolling();
 
             // Clear connection timeout
@@ -7323,6 +7499,10 @@
             meta = meta || {};
             const key = String(ctaId);
             this.ctaTrace({ phase: 'inbound', source: 'handleCTAToggleChange', ctaId: key, action: 'toggle-apply', state: newState });
+            /* Content first, and for EVERY client, including the one that clicked: the push is the
+             * one door for CTA content (Tobias 2026-11-12). The two short-circuits below only keep
+             * the clicking tab from fighting its own tile; they must not swallow the content. */
+            this.applyPushedCtaContent(key, meta);
             if (meta.origin_client_id && meta.origin_client_id === this.ctaClientId) {
                 return;
             }
@@ -7337,6 +7517,10 @@
                 const seededCta = window.liveCtas && window.liveCtas[key];
                 if (seededCta) {
                     this.buildCtaDomFromSeedIfMissing(key, Object.assign({}, seededCta, { air_toggle: 'on' }));
+                } else {
+                    /* Kein Seed: der CTA war beim Laden aus und fehlt deshalb in liveCtas. Ohne
+                     * Nachladen entsteht weder Reiter noch Flaeche (gemessen 2026-11-03). */
+                    this.fetchLatestCTAs({ force: true, reason: 'toggle-on-no-seed' });
                 }
             }
             this.applyCtaBarState(ctaId, newState, { syncOverlay: true, source: 'socket' });
@@ -7357,6 +7541,132 @@
                     this.applyStageFromPayload(ctaId, stageCta);
                 }
             }
+        }
+
+        /**
+         * Apply the CTA content that travelled with a relay push. Runs for every client, the
+         * clicking one included: host and participant read the SAME source (Tobias 2026-11-12).
+         * Returns true when the push carried content and it was applied.
+         */
+        applyPushedCtaContent(ctaId, meta) {
+            if (!meta) {
+                return false;
+            }
+            const oneRow = (meta.cta && typeof meta.cta === 'object') ? meta.cta : null;
+            const allRows = (meta.ctas && typeof meta.ctas === 'object' && Object.keys(meta.ctas).length) ? meta.ctas : null;
+            if (!oneRow && !allRows) {
+                return false;
+            }
+            const rev = meta.toggle_revision ? parseInt(meta.toggle_revision, 10) : 0;
+            if (rev && this.appliedCtaPushRevision && rev < this.appliedCtaPushRevision) {
+                this.ctaTrace({ phase: 'inbound', source: 'push-content', ctaId: ctaId, action: 'stale-push-dropped', state: String(rev) });
+                return false;
+            }
+            if (rev) {
+                this.appliedCtaPushRevision = rev;
+            }
+            const key = String(ctaId);
+            window.liveCtas = window.liveCtas || {};
+            if (oneRow) {
+                /* ONE built row: merge it into what this tab already has, then apply the set as it
+                 * stands. The relay refuses bodies above 100 KiB, so a full snapshot cannot travel
+                 * on a webinar with many offers (2026-11-12). A row this tab did not have yet (the
+                 * offer was off at page load) is created right here, which is the case that used
+                 * to end in an empty tab. Everything else stays as the tab already had it. */
+                window.liveCtas[key] = Object.assign({}, window.liveCtas[key] || {}, oneRow);
+                this.handleCTAsUpdate(window.liveCtas, { authoritative: true });
+            } else {
+                this.handleCTAsUpdate(allRows, { authoritative: true });
+            }
+            this.markCtaPushSeen(rev);
+            return true;
+        }
+
+        /**
+         * Remember that this tab waits for the content push of one toggle. The 5 s check is display
+         * only: no second way to load content, no reload. It exists so the host SEES a dead relay
+         * instead of staring at an empty offer (Tobias 2026-11-12).
+         */
+        expectCtaPush(ctaId, rev) {
+            const key = String(ctaId);
+            if (!rev) {
+                return;
+            }
+            this.expectedCtaPush[key] = rev;
+            window.setTimeout(() => {
+                if (this.expectedCtaPush[key] !== rev) {
+                    return;
+                }
+                if ((this.appliedCtaPushRevision || 0) >= rev) {
+                    delete this.expectedCtaPush[key];
+                    return;
+                }
+                this.notifyHostCtaPushMissing();
+            }, 5000);
+        }
+
+        /**
+         * A content push arrived. It is a full snapshot, so it settles every expectation up to its
+         * revision. When nothing is outstanding any more, the host notice goes away by itself.
+         */
+        markCtaPushSeen(rev) {
+            const map = this.expectedCtaPush || {};
+            Object.keys(map).forEach((key) => {
+                if (!rev || map[key] <= rev) {
+                    delete map[key];
+                }
+            });
+            if (Object.keys(map).length === 0) {
+                $('#wi-cta-push-missing-notice').remove();
+            }
+        }
+
+        /**
+         * One quiet line for the HOST when the push for his own toggle did not arrive in 5 s, with
+         * the relay status beside it (same strings as the relay tooltip). Participants never see
+         * it. Display only, the 30 s poll stays the last net.
+         */
+        notifyHostCtaPushMissing() {
+            if (!this.isAdminLiveRoom()) {
+                return;
+            }
+            const T = (window.WEBINARIGNITION && window.WEBINARIGNITION.translations) ? window.WEBINARIGNITION.translations : {};
+            const text = T.cta_live_push_missing
+                || 'The content of this offer did not arrive through the relay within 5 seconds. Participants see it with the next refresh, at most 30 seconds.';
+            const tip = window.WEBINARIGNITION && window.WEBINARIGNITION.wi_node_relay_tip;
+            const fb = this.relayTipStringsFallback();
+            const st = (tip && tip.strings) ? Object.assign({}, fb, tip.strings) : fb;
+            let status = this.getNodeRelayConnectionLabel();
+            if (this.lastInboundRelayAt) {
+                try {
+                    status += ', ' + (st.last_inbound || 'Last push (this tab)') + ': ' + new Date(this.lastInboundRelayAt).toLocaleString();
+                } catch (e) {
+                    // A locale without toLocaleString support keeps the plain connection label.
+                }
+            }
+            $('#wi-cta-push-missing-notice').remove();
+            const $notice = $('<div id="wi-cta-push-missing-notice" role="status"></div>').css({
+                position: 'fixed', left: '50%', bottom: '18px', transform: 'translateX(-50%)',
+                background: 'rgba(20,20,20,0.92)', color: '#fff', padding: '10px 14px',
+                borderRadius: '6px', fontSize: '13px', lineHeight: '1.45', maxWidth: '560px',
+                zIndex: 9998, display: 'flex', alignItems: 'flex-start', gap: '10px'
+            });
+            const $body = $('<div></div>').css({ flex: '1 1 auto' });
+            $('<div></div>').text(text).appendTo($body);
+            $('<div></div>').css({ opacity: '0.75', marginTop: '4px' }).text(status).appendTo($body);
+            $body.appendTo($notice);
+            $('<button type="button" aria-label="Close"></button>')
+                .text('×')
+                .css({
+                    flex: '0 0 auto', border: '0', background: 'transparent', color: '#fff',
+                    fontSize: '16px', lineHeight: '1', cursor: 'pointer', padding: '0 2px'
+                })
+                .on('click', () => $notice.remove())
+                .appendTo($notice);
+            $('body').append($notice);
+            window.setTimeout(() => {
+                $notice.fadeOut(300, () => $notice.remove());
+            }, 30000);
         }
 
 
@@ -7415,6 +7725,12 @@
             }
             liveCtas = this.mergePollLiveCtasForFreshToggles(liveCtas);
             this.syncCtaBarFromRemote(liveCtas, { source: 'poll', toggle_revision: pollRevision });
+            /* The 30 s poll is the last net: a payload with this revision IS the content, so
+             * whatever this tab still waited for is settled and the host's notice goes away.
+             * Its own behaviour is untouched; only the notice is affected. */
+            if (this.expectedCtaPush && Object.keys(this.expectedCtaPush).length && pollRevision) {
+                this.markCtaPushSeen(pollRevision);
+            }
 
             const ctaIdsToUpdate = new Set();
             const currentCTAs = {};
@@ -8075,6 +8391,8 @@
             }
             this.revealLiveSidebarFromEmpty();
             this.syncSidebarToggleFromVisibleTabs();
+            // Ein Reiter ohne vorderen Reiter heißt: weiße Fläche. Nach jedem Bau nachziehen.
+            this.scheduleSettleVisibleCtaPane('outer-cta-built');
         }
 
         updateExistingTabs(ctaId, cta, tabText, btnColorA) {
@@ -8850,6 +9168,7 @@ if (!this.isOverlayManuallyHidden(ctaId, cta)) {
 			// lowest active CTA slot becomes the front tab on room entry.
 			if (this.wiCtaPassiveApply && (this.hasActiveVisibleCtaTab() || this.getUserPickedActiveTab().length)) {
 				this.syncSidebarToggleArrowState();
+				this.scheduleSettleVisibleCtaPane('outer-cta-passive');
 				return true;
 			}
 
@@ -8870,6 +9189,7 @@ if (!this.isOverlayManuallyHidden(ctaId, cta)) {
 			}
 
 			this.syncSidebarToggleArrowState();
+			this.scheduleSettleVisibleCtaPane('outer-cta-shown');
 			return true;
 		}
 

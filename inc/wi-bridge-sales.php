@@ -334,7 +334,119 @@ function wi_bridge_sales_totals_transient_key( $campaign_id ) {
 }
 
 /**
+ * Der eine Zwischenspeicher dieses Requests: Schluessel ist der Prefix, Wert die dekodierten
+ * Zeilen. Ein leeres Array heisst "schon gefragt, nichts da", damit ein Prefix ohne Zeilen nicht
+ * bei jedem Aufruf erneut die Options-Tabelle abfragt. Rueckgabe per Referenz, weil Fuellen
+ * (`wi_bridge_sales_prime()`) und Lesen (`wi_bridge_sales_rows()`) denselben Speicher brauchen.
+ *
+ * @return array<string,array[]>
+ */
+function &wi_bridge_sales_rows_cache_ref() {
+	static $wi_bridge_rows_cache = array();
+	return $wi_bridge_rows_cache;
+}
+
+/**
+ * Welcher Prefix gehoert zu einem Option-Namen? Der laengste passende gewinnt, damit
+ * `wi_bridge_sale_7_` nicht die Zeile `wi_bridge_sale_70_...` mitschluckt.
+ *
+ * @param string   $option_name Option name as read from the options table.
+ * @param string[] $prefixes    Prefixes of the query this name came from.
+ * @return string Matching prefix, '' when none matches.
+ */
+function wi_bridge_sales_matching_prefix( $option_name, $prefixes ) {
+	$option_name = (string) $option_name;
+	$best        = '';
+	if ( '' === $option_name ) {
+		return $best;
+	}
+	foreach ( (array) $prefixes as $prefix ) {
+		$prefix = (string) $prefix;
+		if ( '' === $prefix || strlen( $prefix ) <= strlen( $best ) ) {
+			continue;
+		}
+		if ( 0 === strpos( $option_name, $prefix ) ) {
+			$best = $prefix;
+		}
+	}
+	return $best;
+}
+
+/**
+ * Holt die Zeilen vieler Prefixe in EINER Abfrage und legt sie im Request-Zwischenspeicher ab.
+ *
+ * Die Anzeige braucht je Kampagne zwei Prefixe (Sale und Refund). Ohne dieses Vorholen fragt
+ * jede gezeichnete Zeile zweimal mit LIKE die ganze Options-Tabelle ab. Mehr als 200 Prefixe je
+ * Abfrage werden in mehreren Abfragen geholt, der Aufruf bleibt derselbe.
+ *
+ * @param string[] $prefixes Option name prefixes (already campaign-scoped).
+ * @return void
+ */
+function wi_bridge_sales_prime( $prefixes ) {
+	global $wpdb;
+
+	if ( ! is_object( $wpdb ) || ! is_array( $prefixes ) ) {
+		return;
+	}
+
+	$wi_bridge_rows_cache = &wi_bridge_sales_rows_cache_ref();
+
+	$todo = array();
+	foreach ( $prefixes as $prefix ) {
+		$prefix = (string) $prefix;
+		if ( '' === $prefix || array_key_exists( $prefix, $wi_bridge_rows_cache ) || isset( $todo[ $prefix ] ) ) {
+			continue;
+		}
+		$todo[ $prefix ] = $prefix;
+	}
+	if ( empty( $todo ) ) {
+		return;
+	}
+
+	foreach ( array_chunk( array_values( $todo ), 200 ) as $chunk ) {
+		$where = array();
+		$likes = array();
+		foreach ( $chunk as $prefix ) {
+			$where[] = 'option_name LIKE %s';
+			$likes[] = $wpdb->esc_like( $prefix ) . '%';
+		}
+		$sql = "SELECT option_name, option_value FROM {$wpdb->options} WHERE " . implode( ' OR ', $where );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
+		$raw = $wpdb->get_results( $wpdb->prepare( $sql, $likes ) );
+
+		if ( is_array( $raw ) ) {
+			foreach ( $raw as $found_row ) {
+				$name = isset( $found_row->option_name ) ? (string) $found_row->option_name : '';
+				$hit  = wi_bridge_sales_matching_prefix( $name, $chunk );
+				if ( '' === $hit ) {
+					continue;
+				}
+				$row = maybe_unserialize( isset( $found_row->option_value ) ? $found_row->option_value : '' );
+				if ( ! is_array( $row ) ) {
+					continue;
+				}
+				if ( ! isset( $wi_bridge_rows_cache[ $hit ] ) ) {
+					$wi_bridge_rows_cache[ $hit ] = array();
+				}
+				$wi_bridge_rows_cache[ $hit ][] = $row;
+			}
+		}
+
+		// Auch die Prefixe ohne Zeile merken, sonst fragt der naechste Aufruf wieder die Datenbank.
+		foreach ( $chunk as $prefix ) {
+			if ( ! array_key_exists( $prefix, $wi_bridge_rows_cache ) ) {
+				$wi_bridge_rows_cache[ $prefix ] = array();
+			}
+		}
+	}
+}
+
+/**
  * All stored rows for one campaign under an option prefix.
+ *
+ * Die Zeilen kommen aus dem Zwischenspeicher dieses Requests: beim ersten Aufruf wird gefragt
+ * und gemerkt, jeder weitere Aufruf mit demselben Prefix antwortet ohne Abfrage. Gefuellt wird
+ * der Speicher auch von `wi_bridge_sales_prime()`, das viele Prefixe auf einmal holt.
  *
  * @param string $prefix Option name prefix (already campaign-scoped).
  * @return array[] Decoded rows.
@@ -342,23 +454,17 @@ function wi_bridge_sales_totals_transient_key( $campaign_id ) {
 function wi_bridge_sales_rows( $prefix ) {
 	global $wpdb;
 
-	if ( ! is_object( $wpdb ) || '' === (string) $prefix ) {
+	$prefix = (string) $prefix;
+	if ( ! is_object( $wpdb ) || '' === $prefix ) {
 		return array();
 	}
-	$like = $wpdb->esc_like( (string) $prefix ) . '%';
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-	$raw = $wpdb->get_col( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name LIKE %s", $like ) );
 
-	$rows = array();
-	if ( is_array( $raw ) ) {
-		foreach ( $raw as $value ) {
-			$row = maybe_unserialize( $value );
-			if ( is_array( $row ) ) {
-				$rows[] = $row;
-			}
-		}
+	$wi_bridge_rows_cache = &wi_bridge_sales_rows_cache_ref();
+	if ( ! array_key_exists( $prefix, $wi_bridge_rows_cache ) ) {
+		wi_bridge_sales_prime( array( $prefix ) );
 	}
-	return $rows;
+
+	return isset( $wi_bridge_rows_cache[ $prefix ] ) ? $wi_bridge_rows_cache[ $prefix ] : array();
 }
 
 /**

@@ -5833,13 +5833,18 @@ fieldset[disabled] .wiFormControl{
   outline-offset: 2px;
 }.wi-mb-2{
   margin-bottom: 2px !important;
-}.wi-error-message{
+}/* #kontrast (Tobias 2026-10-26): dunkle Schrift auf hellem Grund statt weiss auf rot.
+ * Weiss auf #f72a1b liegt bei 4,0:1 und damit unter 4,5:1; dunkles Rot auf hellem Rosa
+ * liegt bei rund 9:1. Gilt fuer jede Seite, die diese Datei laedt. */
+.wi-error-message{
   display: none;
   font-size: 0.875rem;
-  background: #f72a1b;
-  color: #fff;
-  padding: 0px 4px;
-  border-radius: 2px;
+  background: #fef2f2;
+  color: #7f1d1d;
+  -webkit-text-fill-color: #7f1d1d;
+  border: 1px solid #fca5a5;
+  padding: 2px 6px;
+  border-radius: 4px;
   font-weight: 500;
 }.wiFormRadio.disabled label,
 .wiFormCheckbox.disabled label,
@@ -7480,6 +7485,17 @@ body#webinarignition.webinar_page #webinarContent.wi-room-fill .webinarVideoCtaC
   right: 0px !important;
 }
 
+/* An overlay CTA panel that is placed absolutely starts at the TOP of the video area, never at its
+   bottom edge. The partial webinar-overlay-cta.php sets `bottom: 0 !important` with height:auto, so
+   the panel grows upward from the bottom: in a short column (console preview, admin preview) it then
+   begins at the very bottom and is half out of sight (Tobias, 05.11.2026: "fängt irgendwie ganz
+   unten an ... kann man ihn nicht sehen als Admin"). The room layout renders this panel as
+   position:relative (in flow), so the room keeps exactly the look it has today. */
+.Test_Class_HOLA.additional_autoaction_item.timedUnderArea.timedUnderAreaOverlay.wi-cta-tab{
+  top: 0 !important;
+  bottom: auto !important;
+}
+
 /* Small Devices, Tablets */
 @media only screen and (max-width: 992px) {
   /* #webinarTabsContent{
@@ -8572,6 +8588,38 @@ body#webinarignition.webinar_page #wi-live-qa-admin-toggle-slot .wi-live-master-
   line-height: 1.2 !important;
 }#cta-toggle-container .cta-toggle .toggle-btn span{
   line-height: 1.2;
+}
+
+/* #A-CTA-BAR-TRUNC (Tobias 2026-11-03): der Name beginnt VORN und wird HINTEN mit "…" gekuerzt,
+ * Positions-Icon (Sidebar/Overlay) und Lade-Knopf bleiben HINTEN und liegen nie ueber dem Text.
+ * Gemessen am Host-Raum (Kampagne 3, 1440 px, CTA 1 "1. Videokurs Navigation mit Locus Map und
+ * BaseCamp Daten"): .toggle-btn war inline-flex mit justify-content:center, der 468 px breite Text
+ * stand in max-width:200px + overflow:hidden, also wurde er BEIDSEITIG abgeschnitten ("gation Mit
+ * Locus Map Und"), begann mitten im Wort und lief unter Auge (30 px) und Lade-Knopf (30 px) durch;
+ * das Positions-Icon schrumpfte durch flex-shrink auf 0 px Breite. Kein "…", weil text-overflow auf
+ * dem Button steht und nicht auf dem Span darin (ein Flex-Kind schrumpft ausserdem nie unter seine
+ * min-content-Breite, solange min-width:auto gilt).
+ * Jetzt packt der Button von links, der Text ist das EINZIGE Element, das schrumpft (min-width:0 +
+ * Ellipse), die beiden Icons behalten ihren Platz. Kurzer Text beginnt ebenfalls vorn.
+ * Vorher/Nachher: wi-bar5-live-desktop.png / wi-bar5-fixjs-desktop.png (Playwright, echter Host-Raum). */
+body#webinarignition.webinar_page #cta-toggle-container .cta-toggle .toggle-btn{
+  justify-content: flex-start !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+body#webinarignition.webinar_page #cta-toggle-container .cta-toggle .toggle-btn > span{
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  text-align: left !important;
+}
+body#webinarignition.webinar_page #cta-toggle-container .cta-toggle .toggle-btn .wi-cta-position-icon{
+  flex: 0 0 auto !important;
+  min-width: 15px !important;
+  width: 15px !important;
+  height: 15px !important;
 }
 
 /* Admin-only: Node relay status (hover / focus on "i" only — not the chat toggle). */.wi-node-relay-admin-wrap{

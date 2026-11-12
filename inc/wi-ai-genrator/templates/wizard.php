@@ -113,6 +113,9 @@ if (!defined('ABSPATH')) exit;
                     <?php echo wi_icon( 'bot' ); ?> <?php echo esc_html( wi_strip_emoji( _x( '🤖 Generate Webinar Content' , 'admin_ui', 'webinar-ignition') ) ); ?>
                 </button>
 
+                <?php // Meldung des Relays (Verbindung, Lizenz, Update), gefuellt vom Skript, Styling aus dem Stylesheet. ?>
+                <div id="wi-ai-notice" class="wi-ai-notice" hidden aria-live="polite"></div>
+
                 <div id="wi-loading" style="display: none; margin-top: 20px; text-align: center;">
                     <div class="wi-spinner"></div>
                     <p><?php echo esc_html( _x( 'Analyzing content & generating your webinar... (this may take 30-60 seconds)' , 'admin_ui', 'webinar-ignition') ); ?></p>

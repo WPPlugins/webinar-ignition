@@ -189,6 +189,15 @@
 				utmAll = [];
 			}
 		}
+		// #LinkCode: value => the host's own source text, for the chip tooltip.
+		var utmLabels = {};
+		if (utmWrap) {
+			try {
+				utmLabels = JSON.parse(utmWrap.getAttribute('data-utm-labels') || '{}') || {};
+			} catch (e) {
+				utmLabels = {};
+			}
+		}
 		var utmActive = [];
 		function utmLow(s) { return String(s == null ? '' : s).toLowerCase(); }
 		// #A1FDKEEPRANGE: the arguments a UTM chip toggle must re-send so the current view
@@ -264,7 +273,8 @@
 					numEl.textContent = fmtNum(nums.visitors) + ' · ' + fmtNum(nums.reg);
 					chip.appendChild(numEl);
 					var tpl = (cfg.i18n && cfg.i18n.utmChipTitle) || 'All time: %1$s visitors · %2$s registered';
-					chip.title = tpl.replace('%1$s', fmtNum(nums.visitors)).replace('%2$s', fmtNum(nums.reg));
+					var lbl = utmLabels[String(key).toLowerCase()] || '';
+					chip.title = (lbl ? lbl + '\n' : '') + tpl.replace('%1$s', fmtNum(nums.visitors)).replace('%2$s', fmtNum(nums.reg));
 				} else {
 					chip.textContent = key;
 				}

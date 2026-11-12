@@ -89,7 +89,40 @@ if ( ! function_exists( 'wi_lead_lookup_canonical' ) ) {
 				),
 				OBJECT
 			);
-			return is_object( $row ) ? ( function_exists( 'wi_hydrate_lead_row_for_display' ) ? wi_hydrate_lead_row_for_display( $row, $webinar_data ) : $row ) : null;
+			if ( is_object( $row ) ) {
+				return function_exists( 'wi_hydrate_lead_row_for_display' ) ? wi_hydrate_lead_row_for_display( $row, $webinar_data ) : $row;
+			}
+			// #Import-Bruecke (Tobias 2026-10-29, measured on webinarignition.com): a participant who
+			// registered on the HARD-CODED campaign carries that campaign's lead hash forever, and
+			// every mail of that campaign keeps sending it. After the HC -> GB import the page belongs
+			// to the new campaign, so the hash was "unknown" here and the room turned into the
+			// sign-up form ("This link is no longer valid"). The import memory knows which campaign
+			// was taken over by which; the lookup follows that map ONE-DIRECTIONALLY (successor looks
+			// into its sources, never the other way round) and only for an exact hash match.
+			if ( function_exists( 'wi_hc_import_sources' ) && class_exists( 'WebinarignitionManager' ) ) {
+				foreach ( wi_hc_import_sources( $webinar_id ) as $wi_src_id ) {
+					$wi_src_data = WebinarignitionManager::webinarignition_get_webinar_data( (int) $wi_src_id );
+					if ( ! is_object( $wi_src_data ) ) {
+						continue;
+					}
+					$wi_src_auto  = WebinarignitionManager::webinarignition_is_auto_webinar( $wi_src_data );
+					$wi_src_table = $wpdb->prefix . ( $wi_src_auto ? 'webinarignition_leads_evergreen' : 'webinarignition_leads' );
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					$wi_src_row = $wpdb->get_row(
+						$wpdb->prepare(
+							'SELECT * FROM `' . $wi_src_table . '` WHERE app_id = %d AND hash_ID = %s LIMIT 1',
+							(int) $wi_src_id,
+							$raw
+						),
+						OBJECT
+					);
+					if ( is_object( $wi_src_row ) ) {
+						$wi_src_row->wi_bridged_from = (int) $wi_src_id;
+						return function_exists( 'wi_hydrate_lead_row_for_display' ) ? wi_hydrate_lead_row_for_display( $wi_src_row, $webinar_data ) : $wi_src_row;
+					}
+				}
+			}
+			return null;
 		}
 
 		// Branch 2: numeric lead ID — ID only, NEVER hash_ID.
@@ -167,29 +200,131 @@ if ( ! function_exists( 'wi_lid_request_context_allows_numeric' ) ) {
 	}
 }
 
-if ( ! function_exists( 'wi_lid_matches_current_participant_cookie' ) ) {
+if ( ! function_exists( 'wi_lid_own_campaign_from_cookie' ) ) {
 	/**
-	 * Is $lid the numeric lead id of THIS visitor's OWN signed campaign cookie?
+	 * Kampagne aus dem signierten Cookie des Besuchers, dessen Lead-Kennung genau $lid ist.
 	 *
-	 * Reads the cookie payload directly (no lead lookup) so the hash gate cannot recurse.
+	 * Gegenpruefung 2026-11-03 (Patchstack 35263): die alte Pruefung verglich nur die Lead-Kennung.
+	 * Damit las ein Teilnehmer, der in Kampagne A als Lead 7 angemeldet ist, mit ?lid=7 die Zeile 7
+	 * einer fremden Kampagne. Die Kampagne steht im selben signierten Cookie, also wird sie hier
+	 * mitgelesen und die Abfrage danach eingegrenzt.
 	 *
-	 * @param string $lid Numeric lead id.
-	 * @return bool
+	 * Liest die Nutzlast direkt (keine Lead-Abfrage), damit das Gate sich nicht selbst aufruft.
+	 *
+	 * @param string $lid Numerische Lead-Kennung.
+	 * @return int Webinar-Kennung, 0 wenn kein eigenes Cookie passt.
 	 */
-	function wi_lid_matches_current_participant_cookie( $lid ) {
+	function wi_lid_own_campaign_from_cookie( $lid ) {
 		if ( ! ctype_digit( (string) $lid ) || ! defined( 'WI_WEBINAR_COOKIE_NAME' ) || ! function_exists( 'wi_webinar_cookie_unpack' ) ) {
-			return false;
+			return 0;
 		}
 		foreach ( (array) $_COOKIE as $name => $value ) {
 			if ( 0 !== strpos( (string) $name, WI_WEBINAR_COOKIE_NAME . '_' ) ) {
 				continue;
 			}
 			$payload = wi_webinar_cookie_unpack( (string) $value );
-			if ( is_array( $payload ) && ! empty( $payload['lead_id'] ) && (string) absint( $payload['lead_id'] ) === (string) $lid ) {
-				return true;
+			if ( ! is_array( $payload ) || empty( $payload['lead_id'] ) || empty( $payload['webinar_id'] ) ) {
+				continue;
+			}
+			if ( (string) absint( $payload['lead_id'] ) === (string) $lid ) {
+				return absint( $payload['webinar_id'] );
 			}
 		}
-		return false;
+		return 0;
+	}
+}
+
+if ( ! function_exists( 'wi_lid_matches_current_participant_cookie' ) ) {
+	/**
+	 * Is $lid the numeric lead id of THIS visitor's OWN signed campaign cookie?
+	 *
+	 * Delegates to wi_lid_own_campaign_from_cookie(), so every caller keeps working unchanged and
+	 * the campaign is part of the same answer.
+	 *
+	 * @param string $lid Numeric lead id.
+	 * @return bool
+	 */
+	function wi_lid_matches_current_participant_cookie( $lid ) {
+		return 0 < wi_lid_own_campaign_from_cookie( $lid );
+	}
+}
+
+if ( ! function_exists( 'wi_lid_is_hash' ) ) {
+	/**
+	 * Is this value exactly a WI lead hash, the participant's own 40-hex link token?
+	 *
+	 * One implementation for the whole plugin. `wi_qa_lid_hash_is_valid()` delegates here, so a
+	 * change to the rule can never apply to only one half of the code again.
+	 *
+	 * @param string $lid Candidate value.
+	 * @return bool
+	 */
+	function wi_lid_is_hash( $lid ) {
+		$lid = trim( (string) $lid );
+		return 40 === strlen( $lid ) && (bool) preg_match( '/^[a-f0-9]{40}$/i', $lid );
+	}
+}
+
+if ( ! function_exists( 'wi_lead_own_row_from_request_lid' ) ) {
+	/**
+	 * Resolve a lead row from a lid that arrived in a REQUEST, and only if it is the caller's own.
+	 *
+	 * Patchstack 35263 (2026-11-03). The reported hole was not one query, it was two values: the
+	 * gate inspected the raw `?lid`, the query used a second, differently filtered copy of it.
+	 * `FILTER_SANITIZE_NUMBER_INT` strips letters and `absint()` collapses a 40-hex string to a
+	 * small number, so `aaaa...aaa1` passed the gate as a hash and then read lead 1.
+	 *
+	 * This function removes the second value. It takes the request string, decides ONCE what it
+	 * is, and queries exactly that string:
+	 *
+	 *   - 40-hex  -> `WHERE hash_ID = %s`      (the participant's own secret link token)
+	 *   - numeric -> `WHERE ID = %d AND app_id = %d` (own id plus the campaign from the own cookie)
+	 *   - anything else, or a stranger's id -> null, no query at all.
+	 *
+	 * A hash is never turned into a number and a number is never padded into a hash.
+	 *
+	 * @param string $raw   Raw request value (already unslashed/sanitized, not re-filtered).
+	 * @param string $table Full lead table name (prefix plus fixed slug).
+	 * @return object|null Lead row or null.
+	 */
+	function wi_lead_own_row_from_request_lid( $raw, $table ) {
+		global $wpdb;
+
+		$raw   = trim( (string) $raw );
+		$table = (string) $table;
+		if ( '' === $raw || '' === $table ) {
+			return null;
+		}
+
+		// Die Kampagne kommt aus demselben signierten Cookie wie die Lead-Kennung, nie aus der
+		// Anfrage. Ohne Cookie gibt es keine Zahl und damit keine Abfrage.
+		$is_hash         = wi_lid_is_hash( $raw );
+		$wi_own_campaign = ( ! $is_hash && function_exists( 'wi_lid_own_campaign_from_cookie' ) )
+			? wi_lid_own_campaign_from_cookie( $raw )
+			: 0;
+		$is_own          = ! $is_hash
+			&& ctype_digit( $raw )
+			&& strlen( $raw ) <= 18
+			&& 0 < $wi_own_campaign;
+
+		if ( ! $is_hash && ! $is_own ) {
+			return null;
+		}
+		if ( function_exists( 'wi_external_lid_lookup_is_denied' ) && wi_external_lid_lookup_is_denied( $raw ) ) {
+			return null;
+		}
+
+		// Der Tabellenname ist Plugin-Prefix plus fester Slug, kein Eingabewert.
+		if ( $is_hash ) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table is the plugin prefix plus a fixed slug.
+			$wi_sql = $wpdb->prepare( "SELECT * FROM `{$table}` WHERE hash_ID = %s LIMIT 1", strtolower( $raw ) );
+		} else {
+			// Kampagne mitgeschrieben: die Kennung allein ist je Kampagne vergeben.
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table is the plugin prefix plus a fixed slug.
+			$wi_sql = $wpdb->prepare( "SELECT * FROM `{$table}` WHERE ID = %d AND app_id = %d LIMIT 1", (int) $raw, $wi_own_campaign );
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- prepared above.
+		return $wpdb->get_row( $wi_sql, OBJECT );
 	}
 }
 

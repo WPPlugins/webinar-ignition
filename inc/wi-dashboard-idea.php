@@ -109,7 +109,7 @@ function wi_dashboard_idea_chat_render() {
 		?>
 		<div class="inside">
 			<p><?php esc_html_e( 'The built-in AI Agent is turned off on this site.', 'webinar-ignition' ); ?></p>
-			<p><a class="button button-primary" href="<?php echo esc_url( $create_url ); ?>"><?php esc_html_e( 'Build it step by step yourself', 'webinar-ignition' ); ?></a></p>
+			<p><a class="button button-primary" href="<?php echo esc_url( $create_url ); ?>"><?php esc_html_e( 'Build it step by step manually', 'webinar-ignition' ); ?></a></p>
 		</div>
 		<?php
 		return;

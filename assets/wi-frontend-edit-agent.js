@@ -108,6 +108,9 @@
 		var fab = el( 'wi-fea-fab' );
 		var panel = el( 'wi-fea-panel' );
 		var closeBtn = el( 'wi-fea-close' );
+		var maxBtn = el( 'wi-fea-max' );
+		var sideEl = el( 'wi-fea-side' );
+		var piecesEl = el( 'wi-fea-pieces' );
 		var threadEl = el( 'wi-fea-thread' );
 		var inputEl = el( 'wi-fea-input' );
 		var sendBtn = el( 'wi-fea-send' );
@@ -127,6 +130,88 @@
 		try {
 			document.body.classList.add( 'wi-fea-quotable' );
 		} catch ( e ) { /* ignore */ }
+
+	// Sperre (Tobias 2026-11-09): solange der Verbinden-Hinweis steht, kann der Host nicht
+	// tippen und nicht senden. Das Feld wird grau und der Platzhalter sagt, warum; die
+	// Entscheidung kommt vom Server (notice.blocking), das JS raet nichts. Ohne blocking
+	// wird nichts angefasst. Der Mini oeffnet keine Karte: sein Verbinden-Knopf folgt der
+	// Adresse, weil er auf der Teilnehmer-Seite steht und dort keinen Banner-Slot hat.
+	var feaVersionBlocking = false;
+	var feaVersionBlockNotice = null;
+	var feaVersionBlockPriorPlaceholder = null;
+	var feaGatePollTimer = null;
+	var feaGateListenersBound = false;
+	function feaVersionBlockText() {
+		return ( cfg.i18n && cfg.i18n.versionBlocked ) ? cfg.i18n.versionBlocked : 'Connect the site first, then I can answer.';
+	}
+	function feaApplyVersionBlock( notice ) {
+		if ( ! notice || ! notice.blocking ) { return; }
+		feaVersionBlocking = true;
+		feaVersionBlockNotice = notice;
+		if ( inputEl ) {
+			if ( null === feaVersionBlockPriorPlaceholder ) { feaVersionBlockPriorPlaceholder = inputEl.getAttribute( 'placeholder' ); }
+			inputEl.disabled = true;
+			inputEl.placeholder = feaVersionBlockText();
+		}
+		if ( sendBtn ) { sendBtn.disabled = true; }
+		feaGatePollStart();
+	}
+
+	// Bestaetigung als Tor (Tobias 2026-11-11): dieselbe Sperre wie im Backend-Agenten, und
+	// derselbe Weg heraus ohne Neuladen. Alle vier Sekunden fragen; der Server antwortet aus
+	// dem gemerkten Stand und geht nur alle 15 Sekunden selbst zu Freemius. Klickt der Host im
+	// selben Browser, kommt das Zeichen der Konto-Seite sofort an und die Sperre faellt ohne
+	// eine einzige Anfrage.
+	function feaGatePollStart() {
+		// Nur die Bestaetigung ist ein Tor, das von selbst aufgeht. Andere Hinweise (freies
+		// Kontingent, Version) aendern sich ohne Zutun nicht, eine Dauerabfrage waere Last ohne
+		// Wirkung (Gegenpruefung 11.11.).
+		if ( 'pending' !== cfg.agentState ) { return; }
+		if ( feaGatePollTimer || ! cfg.restRoot || ! cfg.nonce ) { return; }
+		feaGatePollTimer = window.setInterval( feaGateTick, 4000 );
+		if ( feaGateListenersBound ) { return; }
+		feaGateListenersBound = true;
+		document.addEventListener( 'visibilitychange', function () {
+			if ( 'visible' === document.visibilityState ) { feaGateTick(); }
+		} );
+		window.addEventListener( 'focus', feaGateTick );
+		window.addEventListener( 'storage', function ( ev ) {
+			if ( ev && 'wi-agent-unlocked' === ev.key ) { feaGateTick(); }
+		} );
+	}
+	function feaGateTick() {
+		if ( ! feaVersionBlocking || ! cfg.restRoot || ! cfg.nonce ) { return; }
+		window.fetch( cfg.restRoot + '/status', {
+			credentials: 'same-origin',
+			headers: { 'X-WP-Nonce': cfg.nonce }
+		} ).then( function ( r ) { return r.json(); } ).then( function ( st ) {
+			if ( st && st.connected ) { feaGateUnlock(); }
+		} ).catch( function () { /* weiter warten */ } );
+	}
+	function feaGateUnlock() {
+		if ( ! feaVersionBlocking ) { return; }
+		feaVersionBlocking = false;
+		feaVersionBlockNotice = null;
+		if ( feaGatePollTimer ) { window.clearInterval( feaGatePollTimer ); feaGatePollTimer = null; }
+		if ( inputEl ) {
+			inputEl.disabled = false;
+			if ( null !== feaVersionBlockPriorPlaceholder ) { inputEl.setAttribute( 'placeholder', feaVersionBlockPriorPlaceholder ); }
+			feaVersionBlockPriorPlaceholder = null;
+		}
+		if ( sendBtn ) { sendBtn.disabled = false; }
+		var banners = threadEl.querySelectorAll( '.wi-fea-version-banner' );
+		for ( var i = 0; i < banners.length; i++ ) {
+			if ( banners[ i ].parentNode ) { banners[ i ].parentNode.removeChild( banners[ i ] ); }
+		}
+		var chipRows = threadEl.querySelectorAll( '[data-wi-gate-chips]' );
+		for ( var k = 0; k < chipRows.length; k++ ) {
+			if ( chipRows[ k ].parentNode ) { chipRows[ k ].parentNode.removeChild( chipRows[ k ] ); }
+		}
+		var notes = threadEl.querySelectorAll( '[data-wi-gate-note]' );
+		for ( var j = 0; j < notes.length; j++ ) {
+			if ( notes[ j ].parentNode ) { notes[ j ].parentNode.removeChild( notes[ j ] ); }
+		}
+	}
 
 	// Persistent history for this campaign, as {role, content} pairs (the shape the chat
 	// engine accepts as `recent`). Loaded from /agent/sessions and written back on every turn.
@@ -273,6 +358,31 @@
 			entry.appendChild( p );
 		}
 	}
+	// #ruhe (Tobias 2026-11-08): der gelesene Rohdump liegt hinter "Details", nicht in der Blase.
+	// Dieselbe Regel wie im Studio: sichtbar bleibt der Satz, die Daten klappen auf.
+	function feaAppendDetails( entry, details, label ) {
+		if ( ! entry || typeof details !== 'string' || '' === details ) {
+			return;
+		}
+		if ( entry.querySelector( '.wi-fea-details' ) ) {
+			return;
+		}
+		if ( ! label ) {
+			label = ( cfg && cfg.i18n && cfg.i18n.replyDetails ) ? cfg.i18n.replyDetails : 'Details';
+		}
+		var wrap = document.createElement( 'details' );
+		wrap.className = 'wi-fea-details';
+		var sum = document.createElement( 'summary' );
+		var lines = details.split( '\n' ).filter( function ( l ) { return l.replace( /\s/g, '' ) !== ''; } ).length;
+		sum.textContent = label + ( lines > 0 ? ' (' + lines + ')' : '' );
+		var pre = document.createElement( 'pre' );
+		pre.className = 'wi-fea-details__body';
+		pre.textContent = details;
+		wrap.appendChild( sum );
+		wrap.appendChild( pre );
+		entry.appendChild( wrap );
+	}
+
 	function feaAppendMessage( entry, text ) {
 		var norm = String( text == null ? '' : text ).replace( /\r\n?/g, '\n' );
 		var lines = norm.split( '\n' );
@@ -1043,6 +1153,14 @@
 	// Antwort-Zeile eines Turns: gebuendelte Frage (ask) hat Vorrang, sonst die flachen
 	// Options-Chips + next_step — exakt wie im Studio. Turns ohne ask bleiben unveraendert.
 	function feaRenderReplyActions( res ) {
+		// DIE TEILE (Tobias 2026-11-09): die laufende Auftragsliste kommt als eigenes Feld
+		// (res.pieces, Quelle ist der Fakt pieces). Sie wird gezeichnet UND im Browser
+		// gepuffert, damit die Spalte einen Reload uebersteht. Kommt das Feld leer, ist der
+		// Auftrag zu Ende und die Spalte verschwindet (kein leerer Kasten).
+		if ( res && Object.prototype.toString.call( res.pieces ) === '[object Array]' ) {
+			feaStorePieces( res.pieces );
+			feaRenderPieces( res.pieces );
+		}
 		// DER FLUSS (Tobias 2026-10-06): den offenen Schritt der letzten Antwort merken —
 		// der naechste Chip-Klick meldet ihn als flow_step zurueck. KEIN flow heisst
 		// "kein Register-Schritt": dann wird der alte Stand GELOESCHT, sonst reiste er bei
@@ -1188,6 +1306,13 @@
 		var surf = feaIsEditor() ? feaActivePageSurface() : ( cfg.surface || 'registration' );
 		if ( surf ) {
 			f.surface = surf;
+		}
+		// DIE TEILE (Tobias 2026-11-09): der Mini schickt die zuletzt bekannte Teile-Liste
+		// wieder mit. Ohne diesen Rueckweg waere der Fakt nach EINEM Zug weg, weil die Tuer
+		// ihre Fakten nicht selbst aus der Kampagne laedt (fea sendet nur Kennung + Seite).
+		// Der Server saeubert und merged sie wie jede andere Fakt-Liste.
+		if ( feaLastPieces.length ) {
+			f.pieces = feaLastPieces;
 		}
 		return f;
 	}
@@ -1621,7 +1746,17 @@
 		// anchor on ("change exactly THIS text …"). Der Host sieht im Chat NUR den markierten
 		// Text; der umgebende HTML-Block (Anfang/Ende des Inhalts) reist verdeckt als
 		// `quote_ctx` mit, damit der Server die Stelle im Seiteninhalt findet.
-		var quoteCtx = ( pendingQuote && pendingQuote.ctx ) ? pendingQuote.ctx : null;
+		// #zitat (Tobias 2026-11-08): Markieren ist auch ohne Zitat erlaubt. Wer eine Frage zu
+		// einer Stelle stellt, sieht keine Zitatzeile mehr: der markierte Block reist dann nur
+		// noch verdeckt als `quote_ctx` mit (dieselbe Server-Info, kein sichtbarer Text). Ein
+		// Zitat in der Sprechblase entsteht ausschliesslich ueber den Zitat-Knopf (setQuote).
+		var selectionCtx = null;
+		if ( ! hidden && ! pendingQuote && lastQuoteInfo && ( Date.now() - lastQuoteInfo.ts ) < 60000 ) {
+			selectionCtx = lastQuoteInfo.ctx || ( lastQuoteInfo.text ? { text: lastQuoteInfo.text } : null );
+		}
+		var quoteCtx = pendingQuote
+			? ( pendingQuote.ctx || ( pendingQuote.text ? { text: pendingQuote.text } : null ) )
+			: selectionCtx;
 		// #BildPrompt (Tobias 2026-09-26): dasselbe fuer ein angeklicktes Bild — der verdeckte
 		// image_ctx reist mit dem Turn; sichtbarer Chat-Text bleibt rein (kein HTML).
 		var imageCtx = ( ! hidden && pendingImage && pendingImage.ctx ) ? pendingImage.ctx : null;
@@ -1642,6 +1777,8 @@
 		}
 		if ( ! hidden && typeof textOverride !== 'string' ) {
 			inputEl.value = '';
+			// E3: die Anhang-Chips verschwinden mit dem Feld, das ihren Block trug.
+			if ( feaPendingFiles.length ) { feaPendingFiles = []; feaRenderAttachments(); }
 		}
 		if ( ! hidden ) {
 			clearQuote();
@@ -1736,6 +1873,17 @@
 		if ( feaScreen.record_label ) {
 			chatBody.ui_record_label = feaScreen.record_label;
 		}
+		// E3 (Tobias 2026-11-09): angehaengte Bilder reisen als base64 mit dem Turn. Der Server
+		// bereinigt sie (wi_agent_chat_sanitize_images: nur png/jpeg/webp/gif, 5 MB, hoechstens
+		// 5) fuer JEDE Flaeche, nicht nur fuer das Studio. Danach raeumen: die Bilder sind im
+		// body, ein zweiter Klick soll sie nicht doppelt schicken.
+		if ( ! hidden && feaPendingImages.length ) {
+			chatBody.images = feaPendingImages.map( function ( im ) {
+				return { media_type: im.media_type, data: im.data };
+			} );
+			feaPendingImages = [];
+			feaRenderAttachments();
+		}
 		chatPost( chatBody ).then( function ( res ) {
 			// #build-ohne-say (Tobias 2026-09-12): meldet der Turn einen Build (create/improve), ist
 			// der Build der eigentliche Inhalt. Fehlt dann "say", darf daraus NICHT die Fehlerzeile
@@ -1746,11 +1894,29 @@
 			if ( ! say && ! feaBuildAction ) {
 				say = cfg.i18n.error;
 			}
+			// #ruhe (Tobias 2026-11-08): Werkzeugdaten bleiben beim Modell, nicht in der Blase.
+			// `say` traegt den gelesenen Rohdump weiter (der naechste Zug braucht die Felder),
+			// sichtbar wird er abgeschnitten und liegt hinter "Details".
+			var feaSayDetails = ( res && typeof res.details === 'string' ) ? res.details : '';
+			var feaSayVisible = say;
+			if ( '' !== feaSayDetails && feaSayVisible.indexOf( feaSayDetails ) !== -1 ) {
+				feaSayVisible = feaSayVisible.replace( feaSayDetails, '' ).replace( /\s+$/, '' );
+			}
 			hideThinking();
 			var sayEl = null;
 			if ( say ) {
 				thread.push( { role: 'agent', content: say } );
-				sayEl = appendMsg( 'agent', say );
+				sayEl = appendMsg( 'agent', feaSayVisible );
+				if ( '' !== feaSayDetails ) {
+					feaAppendDetails( sayEl, feaSayDetails, res && typeof res.details_label === 'string' ? res.details_label : '' );
+				}
+				// Der Hinweis des Relays (update/connect/license) gehoert unter genau diese Blase.
+				if ( res && res.relay_notice ) {
+					feaAppendVersionChips( sayEl, res.relay_notice );
+					// Sperre (Tobias 2026-11-09): kommt der Hinweis mit der Antwort, gilt er ab
+					// jetzt auch fuer das Eingabefeld, nicht nur fuer den Banner oben.
+					feaApplyVersionBlock( res.relay_notice );
+				}
 			}
 			// Phase 3 (2026-08-31): der Mini-Agent redet nicht nur, er setzt um. Meldet der Agent
 			// einen Build (create/improve), wird der Plan angewendet und die Seite neu geladen —
@@ -1914,6 +2080,9 @@
 			// are active again — otherwise renderOptions would mark them disabled.
 			sending = false;
 			sendBtn.disabled = false;
+			// Sperre (Tobias 2026-11-09): der Reset oben gibt den Senden-Knopf frei. Steht der
+			// Verbinden-Hinweis, bleibt er zu, sonst waere die Sperre nach einer Antwort weg.
+			feaApplyVersionBlock( feaVersionBlockNotice );
 			// #Ask (2026-09-27): gebuendelte Frage (res.ask) hat Vorrang, sonst flache options
 			// + next_step wie bisher (feaRenderReplyActions).
 			feaRenderReplyActions( res );
@@ -2018,27 +2187,9 @@
 	// (Premium ohne aktive Lizenz): [Lizenz aktivieren] + [Lizenz kaufen], beide in neuem Tab.
 	// Der Banner gehoert an den ANFANG des leeren Threads (der Host soll ihn zuerst sehen) und
 	// wird nie in den Verlauf geschrieben — wie die Support-/HC-Begrueßung.
-	function feaVersionBanner() {
-		var notice = cfg && cfg.versionNotice;
-		if ( ! notice || ! notice.text || ! notice.chips || ! notice.chips.length ) {
-			return;
-		}
-		// Doppelung in einem offenen Panel verhindern.
-		if ( threadEl.querySelector( '.wi-fea-version-banner' ) ) {
-			return;
-		}
-		if ( threadEl.querySelector( '.wi-fea-msg--version-banner' ) ) {
-			return;
-		}
-
-		var entry = document.createElement( 'div' );
-		entry.className = 'wi-fea-msg wi-fea-msg--agent wi-fea-msg--version-banner wi-fea-version-banner';
-
-		var line = document.createElement( 'p' );
-		line.className = 'wi-fea-version-banner__text';
-		line.textContent = notice.text;
-		entry.appendChild( line );
-
+	// Die Chip-Zeile des Hinweises, EINMAL gebaut: der Banner oben und die Blase einer Antwort
+	// (res.relay_notice) nutzen dieselbe Funktion und damit dieselben Klassen.
+	function feaVersionChipsRow( notice ) {
 		var row = document.createElement( 'div' );
 		row.className = 'wi-fea-version-banner__chips';
 		for ( var i = 0; i < notice.chips.length; i++ ) {
@@ -2069,14 +2220,66 @@
 			reload.addEventListener( 'click', feaHardReload );
 			row.appendChild( reload );
 		}
+		return row;
+	}
 
-		entry.appendChild( row );
+	function feaVersionBanner() {
+		var notice = cfg && cfg.versionNotice;
+		// Sperre VOR den Rueckgaben: sie gilt auch dann, wenn der Banner nicht gezeichnet wird
+		// (weil schon ein Verlauf da ist). Der Hinweis steht dann in der Blase der Antwort.
+		feaApplyVersionBlock( notice );
+		if ( ! notice || ! notice.text || ! notice.chips || ! notice.chips.length ) {
+			return;
+		}
+		// Der Banner bleibt nur, solange kein Verlauf da ist: steht schon eine Antwort im Thread,
+		// traegt deren Blase den Hinweis selbst, und ein zweiter oben waere Doppelung.
+		if ( thread.length > 0 ) {
+			return;
+		}
+		// Doppelung in einem offenen Panel verhindern.
+		if ( threadEl.querySelector( '.wi-fea-version-banner' ) ) {
+			return;
+		}
+		if ( threadEl.querySelector( '.wi-fea-msg--version-banner' ) ) {
+			return;
+		}
+
+		var entry = document.createElement( 'div' );
+		entry.className = 'wi-fea-msg wi-fea-msg--agent wi-fea-msg--version-banner wi-fea-version-banner';
+
+		var line = document.createElement( 'p' );
+		line.className = 'wi-fea-version-banner__text';
+		line.textContent = notice.text;
+		entry.appendChild( line );
+
+		entry.appendChild( feaVersionChipsRow( notice ) );
 
 		// Ganz oben einsetzen — vor Verlauf und Begruessungen, damit es das Erste ist.
 		if ( threadEl.firstChild ) {
 			threadEl.insertBefore( entry, threadEl.firstChild );
 		} else {
 			threadEl.appendChild( entry );
+		}
+	}
+
+	// Der Hinweis reist jetzt mit der Antwort (res.relay_notice): er gehoert direkt unter die
+	// Blase, an die Stelle, an der der Host ihn braucht. Text und Chips kommen fertig vom
+	// Server, das JS entscheidet nichts. Der Banner oben faellt dann weg, damit derselbe Hinweis
+	// nicht zweimal in einer Sitzung steht.
+	function feaAppendVersionChips( bubble, notice ) {
+		if ( ! bubble || ! notice || ! notice.chips || ! notice.chips.length ) {
+			return;
+		}
+		if ( bubble.querySelector( '.wi-fea-version-banner__chips' ) ) {
+			return;
+		}
+		var chips = feaVersionChipsRow( notice );
+		// Merker fuer das Entsperren: die Chips gehoeren zur Sperre und gehen mit ihr.
+		chips.setAttribute( 'data-wi-gate-chips', '1' );
+		bubble.appendChild( chips );
+		var banner = threadEl.querySelector( '.wi-fea-version-banner' );
+		if ( banner && banner.parentNode ) {
+			banner.parentNode.removeChild( banner );
 		}
 	}
 	// #status-undo (Tobias 2026-09-15): hat der Server einen Status-Schalter gemeldet
@@ -2138,6 +2341,38 @@
 		} );
 		return undoBtn;
 	}
+	// #E3b (Tobias 2026-11-07): the apply result carries the kernel's own line ("Changed: date and
+	// time. Shown on: …") and, when the host's texts were left untouched, its short notice. The page
+	// agent used to print "Done" only, so the host never learned that the thank-you page still
+	// carries the old date. Read it from the step results, same shape feaApplyChangedSomething uses.
+	function feaFactInfoFromSteps( applyRes ) {
+		var info = { line: '', notice: '', kept: false };
+		var steps = ( applyRes && applyRes.data && applyRes.data.results ) ? applyRes.data.results : [];
+		if ( ! steps || ! steps.length ) {
+			return info;
+		}
+		for ( var i = 0; i < steps.length; i++ ) {
+			var step = steps[ i ];
+			var out = ( step && step.result && step.result.data ) ? step.result.data : ( step && step.data ? step.data : null );
+			if ( ! out ) { continue; }
+			if ( ! info.line && out.affected_places_line ) { info.line = String( out.affected_places_line ); }
+			if ( ! info.notice && out.copy_notice ) { info.notice = String( out.copy_notice ); }
+			if ( out.copy_kept ) { info.kept = true; }
+		}
+		return info;
+	}
+	function feaFactChip( label ) {
+		var chip = document.createElement( 'button' );
+		chip.type = 'button';
+		chip.className = 'wi-fea-result wi-fea-result--fact';
+		chip.textContent = label;
+		chip.addEventListener( 'click', function () {
+			if ( chip.disabled ) { return; }
+			chip.disabled = true;
+			send( label );
+		} );
+		return chip;
+	}
 	function applyBuild( message ) {
 		var session = { webinar_id: ( cfg.webinarId || 0 ), draft_title: '' };
 		// #verifikation: der echte Host-Wunsch (message, inkl. Quote-Präfix) IST der Plan-Intent.
@@ -2162,11 +2397,25 @@
 			.then( function ( applyRes ) {
 				hideThinking();
 				if ( applyRes && applyRes.ok && feaApplyChangedSomething( applyRes ) ) {
+					// Die DB-Ruecklese belegt die Aenderung: der laufende Teil ist fertig.
+					feaPiecesCloseRunning();
 					// #hardreload (Tobias 2026-09-03): "Applied" erscheint nur, wenn die DB-Re-Read
 					// die Aenderung belegt (feaApplyChangedSomething). Kein Auto-Reload: der Host
 					// bekommt sichtbare Aktionen. Frontend: Hard-Reload-Button (Cache-Bust). Backend-
 					// Editor (admin, nie page-gecacht): Aktionszeile mit [Vorschau] + [Neu laden].
 					var doneEl = appendMsg( 'agent', cfg.i18n.appliedDone || 'Done — the change is saved. Reload to show it.', 'wi-fea-msg--ok' );
+					// #E3b: the one line the kernel built, then the offer as a chip.
+					var feaFact = feaFactInfoFromSteps( applyRes );
+					if ( feaFact.line ) {
+						doneEl.appendChild( document.createTextNode( ' ' + feaFact.line ) );
+					}
+					if ( feaFact.notice ) {
+						doneEl.appendChild( document.createTextNode( ' ' + feaFact.notice ) );
+					}
+					if ( feaFact.kept || feaFact.notice ) {
+						doneEl.appendChild( document.createTextNode( ' ' ) );
+						doneEl.appendChild( feaFactChip( cfg.i18n.rewriteTexts || 'Re-write the texts' ) );
+					}
 					if ( feaIsEditor() ) {
 						feaEditorActions( doneEl, { changed: true } );
 					} else {
@@ -2261,6 +2510,8 @@
 				// C (2026-09-06): Draft-Text vormerken (neuer sichtbarer Text), damit der Ring
 				// nach dem Reload die Stelle auf der Seite findet.
 				feaRememberChange( draft.text );
+				// Der Write ist mit Ruecklese bestaetigt: der laufende Teil ist fertig.
+				feaPiecesCloseRunning();
 				// Uebernommen: Apply-Knopf dauerhaft deaktivieren + Box markieren (MITTEL-4).
 				if ( applyBtn ) {
 					applyBtn.textContent = cfg.i18n.textDraftApplied || 'Applied';
@@ -3365,6 +3616,177 @@
 			}
 		} catch ( e ) { /* ignore */ }
 	}
+
+	/* =====================================================================
+	   GROSS/KLEIN UND DIE TEILE-SPALTE (Tobias 2026-11-09)
+
+	   Der Host arbeitet einen Auftrag mit mehreren Teilen ab. Klein ist der
+	   gewohnte Zettel; gross ist die Arbeitsflaeche mit dem Chat links und
+	   einer Spalte rechts, die steht, solange der Auftrag laeuft.
+
+	   - Der Zustand (gross/klein) wird je Kampagne gemerkt, mit demselben
+	     localStorage-Muster wie offen/zu daneben: nach einem Neuladen ist der
+	     Mini so gross oder so klein wie beim Verlassen.
+	   - Die Teile kommen aus der Antwort (res.pieces, Quelle ist der Fakt
+	     pieces). Sie werden zusaetzlich im Browser abgelegt, damit die Spalte
+	     nach einem Neuladen nicht leer ist, bis der naechste Zug sie frisch
+	     schickt. Der Server bleibt die Wahrheit, der Browser nur der Puffer.
+	   - Ein Tipp schickt GENAU EINEN Teil in den Chat. Der Agent fuehrt nur
+	     ihn aus (Prompt-Regel WORK IN PIECES), die anderen bleiben stehen.
+	   ===================================================================== */
+	function feaMaxStateKey() {
+		return 'wi-fea-max-' + ( cfg.webinarId || cfg.sessionId || '' );
+	}
+	function feaReadMaxState() {
+		try {
+			return window.localStorage.getItem( feaMaxStateKey() ) === '1';
+		} catch ( e ) {
+			return false;
+		}
+	}
+	function feaRememberMaxState( on ) {
+		try {
+			if ( on ) {
+				window.localStorage.setItem( feaMaxStateKey(), '1' );
+			} else {
+				window.localStorage.removeItem( feaMaxStateKey() );
+			}
+		} catch ( e ) { /* ignore */ }
+	}
+
+	var feaLastPieces = [];
+
+	function feaPiecesStoreKey() {
+		return 'wi-fea-pieces-' + ( cfg.webinarId || cfg.sessionId || '' );
+	}
+	function feaReadStoredPieces() {
+		try {
+			var raw = window.localStorage.getItem( feaPiecesStoreKey() );
+			if ( ! raw ) { return []; }
+			var v = JSON.parse( raw );
+			return Object.prototype.toString.call( v ) === '[object Array]' ? v : [];
+		} catch ( e ) {
+			return [];
+		}
+	}
+	function feaStorePieces( list ) {
+		try {
+			window.localStorage.setItem( feaPiecesStoreKey(), JSON.stringify( list || [] ) );
+		} catch ( e ) { /* ignore */ }
+	}
+
+	// EIN BESTAETIGTER WRITE SCHLIESST DEN LAUFENDEN TEIL (Tobias 2026-11-09). Der Klick auf
+	// "Uebernehmen" und der Build-Schreibvorgang passieren NACH der Modellantwort, also kann das
+	// Modell den Teil nicht ehrlich auf done setzen (es sieht die Ruecklese nicht, siehe
+	// wi_agent_chat_pieces_close_running() im Server). Hier liegt die Ruecklese vor (res.ok &&
+	// res.changed, bzw. applyRes ok mit echter Aenderung) — darum schliesst genau diese Stelle
+	// den einen laufenden Teil. Ohne laufenden Teil bleibt alles byte-gleich.
+	function feaPiecesCloseRunning() {
+		var list = Object.prototype.toString.call( feaLastPieces ) === '[object Array]' ? feaLastPieces : [];
+		var running = -1;
+		var count = 0;
+		for ( var i = 0; i < list.length; i++ ) {
+			if ( list[ i ] && feaPieceState( list[ i ] ) === 'running' ) {
+				running = i;
+				count++;
+			}
+		}
+		if ( count !== 1 || running < 0 ) {
+			return false;
+		}
+		var next = list.slice();
+		var closed = {};
+		var key;
+		for ( key in next[ running ] ) {
+			if ( Object.prototype.hasOwnProperty.call( next[ running ], key ) ) {
+				closed[ key ] = next[ running ][ key ];
+			}
+		}
+		closed.state = 'done';
+		next[ running ] = closed;
+		feaStorePieces( next );
+		feaRenderPieces( next );
+		return true;
+	}
+
+	function feaPieceState( p ) {
+		var s = ( p && p.state ) ? String( p.state ) : 'planned';
+		return ( s === 'running' || s === 'done' || s === 'skipped' ) ? s : 'planned';
+	}
+
+	// Zeichnet die Teile in die rechte Spalte. Leer = die Spalte verschwindet ganz,
+	// damit die grosse Form ohne Auftrag nicht halb leer aussieht.
+	function feaRenderPieces( list ) {
+		feaLastPieces = Object.prototype.toString.call( list ) === '[object Array]' ? list : [];
+		if ( ! sideEl || ! piecesEl ) { return; }
+		piecesEl.innerHTML = '';
+		if ( ! feaLastPieces.length ) {
+			sideEl.hidden = true;
+			return;
+		}
+		feaLastPieces.forEach( function ( p, i ) {
+			var state = feaPieceState( p );
+			var b = document.createElement( 'button' );
+			b.type = 'button';
+			b.className = 'wi-fea-piece';
+			b.setAttribute( 'data-state', state );
+			b.setAttribute( 'data-piece', String( i ) );
+			if ( state === 'done' || state === 'running' ) {
+				b.disabled = true;
+			}
+			var dot = document.createElement( 'span' );
+			dot.className = 'wi-fea-piece__dot';
+			dot.setAttribute( 'aria-hidden', 'true' );
+			dot.textContent = ( state === 'done' ) ? '\u2713'
+				: ( state === 'running' ? '\u25CF' : ( state === 'skipped' ? '\u2013' : String( i + 1 ) ) );
+			b.appendChild( dot );
+			var label = document.createElement( 'span' );
+			label.className = 'wi-fea-piece__label';
+			label.textContent = String( p && p.label ? p.label : '' );
+			if ( p && p.note ) {
+				var note = document.createElement( 'span' );
+				note.className = 'wi-fea-piece__note';
+				note.textContent = String( p.note );
+				label.appendChild( note );
+			}
+			b.appendChild( label );
+			if ( state !== 'done' && state !== 'running' ) {
+				b.addEventListener( 'click', function () {
+					var tpl = cfg.i18n.pieceRun || 'Step %1$d: %2$s. Only this step now, the others stay as they are.';
+					var msg = tpl.replace( '%1$d', String( i + 1 ) ).replace( '%2$s', String( p && p.label ? p.label : '' ) );
+					send( msg );
+				} );
+			}
+			piecesEl.appendChild( b );
+		} );
+		sideEl.hidden = false;
+	}
+
+	function feaApplyMax( on ) {
+		if ( ! panel ) { return; }
+		var big = !! on;
+		if ( big ) {
+			panel.classList.add( 'wi-fea-max' );
+		} else {
+			panel.classList.remove( 'wi-fea-max' );
+		}
+		if ( maxBtn ) {
+			var grow = maxBtn.getAttribute( 'data-label-grow' ) || 'Enlarge';
+			var shrink = maxBtn.getAttribute( 'data-label-shrink' ) || 'Shrink';
+			var now = big ? shrink : grow;
+			maxBtn.setAttribute( 'aria-pressed', big ? 'true' : 'false' );
+			maxBtn.setAttribute( 'aria-label', now );
+			maxBtn.setAttribute( 'title', now );
+			var glyph = maxBtn.firstElementChild;
+			if ( glyph ) { glyph.textContent = big ? '\u2921' : '\u2922'; }
+		}
+		feaRenderPieces( feaLastPieces );
+	}
+
+	function feaSetMax( on ) {
+		feaApplyMax( on );
+		feaRememberMaxState( on );
+	}
 	// #zustand: ans Ende des Verlaufs scrollen (letzte Nachricht sichtbar). Wird beim Oeffnen und
 	// nach dem Neu-Aufbau der Historie aufgerufen; waehrend eines laufenden Chat-Zugs laesst
 	// appendMsg den Host bewusst an der Obergrenze der neuen Antwort weiterlesen (unveraendert).
@@ -3384,6 +3806,13 @@
 		feaApplyHeadline();
 		feaRememberOpenState( true );
 		feaSyncDirtyChip();
+		// GROSS/KLEIN (Tobias 2026-11-09): den gemerkten Zustand anwenden und die zuletzt
+		// bekannten Teile zeichnen, damit die Spalte nach einem Neuladen nicht leer ist,
+		// bis der naechste Zug sie frisch schickt.
+		feaApplyMax( feaReadMaxState() );
+		if ( ! feaLastPieces.length ) {
+			feaRenderPieces( feaReadStoredPieces() );
+		}
 		// #HC-Migration-Usability (Tobias 2026-09-29): on an HC campaign show the migration offer +
 		// chips the moment the panel opens — even when a history already exists (the host then sees
 		// it ON TOP, above the old turns). Idempotent: it never shows twice in one open panel.
@@ -3695,6 +4124,13 @@
 	}
 
 	closeBtn.addEventListener( 'click', closePanel );
+	// GROSS/KLEIN oben links (Tobias 2026-11-09). Der Zustand wird gemerkt und beim Oeffnen
+	// wiederhergestellt (openPanel ruft feaApplyMax).
+	if ( maxBtn ) {
+		maxBtn.addEventListener( 'click', function () {
+			feaSetMax( ! panel.classList.contains( 'wi-fea-max' ) );
+		} );
+	}
 	var copyBtnBind = el( 'wi-fea-copy' );
 	if ( copyBtnBind ) {
 		copyBtnBind.addEventListener( 'click', feaCopyThread );
@@ -3714,6 +4150,9 @@
 		histBtnBind.addEventListener( 'click', feaOpenHistory );
 	}
 	sendBtn.addEventListener( 'click', function () {
+		// Sperre (Tobias 2026-11-09): solange der Verbinden-Hinweis steht, sendet der Mini
+		// nichts. Ein Turn wuerde nur wieder denselben Hinweis holen.
+		if ( feaVersionBlocking ) { return; }
 		send();
 	} );
 	inputEl.addEventListener( 'keydown', function ( e ) {
@@ -5364,9 +5803,356 @@
 		} );
 	}
 
+	// ---- E3 (Tobias 2026-11-09): Quellen am Mini-Agenten ---------------------------------
+	// Dieselben Wege wie die Startkarte im Studio, hier als Leiste unter dem Feld. Jeder Knopf
+	// tut nur, was diese Tuer wirklich kann: Text/PDF/Office liest der Browser selbst und legt
+	// den Inhalt ins Feld (er reist als Text mit der Nachricht), ein Bild geht als base64 im
+	// Turn mit (/agent/chat nimmt "images" unabhaengig von der Flaeche), Link schreibt
+	// "https://" ins Feld und der Server oeffnet die Adresse, eigene Seite schreibt die
+	// Permalink-URL hinein, Sprechen startet das Mikrofon, das hier schon sitzt.
+	var feaPendingImages = [];
+	var feaPendingFiles = [];
+	var FEA_MAX_TEXT_BYTES = 2 * 1024 * 1024;
+	var FEA_MAX_DOC_BYTES = 5 * 1024 * 1024;
+	var FEA_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+	var FEA_MAX_EXTRACT = 50000;
+	var FEA_MAX_IMAGES = 5;
+	var feaVendorCache = {};
+	function feaVendorUrl( rel ) {
+		return String( ( cfg && cfg.assetsUrl ) || '' ) + 'vendor/' + rel;
+	}
+	function feaLoadScript( url ) {
+		if ( feaVendorCache[ url ] ) { return feaVendorCache[ url ]; }
+		feaVendorCache[ url ] = new Promise( function ( resolve, reject ) {
+			var s = document.createElement( 'script' );
+			s.src = url;
+			s.async = true;
+			s.onload = function () { resolve(); };
+			s.onerror = function () { delete feaVendorCache[ url ]; reject( new Error( 'vendor load failed' ) ); };
+			document.head.appendChild( s );
+		} );
+		return feaVendorCache[ url ];
+	}
+	var feaPdfJsReady = null;
+	function feaLoadPdfJs() {
+		if ( feaPdfJsReady ) { return feaPdfJsReady; }
+		feaPdfJsReady = feaLoadScript( feaVendorUrl( 'pdfjs/pdf.min.js' ) ).then( function () {
+			var lib = ( typeof window.pdfjsLib !== 'undefined' ) ? window.pdfjsLib : null;
+			if ( ! lib ) { throw new Error( 'pdf.js missing' ); }
+			if ( lib.GlobalWorkerOptions ) {
+				lib.GlobalWorkerOptions.workerSrc = feaVendorUrl( 'pdfjs/pdf.worker.min.js' );
+			}
+			return lib;
+		} ).catch( function ( err ) { feaPdfJsReady = null; throw err; } );
+		return feaPdfJsReady;
+	}
+	var feaJszipReady = null;
+	function feaLoadJszip() {
+		if ( feaJszipReady ) { return feaJszipReady; }
+		feaJszipReady = feaLoadScript( feaVendorUrl( 'jszip/jszip.min.js' ) ).then( function () {
+			var J = ( typeof window.JSZip !== 'undefined' ) ? window.JSZip : null;
+			if ( ! J ) { throw new Error( 'JSZip missing' ); }
+			return J;
+		} ).catch( function ( err ) { feaJszipReady = null; throw err; } );
+		return feaJszipReady;
+	}
+	function feaFileLooksImage( file ) {
+		var name = ( file && file.name ? file.name : '' ).toLowerCase();
+		var type = ( file && file.type ? file.type : '' ).toLowerCase();
+		if ( /\.(png|jpe?g|webp|gif)$/.test( name ) ) { return true; }
+		return /^image\/(png|jpe?g|webp|gif)$/.test( type );
+	}
+	function feaFileLooksPdf( file ) {
+		var name = ( file && file.name ? file.name : '' ).toLowerCase();
+		var type = ( file && file.type ? file.type : '' ).toLowerCase();
+		return /\.pdf$/.test( name ) || 'application/pdf' === type;
+	}
+	function feaFileLooksOffice( file ) {
+		var name = ( file && file.name ? file.name : '' ).toLowerCase();
+		return /\.(docx|pptx|xlsx|odt|ods|odp)$/.test( name );
+	}
+	function feaFileLooksText( file ) {
+		var name = ( file && file.name ? file.name : '' ).toLowerCase();
+		var type = ( file && file.type ? file.type : '' ).toLowerCase();
+		if ( /\.(txt|md|markdown|csv|tsv|json|log|rtf|html?|xml|yml|yaml)$/.test( name ) ) { return true; }
+		return type.indexOf( 'text/' ) === 0 || 'application/json' === type;
+	}
+	function feaXmlToText( xml ) {
+		var txt = String( xml == null ? '' : xml );
+		txt = txt.replace( /<\/(w:p|w:tr|w:tc|a:p|text:p|text:h|text:tab)>/gi, '\n' );
+		txt = txt.replace( /<(w:tab|text:tab)\s*\/?>/gi, '\t' );
+		txt = txt.replace( /<[^>]+>/g, ' ' );
+		txt = txt.replace( /&lt;/g, '<' ).replace( /&gt;/g, '>' ).replace( /&quot;/g, '"' ).replace( /&apos;/g, "'" ).replace( /&amp;/g, '&' );
+		txt = txt.replace( /&#x([0-9a-f]+);/gi, function ( m, h ) { return String.fromCodePoint( parseInt( h, 16 ) ); } );
+		txt = txt.replace( /&#([0-9]+);/g, function ( m, d ) { return String.fromCodePoint( parseInt( d, 10 ) ); } );
+		return txt.replace( /[ \t]+/g, ' ' ).replace( / *\n */g, '\n' ).replace( /\n{2,}/g, '\n' ).trim();
+	}
+	function feaOfficeTargets( name, names ) {
+		var lower = ( name || '' ).toLowerCase();
+		var out = [];
+		var byNo = function ( a, b ) {
+			var ma = /([0-9]+)\.xml$/.exec( a );
+			var mb = /([0-9]+)\.xml$/.exec( b );
+			return ( ma ? parseInt( ma[ 1 ], 10 ) : 0 ) - ( mb ? parseInt( mb[ 1 ], 10 ) : 0 );
+		};
+		if ( /\.docx$/.test( lower ) ) {
+			if ( names.indexOf( 'word/document.xml' ) > -1 ) { out.push( 'word/document.xml' ); }
+		} else if ( /\.pptx$/.test( lower ) ) {
+			names.filter( function ( n ) { return /^ppt\/slides\/slide[0-9]+\.xml$/.test( n ); } ).sort( byNo ).forEach( function ( n ) { out.push( n ); } );
+		} else if ( /\.xlsx$/.test( lower ) ) {
+			if ( names.indexOf( 'xl/sharedStrings.xml' ) > -1 ) { out.push( 'xl/sharedStrings.xml' ); }
+			names.filter( function ( n ) { return /^xl\/worksheets\/sheet[0-9]+\.xml$/.test( n ); } ).sort( byNo ).forEach( function ( n ) { out.push( n ); } );
+		} else if ( /\.(odt|ods|odp)$/.test( lower ) ) {
+			if ( names.indexOf( 'content.xml' ) > -1 ) { out.push( 'content.xml' ); }
+		}
+		return out;
+	}
+	function feaPdfText( file ) {
+		return feaLoadPdfJs().then( function ( pdfjsLib ) {
+			return new Promise( function ( resolve, reject ) {
+				var fr = new FileReader();
+				fr.onload = function () {
+					try {
+						var data = new Uint8Array( fr.result );
+						pdfjsLib.getDocument( { data: data } ).promise.then( function ( pdf ) {
+							var tasks = [];
+							var walk = function ( page ) {
+								return page.getTextContent().then( function ( tc ) {
+									var parts = [];
+									( tc.items || [] ).forEach( function ( it ) { if ( it && it.str ) { parts.push( it.str ); } } );
+									return parts.join( ' ' );
+								} );
+							};
+							for ( var p = 1; p <= pdf.numPages; p++ ) {
+								tasks.push( pdf.getPage( p ).then( walk ) );
+							}
+							Promise.all( tasks ).then( function ( texts ) {
+								var joined = texts.join( '\n' ).replace( /[ \t]+\n/g, '\n' ).replace( /\n{2,}/g, '\n' ).trim();
+								resolve( joined.length > FEA_MAX_EXTRACT ? joined.slice( 0, FEA_MAX_EXTRACT ) : joined );
+							}, reject );
+						}, reject );
+					} catch ( e ) { reject( e ); }
+				};
+				fr.onerror = function () { reject( new Error( 'read error' ) ); };
+				fr.readAsArrayBuffer( file );
+			} );
+		} );
+	}
+	function feaOfficeText( file, name ) {
+		return feaLoadJszip().then( function ( JSZip ) {
+			return new Promise( function ( resolve, reject ) {
+				var fr = new FileReader();
+				fr.onload = function () {
+					JSZip.loadAsync( fr.result ).then( function ( zip ) {
+						var targets = feaOfficeTargets( name, Object.keys( zip.files || {} ) );
+						if ( ! targets.length ) { resolve( '' ); return; }
+						Promise.all( targets.map( function ( t ) { return zip.file( t ).async( 'string' ); } ) ).then( function ( xmls ) {
+							var text = xmls.map( feaXmlToText ).join( '\n' ).replace( /\n{2,}/g, '\n' ).trim();
+							resolve( text.length > FEA_MAX_EXTRACT ? text.slice( 0, FEA_MAX_EXTRACT ) : text );
+						}, reject );
+					}, reject );
+				};
+				fr.onerror = function () { reject( new Error( 'read error' ) ); };
+				fr.readAsArrayBuffer( file );
+			} );
+		} );
+	}
+	// Gelesener Text kommt als Block ins Feld — dasselbe Format wie im Studio
+	// ("--- name ---" + Inhalt), damit beide Tueren gleich aussehen und der Chip genau
+	// seinen Block wieder herausnehmen kann.
+	function feaAppendBlock( name, content ) {
+		var clean = String( content == null ? '' : content ).replace( /\r\n?/g, '\n' ).replace( /\s+$/, '' );
+		if ( ! clean ) { return; }
+		var block = ( name ? ( '--- ' + name + ' ---\n' ) : '' ) + clean;
+		inputEl.value = inputEl.value ? ( inputEl.value.replace( /\s+$/, '' ) + '\n\n' + block ) : block;
+		if ( name ) {
+			feaPendingFiles.push( { name: name, block: block } );
+			feaRenderAttachments();
+		}
+		feaGrowInput();
+		try { inputEl.focus(); } catch ( e ) { /* ignore */ }
+		if ( name ) { sttNote( feaTemplate( cfg.i18n.uploadAdded || 'Added %s to the context below. Edit before you send.', name ) ); }
+	}
+	function feaGrowInput() {
+		inputEl.style.height = '';
+		inputEl.style.height = Math.min( inputEl.scrollHeight, 220 ) + 'px';
+	}
+	function feaRemoveFile( idx ) {
+		var f = feaPendingFiles[ idx ];
+		if ( ! f ) { return; }
+		if ( f.block ) {
+			var v = inputEl.value || '';
+			var at = v.indexOf( f.block );
+			if ( at >= 0 ) {
+				inputEl.value = ( v.slice( 0, at ) + v.slice( at + f.block.length ) )
+					.replace( /\n{3,}/g, '\n\n' ).replace( /^\s+/, '' ).replace( /\s+$/, '' );
+				feaGrowInput();
+			}
+		}
+		feaPendingFiles.splice( idx, 1 );
+		feaRenderAttachments();
+	}
+	// Wer den Block im Feld selbst loescht, hat den Anhang weggenommen: der Chip darf nicht stehen
+	// bleiben. Laeuft beim Tippen und ist billig (nur ein indexOf je Chip).
+	function feaPruneFiles() {
+		if ( ! feaPendingFiles.length ) { return; }
+		var v = inputEl.value || '';
+		var before = feaPendingFiles.length;
+		feaPendingFiles = feaPendingFiles.filter( function ( f ) { return ! f.block || v.indexOf( f.block ) >= 0; } );
+		if ( feaPendingFiles.length !== before ) { feaRenderAttachments(); }
+	}
+	function feaRenderAttachments() {
+		var wrap = document.getElementById( 'wi-fea-attachments' );
+		if ( ! wrap ) { return; }
+		wrap.innerHTML = '';
+		if ( ! feaPendingImages.length && ! feaPendingFiles.length ) { wrap.hidden = true; return; }
+		wrap.hidden = false;
+		var chip = function ( label, onRemove, thumbSrc ) {
+			var el2 = document.createElement( 'span' );
+			el2.className = 'wi-fea-attachment';
+			if ( thumbSrc ) {
+				var img = document.createElement( 'img' );
+				img.className = 'wi-fea-attachment__thumb';
+				img.alt = '';
+				img.src = thumbSrc;
+				el2.appendChild( img );
+			} else {
+				var icon = document.createElement( 'span' );
+				icon.className = 'dashicons dashicons-media-text';
+				icon.setAttribute( 'aria-hidden', 'true' );
+				el2.appendChild( icon );
+			}
+			var name = document.createElement( 'span' );
+			name.className = 'wi-fea-attachment__name';
+			name.textContent = label;
+			el2.appendChild( name );
+			var x = document.createElement( 'button' );
+			x.type = 'button';
+			x.className = 'wi-fea-attachment__remove';
+			x.setAttribute( 'aria-label', cfg.i18n.removeFile || 'Remove file' );
+			x.title = cfg.i18n.removeFile || 'Remove file';
+			x.textContent = '\u00d7';
+			x.addEventListener( 'click', onRemove );
+			el2.appendChild( x );
+			wrap.appendChild( el2 );
+		};
+		feaPendingFiles.forEach( function ( f, i ) {
+			chip( f.name || '', function () { feaRemoveFile( i ); }, '' );
+		} );
+		feaPendingImages.forEach( function ( im, i ) {
+			chip( im.name || 'image', function () { feaPendingImages.splice( i, 1 ); feaRenderAttachments(); }, 'data:' + im.media_type + ';base64,' + im.data );
+		} );
+	}
+	function feaReadFile( file ) {
+		if ( ! file ) { return; }
+		if ( feaFileLooksImage( file ) ) { feaReadImage( file ); return; }
+		if ( feaFileLooksPdf( file ) ) {
+			if ( file.size > FEA_MAX_DOC_BYTES ) { sttNote( feaTemplate( cfg.i18n.uploadTooBig || '%s is too large.', file.name || '' ) ); return; }
+			sttNote( feaTemplate( cfg.i18n.pdfReading || 'Reading the text in %s…', file.name || '' ) );
+			feaPdfText( file ).then( function ( text ) {
+				if ( ! text ) { sttNote( feaTemplate( cfg.i18n.pdfNoText || '%s: no text found.', file.name || '' ) ); return; }
+				feaAppendBlock( file.name || '', text );
+			} ).catch( function () { sttNote( feaTemplate( cfg.i18n.pdfNoText || '%s: no text found.', file.name || '' ) ); } );
+			return;
+		}
+		if ( feaFileLooksOffice( file ) ) {
+			if ( file.size > FEA_MAX_DOC_BYTES ) { sttNote( feaTemplate( cfg.i18n.uploadTooBig || '%s is too large.', file.name || '' ) ); return; }
+			sttNote( feaTemplate( cfg.i18n.officeReading || 'Reading %s…', file.name || '' ) );
+			feaOfficeText( file, file.name || '' ).then( function ( text ) {
+				if ( ! text ) { sttNote( feaTemplate( cfg.i18n.officeNoText || 'No text found in %s.', file.name || '' ) ); return; }
+				feaAppendBlock( file.name || '', text );
+			} ).catch( function () { sttNote( feaTemplate( cfg.i18n.officeNoText || 'No text found in %s.', file.name || '' ) ); } );
+			return;
+		}
+		if ( ! feaFileLooksText( file ) ) { sttNote( feaTemplate( cfg.i18n.uploadUnsupported || '%s is not a text file.', file.name || '' ) ); return; }
+		if ( file.size > FEA_MAX_TEXT_BYTES ) { sttNote( feaTemplate( cfg.i18n.uploadTooBig || '%s is too large.', file.name || '' ) ); return; }
+		sttNote( feaTemplate( cfg.i18n.uploadReading || 'Reading %s…', file.name || '' ) );
+		var reader = new FileReader();
+		reader.onload = function () { feaAppendBlock( file.name || '', String( reader.result || '' ) ); };
+		reader.onerror = function () { sttNote( cfg.i18n.error || '' ); };
+		reader.readAsText( file );
+	}
+	function feaReadImage( file ) {
+		if ( file.size > FEA_MAX_IMAGE_BYTES ) { sttNote( feaTemplate( cfg.i18n.uploadImageTooBig || '%s is over 5 MB.', file.name || '' ) ); return; }
+		if ( feaPendingImages.length >= FEA_MAX_IMAGES ) { sttNote( cfg.i18n.uploadMaxImages || 'Up to 5 images per message.' ); return; }
+		sttNote( feaTemplate( cfg.i18n.uploadReading || 'Reading %s…', file.name || '' ) );
+		var reader = new FileReader();
+		reader.onload = function () {
+			var m = /^data:([^;,]+);base64,(.*)$/.exec( String( reader.result || '' ) );
+			if ( ! m ) { sttNote( cfg.i18n.error || '' ); return; }
+			var media = m[ 1 ].toLowerCase();
+			if ( ! /^image\/(png|jpe?g|webp|gif)$/.test( media ) ) { sttNote( feaTemplate( cfg.i18n.uploadImageUnsupported || '%s is not a supported image.', file.name || '' ) ); return; }
+			feaPendingImages.push( { name: file.name || '', media_type: media, data: m[ 2 ] } );
+			feaRenderAttachments();
+			sttNote( cfg.i18n.uploadImagePrivacy || '' );
+		};
+		reader.onerror = function () { sttNote( cfg.i18n.error || '' ); };
+		reader.readAsDataURL( file );
+	}
+	function feaInitSources() {
+		var fileBtn = document.getElementById( 'wi-fea-src-file' );
+		var fileInput = document.getElementById( 'wi-fea-upload-input' );
+		if ( fileBtn && fileInput ) {
+			fileBtn.addEventListener( 'click', function () { fileInput.click(); } );
+			fileInput.addEventListener( 'change', function () {
+				var files = fileInput.files ? Array.prototype.slice.call( fileInput.files ) : [];
+				files.forEach( feaReadFile );
+				fileInput.value = '';
+			} );
+		}
+		var linkBtn = document.getElementById( 'wi-fea-src-link' );
+		if ( linkBtn ) {
+			linkBtn.addEventListener( 'click', function () {
+				var v = inputEl.value.replace( /\s+$/, '' );
+				inputEl.value = v ? ( v + ' https://' ) : 'https://';
+				feaGrowInput();
+				try { inputEl.focus(); inputEl.setSelectionRange( inputEl.value.length, inputEl.value.length ); } catch ( e ) { /* ignore */ }
+			} );
+		}
+		var speakBtn = document.getElementById( 'wi-fea-src-speak' );
+		if ( speakBtn && micBtn ) {
+			speakBtn.addEventListener( 'click', function () { micBtn.click(); } );
+		}
+		var pageBtn = document.getElementById( 'wi-fea-src-page' );
+		var pageBox = document.getElementById( 'wi-fea-src-pages' );
+		if ( pageBtn && pageBox ) {
+			pageBtn.addEventListener( 'click', function () {
+				var open = pageBox.hidden;
+				pageBox.hidden = ! open;
+				pageBtn.setAttribute( 'aria-expanded', open ? 'true' : 'false' );
+			} );
+			Array.prototype.forEach.call( pageBox.querySelectorAll( '.wi-fea-pages__item' ), function ( item ) {
+				item.addEventListener( 'click', function () {
+					var v = inputEl.value.replace( /\s+$/, '' );
+					var url = item.getAttribute( 'data-url' ) || '';
+					inputEl.value = v ? ( v + ' ' + url ) : url;
+					pageBox.hidden = true;
+					pageBtn.setAttribute( 'aria-expanded', 'false' );
+					feaGrowInput();
+					try { inputEl.focus(); } catch ( e ) { /* ignore */ }
+				} );
+			} );
+		}
+		inputEl.addEventListener( 'input', feaPruneFiles );
+		// Datei direkt ins Feld ziehen (Screenshot, Word, PDF): derselbe Weg wie der Knopf.
+		var composer = inputEl.closest ? inputEl.closest( '.wi-fea-composer' ) : null;
+		if ( composer ) {
+			composer.addEventListener( 'dragover', function ( ev ) {
+				if ( ev.dataTransfer && ev.dataTransfer.types ) { ev.preventDefault(); }
+			} );
+			composer.addEventListener( 'drop', function ( ev ) {
+				if ( ! ev.dataTransfer || ! ev.dataTransfer.files || ! ev.dataTransfer.files.length ) { return; }
+				ev.preventDefault();
+				Array.prototype.slice.call( ev.dataTransfer.files ).forEach( feaReadFile );
+			} );
+		}
+	}
+
+
 		root.hidden = false;
 		installPencils();
 		initMicMenu();
+		feaInitSources();
 		loadHistory();
 		// #zustand: der Host bleibt, wo er war. War der Mini-Agent offen, oeffnet er sich nach dem
 		// Reload wieder (ohne den Fokus zu stehlen); war er zu oder ist kein Zustand gemerkt, bleibt

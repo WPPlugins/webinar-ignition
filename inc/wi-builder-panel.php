@@ -329,7 +329,7 @@ if ( ! function_exists( 'wi_builder_panel_build_bulk_packages' ) ) {
 				'id'         => 'reg_form',
 				'label'      => __( 'Registration', 'webinar-ignition' ),
 				'hint'       => __( 'Full opt-in section (form + dates). Styled with the built-in wording', 'webinar-ignition' ),
-				'shortcodes' => '[wi_webinar_block id="' . $id . '" block="reg_optin_section" background_color="transparent" readonly="false"]',
+				'shortcodes' => '[wi_webinar_block id="' . $id . '" block="reg_optin_section" background_color="transparent" contrast_color="inherit" readonly="false"]',
 			),
 			array(
 				'id'         => 'reg_host_minimal',

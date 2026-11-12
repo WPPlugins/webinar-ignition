@@ -295,6 +295,12 @@ if ( ! function_exists( 'wi_webinar_sandbox_arm_campaign' ) ) {
 			$tz_name,
 			$dur_min
 		);
+		// prepare_live_event() returns null when it cannot read the input (2026-11-07). The
+		// values here are generated, so this cannot fire — but arming must never write a
+		// campaign from a missing schedule.
+		if ( ! is_array( $wi_event ) ) {
+			return new WP_Error( 'wi_sandbox_schedule', __( 'Could not build the sandbox schedule.', 'webinar-ignition' ) );
+		}
 
 		$webinar_data->webinar_start_duration  = $dur_min;
 		$webinar_data->webinar_date            = $wi_event['webinar_date'];

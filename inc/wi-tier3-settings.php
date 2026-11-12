@@ -314,8 +314,8 @@ if ( ! class_exists( 'WI_Tier3_Settings' ) ) {
 			if ( null === $meta ) {
 				$meta = array(
 					// --- Live Console (tab6) ---
-					'live_dash_url'                    => array( 'url', 'live', 'LIVE only: link to the streaming-service dashboard, shown as a button in the live console.' ),
-					'live_dash_btn_text'               => array( 'text', 'live', 'LIVE only: label of that streaming-dashboard button.' ),
+					'live_dash_url'                    => array( 'url', 'live', 'LIVE only: the host\'s own meeting room link (Zoom, Teams, any URL), shown as a button in the live console. Empty means the button opens the built-in chat about meetings and streaming.' ),
+					'live_dash_btn_text'               => array( 'text', 'live', 'LIVE only: label of that button. Default: "Built in: meetings and streaming".' ),
 					'live_console_logo'                => array( 'image_url', '', 'Logo URL shown on the host\'s live console page (empty = WebinarIgnition default).' ),
 					'live_console_footer_area_content' => array( 'html', '', 'HTML for the bottom of the live console page. The token {{currentYear}} is replaced with the current year.' ),
 					'live_stats'                       => array( 'enum:enabled,disabled,hide', 'live', 'LIVE only (refused on an evergreen/Auto campaign, where it has no effect: assets/webinarignition-cta-live-frontend-a312.js, shouldInitialize, only runs while webinar_date !== "AUTO"). Live participant statistics in the room. The room\'s CTA core only switches off on "disabled"; the editor\'s own option stores "enabled"/"hide", which that check never matches. Use "disabled" to really turn it off ("enabled" is the default; the legacy "hide" stays accepted so an old value can be read back and re-written).' ),

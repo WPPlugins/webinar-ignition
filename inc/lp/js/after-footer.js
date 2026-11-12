@@ -475,7 +475,7 @@ document.addEventListener('DOMContentLoaded', function() {
 						phoneValid = false;
 					}
 					if (!phoneValid) {
-						alert("Please check your phone number and try again.");
+						alert((webinarData.l10n && webinarData.l10n.phoneInvalid) || "Please check your phone number and try again.");
 						return false;
 					}
 					try {

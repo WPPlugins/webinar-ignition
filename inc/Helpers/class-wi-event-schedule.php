@@ -20,6 +20,22 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class WiEventSchedule {
 
+	/**
+	 * Why the last prepare_live_event() refused its input.
+	 *
+	 * @var string
+	 */
+	private static $last_error = '';
+
+	/**
+	 * The reason prepare_live_event() returned null, for logs and messages.
+	 *
+	 * @return string Empty when the last call succeeded.
+	 */
+	public static function last_error() {
+		return self::$last_error;
+	}
+
 	// ─── Timezone normalisation ───────────────────────────────────────────
 
 	/**
@@ -295,16 +311,77 @@ class WiEventSchedule {
 	}
 
 	/**
+	 * What a live schedule is missing, so every write path can say it in its own words.
+	 *
+	 * ONE RULE AT ALL WRITE SITES (Tobias 2026-11-07): a live campaign is never written
+	 * without a date and a start time. This is the inspection half of that rule; the
+	 * writing half is prepare_live_event(), which refuses the same input instead of
+	 * handing back an empty schedule.
+	 *
+	 * The timezone is deliberately not part of it: normalize_tz() always resolves a
+	 * usable zone (an empty field means the site timezone), so a missing zone can never
+	 * be the reason a campaign is unsavable.
+	 *
+	 * @param string $date Calendar date, "m-d-Y" or "Y-m-d".
+	 * @param string $time Clock time, "H:i", "h:i A" or similar.
+	 * @return string[] 'date', 'time' — empty when both are readable.
+	 */
+	public static function live_event_gaps( $date, $time ) {
+		$date = trim( (string) $date );
+		$time = trim( (string) $time );
+		$gaps = array();
+
+		if ( '' === $date || 'AUTO' === strtoupper( $date ) ) {
+			$gaps[] = 'date';
+		}
+		if ( '' === $time ) {
+			$gaps[] = 'time';
+		}
+		if ( ! empty( $gaps ) ) {
+			return $gaps;
+		}
+
+		// Both present: judge them with the SAME reader prepare_live_event() uses, never with a
+		// narrower one. parse_local() strips a localised suffix ("19:30 Uhr") and falls back to
+		// strtotime() for spellings like "December 18, 2026"; a format it can read must never be
+		// called missing here, or a complete term would be refused by every write path.
+		if ( null !== self::parse_local( $date, $time, '' ) ) {
+			return array();
+		}
+
+		// Unreadable as a pair. Say which half, by pairing each with a known-good partner.
+		if ( null === self::parse_local( $date, '12:00', '' ) ) {
+			$gaps[] = 'date';
+		}
+		if ( null === self::parse_local( '01-01-2030', $time, '' ) ) {
+			$gaps[] = 'time';
+		}
+		if ( empty( $gaps ) ) {
+			// Neither half alone is wrong, only the combination: report the day, the one a host
+			// can read and correct.
+			$gaps[] = 'date';
+		}
+
+		return $gaps;
+	}
+
+	/**
 	 * The single write-path for live webinar events.
 	 *
 	 * Accepts raw POST values, normalises everything, returns an array that
 	 * can be merged into the campaign object before update_option().
 	 *
+	 * Returns null when the date or the time cannot be read. It used to hand the
+	 * empty input back as if it were a schedule, which is how a live campaign got
+	 * saved without a term and its registration page rendered no date at all
+	 * (measured on staging 2026-11-07, campaign 99571). A caller that gets null
+	 * must refuse the write and tell the reason — never write the empty result.
+	 *
 	 * @param string $date     "m-d-Y" calendar date (from POST/webinar_date_submit).
 	 * @param string $time     Time string (from POST/webinar_start_time_submit).
 	 * @param string $tz       Raw timezone string (from POST/webinar_timezone).
 	 * @param int    $duration Duration in minutes.
-	 * @return array {
+	 * @return array|null {
 	 *     string $webinar_event_start_gmt  "Y-m-d H:i:s" UTC.
 	 *     string $webinar_date             "m-d-Y" legacy field.
 	 *     string $webinar_start_time       "H:i" normalised.
@@ -313,18 +390,31 @@ class WiEventSchedule {
 	 * }
 	 */
 	public static function prepare_live_event( $date, $time, $tz, $duration = 60 ) {
+		self::$last_error = '';
+
 		$iana    = self::normalize_tz( $tz );
 		$dtz     = self::make_dtz( $iana );
 		$dt_live = self::parse_local( $date, $time, $iana );
 
 		if ( null === $dt_live ) {
-			return array(
-				'webinar_event_start_gmt' => '',
-				'webinar_date'            => $date,
-				'webinar_start_time'      => $time,
-				'webinar_timezone'        => $iana,
-				'notification_times'      => array(),
+			$gaps             = self::live_event_gaps( $date, $time );
+			self::$last_error = sprintf(
+				'Live schedule unreadable (missing: %1$s): date "%2$s", time "%3$s", timezone "%4$s".',
+				empty( $gaps ) ? 'unknown' : implode( ', ', $gaps ),
+				trim( (string) $date ),
+				trim( (string) $time ),
+				$iana
 			);
+			/**
+			 * A write path refused to build a live schedule.
+			 *
+			 * @param string $date  Date as submitted.
+			 * @param string $time  Time as submitted.
+			 * @param string $tz    Timezone as submitted.
+			 * @param string $error Reason from last_error().
+			 */
+			do_action( 'wi_live_event_schedule_rejected', $date, $time, $tz, self::$last_error );
+			return null;
 		}
 
 		$gmt         = self::to_mysql_utc( $dt_live );

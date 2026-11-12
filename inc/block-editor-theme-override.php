@@ -1153,13 +1153,13 @@ class WebinarIgnition_Theme_Manager {
             ?>
             <div class="notice notice-warning is-dismissible">
                 <p>
-                    <strong>WebinarIgnition Theme Override:</strong>
-                    The following companion plugins were temporarily disabled to prevent conflicts on webinar pages:
+                    <strong><?php echo esc_html__( 'WebinarIgnition Theme Override:', 'webinar-ignition' ); ?></strong>
+                    <?php echo esc_html__( 'The following companion plugins were temporarily disabled to prevent conflicts on webinar pages:', 'webinar-ignition' ); ?>
                     <code><?php echo esc_html( implode( ', ', self::$disabled_plugins ) ); ?></code>
                 </p>
                 <p>
-                    These plugins will be active again on non-webinar pages.
-                    <a href="<?php echo esc_url( function_exists( 'wi_get_admin_general_settings_url' ) ? wi_get_admin_general_settings_url() : admin_url( 'admin.php?page=webinarignition_settings&tab=general' ) ); ?>">Configure settings</a>
+                    <?php echo esc_html__( 'These plugins will be active again on non-webinar pages.', 'webinar-ignition' ); ?>
+                    <a href="<?php echo esc_url( function_exists( 'wi_get_admin_general_settings_url' ) ? wi_get_admin_general_settings_url() : admin_url( 'admin.php?page=webinarignition_settings&tab=general' ) ); ?>"><?php echo esc_html__( 'Configure settings', 'webinar-ignition' ); ?></a>
                 </p>
             </div>
             <?php

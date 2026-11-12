@@ -14,11 +14,17 @@ $wi_tpl_host_img = ( isset( $webinar_data ) && function_exists( 'webinarignition
 // dessen Spalte heraus: gemessen bei 2560 px Fenster - Karte 2520 px breit, Video 1360 px, Kanten 20/20.
 // `alignwide` legt den ganzen Anmelde-Inhalt in den zentrierten Rahmen des Templates (1340 px, genau
 // wie template-3): gemessen bei 2560 px Fenster - Karte 1300 px mittig, je 630 px Rand.
+// #FORMULARBREITE (Tobias 2026-11-08): Die Formularspalte stand auf 30 %. Auf einer Seite
+// ohne Video in derselben Zeile ergab das gemessen (Pruefseite, Vorlage 1, ohne Video-Block):
+// 1280 px Fenster Spalte 365 px, Formular 305 px; 1920 px Fenster 413 / 353. Mit 60/40 wie in
+// Vorlage 3: 1280 px Fenster 467 / 407, 1920 px Fenster 531 / 471. Steht ein Video in derselben
+// Zeile, greift ohnehin die Regel #A097b (44 % !important in webinar-modern.css), dort aendert
+// sich nichts. Die Beschreibung behaelt die Mehrheit.
 ?>
 <!-- wp:group {"align":"wide","style":{"border":{"radius":"0px","width":"0px","style":"none"},"spacing":{"padding":{"right":"var:preset|spacing|30","left":"var:preset|spacing|30","top":"var:preset|spacing|30","bottom":"var:preset|spacing|30"}}},"layout":{"type":"default"}} -->
 <div class="wp-block-group alignwide" style="border-style:none;border-width:0px;border-radius:0px;padding-top:var(--wp--preset--spacing--30);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)"><!-- wp:columns {"className":"wi-register-page-wrapper","style":{"spacing":{"padding":{"right":"var:preset|spacing|30","left":"var:preset|spacing|30","top":"var:preset|spacing|30","bottom":"var:preset|spacing|30"},"blockGap":{"top":"0","left":"var:preset|spacing|30"}},"border":{"color":"#f2f2f2","width":"1px","radius":"15px"}},"backgroundColor":"wi-surface"} -->
-<div class="wp-block-columns wi-register-page-wrapper has-border-color has-wi-surface-background-color has-background" style="border-color:#f2f2f2;border-width:1px;border-radius:15px;padding-top:var(--wp--preset--spacing--30);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)"><!-- wp:column {"width":"70%"} -->
-<div class="wp-block-column" style="flex-basis:70%"><!-- wp:shortcode -->
+<div class="wp-block-columns wi-register-page-wrapper has-border-color has-wi-surface-background-color has-background" style="border-color:#f2f2f2;border-width:1px;border-radius:15px;padding-top:var(--wp--preset--spacing--30);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)"><!-- wp:column {"width":"60%"} -->
+<div class="wp-block-column" style="flex-basis:60%"><!-- wp:shortcode -->
 [wi_webinar_block id="[WEBINAR_ID]" block="reg_video_area" custom_video_url="" border="false"]
 <!-- /wp:shortcode -->
 
@@ -41,9 +47,9 @@ $wi_tpl_host_img = ( isset( $webinar_data ) && function_exists( 'webinarignition
 <!-- /wp:columns --></div>
 <!-- /wp:column -->
 
-<!-- wp:column {"verticalAlignment":"center","width":"30%","className":"wi_col_reg_optin_section","style":{"spacing":{"padding":{"right":"var:preset|spacing|40","left":"var:preset|spacing|40"}}}} -->
-<div class="wp-block-column is-vertically-aligned-center wi_col_reg_optin_section" style="padding-right:var(--wp--preset--spacing--40);padding-left:var(--wp--preset--spacing--40);flex-basis:30%"><!-- wp:shortcode -->
-[wi_webinar_block id="[WEBINAR_ID]" block="reg_optin_section" background_color="transparent" readonly="false"]
+<!-- wp:column {"verticalAlignment":"center","width":"40%","className":"wi_col_reg_optin_section","style":{"spacing":{"padding":{"right":"var:preset|spacing|40","left":"var:preset|spacing|40"}}}} -->
+<div class="wp-block-column is-vertically-aligned-center wi_col_reg_optin_section" style="padding-right:var(--wp--preset--spacing--40);padding-left:var(--wp--preset--spacing--40);flex-basis:40%"><!-- wp:shortcode -->
+[wi_webinar_block id="[WEBINAR_ID]" block="reg_optin_section" background_color="transparent" contrast_color="inherit" readonly="false"]
 <!-- /wp:shortcode -->
 
 <!-- wp:paragraph {"align":"center","className":"wi-reg-privacy-note","fontSize":"small"} -->

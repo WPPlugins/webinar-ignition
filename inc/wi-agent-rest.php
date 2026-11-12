@@ -2588,6 +2588,14 @@ function wi_agent_rest_register_routes() {
 		'permission_callback' => $perm,
 	) );
 
+	// Tobias 2026-11-11: eine kleine Auskunft fuer den Assistenten, damit die Sperre ohne
+	// Neuladen faellt, sobald die Adresse bestaetigt ist.
+	register_rest_route( 'wi/v1', '/agent/status', array(
+		'methods'             => 'GET',
+		'callback'            => 'wi_agent_rest_status',
+		'permission_callback' => $perm,
+	) );
+
 	// P9: der eine Lern-Schalter. Gleiche Rechte wie der Rest des Agenten
 	// (manage_options) — wer den Assistenten bedienen darf, darf auch entscheiden,
 	// ob er mitlernt.
@@ -3848,6 +3856,89 @@ function wi_agent_admin_menu() {
 add_action( 'admin_menu', 'wi_agent_admin_menu', 20 );
 
 /**
+ * Put the "Create Webinar" row back while Freemius shows its activation screen (2026-11-07).
+ *
+ * WHY: Freemius hooks its menu work on `admin_menu` at WP_FS__LOWEST_PRIORITY (999999999,
+ * vendor/freemius/config.php) and, while the site sits in the activation screen, replaces the
+ * plugin menu with its own page. That path runs override_menu_item() ->
+ * remove_menu_item() (vendor/freemius/includes/managers/class-fs-admin-menu-manager.php:742
+ * and :659) -> remove_all_submenu_items(), which sets `$submenu['webinarignition-dashboard']`
+ * to an empty array (:645). Our row is registered at priority 20 (wi_agent_admin_menu()
+ * above), so it is gone before the screen is built.
+ *
+ * What breaks then is the parent resolution, not the page callback: remove_menu_item() only
+ * strips the TOP-level hook, so the callback keeps its own hook. Which hook that is depends
+ * on the parent: with no submenu row, get_admin_page_parent() returns nothing and
+ * get_plugin_page_hookname() guesses `admin_page_webinarignition_agent`; with the row it finds
+ * `$admin_page_hooks['webinarignition-dashboard']` = 'webinarignition' and builds
+ * `webinarignition_page_webinarignition_agent`, the registered one. Only the second is in
+ * $_registered_pages, so the first answer is the 403 "Sorry, you are not allowed to access
+ * this page."
+ *
+ * So: re-add the row, last on admin_menu, and do NOT call add_submenu_page() again — the
+ * callback is still on the hook and the page would be drawn twice. Same pattern as
+ * wi_optin_remove_duplicate_freemius_account_menu() (inc/menu.php:292), which also runs at
+ * PHP_INT_MAX to have the last word after Freemius.
+ *
+ * TWO ROWS, NOT ONE (Pruefer-Fund 07.11.2026): WordPress makes the first submenu row the
+ * target of the top-level link (wp-admin/menu-header.php, `$submenu_items[0][2]`). With the
+ * "Create Webinar" row as the only one, a click on "WebinarIgnition" would leave the
+ * activation screen and land in the agent, which hides the connect path the host needs first.
+ * So the parent's own row ("Webinars", the same label and slug inc/menu.php registers at
+ * priority 10) goes back in front of it. The click on "WebinarIgnition" then keeps pointing at
+ * admin.php?page=webinarignition-dashboard, the Freemius screen, exactly as before.
+ *
+ * Covers both activation cases, because both are the same screen: a site that is not
+ * connected yet, and a premium build without a confirmed licence.
+ *
+ * @return void
+ */
+function wi_agent_restore_activation_menu_row() {
+	if ( ! is_admin() || ! wi_agent_is_enabled() ) {
+		return;
+	}
+	if ( ! function_exists( 'webinarignition_fs' ) ) {
+		return;
+	}
+	$fs = webinarignition_fs();
+	if ( ! is_object( $fs ) || ! method_exists( $fs, 'is_activation_mode' ) || ! $fs->is_activation_mode() ) {
+		return;
+	}
+	global $submenu;
+	$menu_slug = 'webinarignition-dashboard';
+	$page_slug = 'webinarignition_agent';
+	if ( ! isset( $submenu[ $menu_slug ] ) || ! is_array( $submenu[ $menu_slug ] ) ) {
+		// Without the parent menu a row alone leads nowhere; that is a different failure.
+		return;
+	}
+	foreach ( $submenu[ $menu_slug ] as $item ) {
+		if ( isset( $item[2] ) && $page_slug === $item[2] ) {
+			// Nothing to do when the row survived, i.e. Freemius did not clear the submenu.
+			return;
+		}
+	}
+	// [3] is the PAGE title, not the callback: add_submenu_page() builds
+	// array( menu_title, capability, menu_slug, page_title ) and get_admin_page_title() reads
+	// [3]. A callback name there lands in the browser tab. Both rows therefore repeat the
+	// titles inc/menu.php and wi_agent_admin_menu() pass.
+	if ( empty( $submenu[ $menu_slug ] ) ) {
+		$submenu[ $menu_slug ][] = array(
+			__( 'Webinars', 'webinar-ignition' ),
+			'manage_options',
+			$menu_slug,
+			__( 'Webinars', 'webinar-ignition' ),
+		);
+	}
+	$submenu[ $menu_slug ][] = array(
+		__( 'Create Webinar', 'webinar-ignition' ),
+		'manage_options',
+		$page_slug,
+		__( 'Create Webinar', 'webinar-ignition' ),
+	);
+}
+add_action( 'admin_menu', 'wi_agent_restore_activation_menu_row', PHP_INT_MAX );
+
+/**
  * Whether the current request is the Agent admin screen (#A1261).
  *
  * @return bool
@@ -4258,6 +4349,9 @@ function wi_agent_admin_enqueue( $hook ) {
 				? wi_icon_js_map( array( 'check' ), array( 'color' => 'ok' ) )
 				: array(),
 			'consentGiven' => wi_agent_learn_consent_given(),
+			// 4.27.4 Nachbesserung (Tobias 2026-11-09): der Lern-Schalter selbst, nicht die
+			// Einwilligungs-Oberflaeche. Die Telemetrie im JS haengt daran.
+			'learnEnabled' => wi_agent_learn_enabled(),
 			'speechLang'   => (string) $speech_lang,
 			'siteLang'     => (string) $site_lang,
 			'speechForceLang' => true,
@@ -4283,9 +4377,20 @@ function wi_agent_admin_enqueue( $hook ) {
 			// inc/wi-agent-version-notice.php — dieselbe Quelle wie im Mini-Agenten. null, wenn
 			// nichts ansteht. Traegt Text + fertige Chips, damit das JS nur rendert.
 			'versionNotice' => function_exists( 'wi_agent_version_notice' ) ? wi_agent_version_notice() : null,
+			// Tobias 2026-11-11: 'verified' | 'pending' | 'none'. Das JS haelt die Karte im
+			// Verlauf, solange die Adresse nicht bestaetigt ist, und raeumt sie ohne Neuladen weg.
+			'agentState'    => function_exists( 'wi_agent_site_connection_state' ) ? wi_agent_site_connection_state() : 'none',
+			// Tobias 2026-11-11: Wortlaut der Kontingent-Meldung. Das JS erkennt damit die Blase
+			// im Verlauf, auch wenn sie aus einem frueheren Aufbau stammt, und raeumt sie nach
+			// dem Verbinden weg.
+			'freeNoteText'  => function_exists( 'wi_ai_relay_free_allowance_notice' ) ? wp_strip_all_tags( (string) wi_ai_relay_free_allowance_notice() ) : '',
 			'i18n'         => array(
 				// Versions-Gate (Tobias 2026-10-15): sekundaerer Reload-Knopf im Versions-Banner.
 				'versionReload'          => __( 'Reload the page', 'webinar-ignition' ),
+				// Sperre (Tobias 2026-11-10): der Platzhalter im Feld sagt den Grund. Ohne
+				// diesen Schluessel stand dort der englische Ersatztext aus dem JS.
+				/* translators: placeholder in the agent's message field while the site is not connected; "I" is the agent, not the host. */
+				'versionBlocked'         => __( 'Connect the site first, then I can answer.', 'webinar-ignition' ),
 				'factsSidebarHintSmall'  => __( 'Everything I note about your webinar is behind “Your webinar” below ↘', 'webinar-ignition' ),
 				'resumedLead'            => __( 'Everything you already told me is on the right. Just say how we continue.', 'webinar-ignition' ),
 				'resumedOpen'            => __( 'Still open:', 'webinar-ignition' ),
@@ -4362,10 +4467,8 @@ function wi_agent_admin_enqueue( $hook ) {
 				'settingsGoTo'     => __( 'Open on the Settings page', 'webinar-ignition' ),
 				'settingsNone'     => __( 'No writable settings found.', 'webinar-ignition' ),
 				'settingsReadOnly' => __( 'Read-only — the agent can show it but not change it.', 'webinar-ignition' ),
-				'consentRequired' => __( 'Check the learning notice once to unlock the free AI Agent.', 'webinar-ignition' ),
-				'consentLocked'   => __( 'Accept the learning notice to use Preview and Apply.', 'webinar-ignition' ),
-				'consentAcceptedSummary' => __( 'Learning notice accepted: free WI AI Agent unlocked', 'webinar-ignition' ),
-				'consentLockedSummary'   => __( 'Unlock the free WI AI Agent (once)', 'webinar-ignition' ),
+				'consentRequired' => __( 'The assistant learns from how you build, never from participant data.', 'webinar-ignition' ),
+				'consentLocked'   => __( 'The assistant learns from how you build, never from participant data. You can turn this off anytime in settings.', 'webinar-ignition' ),
 				'emptyIntent'  => __( 'Type a request first, or click Speak, talk, then click Speak again to transcribe.', 'webinar-ignition' ),
 				'micStart'     => __( 'Recording... click Speak again when finished.', 'webinar-ignition' ),
 				// Two clear promises instead of one ambiguous mic button (#Axxx): each says up front
@@ -4444,6 +4547,8 @@ function wi_agent_admin_enqueue( $hook ) {
 			'uploadMaxImages' => __( 'Up to 5 images per message. Remove one first.', 'webinar-ignition' ),
 			'uploadPostLimit' => __( 'Too many or too large images for the server upload limit. Remove one first.', 'webinar-ignition' ),
 			'removeImage'  => __( 'Remove image', 'webinar-ignition' ),
+			// E2 (Tobias 2026-11-09): der ×-Knopf am Datei-Chip.
+			'removeFile'   => __( 'Remove file', 'webinar-ignition' ),
 			'uploadImagePrivacy' => __( 'Your image goes to the AI service for analysis. Do not attach personal data such as contact lists or card numbers.', 'webinar-ignition' ),
 				/* translators: %s: file name */
 				'pdfReading'   => __( 'Reading the text in %s…', 'webinar-ignition' ),
@@ -4494,6 +4599,8 @@ function wi_agent_admin_enqueue( $hook ) {
 				// button under its options, disabled until at least one box is checked.
 				'askConfirmSelection' => __( 'Confirm selection', 'webinar-ignition' ),
 				'changedLabel' => __( 'Updated', 'webinar-ignition' ),
+				// #E3b (Tobias 2026-11-07): the offer after a fact change is a chip, not a paragraph.
+				'rewriteTextsChip' => __( 'Re-write the texts', 'webinar-ignition' ),
 				// #0e: the agent kept announcing a CTA it never wrote. The build result now carries a
 				// fresh read-back of the campaign, and whatever was asked for but is NOT in the data
 				// gets named here instead of being quietly swallowed by a "Webinar created" message.
@@ -4760,6 +4867,11 @@ function wi_agent_admin_enqueue( $hook ) {
 				'composerTargetClear' => __( 'Remove', 'webinar-ignition' ),
 				// P3.15 blocker task list + preflight-fed tasks.
 				'tasksTitle'         => __( 'To finish your webinar', 'webinar-ignition' ),
+				// DIE TEILE (Tobias 2026-11-09): der laufende Auftrag, nicht die To-do-Liste.
+				/* translators: heading of the panel that lists the steps of the running job. */
+				'piecesTitle'        => __( 'Your plan, step by step', 'webinar-ignition' ),
+				/* translators: 1: step number, 2: step label. */
+				'pieceRun'           => __( 'Step %1$d: %2$s. Only this step now, the others stay as they are.', 'webinar-ignition' ),
 				'tasksIntro'         => __( 'Your webinar gets built either way. These decide whether people actually get your emails and show up. Tap one and I’ll walk you through it.', 'webinar-ignition' ),
 				'taskCta'            => __( 'Do this now', 'webinar-ignition' ),
 				'taskDoNow'          => __( 'Let’s do this task now:', 'webinar-ignition' ),
@@ -5076,11 +5188,40 @@ function wi_agent_admin_page() {
 	$status    = function_exists( 'wi_ai_provider_status_for_admin' ) ? wi_ai_provider_status_for_admin() : null;
 	$docs_url  = wi_agent_llms_txt_url();
 	$show_quota_ui = function_exists( 'wi_inclusive_tokens_show_admin_quota_ui' ) && wi_inclusive_tokens_show_admin_quota_ui();
+	// Verbinden-Karte (Tobias 2026-11-09): steht der Verbinden-Hinweis an, gehoert die Karte
+	// direkt unter den Hinweis — der Host verbindet an Ort und Stelle, ohne Seitenwechsel.
+	// Hier gebaut, wo die anderen Template-Variablen dieser Seite entstehen, damit das Markup
+	// unten nur noch ausgibt. Die Karte selbst bringt kein <form> um die Seite mit.
+	// Tobias 2026-11-10: gebaut wird sie, sobald die Seite nicht verbunden ist, nicht erst bei
+	// vorhandenem Hinweis. Der Hinweis kommt beim freien Kontingent naemlich erst mit der
+	// Antwort, und ein leerer Slot liess den Klick auf [Seite verbinden] ins Nichts laufen.
+	$wi_agent_connect_card = '';
+	$wi_agent_connect_kind = '';
+	if ( function_exists( 'wi_agent_version_notice' ) ) {
+		$wi_agent_connect_notice = wi_agent_version_notice();
+		if ( is_array( $wi_agent_connect_notice ) && isset( $wi_agent_connect_notice['kind'] ) ) {
+			$wi_agent_connect_kind = (string) $wi_agent_connect_notice['kind'];
+		}
+	}
+	if ( function_exists( 'wi_agent_connect_card_needed' ) && wi_agent_connect_card_needed() ) {
+		// Kompakt: der Hinweis darueber sagt den Satz schon, die Karte bringt nur Feld und Knopf.
+		$wi_connect_compact = true;
+		// Tobias 2026-11-11: steht die Installation schon, ist der naechste Schritt das erneute
+		// Senden an eine waehlbare Adresse, nicht ein zweiter Opt-in.
+		$wi_connect_mode = ( function_exists( 'wi_agent_site_connection_state' ) && 'pending' === wi_agent_site_connection_state() ) ? 'pending' : 'capture';
+		ob_start();
+		include WEBINARIGNITION_PATH . 'UI/opt-in/wi-optin-connect-card.php';
+		$wi_agent_connect_card = (string) ob_get_clean();
+		$wi_connect_compact    = false;
+	}
+	// Steht der Verbinden-Hinweis an, ist die Karte offen: der Host soll nicht erst einen Knopf
+	// druecken, um das Feld zu sehen, das er braucht (Tobias 2026-11-10).
+	$wi_agent_connect_revealed = ( 'connect' === $wi_agent_connect_kind );
 	?>
 	<div class="wrap wi-agent-wrap">
 		<?php $wi_agent_consent = wi_agent_learn_consent_given(); ?>
 		<div class="wi-agent-layout" data-wi-focus-root>
-		<div class="wi-agent-shell<?php echo $wi_agent_consent ? '' : ' wi-agent-shell--locked'; ?>">
+		<div class="wi-agent-shell">
 			<?php
 			// #Create-Seite = KI-Agent (Tobias 2026-09-08): Kopfzeile nur auf der STANDALONE-Seite
 			// (admin.php?page=webinarignition_agent ohne wi_embed=1). Im Editor-Embed (tabAgent)
@@ -5146,17 +5287,6 @@ function wi_agent_admin_page() {
 			<?php endif; ?>
 			<div class="wi-agent-toolbar" role="toolbar" aria-label="<?php esc_attr_e( 'Agent tools', 'webinar-ignition' ); ?>">
 				<div class="wi-agent-toolbar-start">
-					<?php
-					// Before consent the shield stays in the toolbar — it is the gate and has to be
-					// seen. Once accepted it moves behind the ⋯ menu (Tobias 2026-07-26): the row
-					// belongs to the webinar title, not to settings the host already answered.
-					if ( ! $wi_agent_consent ) :
-						?>
-					<button type="button" class="wi-agent-toolbar-btn wi-agent-toolbar-btn--shield" id="wi-agent-consent-shield" aria-haspopup="true" aria-expanded="false" aria-controls="wi-agent-popover-consent">
-						<span class="dashicons dashicons-shield" aria-hidden="true"></span>
-						<span class="screen-reader-text"><?php esc_html_e( 'Learning notice', 'webinar-ignition' ); ?></span>
-					</button>
-					<?php endif; ?>
 					<span id="wi-agent-session-title" class="wi-agent-session-title" hidden></span>
 				</div>
 				<div class="wi-agent-toolbar-end">
@@ -5195,16 +5325,19 @@ function wi_agent_admin_page() {
 			<div id="wi-agent-popover-consent" class="wi-agent-popover" role="dialog" aria-labelledby="wi-agent-popover-consent-title" hidden>
 				<p class="wi-agent-popover-title" id="wi-agent-popover-consent-title"><?php esc_html_e( 'Learning notice', 'webinar-ignition' ); ?></p>
 				<div id="wi-agent-consent-popover-slot">
-					<?php if ( $wi_agent_consent ) : ?>
+					<?php
+					// 4.27.4 Nachbesserung (Tobias 2026-11-09): das Haekchen steht immer da, nur
+					// gesetzt, wenn das Lernen an ist. Es ist die einzige Stelle, an der ein
+					// Gastgeber das Lernen wieder einschalten kann, wenn er es abgeschaltet hat.
+					?>
 					<label for="wi-agent-learn-consent" class="wi-agent-consent-popover-label">
-						<input type="checkbox" id="wi-agent-learn-consent" value="1" checked="checked" />
+						<input type="checkbox" id="wi-agent-learn-consent" value="1"<?php echo $wi_agent_consent ? ' checked="checked"' : ''; ?> />
 						<span id="wi-agent-consent-label">
-							<?php esc_html_e( 'I accept that WebinarIgnition may store my Agent prompts and generated plans (contact details like email and phone are removed) to improve the free built-in AI. Required once to unlock Preview / Apply. Uncheck anytime to lock the Agent again.', 'webinar-ignition' ); ?>
+							<?php esc_html_e( 'The assistant learns from how you build, never from participant data. You can turn this off anytime in settings.', 'webinar-ignition' ); ?>
 						</span>
 					</label>
 					<?php if ( $docs_url ) : ?>
 						<p class="description"><a href="<?php echo esc_url( $docs_url ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Agent docs (llms.txt)', 'webinar-ignition' ); ?></a></p>
-					<?php endif; ?>
 					<?php endif; ?>
 				</div>
 			</div>
@@ -5234,9 +5367,11 @@ function wi_agent_admin_page() {
 			</div>
 			<div id="wi-agent-popover-more" class="wi-agent-popover" role="dialog" aria-labelledby="wi-agent-popover-more-title" hidden>
 				<p class="wi-agent-popover-title" id="wi-agent-popover-more-title"><?php esc_html_e( 'More', 'webinar-ignition' ); ?></p>
-				<?php if ( $wi_agent_consent ) : ?>
-					<p><button type="button" class="button-link" id="wi-agent-consent-shield" aria-haspopup="true" aria-expanded="false" aria-controls="wi-agent-popover-consent"><span class="dashicons dashicons-shield" aria-hidden="true" style="vertical-align:middle"></span> <?php esc_html_e( 'Learning notice', 'webinar-ignition' ); ?></button></p>
-				<?php endif; ?>
+				<?php
+				// 4.27.4 Nachbesserung (Tobias 2026-11-09): der Eintrag steht immer da. Ohne ihn
+				// haette ein Gastgeber mit abgeschaltetem Lernen keinen Weg zurueck zum Haekchen.
+				?>
+				<p><button type="button" class="button-link" id="wi-agent-consent-shield" aria-haspopup="true" aria-expanded="false" aria-controls="wi-agent-popover-consent"><span class="dashicons dashicons-shield" aria-hidden="true" style="vertical-align:middle"></span> <?php esc_html_e( 'Learning notice', 'webinar-ignition' ); ?></button></p>
 				<p><button type="button" class="button-link wi-agent-reset-link" id="wi-agent-reset"><?php esc_html_e( 'Reset session', 'webinar-ignition' ); ?></button></p>
 				<?php if ( $docs_url ) : ?>
 					<p><a href="<?php echo esc_url( $docs_url ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Agent docs (llms.txt)', 'webinar-ignition' ); ?></a></p>
@@ -5251,22 +5386,6 @@ function wi_agent_admin_page() {
 				</select>
 			</div>
 
-			<?php if ( ! $wi_agent_consent ) : ?>
-			<div class="wi-agent-consent-unlock" id="wi-agent-consent-unlock">
-				<p class="wi-agent-consent-unlock__title"><?php esc_html_e( 'Unlock the free WI AI Agent (once)', 'webinar-ignition' ); ?></p>
-				<label for="wi-agent-learn-consent" class="wi-agent-consent-unlock__label">
-					<input type="checkbox" id="wi-agent-learn-consent" value="1" />
-					<span id="wi-agent-consent-label">
-						<?php esc_html_e( 'I accept that WebinarIgnition may store my Agent prompts and generated plans (contact details like email and phone are removed) to improve the free built-in AI. Required once to unlock Preview / Apply. Uncheck anytime to lock the Agent again.', 'webinar-ignition' ); ?>
-						<?php if ( $docs_url ) : ?>
-							<?php esc_html_e( 'Docs:', 'webinar-ignition' ); ?>
-							<a href="<?php echo esc_url( $docs_url ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'llms.txt', 'webinar-ignition' ); ?></a>
-						<?php endif; ?>
-					</span>
-				</label>
-			</div>
-			<?php endif; ?>
-
 			<div class="wi-agent-stream">
 				<?php /* Versions-Gate (Tobias 2026-10-15): eigener Container AUSSERHALB des Threads und
 				        VOR der Start-Flaeche. Der Banner darf nicht als Nachricht zaehlen (sonst sperrt er
@@ -5275,20 +5394,88 @@ function wi_agent_admin_page() {
 				        (Pruefer-Fund §NEU 4: dahinter schob ihn der Auto-Abstand an die Unterkante).
 				        Gefuellt von wiRenderVersionBanner() im JS. */ ?>
 				<div id="wi-agent-version-banner" class="wi-agent-version-banner-slot" aria-live="polite"></div>
+				<?php /* Verbinden-Karte (Tobias 2026-11-09): derselbe Slot-Gedanke wie beim Banner,
+				        ausserhalb des Threads, damit ein Verlaufs-Neuaufbau sie nicht wegwirft. Sie
+				        steht hier schon fertig im HTML und wird nur aufgedeckt, wenn der Host
+				        [Connect site] klickt: kein Seitenwechsel, kein Nachladen, kein AJAX. */ ?>
+				<div id="wi-agent-connect-card-slot" class="wi-agent-connect-card-slot"<?php echo $wi_agent_connect_revealed ? "" : " hidden"; ?>><?php echo $wi_agent_connect_card; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- bereits gerendertes, escaped Markup aus UI/opt-in/wi-optin-connect-card.php. ?></div>
+				<?php
+				// E2 (Tobias 2026-11-09): die Startkarte im Chat. Fuenf Quellen, die der Agent
+				// WIRKLICH lesen kann, als erste Nachricht: Datei, Link, eigene Seite, bestehendes
+				// Webinar, Sprache. Die Seitenliste steht serverseitig hier, damit der Klick ohne
+				// Netzwerk auskommt (gleiche Liste wie die Startseite: 8 zuletzt geaenderte Seiten).
+				$wi_start_pages = array();
+				if ( function_exists( 'get_pages' ) ) {
+					$wi_start_pages = get_pages(
+						array(
+							'post_status' => 'publish',
+							'number'      => 8,
+							'sort_column' => 'post_modified',
+							'sort_order'  => 'DESC',
+						)
+					);
+					$wi_start_pages = is_array( $wi_start_pages ) ? $wi_start_pages : array();
+				}
+				$wi_start_flame = ( defined( 'WEBINARIGNITION_URL' ) ? WEBINARIGNITION_URL : plugin_dir_url( dirname( __FILE__ ) ) ) . 'images/logo-avatar.png';
+				?>
 				<div id="wi-agent-empty" class="wi-agent-empty">
-					<p class="wi-agent-empty-kicker"><?php esc_html_e( 'WI Agent', 'webinar-ignition' ); ?></p>
+					<div class="wi-agent-startcard">
+					<div class="wi-agent-startcard__head">
+						<img class="wi-agent-startcard__avatar" src="<?php echo esc_url( $wi_start_flame ); ?>" alt="" width="26" height="26" />
+						<p class="wi-agent-empty-kicker"><?php esc_html_e( 'WI Agent', 'webinar-ignition' ); ?></p>
+					</div>
 					<h2 class="wi-agent-empty-title"><?php esc_html_e( 'What should we shape?', 'webinar-ignition' ); ?></h2>
 					<p class="wi-agent-empty-lead" id="wi-agent-empty-lead"><?php esc_html_e( 'Improve an existing webinar or describe a new one. One clear change at a time works best.', 'webinar-ignition' ); ?></p>
-					<div class="wi-agent-empty-scope">
-						<div class="wi-agent-empty-scope__col">
-							<p class="wi-agent-empty-scope__head"><?php esc_html_e( 'I take care of', 'webinar-ignition' ); ?></p>
-							<p class="wi-agent-empty-scope__body"><?php esc_html_e( 'Registration page, thank-you page and every reminder email. Written, not templated. Plus times, links and the technical wiring.', 'webinar-ignition' ); ?></p>
+					<div class="wi-agent-startcard__sources" id="wi-agent-startcard-sources">
+						<p class="wi-agent-startcard__sources-head"><?php esc_html_e( 'Hand me what you already have:', 'webinar-ignition' ); ?></p>
+						<div class="wi-agent-startcard__row">
+							<button type="button" class="wi-agent-src" id="wi-agent-src-file" title="<?php esc_attr_e( 'Attach a file or drop it here. Read into the context below.', 'webinar-ignition' ); ?>">
+								<span class="dashicons dashicons-paperclip" aria-hidden="true"></span><?php esc_html_e( 'File', 'webinar-ignition' ); ?>
+							</button>
+							<button type="button" class="wi-agent-src" id="wi-agent-src-link" title="<?php esc_attr_e( 'Paste a link to your own page', 'webinar-ignition' ); ?>">
+								<span class="dashicons dashicons-admin-links" aria-hidden="true"></span><?php esc_html_e( 'Link', 'webinar-ignition' ); ?>
+							</button>
+							<?php if ( ! empty( $wi_start_pages ) ) : ?>
+							<button type="button" class="wi-agent-src" id="wi-agent-src-page" aria-expanded="false" aria-controls="wi-agent-src-pages" title="<?php esc_attr_e( 'Pick one of your pages and I read it with you', 'webinar-ignition' ); ?>">
+								<span class="dashicons dashicons-admin-page" aria-hidden="true"></span><?php esc_html_e( 'Own page', 'webinar-ignition' ); ?>
+							</button>
+							<?php endif; ?>
+							<button type="button" class="wi-agent-src" id="wi-agent-src-past" aria-haspopup="true" aria-expanded="false" aria-controls="wi-agent-popover-target" title="<?php esc_attr_e( 'Pick a webinar you already run, and I read it as the example.', 'webinar-ignition' ); ?>">
+								<span class="dashicons dashicons-list-view" aria-hidden="true"></span><?php esc_html_e( 'Existing webinar', 'webinar-ignition' ); ?>
+							</button>
+							<button type="button" class="wi-agent-src" id="wi-agent-src-speak" title="<?php esc_attr_e( 'Speak: record now, then it is written into the box.', 'webinar-ignition' ); ?>">
+								<span class="dashicons dashicons-microphone" aria-hidden="true"></span><?php esc_html_e( 'Speak', 'webinar-ignition' ); ?>
+							</button>
 						</div>
-						<div class="wi-agent-empty-scope__col">
-							<p class="wi-agent-empty-scope__head"><?php esc_html_e( 'Stays with you', 'webinar-ignition' ); ?></p>
-							<p class="wi-agent-empty-scope__body"><?php esc_html_e( 'Your voice, your video, and what you actually teach. I suggest the flow, you record it.', 'webinar-ignition' ); ?></p>
+						<?php if ( ! empty( $wi_start_pages ) ) : ?>
+						<div class="wi-agent-startcard__pages" id="wi-agent-src-pages" hidden>
+							<p class="wi-agent-startcard__pages-title"><?php esc_html_e( 'Pick a page, I read it with you:', 'webinar-ignition' ); ?></p>
+							<?php foreach ( $wi_start_pages as $wi_start_page ) : ?>
+								<?php
+								$wi_start_page_url = get_permalink( $wi_start_page );
+								if ( ! is_string( $wi_start_page_url ) || '' === $wi_start_page_url ) {
+									continue;
+								}
+								?>
+								<button type="button" class="wi-agent-startcard__page" data-url="<?php echo esc_url( $wi_start_page_url ); ?>"><?php echo esc_html( get_the_title( $wi_start_page ) ); ?></button>
+							<?php endforeach; ?>
 						</div>
+						<?php endif; ?>
+						<p class="wi-agent-startcard__drop"><?php esc_html_e( 'Or drag a file anywhere into this window.', 'webinar-ignition' ); ?></p>
 					</div>
+					<details class="wi-agent-startcard__scope">
+						<summary class="wi-agent-startcard__scope-summary"><?php esc_html_e( 'What I build, and what stays yours', 'webinar-ignition' ); ?></summary>
+						<div class="wi-agent-empty-scope">
+							<div class="wi-agent-empty-scope__col">
+								<p class="wi-agent-empty-scope__head"><?php esc_html_e( 'I take care of', 'webinar-ignition' ); ?></p>
+								<p class="wi-agent-empty-scope__body"><?php esc_html_e( 'Registration page, thank-you page and every reminder email. Written, not templated. Plus times, links and the technical wiring.', 'webinar-ignition' ); ?></p>
+							</div>
+							<div class="wi-agent-empty-scope__col">
+								<p class="wi-agent-empty-scope__head"><?php esc_html_e( 'Stays with you', 'webinar-ignition' ); ?></p>
+								<p class="wi-agent-empty-scope__body"><?php esc_html_e( 'Your voice, your video, and what you actually teach. I suggest the flow, you record it.', 'webinar-ignition' ); ?></p>
+							</div>
+						</div>
+					</details>
 					<div id="wi-agent-choice" class="wi-agent-choice" hidden>
 						<p class="wi-agent-choice__text"><?php esc_html_e( 'First things first: create a brand new webinar, or improve one you already have?', 'webinar-ignition' ); ?></p>
 						<div class="wi-agent-choice__actions">
@@ -5303,6 +5490,26 @@ function wi_agent_admin_page() {
 					<p class="wi-agent-empty-start" id="wi-agent-empty-start"><?php esc_html_e( 'Easiest start: tell me what your webinar is about and who you help. Or hand me something you already wrote.', 'webinar-ignition' ); ?></p>
 					<div id="wi-agent-empty-openers" class="wi-agent-empty-openers" aria-label="<?php esc_attr_e( 'Ways to start', 'webinar-ignition' ); ?>"></div>
 					<div id="wi-agent-empty-chips" class="wi-agent-empty-chips" aria-label="<?php esc_attr_e( 'Example prompts', 'webinar-ignition' ); ?>"></div>
+					<?php
+					// E4 (Tobias 2026-11-09): der eigene KI-Chat gehoert UNTEN hin, mit einem Satz
+					// Grund, nicht als Hauptweg. Wer dort schon schreibt, hat Material; fuer alle
+					// anderen waere der Link hier oben eine Ablenkung. Keine Behauptung zur
+					// Anmeldung (OAuth-Huerde nicht gemessen). Tracking an jedem ausgehenden Link.
+					$wi_agent_connect_url = add_query_arg(
+						array(
+							'utm_source'   => 'plugin',
+							'utm_medium'   => 'in_app',
+							'utm_campaign' => 'chatgpt_connect',
+							'src'          => 'agent-startcard',
+						),
+						'https://webinarignition.com/ways'
+					);
+					?>
+					<p class="wi-agent-startcard__connect">
+						<?php esc_html_e( 'If you already write in ChatGPT or Claude, connect it, then your material comes along.', 'webinar-ignition' ); ?>
+						<a href="<?php echo esc_url( $wi_agent_connect_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'How the connection works', 'webinar-ignition' ); ?></a>
+					</p>
+					</div>
 				</div>
 				<div id="wi-agent-thread" aria-live="polite"></div>
 				<div id="wi-agent-draft-cart" class="wi-agent-draft-cart" hidden></div>
@@ -5425,6 +5632,20 @@ function wi_agent_admin_page() {
 					</div>
 				</div>
 			</div>
+			<?php
+			// E2 (Tobias 2026-11-09): der Drop-Schleier liegt ueber dem GANZEN Chat, nicht nur
+			// ueber dem Feld. Er ist ein Kind der Shell (position: relative), liegt also ueber
+			// Verlauf und Dock, und wird nur waehrend eines echten Datei-Ziehens aufgedeckt
+			// (initAgentUpload in assets/wi-agent-admin.js). aria-hidden bleibt, weil er nichts
+			// anklickbares enthaelt: die Datei faellt auf den Chat, nicht auf einen Knopf.
+			?>
+			<div class="wi-agent-dropveil" id="wi-agent-dropveil" hidden aria-hidden="true">
+				<div class="wi-agent-dropveil__box">
+					<span class="dashicons dashicons-upload" aria-hidden="true"></span>
+					<p class="wi-agent-dropveil__title"><?php esc_html_e( 'Drop it. I read it with you.', 'webinar-ignition' ); ?></p>
+					<p class="wi-agent-dropveil__hint"><?php esc_html_e( 'Text, PDF, Word, a table or a picture. It becomes material, not a finished webinar.', 'webinar-ignition' ); ?></p>
+				</div>
+			</div>
 		</div>
 		<aside class="wi-agent-facts-panel" id="wi-agent-facts-panel" aria-label="<?php esc_attr_e( 'Your webinar so far', 'webinar-ignition' ); ?>">
 			<div class="wi-agent-facts-panel__head">
@@ -5442,6 +5663,20 @@ function wi_agent_admin_page() {
 			 */
 			?>
 			<div class="wi-agent-facts-accordion">
+				<!-- DIE TEILE (Tobias 2026-11-09): der laufende Auftrag, oben und aufgeklappt,
+				     solange es Teile gibt. Anders als die To-do-Liste darunter verschwindet
+				     ein erledigter Teil nicht, er bleibt als Fortschritt stehen. -->
+				<details class="wi-agent-facts-acc wi-agent-facts-acc--pieces" id="wi-agent-pieces-acc" open hidden>
+					<summary class="wi-agent-facts-acc__head">
+						<?php /* translators: heading of the panel that lists the steps of the running job. */ ?>
+						<span class="wi-agent-facts-acc__label"><?php esc_html_e( 'Your plan, step by step', 'webinar-ignition' ); ?></span>
+						<span class="wi-agent-facts-acc__count" id="wi-agent-pieces-count" hidden></span>
+						<span class="wi-agent-facts-acc__caret" aria-hidden="true"></span>
+					</summary>
+					<div class="wi-agent-facts-acc__body">
+						<div class="wi-agent-facts-panel__pieces" id="wi-agent-pieces" hidden aria-label="<?php /* translators: accessible name of the list of the running job's steps (screen readers only). */ esc_attr_e( 'Steps of this job', 'webinar-ignition' ); ?>"></div>
+					</div>
+				</details>
 				<!-- To-do list accordion — top, collapsed by default, count badge, hidden when empty. -->
 				<details class="wi-agent-facts-acc wi-agent-facts-acc--tasks" id="wi-agent-tasks-acc">
 					<summary class="wi-agent-facts-acc__head">
@@ -5560,4 +5795,23 @@ function wi_agent_admin_page() {
 		</div>
 	</div>
 	<?php
+}
+
+/**
+ * Verbindungszustand fuer den Assistenten (Tobias 2026-11-11).
+ *
+ * @return array
+ */
+function wi_agent_rest_status() {
+	$state = function_exists( 'wi_agent_site_connection_state' ) ? wi_agent_site_connection_state() : 'none';
+	// Tobias 2026-11-11: der lokale Stand springt nur, wenn der Bestaetigungsklick auf dieser
+	// Seite landet. Wer am Handy klickt, ist hier sonst bis zum naechsten Freemius-Abgleich
+	// 'pending'. Deshalb fragt die Abfrage bei der Quelle nach, gedrosselt (15 s).
+	if ( 'pending' === $state && function_exists( 'wi_agent_site_verification_refresh' ) ) {
+		$state = wi_agent_site_verification_refresh();
+	}
+	return array(
+		'connected' => ( 'verified' === $state ),
+		'state'     => $state,
+	);
 }

@@ -86,7 +86,33 @@ if ( ! defined( 'ABSPATH' ) ) {
 					echo 'style="display:none;"';  }
 				?>
 				>
-					<div class="dash-stat-number" id="usersOnlineCount"><?php echo esc_html( $attendingCount ); ?></div>
+					<?php
+					// #LIVEMAX (2026-11-07): the tile used to show the leads whose lead_status was
+					// still 'attending'. That status lives ~30 seconds, so the number dropped while the
+					// registrant list kept growing (measured: tile 54, list 62). It now reads the same
+					// presence count the room, the socket and the REST endpoint use, and remembers the
+					// highest value the campaign ever reached.
+					$wi_online_id  = isset( $webinar_id ) ? absint( $webinar_id ) : 0;
+					if ( $wi_online_id < 1 && isset( $webinar_data->id ) ) {
+						$wi_online_id = absint( $webinar_data->id );
+					}
+					$wi_online_now = 0;
+					$wi_online_max = 0;
+					// Evergreen keeps its hidden tile exactly as before: no count, no option.
+					if ( $wi_online_id > 0 && ! webinarignition_is_auto( $webinar_data ) && function_exists( 'wi_get_webinar_users_online_count' ) ) {
+						$wi_online_now = (int) wi_get_webinar_users_online_count( $wi_online_id );
+						$wi_online_max = (int) get_option( 'wi_online_max_' . $wi_online_id, 0 );
+						// One write per new record, never on a normal page load.
+						if ( $wi_online_now > $wi_online_max ) {
+							$wi_online_max = $wi_online_now;
+							update_option( 'wi_online_max_' . $wi_online_id, $wi_online_now, false );
+						}
+					}
+					?>
+					<div class="dash-stat-number" id="usersOnlineCount"><?php echo esc_html( $wi_online_now ); ?><?php if ( $wi_online_max > 0 ) : ?><span class="wi-online-max"><?php
+						/* translators: %d: highest number of live viewers this campaign ever had. */
+						echo esc_html( sprintf( __( ' (max %d)', 'webinar-ignition' ), $wi_online_max ) );
+					?></span><?php endif; ?></div>
 					<div class="dash-stat-label"><?php esc_html_e( 'Live Viewers On Webinar', 'webinar-ignition' ); ?></div>
 				</div>
 
@@ -123,21 +149,21 @@ if ( ! defined( 'ABSPATH' ) ) {
 				?>
 				>
 					<?php
-					$go_to_dash_url      = 'https://webinarignition.tawk.help/article/integrated-meeting-and-streaming-solution';
-					$go_to_dash_btn_text = __( 'Use the build in meeting and streaming solution', 'webinar-ignition' );
-
-					if ( ! empty( $webinar_data->live_dash_url ) ) {
-						$go_to_dash_url = $webinar_data->live_dash_url;
-					}
-
-					if ( ! empty( $webinar_data->live_dash_btn_text ) ) {
-						$go_to_dash_btn_text = $webinar_data->live_dash_btn_text;
+					// Meeting button (Tobias 2026-11-08): the host's own room link wins; with no
+					// link (or the old help-article default) the button opens the built-in chat
+					// with the prepared question. One source: inc/wi-meeting-help.php.
+					if ( function_exists( 'wi_meeting_help_url' ) ) {
+						$go_to_dash_url      = wi_meeting_help_url( $webinar_data );
+						$go_to_dash_btn_text = wi_meeting_help_text( $webinar_data );
+					} else {
+						$go_to_dash_url      = 'https://webinarignition.tawk.help/article/integrated-meeting-and-streaming-solution';
+						$go_to_dash_btn_text = __( 'Built in: meetings and streaming', 'webinar-ignition' );
 					}
 					?>
 					<div class="dash-stat-label" style="padding-bottom: 20px">
 							<a
 								id="youtube-live-button"
-								href="<?php echo esc_url( $go_to_dash_url ); ?>" target="_blank">
+								href="<?php echo esc_url( $go_to_dash_url ); ?>" target="_blank" rel="noopener">
 								<?php echo esc_html( $go_to_dash_btn_text ); ?>
 							</a>
 
@@ -178,7 +204,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 			.wi-console-insight__graph{margin:0 0 12px}
 			.wi-console-insight__graph-label{margin:0 0 4px;font-size:12px;color:#667085}
 			.wi-console-insight__empty,.wi-console-insight__locked{color:#667085;font-size:12px}
-			.wi-console-insight__svg svg{width:100%;height:auto;max-height:140px}
+			/* Keep the chart's own ratio (2026-11-07): width follows the card, height follows the
+			   ratio, so text and strokes are never squashed. Capped at the drawing's natural
+			   560 px so a wide card does not blow the labels up. */
+			.wi-console-insight__svg{display:flex;justify-content:center}
+			.wi-console-insight__svg svg{display:block;width:100%;height:auto;max-width:560px}
 			.wi-console-insight__actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 			.wi-agent-ask{color:#0f766e;text-decoration:underline;font-weight:600;cursor:pointer}
 			.wi-agent-ask:hover,.wi-agent-ask:focus{color:#115e59}

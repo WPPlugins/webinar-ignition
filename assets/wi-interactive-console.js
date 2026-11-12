@@ -43,6 +43,12 @@
 	var followMode = true;
 	// sttWordCursor (declared with the word index above) is the word-level resume point.
 	var lastSpeechTime = 0; // timestamp of last final result
+	// Timestamp of the last result of ANY kind, interim included. The scroll loop uses this so a
+	// long spoken sentence without a final result does not count as silence (Tobias 2026-11-07).
+	// lastSpeechTime stays final-only: the "keep going" nudge and the paused hint depend on it.
+	var lastHeardAt = 0;
+	// Rolling tail of the last final words, used as the anchor for the interim follow text.
+	var sttFollowTailText = '';
 	var silenceTimeout = null;
 	var sttWords = []; // array of {word, index} for each word in the script
 	var sttLinePositions = []; // array of {lineEl, startIdx, endIdx} per line element
@@ -652,7 +658,27 @@
 		return prev[n];
 	}
 
-	function sttFollowText(transcript) {
+	// LAUFENDER TEXT FÜR DAS MITLAUFEN (Tobias 2026-11-07).
+	// `finalChunk` sind die Wörter, die in diesem Ereignis final geworden sind, `interim` ist das
+	// aktuelle Zwischenergebnis. Zurück kommt: die letzten finalen Wörter (höchstens 24, mehr
+	// braucht die Suche nicht, sie ankert am Cursor) plus das Zwischenergebnis. So hat die Suche
+	// auch mitten im Satz einen Anker, ohne dass ein alter Satz ewig mitgeschleppt wird.
+	function sttFollowTail(finalChunk, interim) {
+		var f = (finalChunk || '').replace(/\s+/g, ' ').trim();
+		if (f) {
+			sttFollowTailText = (sttFollowTailText + ' ' + f).replace(/\s+/g, ' ').trim();
+			var parts = sttFollowTailText.split(' ');
+			if (parts.length > 24) { sttFollowTailText = parts.slice(parts.length - 24).join(' '); }
+		}
+		var i = (interim || '').replace(/\s+/g, ' ').trim();
+		return (sttFollowTailText + ' ' + i).replace(/\s+/g, ' ').trim();
+	}
+
+	// isFinal === false marks a call that came from an INTERIM result only (no final words in
+	// this event). Such a call may still pull a short, local run, but it must never drive the
+	// "keep going" nudge below: that nudge is counted per event, and interim events arrive many
+	// times per second, so it would race the cursor through the script.
+	function sttFollowText(transcript, isFinal) {
 		if (!followMode || !sttOn) return;
 		var t = (transcript || '').toLowerCase().replace(/[^a-zäöüß0-9\s-]/g, '');
 		var spokenWords = t.split(/\s+/).filter(function (w) { return w.length > 0; });
@@ -763,6 +789,14 @@
 			// Kurzer Treffer (3-4), der DIREKT am Cursor beginnt und nicht weit reicht: der normale
 			// Fall beim stockenden Lesen. Kleines Stück, sicher.
 			plausible = true;
+		} else if (bestLen >= 2 && bestStartDist <= 2 && reach <= 12) {
+			// ZWEI WÖRTER DIREKT AM CURSOR (Tobias 2026-11-07: "vorlesen hängt hinterher").
+			// Beim flüssigen Lesen liefert die Erkennung oft nur ein kurzes Zwischenergebnis, und
+			// die alte Grenze von drei Wörtern ließ den Marker stehen. Ein Lauf, der höchstens zwei
+			// Wörter hinter dem Cursor beginnt und höchstens zwölf Wörter weit reicht, ist kein
+			// Zufallstreffer eines Allerweltswortes weit vorne: er zieht sofort, aber nur ein
+			// kleines Stück. Die Bremse gegen weit entfernte Treffer bleibt unverändert.
+			plausible = true;
 		}
 		// Sonst: kurzer Lauf, der weit reicht = die Erkennung ist gesprungen. NICHT springen.
 
@@ -784,9 +818,11 @@
 			sttWordCursor = sttWordCursor + 1;
 			paintSttProgress();
 			scrollToSttPosition();
-		} else if (Date.now() - lastSpeechTime < 1500 && spokenWords.length >= 2) {
+		} else if (isFinal !== false && Date.now() - lastSpeechTime < 1500 && spokenWords.length >= 2) {
 			// Kein sicherer Treffer, aber es wird gerade gesprochen: sanft weiterlaufen, höchstens
 			// so weit wie gesprochen wurde (gedeckelt, damit ein langer Satz nicht weiterspringt).
+			// Nur bei einem FINALEN Ergebnis: Zwischenergebnisse kommen mehrfach pro Sekunde, und
+			// dieser Zweig zählt pro Aufruf, mit ihnen würde der Cursor durch das Skript rennen.
 			var nudge = Math.max(1, Math.min(6, Math.round(spokenWords.length * 0.6)));
 			sttWordCursor = Math.min(total, sttWordCursor + nudge);
 			paintSttProgress();
@@ -794,7 +830,17 @@
 		}
 		// TRACKING (Tobias 2026-10-08): jede Runde festhalten — gehört / Trefferlauf / Cursor vorher
 		// und nachher. So sieht man später Zeile für Zeile, ob und wie das Mitlaufen griff.
-		logFollow(spokenWords.join(' '), bestScore, before, sttWordCursor, currentLineText());
+		// bestScore gab es nie: der Aufruf warf hier jedes Mal einen ReferenceError und das
+		// Tracking-Log fiel still aus (2026-11-07). Der Trefferlauf heißt bestLen.
+		//
+		// GEDROSSELT (Tobias 2026-11-07): seit Zwischenergebnisse mitlaufen, kommt diese Funktion
+		// viele Male pro Sekunde. Jeder Aufruf schickt eine POST-Anfrage, darum wird nur
+		// protokolliert, wenn der Cursor sich bewegt hat, und ein Stehenbleiben höchstens einmal
+		// pro Sekunde. Die Diagnose bleibt, die Leitung bleibt ruhig.
+		if (before !== sttWordCursor || Date.now() - lastFollowLogAt > 1000) {
+			lastFollowLogAt = Date.now();
+			logFollow(spokenWords.join(' '), bestLen, before, sttWordCursor, currentLineText());
+		}
 	}
 
 	// Der sichtbare Text der Zeile, in der der Cursor gerade steht (für das Log).
@@ -844,18 +890,42 @@
 				break;
 			}
 		}
-		if (!targetLine) { return $view[0].scrollHeight; }
+		if (!targetLine) {
+			// No line for the cursor (yet): aim for the end, but clamped to what can actually be
+			// scrolled, so the loop reaches its target instead of pushing against the end.
+			var fallbackEl = $view[0];
+			return Math.max(0, fallbackEl.scrollHeight - fallbackEl.clientHeight);
+		}
 		$view.find('.wi-stt-current').removeClass('wi-stt-current');
 		$(targetLine).addClass('wi-stt-current');
 		// DIE AKTUELLE ZEILE STEHT GANZ OBEN (Tobias 2026-10-08). Grund: der Sprecher liest die
 		// folgende Zeile voraus, bevor er sie sagt — so kann er betonen, statt Wort für Wort
 		// abzulesen. Deshalb ist die gerade gelesene Zeile die OBERSTE sichtbare Zeile, der weiter
 		// unten stehende Text ist der Vorlauf.
+		//
+		// VORLAUF PRÜFEN (Tobias 2026-11-07: "wer zügig liest, ist immer in der letzten sichtbaren
+		// Zeile"). Ganz oben stehen heißt: darunter sind noch viewH − lineH Pixel. Das trägt nur,
+		// wenn dort mindestens DREI Zeilen Platz haben. In einer flachen Lesebox (Telefon 132px,
+		// große Schrift) trägt es nicht, dann rückt die aktive Zeile in die Mitte, damit die
+		// nächsten Zeilen sichtbar sind. Nie über den Textanfang hinaus (Deckel: targetY).
+		var el = $view[0];
 		var lineRect = targetLine.getBoundingClientRect();
-		var viewRect = $view[0].getBoundingClientRect();
-		var targetY = lineRect.top - viewRect.top + $view[0].scrollTop;
-		// Wenige Pixel Luft über der Zeile, damit ihre Oberkante nicht am Rahmen klebt.
-		return Math.max(0, targetY - 6);
+		var viewRect = el.getBoundingClientRect();
+		var targetY = lineRect.top - viewRect.top + el.scrollTop;
+		var lineH = lineRect.height || 24;
+		var roomBelow = el.clientHeight - lineH;
+		var topGap = 6; // few pixels of air so the top edge does not stick to the frame
+		// Measured on QA 2026-11-07 (390x844 and 1280x900, box 186 px, paragraph 90 px): asking
+		// for THREE lines below pushed the active paragraph to the middle every time and left
+		// exactly ONE line visible below (top=93, linesVisibleBelow=1), while top placement showed
+		// five (top=6). So centre only when less than one full line fits below; otherwise the
+		// active line stays at the top and everything under it is the lookahead the host reads
+		// ahead from.
+		if (roomBelow < lineH) {
+			topGap = Math.min(targetY, Math.max(topGap, Math.round(roomBelow / 2)));
+		}
+		var maxY = Math.max(0, el.scrollHeight - el.clientHeight);
+		return Math.max(0, Math.min(maxY, targetY - topGap));
 	}
 
 	function scrollToSttPosition() {
@@ -914,16 +984,21 @@
 			if (!sttOn || !followMode) { return; } // Mikro aus / Follow aus -> Schleife endet ganz
 			// Ohne neuen erkannten Text: nichts tun, aber die Schleife am Leben lassen (idle), damit
 			// sie beim nächsten Input sofort wieder weich weiterzieht — kein harter Neustart.
-			var idle = Date.now() - lastSpeechTime;
+			var idle = Date.now() - Math.max(lastSpeechTime, lastHeardAt);
 			if (scrollTargetY != null && idle <= 1200) {
 				var cur = el.scrollTop;
 				var diff = scrollTargetY - cur;
 				if (Math.abs(diff) < 1) {
 					scrollTargetY = null;
 				} else {
-					// Adaptive Geschwindigkeit: weiter weg -> größerer Schritt (aufholen), nah dran
-					// -> sanft. Gedeckelt, damit es nie "springt" (max ~9 px/Bild) und nie kriecht.
-					var stepPx = Math.max(0.5, Math.min(9, Math.abs(diff) * 0.10));
+					// AUFHOLEN STATT AUSKLINGEN (Tobias 2026-11-07: "vorlesen hängt hinterher").
+					// Der alte Faktor 0.10 ließ die Reststrecke exponentiell ausklingen: 45px
+					// brauchten rund eine halbe Sekunde, 400px über eine Sekunde. Jetzt schließt
+					// ein Schritt die Strecke in wenigen Bildern (eine Zeile unter 120ms, 400px
+					// unter 250ms), mindestens 2px pro Bild, damit er am Ende nicht kriecht.
+					// Nie mehr als die Reststrecke: kein Überschwingen, kein harter Sprung.
+					var stepPx = Math.max(2, Math.min(120, Math.abs(diff) * 0.55));
+					if (stepPx > Math.abs(diff)) { stepPx = Math.abs(diff); }
 					el.scrollTop = cur + (diff > 0 ? stepPx : -stepPx);
 				}
 			}
@@ -957,6 +1032,7 @@
 	function resetSttPosition() {
 		sttWordCursor = 0;
 		scrollTargetY = null;
+		sttFollowTailText = '';
 		stopScrollLoop();
 		var $view = $('#wiPrompterView');
 		$view.find('.wi-stt-current').removeClass('wi-stt-current');
@@ -993,13 +1069,26 @@
 	function showMicState(state) {
 		var $btn = $('#wiPrompterMic');
 		$btn.removeClass('is-active is-loading is-error');
+		// DER KNOPF SAGT, WAS ER TUT UND WIE ER STEHT (Tobias 2026-11-07: "das Icon wirkt rot,
+		// auch wenn das Mikro aus ist"). Vier Zustände, jeder mit eigener Beschriftung; Farbe,
+		// Icon und Text sagen dasselbe, und aria-label/title sprechen den Zustand mit, damit
+		// Screenreader und Hover nicht etwas anderes behaupten als das Auge sieht. Rot ist
+		// ausschließlich der Fehlerzustand.
+		var label = T.mic_off || 'Mic off';
 		if (state === 'active') {
 			$btn.addClass('is-active').attr('aria-pressed', 'true');
+			label = T.mic_on || 'Mic on';
 		} else if (state === 'loading') {
-			$btn.addClass('is-loading');
+			$btn.addClass('is-loading').attr('aria-pressed', 'false');
+			label = T.mic_starting || 'Starting...';
 		} else if (state === 'error') {
-			$btn.addClass('is-error');
+			$btn.addClass('is-error').attr('aria-pressed', 'false');
+			label = T.mic_blocked || 'Mic blocked';
+		} else {
+			$btn.attr('aria-pressed', 'false');
 		}
+		$btn.find('.wi-prompter-mic-label').text(label);
+		$btn.attr('aria-label', label).attr('title', label);
 		// Den Start-Knopf der mobilen Leiste mitziehen (Tobias 2026-10-09): an/aus sichtbar.
 		try { $(window).trigger('wi:prompter:stt', [state === 'active']); } catch (e) {}
 	}
@@ -1038,6 +1127,9 @@
 	// Mitlaufen hängt. Gedrosselt (~1/2 s) an den Server; immer auch in die Browser-Konsole.
 	var heardLog = [];
 	var heardLogTimer = null;
+	// Last time the follow line was written to the log. Interim results call the follow many
+	// times per second; without this the diagnostic POST would fire as often.
+	var lastFollowLogAt = 0;
 	var sttDiag = { lastHeard: '', lastAdvance: 0, stalls: 0, jumps: 0, ticks: 0, startedAt: Date.now() };
 
 	function logHeard(text) {
@@ -1127,6 +1219,7 @@
 		}
 		// Kontinuierliches Scrollen anhalten, wenn das Mikrofon aus geht (Tobias 2026-10-08).
 		scrollTargetY = null;
+		sttFollowTailText = '';
 		stopScrollLoop();
 		// Release the microphone: without this every prompter-mic start leaves a live track
 		// (the browser keeps showing "recording"), one per start.
@@ -1178,12 +1271,15 @@
 
 		rec.onresult = function (e) {
 			var s = '';
+			var interim = '';
 			var live = ''; // interim + final, for the on-screen readout
 			for (var i = e.resultIndex; i < e.results.length; i++) {
 				live += e.results[i][0].transcript + ' ';
 				if (e.results[i].isFinal) {
 					s += e.results[i][0].transcript + ' ';
 					lastSpeechTime = Date.now();
+				} else {
+					interim += e.results[i][0].transcript + ' ';
 				}
 			}
 			// LIVE-ANZEIGE (Tobias 2026-10-07): zeige wörtlich, was erkannt wurde — auch die
@@ -1192,7 +1288,15 @@
 			lastTranscript = s;
 			if (s) { logHeard(s.trim()); }
 			sttMatchTranscript();
-			sttFollowText(lastTranscript);
+			// ZWISCHENERGEBNISSE MITNEHMEN (Tobias 2026-11-07: "vorlesen hängt hinterher").
+			// Beim flüssigen Lesen finalisiert Chrome erst nach einer Sprechpause; bis dahin war
+			// `s` leer, sttFollowText bekam nichts, und der Marker lief in Schüben. Jetzt geht der
+			// LAUFENDE Text mit: der kurze finale Rest als Anker plus das aktuelle Zwischenergebnis.
+			// Doppelt zählen kann dabei nichts: sttWordCursor läuft nur vorwärts.
+			lastHeardAt = Date.now();
+			if (!s && !interim) { return; }
+			var followText = sttFollowTail(s, interim);
+			if (followText) { sttFollowText(followText, !!s); }
 		};
 		rec.onerror = function (e) {
 			var code = (e && e.error) ? e.error : '';
@@ -1777,9 +1881,25 @@
 		render($('#wiPrompterSource').val());
 		buildTouchControls();
 
-		// Initial scores
+		// Initial scores — switched back on 04.11.2026 after the server side was repaired.
+		//
+		// The call used to produce a red line in every host console: the answer came back without
+		// Access-Control-Allow-Origin for the site's origin and the endpoint said 403 Forbidden,
+		// because its origin/key check never accepted a site's own licence token. Both fixed on the
+		// realtime server (origin reflected for the public read-only paths, licence token accepted).
+		// Proven: preflight reflects the origin, the call answers 200 with segments when the bearer
+		// token is sent, and stays 403 without it.
+		//
+		// The token travels as a bearer header, and a failure still writes nothing into the UI:
+		// live scores keep arriving over the socket, so a missed first paint costs nothing.
 		if (C.engagement_url) {
-			$.get(C.engagement_url, { webinar_id: C.webinar_id })
+			$.ajax({
+				url: C.engagement_url,
+				data: { webinar_id: C.webinar_id },
+				dataType: 'json',
+				timeout: 8000,
+				headers: C.node_license_token ? { Authorization: 'Bearer ' + C.node_license_token } : {}
+			})
 				.done(function (res) {
 					if (!res || !res.segments) return;
 					Object.keys(res.segments).forEach(function (seg) {
@@ -1789,6 +1909,9 @@
 							applyScore({ segment: seg, scores: res.segments[seg] });
 						}
 					});
+				})
+				.fail(function () {
+					// No UI message on purpose: the socket delivers the scores anyway.
 				});
 		}
 		connectSocket();

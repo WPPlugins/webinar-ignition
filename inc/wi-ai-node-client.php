@@ -227,6 +227,12 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 	if ( ! empty( $args['model'] ) ) {
 		$body['model'] = (string) $args['model'];
 	}
+	// Kanal "minichat" (2026-10-24): der Frontend-Chat ist eine eigene Quelle, nicht "direkt".
+	// Der Relay reicht den Wert durch und der MCP-Server zaehlt ihn als Kanal. Ohne diesen
+	// Parameter landen alle Mini-Agent-Aufrufe unter src="" und damit als "direkt".
+	if ( 'agent_chat' === $task ) {
+		$body['wi_channel'] = 'minichat';
+	}
 	if ( function_exists( 'wi_node_get_site_key' ) ) {
 		$body['site_key'] = wi_node_get_site_key();
 	}
@@ -318,6 +324,24 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 	$raw  = wp_remote_retrieve_body( $response );
 	$data = json_decode( $raw, true );
 
+	// Freies Kontingent einer nicht verbundenen Seite (Tobias 2026-11-09): der Relay lehnt
+	// den dritten Zug ab, weil die zwei freien Antworten verbraucht sind. Das ist weder eine
+	// Lizenz noch eine Kapazitaet, sondern der eine Moment, in dem die Verbinden-Karte
+	// erscheint. Kein Token-Refresh und kein Retry: ein neuer Token aendert am Kontingent
+	// nichts, und der Host soll genau eine ehrliche Antwort sehen.
+	if ( is_array( $data ) && ! empty( $data['error'] ) && false !== strpos( (string) $data['error'], 'free_allowance_used' ) ) {
+		if ( function_exists( 'wi_ai_relay_gate_note' ) ) {
+			wi_ai_relay_gate_note( 'free_allowance_used' );
+		}
+		return array(
+			'ok'      => false,
+			'error'   => 'free_allowance_used',
+			'message' => isset( $data['message'] ) ? (string) $data['message'] : '',
+			'via'     => 'node',
+			'raw'     => $raw,
+		);
+	}
+
 	if ( 401 === $code && function_exists( 'wi_ai_relay_auth_enabled' ) && wi_ai_relay_auth_enabled() ) {
 		// Expired/rotated token: invalidate cache, fetch fresh once, retry once.
 		wi_ai_relay_token_invalidate();
@@ -338,9 +362,15 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 			$data     = json_decode( $raw, true );
 		}
 		if ( 401 === $code ) {
+			$err = is_array( $data ) && ! empty( $data['error'] ) ? (string) $data['error'] : 'relay_auth_required';
+			// Ein echtes Nein des Relays (nicht nur ein abgelaufener Token): hier haengt die
+			// Verbinden-Karte, nicht an der fehlenden Verbindung (Tobias 2026-11-09).
+			if ( function_exists( 'wi_ai_relay_gate_note_from_error' ) ) {
+				wi_ai_relay_gate_note_from_error( $err );
+			}
 			return array(
 				'ok'    => false,
-				'error' => is_array( $data ) && ! empty( $data['error'] ) ? (string) $data['error'] : 'relay_auth_required',
+				'error' => $err,
 				'via'   => 'node',
 				'raw'   => $raw,
 			);
@@ -399,6 +429,12 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 				$raw  = wp_remote_retrieve_body( $response );
 				$data = json_decode( $raw, true );
 				if ( is_array( $data ) && ! empty( $data['ok'] ) && ! empty( $data['content'] ) ) {
+					// Hinweis der 200-Antwort (update/connect/license) kurz merken, damit die
+					// Oberflaeche den passenden Chip zeigt. Der content selbst geht unveraendert
+					// als Agenten-Blase an den Host.
+					if ( ! empty( $data['notice'] ) && function_exists( 'wi_ai_relay_notice_remember' ) ) {
+						wi_ai_relay_notice_remember( $data );
+					}
 					if ( ! empty( $data['quota'] ) && function_exists( 'wi_inclusive_tokens_apply_node_quota' ) ) {
 						wi_inclusive_tokens_apply_node_quota( $data['quota'] );
 					}
@@ -426,6 +462,9 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 						// genau das Doppelgleis, das abgeschafft wird.
 						'flow'     => isset( $data['flow'] ) && is_array( $data['flow'] ) ? $data['flow'] : array(),
 						'sprache'  => isset( $data['sprache'] ) && is_array( $data['sprache'] ) ? $data['sprache'] : array(),
+						// Der vom Relay gemeldete Hinweis (update/connect/license) reist bis zur
+						// Oberflaeche: bisher wurde er nur gemerkt, jetzt kennt ihn der Aufrufer.
+						'notice'   => isset( $data['notice'] ) ? sanitize_key( (string) $data['notice'] ) : '',
 		'oberflaeche' => isset( $data['oberflaeche'] ) && is_array( $data['oberflaeche'] ) ? $data['oberflaeche'] : array(),
 					);
 				}
@@ -447,6 +486,10 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 				$raw  = wp_remote_retrieve_body( $response );
 				$data = json_decode( $raw, true );
 				if ( is_array( $data ) && ! empty( $data['ok'] ) && ! empty( $data['content'] ) ) {
+					// Hinweis der 200-Antwort (update/connect/license) kurz merken, siehe oben.
+					if ( ! empty( $data['notice'] ) && function_exists( 'wi_ai_relay_notice_remember' ) ) {
+						wi_ai_relay_notice_remember( $data );
+					}
 					if ( ! empty( $data['quota'] ) && function_exists( 'wi_inclusive_tokens_apply_node_quota' ) ) {
 						wi_inclusive_tokens_apply_node_quota( $data['quota'] );
 					}
@@ -471,11 +514,18 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 						// DER FLUSS (Phase 2a, Tobias 2026-10-06): additiv, siehe oben.
 						'flow'     => isset( $data['flow'] ) && is_array( $data['flow'] ) ? $data['flow'] : array(),
 						'sprache'  => isset( $data['sprache'] ) && is_array( $data['sprache'] ) ? $data['sprache'] : array(),
+						// Siehe oben: der Relay-Hinweis reist additiv mit.
+						'notice'   => isset( $data['notice'] ) ? sanitize_key( (string) $data['notice'] ) : '',
 						'oberflaeche' => isset( $data['oberflaeche'] ) && is_array( $data['oberflaeche'] ) ? $data['oberflaeche'] : array(),
 					);
 				}
 				$msg = is_array( $data ) && ! empty( $data['error'] ) ? (string) $data['error'] : 'relay_error_http_' . $code;
 			}
+		}
+		// Auch ein Nein ausserhalb von 401 (z. B. site_not_activated mit anderem Status) merken,
+		// damit die Verbinden-Karte am Fehler haengt und nicht an der fehlenden Verbindung.
+		if ( function_exists( 'wi_ai_relay_gate_note_from_error' ) ) {
+			wi_ai_relay_gate_note_from_error( $msg );
 		}
 		return array(
 			'ok'    => false,
@@ -489,6 +539,12 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 		wi_inclusive_tokens_apply_node_quota( $data['quota'] );
 	}
 
+	// Hinweis der 200-Antwort (update/connect/license) kurz merken, damit die Oberflaeche
+	// den passenden Chip zeigt. Der content geht unveraendert als Agenten-Blase an den Host.
+	if ( ! empty( $data['notice'] ) && function_exists( 'wi_ai_relay_notice_remember' ) ) {
+		wi_ai_relay_notice_remember( $data );
+	}
+
 	return array(
 		'ok'       => true,
 		'content'  => (string) $data['content'],
@@ -496,6 +552,8 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 		'provider' => isset( $data['provider'] ) ? (string) $data['provider'] : '',
 		'model'    => isset( $data['model'] ) ? (string) $data['model'] : '',
 		'via'      => 'node',
+		// Der Relay gibt den Kanal zurueck, den der Aufrufer geschickt hat (2026-10-24).
+		'channel'  => isset( $data['channel'] ) ? sanitize_key( (string) $data['channel'] ) : '',
 		'quota'    => isset( $data['quota'] ) && is_array( $data['quota'] ) ? $data['quota'] : array(),
 		// #P1d: siehe oben — usage fuer den Caching-Nachweis durchreichen.
 		'usage'    => isset( $data['usage'] ) && is_array( $data['usage'] ) ? $data['usage'] : array(),
@@ -507,6 +565,8 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 		// temperature-Fallback) den Fluss still.
 		'flow'     => isset( $data['flow'] ) && is_array( $data['flow'] ) ? $data['flow'] : array(),
 		'sprache'  => isset( $data['sprache'] ) && is_array( $data['sprache'] ) ? $data['sprache'] : array(),
+		// Siehe oben: der Relay-Hinweis reist additiv mit.
+		'notice'   => isset( $data['notice'] ) ? sanitize_key( (string) $data['notice'] ) : '',
 		'oberflaeche' => isset( $data['oberflaeche'] ) && is_array( $data['oberflaeche'] ) ? $data['oberflaeche'] : array(),
 	);
 }

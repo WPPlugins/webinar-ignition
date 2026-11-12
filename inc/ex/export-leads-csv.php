@@ -20,80 +20,9 @@ function webinarignition_export_leads_csv( $ID, $type ) {
 	if ( ! is_object( $webinar_data ) ) {
 		return '';
 	}
-	$applang = $webinar_data->webinar_lang;
-	$field_labels = [];
-
-	foreach ( $webinar_data->ar_fields_order as $_field ) {
-		switch ( $_field ) {
-			case 'ar_name':
-				$field_name = 'optName';
-				$label = $webinar_data->lp_optin_name ?? WebinarignitionManager::webinarignition_ar_field_translated_name('optName', $applang);
-				break;
-
-			case 'ar_lname':
-				$field_name = 'optLName';
-				$label = WebinarignitionManager::webinarignition_ar_field_translated_name('optLName', $applang);
-				break;
-
-			case 'ar_email':
-				$field_name = 'optEmail';
-				$label = $webinar_data->lp_optin_email ?? WebinarignitionManager::webinarignition_ar_field_translated_name('optEmail', $applang);
-				break;
-
-			case 'ar_phone':
-				$field_name = 'optPhone';
-				$label = WebinarignitionManager::webinarignition_ar_field_translated_name('optPhone', $applang);
-				break;
-			case 'ar_salutation':
-				$field_name = 'optSalutation';
-				$label = 'Salutation';
-				break;
-			case 'ar_reason':
-				$field_name = 'optReason';
-				$label = 'Reason';
-				break;
-			case 'ar_custom_1':
-			case 'ar_custom_2':
-			case 'ar_custom_3':
-			case 'ar_custom_4':
-			case 'ar_custom_5':
-			case 'ar_custom_6':
-			case 'ar_custom_7':
-			case 'ar_custom_15':
-			case 'ar_custom_16':
-			case 'ar_custom_17':
-			case 'ar_custom_18':
-				$index = str_replace('ar_custom_', '', $_field);
-				$field_name = 'optCustom_' . $index;
-				$label_property = 'lp_optin_custom_' . $index;
-				$label = $webinar_data->{$label_property} ?? 'Custom Field ' . $index;
-				break;
-			case 'ar_privacy_policy':
-				$field_name = 'optGDPR_PP';
-				$label = ! empty( $webinar_data->lp_optin_privacy_policy ) ?
-					$webinar_data->lp_optin_privacy_policy :
-					__( 'Have read and understood our Privacy Policy', 'webinar-ignition' );
-				break;
-			case 'ar_terms_and_conditions':
-				$field_name = 'optGDPR_TC';
-				$label = ! empty( $webinar_data->lp_optin_terms_and_conditions ) ?
-					$webinar_data->lp_optin_terms_and_conditions :
-					__( 'Accept our Terms & Conditions', 'webinar-ignition' );
-				break;
-
-			case 'ar_mailing_list':
-				$field_name = 'optGDPR_ML';
-				$label = ! empty( $webinar_data->lp_optin_mailing_list ) ?
-					$webinar_data->lp_optin_mailing_list :
-					__( 'Want to be added to our mailing list', 'webinar-ignition' );
-				break;
-			default:
-
-				break;
-		}
-
-		$field_labels[ $field_name ] = trim( wp_strip_all_tags( $label ) );
-	}
+	// Feldnamen in der Webinarsprache, EINE Quelle (inc/Functions/extra_functions.php).
+	// Vorher stand hier eine eigene Kopie, die dieselben Felder anders benannte.
+	$field_labels = function_exists( 'wi_campaign_field_labels' ) ? wi_campaign_field_labels( $webinar_data ) : array();
 
 	if ( empty( $ID ) || empty( $type ) ) {
 		return '';
@@ -138,14 +67,24 @@ function webinarignition_export_leads_csv( $ID, $type ) {
 							if (  is_array( $field )  ) {
 								$field_label = $field['label'];
 								$field_value = $field['value'];
-								$meta_fields[ $field_name ] = $field_label;
+								// optFName ist der Vorname aus neueren Anmeldungen: gleiche Spalte wie optName,
+								// sonst steht "First Name" zweimal im Kopf (gemessen 2026-10-30).
+								if ( 'optFName' === $field_name ) {
+									$field_name = 'optName';
+								}
+								if ( ! isset( $meta_fields[ $field_name ] ) ) {
+									$meta_fields[ $field_name ] = function_exists( 'wi_lead_field_label' ) ? wi_lead_field_label( $field_name, $webinar_data, $field_label ) : $field_label;
+								}
 							}
 						}
 
 					} else { // compatibility with old lead data
 						foreach ( $lead_meta_data as $field_label => $field_value ) {
-							$meta_fields[ $field_label ] = $field_label;
-
+							// Alte Zeilen tragen das LABEL als Schluessel. Ueber den Katalog auf den
+							// stabilen Schluessel zurueckfuehren, sonst entstehen doppelte Spalten
+							// ("Enter first name" neben "First Name", gemessen 2026-10-30).
+							$wi_slug = is_array( $field_labels ) ? array_search( $field_label, $field_labels, true ) : false;
+							$meta_fields[ false !== $wi_slug ? $wi_slug : $field_label ] = $field_label;
 						}
 					}
 				}
@@ -153,13 +92,21 @@ function webinarignition_export_leads_csv( $ID, $type ) {
 		}//end foreach
 	}//end if
 
+	// Technische Felder und Identitaets-Dubletten fliegen aus dem Export (Tobias 2026-10-30):
+	// sie haben eigene Spalten oder gehoeren niemandem. Dieselbe Liste wie in der Konsole.
+	if ( function_exists( 'wi_lead_meta_hidden_keys' ) ) {
+		foreach ( wi_lead_meta_hidden_keys() as $wi_hidden_key ) {
+			unset( $meta_fields[ $wi_hidden_key ] );
+		}
+	}
+
 	if (!isset($meta_fields['webinar_timezone'])) {
-		$meta_fields['webinar_timezone'] = 'webinar_timezone';
+		$meta_fields['webinar_timezone'] = function_exists( 'wi_lead_field_label' ) ? wi_lead_field_label( 'webinar_timezone', $webinar_data ) : 'webinar_timezone';
 	}
 	// #A2135: name and email are written for every row further down, so they must exist as header
 	// columns too — otherwise the header is one or two columns shorter than the data underneath it.
 	if ( ! isset( $meta_fields['full_name'] ) ) {
-		$meta_fields['full_name'] = 'full_name';
+		$meta_fields['full_name'] = function_exists( 'wi_lead_field_label' ) ? wi_lead_field_label( 'full_name', $webinar_data ) : 'full_name';
 	}
 	if ( ! isset( $meta_fields['optEmail'] ) ) {
 		$meta_fields['optEmail'] = 'optEmail';
@@ -185,18 +132,37 @@ function webinarignition_export_leads_csv( $ID, $type ) {
 	foreach ( array( 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content' ) as $wi_utm_col ) {
 		$meta_fields[ $wi_utm_col ] = $wi_utm_col;
 	}
+	// Kopfzeilen in der Webinarsprache: der Katalog gewinnt, das gespeicherte Label ist Rueckfall.
+	if ( function_exists( 'wi_lead_field_label' ) ) {
+		foreach ( $meta_fields as $wi_col_key => $wi_col_label ) {
+			if ( in_array( $wi_col_key, array( 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content' ), true ) ) {
+				continue;
+			}
+			$meta_fields[ $wi_col_key ] = wi_lead_field_label( $wi_col_key, $webinar_data, $wi_col_label );
+		}
+	}
+
 	// #A2135: the single source of truth for column order — header and every data row iterate this.
 	$wi_export_columns = array_keys( $meta_fields );
 	$query_params = array( $ID );
 
 	$results = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $table_db_name WHERE app_id = %d", $query_params ) );
 
+	// Jede Zelle gegen Formel-Anfaenge entschaerfen (Excel fuehrt = + - @ sonst aus).
+	// Label UND Wert kommen vom Teilnehmer, also gilt es fuer beide.
+	$wi_cell = function ( $value ) {
+		// Erst escapen, dann entschaerfen: sonst wird aus dem Schutz-Apostroph ein &#039; und
+		// Excel zeigt ihn als Text mit, statt die Zelle ruhig zu halten (gemessen 2026-10-30).
+		$value = esc_html( (string) $value );
+		return function_exists( 'wi_csv_safe_cell' ) ? wi_csv_safe_cell( $value ) : $value;
+	};
+
 	$out = "\xEF\xBB\xBF"; // UTF-8 BOM for Excel
 
 	$headers = array(
-		__( 'Registration date', 'webinar-ignition' ),
-		__( 'Attended', 'webinar-ignition' ),
-		__( 'Attendance dates', 'webinar-ignition' ),
+		wi_campaign_translate( 'Registration date', $webinar_data ),
+		wi_campaign_translate( 'Attended', $webinar_data ),
+		wi_campaign_translate( 'Attendance dates', $webinar_data ),
 	);
 	$out .= esc_html( implode( ',', array_map( 'esc_html', $headers ) ) );
 
@@ -221,10 +187,10 @@ function webinarignition_export_leads_csv( $ID, $type ) {
 		foreach($field_labels as $field_name => $label) {
 			if(in_array($field_name, $show_label)) {
 				$out .= ',';
-				$out .= esc_html($label);
+				$out .= $wi_cell( $label );
 			}else{
 				$out .= ',';
-				$out .= esc_html($field_name);
+				$out .= $wi_cell( $field_name );
 			}
 		}
 	}else{
@@ -233,7 +199,7 @@ function webinarignition_export_leads_csv( $ID, $type ) {
 			// #A2135: no space after the separator — a header cell called " E-Mail" only survived
 			// because the importer trims; other tools take the leading space literally.
 			$out .= ',';
-			$out .= esc_html( implode( ',', array_map( 'sanitize_text_field', $meta_fields ) ) );
+			$out .= implode( ',', array_map( $wi_cell, array_map( 'sanitize_text_field', $meta_fields ) ) );
 		}
 	}
 
@@ -300,27 +266,27 @@ function webinarignition_export_leads_csv( $ID, $type ) {
 			$out .= ',';
 			switch ( $wi_col ) {
 				case 'full_name':
-					$out .= esc_html( isset( $lead_meta_data['full_name']['value'] ) && '' !== $lead_meta_data['full_name']['value'] ? $lead_meta_data['full_name']['value'] : $r->name );
+					$out .= $wi_cell( isset( $lead_meta_data['full_name']['value'] ) && '' !== $lead_meta_data['full_name']['value'] ? $lead_meta_data['full_name']['value'] : $r->name );
 					break;
 				case 'optEmail':
-					$out .= esc_html( $r->email );
+					$out .= $wi_cell( $r->email );
 					break;
 				case 'optName':
-					$out .= esc_html( isset( $lead_meta_data['optName']['value'] ) && '' !== $lead_meta_data['optName']['value'] ? $lead_meta_data['optName']['value'] : $r->name );
+					$out .= $wi_cell( isset( $lead_meta_data['optName']['value'] ) && '' !== $lead_meta_data['optName']['value'] ? $lead_meta_data['optName']['value'] : $r->name );
 					break;
 				case 'optPhone':
-					$out .= esc_html( isset( $lead_meta_data['optPhone']['value'] ) && '' !== $lead_meta_data['optPhone']['value'] ? $lead_meta_data['optPhone']['value'] : $r->phone );
+					$out .= $wi_cell( isset( $lead_meta_data['optPhone']['value'] ) && '' !== $lead_meta_data['optPhone']['value'] ? $lead_meta_data['optPhone']['value'] : $r->phone );
 					break;
 				case 'webinar_timezone':
-					$out .= esc_html( ! empty( $r->lead_timezone ) ? $r->lead_timezone : $r->lead_browser_and_os );
+					$out .= $wi_cell( ! empty( $r->lead_timezone ) ? $r->lead_timezone : $r->lead_browser_and_os );
 					break;
 				default:
 					// #A1UTME: UTM columns are plain lead-table fields, not meta fields.
 					if ( in_array( $wi_col, array( 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content' ), true ) ) {
-						$out .= esc_html( isset( $r->{$wi_col} ) && is_string( $r->{$wi_col} ) ? $r->{$wi_col} : '' );
+						$out .= $wi_cell( isset( $r->{$wi_col} ) && is_string( $r->{$wi_col} ) ? $r->{$wi_col} : '' );
 						break;
 					}
-					$out .= esc_html( isset( $lead_meta_data[ $wi_col ]['value'] ) ? $lead_meta_data[ $wi_col ]['value'] : '' );
+					$out .= $wi_cell( isset( $lead_meta_data[ $wi_col ]['value'] ) ? $lead_meta_data[ $wi_col ]['value'] : '' );
 					break;
 			}
 		}

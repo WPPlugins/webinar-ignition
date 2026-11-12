@@ -93,3 +93,65 @@
 .editTop .wi-event-countdown--admin .wi-event-countdown-value {
 	font-size: 20px;
 }
+
+/* --- Light bar around the countdown -------------------------------------
+ * Decided look (Tobias 2026-11-12): a light orange bar, not a filled button,
+ * so it never competes with the registration button. Used on the grid card
+ * between date and time, and on the registration page under the date line.
+ * The bar carries its own colors, so a dark host page cannot swallow it.
+ * ---------------------------------------------------------------------- */
+
+.wi-cd-bar {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	max-width: 100%;
+	box-sizing: border-box;
+	margin: 2px 0 4px 4px;
+	padding: 4px 9px;
+	border-radius: 9px;
+	background: rgba(249, 105, 53, .13);
+	color: #c2410c;
+	font-size: 11.5px;
+	line-height: 1.35;
+	font-weight: 500;
+}
+
+.wi-cd-bar .wi-cd-bar__clock {
+	flex: 0 0 auto;
+	background: none;
+	padding: 0;
+	border-radius: 0;
+	color: inherit;
+}
+
+.wi-cd-bar .wi-event-countdown {
+	gap: 4px;
+	/* The reg variant is full width elsewhere; inside the bar it follows its text. */
+	width: auto;
+	text-align: left;
+	color: inherit;
+	font-size: inherit;
+	line-height: inherit;
+	opacity: 1;
+}
+
+.wi-cd-bar .wi-event-countdown-label {
+	opacity: .9;
+}
+
+.wi-cd-bar .wi-event-countdown-value {
+	font-weight: 700;
+}
+
+/* Registration page: same look, one step larger, so it reads under the date. */
+.wi-cd-bar--reg {
+	margin: 8px 0 2px;
+	padding: 5px 11px;
+	font-size: 13px;
+}
+
+.wi-cd-bar--reg .wi-cd-bar__clock {
+	width: 15px;
+	height: 15px;
+}

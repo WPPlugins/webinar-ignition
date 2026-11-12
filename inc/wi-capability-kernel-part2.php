@@ -789,9 +789,39 @@ trait WI_Capability_Kernel_Part2 {
 	 *     @type string[] mismatched Attempted keys NOT reflected in the fresh read — say this, don't hide it.
 	 *     @type object   fresh      The freshly re-read campaign object. Use THIS, never $data, for any
 	 *                               "*_written" field reported back to the host.
+	 *     @type string[] schedule_gaps Empty, or the schedule fields the write would have left
+	 *                               missing: 'webinar_date', 'webinar_start_time'.
 	 * }
 	 */
 	private static function persist_and_verify_campaign( $id, $data, $before, $attempted_keys, $ignore_keys = array() ) {
+		// Live-schedule rule (Tobias 2026-11-07): a live campaign is never written into a state
+		// without a date and a start time. Checked on the object that is ABOUT TO BE WRITTEN and
+		// before update_option(), for two reasons: the stored campaign then stays exactly as it
+		// was, so the caller's "the old value is still there" sentence is true, and the
+		// registration page never sits there without a term in the first place.
+		//
+		// Deliberately tied to the schedule fields: a text write on a legacy campaign that was
+		// created without a term does land, and calling that a failed write would be its own lie.
+		$wi_schedule_touched = (bool) array_intersect(
+			array_values( (array) $attempted_keys ),
+			array( 'webinar_date', 'webinar_start_time', 'webinar_timezone', 'webinar_event_start_gmt' )
+		);
+		$wi_schedule_gaps = $wi_schedule_touched ? self::live_schedule_gaps_of( $data ) : array();
+		if ( ! empty( $wi_schedule_gaps ) ) {
+			// Nothing was written, so the real state is the one still in the database. Read the
+			// option itself: the manager hands back the very object that was just mutated here.
+			$wi_stored = get_option( 'webinarignition_campaign_' . $id );
+			if ( is_array( $wi_stored ) ) {
+				$wi_stored = json_decode( wp_json_encode( $wi_stored ), false );
+			}
+			return array(
+				'ok'            => false,
+				'mismatched'    => array_values( array_unique( array_merge( array_values( (array) $attempted_keys ), $wi_schedule_gaps ) ) ),
+				'fresh'         => is_object( $wi_stored ) ? $wi_stored : $data,
+				'schedule_gaps' => $wi_schedule_gaps,
+			);
+		}
+
 		update_option( 'webinarignition_campaign_' . $id, $data );
 		if ( function_exists( 'wp_cache_delete' ) ) {
 			wp_cache_delete( 'webinarignition_campaign_' . $id, 'options' );
@@ -808,6 +838,7 @@ trait WI_Capability_Kernel_Part2 {
 		$persisted_changed = self::campaign_field_diff( $before, $fresh, $ignore_keys );
 		$mismatched        = array_values( array_diff( array_values( (array) $attempted_keys ), $persisted_changed ) );
 		$ok                = empty( $mismatched );
+
 		if ( $ok ) {
 			// Every write that actually landed broadcasts an "updated" push, so an open wp-admin
 			// editor and connected live-room viewers reload the fresh state instead of showing stale
@@ -820,12 +851,81 @@ trait WI_Capability_Kernel_Part2 {
 			if ( function_exists( 'wi_approved_texts_sync_fields' ) ) {
 				wi_approved_texts_sync_fields( $id, (array) $attempted_keys, $fresh );
 			}
+			// The written data is only half of "saved": an anonymous visitor still gets the page
+			// from a page cache. Nothing is done HERE on purpose — inc/wi-page-freshness.php
+			// already hooks `updated_option` for every campaign write: it moves the generation
+			// of our own page copy and purges the server cache (wi_fresh_bump() →
+			// wi_purge_campaign_page_cache()). A second purge here made every save purge twice
+			// (review 2026-11-08).
 		}
 		return array(
-			'ok'         => $ok,
-			'mismatched' => $mismatched,
-			'fresh'      => $fresh,
+			'ok'            => $ok,
+			'mismatched'    => $mismatched,
+			'fresh'         => $fresh,
+			'schedule_gaps' => array(),
 		);
+	}
+
+	/**
+	 * The one plain sentence for a refused schedule write, in the host's admin language.
+	 *
+	 * Same words as the wp-admin save (wi_create_live_schedule_message() in callback2.php):
+	 * one rule, one wording, wherever the write comes from.
+	 *
+	 * @param string[] $gaps From persist_and_verify_campaign()['schedule_gaps'].
+	 * @return string
+	 */
+	private static function live_schedule_refusal_message( $gaps ) {
+		$has_date = in_array( 'webinar_date', (array) $gaps, true ) || in_array( 'date', (array) $gaps, true );
+		$has_time = in_array( 'webinar_start_time', (array) $gaps, true ) || in_array( 'time', (array) $gaps, true );
+		$short    = array();
+		if ( $has_date ) {
+			$short[] = 'date';
+		}
+		if ( $has_time ) {
+			$short[] = 'time';
+		}
+		if ( ! empty( $short ) && function_exists( 'wi_create_live_schedule_message' ) ) {
+			return wi_create_live_schedule_message( $short, 'save' );
+		}
+		return 'A live webinar needs a date and a start time, and this one has neither yet, so nothing was saved. Please pick the day and the time it starts.';
+	}
+
+	/**
+	 * What a stored campaign is missing for a live schedule — read from the database object.
+	 *
+	 * An existing canonical instant counts as a complete schedule: the participant pages read
+	 * that field first (WiEventSchedule::from_campaign_live()), so such a campaign does show
+	 * its date even when the legacy fields are empty. Only a campaign with neither is broken.
+	 *
+	 * @param object $campaign Campaign data object.
+	 * @return string[] 'webinar_date', 'webinar_start_time' — empty when nothing is missing.
+	 */
+	private static function live_schedule_gaps_of( $campaign ) {
+		if ( ! is_object( $campaign ) || ! class_exists( 'WiEventSchedule' ) ) {
+			return array();
+		}
+		if ( ! empty( $campaign->webinar_event_start_gmt ) ) {
+			return array();
+		}
+		if ( function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $campaign ) ) {
+			return array();
+		}
+		if ( self::webinar_is_evergreen( $campaign ) ) {
+			return array();
+		}
+		$gaps = WiEventSchedule::live_event_gaps(
+			isset( $campaign->webinar_date ) ? (string) $campaign->webinar_date : '',
+			isset( $campaign->webinar_start_time ) ? (string) $campaign->webinar_start_time : ''
+		);
+		$keys = array();
+		if ( in_array( 'date', $gaps, true ) ) {
+			$keys[] = 'webinar_date';
+		}
+		if ( in_array( 'time', $gaps, true ) ) {
+			$keys[] = 'webinar_start_time';
+		}
+		return $keys;
 	}
 
 	/**
@@ -12660,7 +12760,9 @@ trait WI_Capability_Kernel_Part2 {
 		$duration = isset( $webinar->webinar_start_duration ) ? (int) $webinar->webinar_start_duration : 60;
 		$tz       = isset( $webinar->webinar_timezone ) ? (string) $webinar->webinar_timezone : '';
 		$event    = WiEventSchedule::prepare_live_event( $date, $time, $tz, $duration );
-		if ( empty( $event['webinar_event_start_gmt'] ) ) {
+		// Since 2026-11-07 the kernel refuses an unreadable date or time and returns null:
+		// report "no instant" instead of reaching into null.
+		if ( ! is_array( $event ) || empty( $event['webinar_event_start_gmt'] ) ) {
 			return false;
 		}
 		$webinar->webinar_event_start_gmt = $event['webinar_event_start_gmt'];
@@ -18047,16 +18149,40 @@ trait WI_Capability_Kernel_Part2 {
 				// the registration page is the default, so a junk value must never block creating
 				// the link. The callback keeps only a real http(s) URL or an absolute path and
 				// ignores anything else (the strict global 'url' rule refused the whole call).
-				'wi_create_short_link'   => array( 'channel' => 'free_channel', 'target' => 'text:255' ),
+				'wi_create_short_link'   => array( 'channel' => 'free_channel', 'target' => 'text:255', 'code' => 'text:64', 'label' => 'text:255', 'dry_run' => 'bool', 'mode' => 'enum:add|replace', 'utm_source' => 'text:255', 'utm_medium' => 'text:255', 'utm_term' => 'text:255', 'utm_content' => 'text:255' ),
+				// #LinkCode (Tobias 2026-11-09): the improve path takes the current code and an
+				// optional new one; the source text is the label (utm_content).
+				'wi_update_short_link'   => array( 'code' => 'text:64', 'new_code' => 'text:64', 'label' => 'text:255', 'utm_source' => 'text:255', 'utm_medium' => 'text:255', 'utm_term' => 'text:255', 'utm_content' => 'text:255' ),
 				'wi_send_test_email'     => array( 'which' => 'enum:confirmation|reminder_1|reminder_2|reminder_3|reminder_4|reminder_5' ),
 				'wi_sample_brand_colors' => array( 'kind' => 'enum:logo|icon' ),
 				'wi_configure_webinar'   => array( 'id' => 'id_or_created' ),
-				'wi_reg_page_edit'       => array( 'path' => 'block_path', 'text' => 'html:20000', 'surface' => 'enum:registration|thankyou|webinar', 'page_title' => 'text:300' ),
+				'wi_reg_page_edit'       => array( 'path' => 'block_path', 'text' => 'html:20000', 'surface' => 'enum:registration|thankyou|webinar|replay|closed', 'page_title' => 'text:300' ),
+				// #G2 (Tobias 2026-11-07): the atomic plan writer. "operations" is a LIST of objects
+				// and cannot be judged by a single-value rule, so it carries none here: the callback
+				// validates every operation, its path, its text and its attributes before anything is
+				// written. surface is the same pair the block reader uses.
+				'wi_reg_page_layout'     => array( 'surface' => 'enum:registration|thankyou|webinar|replay|closed' ),
+				// #G1 (Tobias 2026-11-07): a read-only reference book. Its surface is the same pair
+				// the block reader uses, block_types is the two-word mode and search is a plain word.
+				'wi_reg_page_blocks'     => array( 'surface' => 'enum:registration|thankyou|webinar|replay|closed' ),
+				'wi_reg_page_presets'    => array( 'surface' => 'enum:registration|thankyou|webinar|replay|closed', 'block_types' => 'enum:page|all', 'search' => 'text:200' ),
+				// #Editor-Abilities (Tobias 2026-11-07): the reader and editor door resolve all five
+				// surfaces through wi_surface_post_id(), so its surface list is the same five-value
+				// enum wi_reg_page_edit uses. Without this entry the global rule
+				// (registration|thankyou) would refuse "webinar", "replay" and "closed".
+				'wi_list_abilities'      => array( 'surface' => 'enum:registration|thankyou|webinar|replay|closed' ),
 				// #wi_replace_text (Tobias 2026-10-03): "target" would otherwise fall to the GLOBAL
 				// 'url' rule ("page_block" is no URL) and refuse every call; "surface" is the same
-				// three-value enum wi_reg_page_edit already uses. find/value carry no rule — they are
-				// free text, sanitized per field inside the callback (no new restriction at the gate).
-				'wi_replace_text'        => array( 'target' => 'enum:page_block|page_code|journey_field|page_heading|notes', 'surface' => 'enum:registration|thankyou|webinar' ),
+				// five-value enum wi_reg_page_edit already uses, because the reader and editor door
+				// resolve all five surfaces through wi_surface_post_id. find/value carry no rule,
+				// they are free text, sanitized per field inside the callback (no new restriction
+				// at the gate).
+				'wi_replace_text'        => array( 'target' => 'enum:page_block|page_code|journey_field|page_heading|notes', 'surface' => 'enum:registration|thankyou|webinar|replay|closed' ),
+				// #Editor-Abilities (Tobias 2026-11-07): the write side of the editor door runs an
+				// ability on the page the host means, so its surface list is the same five-value
+				// enum as wi_list_abilities above. Without this entry the global rule
+				// (registration|thankyou) would refuse "replay" and "closed".
+				'wi_apply_ability'       => array( 'surface' => 'enum:registration|thankyou|webinar|replay|closed' ),
 				// #Animationstexte (Tobias 2026-09-25): the two kicker labels are plain text;
 				// without a rule the generic gate would still pass them, but an explicit rule
 				// keeps the refusal message honest about the expected shape. host_name/host_role/
@@ -18105,10 +18231,20 @@ trait WI_Capability_Kernel_Part2 {
 				// cut down — two truths on the same arg (measured 2026-09-17: both clamps exceed
 				// nothing, they CAP the value, so the gate would have lied).
 				'wi_list_webinars'       => array( 'limit' => 'int:1:2000' ),
+				// #leads-count (2026-10-27): the registrant list pages with offset so more than
+				// 200 registrants are reachable (a live site reported 72 counted, 0 listed). 0 is
+				// a real value (first page); anything that is not a number is refused here
+				// instead of quietly becoming page one.
+				'wi_list_leads'          => array( 'offset' => 'int:0:*' ),
 				// wi_update_colors uses "text" as a colour role (not the block text of wi_reg_page_edit),
 				// so the four colour roles need their own per-tool rules. "target" (site|email) would
 				// otherwise fall to the global 'url' rule and refuse the default "site".
 				'wi_update_colors'       => array( 'background' => 'color', 'text' => 'color', 'button_fill' => 'color', 'button_text' => 'color', 'target' => 'enum:site|email' ),
+				// wi_sc_colors paints the shortcode of one page, and its two arguments are
+				// documented as hex, rgb()/hsl() or a CSS colour name. The plain 'color' rule
+				// would refuse rgb() and every name, so it gets its own token, checked with the
+				// same cleaner the writer uses (the gate and the writer cannot disagree).
+				'wi_sc_colors'           => array( 'background_color' => 'css_colour', 'contrast_color' => 'css_colour' ),
 			);
 		}
 		if ( isset( $tool_rules[ $name ][ $arg ] ) ) {
@@ -18411,6 +18547,19 @@ trait WI_Capability_Kernel_Part2 {
 			}
 			return ( null !== sanitize_hex_color( $raw ) ) ? true : 'expected a hex colour like "#6BBA40"';
 		}
+		if ( 'css_colour' === $rule ) {
+			$raw = trim( (string) $value );
+			if ( '' === $raw ) {
+				return 'expected a colour, not an empty value';
+			}
+			if ( function_exists( 'wi_sc_paint_clean_value' ) ) {
+				return ( '' !== wi_sc_paint_clean_value( $raw ) ) ? true : 'expected a hex value like "#3a2c00", an rgb()/hsl() value, a CSS colour name, or "transparent"/"inherit"';
+			}
+			if ( in_array( strtolower( $raw ), array( 'transparent', 'inherit', 'default' ), true ) ) {
+				return true;
+			}
+			return ( null !== sanitize_hex_color( $raw ) ) ? true : 'expected a hex value like "#3a2c00"';
+		}
 		if ( 'email' === $rule ) {
 			$email = sanitize_email( trim( (string) $value ) );
 			return ( '' !== $email && is_email( $email ) ) ? true : 'expected an email address like "name@example.com"';
@@ -18614,10 +18763,10 @@ trait WI_Capability_Kernel_Part2 {
 		if ( ! is_array( $value ) ) {
 			return 'expected a list of sources';
 		}
-		$allowed = array( 'channel', 'label', 'word', 'count', 'fields' );
+		$allowed = array( 'channel', 'label', 'word', 'code', 'count', 'fields', 'utm_source', 'utm_medium', 'utm_term', 'utm_content' );
 		foreach ( $value as $src ) {
 			if ( ! is_array( $src ) ) {
-				return 'expected each source to be an object like {channel, label?, word?, count?, fields?}';
+				return 'expected each source to be an object like {channel, label?, word?, code?, count?, fields?}';
 			}
 			$unknown = array_values( array_diff( array_keys( $src ), $allowed ) );
 			if ( ! empty( $unknown ) ) {
@@ -18646,6 +18795,14 @@ trait WI_Capability_Kernel_Part2 {
 			}
 			if ( isset( $src['word'] ) && strlen( (string) $src['word'] ) > 20 ) {
 				return 'word: expected at most 20 characters';
+			}
+			if ( isset( $src['code'] ) && strlen( (string) $src['code'] ) > 64 ) {
+				return 'code: expected at most 64 characters';
+			}
+			foreach ( array( 'utm_source', 'utm_medium', 'utm_term', 'utm_content' ) as $wi_vs_utm ) {
+				if ( isset( $src[ $wi_vs_utm ] ) && strlen( (string) $src[ $wi_vs_utm ] ) > 255 ) {
+					return $wi_vs_utm . ': expected at most 255 characters';
+				}
 			}
 			if ( isset( $src['count'] ) && '' !== (string) $src['count'] ) {
 				$check = self::validate_value( 'int:1:10', $src['count'] );

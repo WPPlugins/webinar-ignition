@@ -725,6 +725,139 @@ a.wi-fea-result {
 	margin-top: 8px;
 }
 
+/* E3 (Tobias 2026-11-09): die Quellen-Leiste ueber dem Feld — dieselben vier Wege wie in der
+   Startkarte des Studios. Icons plus Wort, weil ein reines Symbol (Bueroklammer) nicht sagt,
+   was es tut. Sie bleibt eine Zeile und bricht auf schmalen Schirmen um. */
+.wi-fea-sources {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0 0 8px;
+}
+
+.wi-fea-src {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 5px 9px;
+	border: 1px solid var( --wi-fea-line );
+	border-radius: 999px;
+	background: #ffffff;
+	color: var( --wi-fea-ink );
+	font: inherit;
+	font-size: 12.5px;
+	line-height: 1.2;
+	cursor: pointer;
+}
+
+.wi-fea-src:hover,
+.wi-fea-src[aria-expanded="true"] {
+	border-color: #8c8f94;
+	background: #f0f0f1;
+}
+
+.wi-fea-src .dashicons {
+	font-size: 15px;
+	width: 15px;
+	height: 15px;
+	line-height: 1;
+}
+
+.wi-fea-pages {
+	margin: 0 0 8px;
+	padding: 8px 10px;
+	border: 1px solid var( --wi-fea-line );
+	border-radius: 8px;
+	background: #ffffff;
+	max-height: 180px;
+	overflow: auto;
+}
+
+.wi-fea-pages__title {
+	margin: 0 0 6px;
+	font-size: 12px;
+	color: var( --wi-fea-muted );
+}
+
+.wi-fea-pages__item {
+	display: block;
+	width: 100%;
+	text-align: left;
+	padding: 6px 8px;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var( --wi-fea-ink );
+	font: inherit;
+	font-size: 13px;
+	cursor: pointer;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.wi-fea-pages__item:hover {
+	background: #f0f6fc;
+}
+
+/* Anhang-Chips: was mitgeht, ist sichtbar, und jeder Chip hat sein eigenes ×. */
+.wi-fea-attachments {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0 0 8px;
+}
+
+.wi-fea-attachment {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	max-width: 100%;
+	padding: 4px 6px 4px 8px;
+	border: 1px solid var( --wi-fea-line );
+	border-radius: 999px;
+	background: #ffffff;
+	font-size: 12px;
+	color: var( --wi-fea-ink );
+}
+
+.wi-fea-attachment .dashicons {
+	font-size: 14px;
+	width: 14px;
+	height: 14px;
+	line-height: 1;
+	color: var( --wi-fea-muted );
+}
+
+.wi-fea-attachment__thumb {
+	width: 22px;
+	height: 22px;
+	border-radius: 4px;
+	object-fit: cover;
+	display: block;
+}
+
+.wi-fea-attachment__name {
+	max-width: 150px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.wi-fea-attachment__remove {
+	border: 0;
+	background: transparent;
+	color: var( --wi-fea-muted );
+	font-size: 15px;
+	line-height: 1;
+	padding: 0 2px;
+	cursor: pointer;
+}
+
+.wi-fea-attachment__remove:hover {
+	color: #d63638;
+}
+
 .wi-fea-mic {
 	flex: 0 0 auto;
 	border: 1px solid var( --wi-fea-line );
@@ -918,14 +1051,35 @@ body:has(#wi-hms-root) .ctaArea > .wi-fea-pencil {
 #wi-fea-quote-btn {
 	position: fixed;
 	z-index: var( --wi-z-quote, 999930 );
-	border: 1px solid var( --wi-fea-line );
+	/* #zitat (Tobias 2026-11-08): der Knopf haengt an body, nicht an #wi-fea-root — dort gibt es
+	   --wi-fea-line und --wi-fea-ink nicht. `color: var(--wi-fea-ink)` wurde damit ungueltig,
+	   die Schrift erbte von der dunklen Palette und stand weiss auf weiss (gemessen 1.00:1,
+	   132x44 px mitten im Text). Der Knopf traegt seine Farben deshalb selbst, mit literalem
+	   Rueckfall, und setzt zusaetzlich -webkit-text-fill-color, weil eine dunkle Palette genau
+	   diese Eigenschaft vererbt und `color` allein nicht sichtbar wird. */
+	box-sizing: border-box;
+	border: 1px solid var( --wi-fea-line, #c3c4c7 );
 	background: #ffffff;
-	color: var( --wi-fea-ink );
+	color: var( --wi-fea-ink, #1d2327 );
+	-webkit-text-fill-color: var( --wi-fea-ink, #1d2327 );
+	color-scheme: light;
+	font-family: inherit;
+	font-weight: 600;
 	border-radius: 6px;
 	padding: 6px 10px;
 	font-size: 13px;
 	cursor: pointer;
 	box-shadow: 0 4px 12px rgba( 0, 0, 0, 0.18 );
+}
+
+#wi-fea-quote-btn:hover,
+#wi-fea-quote-btn:focus-visible {
+	background: #f0f6fc;
+	border-color: #0d6efd;
+	color: #0a3d91;
+	-webkit-text-fill-color: #0a3d91;
+	outline: 2px solid #0d6efd;
+	outline-offset: 1px;
 }
 
 /* #whole-page (2026-09-08, W4): Text ueber die GANZE Seite markierbar — auch Button-/Link-Text
@@ -1318,4 +1472,267 @@ body.wi-fea-quotable #wi-fea-root .wi-fea-msg * {
    Aussenabstand und ohne zusaetzliche Einrueckung. */
 #wi-fea-video-choice {
 	margin: 8px 14px;
+}
+
+/* #ruhe (Tobias 2026-11-08): gelesene Werkzeugdaten hinter "Details".
+   Sichtbar bleibt der Satz der Antwort. Die Feldliste klappt auf, zeilenweise und in fester
+   Schrift, damit sie lesbar ist und nicht als Wand in der Blase steht. */
+.wi-fea-details {
+	display: block;
+	margin: 6px 0 2px;
+	font-size: 12px;
+	line-height: 1.45;
+}
+.wi-fea-details > summary {
+	cursor: pointer;
+	color: var( --wi-fea-muted );
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	list-style: none;
+}
+.wi-fea-details > summary::-webkit-details-marker {
+	display: none;
+}
+.wi-fea-details > summary::before {
+	content: "\25B8";
+	display: inline-block;
+	margin-right: 5px;
+	transition: transform 0.12s ease;
+}
+.wi-fea-details[open] > summary::before {
+	transform: rotate(90deg);
+}
+.wi-fea-details__body {
+	margin: 6px 0 0;
+	padding: 8px 10px;
+	max-height: 260px;
+	overflow: auto;
+	white-space: pre-wrap;
+	word-break: break-word;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 11.5px;
+	line-height: 1.5;
+	color: var( --wi-fea-ink );
+	background: #f6f7f7;
+	border: 1px solid var( --wi-fea-line );
+	border-radius: 6px;
+}
+
+/* =====================================================================
+   GROSS/KLEIN UND DIE TEILE-SPALTE (Tobias 2026-11-09)
+
+   Warum: bei 380px Breite sind drei Teile schon die ganze Ansicht, und eine
+   Tabelle mit sieben Links hat darin keinen Platz. Die grosse Form ist die
+   Arbeitsflaeche fuer einen Auftrag mit mehreren Teilen: Chat links, Teile
+   rechts in einer festen Spalte, die stehen bleibt, solange der Auftrag laeuft.
+
+   Regeln:
+   - Klein bleibt Byte-gleich (Breite, Hoehe, Abstaende), damit Anmeldeseite,
+     Danke-Seite, Konsole und wp-admin dasselbe Bild behalten.
+   - Gross ist eine eigene Geometrie, keine Skalierung: min(1080px, ...) breit,
+     min(760px, ...) hoch, innen zwei Spalten (Chat 1fr, Teile 340px).
+   - Unter 900px ist gross gleich Vollbild, die Spalte wird ein Streifen ueber
+     dem Chat (ein Telefon hat keine zwei Spalten).
+   - Im Gross-Modus kein Durchscheinen beim Mausverlassen: wer liest, will lesen.
+   ===================================================================== */
+
+/* Der Koerper haelt Chat und Teile-Spalte zusammen. */
+.wi-fea-body {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.wi-fea-max-btn {
+	flex: 0 0 auto;
+	width: 26px;
+	height: 26px;
+	margin: 0 8px 0 0;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	background: none;
+	color: var( --wi-fea-muted );
+	cursor: pointer;
+	font-size: 15px;
+	line-height: 1;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.wi-fea-max-btn:hover,
+.wi-fea-max-btn:focus-visible {
+	color: var( --wi-fea-ink );
+	border-color: var( --wi-fea-line );
+	background: #fff;
+	outline: none;
+}
+
+/* Klein: die Teile-Spalte ist nicht da. Sie erscheint nur in der grossen Form,
+   und auch dort nur, wenn ein Auftrag wirklich Teile hat (JS setzt hidden). */
+.wi-fea-side {
+	display: none;
+	flex: 0 0 340px;
+	width: 340px;
+	min-width: 0;
+	flex-direction: column;
+	border-left: 1px solid var( --wi-fea-line );
+	background: #fbfbfc;
+	overflow: hidden;
+}
+
+.wi-fea-side__head {
+	flex: 0 0 auto;
+	padding: 12px 14px 8px;
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var( --wi-fea-muted );
+}
+
+.wi-fea-side__list {
+	flex: 1 1 auto;
+	overflow-y: auto;
+	padding: 0 10px 12px;
+}
+
+.wi-fea-piece {
+	display: flex;
+	align-items: flex-start;
+	gap: 9px;
+	width: 100%;
+	margin: 0 0 6px;
+	padding: 8px 10px;
+	border: 1px solid var( --wi-fea-line );
+	border-radius: 8px;
+	background: #fff;
+	color: var( --wi-fea-ink );
+	font: inherit;
+	font-size: 13px;
+	line-height: 1.35;
+	text-align: left;
+	cursor: pointer;
+}
+
+.wi-fea-piece:hover {
+	border-color: var( --wi-fea-brand );
+}
+
+.wi-fea-piece:disabled,
+.wi-fea-piece[data-state="done"] {
+	cursor: default;
+	color: var( --wi-fea-muted );
+}
+
+.wi-fea-piece[data-state="done"] .wi-fea-piece__label {
+	text-decoration: line-through;
+}
+
+.wi-fea-piece__dot {
+	flex: 0 0 auto;
+	width: 16px;
+	height: 16px;
+	margin-top: 1px;
+	border-radius: 50%;
+	border: 1.5px solid #c3c4c7;
+	color: inherit;
+	font-size: 11px;
+	line-height: 13px;
+	text-align: center;
+}
+
+.wi-fea-piece[data-state="running"] .wi-fea-piece__dot {
+	border-color: var( --wi-fea-brand );
+	background: var( --wi-fea-brand );
+	color: #fff;
+}
+
+.wi-fea-piece[data-state="done"] .wi-fea-piece__dot {
+	border-color: var( --wi-fea-brand );
+	background: var( --wi-fea-brand );
+	color: #fff;
+}
+
+.wi-fea-piece[data-state="skipped"] .wi-fea-piece__dot {
+	border-style: dashed;
+}
+
+.wi-fea-piece__label {
+	min-width: 0;
+	word-wrap: break-word;
+}
+
+.wi-fea-piece__note {
+	display: block;
+	margin-top: 3px;
+	font-size: 11.5px;
+	color: var( --wi-fea-muted );
+}
+
+/* DIE GROSSE FORM. Keine Skalierung, eine eigene Geometrie. */
+#wi-fea-panel.wi-fea-max {
+	width: min( 1080px, calc( 100vw - 40px ) );
+	height: min( 760px, calc( 100vh - 120px ) );
+	max-height: none;
+}
+
+#wi-fea-panel.wi-fea-max .wi-fea-body {
+	display: flex;
+	flex-direction: row;
+}
+
+#wi-fea-panel.wi-fea-max .wi-fea-thread {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+#wi-fea-panel.wi-fea-max .wi-fea-side:not([hidden]) {
+	display: flex;
+}
+
+/* Im Gross-Modus legt sich der Inhalt nicht ueber die Seite: lesen, nicht durchgucken. */
+#wi-fea-root.wi-fea-peek #wi-fea-panel.wi-fea-max {
+	opacity: 1;
+}
+
+/* Telefon/schmal: gross heisst Vollbild, die Teile stehen als Streifen ueber dem Chat. */
+@media ( max-width: 900px ) {
+	#wi-fea-panel.wi-fea-max {
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		width: auto;
+		height: auto;
+		max-height: none;
+		border-radius: 0;
+	}
+
+	#wi-fea-panel.wi-fea-max .wi-fea-body {
+		flex-direction: column;
+	}
+
+	#wi-fea-panel.wi-fea-max .wi-fea-side:not([hidden]) {
+		flex: 0 0 auto;
+		width: auto;
+		max-height: 34vh;
+		border-left: none;
+		border-bottom: 1px solid var( --wi-fea-line );
+	}
+}
+
+/* Die WP-Admin-Leiste liegt ueber der Seite. Im Vollbild darf der Kopf des Panels nicht
+   darunter verschwinden (gemessen: Titel und Gross-Knopf lagen hinter der Leiste). */
+body.admin-bar #wi-fea-panel.wi-fea-max {
+	top: 32px;
+}
+
+@media ( max-width: 782px ) {
+	body.admin-bar #wi-fea-panel.wi-fea-max {
+		top: 46px;
+	}
 }

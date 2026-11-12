@@ -513,10 +513,10 @@
 						wiHideArFailHelp($card);
 						wiHideIframeFallbackNudge();
 						$('#wi_test_iframe_icon').html('<span style="color:#138a36; font-size:20px; line-height:1;">\u2713</span>');
-						$('#wi_test_iframe_status').html('<span style="color:#138a36;">Confirmed by you just now</span>');
+						$('#wi_test_iframe_status').html('<span style="color:#138a36;">' + ((window.wiUiText && window.wiUiText.arConfirmedNow) || 'Confirmed by you just now') + '</span>');
 					} else {
 						$('#wi_test_iframe_icon').html('<span style="color:#b32d2e; font-size:20px; line-height:1;">\u2717</span>');
-						$('#wi_test_iframe_status').html('<span style="color:#b32d2e;">Marked failed by you</span>');
+						$('#wi_test_iframe_status').html('<span style="color:#b32d2e;">' + ((window.wiUiText && window.wiUiText.arMarkedFailed) || 'Marked failed by you') + '</span>');
 						wiEnsureArFailHelp($card, 'iframe', '');
 					}
 					wiArCloseConfirmRow($card, 'iframe');
@@ -547,12 +547,12 @@
 						wiHideArFailHelp($card);
 						$card.removeData('wiArProbeSnippet');
 						$('#wi_test_server_icon').html('<span style="color:#138a36; font-size:20px; line-height:1;">\u2713</span>');
-						$('#wi_test_server_status').html('<span style="color:#138a36;">Confirmed. Server mode.</span> <span style="color:#1d4f7a;">Recommended: run iframe test as fallback.</span>');
+						$('#wi_test_server_status').html('<span style="color:#138a36;">' + ((window.wiUiText && window.wiUiText.arConfirmedServer) || 'Confirmed. Server mode.') + '</span> <span style="color:#1d4f7a;">' + ((window.wiUiText && window.wiUiText.arRecommendedIframe) || 'Recommended: run iframe test as fallback.') + '</span>');
 						$('#wi_lead_transfer_mode_select').val('server');
 						wiRecommendIframeFallbackTest();
 					} else {
 						$('#wi_test_server_icon').html('<span style="color:#b32d2e; font-size:20px; line-height:1;">\u2717</span>');
-						$('#wi_test_server_status').html('<span style="color:#b32d2e;">Use iframe mode, confirmed by you</span>');
+						$('#wi_test_server_status').html('<span style="color:#b32d2e;">' + ((window.wiUiText && window.wiUiText.arUseIframe) || 'Use iframe mode, confirmed by you') + '</span>');
 						$('#wi_lead_transfer_mode_select').val('iframe');
 						wiEnsureArFailHelp($card, 'server', $card.data('wiArProbeSnippet') || '');
 						$card.removeData('wiArProbeSnippet');

@@ -1557,6 +1557,100 @@ function wi_mail_notif_slot_fingerprint_matches_sent( $webinar_data, $num ) {
 }
 
 /**
+ * Slots 1 bis 5, fuer die mindestens ein Lead dieses Webinars einen Beweis hat.
+ *
+ * Eine Abfrage fuer alle Slots zusammen, statt einem get_option() je Lead: der Beweis liegt in
+ * wi_lms_<campaign>_<lead>_notif_<num> (siehe wi_mail_lead_live_sent_option_key()), sein Wert ist
+ * der Fingerabdruck des Slots (wi_mail_live_notif_fingerprint()). Deshalb reicht ein Praefix
+ * wi_lms_<campaign>_% zusammen mit den Fingerabdruecken aller Slots in IN(). Welcher Slot eine
+ * Zeile gesetzt hat, steht im Namensende _notif_<num>.
+ *
+ * Die Abfrage gruppiert auf diesem Namensende und liefert je Slot hoechstens eine Zeile. So
+ * schneidet das LIMIT nie einen Beweis ab: eine volle Welle Slot 1 kann die Zeile von Slot 5
+ * nicht verdraengen, auch wenn sie im Namensvergleich hinter tausenden Zeilen liegt.
+ *
+ * @param int    $campaign_id  Campaign ID.
+ * @param object $webinar_data Campaign.
+ * @return array Slot => true, nur fuer Slots mit mindestens einem Beweis.
+ */
+function wi_mail_notif_slots_with_proof( $campaign_id, $webinar_data ) {
+	$campaign_id = absint( $campaign_id );
+	if ( $campaign_id < 1 || ! is_object( $webinar_data ) || ! function_exists( 'wi_mail_live_notif_fingerprint' ) ) {
+		return array();
+	}
+	$fingerprints = array();
+	for ( $slot = 1; $slot <= 5; $slot++ ) {
+		$fp = (string) wi_mail_live_notif_fingerprint( $webinar_data, $slot );
+		// Ohne Fingerabdruck kann dieser Slot keinen Beweis haben, er faellt aus der Abfrage.
+		if ( '' !== $fp ) {
+			$fingerprints[ $slot ] = $fp;
+		}
+	}
+	if ( empty( $fingerprints ) ) {
+		return array();
+	}
+
+	// Zwischenspeicher je Request: gleiche Kampagne und gleiche Fingerabdruecke fragen nur einmal.
+	// Ein anderer Fahrplan im selben Request ergibt einen anderen Schluessel und fragt neu.
+	static $cache = array();
+	$cache_key = $campaign_id . ':' . md5( implode( "\n", $fingerprints ) );
+	if ( array_key_exists( $cache_key, $cache ) ) {
+		return $cache[ $cache_key ];
+	}
+
+	/**
+	 * Wie viele Gruppen hoechstens gelesen werden.
+	 *
+	 * Die Abfrage liefert je Mail-Schluessel hoechstens eine Zeile (GROUP BY auf dem Namensende),
+	 * es gibt also hoechstens fuenf Gruppen. Der Filter begrenzt seit dem Umbau auf eine Abfrage
+	 * diese Gruppen (LIMIT), nicht mehr die Zahl der geprueften Leads und nicht die Zahl der
+	 * Beweis-Zeilen, damit kein Beweis abgeschnitten wird. Die dritte Angabe ist die Slot-Nummer
+	 * und hier 0, weil die Abfrage alle Slots zugleich prueft.
+	 *
+	 * @param int $limit       Gruppen, Standard 50.
+	 * @param int $campaign_id Campaign ID.
+	 * @param int $num         Slot, hier 0 fuer alle Slots.
+	 */
+	$limit = max( 1, (int) apply_filters( 'wi_mail_notif_lead_delivery_probe_limit', 50, $campaign_id, 0 ) );
+
+	global $wpdb;
+	$like         = $wpdb->esc_like( 'wi_lms_' . $campaign_id . '_' ) . '%';
+	// Nur Beweis-Optionen kommen in die Gruppen: gruppiert wird ueber die letzte Ziffer des
+	// Namens, gelesen wird der Slot aus MIN( option_name ). Ohne diese Bedingung zoege ein
+	// anderer Mail-Schluessel mit derselben Endziffer die Gruppe an sich, und MIN waere kein
+	// notif-Name mehr.
+	$notif_like   = '%' . $wpdb->esc_like( '_notif_' ) . '%';
+	$placeholders = implode( ', ', array_fill( 0, count( $fingerprints ), '%s' ) );
+	$args         = array_merge( array( $like, $notif_like ), array_values( $fingerprints ), array( $limit ) );
+	// $wpdb->options is core's options table and $placeholders is a %s list of the same length as
+	// $fingerprints; like, notif_like and limit travel as placeholders.
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	$names        = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT MIN( option_name ) FROM {$wpdb->options} WHERE option_name LIKE %s AND option_name LIKE %s AND option_value IN ( {$placeholders} ) GROUP BY SUBSTRING_INDEX( option_name, '_', -1 ) ORDER BY 1 ASC LIMIT %d",
+			$args
+		)
+	);
+	// phpcs:enable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+	$slots = array();
+	foreach ( (array) $names as $name ) {
+		if ( preg_match( '/_notif_([1-5])$/', (string) $name, $match ) ) {
+			$slots[ (int) $match[1] ] = true;
+		}
+	}
+	ksort( $slots );
+	$cache[ $cache_key ] = $slots;
+	return $slots;
+}
+
+/**
+ * Ob irgendein Lead dieses Webinars den Slot mit genau diesem Fingerabdruck als gesendet markiert hat.
+ *
+ * Die Beweise stehen als wi_lms_<campaign>_<lead>_notif_<num> in der Options-Tabelle und werden
+ * fuer alle Slots in einer Abfrage gelesen (wi_mail_notif_slots_with_proof()), also ohne
+ * get_option() je Lead.
+ *
  * @param int    $campaign_id  Campaign ID.
  * @param object $webinar_data Campaign.
  * @param int    $num          Slot.
@@ -1568,26 +1662,16 @@ function wi_mail_notif_any_lead_sent_slot( $campaign_id, $webinar_data, $num ) {
 	if ( $campaign_id < 1 || $num < 1 || $num > 5 || ! is_object( $webinar_data ) ) {
 		return false;
 	}
+	// wi_mail_lead_live_was_sent() liegt in derselben Datei wie der Fingerabdruck, die Pruefung
+	// bleibt woertlich stehen, damit die Vorbedingungen dieser Funktion unveraendert sind.
 	if ( ! function_exists( 'wi_mail_live_notif_fingerprint' ) || ! function_exists( 'wi_mail_lead_live_was_sent' ) ) {
 		return false;
 	}
-	$fp = wi_mail_live_notif_fingerprint( $webinar_data, $num );
-	if ( '' === $fp ) {
+	if ( ! function_exists( 'wi_mail_notif_slots_with_proof' ) ) {
 		return false;
 	}
-	global $wpdb;
-	$table = $wpdb->prefix . 'webinarignition_leads';
-	$limit = max( 1, (int) apply_filters( 'wi_mail_notif_lead_delivery_probe_limit', 50, $campaign_id, $num ) );
-	$ids   = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$table} WHERE app_id = %d ORDER BY ID ASC LIMIT %d", $campaign_id, $limit ) );
-	if ( empty( $ids ) ) {
-		return false;
-	}
-	foreach ( $ids as $lead_id ) {
-		if ( wi_mail_lead_live_was_sent( $campaign_id, (int) $lead_id, 'notif_' . $num, $fp ) ) {
-			return true;
-		}
-	}
-	return false;
+	$slots = wi_mail_notif_slots_with_proof( $campaign_id, $webinar_data );
+	return isset( $slots[ $num ] );
 }
 
 /**

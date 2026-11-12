@@ -346,15 +346,9 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 		       value="1" 
 		       <?php checked( 1, absint( $webinarignition_email_verification ) ); ?>>
 		<span class="help-block">
-			<?php 
-			esc_html_e( 'Enable to send verification code. Can be overwritten by specific Webinar settings.', 'webinar-ignition' ); 
+			<?php
+			esc_html_e( 'Off: no code at registration, except when the address already has a WordPress account. On: a code for every registration. A single webinar can override this.', 'webinar-ignition' );
 			?>
-			<br>
-			<strong>
-				<?php 
-				esc_html_e( 'Extra Settings > Protected access > Enable / disable email verification.', 'webinar-ignition' ); 
-				?>
-			</strong>
 		</span>
 	</div>
 </div>
@@ -525,6 +519,14 @@ if ( is_array( $wi_node_capacity ) ) :
 		<span class="help-block"><?php esc_attr_e( 'WordPress safety notices (recovery mode, paused plugins, weak admin password) stay visible; only update/privacy nags and other plugins\' promos are hidden. Switch off to see all plugin notices again.', 'webinar-ignition' ); ?></span>
 	</div>
 </div>
+
+	<?php
+	// Video (AI): the engy key for the clip button. Rendered by the video file itself, so the
+	// field, its mask and its two buttons stand in one place (inc/wi-explainer-video.php).
+	if ( function_exists( 'wi_explainer_video_settings_section' ) ) {
+		wi_explainer_video_settings_section();
+	}
+	?>
 
 	<input type="hidden" name="submit-webinarignition-general-settings" value="1">
 	<p>

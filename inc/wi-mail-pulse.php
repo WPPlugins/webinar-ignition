@@ -471,11 +471,18 @@ if ( ! function_exists( 'wi_mail_pulse_finish_response_early' ) ) {
 
 	/**
 	 * End the visitor's HTTP connection before WI does any background mail-pulse work on
-	 * 'shutdown', on hosts that support it (PHP-FPM/fastcgi). This is what actually makes moving
-	 * work from 'init'/'admin_init' to 'shutdown' free for the visitor instead of merely later:
-	 * the browser already has its response while this function keeps running server-side.
-	 * No-op on hosts without fastcgi_finish_request() — 'shutdown' still runs after WordPress
-	 * finished building the page, so it is never worse than running the same work earlier.
+	 * 'shutdown', on hosts that support it (PHP-FPM/fastcgi, or LiteSpeed's own call). This is what
+	 * actually makes moving work from 'init'/'admin_init' to 'shutdown' free for the visitor instead
+	 * of merely later: the browser already has its response while this function keeps running
+	 * server-side.
+	 *
+	 * LiteSpeed does NOT provide fastcgi_finish_request(), it provides litespeed_finish_request()
+	 * (measured 2026-11-02 on lightnode: PHP_SAPI = litespeed, fastcgi_finish_request = no,
+	 * litespeed_finish_request = yes). Without this branch the early finish was a silent no-op there
+	 * and every uncached visit waited on the relay call (0.88 s page, 5.92 s delivery).
+	 *
+	 * No-op on hosts without either function: 'shutdown' still runs after WordPress finished
+	 * building the page, so it is never worse than running the same work earlier.
 	 *
 	 * @return void
 	 */
@@ -488,7 +495,14 @@ if ( ! function_exists( 'wi_mail_pulse_finish_response_early' ) ) {
 		if ( function_exists( 'session_id' ) && session_id() ) {
 			session_write_close();
 		}
-		if ( 'cli' !== PHP_SAPI && function_exists( 'fastcgi_finish_request' ) ) {
+		if ( 'cli' === PHP_SAPI ) {
+			return;
+		}
+		if ( function_exists( 'litespeed_finish_request' ) ) {
+			litespeed_finish_request();
+			return;
+		}
+		if ( function_exists( 'fastcgi_finish_request' ) ) {
 			fastcgi_finish_request();
 		}
 	}

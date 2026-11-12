@@ -32,71 +32,316 @@ if ( ! function_exists( 'wi_gb_reg_page_id' ) ) {
 	}
 }
 
-if ( ! function_exists( 'wi_gb_page_id' ) ) {
+if ( ! function_exists( 'wi_surface_post_id' ) ) {
 	/**
-	 * Resolve a campaign surface page id: "registration" or "thankyou".
+	 * Resolve a campaign surface to the page a participant opens. ONE order, all five surfaces.
+	 *
+	 * Measured on staging 2026-11-07 over 275 campaigns: the two resolvers that existed named
+	 * different pages for the same surface. wi_fea_surface_post() follows the campaign permalink,
+	 * wi_gb_page_id() followed the linked registration page, and they disagreed for registration
+	 * in five campaigns (4, 10, 85, 108, 161) and for thankyou in ten. wi_reg_page_edit resolved
+	 * the page heading over the first and the blocks over the second, so a heading could land on
+	 * a page nobody opens.
+	 *
+	 * The order is the same for every surface:
+	 *   1. the campaign's own pointer for that surface. The canonical resolvers carry the role,
+	 *      ownership and reachability guards, so they are asked first.
+	 *   2. the permalink of that surface, resolved to its page: what a participant really opens.
+	 *   3. the legacy columns (the webinarignition.postID column for registration).
+	 * Registration adds one pointer between the permalink and the legacy column.
+	 * wi_campaign_linked_registration_page_id() checks only that the target is a page, with no role,
+	 * ownership or reachability guard, so it is the weakest of the live pointers and never outranks
+	 * the page a participant really opens. The first candidate that survives wi_gb_page_id_usable()
+	 * wins, and that gate now runs on every surface, not only on the room, replay and closed pages.
 	 *
 	 * @param int    $campaign_id Campaign id.
-	 * @param string $surface     registration|thankyou.
+	 * @param string $surface     registration|thankyou|webinar|replay|closed.
+	 * @return int Page id, or 0 when the campaign has no usable page for that surface.
+	 */
+	function wi_surface_post_id( $campaign_id, $surface ) {
+		$campaign_id = absint( $campaign_id );
+		$surface     = (string) $surface;
+		if ( $campaign_id < 1 || ! in_array( $surface, array( 'registration', 'thankyou', 'webinar', 'replay', 'closed' ), true ) ) {
+			return 0;
+		}
+		$data = null;
+		if ( class_exists( 'WebinarignitionManager' ) && method_exists( 'WebinarignitionManager', 'webinarignition_get_webinar_data' ) ) {
+			$surface_data = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
+			if ( is_object( $surface_data ) ) {
+				$data = $surface_data;
+			}
+		}
+		$pid = 0;
+		// 1. the campaign's own pointer for this surface, with the role, ownership and
+		// reachability guards inside the canonical resolvers.
+		if ( 'registration' === $surface && function_exists( 'wi_get_campaign_registration_page_id' ) ) {
+			$pid = (int) wi_get_campaign_registration_page_id( $campaign_id );
+		} elseif ( 'thankyou' === $surface && null !== $data && function_exists( 'wi_resolve_campaign_thankyou_page_id' ) ) {
+			$pid = (int) wi_resolve_campaign_thankyou_page_id( $data );
+		}
+		if ( $pid > 0 ) {
+			$pid = function_exists( 'wi_gb_page_id_usable' ) ? (int) wi_gb_page_id_usable( $pid ) : $pid;
+		}
+		// 2. the permalink of that surface: the page a participant really opens.
+		if ( $pid < 1 && function_exists( 'wi_fea_surface_post' ) ) {
+			$pid = (int) wi_fea_surface_post( $campaign_id, $surface );
+			$pid = function_exists( 'wi_gb_page_id_usable' ) ? (int) wi_gb_page_id_usable( $pid ) : $pid;
+		}
+		// 3. the linked registration page. It checks only that the target is a page, so it is
+		// the weakest live pointer and comes after the permalink.
+		if ( $pid < 1 && 'registration' === $surface && function_exists( 'wi_campaign_linked_registration_page_id' ) ) {
+			$pid = (int) wi_campaign_linked_registration_page_id( $campaign_id, $data );
+			$pid = function_exists( 'wi_gb_page_id_usable' ) ? (int) wi_gb_page_id_usable( $pid ) : $pid;
+		}
+		// 4. the legacy column, last.
+		if ( $pid < 1 && 'registration' === $surface ) {
+			global $wpdb;
+			$pid = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT postID FROM ' . $wpdb->prefix . 'webinarignition WHERE ID = %d', $campaign_id ) );
+			$pid = function_exists( 'wi_gb_page_id_usable' ) ? (int) wi_gb_page_id_usable( $pid ) : $pid;
+		}
+		return $pid;
+	}
+}
+
+if ( ! function_exists( 'wi_gb_page_id' ) ) {
+	/**
+	 * Resolve a campaign surface page id. The historical name, kept because many call sites use
+	 * it; the work is done by wi_surface_post_id(), so reader, writers and agent name one page.
+	 *
+	 * @param int    $campaign_id Campaign id.
+	 * @param string $surface     registration|thankyou|webinar|replay|closed.
 	 * @return int Page id, or 0.
 	 */
 	function wi_gb_page_id( $campaign_id, $surface ) {
-		$campaign_id = absint( $campaign_id );
-		if ( $campaign_id < 1 ) {
+		return wi_surface_post_id( $campaign_id, $surface );
+	}
+}
+
+if ( ! function_exists( 'wi_gb_page_id_usable' ) ) {
+	/**
+	 * A resolved page that a host can actually work on.
+	 *
+	 * Measured on staging 2026-11-07: a campaign whose room/replay/closed pages were never
+	 * created still answers with an auto-draft id (empty content, title "2285-2"). Writing there
+	 * would fill a page nobody opens, so that counts as "no page". The gate runs on all five
+	 * surfaces, registration and thankyou included, not only on the room, replay and closed page.
+	 *
+	 * @param int $pid Page id.
+	 * @return int The id, or 0 when the page is not usable.
+	 */
+	function wi_gb_page_id_usable( $pid ) {
+		$pid  = (int) $pid;
+		$post = $pid > 0 ? get_post( $pid ) : null;
+		if ( ! $post ) {
 			return 0;
 		}
-		if ( 'thankyou' === $surface ) {
-			if ( ! class_exists( 'WebinarignitionManager' ) ) {
-				return 0;
-			}
-			$data = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
-			if ( ! is_object( $data ) ) {
-				return 0;
-			}
-			if ( function_exists( 'wi_resolve_campaign_thankyou_page_id' ) ) {
-				return (int) wi_resolve_campaign_thankyou_page_id( $data );
-			}
+		if ( in_array( (string) $post->post_status, array( 'auto-draft', 'trash' ), true ) ) {
 			return 0;
 		}
-		if ( function_exists( 'wi_campaign_linked_registration_page_id' ) ) {
-			$pid = (int) wi_campaign_linked_registration_page_id( $campaign_id );
-			if ( $pid > 0 ) {
-				return $pid;
+		return $pid;
+	}
+}
+
+if ( ! function_exists( 'wi_gb_block_attribute_view' ) ) {
+	/**
+	 * The attributes of one block, thinned down for reading.
+	 *
+	 * A raw `attrs` array carries two kinds of noise: `metadata` can be long, and `content` on
+	 * paragraph/heading repeats the visible text byte for byte. Everything a writer needs stays:
+	 * presets (fontSize, backgroundColor, textColor), className, style, url, id, level, align,
+	 * lock. Empty values are dropped, the key itself always exists.
+	 *
+	 * @param array  $attrs Raw block attributes.
+	 * @param string $text  Visible text of the block (already decoded) to detect the duplicate.
+	 * @return array
+	 */
+	function wi_gb_block_attribute_view( $attrs, $text = '' ) {
+		if ( ! is_array( $attrs ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( $attrs as $key => $value ) {
+			$key = (string) $key;
+			if ( 'metadata' === $key ) {
+				$meta = array();
+				if ( is_array( $value ) ) {
+					foreach ( array( 'name', 'patternName', 'categories' ) as $keep ) {
+						if ( ! empty( $value[ $keep ] ) ) {
+							$meta[ $keep ] = $value[ $keep ];
+						}
+					}
+				}
+				if ( ! empty( $meta ) ) {
+					$out['metadata'] = $meta;
+				}
+				continue;
+			}
+			if ( null === $value || array() === $value || '' === $value ) {
+				continue;
+			}
+			$out[ $key ] = $value;
+		}
+		// `content` holds the block's own text a second time (heading, paragraph): drop the copy.
+		if ( isset( $out['content'] ) && is_string( $out['content'] ) && '' !== (string) $text ) {
+			$flat = html_entity_decode(
+				trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $out['content'] ) ) ),
+				ENT_QUOTES | ENT_HTML5,
+				'UTF-8'
+			);
+			if ( $flat === (string) $text ) {
+				unset( $out['content'] );
 			}
 		}
-		if ( function_exists( 'wi_get_campaign_registration_page_id' ) ) {
-			return (int) wi_get_campaign_registration_page_id( $campaign_id );
+		return $out;
+	}
+}
+
+if ( ! function_exists( 'wi_gb_block_supports_view' ) ) {
+	/**
+	 * Which style families a block type supports: anchor, color, typography, spacing, layout, align.
+	 *
+	 * The full `supports` array of a block type mostly describes editing internals. These six are
+	 * the families a writer can reach through attributes, and the reader names them so the agent
+	 * does not offer a change the block type cannot take.
+	 *
+	 * @param string $name Block name.
+	 * @return string[] Supported families, in a fixed order.
+	 */
+	function wi_gb_block_supports_view( $name ) {
+		$wanted = array( 'anchor', 'color', 'typography', 'spacing', 'layout', 'align' );
+		$name   = (string) $name;
+		if ( '' === $name || ! class_exists( 'WP_Block_Type_Registry' ) ) {
+			return array();
 		}
-		return 0;
+		$type = WP_Block_Type_Registry::get_instance()->get_registered( $name );
+		if ( ! $type || ! is_array( $type->supports ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( $wanted as $key ) {
+			if ( ! empty( $type->supports[ $key ] ) ) {
+				$out[] = $key;
+			}
+		}
+		return $out;
+	}
+}
+
+if ( ! function_exists( 'wi_gb_read_only_door' ) ) {
+	/**
+	 * The door that stays open for a block the page writer must not rewrite.
+	 *
+	 * "not here" without "there" is not an answer. A WebinarIgnition shortcode is read-only as
+	 * markup, but its content lives in the campaign fields; a reusable block or a template part
+	 * is edited in the Site Editor; raw HTML and an embed are edited in the block editor itself.
+	 *
+	 * @param string $name       Block name.
+	 * @param string $inner_html Raw inner HTML.
+	 * @return array{door:string,hint:string}
+	 */
+	function wi_gb_read_only_door( $name, $inner_html = '' ) {
+		$name = (string) $name;
+		if ( 'core/shortcode' === $name ) {
+			$html = (string) $inner_html;
+			if ( false !== strpos( $html, 'wi_webinar_block' ) || false !== strpos( $html, 'webinarignition' ) ) {
+				return array(
+					'door' => 'wi_configure_webinar',
+					'hint' => 'This is a WebinarIgnition block: its markup is generated from the campaign. Change the campaign (date, reminders, room CTAs, texts) with wi_configure_webinar; the block itself is never edited.',
+				);
+			}
+			return array(
+				'door' => 'shortcode_owner',
+				'hint' => 'This shortcode belongs to another plugin, which renders it. Change its attributes in the block editor, or its settings in the plugin that owns it.',
+			);
+		}
+		if ( 'core/block' === $name ) {
+			return array(
+				'door' => 'site_editor',
+				'hint' => 'A reusable block: it is edited once in the Site Editor and then follows every page that uses it.',
+			);
+		}
+		if ( 'core/template-part' === $name ) {
+			return array(
+				'door' => 'site_editor',
+				'hint' => 'A template part (header, footer, sidebar): it belongs to the Site Editor and changes on every page that uses it.',
+			);
+		}
+		if ( 'core/html' === $name || 'core/embed' === $name ) {
+			return array(
+				'door' => 'block_editor',
+				'hint' => 'Raw HTML or an embed: the content in here is hand-written and is changed in the block editor of this page, not through the block tools.',
+			);
+		}
+		return array( 'door' => '', 'hint' => '' );
 	}
 }
 
 if ( ! function_exists( 'wi_gb_flatten_blocks' ) ) {
 	/**
-	 * Flatten Gutenberg block markup into a flat, path-addressed list.
+	 * Flatten Gutenberg block markup into a path-addressed list.
+	 *
+	 * Two readings of the same tree:
+	 * - default (legacy): only blocks that carry something a host edits (text, image, a read-only
+	 *   marker). Every older caller in the agent stack matches text or an image against this list,
+	 *   and a container path would let it destroy the nested content, so this list stays as it is.
+	 * - $opts['full']: every block of the tree, containers included, each with its attributes, the
+	 *   style families its type supports, its direct children, and the door when it is read-only.
+	 *   This is what wi_reg_page_blocks shows, so the agent plans on the real tree.
+	 *
+	 * Every node that carries visible text also carries `duplicate_of` when the same text stands
+	 * at other paths of the page (#Doppelung, 2026-11-11): one page can hold a section twice, one
+	 * copy rendered and one hidden by the page template, and a write into the hidden copy changes
+	 * nothing the host can see.
 	 *
 	 * @param string $content Page post_content (block markup).
-	 * @return array<int,array{path:string,name:string,text?:string,image?:array,read_only?:bool}>
+	 * @param array  $opts    full => true lists every node.
+	 * @return array<int,array<string,mixed>>
 	 */
-	function wi_gb_flatten_blocks( $content ) {
+	function wi_gb_flatten_blocks( $content, $opts = array() ) {
 		if ( ! function_exists( 'parse_blocks' ) ) {
 			return array();
 		}
 		$blocks = parse_blocks( (string) $content );
 		$out    = array();
-		wi_gb_flatten_recursive( $blocks, '', $out );
+		wi_gb_flatten_recursive( $blocks, '', $out, is_array( $opts ) ? $opts : array() );
+		// #Doppelung (2026-11-11): the same visible text at more than one path is not an accident
+		// to hide. A page may carry a section twice, one copy rendered and one hidden by the page
+		// template, so a write into the hidden copy answers "done" while the page shows nothing.
+		// Read-only blocks are left out: their text is a fallback name, not visible content.
+		$wi_by_text = array();
+		foreach ( $out as $wi_row ) {
+			$wi_text = isset( $wi_row['text'] ) ? (string) $wi_row['text'] : '';
+			if ( '' === $wi_text || ! empty( $wi_row['read_only'] ) ) {
+				continue;
+			}
+			$wi_by_text[ $wi_text ][] = (string) $wi_row['path'];
+		}
+		foreach ( $out as $wi_i => $wi_row ) {
+			$wi_text = isset( $wi_row['text'] ) ? (string) $wi_row['text'] : '';
+			if ( '' === $wi_text || ! empty( $wi_row['read_only'] ) || empty( $wi_by_text[ $wi_text ] ) ) {
+				continue;
+			}
+			$wi_others = array_values( array_diff( $wi_by_text[ $wi_text ], array( (string) $wi_row['path'] ) ) );
+			if ( ! empty( $wi_others ) ) {
+				$out[ $wi_i ]['duplicate_of'] = $wi_others;
+			}
+		}
 		return $out;
 	}
 }
 
 if ( ! function_exists( 'wi_gb_flatten_recursive' ) ) {
 	/**
+	 * Walk the parsed tree and append one entry per block.
+	 *
 	 * @param array  $blocks Blocks.
 	 * @param string $path   Dot-path of the parent.
 	 * @param array  $out    Accumulator (by ref).
+	 * @param array  $opts   full => true lists every node.
 	 * @return void
 	 */
-	function wi_gb_flatten_recursive( $blocks, $path, &$out ) {
+	function wi_gb_flatten_recursive( $blocks, $path, &$out, $opts = array() ) {
+		$full = ! empty( $opts['full'] );
 		foreach ( $blocks as $i => $b ) {
 			if ( ! is_array( $b ) ) {
 				continue;
@@ -104,9 +349,9 @@ if ( ! function_exists( 'wi_gb_flatten_recursive' ) ) {
 			$p    = ( '' === $path ) ? (string) $i : $path . '.' . $i;
 			$name = isset( $b['blockName'] ) && $b['blockName'] ? (string) $b['blockName'] : '';
 			if ( '' === $name ) {
-				// Free text/whitespace between blocks — not a real block; keep walking.
+				// Free text/whitespace between blocks, not a real block; keep walking.
 				if ( ! empty( $b['innerBlocks'] ) && is_array( $b['innerBlocks'] ) ) {
-					wi_gb_flatten_recursive( $b['innerBlocks'], $p, $out );
+					wi_gb_flatten_recursive( $b['innerBlocks'], $p, $out, $opts );
 				}
 				continue;
 			}
@@ -120,6 +365,7 @@ if ( ! function_exists( 'wi_gb_flatten_recursive' ) ) {
 				'raw'  => $inner_html,
 			);
 			$meaningful = false;
+			$text       = '';
 			if ( 'core/image' === $name ) {
 				$src = '';
 				if ( preg_match( '/<img[^>]+src="([^"]+)"/i', $inner_html, $m ) ) {
@@ -131,27 +377,57 @@ if ( ! function_exists( 'wi_gb_flatten_recursive' ) ) {
 					'alt' => isset( $attrs['alt'] ) ? (string) $attrs['alt'] : '',
 				);
 				$meaningful = true;
-			} elseif ( in_array( $name, array( 'core/shortcode', 'core/html', 'core/embed' ), true ) ) {
-				// WebinarIgnition dynamic blocks (core/shortcode) and raw HTML/embeds: read-only.
+			} elseif ( in_array( $name, array( 'core/shortcode', 'core/html', 'core/embed', 'core/block', 'core/template-part' ), true ) ) {
+				// WebinarIgnition dynamic blocks (core/shortcode), raw HTML/embeds, reusable blocks
+				// and template parts are read-only here. The door names where the content lives.
 				$entry['read_only'] = true;
-				$text               = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) preg_replace( '#<br\s*/?>#i', ' ', $inner_html ) ) ) );
+				$door               = wi_gb_read_only_door( $name, $inner_html );
+				$entry['door']      = $door['door'];
+				$entry['door_hint'] = $door['hint'];
+				$text               = function_exists( 'wi_gb_visible_text' ) ? wi_gb_visible_text( $inner_html ) : '';
 				$entry['text']      = '' !== $text ? $text : $name;
 				$meaningful         = true;
 			} else {
-				$text = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) preg_replace( '#<br\s*/?>#i', ' ', $inner_html ) ) ) );
+				$text = function_exists( 'wi_gb_visible_text' ) ? wi_gb_visible_text( $inner_html ) : '';
 				if ( '' !== $text ) {
 					$entry['text'] = $text;
 					$meaningful    = true;
 				}
 			}
-			// Only list blocks a host can actually edit (text, image, read-only markers). Layout
+			// Attributes and supported style families: the reader has to name what it sees, and it
+			// has to know which families a block type can take before a change is offered.
+			$entry['attributes'] = wi_gb_block_attribute_view( $attrs, $text );
+			$supports            = wi_gb_block_supports_view( $name );
+			if ( ! empty( $supports ) ) {
+				$entry['supports'] = $supports;
+			}
+			// Direct children, so a container is visible as a container and not as a gap.
+			if ( ! empty( $b['innerBlocks'] ) && is_array( $b['innerBlocks'] ) ) {
+				$kids = array();
+				foreach ( $b['innerBlocks'] as $ci => $child ) {
+					if ( ! is_array( $child ) || empty( $child['blockName'] ) ) {
+						continue;
+					}
+					$kids[] = array(
+						'path' => $p . '.' . $ci,
+						'name' => (string) $child['blockName'],
+					);
+				}
+				if ( ! empty( $kids ) ) {
+					$entry['children'] = array(
+						'count' => count( $kids ),
+						'items' => $kids,
+					);
+				}
+			}
+			// Legacy reading: only blocks a host can edit (text, image, read-only markers). Layout
 			// containers (group/columns/column/buttons/list) carry no content of their own and would
-			// only pad the list — they still stay in the tree so inner paths stay correct.
-			if ( $meaningful ) {
+			// only pad the list, and their path is not a safe write target for the text tools.
+			if ( $meaningful || $full ) {
 				$out[] = $entry;
 			}
 			if ( ! empty( $b['innerBlocks'] ) && is_array( $b['innerBlocks'] ) ) {
-				wi_gb_flatten_recursive( $b['innerBlocks'], $p, $out );
+				wi_gb_flatten_recursive( $b['innerBlocks'], $p, $out, $opts );
 			}
 		}
 	}
@@ -589,6 +865,24 @@ if ( ! function_exists( 'wi_gb_apply_changes' ) ) {
 		$name    = isset( $block['blockName'] ) ? (string) $block['blockName'] : '';
 		$changed = false;
 
+		// #G1-Container-Schutz (Prüfer-Fund 2026-11-07): a container path is a READ address, not a
+		// write address. Its visible text only comes from its children, and serialize_blocks()
+		// walks the null placeholders in innerContent — replacing both fields would silently drop
+		// every nested block. The draft route already refuses this; the path route must too.
+		if ( ! empty( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) {
+			$count = 0;
+			foreach ( $block['innerBlocks'] as $child ) {
+				if ( is_array( $child ) && ! empty( $child['blockName'] ) ) {
+					$count++;
+				}
+			}
+			return array(
+				'found'   => true,
+				'changed' => false,
+				'error'   => 'This block is a container (' . $name . ') holding ' . $count . ' block(s). Its text lives in the children: address one child path instead. Changing the container itself would drop the nested blocks.',
+			);
+		}
+
 		$has_text = array_key_exists( 'text', $changes ) && '' !== trim( (string) $changes['text'] );
 		if ( $has_text ) {
 			$text = wp_kses_post( (string) $changes['text'] );
@@ -850,7 +1144,11 @@ if ( ! function_exists( 'wi_gb_visible_text' ) ) {
 		// #gemessen (Staging 2026-10-17): der Block traegt "Tipps &amp; Tricks" (so schreibt
 		// wp_kses_post), der Host tippt "Tipps & Tricks" — ohne Dekodierung fand der Anker die
 		// Zeile nicht ("steht nicht auf der Seite"). Vergleichstext, kein Schreibwert.
-		return html_entity_decode( $text, ENT_QUOTES, 'UTF-8' );
+		// #G1 (Tobias 2026-11-07): ENT_HTML5 dekodiert auch das, was der Editor schreibt
+		// (&nbsp;, &hellip;, &bdquo;); das geschuetzte Leerzeichen wird zum normalen, sonst
+		// findet niemand die Zeile, die er auf dem Bildschirm liest.
+		$text = html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		return str_replace( "\xC2\xA0", ' ', $text );
 	}
 }
 

@@ -554,3 +554,73 @@ function webinarignition_get_users_online() {
 		'leads' => $leads,
 	)));
 }
+
+/**
+ * Teilnehmer-Zentrale: eine Seite der Registranten-Liste.
+ *
+ * Filter, Sortierung und Nachladen laufen in SQL (inc/wi-console-leads.php); der
+ * Browser bekommt nur die Zeilen, die er gerade zeigt. Dieselbe Funktion rendert
+ * die Zeilen wie lead.php, damit Erstseite und Nachladen nie auseinanderlaufen.
+ *
+ * Rechte wie bei webinarignition_get_users_online: die Live-Konsole wird auch von
+ * Support und Co-Presentern ueber ihren eigenen Token geoeffnet, ein roher
+ * manage_options-Check wuerde ihnen die Liste nehmen.
+ */
+add_action( 'wp_ajax_webinarignition_console_leads', 'webinarignition_console_leads' );
+
+function webinarignition_console_leads() {
+	check_ajax_referer( 'webinarignition_ajax_nonce', 'security' );
+
+	$webinar_id   = isset( $_POST['webinar_id'] ) ? absint( $_POST['webinar_id'] ) : 0;
+	$webinar_data = $webinar_id ? WebinarignitionManager::webinarignition_get_webinar_data( $webinar_id ) : false;
+
+	if ( empty( $webinar_data ) || ! ( function_exists( 'webinarignition_ajax_current_user_can_live_console' ) && webinarignition_ajax_current_user_can_live_console( $webinar_data ) ) ) {
+		wp_send_json_error( array( 'message' => 'Forbidden' ), 403 );
+	}
+
+	if ( ! function_exists( 'wi_console_leads_page' ) || ! function_exists( 'wi_console_leads_rows_html' ) ) {
+		wp_send_json_error( array( 'message' => 'Not available' ), 500 );
+	}
+
+	// admin-ajax is an admin request, so the frontend stack is not loaded there — and with it
+	// neither wi_fa3_icon(), which the row markup renders. Without this the second page dies
+	// with "Call to undefined function wi_fa3_icon". Same include inc/callback2.php already does
+	// for a function that lives in the same file.
+	if ( ! function_exists( 'wi_fa3_icon' ) ) {
+		$wi_leads_frontend_file = WEBINARIGNITION_PATH . 'inc/wi-frontend-functions.php';
+		if ( is_readable( $wi_leads_frontend_file ) ) {
+			include_once $wi_leads_frontend_file;
+		}
+	}
+
+	$raw = array(
+		'sort'   => isset( $_POST['sort'] ) ? sanitize_text_field( wp_unslash( $_POST['sort'] ) ) : '',
+		'dir'    => isset( $_POST['dir'] ) ? sanitize_text_field( wp_unslash( $_POST['dir'] ) ) : '',
+		'filter' => isset( $_POST['filter'] ) ? sanitize_text_field( wp_unslash( $_POST['filter'] ) ) : '',
+		'q'      => isset( $_POST['q'] ) ? sanitize_text_field( wp_unslash( $_POST['q'] ) ) : '',
+		'utm'    => isset( $_POST['utm'] ) ? (array) wp_unslash( $_POST['utm'] ) : array(),
+		'limit'  => isset( $_POST['limit'] ) ? absint( $_POST['limit'] ) : 10,
+		'offset' => isset( $_POST['offset'] ) ? absint( $_POST['offset'] ) : 0,
+		'all'    => ! empty( $_POST['all'] ),
+	);
+
+	$args = wi_console_leads_args( $raw );
+	$page = wi_console_leads_page( $webinar_data, $args );
+
+	$loaded = ! empty( $args['all'] ) ? count( $page['rows'] ) : ( (int) $args['offset'] + count( $page['rows'] ) );
+
+	wp_send_json_success(
+		array(
+			'html'     => wi_console_leads_rows_html( $page['rows'], $webinar_data ),
+			'total'    => (int) $page['total'],
+			'loaded'   => $loaded,
+			'has_more' => $loaded < (int) $page['total'],
+			'all'      => ! empty( $args['all'] ),
+			'filter'   => $args['filter'],
+			'sort'     => $args['sort'],
+			'dir'      => $args['dir'],
+			'q'        => $args['q'],
+			'utm'      => $args['utm'],
+		)
+	);
+}

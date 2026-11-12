@@ -290,8 +290,8 @@ function wi_prompter_strings() {
 		// congrats_body) — der Anfang versprach schon das Ende. Die Ueberschrift nennt jetzt das
 		// Ergebnis, die Unterzeile den Weg dorthin und was am Ende wirklich da liegt.
 
-'headline' => __( "Tell Tobias what you do best – and he’ll create your webinar.", 'wi-prompter' ),
-'subhead'          => __( "<p>The AI chat that walks you through the process until your webinar funnel hits 100%. Whether you need to uncover hidden leads, find the right words, or feel overwhelmed by the technology, Tobias AI guides you through it all.</p><p>Finish your content here, send it to WordPress with one click, and start inviting your audience right away.</p>", 'wi-prompter' ),		// AA (Tobias 2026-07-30, Entscheidung A+C): der Assistent zieht die Auswahl oben sichtbar
+'headline' => __( "Tell Tobias what you do best. He will help you build your webinar.", 'wi-prompter' ),
+'subhead'          => __( "<p>The AI chat that walks you through the process until your webinar funnel hits 100%, helping you build each step along the way. Whether you need to uncover hidden leads, find the right words, or feel overwhelmed by the technology, Tobias AI guides you through it all.</p><p>Finish your content here, send it to WordPress with one click, and start inviting your audience right away.</p>", 'wi-prompter' ),		// AA (Tobias 2026-07-30, Entscheidung A+C): der Assistent zieht die Auswahl oben sichtbar
 		'lang_label'       => __( 'Language of the webinar', 'wi-prompter' ),
 		// mit, wenn er eine andere Sprache erkennt, als aktuell eingestellt ist — und fragt dabei
 		// EINMAL nach, statt es kommentarlos zu tun. %s steht zweimal fuer denselben erkannten
@@ -392,6 +392,10 @@ function wi_prompter_strings() {
 		'back_title'       => __( 'Undo the last question. Nothing you typed is lost.', 'wi-prompter' ),
 		'mic_title'        => __( 'Speak. Your text stays as it is. What you say gets added.', 'wi-prompter' ),
 		'mic_label'        => __( 'Dictate', 'wi-prompter' ),
+		// MIC BUTTON LABEL (Tobias 2026-11-07): the emoji turned red-ish on its own and said
+		// nothing about the state. The button now says in words whether the microphone listens.
+		'mic_state_off'    => __( 'Mic off', 'wi-prompter' ),
+		'mic_state_on'     => __( 'Mic on', 'wi-prompter' ),
 		// Die fuenf pdf_* bleiben WOERTLICH stehen, obwohl die Bueroklammer seit 05.08. mehr als
 		// PDF nimmt und im Frontend nur noch die file_* darunter benutzt werden. Ein einziges
 		// geaendertes Zeichen an einem vorhandenen englischen msgid laesst seinen Eintrag in allen
@@ -2180,6 +2184,39 @@ add_action( 'wp_ajax_wi_prompter_nonce', 'wi_prompter_ajax_nonce' );
 add_action( 'wp_ajax_nopriv_wi_prompter_nonce', 'wi_prompter_ajax_nonce' );
 
 /**
+ * AJAX: verify the visit once, right after the page has its Turnstile token (Tobias 2026-11-09).
+ *
+ * Why this exists next to the gate: the gate also verifies on the first AI call, but the
+ * page asks three cheap things before the guest types anything (interface strings, topic
+ * suggestions). Without this early check those would answer "not verified" and the page
+ * would look poorer for a moment. Here the browser proves once, the server hands out the
+ * visit cookie and marks it, and every later call passes silently.
+ *
+ * It grants nothing on its own: a valid token is still verified at Cloudflare, the same
+ * rate brake ('ui') applies, and no AI call happens here. A bot that calls it without a
+ * token gets 403 and no cookie, which is exactly what the gate would tell it later.
+ */
+function wi_prompter_ajax_verify() {
+	check_ajax_referer( 'wi_prompter_generate', 'nonce' );
+	if ( ! wi_prompter_rate_limit_ok( ! wi_prompter_turnstile_configured(), 'ui' ) ) {
+		wp_send_json_error( array( 'message' => __( 'Too many requests. Please wait a moment.', 'wi-prompter' ) ), 429 );
+	}
+	if ( ! wi_prompter_turnstile_configured() ) {
+		wp_send_json_success( array( 'verified' => true, 'turnstile' => false ) );
+	}
+	$token = isset( $_POST['cf_turnstile_token'] ) ? (string) wp_unslash( $_POST['cf_turnstile_token'] ) : '';
+	if ( ! wi_prompter_turnstile_verify( $token ) ) {
+		wp_send_json_error( array( 'message' => wi_prompter_strings()['turnstile_failed'] ), 403 );
+	}
+	$id = bin2hex( random_bytes( 16 ) );
+	wi_prompter_visit_cookie( $id );
+	wi_prompter_visit_mark( 'v_' . $id );
+	wp_send_json_success( array( 'verified' => true ) );
+}
+add_action( 'wp_ajax_wi_prompter_verify', 'wi_prompter_ajax_verify' );
+add_action( 'wp_ajax_nopriv_wi_prompter_verify', 'wi_prompter_ajax_verify' );
+
+/**
  * Shortcode: [wi_prompter]
  */
 function wi_prompter_shortcode( $atts ) {
@@ -2666,12 +2703,23 @@ function wi_prompter_shortcode( $atts ) {
 			@supports (background:color-mix(in srgb,#fff 85%,#000)){.wip-quote-btn:hover{background:color-mix(in srgb,var(--wi-fse-cta-fill,#4B52FF) 85%,#000);}}
 			.wip-quote-btn[hidden]{display:none;}
 			/* Mikrofon — bewusst wie #wi-agent-mic-live im WI-KI-Agenten (assets/wi-agent-admin.css):
-			   genau EIN Mikrofon-Symbol, rechts neben dem Absende-Pfeil, standardmaessig versteckt
-			   bis JS beim Laden prueft, ob der Browser Live-Diktat wirklich kann. */
-			.wip-mic{flex:0 0 auto;border:1px solid #dcdcde;background:#f6f7f7;color:#1d2327;width:34px;height:34px;border-radius:50%;cursor:pointer;font-size:15px;display:inline-flex;align-items:center;justify-content:center;}
+			   EIN Mikrofon-Symbol, rechts neben dem Absende-Pfeil, standardmaessig versteckt
+			   bis JS beim Laden prueft, ob der Browser Live-Diktat wirklich kann.
+			   (Tobias 2026-11-07): kein Emoji mehr, das faerbt der Browser selbst. Aus = durchgestrichenes
+			   Mikrofon in Grau, an = gefuelltes Mikrofon in Gruen, dazu eine kurze Beschriftung im Knopf
+			   ("Mic off" / "Mic on"). Rot bleibt dem Fehlerfall vorbehalten. Die Kapsel ist darum
+			   breiter als hoch (width:auto); die Mobil-Regel weiter unten gibt ihr min-width:32px. */
+			.wip-mic{flex:0 0 auto;border:1px solid #dcdcde;background:#f6f7f7;color:#1d2327;width:auto;min-width:34px;height:34px;padding:0 11px;gap:6px;border-radius:999px;cursor:pointer;font:inherit;font-size:12px;font-weight:600;line-height:1;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;}
+			.wip-mic:hover{border-color:#8c8f94;background:#f0f0f1;}
 			.wip-mic[hidden]{display:none;}
-			@keyframes wipMicPulse{0%{box-shadow:0 0 0 0 rgba(214,54,56,.45);}70%{box-shadow:0 0 0 7px rgba(214,54,56,0);}100%{box-shadow:0 0 0 0 rgba(214,54,56,0);}}
-			.wip-mic.is-recording{border-color:#d63638;color:#d63638;background:#fcf0f1;animation:wipMicPulse 1.4s ease-out infinite;}
+			.wip-mic__icon{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex:0 0 16px;}
+			.wip-mic__icon svg{width:16px;height:16px;display:block;}
+			.wip-mic__icon--on{display:none;}
+			.wip-mic__label{display:inline-block;}
+			@keyframes wipMicPulse{0%{box-shadow:0 0 0 0 rgba(15,122,61,.45);}70%{box-shadow:0 0 0 7px rgba(15,122,61,0);}100%{box-shadow:0 0 0 0 rgba(15,122,61,0);}}
+			.wip-mic.is-recording{border-color:#0f7a3d;color:#fff;background:#0f7a3d;animation:wipMicPulse 1.4s ease-out infinite;}
+			.wip-mic.is-recording .wip-mic__icon--off{display:none;}
+			.wip-mic.is-recording .wip-mic__icon--on{display:inline-flex;}
 			@media (prefers-reduced-motion:reduce){ .wip-mic.is-recording{animation:none;} }
 			/* (2026-08-27, Tobias: "mikrofon icons und usability wie im backend") — the mic is ONE
 			   icon that records immediately plus a tiny caret that opens a dropdown with the
@@ -3534,6 +3582,9 @@ function wi_prompter_shortcode( $atts ) {
 				.wip-mic-status{max-width:26vw;font-size:11px;}
 				.wip-mic-unavail{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 				.wip-send,.wip-mic,.wip-attach{width:32px;height:32px;flex:0 0 auto;}
+				/* (Tobias 2026-11-07): der Mikro-Knopf traegt jetzt eine Beschriftung und darf
+				   breiter werden, bleibt aber in der einen Zeile der Leiste. */
+				.wip-mic{width:auto;min-width:32px;padding:0 9px;font-size:11px;}
 				.wip-mic__caret{width:18px;height:18px;margin-left:-2px;flex:0 0 auto;}
 
 				/* FAKTEN-FAB (Tobias 2026-09-09): der Panel-Knopf (Fakten/Drawer) klebt mobil als
@@ -3817,7 +3868,17 @@ function wi_prompter_shortcode( $atts ) {
 						-->
 						<span class="wip-mic-wrap">
 							<span class="wip-mic-status" id="wip_mic_status" role="status" aria-live="polite"></span>
-							<button class="wip-mic" id="wip_mic" type="button" hidden title="<?php echo esc_attr( $s['mic_title'] ); ?>" aria-label="<?php echo esc_attr( $s['mic_label'] ); ?>" aria-pressed="false" data-i18n-attr="title:mic_title,aria-label:mic_label">🎤</button>
+							<?php /* MIC BUTTON (Tobias 2026-11-07): "das Icon wirkt rot, auch wenn das Mikro
+							        aus ist". Das Emoji ist raus (der Browser färbt Emoji selbst), jetzt ein
+							        durchgestrichenes Mikrofon im Aus-Zustand, ein gefülltes beim Aufnehmen,
+							        und eine kurze sichtbare Beschriftung. setMicRecording() in
+							        wi-prompter.js hält Beschriftung, aria-label, title und aria-pressed
+							        im Gleichklang. */ ?>
+							<button class="wip-mic" id="wip_mic" type="button" hidden title="<?php echo esc_attr( $s['mic_state_off'] ); ?>" aria-label="<?php echo esc_attr( $s['mic_state_off'] ); ?>" aria-pressed="false">
+								<span class="wip-mic__icon wip-mic__icon--off" aria-hidden="true"><?php echo wi_icon( 'mic-off', array( 'size' => '16px', 'valign' => '0px' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG aus dem Plugin, in wi_icon() maskiert. ?></span>
+								<span class="wip-mic__icon wip-mic__icon--on" aria-hidden="true"><?php echo wi_icon( 'mic-active', array( 'size' => '16px', 'valign' => '0px' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG aus dem Plugin, in wi_icon() maskiert. ?></span>
+								<span class="wip-mic__label"><?php echo esc_html( $s['mic_state_off'] ); ?></span>
+							</button>
 							<button class="wip-mic__caret" id="wip_mic_caret" type="button" hidden aria-haspopup="true" aria-expanded="false" aria-controls="wip_mic_menu" title="<?php echo esc_attr( $s['mic_lang_title'] ); ?>" aria-label="<?php echo esc_attr( $s['mic_lang_title'] ); ?>" data-i18n-attr="title:mic_lang_title,aria-label:mic_lang_title">▾</button>
 							<div class="wip-mic-menu" id="wip_mic_menu" hidden>
 								<p class="wip-mic-menu__head" data-i18n="mic_menu_head"><?php echo esc_html( $s['mic_menu_head'] ); ?></p>
@@ -4804,21 +4865,108 @@ function wi_prompter_turnstile_note_outage( $detail ) {
 }
 
 /**
- * Turnstile-Torwache: greift NUR beim allerersten Aufruf eines Besuchs (das Frontend-JS
- * schickt das Flag `cf_turnstile_first=1` nur einmal, siehe wi-prompter.js) — Tobias
- * 2026-07-30: "Turnstile, bevor er den ersten Klick absendet". Folgeaufrufe derselben
- * Unterhaltung werden hier nicht erneut geprueft. Ohne hinterlegte Schluessel: durchlassen,
- * die strengere Rate-Grenze (siehe wi_prompter_rate_limit_ok()) ist dann der Schutz.
+ * Turnstile-Torwache, serverseitig entschieden (Tobias 2026-11-09).
+ *
+ * Before this change the browser decided whether a check happened: the gate ran only when
+ * the page sent `cf_turnstile_first=1`. A bot simply left that field out, was never checked,
+ * and the only wall left was the request counter. Now the SERVER decides.
+ *
+ * The unit is a visit, not a request: a cookie (`wi_pv`) carries the visit, the server marks
+ * it as checked for 12 hours after one real Turnstile success. The first AI call of a new
+ * visit therefore needs a valid token, no matter what the browser claims. Once marked, the
+ * whole conversation runs without another check, so a real person never waits twice.
+ *
+ * No cookie (blocked, or an older cached page): the client IP stands in. That is weaker on
+ * shared addresses, but it keeps those visitors working and still costs a bot one solved
+ * check per address.
+ *
+ * Without configured keys: no-op, as before. A Cloudflare outage never blocks anyone
+ * (wi_prompter_turnstile_verify() lets the call through and records it), but a missing or
+ * rejected token does block.
  *
  * @return bool
  */
 function wi_prompter_turnstile_gate() {
-	$is_first = isset( $_POST['cf_turnstile_first'] ) && '1' === (string) wp_unslash( $_POST['cf_turnstile_first'] );
-	if ( ! $is_first || ! wi_prompter_turnstile_configured() ) {
+	if ( ! wi_prompter_turnstile_configured() ) {
 		return true;
 	}
-	$token = isset( $_POST['cf_turnstile_token'] ) ? (string) wp_unslash( $_POST['cf_turnstile_token'] ) : '';
-	return wi_prompter_turnstile_verify( $token );
+	$key = wi_prompter_visit_key();
+	if ( get_transient( wi_prompter_visit_ok_key( $key ) ) ) {
+		return true;
+	}
+	$token = '';
+	// Public chat form: an anonymous visitor has no nonce. The Turnstile token IS the proof,
+	// verified on the server in wi_prompter_turnstile_verify() below.
+	// phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended
+	if ( isset( $_POST['cf_turnstile_token'] ) ) {
+		$token = (string) wp_unslash( $_POST['cf_turnstile_token'] );
+	} elseif ( isset( $_REQUEST['cf_turnstile_token'] ) ) {
+		$token = (string) wp_unslash( $_REQUEST['cf_turnstile_token'] );
+	}
+	// phpcs:enable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended
+	if ( ! wi_prompter_turnstile_verify( $token ) ) {
+		return false;
+	}
+	wi_prompter_visit_mark( $key );
+	return true;
+}
+
+/**
+ * Which unit one Turnstile success covers: the browser's visit cookie when it has one,
+ * otherwise the visitor's address. Never a value from the request body, so an attacker
+ * cannot pick a fresh unit per call and skip the check that way.
+ *
+ * @return string
+ */
+function wi_prompter_visit_key() {
+	$raw = isset( $_COOKIE['wi_pv'] ) ? strtolower( (string) wp_unslash( $_COOKIE['wi_pv'] ) ) : '';
+	$raw = preg_replace( '/[^a-f0-9]/', '', $raw );
+	if ( 32 === strlen( $raw ) ) {
+		return 'v_' . $raw;
+	}
+	return 'i_' . md5( wi_prompter_client_ip() );
+}
+
+/**
+ * @param string $key Result of wi_prompter_visit_key().
+ * @return string Transient name for "this visit passed the check".
+ */
+function wi_prompter_visit_ok_key( $key ) {
+	return 'wi_prompter_ts_ok_' . md5( (string) $key );
+}
+
+/**
+ * Mark a visit as checked. 12 hours, so a long conversation and a return on the same day
+ * never ask twice, while a bot's solved check still expires.
+ *
+ * @param string $key Result of wi_prompter_visit_key().
+ */
+function wi_prompter_visit_mark( $key ) {
+	set_transient( wi_prompter_visit_ok_key( $key ), 1, 12 * HOUR_IN_SECONDS );
+}
+
+/**
+ * The visit cookie. Server-issued and random, so clearing it gives a fresh, unverified id
+ * instead of whatever the client made up.
+ *
+ * @param string $id 32 hex characters.
+ */
+function wi_prompter_visit_cookie( $id ) {
+	if ( headers_sent() ) {
+		return;
+	}
+	setcookie(
+		'wi_pv',
+		(string) $id,
+		array(
+			'expires'  => time() + DAY_IN_SECONDS,
+			'path'     => COOKIEPATH ? COOKIEPATH : '/',
+			'domain'   => COOKIE_DOMAIN,
+			'secure'   => is_ssl(),
+			'httponly' => true,
+			'samesite' => 'Lax',
+		)
+	);
 }
 
 /**

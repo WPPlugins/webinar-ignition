@@ -706,10 +706,18 @@ class WebinarignitionManager {
 	}
 
 	public static function webinarignition_get_webinar_post_id( $webinar_id ) {
+		static $cache = array();
+		$webinar_id   = absint( $webinar_id );
+		if ( isset( $cache[ $webinar_id ] ) ) {
+			return $cache[ $webinar_id ];
+		}
 		global $wpdb;
 		$table = "{$wpdb->prefix}webinarignition";
+		// Measured 2026-11-09: the webinar list asked this 977 times per page load (3.5 per row),
+		// every time with its own query on the same small table.
 		$webinar_post_id = $wpdb->get_var( $wpdb->prepare( "SELECT postID FROM {$table} W WHERE W.ID=%d", array( $webinar_id ) ) );
-		return absint( $webinar_post_id );
+		$cache[ $webinar_id ] = absint( $webinar_post_id );
+		return $cache[ $webinar_id ];
 	}
 
 	public static function webinarignition_get_webinar_record_by_id( $webinar_id, $type = 'a_array' ) {
@@ -1010,6 +1018,16 @@ class WebinarignitionManager {
 		}
 		if ( ! empty( $translations[ $locale ]['native_name'] ) ) {
 			return (string) $translations[ $locale ]['native_name'];
+		}
+		// Offline table first (inc/wi-locale-names.php): the same names, no request. The API below
+		// stays as the last resort for a code the table does not know, and only in wp-admin — a
+		// participant page never waits on api.wordpress.org (measured 2026-11-02: 13 grid items
+		// x 2 attempts x 3 s DNS timeout = 90 s, HTTP 000).
+		if ( function_exists( 'wi_locale_native_name' ) ) {
+			$native = wi_locale_native_name( $locale );
+			if ( '' !== $native ) {
+				return $native;
+			}
 		}
 		if ( is_admin() ) {
 			if ( ! function_exists( 'wp_get_available_translations' ) && file_exists( ABSPATH . 'wp-admin/includes/translation-install.php' ) ) {
@@ -1415,12 +1433,16 @@ class WebinarignitionManager {
 					return $relay_mo;
 				}
 			}
-			// Relay unreachable / no catalog for this locale: fall back to whatever local file
-			// exists (including a wp.org package) so a working install is never made worse.
-			foreach ( self::webinarignition_mofile_paths_for_locale_slug( $san, $text_domain ) as $mo_file ) {
-				if ( is_readable( $mo_file ) ) {
-					return $mo_file;
-				}
+			// Relay unreachable or no catalogue for this locale. Do NOT fall back to a
+			// WordPress-managed pack: wp-content/languages/plugins/<domain>-<locale>.mo is a
+			// wordpress.org package for the same slug, it is older and smaller than our catalogue
+			// (measured live 2026-10-05: 1318 vs 6236 entries) and it leaves the page half
+			// translated, which is worse than English (Tobias 2026-11-02: "100 Prozent oder
+			// Englisch, nie ein fremder Rest"). The three host- and plugin-owned locations were
+			// already checked at the top of this loop, so nothing the host wrote himself is lost.
+			// Returning '' keeps the English source strings; the next request retries in 30 s.
+			if ( function_exists( 'wi_l10n_mark_waiting' ) ) {
+				wi_l10n_mark_waiting( $text_domain, $san );
 			}
 		}
 
@@ -1465,6 +1487,18 @@ class WebinarignitionManager {
 			unload_textdomain( $text_domain );
 			load_textdomain( $text_domain, $mo );
 			return $locale;
+		}
+
+		// No catalog for this language: the SOURCE strings are the answer (Grundsatz 6, Tobias
+		// 2026-11-08: "100 % oder Englisch, nie ein fremder Rest"). That only works if no other
+		// language is still loaded — before this, the previous block's or the page arm's catalog
+		// stayed in memory and answered for this one. Measured on page 6519: the en_US block
+		// printed the German "Pflichtfelder ausfüllen *" while everything around it was English.
+		//
+		// $reloadable = true, so the just-in-time loader can still take over for the locale that
+		// is active now; a plain unload would block that for the rest of the request.
+		if ( '' !== $locale ) {
+			unload_textdomain( $text_domain, true );
 		}
 
 		return '';
@@ -1790,15 +1824,19 @@ class WebinarignitionManager {
 		self::webinarignition_load_participant_textdomain( $block_locale, $text_domain );
 		self::$wi_block_locale_file_allow = false;
 
+
 		return function () use ( $previous_participant_locale, $did_switch, $text_domain ) {
 			self::$wi_participant_html_locale = $previous_participant_locale;
 			if ( $did_switch && function_exists( 'restore_previous_locale' ) ) {
 				restore_previous_locale();
 			}
-			$mo_file = self::webinarignition_get_mofile_for_locale( $previous_participant_locale, $text_domain );
-			if ( '' !== $previous_participant_locale && '' !== $mo_file && is_readable( $mo_file ) ) {
-				unload_textdomain( $text_domain );
-				load_textdomain( $text_domain, $mo_file );
+			// End in exactly the state the block found, through the same loader that opened it.
+			// With a previous locale its catalog comes back; without one (no page arm) nothing
+			// stays loaded, so the page around the block answers in the request's own language
+			// and never inherits the block's (Grundsatz 6, page 6519 measured 2026-11-08).
+			self::webinarignition_load_participant_textdomain( (string) $previous_participant_locale, $text_domain );
+			if ( '' === (string) $previous_participant_locale ) {
+				unload_textdomain( $text_domain, true );
 			}
 		};
 	}
@@ -3284,6 +3322,19 @@ class WebinarignitionManager {
 		}
 
 		$has_editor_access = current_user_can( 'edit_published_pages' );
+
+		/*
+		 * One list for every builder (2026-11-11). The registry knows Divi, Beaver, WPBakery,
+		 * Bricks, Oxygen, Breakdance, Thrive, Elementor and OptimizePress; the explicit checks
+		 * below stay as fallback for older builder versions.
+		 */
+		if ( $has_editor_access && function_exists( 'webinarignition_get_builder_editor_context' ) ) {
+			$wi_builder_ctx = webinarignition_get_builder_editor_context();
+			if ( is_array( $wi_builder_ctx ) && ! empty( $wi_builder_ctx['is_editor'] ) ) {
+				return true;
+			}
+		}
+
 		// Elementor
 		if ( class_exists( '\Elementor\Plugin' ) && \Elementor\Plugin::$instance->preview->is_preview_mode( $post->ID ) && $has_editor_access ) {
 			return true;

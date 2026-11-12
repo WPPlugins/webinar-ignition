@@ -126,6 +126,14 @@ function wi_node_json_headers() {
 	if ( '' !== $key ) {
 		$headers['X-WI-API-Key'] = $key;
 	}
+	// Einordnung beim Relay (Teil 1d): welche Fassung laeuft und welche Bauart installiert ist.
+	// Beides nur zur Einordnung, nie ein Beweis: ein Client kann jede Kopfzeile behaupten.
+	// Die Bauart kommt aus dem einen Wrapper, damit unsere Logik is_premium() nicht selbst ruft.
+	if ( defined( 'WEBINARIGNITION_VERSION' ) && '' !== (string) WEBINARIGNITION_VERSION ) {
+		$headers['X-WI-Plugin-Version'] = (string) WEBINARIGNITION_VERSION;
+	}
+	$premium_build = function_exists( 'wi_ai_relay_premium_build' ) ? wi_ai_relay_premium_build() : false;
+	$headers['X-WI-Premium-Build'] = $premium_build ? '1' : '0';
 	return $headers;
 }
 
@@ -189,6 +197,10 @@ function wi_node_license_issuer_url() {
  * failure the last still-valid token is kept (offline grace) and failures are
  * negative-cached 5 min so a cold issuer never hammers the relay.
  *
+ * The body also reports the BUILD (`premium_build`, Teil 1d): a premium build without a
+ * verified licence key then receives `realtime` alone instead of `realtime ai`, so the live
+ * room keeps running and the AI path stays closed (token/issuer.js: premiumBuildGate).
+ *
  * @param bool $force_refresh Skip cache and fetch fresh.
  * @return string Token, or '' when unavailable.
  */
@@ -216,6 +228,12 @@ function wi_node_license_token_get( $force_refresh = false ) {
 		'site_key'       => $site_key,
 		'scope'          => 'realtime',
 		'plugin_version' => defined( 'WEBINARIGNITION_VERSION' ) ? (string) WEBINARIGNITION_VERSION : '',
+		// Bauart, nicht Lizenz (Teil 1d, Gegenpruefung 07.11.2026): ohne diese Meldung sieht
+		// der Aussteller keine Premium-Bauart und gibt `realtime ai` aus. Dieses Token steht
+		// in Teilnehmer-Seiten und oeffnet damit den KI-Weg. Mit der Meldung bekommt eine
+		// Premium-Bauart ohne geprueften Lizenzschluessel nur `realtime`, der Live-Raum
+		// laeuft weiter (token/issuer.js: premiumBuildGate).
+		'premium_build'  => function_exists( 'wi_ai_relay_premium_build' ) ? wi_ai_relay_premium_build() : false,
 	);
 
 	// Multisite parity (Prüfer-Befund M1): wi_node_get_site_key() appends ':' . blog_id.
@@ -870,6 +888,13 @@ function wi_interactive_prompter_prepare( $webinar_data ) {
 			'stt_starting'   => esc_html__( 'Mikrofon wird gestartet…', 'webinar-ignition' ),
 			'stt_listening'  => esc_html__( 'Höre zu…', 'webinar-ignition' ),
 			'stt_paused'     => esc_html__( 'Pause — warte auf Sprache…', 'webinar-ignition' ),
+			// MIC BUTTON (Tobias 2026-11-07): the icon alone looked red and active while the mic
+			// was off, so nobody could tell what the button does or which state it is in. The
+			// button now carries this short label next to a state-dependent icon.
+			'mic_off'        => esc_html__( 'Mic off', 'webinar-ignition' ),
+			'mic_on'         => esc_html__( 'Mic on', 'webinar-ignition' ),
+			'mic_starting'   => esc_html__( 'Starting...', 'webinar-ignition' ),
+			'mic_blocked'    => esc_html__( 'Mic blocked', 'webinar-ignition' ),
 			'browser_notice' => esc_html__( 'Voice triggers (firing slides by speaking their name) need the browser’s speech recognition, which this browser does not offer. That’s the only missing piece — clicking/testing the overlay, firing beats manually and sending answers all work fine here.', 'webinar-ignition' ),
 			'skip_btn'       => esc_html__( 'Skip', 'webinar-ignition' ),
 			'skipped'        => esc_html__( 'Skipped', 'webinar-ignition' ),
@@ -1382,6 +1407,29 @@ function wi_node_get_cached_health_status( $force = false ) {
 		if ( is_array( $cached ) ) {
 			$cached['cached'] = true;
 			return $cached;
+		}
+
+		// A page a participant sees never waits on rt. When the 45 s answer is cold, the page
+		// reports "not confirmed" and the browser takes its safe path: it fetches the CTAs from
+		// WordPress at once and still opens the socket, which either connects or falls back.
+		// "Confirmed" would make the browser wait 12 to 24 s for the socket before the first CTA
+		// fetch (assets/webinarignition-cta-live-frontend-a312.js, startup-node-deferred), and a
+		// participant must never wait for a guess. Measured 2026-11-02 on the OpenLiteSpeed VPS:
+		// cold cache plus slow DNS meant a 3 s attempt plus the 8 s retry below, 11 s before the
+		// first byte of a page. wp-admin, AJAX, REST and cron still measure for real and fill the
+		// transient for everyone.
+		if ( ! is_admin() && ! wp_doing_cron() && ! wp_doing_ajax() && ! ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
+			return array(
+				'enabled'    => true,
+				'available'  => false,
+				'cached'     => false,
+				'assumed'    => true,
+				'checked_at' => 0,
+				'http_code'  => 0,
+				'ttl'        => $ttl,
+				'base_url'   => esc_url_raw( $base ),
+				'message'    => __( 'Not measured on this page. The browser takes the safe path.', 'webinar-ignition' ),
+			);
 		}
 	}
 

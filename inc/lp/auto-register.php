@@ -317,8 +317,6 @@ if ( ! $wi_is_auto_webinar && $login_enabled && '' !== (string) $webinar_id && !
 	data-thank-you-page-url="<?php echo esc_url( $thank_you_page_url ); ?>"
 	data-reg-you-page-url="<?php echo esc_url( $reg_page_url ); ?>"
 	data-webinar-type="<?php echo webinarignition_is_auto( $webinar_data ) ? 'evergreen' : 'live'; ?>"
-	data-email-verification-setting="<?php echo esc_html( $webinar_data->email_verification ); ?>"
-	data-email-verification-enabled="<?php echo wp_json_encode( filter_var( get_option( 'webinarignition_email_verification', 0 ), FILTER_VALIDATE_BOOLEAN ) ); ?>"
 	data-plain-email="<?php echo esc_attr( $plain_email ); ?>"
 	data-auto-login-enabeled ="<?php echo esc_attr( $login ); ?>"
 	data-webinar-status="<?php echo esc_attr( $webinar_status ); ?>"

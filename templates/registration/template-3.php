@@ -41,7 +41,7 @@ $wi_tpl_host_info = ( isset( $webinar_data ) && ! empty( $webinar_data->lp_host_
 
 <!-- wp:column {"verticalAlignment":"center","width":"40%","style":{"spacing":{"padding":{"top":"var:preset|spacing|50","bottom":"var:preset|spacing|50","left":"0","right":"0"}}}} -->
 <div class="wp-block-column is-vertically-aligned-center signup" style="padding-top:var(--wp--preset--spacing--50);padding-right:0;padding-bottom:var(--wp--preset--spacing--50);padding-left:0;flex-basis:40%" id="signup"><!-- wp:shortcode -->
-[wi_webinar_block id="[WEBINAR_ID]" block="reg_optin_section" background_color="transparent" readonly="false"]
+[wi_webinar_block id="[WEBINAR_ID]" block="reg_optin_section" background_color="transparent" contrast_color="inherit" readonly="false"]
 <!-- /wp:shortcode -->
 
 <!-- wp:paragraph {"align":"center","className":"wi-reg-privacy-note","fontSize":"small"} -->

@@ -286,6 +286,93 @@ if ( ! function_exists( 'wi_participant_label_write_overrides' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_participant_field_default_variants' ) ) {
+	/**
+	 * Die ausgelieferten Standard-Texte der beiden Anmeldefelder, je Sprache.
+	 *
+	 * Quelle: `wi-ai-generator` (`get_language_translations()`) und die Stil-System-Vorgabe —
+	 * also genau die Woerter, die beim Anlegen in die Kampagne geschrieben werden. Sie werden
+	 * hier gebraucht, um einen EINGEFRORENEN Standard zu erkennen: wechselt die Kampagne spaeter
+	 * die Sprache, bleibt der Text sonst in der alten Sprache stehen. Auf Seite 6519 stand im
+	 * franzoesischen Formular "E-Mail eingeben / Vorname eingeben" (gemessen 2026-11-08).
+	 *
+	 * Nur ein EXAKTER Treffer wird ersetzt; eigener Text des Hosts bleibt unangetastet.
+	 *
+	 * @return array<string, array<string, string[]>> field => lang => Texte (erster = Ziel).
+	 */
+	function wi_participant_field_default_variants() {
+		return array(
+			'email' => array(
+				'de' => array( 'E-Mail eingeben', 'Deine E-Mail' ),
+				'en' => array( 'Enter email' ),
+				'es' => array( 'Ingrese correo' ),
+				'fr' => array( 'Entrez votre email' ),
+				'zh' => array( '请输入邮箱' ),
+			),
+			'name'  => array(
+				'de' => array( 'Vorname eingeben', 'Dein Vorname' ),
+				'en' => array( 'Enter first name' ),
+				'es' => array( 'Ingrese nombre' ),
+				'fr' => array( 'Entrez le prénom' ),
+				'zh' => array( '请输入名字' ),
+			),
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_participant_field_text' ) ) {
+	/**
+	 * Ein eingefrorener Standard-Feldtext in der Sprache der Kampagne.
+	 *
+	 * @param string      $field        'email' oder 'name'.
+	 * @param string      $stored       Gespeicherter Wert der Kampagne.
+	 * @param object|null $webinar_data Kampagnen-Objekt (fuer die Sprache).
+	 * @return string Der gespeicherte Text, oder derselbe Standard in der Kampagnen-Sprache.
+	 */
+	function wi_participant_field_text( $field, $stored, $webinar_data = null ) {
+		$stored = (string) $stored;
+		if ( '' === trim( $stored ) || ! is_object( $webinar_data ) ) {
+			return $stored;
+		}
+		$variants = wi_participant_field_default_variants();
+		if ( ! isset( $variants[ $field ] ) ) {
+			return $stored;
+		}
+
+		// Ist der gespeicherte Wert ueberhaupt ein ausgelieferter Standard, egal in welcher
+		// Sprache? Nur dann darf hier etwas getauscht werden.
+		$match_lang = '';
+		foreach ( $variants[ $field ] as $lang => $texts ) {
+			if ( in_array( $stored, $texts, true ) ) {
+				$match_lang = (string) $lang;
+				break;
+			}
+		}
+		if ( '' === $match_lang ) {
+			return $stored;
+		}
+
+		$locale = '';
+		if ( ! empty( $webinar_data->webinar_lang ) ) {
+			$locale = (string) $webinar_data->webinar_lang;
+		} elseif ( ! empty( $webinar_data->settings_language ) ) {
+			$locale = (string) $webinar_data->settings_language;
+		}
+		$short = strtolower( substr( $locale, 0, 2 ) );
+		if ( '' === $short || ! isset( $variants[ $field ][ $short ] ) ) {
+			return $stored;
+		}
+		// Steht der Standard schon in der Sprache der Kampagne, bleibt er Wort fuer Wort stehen.
+		// Erst ein Standard aus einer ANDEREN Sprache wird uebersetzt (Seite 6519: deutsche
+		// Platzhalter in einem franzoesischen Formular).
+		if ( $match_lang === $short ) {
+			return $stored;
+		}
+
+		return (string) $variants[ $field ][ $short ][0];
+	}
+}
+
 if ( ! function_exists( 'wi_get_participant_default_label' ) ) {
 	/**
 	 * Eine Standard-Beschriftung in der gerade aktiven (Kampagnen-)Sprache.
@@ -557,7 +644,15 @@ if ( ! function_exists( 'wi_localize_participant_page_content' ) ) {
 		return wi_localize_participant_default_labels( $content, (int) $webinar_data->id );
 	}
 
-	// Spät genug, dass Shortcodes (Priorität 11) und die meisten Text-Filter gelaufen sind,
-	// früh genug vor dem LP-Token-Strip (9999).
-	add_filter( 'the_content', 'wi_localize_participant_page_content', 998 );
+	// BEFORE the shortcodes (core runs do_shortcode at priority 11), never after them.
+	//
+	// It used to run at 998 "so the shortcodes have run" — and that was the bug Tobias found on
+	// page 6519 (2026-11-08): a page can carry several registration blocks for DIFFERENT
+	// campaigns, and every block already renders its own labels in ITS language (per-block locale
+	// switch in WebinarignitionPowerupsShortcodes::html()). The late pass then walked the finished
+	// HTML with the PAGE campaign's language and rewrote the English "Please fill the required
+	// fields *" inside the en_US block into German. What this pass is for is the labels frozen in
+	// the page CONTENT (typed in once when the page was built), and those are still text nodes at
+	// priority 9.
+	add_filter( 'the_content', 'wi_localize_participant_page_content', 9 );
 }

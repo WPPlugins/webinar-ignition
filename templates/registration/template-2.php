@@ -30,9 +30,9 @@ $wi_tpl_host_info = ( isset( $webinar_data ) && ! empty( $webinar_data->lp_host_
 <!-- /wp:heading -->
 
 <!-- wp:columns {"className":"wi-register-page-wrapper","style":{"spacing":{"padding":{"right":"var:preset|spacing|30","left":"var:preset|spacing|30","top":"var:preset|spacing|30","bottom":"var:preset|spacing|30"},"blockGap":{"top":"0","left":"var:preset|spacing|30"}},"border":{"color":"#f2f2f2","width":"1px","radius":"15px"}},"backgroundColor":"wi-surface-alt"} -->
-<div class="wp-block-columns wi-register-page-wrapper has-border-color has-wi-surface-alt-background-color has-background" style="border-color:#f2f2f2;border-width:1px;border-radius:15px;padding-top:var(--wp--preset--spacing--30);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)"><!-- wp:column {"verticalAlignment":"center","width":"30%","className":"wi_col_reg_optin_section","style":{"spacing":{"padding":{"right":"var:preset|spacing|40","left":"var:preset|spacing|40"}}}} -->
-<div class="wp-block-column is-vertically-aligned-center wi_col_reg_optin_section" style="padding-right:var(--wp--preset--spacing--40);padding-left:var(--wp--preset--spacing--40);flex-basis:30%"><!-- wp:shortcode -->
-[wi_webinar_block id="[WEBINAR_ID]" block="reg_optin_section" background_color="transparent" readonly="false"]
+<div class="wp-block-columns wi-register-page-wrapper has-border-color has-wi-surface-alt-background-color has-background" style="border-color:#f2f2f2;border-width:1px;border-radius:15px;padding-top:var(--wp--preset--spacing--30);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)"><!-- wp:column {"verticalAlignment":"center","width":"40%","className":"wi_col_reg_optin_section","style":{"spacing":{"padding":{"right":"var:preset|spacing|40","left":"var:preset|spacing|40"}}}} -->
+<div class="wp-block-column is-vertically-aligned-center wi_col_reg_optin_section" style="padding-right:var(--wp--preset--spacing--40);padding-left:var(--wp--preset--spacing--40);flex-basis:40%"><!-- wp:shortcode -->
+[wi_webinar_block id="[WEBINAR_ID]" block="reg_optin_section" background_color="transparent" contrast_color="inherit" readonly="false"]
 <!-- /wp:shortcode -->
 
 <!-- wp:paragraph {"align":"center","className":"wi-reg-privacy-note","fontSize":"small"} -->
@@ -40,8 +40,8 @@ $wi_tpl_host_info = ( isset( $webinar_data ) && ! empty( $webinar_data->lp_host_
 <!-- /wp:paragraph --></div>
 <!-- /wp:column -->
 
-<!-- wp:column {"width":"70%"} -->
-<div class="wp-block-column" style="flex-basis:70%"><!-- wp:shortcode -->
+<!-- wp:column {"width":"60%"} -->
+<div class="wp-block-column" style="flex-basis:60%"><!-- wp:shortcode -->
 [wi_webinar_block id="[WEBINAR_ID]" block="reg_video_area" custom_video_url="" border="false"]
 <!-- /wp:shortcode -->
 

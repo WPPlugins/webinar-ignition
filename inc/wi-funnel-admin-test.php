@@ -257,6 +257,15 @@ function wi_funnel_lead_is_admin_test( $lead_id, $wi_meta_type = '' ) {
 /**
  * Bump the funnel "live" step for one lead, into the bucket that lead belongs to.
  *
+ * #LIVEDAY (2026-11-07): at most ONE "live" count per lead and day. A participant who
+ * re-enters the room, reloads the page or comes back after a short break used to raise the
+ * daily row every time, so the day could show more attendees than leads. The day is now
+ * remembered on the lead itself (`wi_funnel_live_day`), in the meta table that belongs to the
+ * lead's own kind (live/evergreen), so no new table and no extra request per page.
+ *
+ * The admin/self-test bucket is unchanged: the lead still decides where the bump goes
+ * (wi_funnel_lead_is_admin_test()), only the repeat on the same day is dropped.
+ *
  * @param int    $webinar_id Campaign ID.
  * @param int    $lead_id    Lead row ID.
  * @param string $wi_meta_type live|evergreen.
@@ -266,6 +275,25 @@ function wi_funnel_bump_live_for_lead( $webinar_id, $lead_id, $wi_meta_type = ''
 	if ( ! function_exists( 'wi_funnel_bump' ) ) {
 		return;
 	}
+
+	$lead_id = absint( $lead_id );
+	$day     = current_time( 'Y-m-d' );
+
+	// The meta table is per lead kind: evergreen leads keep their meta in the evergreen table.
+	$meta_type = ( 'evergreen' === $wi_meta_type || 'auto' === $wi_meta_type ) ? 'evergreen' : 'live';
+
+	if ( $lead_id > 0 && class_exists( 'WebinarignitionLeadsManager' ) ) {
+		$stored = WebinarignitionLeadsManager::webinarignition_get_lead_meta( $lead_id, 'wi_funnel_live_day', $meta_type );
+		$last   = ( is_array( $stored ) && isset( $stored['meta_value'] ) ) ? trim( (string) $stored['meta_value'] ) : '';
+
+		// Already counted today: nothing to write, nothing to bump.
+		if ( $day === $last ) {
+			return;
+		}
+
+		WebinarignitionLeadsManager::webinarignition_update_lead_meta( $lead_id, 'wi_funnel_live_day', $day, $meta_type );
+	}
+
 	wi_funnel_bump( $webinar_id, 'live', 0, null, wi_funnel_lead_is_admin_test( $lead_id, $wi_meta_type ) );
 }
 
@@ -432,6 +460,13 @@ function wi_funnel_admin_test_lead_count( $webinar_id, $camtype = 'live' ) {
 	if ( $webinar_id < 1 ) {
 		return 0;
 	}
+	// Request cache: the webinar list asks this once per row and per tab (measured 2026-11-09:
+	// 203 times per render, each with its own SHOW TABLES plus COUNT).
+	$key  = function_exists( 'wi_funnel_cache_key' ) ? wi_funnel_cache_key( 'admin_leads', $webinar_id, $camtype ) : '';
+	$hits = $key ? wi_funnel_cache_get( $key ) : null;
+	if ( null !== $hits ) {
+		return (int) $hits;
+	}
 	$meta  = ( 'evergreen' === $camtype )
 		? $wpdb->prefix . 'webinarignition_lead_evergreenmeta'
 		: $wpdb->prefix . 'webinarignition_leadmeta';
@@ -441,10 +476,13 @@ function wi_funnel_admin_test_lead_count( $webinar_id, $camtype = 'live' ) {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	$exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $meta ) );
 	if ( ! $exists ) {
+		if ( $key ) {
+			wi_funnel_cache_get( $key, 0 );
+		}
 		return 0;
 	}
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-	return (int) $wpdb->get_var(
+	$count = (int) $wpdb->get_var(
 		$wpdb->prepare(
 			"SELECT COUNT(DISTINCT m.lead_id) FROM `{$meta}` m
 			 INNER JOIN `{$leads}` l ON l.ID = m.lead_id
@@ -454,6 +492,10 @@ function wi_funnel_admin_test_lead_count( $webinar_id, $camtype = 'live' ) {
 			'1'
 		)
 	);
+	if ( $key ) {
+		wi_funnel_cache_get( $key, $count );
+	}
+	return $count;
 }
 
 /**
@@ -542,6 +584,11 @@ function wi_funnel_purge_admin_statistics( $webinar_id = 0 ) {
 	// Invalidate dashboard cache.
 	delete_transient( 'wi_funnel_dash_v3' );
 	delete_transient( 'wi_funnel_dash_v5' );
+
+	// Die Zeilen sind weg, also darf auch der Antwort-Cache dieses Requests die alten Zahlen nicht mehr liefern.
+	if ( function_exists( 'wi_funnel_cache_flush' ) ) {
+		wi_funnel_cache_flush();
+	}
 
 	return array(
 		'deleted_rows'   => max( 0, $deleted ),
@@ -686,6 +733,11 @@ function wi_funnel_purge_test_mail_leads() {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 	$wpdb->query( $wpdb->prepare( "DELETE FROM `{$wpdb->prefix}webinarignition_leadmeta` WHERE lead_id IN ({$ph})", $ids ) );
 
+	// Die Lead-Zeilen sind weg, also darf auch der Antwort-Cache dieses Requests die alten Zahlen nicht mehr liefern.
+	if ( function_exists( 'wi_funnel_cache_flush' ) ) {
+		wi_funnel_cache_flush();
+	}
+
 	return array(
 		'deleted'   => max( 0, $deleted ),
 		'addresses' => $addresses,
@@ -728,6 +780,26 @@ add_action( 'wp_ajax_wi_funnel_purge_admin_stats', 'wi_funnel_purge_admin_stats_
  * @return array<string,int>
  */
 function wi_funnel_counts_admin_test( $webinar_id, $mode = 'lifetime', $utm_tokens = array() ) {
+	if ( ! function_exists( 'wi_funnel_cache_key' ) ) {
+		return array();
+	}
+	$key  = wi_funnel_cache_key( 'counts_admin', $webinar_id, $mode, $utm_tokens );
+	$hits = wi_funnel_cache_get( $key );
+	if ( null !== $hits ) {
+		return $hits;
+	}
+	return wi_funnel_cache_get( $key, wi_funnel_counts_admin_test_uncached( $webinar_id, $mode, $utm_tokens ) );
+}
+
+/**
+ * Uncached body of wi_funnel_counts_admin_test(). Never call directly.
+ *
+ * @param int      $webinar_id Campaign ID.
+ * @param string   $mode       'lifetime' or 'window'.
+ * @param string[] $utm_tokens Optional UTM filter tokens.
+ * @return array<string,int>
+ */
+function wi_funnel_counts_admin_test_uncached( $webinar_id, $mode = 'lifetime', $utm_tokens = array() ) {
 	global $wpdb;
 
 	$webinar_id = absint( $webinar_id );

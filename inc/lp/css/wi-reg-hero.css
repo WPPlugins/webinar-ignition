@@ -385,21 +385,40 @@
   flex-wrap: wrap;
 }
 .wi-rh-cta-row .wp-block-button{ margin: 0; }
+/* #kontrast-cta (Tobias 2026-10-27): die Pille in der Animation.
+ *
+ * Gemessene Fehler am 26.10.: der Text lief aus der Pille heraus („RESERVE MY SPOT — IT'S FR"),
+ * und die Farben kamen aus zwei Variablen ohne Rueckfall — fehlen sie in einem FSE-Theme,
+ * bleibt der Text unsichtbar. Deshalb: harte Rueckfallwerte (heller Grund, dunkle Schrift),
+ * Umbruch statt Abschneiden, und der Text ist nicht markierbar.
+ *
+ * Die Variablen selbst setzt weiter das Theme bzw. wi-reg-hero.php; hier steht nur, was gilt,
+ * wenn sie fehlen. Paarung base/contrast der FSE-Palette als erste Wahl, damit ein dunkles
+ * Farbset genauso funktioniert wie das Standard-Set.
+ */
 .wi-rh-cta .wp-block-button__link{
   position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: .55em;
   padding: .82em 1.5em;
   border: 0;
   border-radius: 999px;
-  background: var(--rh-cta-bg);
-  color: var(--rh-cta-ink);
-  font-family: var(--rh-h-font);
+  background: var(--rh-cta-bg, var(--wp--preset--color--base, #ffffff));
+  color: var(--rh-cta-ink, var(--wp--preset--color--contrast, #131313));
+  font-family: var(--rh-h-font, inherit);
   font-size: .95em;
   font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
   cursor: pointer;
   text-decoration: none;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-user-select: none;
+  user-select: none;
   transition: transform .2s var(--rh-ease), box-shadow .2s var(--rh-ease);
 }
 .wi-rh-cta .wp-block-button__link:hover,

@@ -1553,24 +1553,38 @@
 			
 
 			
-		// TotalEvents
+		// Teilnehmer-Zentrale (2026-11-07): die Registranten-Liste holt ihre Zeilen
+		// serverseitig (inc/wi-console-leads.php, inc/lp/console/index.php). Alles, was
+		// frueher aus den gerenderten Zeilen gerechnet wurde (Kacheln, DataTables,
+		// Paging im Browser), wuerde diese Liste jetzt falsch machen.
+		function wiConsoleLeadsAreServerSide() {
+			return !!$("#leads").attr("data-wi-server-leads");
+		}
 
+		// TotalEvents
+		//
+		// Die Kacheln der Teilnehmer-Zentrale sind Gesamtzahlen und stehen so im HTML
+		// (inc/wi-frontend-functions.php). Frueher wurden sie hier aus den gerenderten
+		// Zeilen nachgezaehlt; seit die Liste nur noch eine Seite zeigt (2026-11-07),
+		// wuerde das die Zahl auf hoechstens zehn druecken. Deshalb: Finger weg.
 		var $totalEvent = 0;
 
-		$(".checkEvent").each(function () {
-			var $check = $(this).text();
+		if (!wiConsoleLeadsAreServerSide()) {
+			$(".checkEvent").each(function () {
+				var $check = $(this).text();
 
-			if ($check == "Yes") {
-				$totalEvent = $totalEvent + 1;
-				$("#eventTotal").text($totalEvent);
+				if ($check == "Yes") {
+					$totalEvent = $totalEvent + 1;
+					$("#eventTotal").text($totalEvent);
 
-				// Get Conversion
-				var $totalLeads = $("#leadTotal").text();
-				$totalLeads = parseInt($totalLeads);
-				var $conversion = Math.round(($totalEvent / $totalLeads) * 100);
-				//$("#conversion1").text($conversion + "%");
-			}
-		});
+					// Get Conversion
+					var $totalLeads = $("#leadTotal").text();
+					$totalLeads = parseInt($totalLeads);
+					var $conversion = Math.round(($totalEvent / $totalLeads) * 100);
+					//$("#conversion1").text($conversion + "%");
+				}
+			});
+		}
 
 		// TotalReplay
 		/*var $totalReplay = 0;
@@ -1586,25 +1600,28 @@
 			});*/
 
 		// TotalOrder
+		// Gleiche Regel wie oben: die Kachel "gekauft" ist eine Gesamtzahl aus SQL.
 		$totalOrder = 0;
-		$(".checkOrder").each(function () {
-			var $check = $(this).text();
+		if (!wiConsoleLeadsAreServerSide()) {
+			$(".checkOrder").each(function () {
+				var $check = $(this).text();
 
-			if ($check == "Yes") {
-				$totalOrder = $totalOrder + 1;
-				$("#orderTotal").text($totalOrder);
+				if ($check == "Yes") {
+					$totalOrder = $totalOrder + 1;
+					$("#orderTotal").text($totalOrder);
 
-				// Get Conversion
-				$totalLeads = $("#leadTotal").text();
-				$totalLeads = parseInt($totalLeads);
-				$conversion = Math.round(($totalOrder / $totalLeads) * 100);
-				//$("#conversion3").text($conversion + "%");
-			}
-		});
+					// Get Conversion
+					$totalLeads = $("#leadTotal").text();
+					$totalLeads = parseInt($totalLeads);
+					$conversion = Math.round(($totalOrder / $totalLeads) * 100);
+					//$("#conversion3").text($conversion + "%");
+				}
+			});
+		}
 
 		// LEADS - DASHBOARD
 		var oTable = null;
-		if ($("#leads").length && $.fn.dataTable) {
+		if ($("#leads").length && $.fn.dataTable && !wiConsoleLeadsAreServerSide()) {
 			try {
 				var $leadsTable = $("#leads");
 				if (typeof $.fn.dataTable.isDataTable === "function" && $.fn.dataTable.isDataTable($leadsTable)) {
@@ -1657,34 +1674,62 @@
 			return !!(window.WEBINARIGNITION && WEBINARIGNITION.can_delete_leads === true);
 		}
 
+		// Loeschen in der Zeile bestaetigen, ohne Browser-Dialog (Tobias 2026-10-30):
+		// Klick auf das X ersetzt es durch "Delete" und "Cancel", der zweite Klick loescht.
+		// Der Dialog war ausserdem leer, weil die Uebersetzung auf dieser Seite fehlte.
 		$("body").on("click", ".delete_lead", function () {
 			if (!wiConsoleCanDeleteLeads()) {
 				alert(WEBINARIGNITION.translations.del_leads_admin_only || "Only a site administrator can delete registrants. You can still import leads.");
 				return false;
 			}
-			var lead_id = $(this).attr("lead_id");
-			var answer = confirm(WEBINARIGNITION.translations.del_lead_confirmation);
-			var action =
-				window.webinarType == "evergreen"
-					? "webinarignition_delete_lead_auto"
-					: "webinarignition_delete_lead";
+			var $icon = $(this);
+			var lead_id = $icon.attr("lead_id");
+			var $cell = $icon.closest("td");
+			if (!$cell.length) {
+				$cell = $icon.parent();
+			}
+			if (!$cell.length || $cell.find(".wi-delete-confirm").length) {
+				return false;
+			}
+			var t = WEBINARIGNITION.translations || {};
+			var $box = $('<span class="wi-delete-confirm"></span>');
+			var $yes = $('<button type="button" class="wi-delete-yes"></button>')
+				.text(t.del_lead_confirm_yes || "Delete")
+				.attr("title", t.del_lead_confirmation || "Delete this registrant?");
+			var $no = $('<button type="button" class="wi-delete-no"></button>')
+				.text(t.del_lead_confirm_no || "Cancel");
+			$box.append($yes).append($no);
+			$icon.hide();
+			$cell.append($box);
 
-			if (answer) {
-				var data = {
-					security: window.wiRegJS.ajax_nonce,
-					action: action,
-					id: "" + lead_id + "",
-				};
+			$no.on("click", function () {
+				$box.remove();
+				$icon.show();
+			});
 
+			$yes.on("click", function () {
+				$yes.prop("disabled", true);
+				var action =
+					window.webinarType == "evergreen"
+						? "webinarignition_delete_lead_auto"
+						: "webinarignition_delete_lead";
 				$.ajax({
 					type: "post",
 					url: window.ajaxurl,
-					data: data,
-					success: function () {
-						$("#table_lead_" + lead_id).fadeOut("fast");
+					data: {
+						security: window.wiRegJS.ajax_nonce,
+						action: action,
+						id: "" + lead_id + "",
 					},
-				});
-			}
+				})
+					.done(function () {
+						$("#table_lead_" + lead_id).fadeOut("fast");
+					})
+					.fail(function () {
+						$yes.prop("disabled", false);
+						$box.before($('<span class="wi-delete-error"></span>').text(t.del_lead_failed || "The registrant could not be deleted."));
+					});
+			});
 
 			return false;
 		});
@@ -1719,106 +1764,17 @@
 		// 	});
 		// }, 5000);
 
-		function wiGetOrderTrackingCode() {
-			var $console = $("#webinarignition_console");
-			var snippet = $console.length ? ($console.attr("data-order-track-snippet") || $console.data("order-track-snippet") || "") : "";
-			if (snippet) {
-				return snippet;
-			}
-			var trackUrl = $console.length ? ($console.attr("data-order-track-url") || $console.data("order-track-url") || "") : "";
-			if (trackUrl) {
-				return "<img src='" + trackUrl + "' width='1' height='1' style='display:none;'>";
-			}
-			var base = (window.webinarUrl || ($console.length ? $console.data("webinar-url") : "") || "").toString();
-			var id = (window.webinarId || ($console.length ? $console.data("webinar-id") : "") || "").toString();
-			if (!base || !id) {
-				return (window.WEBINARIGNITION && WEBINARIGNITION.translations && WEBINARIGNITION.translations.order_track_url_unavailable)
-					? WEBINARIGNITION.translations.order_track_url_unavailable
-					: "Order tracking URL is not available yet. Save a registration page for this webinar first.";
-			}
-			var sep = base.indexOf("?") !== -1 ? "&" : "?";
-			return (
-				"<img src='" +
-				base +
-				sep +
-				"trkorder=" +
-				id +
-				"' width='1' height='1' style='display:none;'>"
-			);
-		}
-
-		function wiToggleOrderCodeArea() {
-			var $area = $(".orderCodeArea");
-			var code = wiGetOrderTrackingCode();
-			$area.find("#orderTrackingCode").val(code);
-			$(".importCSVArea").not(".orderCodeArea").hide();
-			$area.toggle();
-		}
-
-		$("body").on("click", "#showtrackingcode", function (event) {
-			event.preventDefault();
-			event.stopPropagation();
-			wiToggleOrderCodeArea();
-			return false;
-		});
-
-		$("body").on("click", "#copyOrderTrackingCode", function (event) {
-			event.preventDefault();
-			var code = $("#orderTrackingCode").val() || wiGetOrderTrackingCode();
-			if (navigator.clipboard && navigator.clipboard.writeText) {
-				navigator.clipboard.writeText(code).catch(function () {
-					$("#orderTrackingCode").trigger("focus").trigger("select");
-				});
-			} else {
-				$("#orderTrackingCode").trigger("focus").trigger("select");
-			}
-			return false;
-		});
-
-		$("body").on("click", "#importLeads", function (event) {
-			event.preventDefault();
-			event.stopPropagation();
-			$(".orderCodeArea").hide();
-			$(".importCSVArea").not(".orderCodeArea").toggle();
-			return false;
-		});
-
-		function wiImportCsvLeadsFromConsole() {
-			var $csv = ($("#importCSV").val() || "").trim();
-			if (!$csv) {
-				alert(
-					(WEBINARIGNITION.translations && WEBINARIGNITION.translations.empty_table) ||
-						"Please paste CSV data first."
-				);
-				return;
-			}
-			var webinarId = window.webinarId || $("#webinarignition_console").data("webinar-id");
-			var ajaxUrl = window.ajaxurl || $("#webinarignition_console").data("ajax-url");
-			var nonce =
-				(window.wiRegJS && window.wiRegJS.ajax_nonce) ||
-				$("#webinarignition_console").data("ajax-nonce");
-			$.post(ajaxUrl, {
-				action: "webinarignition_import_csv_leads",
-				id: webinarId,
-				csv: $csv,
-				security: nonce,
-			})
-				.done(function () {
-					location.reload();
-				})
-				.fail(function (xhr) {
-					if (window.console && console.error) {
-						console.error("WI: CSV import failed", xhr);
-					}
-					alert(translations.import_failed_csv);
-				});
-		}
-
-		$("body").on("click", "#addCSV", function (event) {
-			event.preventDefault();
-			event.stopPropagation();
-			wiImportCsvLeadsFromConsole();
-			return false;
-		});
+		// #showtrackingcode und #importLeads gibt es nur in der Live-Konsole
+		// (inc/lp/console/lead.php); dort haengen beide an eigenen Handlern
+		// (inc/lp/console/index.php). Die alten Handler hier liefen zuerst (body vor
+		// document), riefen event.stopPropagation() und umgingen damit die Konsole:
+		// "Get Order Code" liess den roten Add-Knopf stehen, "Add registrants" oeffnete
+		// das Panel ohne Reiter. Darum sind sie hier entfernt.
+		//
+		// #addCSV wird ebenfalls ausschliesslich in der Live-Konsole behandelt
+		// (inc/lp/console/index.php): dort haengen Zeitzone und Bestaetigungsmail am
+		// Import. Der alte Handler hier lief zuerst (body vor document), rief
+		// event.stopPropagation() und schickte den Import ohne Zeitzone, dazu mit
+		// vollem Seiten-Reload statt des Reports (gemessen 2026-10-29).
 	}); //end doc.ready
 })(jQuery);

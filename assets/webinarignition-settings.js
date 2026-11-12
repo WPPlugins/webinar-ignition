@@ -622,11 +622,11 @@
 						if (response && response.success && response.data && response.data.message) {
 							testMailStatus.text(response.data.message);
 						} else {
-							testMailStatus.text('Could not send the test email.');
+							testMailStatus.text(((window.wiUiText && window.wiUiText.mailTestFailed) || 'Could not send the test email.'));
 						}
 					})
 					.fail(function(xhr) {
-						var msg = 'Could not send the test email.';
+						var msg = ((window.wiUiText && window.wiUiText.mailTestFailed) || 'Could not send the test email.');
 						if (xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message) {
 							msg = xhr.responseJSON.data.message;
 						}

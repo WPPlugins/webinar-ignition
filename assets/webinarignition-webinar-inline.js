@@ -73,14 +73,39 @@ var isPreview = new URLSearchParams(window.location.search).has('preview');
 				var wiAttendedTimerDone = false;
 				var wiAttendedElapsed = 0;
 				var wiAttendedLastTick = null;
+				var wiAttendedPausedUntil = 0;
+				// Which surface is this? The server trusts it only inside its own clock:
+				// live attendance only in the live window, replay only after the live event.
+				var wiSurface = 'live';
+				try {
+					var wiQ = new URLSearchParams(window.location.search);
+					if ((wiQ.get('wi_state') || '').toLowerCase() === 'replay' || wiQ.has('replay') || (wiQ.get('watch_type') || '').toLowerCase() === 'replay') {
+						wiSurface = 'replay';
+					}
+				} catch (e) {}
 
 				function wiIsEngaged() {
 					return !document.hidden && document.hasFocus();
 				}
 
+				function wiAttendedFinish(data) {
+					wiAttendedTimerDone = true;
+					if (typeof $.cookie === "function") {
+						$.cookie('we-trk-' + webinar.id, "tracked", {expires: 30});
+					}
+					if ( lead_info !== '' && wiSurface !== 'replay' && data && data.attendance_recorded ) {
+						webinarignition_mark_lead_status('attending');
+					}
+				}
+
 				function wiAttendedTick() {
 					if (wiAttendedTimerDone) return;
 					var now = (window.performance && performance.now) ? performance.now() : Date.now();
+					// Waiting for the room to open: do not burn requests on the countdown page.
+					if (wiAttendedPausedUntil && now < wiAttendedPausedUntil) {
+						wiAttendedLastTick = now;
+						return;
+					}
 					if (wiAttendedLastTick !== null && wiIsEngaged()) {
 						var delta = now - wiAttendedLastTick;
 						if (delta > 0 && delta < 5000) {
@@ -89,20 +114,27 @@ var isPreview = new URLSearchParams(window.location.search).has('preview');
 					}
 					wiAttendedLastTick = now;
 					if (wiAttendedElapsed >= 30000) {
-						wiAttendedTimerDone = true;
+						wiAttendedElapsed = 0;
 						$.post(ajaxurl, {
 							action: 'webinarignition_update_view_status',
 							security: nonce,
 							id: webinar.id,
 							lead_id: $lead_id,
-							online_secs: 30
+							online_secs: 30,
+							surface: wiSurface
+						}).done(function (resp) {
+							var data = resp && resp.data ? resp.data : {};
+							if (data.window_state === 'before') {
+								// Too early (countdown page): come back when the room opens,
+								// the watch timer keeps counting from there.
+								wiAttendedPausedUntil = ((window.performance && performance.now) ? performance.now() : Date.now())
+									+ (Math.max(30, parseInt(data.starts_in, 10) || 60) * 1000);
+								return;
+							}
+							wiAttendedFinish(data);
+						}).fail(function () {
+							wiAttendedTimerDone = true;
 						});
-						if (typeof $.cookie === "function") {
-							$.cookie('we-trk-' + webinar.id, "tracked", {expires: 30});
-						}
-						if ( lead_info !== '' ) {
-							webinarignition_mark_lead_status('attending');
-						}
 					}
 				}
 

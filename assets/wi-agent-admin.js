@@ -211,7 +211,7 @@
 		if ( pop ) {
 			pop.hidden = true;
 		}
-		document.querySelectorAll( '.wi-agent-toolbar-btn[aria-expanded="true"], .wi-agent-pill[aria-expanded="true"]' ).forEach( function ( btn ) {
+		document.querySelectorAll( '.wi-agent-toolbar-btn[aria-expanded="true"], .wi-agent-pill[aria-expanded="true"], .wi-agent-src[aria-expanded="true"]' ).forEach( function ( btn ) {
 			btn.setAttribute( 'aria-expanded', 'false' );
 		} );
 		openPopoverId = null;
@@ -366,6 +366,12 @@
 	 * verbessern — will er was anderes, macht er einen neuen Chat."
 	 */
 	var wiTargetLocked = false;
+	// E2 (Tobias 2026-11-09): Die Ziel-Sperre hat zwei Bedeutungen. "Der Host hat entschieden"
+	// (Webinare sind da, eins gewaehlt) und "es gibt nichts zu waehlen" (frische Seite, 0
+	// Webinare). Nur die erste ist eine Entscheidung: auf einer frischen Seite muss die
+	// Startkarte mit Ueberschrift und Einladung stehen bleiben, sonst sieht der erste Host
+	// nur noch Knoepfe ohne Satz.
+	var wiTargetLockedNoChoice = false;
 
 	function wiLockTargetPill() {
 		if ( wiTargetLocked ) {
@@ -393,6 +399,8 @@
 
 	function wiUnlockTargetPill() {
 		wiTargetLocked = false;
+		// E2: die Sperre kann auch "es gibt nichts zu waehlen" heissen — die faellt hier mit.
+		wiTargetLockedNoChoice = false;
 		var btn = $( 'wi-agent-target-pill' );
 		if ( btn ) {
 			btn.hidden = false;
@@ -1250,14 +1258,13 @@
 
 	function syncConsentChrome() {
 		var unlock = $( 'wi-agent-consent-unlock' );
-		var shield = $( 'wi-agent-consent-shield' );
 		var on = hasConsentUi();
 		if ( unlock ) {
 			unlock.hidden = on;
 		}
-		if ( shield ) {
-			shield.hidden = ! on;
-		}
+		// 4.27.4 Nachbesserung (Tobias 2026-11-09): der Eintrag "Learning notice" im ⋯-Menue
+		// bleibt immer sichtbar. Er ist die einzige Stelle, an der ein Gastgeber mit
+		// abgeschaltetem Lernen das Haekchen wieder setzen kann.
 		if ( on ) {
 			initConsentPopoverSlot();
 			wiFlyShieldIntoMenu();
@@ -2300,6 +2307,8 @@
 			intentTa.value = '';
 			autoGrowIntent( intentTa );
 		}
+		// E2: ein Reset leert das Feld, also auch die Datei-Chips.
+		wiClearPendingFiles();
 		setAgentTargetValue( '' );
 		setStatus( '' );
 		syncEmptyState();
@@ -3742,7 +3751,7 @@
 		var hasMsgs = ! ! ( thread && thread.children && thread.children.length > 0 );
 		var sel = $( 'wi-agent-target' );
 		var targetChosen = ! ! ( sel && sel.value );
-		var decided = hasMsgs || targetChosen || !! wiTargetLocked;
+		var decided = hasMsgs || targetChosen || ( !! wiTargetLocked && ! wiTargetLockedNoChoice );
 		empty.classList.toggle( 'wi-agent-empty--decided', decided );
 	}
 
@@ -3852,12 +3861,18 @@
 		}
 		var show = wiShouldShowEmptyChoice();
 		block.hidden = ! show;
+		var wasAwaiting = empty.classList.contains( 'wi-agent-empty--awaiting-choice' );
 		empty.classList.toggle( 'wi-agent-empty--awaiting-choice', show );
+		// E2: der Leit-Satz nennt "Tippe unten auf ein Beispiel" nur, wenn die Beispiele auch
+		// stehen. Im Auswahl-Zustand sind sie aus, also muss der Satz neu geschrieben werden —
+		// und zwar hier, weil erst dieser Aufruf den Zustand setzt (vorher stand er noch nicht).
+		if ( wasAwaiting !== show ) { syncEmptyLead(); }
 		// B2/B3 (Tobias 2026-10-05): Der obere Pitch fällt weg, sobald entschieden wurde — auch
 		// wenn nur der Ziel-Knopf gesetzt wurde (Knopf "Neues Webinar"). Deshalb hier mitziehen.
 		wiSyncEmptyDecided( empty );
 		if ( ! hasWebinars ) {
 			// Nothing to improve yet — no choice to make, go straight to "create new".
+			wiTargetLockedNoChoice = true;
 			wiLockTargetPill();
 			wiSyncEmptyDecided( empty );
 		}
@@ -4133,6 +4148,38 @@
 		if ( wiBuildCountdownTimer ) { clearInterval( wiBuildCountdownTimer ); wiBuildCountdownTimer = null; }
 	}
 
+	// #ruhe (Tobias 2026-11-08): Werkzeugdaten gehoeren dem Modell, nicht der Sprechblase.
+	// Der Server schickt den gelesenen Rohdump doppelt: einmal in `say` (damit der naechste Zug
+	// des Modells die Felder kennt) und einmal als `details`. Hier wird genau dieser Text aus der
+	// sichtbaren Blase geschnitten und hinter einem aufklappbaren "Details" abgelegt. Kein
+	// zweiter Datenweg, keine Umschreibung: es ist derselbe String.
+	function wiStripReplyDetails( text, res ) {
+		var raw = String( text == null ? '' : text );
+		var details = ( res && typeof res.details === 'string' ) ? res.details : '';
+		if ( '' === details ) { return raw; }
+		if ( raw.indexOf( details ) === -1 ) { return raw; }
+		return raw.replace( details, '' ).replace( /\s+$/, '' );
+	}
+	function wiAppendReplyDetails( entry, res ) {
+		if ( ! entry ) { return; }
+		var details = ( res && typeof res.details === 'string' ) ? res.details : '';
+		if ( '' === details ) { return; }
+		if ( entry.querySelector( '.wi-agent-details' ) ) { return; }
+		var label = ( res && typeof res.details_label === 'string' && res.details_label !== '' ) ? res.details_label : ( ( cfg && cfg.i18n && cfg.i18n.replyDetails ) ? cfg.i18n.replyDetails : 'Details' );
+		var wrap = document.createElement( 'details' );
+		wrap.className = 'wi-agent-details';
+		var sum = document.createElement( 'summary' );
+		// Zeilenzahl macht die Groesse ehrlich, ohne den Inhalt zu zeigen.
+		var lines = details.split( '\n' ).filter( function ( l ) { return l.replace( /\s/g, '' ) !== ''; } ).length;
+		sum.textContent = label + ( lines > 0 ? ' (' + lines + ')' : '' );
+		var pre = document.createElement( 'pre' );
+		pre.className = 'wi-agent-details__body';
+		pre.textContent = details;
+		wrap.appendChild( sum );
+		wrap.appendChild( pre );
+		entry.appendChild( wrap );
+	}
+
 	function appendChatMessage( role, text, draftText ) {
 		var thread = $( 'wi-agent-thread' );
 		if ( ! thread || ! text ) {
@@ -4155,40 +4202,232 @@
 		wiLockTargetPill();
 	}
 
+	// Sperre (Tobias 2026-11-09): solange ein Hinweis steht, der `blocking` meldet, kann der
+	// Host nicht tippen und nicht senden, jede Anfrage endet sonst wieder an derselben Wand,
+	// und er tippt ins Leere. Die Entscheidung kommt vom Server (notice.blocking), das JS raet
+	// nichts; ohne blocking wird nichts angefasst. Das Flag haelt die Sperre auch dann fest,
+	// wenn der Turn-Zustand den Senden-Knopf sonst wieder freigibt (wiSyncSendBtn).
+	var wiVersionBlocking = false;
+	function wiVersionBlockText() {
+		return ( cfg.i18n && cfg.i18n.versionBlocked ) ? cfg.i18n.versionBlocked : 'Connect the site first, then I can answer.';
+	}
+	function wiApplyVersionBlock( notice ) {
+		if ( ! notice || ! notice.blocking ) { return; }
+		if ( ! wiVersionBlockPrior ) { wiVersionBlockPrior = wiVersionBlockSnapshot(); }
+		wiVersionBlocking = true;
+		var ta = $( 'wi-agent-intent' );
+		if ( ta ) {
+			ta.disabled = true;
+			ta.placeholder = wiVersionBlockText();
+		}
+		var blockSend = $( 'wi-agent-send' );
+		if ( blockSend ) { blockSend.disabled = true; }
+		// Die Beispiel-Chips waeren ein zweiter Weg ins Leere: weg, solange gesperrt ist.
+		// style.display zusaetzlich zu hidden, weil die beiden Container im CSS display:flex
+		// tragen und das Attribut hidden sonst ueberschrieben wird.
+		var blockOpeners = $( 'wi-agent-empty-openers' );
+		if ( blockOpeners ) { blockOpeners.hidden = true; blockOpeners.style.display = 'none'; }
+		var blockEmptyChips = $( 'wi-agent-empty-chips' );
+		if ( blockEmptyChips ) { blockEmptyChips.hidden = true; blockEmptyChips.style.display = 'none'; }
+		// Auch die Startkarte bietet Wege ins Leere (Datei, Link, eigene Seite, Sprechen):
+		// sie verschwindet mit der Sperre, statt einen zweiten Weg anzubieten (Tobias 2026-11-10).
+		var blockSources = $( 'wi-agent-startcard-sources' );
+		if ( blockSources ) { blockSources.hidden = true; blockSources.style.display = 'none'; }
+		var blockStart = $( 'wi-agent-empty-start' );
+		if ( blockStart ) { blockStart.hidden = true; }
+		// Tobias 2026-11-10: die Sperre gilt fuer den GANZEN Weg ins Leere, nicht nur fuer das
+		// Textfeld. Auf der TasteWP-Sandbox konnte der Host trotz Sperre diktieren und Dateien
+		// hochladen; beides endet in derselben Wand, weil der Turn so oder so abgelehnt wird.
+		var blockMic = $( 'wi-agent-mic-go' );
+		if ( blockMic ) { blockMic.disabled = true; }
+		var blockMicCaret = $( 'wi-agent-mic-caret' );
+		if ( blockMicCaret ) { blockMicCaret.disabled = true; }
+		var blockUpload = $( 'wi-agent-upload' );
+		if ( blockUpload ) { blockUpload.disabled = true; }
+		var blockVeil = $( 'wi-agent-dropveil' );
+		if ( blockVeil ) { blockVeil.hidden = true; }
+		var blockComposer = $( 'wi-agent-composer' );
+		if ( blockComposer ) { blockComposer.classList.add( 'wi-agent-composer--blocked' ); }
+	}
+
+	// Verbinden im Verlauf (Tobias 2026-11-11): die Karte stand bisher nur in der Seitenleiste,
+	// und die ist auf Mobil eingeklappt. Eine Kopie wandert als letzte Nachricht in den Verlauf,
+	// damit sie unabhaengig von Sidebar und Fakten sichtbar bleibt. Faellt die Sperre, wird sie
+	// ohne Neuladen entfernt und die zuletzt gestellte Frage geht erneut raus.
+	var wiVersionBlockPrior = null;
+	var wiConnectPollTimer = null;
+	var wiLastBlockedMessage = '';
+
+	function wiVersionBlockTargets() {
+		return [ 'wi-agent-intent', 'wi-agent-send', 'wi-agent-empty-openers', 'wi-agent-empty-chips',
+			'wi-agent-startcard-sources', 'wi-agent-empty-start', 'wi-agent-mic-go', 'wi-agent-mic-caret',
+			'wi-agent-upload', 'wi-agent-dropveil', 'wi-agent-composer' ];
+	}
+
+	function wiVersionBlockSnapshot() {
+		var out = {};
+		var ids = wiVersionBlockTargets();
+		for ( var i = 0; i < ids.length; i++ ) {
+			var el = document.getElementById( ids[ i ] );
+			if ( ! el ) { continue; }
+			out[ ids[ i ] ] = {
+				disabled: !! el.disabled,
+				hidden: !! el.hidden,
+				display: el.style.display,
+				placeholder: 'string' === typeof el.placeholder ? el.placeholder : null
+			};
+		}
+		return out;
+	}
+
+	function wiClearVersionBlock() {
+		var prior = wiVersionBlockPrior || {};
+		wiVersionBlocking = false;
+		var ids = wiVersionBlockTargets();
+		for ( var i = 0; i < ids.length; i++ ) {
+			var id = ids[ i ];
+			var el = document.getElementById( id );
+			if ( ! el || ! prior[ id ] ) { continue; }
+			el.disabled = prior[ id ].disabled;
+			el.hidden = prior[ id ].hidden;
+			el.style.display = prior[ id ].display;
+			if ( 'wi-agent-intent' === id && 'string' === typeof prior[ id ].placeholder ) {
+				el.placeholder = prior[ id ].placeholder;
+			}
+		}
+		var composer = document.getElementById( 'wi-agent-composer' );
+		if ( composer ) { composer.classList.remove( 'wi-agent-composer--blocked' ); }
+		wiVersionBlockPrior = null;
+		if ( 'function' === typeof wiSyncSendBtn ) { wiSyncSendBtn(); }
+	}
+
+	function wiPlaceConnectNote() {
+		if ( 'verified' === cfg.agentState ) { return; }
+		var slot = document.getElementById( 'wi-agent-connect-card-slot' );
+		var thread = $( 'wi-agent-thread' );
+		if ( ! slot || ! thread || ! slot.firstElementChild ) { return; }
+		slot.hidden = true;
+		var note = document.getElementById( 'wi-agent-connect-note' );
+		if ( ! note ) {
+			note = document.createElement( 'div' );
+			note.id = 'wi-agent-connect-note';
+			note.className = 'wi-agent-msg wi-agent-msg--agent wi-agent-connect-note';
+			thread.appendChild( note );
+		}
+		while ( note.firstChild ) { note.removeChild( note.firstChild ); }
+		var clone = slot.firstElementChild.cloneNode( true );
+		var withId = clone.querySelectorAll( '[id]' );
+		for ( var i = 0; i < withId.length; i++ ) { withId[ i ].id = withId[ i ].id + '-note'; }
+		note.appendChild( clone );
+		try { note.scrollIntoView( { block: 'end' } ); } catch ( e ) { /* ignore */ }
+	}
+
+	function wiConnectStatusTick() {
+		if ( 'verified' === cfg.agentState || ! cfg.root ) { return; }
+		window.fetch( cfg.root + '/status', {
+			credentials: 'same-origin',
+			headers: { 'X-WP-Nonce': cfg.nonce }
+		} ).then( function ( r ) { return r.json(); } ).then( function ( st ) {
+			if ( st && st.connected ) { wiOnConnected(); }
+		} ).catch( function () { /* still not connected */ } );
+	}
+
+	function wiStartConnectPoll() {
+		if ( 'verified' === cfg.agentState || wiConnectPollTimer ) { return; }
+		// Tobias 2026-11-11: keine Minute warten. Solange die Sperre steht, wird alle vier
+		// Sekunden gefragt; der Server antwortet aus dem gemerkten Stand und geht nur alle
+		// 15 Sekunden selbst zu Freemius. Sobald die Bestaetigung da ist, hoert die Schleife auf.
+		wiConnectPollTimer = window.setInterval( wiConnectStatusTick, 4000 );
+		document.addEventListener( 'visibilitychange', function () {
+			if ( 'visible' === document.visibilityState ) { wiConnectStatusTick(); }
+		} );
+		window.addEventListener( 'focus', wiConnectStatusTick );
+		// Derselbe Browser, andere Karte: die Konto-Seite, auf der der Bestaetigungsklick landet,
+		// schreibt ein Zeichen. Das kommt hier ohne Server an, deshalb entsperrt es sofort.
+		window.addEventListener( 'storage', function ( ev ) {
+			if ( ev && 'wi-agent-unlocked' === ev.key ) { wiConnectStatusTick(); }
+		} );
+	}
+
+	function wiOnConnected() {
+		if ( 'verified' === cfg.agentState ) { return; }
+		cfg.agentState = 'verified';
+		if ( wiConnectPollTimer ) { window.clearInterval( wiConnectPollTimer ); wiConnectPollTimer = null; }
+		wiClearVersionBlock();
+		var note = document.getElementById( 'wi-agent-connect-note' );
+		if ( note && note.parentNode ) { note.parentNode.removeChild( note ); }
+		var slot = document.getElementById( 'wi-agent-connect-card-slot' );
+		if ( slot ) { slot.hidden = true; }
+		var stale = document.querySelectorAll( '[data-wi-gate-note]' );
+		for ( var i = 0; i < stale.length; i++ ) {
+			if ( stale[ i ].parentNode ) { stale[ i ].parentNode.removeChild( stale[ i ] ); }
+		}
+		// Auch eine Blase aus einem frueheren Aufbau: sie traegt denselben Wortlaut.
+		var noteText = cfg.freeNoteText ? String( cfg.freeNoteText ).slice( 0, 40 ) : '';
+		if ( noteText ) {
+			var bubbles = document.querySelectorAll( '#wi-agent-thread .wi-agent-msg--agent' );
+			for ( var j = 0; j < bubbles.length; j++ ) {
+				if ( 0 === ( bubbles[ j ].textContent || '' ).indexOf( noteText ) && bubbles[ j ].parentNode ) {
+					bubbles[ j ].parentNode.removeChild( bubbles[ j ] );
+				}
+			}
+		}
+		var pending = wiLastBlockedMessage;
+		wiLastBlockedMessage = '';
+		if ( pending ) { doChatTurn( pending, { skipEcho: true } ); }
+	}
+
+	// Die Karte aufdecken. Ein Ort fuer beide Wege: der Chip-Klick und die Adresse
+	// ?wi_connect=1 (wi_agent_connect_card_url()), mit der der Mini-Agent hierher fuehrt.
+	function wiConnectCardHasContent() {
+		var el = document.getElementById( 'wi-agent-connect-card-slot' );
+		return !! ( el && el.firstElementChild );
+	}
+
+	function wiOpenConnectCard() {
+		var cardSlot = document.getElementById( 'wi-agent-connect-card-slot' );
+		if ( ! cardSlot ) { return false; }
+		// Leerer Slot (Tobias 2026-11-10): kann vorkommen, wenn die Seite die Karte beim Aufbau
+		// nicht mitgeliefert hat. Dann gibt es nichts aufzudecken, und der Aufrufer laesst den
+		// Link laufen, statt den Klick zu schlucken. Auf der TasteWP-Sandbox nachgestellt:
+		// der Host drueckte [Seite verbinden] und es passierte nichts.
+		if ( ! cardSlot.firstElementChild ) { return false; }
+		cardSlot.hidden = false;
+		var emailField = document.getElementById( 'wi-connect-card-email' );
+		if ( emailField ) {
+			try { emailField.focus(); } catch ( e ) { /* ignore */ }
+		}
+		return true;
+	}
+	function wiConnectCardRequested() {
+		try {
+			return /(^|[?&])wi_connect=1(&|$)/.test( window.location.search );
+		} catch ( e ) {
+			return false;
+		}
+	}
+
 	// VERSIONS-GATE (Tobias 2026-10-15): derselbe eine Hinweis wie im Mini-Agenten, hier an der
 	// Backend-/Studio-Tuer. Text und Chips kommen fertig aus inc/wi-agent-version-notice.php
 	// (cfg.versionNotice) — das JS rendert nur. null = kein Banner (Default). Der Banner sitzt
 	// oben im Thread und wird nie in den Verlauf geschrieben.
-	function wiRenderVersionBanner() {
-		var notice = cfg && cfg.versionNotice;
-		if ( ! notice || ! notice.text ) { return; }
-		// Eigener Slot AUSSERHALB des Threads (Pruefer-Fund §NEU 1, 2026-10-15): im Thread zaehlte
-		// der Banner als Nachricht — dann sperrte er den Ziel-Knopf und versteckte die Start-Flaeche,
-		// und jeder Verlaufs-Neuaufbau loeschte ihn. Beides ist damit erledigt.
-		var slot = $( 'wi-agent-version-banner' );
-		if ( ! slot ) { return; }
-		if ( slot.querySelector( '.wi-agent-version-banner' ) ) { return; }
-		slot.innerHTML = '';
-
-		var entry = document.createElement( 'div' );
-		entry.className = 'wi-agent-version-banner';
-
-		var line = document.createElement( 'p' );
-		line.className = 'wi-agent-version-banner__text';
-		line.textContent = notice.text;
-		entry.appendChild( line );
-
+	// Die Chip-Zeile des Hinweises, EINMAL gebaut: der Banner oben und die Blase einer Antwort
+	// (res.relay_notice) nutzen dieselbe Funktion und damit dieselben Klassen.
+	function wiVersionChipsRow( notice ) {
 		// Chips-Zeile IMMER anlegen (auch ohne Chips), damit der Reload-Knopf ein Ziel hat
 		// (Pruefer-Fund §NEU 2: ohne row konnte der Reload-Zweig werfen und die restliche
 		// Initialisierung abbrechen).
 		var row = document.createElement( 'div' );
 		row.className = 'wi-agent-version-banner__chips';
-		entry.appendChild( row );
 
 		if ( notice.chips && notice.chips.length ) {
 			for ( var i = 0; i < notice.chips.length; i++ ) {
 				var chip = notice.chips[ i ];
 				if ( ! chip || ! chip.label ) { continue; }
+				// EINE Handlung je Bildschirm (Tobias 2026-11-10): steht die Verbinden-Karte schon
+				// im Chat, ist ihr Knopf die Handlung. Ein zweiter "Seite verbinden"-Knopf direkt
+				// darueber war genau die Doppelung, die er auf der Sandbox gesehen hat.
+				if ( 'connect_site' === chip.action && wiConnectCardHasContent() ) { continue; }
 				var a = document.createElement( 'a' );
 				a.className = 'wi-agent-version-chip' + ( chip.primary ? ' wi-agent-version-chip--primary' : '' );
 				a.textContent = chip.label;
@@ -4198,6 +4437,18 @@
 						a.target = '_blank';
 						a.rel = 'noopener';
 					}
+				}
+				// Verbinden (Tobias 2026-11-09): die Karte steht schon im HTML (Banner-Slot).
+				// Der Klick deckt sie an Ort und Stelle auf, statt auf eine andere Seite zu
+				// fuehren. Gibt es den Slot nicht, bleibt der Link ein normaler Link.
+				if ( 'connect_site' === chip.action ) {
+					a.addEventListener( 'click', function ( ev ) {
+						// Gibt es den Slot nicht, bleibt der Link ein normaler Link.
+						if ( ! document.getElementById( 'wi-agent-connect-card-slot' ) ) { return; }
+						// Leerer Slot: ebenfalls der normale Link, sonst passiert gar nichts.
+						if ( ! wiOpenConnectCard() ) { return; }
+						ev.preventDefault();
+					} );
 				}
 				row.appendChild( a );
 			}
@@ -4224,8 +4475,60 @@
 			} );
 			row.appendChild( reload );
 		}
+		return row;
+	}
+
+	function wiRenderVersionBanner() {
+		var notice = cfg && cfg.versionNotice;
+		// Sperre VOR den vorzeitigen Rueckgaben: sie gilt auch dann, wenn der Banner oben nicht
+		// mehr gezeichnet wird (z. B. weil schon ein Verlauf da ist). Der Hinweis steht dann in
+		// der Blase der Antwort, gesperrt ist der Chat trotzdem.
+		wiApplyVersionBlock( notice );
+		// Adresse aus wi_agent_connect_card_url() (?wi_connect=1): kommt der Host per Link hier
+		// an (z. B. aus dem Mini-Agenten, dessen Knopf keine Karte hat), steht die Karte sofort
+		// offen. Sonst muesste er denselben Knopf ein zweites Mal druecken. Auch bei einem
+		// wiederhergestellten Verlauf, deshalb vor den Rueckgaben.
+		// Tobias 2026-11-10: nicht mehr an den Hinweis gebunden. Die Adresse ist die Bitte des
+		// Hosts, die Karte zu sehen, und die Karte steht seit dieser Runde immer im HTML.
+		if ( wiConnectCardRequested() ) {
+			wiOpenConnectCard();
+		}
+		if ( ! notice || ! notice.text ) { return; }
+		// Der Banner bleibt nur, solange kein Verlauf da ist: steht schon ein Gespraech im
+		// Thread, traegt die naechste Antwort den Hinweis selbst, und ein zweiter oben waere
+		// Doppelung.
+		if ( threadLog.length > 0 ) { return; }
+		// Eigener Slot AUSSERHALB des Threads (Pruefer-Fund §NEU 1, 2026-10-15): im Thread zaehlte
+		// der Banner als Nachricht, dann sperrte er den Ziel-Knopf und versteckte die Start-Flaeche,
+		// und jeder Verlaufs-Neuaufbau loeschte ihn. Beides ist damit erledigt.
+		var slot = $( 'wi-agent-version-banner' );
+		if ( ! slot ) { return; }
+		if ( slot.querySelector( '.wi-agent-version-banner' ) ) { return; }
+		slot.innerHTML = '';
+
+		var entry = document.createElement( 'div' );
+		entry.className = 'wi-agent-version-banner';
+
+		var line = document.createElement( 'p' );
+		line.className = 'wi-agent-version-banner__text';
+		line.textContent = notice.text;
+		entry.appendChild( line );
+
+		entry.appendChild( wiVersionChipsRow( notice ) );
 
 		slot.appendChild( entry );
+	}
+
+	// Der Hinweis reist jetzt mit der Antwort (res.relay_notice): er gehoert direkt unter die
+	// Blase, an die Stelle, an der der Host ihn braucht. Text und Chips kommen fertig vom
+	// Server, das JS entscheidet nichts. Der Banner oben faellt dann weg, damit derselbe Hinweis
+	// nicht zweimal in einer Sitzung steht.
+	function wiAppendVersionChips( bubble, notice ) {
+		if ( ! bubble || ! notice || ! notice.chips || ! notice.chips.length ) { return; }
+		if ( bubble.querySelector( '.wi-agent-version-banner__chips' ) ) { return; }
+		bubble.appendChild( wiVersionChipsRow( notice ) );
+		var slot = $( 'wi-agent-version-banner' );
+		if ( slot ) { slot.innerHTML = ''; }
 	}
 
 	// P2.11: once the panel first fills, drop one subtle in-chat hint pointing to the right sidebar
@@ -4776,6 +5079,29 @@
 			}
 			entry.appendChild( document.createTextNode( ambiguousMsg + ' ' ) );
 		}
+		// #E3b (Tobias 2026-11-07): the kernel already knows where the changed fact shows and
+		// whether the host's texts were left alone. This card dropped both, so a date change read
+		// "Updated: Date." while the thank-you page kept the old date. One line, then the offer as
+		// a chip instead of a paragraph.
+		if ( data && data.affected_places_line ) {
+			entry.appendChild( document.createTextNode( ' ' + String( data.affected_places_line ) ) );
+		}
+		if ( data && data.copy_notice ) {
+			entry.appendChild( document.createTextNode( ' ' + String( data.copy_notice ) ) );
+		}
+		if ( data && ( data.copy_kept || data.copy_notice ) ) {
+			var rewriteChip = document.createElement( 'button' );
+			rewriteChip.type = 'button';
+			rewriteChip.className = 'button wi-agent-fact-chip';
+			rewriteChip.textContent = cfg.i18n.rewriteTextsChip || 'Re-write the texts';
+			rewriteChip.addEventListener( 'click', function () {
+				if ( rewriteChip.disabled ) { return; }
+				rewriteChip.disabled = true;
+				doChatTurn( rewriteChip.textContent );
+			} );
+			entry.appendChild( document.createTextNode( ' ' ) );
+			entry.appendChild( rewriteChip );
+		}
 		// #0e: "Webinar created" used to be the whole story even when a CTA the host had just
 		// agreed on never reached the campaign. The kernel now reads the campaign back from the
 		// database (verified.missing lists only things this build actually asked for and did not
@@ -4887,7 +5213,13 @@
 	}
 
 	function hasConsentUi() {
-		return !! ( cfg.consentGiven || ( $( 'wi-agent-learn-consent' ) && $( 'wi-agent-learn-consent' ).checked ) );
+		// Tobias 2026-11-09: hier stand die Sperre vor dem Assistenten. Sie hat seit dem 29.08.
+		// serverseitig nichts mehr verhindert (wi_agent_require_learn_consent() gibt true), und
+		// mit dem entfernten Unlock-Kasten haette sie einen Gastgeber mit abgeschaltetem Lernen
+		// still ausgesperrt: Haekchen aus, Senden blockiert, keine Stelle zum Wiedereinschalten.
+		// Der Lern-Schalter bleibt eine Einstellung, kein Tor. Was er steuert, ist die
+		// Telemetrie (cfg.learnEnabled) und was der Server annimmt (wi_agent_learn_emit).
+		return true;
 	}
 
 	function syncConsentLock() {
@@ -4949,6 +5281,86 @@
 		return m ? ( parseInt( m[ 1 ], 10 ) || 0 ) : 0;
 	}
 
+	// E2 (Tobias 2026-11-09): die fünf Quellen der Startkarte. Jeder Knopf tut genau das, was
+	// er verspricht — und nur Dinge, die der Agent wirklich kann:
+	//   File          öffnet die Dateiauswahl (Text, PDF, Office, Bild werden gelesen)
+	//   Link          schreibt "https://" ins Feld; der Agent öffnet die Adresse selbst
+	//   Own page      listet die letzten 8 Seiten der Site, ein Klick schreibt die URL ins Feld
+	//   Existing ...  öffnet die Webinar-Auswahl; der Agent liest die Kampagne als Beispiel
+	//   Speak         startet die Diktierfunktion, die schon im Feld sitzt
+	// Kein Knopf ist ein Platzhalter: fehlt eine Fähigkeit, fehlt der Knopf (siehe File im
+	// Startbildschirm: dort heißt er "File im Agenten", weil er nur dorthin führt).
+	function wiAppendToIntent( text ) {
+		var ta = $( 'wi-agent-intent' );
+		var add = String( text == null ? '' : text );
+		if ( ! ta || ! add ) { return; }
+		var v = ( ta.value || '' ).replace( /\s+$/, '' );
+		ta.value = v ? ( v + ' ' + add ) : add;
+		autoGrowIntent( ta );
+		invalidatePlanAfterEdit();
+		syncWorkflowSteps();
+		scheduleSaveSession();
+		try {
+			ta.focus();
+			ta.setSelectionRange( ta.value.length, ta.value.length );
+		} catch ( e ) { /* ignore */ }
+	}
+	// Ohne Webinare gibt es nichts zu wählen: dann verschwindet "Existing webinar", statt eine
+	// leere Liste zu öffnen. Gleiche Regel wie auf der Startseite (dort fehlt "Own page", wenn
+	// die Site keine Seiten hat).
+	function syncStartSources() {
+		var past = $( 'wi-agent-src-past' );
+		if ( ! past ) { return; }
+		var sel = $( 'wi-agent-target' );
+		var has = !! ( sel && sel.options && sel.options.length > 1 );
+		past.hidden = ! has;
+	}
+	function initStartSources() {
+		var fileBtn = $( 'wi-agent-src-file' );
+		if ( fileBtn ) {
+			fileBtn.addEventListener( 'click', function () {
+				var input = $( 'wi-agent-upload-input' );
+				if ( input ) { input.click(); }
+			} );
+		}
+		var linkBtn = $( 'wi-agent-src-link' );
+		if ( linkBtn ) {
+			linkBtn.addEventListener( 'click', function () { wiAppendToIntent( 'https://' ); } );
+		}
+		var speakBtn = $( 'wi-agent-src-speak' );
+		if ( speakBtn ) {
+			speakBtn.addEventListener( 'click', function () {
+				var mic = $( 'wi-agent-mic-go' );
+				if ( mic ) { mic.click(); }
+			} );
+		}
+		var pastBtn = $( 'wi-agent-src-past' );
+		if ( pastBtn ) {
+			pastBtn.addEventListener( 'click', function ( ev ) {
+				// Wie die Pillen: sonst schliesst der Dokument-Klick aus initAgentPopovers den
+				// Popover im selben Zug wieder.
+				ev.stopPropagation();
+				toggleAgentPopover( 'wi-agent-popover-target', pastBtn );
+			} );
+		}
+		var pageBtn = $( 'wi-agent-src-page' );
+		var pageBox = $( 'wi-agent-src-pages' );
+		if ( pageBtn && pageBox ) {
+			pageBtn.addEventListener( 'click', function () {
+				var open = pageBox.hidden;
+				pageBox.hidden = ! open;
+				pageBtn.setAttribute( 'aria-expanded', open ? 'true' : 'false' );
+			} );
+			Array.prototype.forEach.call( pageBox.querySelectorAll( '.wi-agent-startcard__page' ), function ( item ) {
+				item.addEventListener( 'click', function () {
+					wiAppendToIntent( item.getAttribute( 'data-url' ) || '' );
+					pageBox.hidden = true;
+					pageBtn.setAttribute( 'aria-expanded', 'false' );
+				} );
+			} );
+		}
+		syncStartSources();
+	}
 	// P1.5: grow the chat input with its content (Perplexity/Claude style) so everything typed stays
 	// visible without a manual resize handle. Caps at ~40vh, then scrolls internally.
 	// Empty state: three ways INTO a conversation about the host's own webinar —
@@ -5052,6 +5464,9 @@
 		var btn = $( 'wi-agent-send' );
 		var ta = $( 'wi-agent-intent' );
 		if ( ! btn || ! ta ) { return; }
+		// Sperre (Tobias 2026-11-09): solange der Verbinden-Hinweis steht, bleibt der Senden-
+		// Knopf aus, auch wenn der Turn-Zustand ihn gerade freigeben will.
+		if ( wiVersionBlocking ) { btn.disabled = true; return; }
 		// #busy (Prüfer): the input listener calls this on every keystroke; while a turn/build runs,
 		// the busy state owns the button, so typing must not light the arrow back up.
 		if ( wiAgentBusy() ) { btn.disabled = true; return; }
@@ -5094,6 +5509,11 @@
 	// Images awaiting send: { name, media_type, data } where data is RAW base64 (no data: prefix),
 	// so the send body stays clean and nothing is ever persisted to a log or the learn store.
 	var wiPendingImages = [];
+	// E2 (Tobias 2026-11-09): gelesene Texte, PDFs und Office-Dokumente. Sie stehen als Block
+	// ("--- name ---" + Inhalt) im Feld darunter und reisen als Text mit der Nachricht. Der Chip
+	// haelt fest, WAS drin ist, und der ×-Knopf nimmt genau diesen Block wieder heraus.
+	// { name, block } — block ist der exakte Text, der eingefuegt wurde.
+	var wiPendingFiles = [];
 	function wiFileLooksTextual( file ) {
 		var name = ( file && file.name ? file.name : '' ).toLowerCase();
 		var type = ( file && file.type ? file.type : '' ).toLowerCase();
@@ -5111,12 +5531,60 @@
 		var header = name ? ( '--- ' + name + ' ---\n' ) : '';
 		var block = header + clean;
 		ta.value = ta.value ? ( ta.value.replace( /\s+$/, '' ) + '\n\n' + block ) : block;
+		// E2: der Chip entsteht HIER, weil jeder Weg (Datei, PDF, Office, Einfuegen, Drop mit
+		// Text) durch diese eine Funktion laeuft. Ohne Namen (eingefuegter Text) gibt es keinen
+		// Chip — der Host sieht seinen Text ja selbst im Feld.
+		if ( name ) {
+			wiPendingFiles.push( { name: name, block: block } );
+			wiRenderAttachments();
+		}
 		autoGrowIntent( ta );
 		invalidatePlanAfterEdit();
 		syncWorkflowSteps();
 		scheduleSaveSession();
 		try { ta.focus(); } catch ( e ) { /* ignore */ }
 		if ( name ) { setStatus( ( cfg.i18n.uploadAdded || 'Added %s to the context below. Edit before you send.' ).replace( '%s', name ) ); }
+	}
+	// Ein Chip entfernen heisst: genau seinen Block aus dem Feld nehmen, nicht das ganze Feld
+	// leeren. Was der Host selbst getippt hat, bleibt stehen.
+	function wiRemovePendingFile( idx ) {
+		var f = wiPendingFiles[ idx ];
+		if ( ! f ) { return; }
+		var ta = $( 'wi-agent-intent' );
+		if ( ta && f.block ) {
+			var v = ta.value || '';
+			var at = v.indexOf( f.block );
+			if ( at >= 0 ) {
+				v = ( v.slice( 0, at ) + v.slice( at + f.block.length ) )
+					.replace( /\n{3,}/g, '\n\n' )
+					.replace( /^\s+/, '' )
+					.replace( /\s+$/, '' );
+				ta.value = v;
+				autoGrowIntent( ta );
+				invalidatePlanAfterEdit();
+				syncWorkflowSteps();
+				scheduleSaveSession();
+			}
+		}
+		wiPendingFiles.splice( idx, 1 );
+		wiRenderAttachments();
+		setStatus( '' );
+	}
+	function wiClearPendingFiles() {
+		if ( ! wiPendingFiles.length ) { return; }
+		wiPendingFiles = [];
+		wiRenderAttachments();
+	}
+	// Wer den Block im Feld selbst wegloescht, hat den Anhang weggenommen — dann darf der Chip
+	// nicht stehen bleiben. Prueft nur, ob der Block noch im Feld steht (billig, laeuft beim Tippen).
+	function wiPrunePendingFiles() {
+		if ( ! wiPendingFiles.length ) { return; }
+		var ta = $( 'wi-agent-intent' );
+		if ( ! ta ) { return; }
+		var v = ta.value || '';
+		var before = wiPendingFiles.length;
+		wiPendingFiles = wiPendingFiles.filter( function ( f ) { return ! f.block || v.indexOf( f.block ) >= 0; } );
+		if ( wiPendingFiles.length !== before ) { wiRenderAttachments(); }
 	}
 	// ---- Bilder + PDF + Office (THEMA-agent-bilder) ------------------------------------------
 	// Type/extension detection. Order matters in wiReadUploadFile(): image, pdf, office, then text.
@@ -5276,12 +5744,24 @@
 	}
 	// Visible confirmation chips — the "animiert ohne sichtbare Verknüpfung" fix. Each pending image
 	// renders a thumbnail chip with a ×-remove button; a status line tells the host it rides along.
-	function wiRenderPendingImages() {
+	// E2 (2026-11-09): dieselbe Leiste zeigt jetzt auch gelesene Dateien (Text, PDF, Office). Sie
+	// haben kein Vorschaubild, aber denselben ×-Knopf — sichtbar, was mitgeht, und ein Weg zurueck.
+	function wiRenderAttachments() {
 		var wrap = $( 'wi-agent-attachments' );
 		if ( ! wrap ) { return; }
-		if ( ! wiPendingImages.length ) { wrap.hidden = true; wrap.innerHTML = ''; return; }
+		if ( ! wiPendingImages.length && ! wiPendingFiles.length ) { wrap.hidden = true; wrap.innerHTML = ''; return; }
 		wrap.hidden = false;
-		var html = '<span class="wi-agent-attachment__privacy">' + esc( cfg.i18n.uploadImagePrivacy || 'Your image goes to the AI service for analysis. Do not attach personal data such as contact lists or card numbers.' ) + '</span>';
+		var html = '';
+		if ( wiPendingImages.length ) {
+			html += '<span class="wi-agent-attachment__privacy">' + esc( cfg.i18n.uploadImagePrivacy || 'Your image goes to the AI service for analysis. Do not attach personal data such as contact lists or card numbers.' ) + '</span>';
+		}
+		wiPendingFiles.forEach( function ( f, i ) {
+			html += '<span class="wi-agent-attachment wi-agent-attachment--file" data-file="' + i + '">'
+				+ '<span class="dashicons dashicons-media-text" aria-hidden="true"></span>'
+				+ '<span class="wi-agent-attachment__name">' + esc( f.name || '' ) + '</span>'
+				+ '<button type="button" class="wi-agent-attachment__remove" data-remove-file="' + i + '" aria-label="' + escAttr( cfg.i18n.removeFile || 'Remove file' ) + '" title="' + escAttr( cfg.i18n.removeFile || 'Remove file' ) + '">&times;</button>'
+				+ '</span>';
+		} );
 		wiPendingImages.forEach( function ( img, i ) {
 			var src = 'data:' + img.media_type + ';base64,' + img.data;
 			html += '<span class="wi-agent-attachment" data-i="' + i + '">'
@@ -5296,21 +5776,27 @@
 				var idx = parseInt( btn.getAttribute( 'data-remove' ), 10 );
 				if ( ! isNaN( idx ) && idx >= 0 && idx < wiPendingImages.length ) {
 					wiPendingImages.splice( idx, 1 );
-					wiRenderPendingImages();
+					wiRenderAttachments();
 					if ( ! wiPendingImages.length ) { setStatus( '' ); }
 				}
+			} );
+		} );
+		Array.prototype.forEach.call( wrap.querySelectorAll( '[data-remove-file]' ), function ( btn ) {
+			btn.addEventListener( 'click', function () {
+				var idx = parseInt( btn.getAttribute( 'data-remove-file' ), 10 );
+				if ( ! isNaN( idx ) && idx >= 0 ) { wiRemovePendingFile( idx ); }
 			} );
 		} );
 	}
 	function wiClearPendingImages() {
 		if ( ! wiPendingImages.length ) { return; }
 		wiPendingImages = [];
-		wiRenderPendingImages();
+		wiRenderAttachments();
 	}
 	// A turn is "held" when the backend answered ok:true WITHOUT the model ever seeing the
 	// message — privacy_hold, capacity/license notices, gentle pause. On those, attached
 	// images were NOT consumed and must stay in the composer for the retry.
-	var WI_HELD_NOTE_RE = /(?:^|\s)(privacy_hold(?:_already_answered|_reask)?|gentle_pause|capacity_notice|license_notice)(?:\s|$)/;
+	var WI_HELD_NOTE_RE = /(?:^|\s)(privacy_hold(?:_already_answered|_reask)?|gentle_pause|capacity_notice|license_notice|free_allowance_used)(?:\s|$)/;
 	function wiTurnHeld( note ) {
 		if ( ! note ) { return false; }
 		return WI_HELD_NOTE_RE.test( String( note ) );
@@ -5325,6 +5811,7 @@
 		if ( composer ) { targets.push( composer ); }
 		targets.forEach( function ( el ) {
 			el.addEventListener( 'paste', function ( ev ) {
+				if ( wiVersionBlocking ) { return; } // gesperrt: erst verbinden
 				var items = ( ev.clipboardData && ev.clipboardData.items ) ? ev.clipboardData.items : null;
 				if ( ! items ) { return; }
 				var found = null;
@@ -5377,7 +5864,7 @@
 				return;
 			}
 			wiPendingImages.push( { name: file.name || '', media_type: media_type, data: m[ 2 ] } );
-			wiRenderPendingImages();
+			wiRenderAttachments();
 			setStatus( ( cfg.i18n.uploadImageAdded || 'Image added — it goes with the message when you send.' ).replace( '%s', file.name || '' ) );
 		};
 		reader.onerror = function () { setStatus( cfg.i18n.error || '' ); };
@@ -5417,6 +5904,7 @@
 	}
 	function wiReadUploadFile( file ) {
 		if ( ! file ) { return; }
+		if ( wiVersionBlocking ) { return; } // gesperrt: erst verbinden, kein Umweg ueber Datei
 		if ( wiFileLooksImage( file ) ) { wiReadUploadImage( file ); return; }
 		if ( wiFileLooksPdf( file ) ) { wiReadUploadPdf( file ); return; }
 		if ( wiFileLooksOffice( file ) ) { wiReadUploadOffice( file ); return; }
@@ -5440,36 +5928,87 @@
 		var composer = $( 'wi-agent-composer' );
 		var dropzone = $( 'wi-agent-dropzone' );
 		if ( btn && input ) {
-			btn.addEventListener( 'click', function () { input.click(); } );
+			btn.addEventListener( 'click', function () {
+				if ( wiVersionBlocking ) { return; } // gesperrt: erst verbinden
+				input.click();
+			} );
 			input.addEventListener( 'change', function () {
+				if ( wiVersionBlocking ) { input.value = ''; return; }
 				var files = input.files ? Array.prototype.slice.call( input.files ) : [];
 				files.forEach( wiReadUploadFile );
 				input.value = '';
 			} );
 		}
 		if ( ! composer ) { return; }
+		// E2 (Tobias 2026-11-09): der Drop gilt dem GANZEN Chat, nicht nur dem Feld. Der eine
+		// Zuhörer sitzt deshalb auf der Shell; das Feld behaelt seinen eigenen Rahmen als
+		// Hinweis, aber die Datei darf fallen, wo sie will — ueber dem Verlauf, ueber den
+		// Fakten, ueber dem Feld. Der Schleier (wi-agent-dropveil) sagt vorher, was passiert,
+		// und liegt mit pointer-events: none ueber allem, damit der Drop unten ankommt.
+		var shell = document.querySelector( '.wi-agent-shell' ) || composer;
+		var veil = $( 'wi-agent-dropveil' );
 		var dragDepth = 0;
-		var setDrag = function ( on ) {
-			if ( dropzone ) { dropzone.classList.toggle( 'is-active', !! on ); }
-			composer.classList.toggle( 'wi-agent-composer--dragover', !! on );
+		var draggingFiles = false;
+		var setDrag = function ( on, isFiles ) {
+			// E2: zwei Anzeigen, nie beide. Bei einer DATEI spricht der Schleier ueber dem
+			// ganzen Chat; der eigene Kasten im Feld bleibt still, sonst sagt dieselbe Sache
+			// zweimal etwas anderes ("ganzflaechig" oben, "nur hier" unten). Zieht jemand
+			// markierten TEXT, ist der Kasten im Feld weiterhin die richtige Ansage.
+			if ( dropzone ) { dropzone.classList.toggle( 'is-active', !! on && ! isFiles ); }
+			composer.classList.toggle( 'wi-agent-composer--dragover', !! on && ! isFiles );
+			if ( veil ) { veil.hidden = ! ( on && isFiles ); }
 		};
-		composer.addEventListener( 'dragenter', function ( ev ) {
+		// Nur echte Dateien zeigen den Schleier. Zieht der Host markierten Text, ist das ein
+		// Einfuegen in das Feld und braucht keine ganzflaechige Ansage.
+		var dtHasFiles = function ( dt ) {
+			if ( ! dt ) { return false; }
+			var types = dt.types;
+			if ( ! types ) { return draggingFiles; }
+			for ( var i = 0; i < types.length; i++ ) {
+				if ( 'Files' === types[ i ] ) { return true; }
+			}
+			return false;
+		};
+		shell.addEventListener( 'dragenter', function ( ev ) {
+			if ( wiVersionBlocking ) { return; } // gesperrt: erst verbinden
 			if ( ! ev.dataTransfer ) { return; }
-			ev.preventDefault(); dragDepth++; setDrag( true );
+			ev.preventDefault();
+			dragDepth++;
+			if ( dtHasFiles( ev.dataTransfer ) ) {
+				draggingFiles = true;
+				setDrag( true, true );
+			} else {
+				// Markierter Text aus einem anderen Fenster: der Kasten im Feld sagt weiter,
+				// dass er hier hineingehoert. Ein ganzflaechiger Schleier waere zu viel.
+				setDrag( true, false );
+			}
 		} );
-		composer.addEventListener( 'dragover', function ( ev ) {
+		shell.addEventListener( 'dragover', function ( ev ) {
+			if ( wiVersionBlocking ) { return; }
 			if ( ! ev.dataTransfer ) { return; }
 			ev.preventDefault();
 			try { ev.dataTransfer.dropEffect = 'copy'; } catch ( e ) { /* ignore */ }
+			// Manche Browser liefern beim ersten dragover noch keine types: nachziehen, sonst
+			// bleibt der Schleier aus, obwohl eine Datei ueber dem Chat haengt.
+			if ( ! draggingFiles && dtHasFiles( ev.dataTransfer ) ) {
+				draggingFiles = true;
+				dragDepth = 1;
+				setDrag( true, true );
+			}
 		} );
-		composer.addEventListener( 'dragleave', function () {
+		shell.addEventListener( 'dragleave', function ( ev ) {
 			dragDepth = Math.max( 0, dragDepth - 1 );
-			if ( dragDepth === 0 ) { setDrag( false ); }
+			// Verlaesst der Zeiger das Fenster, kommt kein dragleave mehr nach — dann hier zu.
+			if ( ! ev.relatedTarget ) { dragDepth = 0; }
+			if ( dragDepth === 0 ) { draggingFiles = false; setDrag( false, false ); }
 		} );
-		composer.addEventListener( 'drop', function ( ev ) {
+		shell.addEventListener( 'drop', function ( ev ) {
+			if ( wiVersionBlocking ) { return; }
 			if ( ! ev.dataTransfer ) { return; }
 			ev.preventDefault();
-			dragDepth = 0; setDrag( false );
+			dragDepth = 0;
+			draggingFiles = false;
+			setDrag( false, false );
 			var dt = ev.dataTransfer;
 			var files = dt.files ? Array.prototype.slice.call( dt.files ) : [];
 			if ( files.length ) {
@@ -5479,6 +6018,18 @@
 			var txt = '';
 			try { txt = dt.getData( 'text/plain' ) || dt.getData( 'text' ) || ''; } catch ( e ) { txt = ''; }
 			if ( txt ) { wiIngestTextIntoIntent( '', txt ); }
+		} );
+		// Letzte Sicherung: endet ein Ziehen ausserhalb des Fensters, bleibt sonst der Schleier
+		// stehen und der Chat sieht gesperrt aus.
+		window.addEventListener( 'dragend', function () {
+			dragDepth = 0;
+			draggingFiles = false;
+			setDrag( false, false );
+		} );
+		window.addEventListener( 'drop', function () {
+			dragDepth = 0;
+			draggingFiles = false;
+			setDrag( false, false );
 		} );
 	}
 
@@ -5507,7 +6058,12 @@
 		if ( ! ta ) {
 			return;
 		}
-		if ( effectiveSessionWebinarId() > 0 || sessionDraftTitle() ) {
+		// Sperre (Tobias 2026-11-09): der Platzhalter sagt, warum das Feld grau ist. Er darf
+		// nicht von einem spaeteren Ziel-Wechsel wieder ueberschrieben werden. Der Rest dieser
+		// Funktion laeuft weiter, die Start-Flaeche haengt daran.
+		if ( wiVersionBlocking ) {
+			ta.placeholder = wiVersionBlockText();
+		} else if ( effectiveSessionWebinarId() > 0 || sessionDraftTitle() ) {
 			ta.placeholder = cfg.i18n.placeholderImprove || ta.placeholder;
 		} else {
 			ta.placeholder = cfg.i18n.placeholderCreate || ta.placeholder;
@@ -5516,7 +6072,6 @@
 		syncIdeasPanel();
 		syncWorkflowSteps();
 	}
-
 	function syncEmptyLead() {
 		syncShortPath();
 		var lead = $( 'wi-agent-empty-lead' );
@@ -5546,14 +6101,21 @@
 				};
 				// #A1295: only point at the sparks when sparks are actually on screen.
 				// Pointing at nothing reads as a broken feature.
+				// E2: in der Auswahl ("neu oder bestehend") sind die Beispiele ausgeblendet —
+				// dann darf der Satz sie nicht mehr nennen.
 				var sparksEl = $( 'wi-agent-empty-chips' );
-				var hasSparks = !! ( sparksEl && sparksEl.children && sparksEl.children.length );
+				var emptyEl = $( 'wi-agent-empty' );
+				var sparksOff = !! ( emptyEl && emptyEl.classList.contains( 'wi-agent-empty--awaiting-choice' ) );
+				var hasSparks = ! sparksOff && !! ( sparksEl && sparksEl.children && sparksEl.children.length );
 				lead.innerHTML = pt( 'target', seg( cfg.i18n.emptyLeadCreateDd, 'Leave the dropdown empty' ) )
 					+ ' ' + esc( seg( cfg.i18n.emptyLeadCreateMid, 'to create a new webinar.' ) )
+					// E2: der Ideas-Hinweis haengt am Beispiel-Satz ("Tippe unten auf ein Beispiel,
+					// das ganze Playbook steht unter Ideas"). Ohne Beispiele faellt er mit weg,
+					// sonst stuende da ein Satz, der mit kleinem Wort nach einem Punkt beginnt:
+					// "…to create a new webinar. the full playbook lives under Ideas."
 					+ ( hasSparks
-						? ' ' + pt( 'sparks', seg( cfg.i18n.emptyLeadCreateSparks, 'Tap a spark below' ) ) + ', '
-						: ' ' )
-					+ pt( 'ideas', seg( cfg.i18n.emptyLeadCreateIdeas, 'the full playbook lives under Ideas' ) )
+						? ( ' ' + pt( 'sparks', seg( cfg.i18n.emptyLeadCreateSparks, 'Tap a spark below' ) ) + ', ' + pt( 'ideas', seg( cfg.i18n.emptyLeadCreateIdeas, 'the full playbook lives under Ideas' ) ) )
+						: '' )
 					+ '.';
 				wiBindDropdownHint();
 			} else {
@@ -5895,6 +6457,9 @@
 				syncTargetPillLabel();
 				syncWorkflowSteps();
 				wiSyncEmptyChoice();
+				// E2: die Webinar-Liste ist jetzt da — erst jetzt weiß die Startkarte, ob es
+				// "Existing webinar" überhaupt gibt.
+				syncStartSources();
 				ensureAgentTargetSelect2();
 				var $sel = agentTargetJq();
 				if ( $sel && $sel.data( 'select2' ) ) {
@@ -5987,6 +6552,9 @@
 	var wiFirstIdeaApplied = false;
 	// ?wi_idea_send=1: start the conversation right after the prefill settles instead of just
 	// prefilling. Only ever true for the explicit auto-send entry point.
+	// ?wi_ask=1 (2026-11-08): the same auto-send, but WITHOUT the fresh webinar session — a
+	// prepared question from inside the admin ("Built in: meetings and streaming" asks about
+	// the room and the plan) must not throw away the draft the host is already writing.
 	var wiAutoSendIdea = false;
 	// The mic button on the dashboard idea card sends ?wi_idea_new=1 (start a NEW webinar, then
 	// record). Consume just that marker so an F5 does not fork the session again. ?wi_mic=1 must
@@ -6007,9 +6575,10 @@
 		try {
 			var url = new URL( window.location.href );
 			var p = url.searchParams;
-			if ( ! p.has( 'wi_idea' ) && ! p.has( 'wi_idea_send' ) ) { return; }
+			if ( ! p.has( 'wi_idea' ) && ! p.has( 'wi_idea_send' ) && ! p.has( 'wi_ask' ) ) { return; }
 			p.delete( 'wi_idea' );
 			p.delete( 'wi_idea_send' );
+			p.delete( 'wi_ask' );
 			var qs = p.toString();
 			window.history.replaceState( null, '', url.pathname + ( qs ? '?' + qs : '' ) + url.hash );
 		} catch ( eConsume ) { /* ignore */ }
@@ -6020,7 +6589,8 @@
 			try {
 				var p = new URLSearchParams( window.location.search );
 				wiStartIdeaFromUrl = ( p.get( 'wi_idea' ) || '' ).replace( /^\s+|\s+$/g, '' );
-				wiAutoSendIdea = ( p.get( 'wi_idea_send' ) === '1' );
+				// ?wi_ask=1 sends too, but keeps the running session (see wiAutoSendIdea above).
+				wiAutoSendIdea = ( p.get( 'wi_idea_send' ) === '1' ) || ( p.get( 'wi_ask' ) === '1' );
 			} catch ( e ) { wiStartIdeaFromUrl = ''; }
 		}
 		if ( wiAutoSendIdea ) { wiConsumeIdeaUrlParams(); }
@@ -6620,6 +7190,9 @@
 		if ( ! skipEcho && ! hidden ) {
 			upsertUserPreviewMessage( message, message );
 			if ( ta ) { ta.value = ''; autoGrowIntent( ta ); syncWorkflowSteps(); }
+			// E2: der Datei-Block stand im Feld, das Feld ist jetzt leer — also sind auch die
+			// Chips weg. Bleiben liessen sie einen Anhang stehen, der nicht mehr mitreist.
+			wiClearPendingFiles();
 			// #0§/#busy: a turn reaches the agent only while nothing is in flight. wiAgentBusy()
 			// (wiBuilding, previewInFlight, build requests) means the agent is answering about a
 			// webinar that does not exist yet — a click during a running generation must never
@@ -6686,6 +7259,7 @@
 			// are different acts, so they must never show the same busy line — otherwise
 			// the host cannot tell whether anything is actually being written.
 			wiShowThinking( cfg.i18n.statusChatThinking || '' );
+			var wiTurnMessage = message;
 			api( '/chat', 'POST', { message: message, facts: wiFluidFacts, recent: wiRecentForRequest(), target_id: seededId, source_id: srcId, protected: wiProtectedList().filter( function ( k ) { return k !== wiEditKey; } ), images: wiPendingImages.map( function ( im ) { return { media_type: im.media_type, data: im.data }; } ), flow_step: flowStep, flow_choice: flowChoice, flow_strecke: flowStrecke, flow_session: flowSession }, myCtrl ? myCtrl.signal : undefined ).then( function ( res ) {
 				wiHideThinking();
 			if ( res && res.ok ) {
@@ -6704,9 +7278,24 @@
 				if ( ! wiTurnHeld( res.note ) ) {
 					wiClearPendingImages();
 				}
-					appendChatMessage( 'agent', res.say || '' );
+					appendChatMessage( 'agent', wiStripReplyDetails( res.say || '', res ) );
 					var thread = $( 'wi-agent-thread' );
-					if ( thread && thread.lastElementChild ) { thread.lastElementChild.style.whiteSpace = 'pre-wrap'; }
+					if ( thread && thread.lastElementChild ) {
+						thread.lastElementChild.style.whiteSpace = 'pre-wrap';
+						wiAppendReplyDetails( thread.lastElementChild, res );
+						// Der Hinweis des Relays (update/connect/license) gehoert unter diese Blase.
+						wiAppendVersionChips( thread.lastElementChild, res.relay_notice );
+						// Sperre (Tobias 2026-11-09): kommt der Hinweis mit der Antwort, gilt sie
+						// ab jetzt auch hier, nicht nur beim Banner oben.
+						wiApplyVersionBlock( res.relay_notice );
+						// Sperre im Verlauf (Tobias 2026-11-11): die Blase, die die Wand erklaert,
+						// wird gemerkt und nach dem Verbinden ohne Neuladen wieder entfernt.
+						if ( 'free_allowance_used' === res.note ) {
+							wiLastBlockedMessage = wiTurnMessage;
+							thread.lastElementChild.setAttribute( 'data-wi-gate-note', '1' );
+							wiPlaceConnectNote();
+						}
+					}
 					// A2: auch die Antwort eines verdeckten Loop-Turns bleibt aus wiFluidRecent —
 					// die sichtbare Blase steht im threadLog, aber die Modell-Historie trägt den
 					// internen Loop-Ablauf nicht mit.
@@ -6736,7 +7325,7 @@
 					//
 					// Notice turns (relay capacity / licence) answer ok:true with the facts UNCHANGED
 					// — his sentence never arrived, so freezing the old value here would be a lie.
-					if ( wiEditKey && 'capacity_notice' !== res.note && 'license_notice' !== res.note ) {
+					if ( wiEditKey && 'capacity_notice' !== res.note && 'license_notice' !== res.note && 'free_allowance_used' !== res.note ) {
 						var wiEditVal = wiFluidFacts[ wiEditKey ];
 						if ( 'string' === typeof wiEditVal || 'number' === typeof wiEditVal ) {
 							wiFluidProtected[ wiEditKey ] = true;
@@ -7429,6 +8018,7 @@
 			}
 		}
 		renderAudienceInstinct( facts );
+		renderPieces( facts );
 		renderTasks( facts );
 		renderInvites( facts );
 		renderApprovedTexts( facts );
@@ -8409,6 +8999,130 @@
 		wiFluidFacts.tasks = arr;
 		scheduleSaveSession();
 		renderTasks( wiFluidFacts );
+	}
+	// DIE TEILE (Tobias 2026-11-09): der laufende Auftrag im Faktenpanel, direkt ueber der
+	// To-do-Liste. Eigene Funktion, weil das eine andere Sache ist: bei 'tasks' ist erledigt +
+	// bestaetigt der Austritt aus der Liste, bei 'pieces' ist der Fortschritt die Auskunft und
+	// ein erledigter Teil bleibt mit Haken stehen. Ein Tipp schickt GENAU diesen Teil in den
+	// Chat ("Step 3: …"), die anderen bleiben unberuehrt.
+	function wiPieceList( facts ) {
+		var f = facts || wiFluidFacts || {};
+		var raw = f ? f.pieces : null;
+		var list = Array.isArray( raw ) ? raw : ( raw && Array.isArray( raw.items ) ? raw.items : [] );
+		var out = [];
+		for ( var i = 0; i < list.length; i++ ) {
+			var p = list[ i ];
+			if ( ! p ) { continue; }
+			var o = ( 'string' === typeof p ) ? { label: p } : p;
+			var label = String( o.label || o.title || '' ).trim();
+			if ( ! label ) { continue; }
+			var state = String( o.state || 'planned' );
+			if ( 'running' !== state && 'done' !== state && 'skipped' !== state ) { state = 'planned'; }
+			out.push( { label: label, state: state, note: o.note ? String( o.note ) : '', index: i } );
+		}
+		return out;
+	}
+	function wiPieceMessage( p ) {
+		var tpl = cfg.i18n.pieceRun || 'Step %1$d: %2$s. Only this step now, the others stay as they are.';
+		return String( tpl ).replace( '%1$d', String( p.index + 1 ) ).replace( '%2$s', p.label );
+	}
+	// Ein bestaetigter Write schliesst den laufenden Teil, genau wie im Mini (Tobias 2026-11-09):
+	// das Modell schreibt seine Antwort VOR dem Werkzeug-Aufruf und sieht die Ruecklese nicht,
+	// hier liegt sie vor. Nur genau EIN laufender Teil wird geschlossen; sonst bleibt die Liste.
+	function wiCloseRunningPiece() {
+		var list = ( wiFluidFacts && Array.isArray( wiFluidFacts.pieces ) ) ? wiFluidFacts.pieces : null;
+		if ( ! list ) { return false; }
+		var running = -1;
+		var count = 0;
+		for ( var i = 0; i < list.length; i++ ) {
+			if ( list[ i ] && String( list[ i ].state || '' ) === 'running' ) {
+				running = i;
+				count++;
+			}
+		}
+		if ( count !== 1 || running < 0 ) { return false; }
+		var closed = {};
+		var key;
+		for ( key in list[ running ] ) {
+			if ( Object.prototype.hasOwnProperty.call( list[ running ], key ) ) {
+				closed[ key ] = list[ running ][ key ];
+			}
+		}
+		closed.state = 'done';
+		list[ running ] = closed;
+		renderPieces( wiFluidFacts );
+		scheduleSaveSession();
+		return true;
+	}
+
+	function renderPieces( facts ) {
+		var host = $( 'wi-agent-pieces' );
+		if ( ! host ) { return; }
+		var acc = $( 'wi-agent-pieces-acc' );
+		var count = $( 'wi-agent-pieces-count' );
+		var items = wiPieceList( facts );
+		if ( ! items.length ) {
+			host.hidden = true;
+			host.innerHTML = '';
+			if ( acc ) { acc.hidden = true; }
+			if ( count ) { count.hidden = true; count.textContent = ''; }
+			return;
+		}
+		var openCount = 0;
+		var i;
+		for ( i = 0; i < items.length; i++ ) {
+			if ( 'done' !== items[ i ].state ) { openCount++; }
+		}
+		var h = '<ul class="wi-agent-tasks__list">';
+		items.forEach( function ( p ) {
+			var cls = 'wi-agent-task wi-agent-task--piece';
+			if ( 'done' === p.state ) { cls += ' is-done'; }
+			if ( 'running' === p.state ) { cls += ' is-high'; }
+			var icon = ( 'done' === p.state ) ? 'dashicons-yes'
+				: ( ( 'running' === p.state ) ? 'dashicons-update' : ( ( 'skipped' === p.state ) ? 'dashicons-marker' : '' ) );
+			h += '<li class="' + cls + '">';
+			h += '<button type="button" class="wi-agent-task__btn" data-piece-index="' + p.index + '"'
+				+ ( ( 'done' === p.state || 'running' === p.state ) ? ' disabled' : '' ) + '>';
+			// Geplanter Teil: die NUMMER des Teils, nicht ein Pfeil (Tobias 2026-11-09: im Mini
+			// steht die Nummer, im Studio stand ein ">" — dieselbe Sache, dieselbe Anzeige).
+			if ( '' !== icon ) {
+				h += '<span class="wi-agent-task__check dashicons ' + icon + '" aria-hidden="true"></span>';
+			} else {
+				h += '<span class="wi-agent-task__num" aria-hidden="true">' + String( p.index + 1 ) + '</span>';
+			}
+			h += '<span class="wi-agent-task__label">' + esc( p.label );
+			if ( p.note ) { h += '<span class="wi-agent-task__note">' + esc( p.note ) + '</span>'; }
+			h += '</span>';
+			if ( 'done' !== p.state && 'running' !== p.state ) {
+				h += '<span class="wi-agent-task__cta">' + esc( cfg.i18n.taskCta || 'Do this now' ) + '</span>';
+			}
+			h += '</button></li>';
+		} );
+		h += '</ul>';
+		host.innerHTML = h;
+		host.hidden = false;
+		if ( acc ) { acc.hidden = false; }
+		if ( count ) {
+			count.textContent = String( openCount );
+			count.hidden = openCount <= 0;
+		}
+		if ( ! host.__wiPieceBound ) {
+			host.__wiPieceBound = true;
+			host.addEventListener( 'click', function ( e ) {
+				var btn = wiClosestEl( e.target, 'wi-agent-task__btn' );
+				if ( ! btn || btn.disabled ) { return; }
+				var idx = parseInt( btn.getAttribute( 'data-piece-index' ), 10 );
+				var cur = wiPieceList( wiFluidFacts );
+				var piece = null;
+				for ( var k = 0; k < cur.length; k++ ) {
+					if ( cur[ k ].index === idx ) { piece = cur[ k ]; break; }
+				}
+				if ( ! piece ) { return; }
+				wiOpenFactsDrawerIfMobile( false );
+				doChatTurn( wiPieceMessage( piece ) );
+			} );
+		}
+		wiSyncBusyState();
 	}
 	function renderTasks( facts ) {
 		var host = $( 'wi-agent-tasks' );
@@ -9844,6 +10558,7 @@
 		// so the host should still be able to reuse it instead of paying twice).
 		wiPendingTextsOffer = null;
 		updateConfirmButtonVisual();
+		wiCloseRunningPiece();
 		renderFactsPanel( wiFluidFacts, {} );
 		scheduleSaveSession();
 		// (Tobias 2026-09-15): after a successful build (create AND improve) the to-do list opens
@@ -10057,6 +10772,7 @@
 				syncWorkflowSteps();
 				renderResult( res );
 				appendResultChatMessage( res );
+				wiCloseRunningPiece();
 				runAutoDauerpuls( res, 0 );
 			} ).catch( function ( err ) {
 				window.clearTimeout( applyTimerCreating );
@@ -10772,7 +11488,10 @@
 	var DAUERPULS_MAX = 5;
 
 	function emitSttTelemetry( payload ) {
-		if ( ! hasConsentUi() ) {
+		// 4.27.4 Nachbesserung (Tobias 2026-11-09): die Telemetrie haengt am Lern-Schalter,
+		// nicht an der Einwilligungs-Oberflaeche. Fehlt der Schluessel, gilt der alte Zustand.
+		var learnEnabled = ( 'undefined' === typeof cfg.learnEnabled ) ? true : !! cfg.learnEnabled;
+		if ( ! learnEnabled || ! hasConsentUi() ) {
 			return;
 		}
 		payload = payload || {};
@@ -12860,8 +13579,9 @@
 		initAgentHistoryUi();
 		initAgentSettingsModal();
 		initAgentUpload();
+		initStartSources();
 		wiWirePasteImageHandler();
-		wiRenderPendingImages();
+		wiRenderAttachments();
 		wiRenderRestartLink();
 		wiInitEmptyChoice();
 		var p = $( 'wi-agent-preview' );
@@ -12878,6 +13598,8 @@
 				invalidatePlanAfterEdit();
 				syncWorkflowSteps();
 				scheduleSaveSession();
+				// E2: wer den Datei-Block im Feld selbst wegloescht, hat den Anhang weggenommen.
+				wiPrunePendingFiles();
 				// #A1263: typing while live dictation is running means the host is taking the
 				// field over by hand — stop listening now, before the next recognition tick can
 				// overwrite what they just typed. No-op when dictation is not running.
@@ -12928,6 +13650,7 @@
 		// (the same promise the greyed-out "Web Speech" row in the dropdown makes).
 		if ( mMicGo ) {
 			mMicGo.addEventListener( 'click', function () {
+				if ( wiVersionBlocking ) { return; } // gesperrt: erst verbinden
 				// Eine Wahrheit: derselbe Zweig wie der URL-Auto-Start (?wi_mic=1).
 				wiStartMicDictation();
 			} );
@@ -13112,6 +13835,10 @@
 			if ( 'visible' === document.visibilityState ) { wiMaybeRefreshPreflightTasks(); }
 		} );
 		window.addEventListener( 'focus', wiMaybeRefreshPreflightTasks );
+		// Verbinden-Hinweis im Verlauf (Tobias 2026-11-11): Karte in den Chat, und ohne
+		// Neuladen entsperren, sobald die Adresse bestaetigt ist.
+		wiPlaceConnectNote();
+		wiStartConnectPoll();
 		wiInitAgentFocusMode();
 	} );
 } )();

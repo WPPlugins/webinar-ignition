@@ -728,6 +728,26 @@ function wi_sc_link_page_to_campaign_core( $page_id, $campaign_id, $page_type, $
 	// Frontend-Seite) an ein Webinar gekoppelt werden und den Besuchern eine leere „Registration
 	// not available"-Seite zeigen. Der Attach-Knopf im Admin prüfte das schon; diese eine Stelle
 	// deckt jetzt alle Koppel-Pfade ab (Bulk, Wizard, Frontend-Notice, Panel).
+	//
+	// Vorher fragt das Urteil: liegt der Shortcode in einem ausgeschalteten Builder, ist „kein
+	// Shortcode" die falsche Auskunft. Der Host muss erfahren, welcher Builder aus ist.
+	if ( 'registration' === $page_type && function_exists( 'wi_page_render_verdict' ) ) {
+		$verdict = wi_page_render_verdict( $page_id );
+		// `needs` setzt das Urteil nur, wenn der Shortcode in einem ausgeschalteten Builder liegt.
+		// Auf `state` allein ist kein Verlass: eine Draft-Seite heißt `draft`, auch wenn der
+		// Builder aus ist, und dann wäre „kein Shortcode" die falsche Auskunft.
+		$needs_builder = isset( $verdict['needs'] ) ? (string) $verdict['needs'] : '';
+		if ( '' !== $needs_builder && empty( $verdict['renders'] ) ) {
+			return new WP_Error(
+				'wi_builder_editor_off',
+				sprintf(
+					/* translators: %s: page builder name, for example Oxygen Builder. */
+					__( 'This page stores its WebinarIgnition shortcode in %s, which is switched off. Switch it on, then attach the page.', 'webinar-ignition' ),
+					$needs_builder
+				)
+			);
+		}
+	}
 	if ( 'registration' === $page_type
 		&& function_exists( 'wi_page_has_reg_shortcode_for_campaign' )
 		&& ! wi_page_has_reg_shortcode_for_campaign( $page_id, $campaign_id ) ) {
@@ -813,6 +833,16 @@ function wi_sc_link_page_to_campaign_core( $page_id, $campaign_id, $page_type, $
 	if ( function_exists( 'wi_update_unlinked_sc_pages_for_post' ) ) {
 		wi_update_unlinked_sc_pages_for_post( $page_id );
 	}
+	// Auch das Anhängen kann Inhalt schreiben (Danke-Seite) und ändert die Verknüpfung: das
+	// gemerkte Urteil dieses Requests ist danach veraltet.
+	if ( function_exists( 'wi_page_source_flush' ) ) {
+		wi_page_source_flush( $page_id );
+	}
+	// Die Seitenliste der Kampagne ebenso (dritter Durchgang): beide Erfolgswege (Registrierung und
+	// Danke) enden hier, und die AJAX-Antwort liest sie gleich wieder.
+	if ( function_exists( 'wi_campaign_registration_pages_memo_flush' ) ) {
+		wi_campaign_registration_pages_memo_flush( $campaign_id );
+	}
 
 	return true;
 }
@@ -859,7 +889,83 @@ function wi_sc_detach_registration_from_campaign( $page_id, $campaign_id ) {
 		// Page is only the default registration fallback (not present in custom_registration_page[]).
 		$webinar_data->default_registration_page = ! empty( $linked ) ? (int) $linked[0] : 0;
 	} else {
-		return new WP_Error( 'wi_not_linked', __( 'Page is not in this campaign registration list.', 'webinar-ignition' ) );
+		// Dritter Zweig (Tobias 2026-11-10): die Seite steht in keiner Auswahl, trägt aber noch
+		// eine Kampagnen-Markierung (webinarignitionx_webinar_id). Gemessen an Seite 5886: Oxygen
+		// hält den Shortcode, die Kampagne listet die Seite nicht, und der Detach-Knopf antwortete
+		// „Page is not in this campaign registration list." Der Host konnte die Behauptung also
+		// nie loswerden. Hier fällt nur die Meta-Behauptung; Inhalt, _oxygen_data und der
+		// Veröffentlichungsstatus bleiben unangetastet.
+		$meta_campaign = (int) get_post_meta( $page_id, 'webinarignitionx_webinar_id', true );
+		$still_linked  = function_exists( 'wi_sc_page_linked_registration_campaign_ids' )
+			? wi_sc_page_linked_registration_campaign_ids( $page_id )
+			: array();
+
+		// Raum-, Danke- und Closed-Seite sind kein Rest (Fund 1). Sie tragen die
+		// Kampagnen-Markierung absichtlich: der Raum und der Replay werden über genau dieses Meta
+		// gefunden (wi_try_standalone_modern_room_funnel_for_post). Ein Detach löschte die Bindung,
+		// der Host hätte den Raum verloren, ohne dass er das wollte. Hier wird nichts gelöscht,
+		// die Antwort sagt warum.
+		//
+		// Gefragt wird kampagnenfest (Fund 6, dritter Durchgang): ist die Seite ein anderer Schritt
+		// der Kampagne, die die Markierung hält? Das ist die Kampagne, die sie verlöre. Eine Seite,
+		// die diese Kampagne selbst als Registrierungsseite führt (HC-Onepager: Registrierung und
+		// Raum in einem), ist keine Sperre.
+		$wi_mark_owner = $meta_campaign > 0 ? $meta_campaign : $campaign_id;
+		if ( function_exists( 'wi_page_serves_another_funnel_step' ) && wi_page_serves_another_funnel_step( $page_id, $wi_mark_owner ) ) {
+			return new WP_Error(
+				'wi_other_funnel_step',
+				__( 'This page serves another step of the funnel (live room, thank-you page or closed page), so its campaign mark has to stay. Nothing was changed.', 'webinar-ignition' )
+			);
+		}
+
+		// Diese Kampagne ist gemeint, oder die Markierung zeigt auf eine Kampagne, die die Seite
+		// nicht mehr listet. Zeigt sie auf eine Kampagne, die sie weiterhin führt, gehört die
+		// Seite dorthin und dieser Aufruf hat hier nichts zu lösen.
+		$stale_here = ( $meta_campaign === $campaign_id )
+			|| ( $meta_campaign > 0 && ! in_array( $meta_campaign, $still_linked, true ) );
+		if ( ! $stale_here ) {
+			return new WP_Error( 'wi_not_linked', __( 'Page is not in this campaign registration list.', 'webinar-ignition' ) );
+		}
+
+		wi_sc_sync_page_webinar_id_meta_after_detach( $page_id, $campaign_id );
+
+		// Die Rollensperre (_wi_primary_surface) nur löschen, wenn die Seite danach an KEINER
+		// Kampagne mehr hängt: hängt sie noch an einer, bleibt sie, was sie war. Die frühere
+		// Prüfung fragte, ob diese Kampagne in der Liste steht, und löschte die Sperre deshalb
+		// auch dann, wenn die Seite noch an einer anderen Kampagne hing (Fund 5).
+		$meta_after      = (int) get_post_meta( $page_id, 'webinarignitionx_webinar_id', true );
+		$still_campaigns = function_exists( 'wi_sc_page_linked_registration_campaign_ids' )
+			? wi_sc_page_linked_registration_campaign_ids( $page_id )
+			: array();
+		$left_everywhere = ( $meta_after !== $campaign_id ) && empty( $still_campaigns );
+		if ( $left_everywhere && metadata_exists( 'post', $page_id, '_wi_primary_surface' ) ) {
+			delete_post_meta( $page_id, '_wi_primary_surface' );
+		}
+
+		delete_transient( 'wi_fallback_pages_no_sc' );
+		if ( function_exists( 'wi_invalidate_fallback_no_sc_cache' ) ) {
+			wi_invalidate_fallback_no_sc_cache();
+		}
+		if ( function_exists( 'wi_intel_rows_cache_flush' ) ) {
+			wi_intel_rows_cache_flush();
+		}
+		if ( function_exists( 'wi_update_unlinked_sc_pages_for_post' ) ) {
+			wi_update_unlinked_sc_pages_for_post( $page_id );
+		}
+		if ( function_exists( 'wi_auto_classify_registration_pages' ) ) {
+			wi_auto_classify_registration_pages( $campaign_id );
+		}
+		if ( function_exists( 'wi_page_source_flush' ) ) {
+			wi_page_source_flush( $page_id );
+		}
+		// Die Seitenliste der Kampagne ist je Request gemerkt; nach dem Lösen der Marke muss die
+		// nächste Abfrage im selben Request (die AJAX-Antwort!) den neuen Stand lesen (dritter
+		// Durchgang). Ohne das zeigt die Antwort nach „Verknüpfung entfernen" die Seite weiter.
+		if ( function_exists( 'wi_campaign_registration_pages_memo_flush' ) ) {
+			wi_campaign_registration_pages_memo_flush( $campaign_id );
+		}
+
+		return true;
 	}
 
 	update_option( 'webinarignition_campaign_' . $campaign_id, $webinar_data );
@@ -878,6 +984,16 @@ function wi_sc_detach_registration_from_campaign( $page_id, $campaign_id ) {
 	}
 	if ( function_exists( 'wi_auto_classify_registration_pages' ) ) {
 		wi_auto_classify_registration_pages( $campaign_id );
+	}
+	// Das Urteil und die Verknüpfung sind je Request gemerkt; nach dem Koppeln muss der nächste
+	// Aufruf im selben Request den neuen Stand lesen, nicht den von vor dem Klick.
+	if ( function_exists( 'wi_page_source_flush' ) ) {
+		wi_page_source_flush( $page_id );
+	}
+	// Und die Seitenliste der Kampagne, sonst nennt die AJAX-Antwort die gelöste Seite weiter
+	// (dritter Durchgang).
+	if ( function_exists( 'wi_campaign_registration_pages_memo_flush' ) ) {
+		wi_campaign_registration_pages_memo_flush( $campaign_id );
 	}
 
 	return true;
@@ -1974,6 +2090,11 @@ function wi_ajax_bulk_sc_detach_fallback_no_sc() {
 			continue;
 		}
 		++$detached;
+		// Die Seitenliste der betroffenen Kampagne je Request vergessen, sonst zählt die Antwort
+		// (und jeder spätere Aufruf dieses Requests) die gelöste Seite weiter (dritter Durchgang).
+		if ( function_exists( 'wi_campaign_registration_pages_memo_flush' ) ) {
+			wi_campaign_registration_pages_memo_flush( $cid );
+		}
 	}
 
 	if ( function_exists( 'wi_invalidate_fallback_no_sc_cache' ) ) {
@@ -2734,9 +2855,16 @@ function wi_dashboard_intel_campaign_has_valid_default_reg( $campaign_id, $campa
  *     @type string[]    $only_problems        Multiple problem filters.
  * }
  * @return array[] Rows keyed for rendering.
+ *
+ * The result is held for 5 minutes (measured 2026-11-10: one cold run costs 2.39 s and 1.090
+ * queries for 3 rows), adjustable through the filter `wi_intel_rows_cache_ttl`, and dropped
+ * through wi_intel_rows_cache_flush() when a page or a campaign changes.
  */
 function wi_dashboard_intel_collect_rows( $args = array() ) {
 	$args = is_array( $args ) ? $args : array();
+	// Kept as handed in, so the persistent key below is built from the same arguments as the
+	// request key and two callers with the same intent hit the same entry.
+	$wi_intel_args_in = $args;
 	$exclude = array();
 	if ( ! empty( $args['exclude_campaign_ids'] ) && is_array( $args['exclude_campaign_ids'] ) ) {
 		$exclude = array_fill_keys( array_map( 'intval', $args['exclude_campaign_ids'] ), true );
@@ -2756,7 +2884,39 @@ function wi_dashboard_intel_collect_rows( $args = array() ) {
 	}
 	$only_problems = array_values( array_unique( $only_problems ) );
 
+	// Request cache (2026-11-09): the list asked for two counters and the card asked for the
+	// rows, each collecting every campaign page again. Keyed by the full argument set.
+	$wi_intel_key = function_exists( 'wi_funnel_cache_key' )
+		? 'intel|' . md5( wp_json_encode( $args ) )
+		: '';
+	if ( $wi_intel_key ) {
+		$wi_intel_hit = wi_funnel_cache_get( $wi_intel_key );
+		if ( null !== $wi_intel_hit ) {
+			return $wi_intel_hit;
+		}
+	}
+
+	// Persistent cache (2026-11-10): the collection costs 2.39 s and 1.090 queries for 3 rows,
+	// and the dashboard runs it on every page build. Held for 5 minutes, dropped by
+	// wi_intel_rows_cache_flush() when a page or a campaign is saved.
+	$wi_intel_rows_key = 'wi_intel_rows_' . md5( wp_json_encode( $wi_intel_args_in ) );
+	$wi_intel_rows_ttl = (int) apply_filters( 'wi_intel_rows_cache_ttl', 300 );
+	if ( $wi_intel_rows_ttl > 0 ) {
+		$wi_intel_rows_hit = get_transient( $wi_intel_rows_key );
+		if ( is_array( $wi_intel_rows_hit ) ) {
+			if ( $wi_intel_key ) {
+				wi_funnel_cache_get( $wi_intel_key, $wi_intel_rows_hit );
+			}
+			return $wi_intel_rows_hit;
+		}
+	}
+
 	$by_page = array();
+
+	// Marke lesen, bevor gesammelt wird: wi_intel_rows_cache_flush() setzt sie, bevor es die
+	// Transienten loescht. Ein Lauf, der davor begonnen hat (gemessen 2,39 s fuer 3 Zeilen),
+	// schriebe sonst den alten Stand nach dem Loeschen zurueck, und er gaelte wieder 5 Minuten.
+	$wi_intel_flush_at = (string) get_option( 'wi_intel_rows_flush_at', '' );
 
 	$merge_row = static function ( $page_id, $row_in ) use ( &$by_page ) {
 		$page_id = (int) $page_id;
@@ -2898,6 +3058,13 @@ function wi_dashboard_intel_collect_rows( $args = array() ) {
 		}
 	}
 
+	// Prime the post and meta cache once for the whole batch: the title fallback below and the
+	// visibility checks would otherwise cost two queries per row (measured 2026-11-09: 254 rows,
+	// 508 queries on one page load).
+	if ( ! empty( $by_page ) && function_exists( '_prime_post_caches' ) ) {
+		_prime_post_caches( array_map( 'intval', array_keys( $by_page ) ), false, true );
+	}
+
 	$rows = array_values( $by_page );
 	$out  = array();
 	foreach ( $rows as $row ) {
@@ -2906,6 +3073,13 @@ function wi_dashboard_intel_collect_rows( $args = array() ) {
 			continue;
 		}
 		if ( ! $include_drafts && $is_draft ) {
+			continue;
+		}
+		// Draft ist ein Zustand, kein Problem (Tobias 2026-11-10): eine unveröffentlichte Seite kann
+		// keinen Besucher stören. Es gibt auch keinen Entwurf, der als 404 bei Teilnehmern landet:
+		// wi_get_default_registration_page_id_for_campaign() und $wi_reg_reachable() werfen
+		// Entwürfe in jedem Zweig aus.
+		if ( ! empty( $only_problems ) && $is_draft ) {
 			continue;
 		}
 		if ( ! empty( $only_problems ) && ( empty( $row['problem'] ) || ! in_array( $row['problem'], $only_problems, true ) ) ) {
@@ -2934,8 +3108,84 @@ function wi_dashboard_intel_collect_rows( $args = array() ) {
 		}
 	);
 
+	// Die Marke hat sich waehrend des Laufs geaendert: eine Seite oder eine Kampagne wurde
+	// gespeichert und der Zwischenspeicher geleert. Dann wird nichts geschrieben, weder in den
+	// Request-Zwischenspeicher noch als Transient. Der naechste Aufruf sammelt neu.
+	if ( (string) get_option( 'wi_intel_rows_flush_at', '' ) !== $wi_intel_flush_at ) {
+		return $out;
+	}
+
+	if ( $wi_intel_key ) {
+		wi_funnel_cache_get( $wi_intel_key, $out );
+	}
+
+	// Only arrays are held, and an empty result is a valid result: it says every page is fine.
+	if ( $wi_intel_rows_ttl > 0 && is_array( $out ) ) {
+		// Transients keep no key list, so the last 20 names are kept here for the flush.
+		$wi_intel_known = get_option( 'wi_intel_rows_cache_keys', array() );
+		if ( ! is_array( $wi_intel_known ) ) {
+			$wi_intel_known = array();
+		}
+		if ( ! in_array( $wi_intel_rows_key, $wi_intel_known, true ) ) {
+			$wi_intel_known[] = $wi_intel_rows_key;
+			$wi_intel_known   = array_slice( $wi_intel_known, -20 );
+			update_option( 'wi_intel_rows_cache_keys', $wi_intel_known, false );
+		}
+		set_transient( $wi_intel_rows_key, $out, $wi_intel_rows_ttl );
+	}
 	return $out;
 }
+
+if ( ! function_exists( 'wi_intel_rows_cache_flush' ) ) {
+	/**
+	 * Drop every held intel row set.
+	 *
+	 * Transients have no key list of their own, so the names written by
+	 * wi_dashboard_intel_collect_rows() are kept in the option `wi_intel_rows_cache_keys`.
+	 * Called on a page save, on a page delete and on a campaign save, so the dashboard never
+	 * shows rows for a page that was just fixed.
+	 *
+	 * @return void
+	 */
+	function wi_intel_rows_cache_flush() {
+		// Marke vor dem Loeschen: ein Lauf, der schon sammelt, liest sie vorher und schreibt
+		// seinen alten Stand danach nicht zurueck (siehe wi_dashboard_intel_collect_rows()).
+		update_option( 'wi_intel_rows_flush_at', microtime( true ), false );
+		$keys = get_option( 'wi_intel_rows_cache_keys', array() );
+		if ( is_array( $keys ) ) {
+			foreach ( $keys as $key ) {
+				if ( is_string( $key ) && '' !== $key ) {
+					delete_transient( $key );
+				}
+			}
+		}
+		delete_option( 'wi_intel_rows_cache_keys' );
+	}
+}
+
+if ( ! function_exists( 'wi_intel_rows_cache_flush_on_save' ) ) {
+	/**
+	 * Flush after any post save or delete, except an autosave, a revision or a cron run.
+	 *
+	 * @param int $post_id Post id.
+	 * @return void
+	 */
+	function wi_intel_rows_cache_flush_on_save( $post_id ) {
+		if ( wp_is_post_autosave( $post_id ) || wp_is_post_revision( $post_id ) ) {
+			return;
+		}
+		if ( function_exists( 'wp_doing_cron' ) && wp_doing_cron() ) {
+			return;
+		}
+		wi_intel_rows_cache_flush();
+	}
+}
+add_action( 'save_post', 'wi_intel_rows_cache_flush_on_save' );
+add_action( 'deleted_post', 'wi_intel_rows_cache_flush_on_save' );
+// Campaign saves run through wi_campaign_touch_admin_saved_at() in inc/callback2.php, which sits
+// behind the `webinar_saved` action. Hooking the action here keeps this file the only one that
+// knows the intel cache exists.
+add_action( 'webinar_saved', 'wi_intel_rows_cache_flush', 99 );
 
 /**
  * Count dashboard intel rows (for list tabs).
@@ -2945,7 +3195,19 @@ function wi_dashboard_intel_collect_rows( $args = array() ) {
  */
 function wi_dashboard_intel_count_rows( $args = array() ) {
 	$rows = wi_dashboard_intel_collect_rows( $args );
-	return is_array( $rows ) ? count( $rows ) : 0;
+	if ( ! is_array( $rows ) ) {
+		return 0;
+	}
+	// Drafts zählen nicht als Problem (Tobias 2026-11-10): eine unveröffentlichte Seite kann
+	// keinen Besucher stören. Die Zeile bleibt in der Liste sichtbar, sie zählt nur nicht mit.
+	$count = 0;
+	foreach ( $rows as $row ) {
+		if ( ! empty( $row['is_draft'] ) ) {
+			continue;
+		}
+		++$count;
+	}
+	return $count;
 }
 
 /**
@@ -3181,6 +3443,10 @@ function wi_sc_unlinked_pages_admin_notice( array $exclude_campaign_ids = array(
 	wi_dashboard_intel_card(
 		array(
 			'exclude_campaign_ids' => $exclude_campaign_ids,
+			// Drafts sind ein Zustand, kein Problem (Tobias 2026-11-10): eine unveröffentlichte
+			// Seite kann keinen Besucher stören, und kein Entwurf wird als Registrierungsseite
+			// ausgeliefert. Deshalb werden Entwürfe hier eingesammelt und in
+			// wi_dashboard_intel_collect_rows() aussortiert.
 			'include_drafts'       => true,
 			'only_problem'         => 'not_linked',
 		)
@@ -3652,6 +3918,10 @@ function wi_fallback_no_sc_admin_notice( array $exclude_campaign_ids = array() )
 	wi_dashboard_intel_card(
 		array(
 			'exclude_campaign_ids' => $exclude_campaign_ids,
+			// Drafts sind ein Zustand, kein Problem (Tobias 2026-11-10), siehe
+			// wi_sc_unlinked_pages_admin_notice(): eingesammelt, in
+			// wi_dashboard_intel_collect_rows() aussortiert, außer der Entwurf bricht eine
+			// veröffentlichte Kampagne.
 			'include_drafts'       => true,
 			'only_problems'        => array( 'no_shortcode', 'no_countdown' ),
 		)
