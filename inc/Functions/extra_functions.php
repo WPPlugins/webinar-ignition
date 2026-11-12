@@ -4256,12 +4256,16 @@ function wi_get_live_chat_status_display( $webinar_data ) {
 	if ( is_object( $webinar_data ) && isset( $webinar_data->webinar_qa ) ) {
 		$qa_type = trim( (string) $webinar_data->webinar_qa );
 	}
+	/* Die Plakette traegt weisse Schrift. Transluzente Flaechen (rgba 0.5 - 0.55) wurden auf
+	   dem cremefarbenen Grund so hell, dass "Chat: ON" weiss auf weiss stand (gemessen
+	   2026-11-12: 1,00:1, nur noch ein leerer Kasten). Jetzt drei feste, deckende Status-
+	   Toene, auf denen weiss mindestens 4,5:1 erreicht: grau 5,1, gruen 5,4, bernstein 6,3. */
 	if ( 'chat' !== $qa_type ) {
 		return array(
 			'state' => 'off',
 			'label' => __( 'Chat: Off', 'webinar-ignition' ),
 			'tip'   => __( 'Chat Q&A not selected in webinar settings.', 'webinar-ignition' ),
-			'bg'    => 'rgba(158,158,158,0.55)',
+			'bg'    => '#6b6f75',
 		);
 	}
 	$webinar_id = ( is_object( $webinar_data ) && isset( $webinar_data->id ) ) ? (int) $webinar_data->id : 0;
@@ -4271,14 +4275,14 @@ function wi_get_live_chat_status_display( $webinar_data ) {
 			'state' => 'onshow',
 			'label' => __( 'Chat: ON&Show', 'webinar-ignition' ),
 			'tip'   => __( 'Chat is enabled and visible to attendees in the live room.', 'webinar-ignition' ),
-			'bg'    => 'rgba(76,175,80,0.5)',
+			'bg'    => '#0f7a3d',
 		);
 	}
 	return array(
 		'state' => 'on',
 		'label' => __( 'Chat: ON', 'webinar-ignition' ),
 		'tip'   => __( 'Chat Q&A is selected; sidebar may be hidden in the live room.', 'webinar-ignition' ),
-		'bg'    => 'rgba(255,193,7,0.55)',
+		'bg'    => '#8a5300',
 	);
 }
 

@@ -187,7 +187,11 @@ if ( ! function_exists( 'wi_agent_rail_optin_card' ) ) {
 		}
 
 		$current_user = wp_get_current_user();
-		$admin_email  = ( $current_user instanceof WP_User ) ? $current_user->user_email : '';
+		// Die Adresse, an die Freemius wirklich geschickt hat (Tobias 2026-11-12): nach dem
+		// Eintragen ueber die Karte ist das nicht die Profiladresse.
+		$admin_email  = function_exists( 'wi_optin_confirmation_email' )
+			? wi_optin_confirmation_email()
+			: ( ( $current_user instanceof WP_User ) ? $current_user->user_email : '' );
 
 		if ( ! empty( $state['pending'] ) && empty( $state['pending_dismissed'] ) ) {
 			// Pending confirmation — reuse the pending-banner copy and the existing resend

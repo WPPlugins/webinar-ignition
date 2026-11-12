@@ -44,6 +44,9 @@
 	cursor: pointer;
 	background-color: var( --wi-fea-brand );
 	color: #ffffff;
+	/* Ohne diese Zeile uebermalte die von der Seite geerbte Fuellfarbe das weisse color.
+	 * Auf der Live-Konsole stand der Stift dadurch braun auf Orange (gemessen 2026-11-12). */
+	-webkit-text-fill-color: currentColor;
 	font-size: 24px;
 	line-height: 1;
 	display: flex;

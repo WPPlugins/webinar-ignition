@@ -250,7 +250,11 @@ if ( webinarignition_fs()->is_anonymous() ) {
 <?php if ( $show_pending_banner ) : ?>
 	<?php
 		$current_dash_user = wp_get_current_user();
-		$admin_email_raw  = ($current_dash_user instanceof WP_User) ? $current_dash_user->user_email : null;
+		// Die Adresse, an die Freemius wirklich geschickt hat (Tobias 2026-11-12): nach dem
+		// Eintragen ueber die Karte ist das nicht die Profiladresse.
+		$admin_email_raw  = function_exists( 'wi_optin_confirmation_email' )
+			? wi_optin_confirmation_email()
+			: ( ( $current_dash_user instanceof WP_User ) ? $current_dash_user->user_email : null );
 		$wi_fs_resend_message = function_exists( 'wi_freemius_resend_confirmation_message' ) ? wi_freemius_resend_confirmation_message( $admin_email_raw ) : '';
 		$dismiss_url = function_exists( 'wi_optin_pending_ui_dismiss_url' )
 			? wi_optin_pending_ui_dismiss_url()

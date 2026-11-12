@@ -98,6 +98,11 @@ function wi_freemius_handle_resend_confirmation() {
 		remove_filter( 'send_email_change_email', '__return_false' );
 	}
 
+	// Die Adresse, an die Freemius wirklich schickt, merken (Tobias 2026-11-12): die Karte und
+	// das Banner im Zustand "Bestaetigung unterwegs" nennen danach diese Adresse und nicht mehr
+	// die Profiladresse, die der Host nicht oeffnen kann.
+	update_option( 'wi_optin_confirmation_email', $email, false );
+
 	if ( function_exists( 'webinarignition_fs' ) ) {
 		$fs     = webinarignition_fs();
 		$target = wi_freemius_resend_needs_sdk_action( $fs, $email );

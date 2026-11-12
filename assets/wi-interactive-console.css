@@ -157,14 +157,15 @@
 	letter-spacing: .04em;
 	text-transform: uppercase;
 	color: #fff;
-	background: #e64f1d;
+	/* 2026-11-12: auf hellem Flammen-Orange stand weiss bei 3,82:1, jetzt 4,79:1. */
+	background: #cc4318;
 	border-radius: 3px;
 	padding: 2px 7px;
 	margin-right: 8px;
 }
 
 .wi-prompter-beat.wi-prompter-fired .wi-prompter-beat-label {
-	background: #46b450;
+	background: #1e7a37;
 }
 
 .wi-prompter-beat.wi-prompter-beat-slide .wi-prompter-beat-label {
@@ -176,7 +177,7 @@
 }
 
 .wi-prompter-beat.wi-prompter-beat-thumbs .wi-prompter-beat-label {
-	background: #2c8a5c;
+	background: #26774f;
 }
 
 .wi-prompter-beat-text {
@@ -373,7 +374,7 @@
 }
 .wi-prompter-follow-toggle input[type="checkbox"]:checked,
 .wi-prompter-wordmark-toggle input[type="checkbox"]:checked {
-	background: #46b450;
+	background: #e64f1d;
 }
 .wi-prompter-follow-toggle input[type="checkbox"]:checked::after,
 .wi-prompter-wordmark-toggle input[type="checkbox"]:checked::after {
@@ -1253,28 +1254,32 @@ body.wi-prompter-resizing iframe { pointer-events: none; }
    specific than .wi-prompter-mic.is-active, so the mic stayed brand-red in every state — the
    button looked "on" while the microphone was off. Measured on QA 2026-11-07. The four states
    are re-asserted here with the same id in the selector so they win, and only the error state
-   keeps red. The room strip (no body id) is unaffected and uses the plain rules above. */
-body#webinarignition_console .wi-prompter-mic {
+   keeps red. The room strip (no body id) is unaffected and uses the plain rules above.
+   2026-11-12: the same generic rule also forced the mic's TEXT to white, which made the icon
+   and "Mic off" invisible on the white button (measured 1.00:1 - an empty white box). The
+   toolbar class in the selector now wins on the text as well, and the states below keep their
+   own colour. */
+body#webinarignition_console .wi-prompter-toolbar .wi-prompter-mic {
 	background: #fff !important;
 	border-color: #c3c4c7 !important;
 	color: #50575e !important;
 }
-body#webinarignition_console .wi-prompter-mic:hover {
+body#webinarignition_console .wi-prompter-toolbar .wi-prompter-mic:hover {
 	background: #f0f0f1 !important;
 	border-color: #8c8f94 !important;
 }
-body#webinarignition_console .wi-prompter-mic.is-loading {
+body#webinarignition_console .wi-prompter-toolbar .wi-prompter-mic.is-loading {
 	background: #fdf6e9 !important;
 	border-color: #dba617 !important;
 	color: #8a5300 !important;
 }
-body#webinarignition_console .wi-prompter-mic.is-active,
-body#webinarignition_console .wi-prompter-mic.is-active:hover {
+body#webinarignition_console .wi-prompter-toolbar .wi-prompter-mic.is-active,
+body#webinarignition_console .wi-prompter-toolbar .wi-prompter-mic.is-active:hover {
 	background: #0f7a3d !important;
 	border-color: #0f7a3d !important;
 	color: #fff !important;
 }
-body#webinarignition_console .wi-prompter-mic.is-error {
+body#webinarignition_console .wi-prompter-toolbar .wi-prompter-mic.is-error {
 	background: #d63638 !important;
 	border-color: #d63638 !important;
 	color: #fff !important;
@@ -1324,7 +1329,8 @@ body#webinarignition_console .wi-prompter-mic.is-error {
 	transition: transform .15s ease;
 }
 .wi-prompter-fireline-toggle input[type="checkbox"]:checked {
-	background: #46b450;
+	/* Marke statt Status-Gruen: derselbe Schalter wie auf der Konsole (Tobias 2026-11-12). */
+	background: #e64f1d;
 }
 .wi-prompter-fireline-toggle input[type="checkbox"]:checked::after {
 	transform: translateX(14px);
@@ -1867,4 +1873,130 @@ body#webinarignition_console .wi-prompter-mic.is-error {
 .wi-console-event-tz b {
 	font-weight: 600;
 	color: #333;
+}
+
+/* =====================================================================
+ * Teleprompter in der Konsole, kleine Displays (Tobias 2026-11-12)
+ *
+ *    Gemessen bei 390px: Buehne war "auto auto" mit Werkzeugen in Spalte 1
+ *    und Titel + Prev/Trigger/Next in Spalte 2. Die Werkzeugleiste braucht
+ *    aber die ganze Breite, also schoben sich Titel und Knoepfe uebereinander
+ *    (Startkit ueber Titel, Mikro ueber Auswahl, Groessenregler ueber Knoepfe).
+ *    Hier: eine Spalte, klare Reihenfolge, alles in Seitenbreite.
+ *    Nur die Konsolen-Tuer (--room bleibt der Raum-Streifen).
+ * ===================================================================== */
+@media screen and (max-width: 782px) {
+	.wi-prompter-tab:not(.wi-prompter-tab--room).wi-prompter-mode-reading .wi-prompter-stage {
+		grid-template-columns: minmax(0, 1fr);
+		row-gap: 8px;
+	}
+
+	.wi-prompter-tab:not(.wi-prompter-tab--room).wi-prompter-mode-reading .wi-prompter-title {
+		grid-column: 1;
+		grid-row: 1;
+		justify-self: start;
+		width: 100%;
+	}
+
+	.wi-prompter-tab:not(.wi-prompter-tab--room).wi-prompter-mode-reading .wi-prompter-toolbar {
+		grid-column: 1;
+		grid-row: 2;
+		display: grid;
+		/* "Load launch kit script" bekommt den Platz, "Edit" nur seine Breite
+		 * (Tobias 2026-11-12: links breit, rechts schmal, beide in EINER Zeile). */
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 8px;
+		width: 100%;
+		max-width: 100%;
+	}
+
+	/* Mikrofon + Sprache und der Groessenregler brauchen die volle Breite. */
+	.wi-prompter-toolbar .wi-prompter-speech,
+	.wi-prompter-toolbar .wi-prompter-fontsize {
+		grid-column: 1 / -1;
+	}
+	.wi-prompter-toolbar .wi-prompter-speech {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.wi-prompter-toolbar #wiPrompterLang {
+		flex: 1 1 auto;
+		min-width: 0;
+		max-width: 100%;
+	}
+	.wi-prompter-toolbar .wi-prompter-fontsize {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: 100%;
+	}
+	.wi-prompter-toolbar .wi-prompter-fontsize-range {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+	.wi-prompter-toolbar .wi-prompter-fireline-toggle,
+	.wi-prompter-toolbar .wi-prompter-follow-toggle,
+	.wi-prompter-toolbar .wi-prompter-wordmark-toggle {
+		justify-content: flex-start;
+		min-width: 0;
+	}
+
+	.wi-prompter-tab:not(.wi-prompter-tab--room).wi-prompter-mode-reading .wi-prompter-touch-controls {
+		grid-column: 1;
+		grid-row: 3;
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 6px;
+		justify-self: stretch;
+		width: 100%;
+	}
+	.wi-prompter-tab:not(.wi-prompter-tab--room).wi-prompter-mode-reading .wi-prompter-touch-controls .button,
+	.wi-prompter-tab:not(.wi-prompter-tab--room).wi-prompter-mode-reading .wi-prompter-touch-controls button {
+		width: 100%;
+		margin: 0;
+	}
+
+	.wi-prompter-tab:not(.wi-prompter-tab--room).wi-prompter-mode-reading .wi-prompter-editor-area {
+		grid-row: 4;
+		justify-self: stretch;
+		width: 100%;
+	}
+	.wi-prompter-tab:not(.wi-prompter-tab--room).wi-prompter-mode-reading #wiPrompterSttStatus {
+		grid-row: 5;
+		justify-self: stretch;
+	}
+	.wi-prompter-tab:not(.wi-prompter-tab--room).wi-prompter-mode-reading #wiPrompterHeard {
+		grid-row: 6;
+		justify-self: stretch;
+	}
+
+	.wi-prompter-tab:not(.wi-prompter-tab--room) .wi-prompter-view {
+		min-height: 240px;
+	}
+	/* Ziehgriffe sind am Finger nicht bedienbar und lagen ueber dem Text. */
+	.wi-prompter-tab:not(.wi-prompter-tab--room) .wi-prompter-resize {
+		display: none;
+	}
+}
+
+/* Knopf "Load launch kit script": der Text lief mobil aus dem 30px-Kasten
+ * (Startkit ueber den Titel). Seit dem 2026-11-12 bekommt er die breite Spalte
+ * und bleibt in EINER Zeile; "Edit" daneben nimmt nur seine eigene Breite. */
+@media screen and (max-width: 782px) {
+	.wi-prompter-tab:not(.wi-prompter-tab--room) .wi-prompter-toolbar #wiPrompterLoadKit {
+		height: auto;
+		min-height: 32px;
+		line-height: 1.25;
+		padding: 6px 10px;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		text-align: center;
+		justify-self: stretch;
+	}
+	.wi-prompter-toolbar .wi-prompter-mic {
+		flex: none;
+		white-space: nowrap;
+	}
 }

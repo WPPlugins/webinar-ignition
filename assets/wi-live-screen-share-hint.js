@@ -145,6 +145,15 @@
 		}
 	}
 
+	// Wegklicken und merken gilt fuer jeden Fall, auch fuer den asynchronen Android-Weg und fuer
+	// den Ton-Hinweis. Deshalb haengt der Zuhoerer VOR allen Verzweigungen: am 12.11. gemessen,
+	// dass der Kasten im Ton-Fall sonst nicht zu schliessen war (display blieb flex).
+	close.addEventListener('click', function () {
+		box.classList.remove('is-shown');
+		box.hidden = true;
+		remember();
+	});
+
 	if (canShare) {
 		// Teilen funktioniert hier (Host-Entscheidung 03.11.2026: kein Test-Knopf mehr).
 		// Seit 10.11.2026 bleibt eine Frage: kommt beim Teilen auch Ton mit? Das kann nur
@@ -206,13 +215,6 @@
 			canvas.innerHTML = svg;
 		}
 	}
-
-	// Wegklicken und merken gilt fuer jeden Fall, auch fuer den asynchronen Android-Weg.
-	close.addEventListener('click', function () {
-		box.classList.remove('is-shown');
-		box.hidden = true;
-		remember();
-	});
 
 	// iOS zuerst: jeder iOS-Browser ist WebKit, getDisplayMedia gibt es erst ab iOS 27. Darunter
 	// hilft nur Spiegeln auf einen Rechner, der Play-Store-Code waere auf iOS sinnlos.

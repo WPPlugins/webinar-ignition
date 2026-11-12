@@ -241,13 +241,21 @@ if ( ! function_exists( 'wi_agent_ask_bootstrap' ) ) {
 <script>
 ( function () {
 	var TARGET = <?php echo wp_json_encode( $target ); ?>;
-	function feaAsk( prompt ) {
-		if ( ! prompt ) { return; }
+	// Tobias 2026-11-12: der Mini muss auf DIESER Seite aufgehen, nicht im Studio.
+	// Der Grund fuer die alte Ausweichung war eine Wettlaufsituation, kein fehlender Mini:
+	// die Hinweis-Links stehen im Seiteninhalt, das Mini-Markup kommt erst im Footer
+	// (wp_footer, Prioritaet 99). Ein Tipp in diesem Fenster fand #wi-fea-input noch nicht,
+	// der Link lief auf seinen #wi-ask-Anker, und der 500-ms-Lauf unten schickte die Seite
+	// ins wp-admin. Deshalb: immer preventDefault, und auf das Mini warten statt springen.
+	var WAIT_MS = 3000, STEP_MS = 100;
+	function withInput( cb, onFail, waited ) {
+		waited = waited || 0;
 		var input = document.getElementById( 'wi-fea-input' );
-		if ( ! input ) {
-			window.location.href = TARGET + '#wi-ask=' + encodeURIComponent( prompt );
-			return;
-		}
+		if ( input ) { cb( input ); return; }
+		if ( waited >= WAIT_MS ) { onFail(); return; }
+		window.setTimeout( function () { withInput( cb, onFail, waited + STEP_MS ); }, STEP_MS );
+	}
+	function fillAndOpen( input, prompt ) {
 		var panel = document.getElementById( 'wi-fea-panel' );
 		var fab = document.getElementById( 'wi-fea-fab' );
 		if ( panel && panel.hidden && fab ) { fab.click(); }
@@ -258,20 +266,37 @@ if ( ! function_exists( 'wi_agent_ask_bootstrap' ) ) {
 			input.setSelectionRange( prompt.length, prompt.length );
 		} catch ( e ) { /* ignore */ }
 	}
+	function feaAsk( prompt ) {
+		if ( ! prompt ) { return; }
+		withInput( function ( input ) {
+			fillAndOpen( input, prompt );
+		}, function () {
+			// Erst wenn das Mini nach 3 s wirklich nicht da ist, ist die Uebergabe ehrlich.
+			window.location.href = TARGET + '#wi-ask=' + encodeURIComponent( prompt );
+		} );
+	}
 	window.wiFeaAsk = window.wiFeaAsk || feaAsk;
 	document.addEventListener( 'click', function ( ev ) {
 		var a = ev.target && ev.target.closest ? ev.target.closest( 'a[data-wi-ask]' ) : null;
 		if ( ! a ) { return; }
-		if ( document.getElementById( 'wi-fea-input' ) ) {
-			ev.preventDefault();
-			window.wiFeaAsk( a.getAttribute( 'data-wi-ask' ) || '' );
-		}
+		// Immer abfangen: ohne preventDefault laeuft der Link auf den Anker und die Seite
+		// landet beim naechsten Laden im Studio, obwohl der Mini hier steht.
+		ev.preventDefault();
+		window.wiFeaAsk( a.getAttribute( 'data-wi-ask' ) || '' );
 	} );
 	try {
 		var m = /[#&]wi-ask=([^&]+)/.exec( window.location.hash || '' );
 		if ( m ) {
 			var p = decodeURIComponent( m[ 1 ].replace( /\+/g, ' ' ) );
-			window.setTimeout( function () { window.wiFeaAsk( p ); }, 500 );
+			window.setTimeout( function () {
+				withInput( function ( input ) {
+					fillAndOpen( input, p );
+					// Anker aus der Adresse nehmen, sonst fuellt ein Neuladen dieselbe Frage erneut.
+					try {
+						history.replaceState( null, '', window.location.pathname + window.location.search );
+					} catch ( e ) { /* ignore */ }
+				}, function () {} );
+			}, 300 );
 		}
 	} catch ( e ) { /* ignore */ }
 } )();

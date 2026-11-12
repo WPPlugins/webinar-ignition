@@ -206,8 +206,8 @@ if ( ! function_exists( 'wi_load_tawkto_support' ) ) {
 
 		$support_url = 'https://webinarignition.tawk.help/';
 
-		$wi_tawk_orange       = '#ff7000';
-		$wi_tawk_orange_hover = '#e56600';
+		$wi_tawk_orange       = '#cc4318';
+		$wi_tawk_orange_hover = '#ba3f17';
 		$wi_tawk_orange_text  = '#ffffff';
 
 		$nudge_room_widget = ! is_admin() && wi_tawk_is_webinar_room_surface();

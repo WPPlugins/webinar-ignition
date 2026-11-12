@@ -986,6 +986,9 @@ if ( ! function_exists( 'wi_agent_site_mark_verified' ) ) {
 
 		wi_ai_relay_gate_clear();
 		wi_ai_relay_token_invalidate();
+		// Die gemerkte Bestaetigungsadresse ist mit der Verbindung erledigt (Tobias 2026-11-12):
+		// ein spaeterer Opt-in zeigt seine eigene Adresse, nicht die von vorher.
+		delete_option( 'wi_optin_confirmation_email' );
 		if ( function_exists( 'wi_agent_optin_funnel_done' ) ) {
 			wi_agent_optin_funnel_done();
 		}

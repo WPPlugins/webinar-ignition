@@ -4,7 +4,7 @@ Tags: live webinar, meeting, webinar, webinar registration, video conference, ev
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.27.125
+Stable tag: 4.27.136
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -352,13 +352,57 @@ Emails from WebinarIgnition come in three kinds. Transactional emails (confirmat
 
 == CHANGELOG ==
 
+= 4.27.136, 12. November 2026 =
+
+* Raum-Hinweis: Kasten im Ton-Fall war nicht schliessbar, Schliessen-Knopf haengt jetzt vor allen Verzweigungen
+
+= 4.27.135, 12. November 2026 =
+
+* Bestaetigungskarte nennt die Adresse der Mail, Feld zum erneuten Senden damit vorbelegt
+
+= 4.27.134, 12. November 2026 =
+
+* Bestaetigungskarte nennt die Adresse, an die die Mail ging, Feld zum erneuten Senden damit vorbelegt
+
+= 4.27.133, 12. November 2026 =
+
+* Bestaetigungskarte nennt die Adresse der Mail, Feld zum erneuten Senden damit vorbelegt
+
+= 4.27.132, 12. November 2026 =
+
+* Bestaetigungskarte nennt die Adresse der Mail, Feld zum erneuten Senden damit vorbelegt
+
+= 4.27.131, 12. November 2026 =
+
+* Live-Raum: cta_live_push_missing erreicht das Host-Fenster, Frontend-Texte aus einer Quelle
+
+= 4.27.130, 12. November 2026 =
+
+* Live-Konsole: weisse Schrift ist auf jeder farbigen Flaeche wieder lesbar (Kacheln, Status-Plakette, aktive Reiter, abgeschaltetes Replay, Marken im Teleprompter), Ueberschriften und der Meeting-Knopf stehen in einem Orange, auf dem die Schrift lesbar bleibt
+
+* Live-Konsole am Handy: die Teleprompter-Werkzeugleiste steht in einer Zeile und das Mikrofon ist wieder sichtbar, copy und delete stehen immer nebeneinander
+
+= 4.27.128, 12. November 2026 =
+
+* Sprachen: 46 Texte der Seitenbau-Ansicht, Nachschliff tr zh hu bg
+
+= 4.27.127, 12. November 2026 =
+
+* Sprachen: 46 Texte der Seitenbau-Ansicht in 26 Sprachen, Vorlage aus dem Code
+
+= 4.27.126, 12. November 2026 =
+
+* Live-Konsole: weisse Schrift auf jeder orangen Flaeche (auch im aktiven Zustand), Reiter mit gleichem Symbolabstand, Ueberschriften in der Systemschrift wie die Einstellungen, doppelte Linien entfernt, Hinweis-Link oeffnet den Mini auf der Seite, Teleprompter auf dem Handy aufgeraeumt, Teilnehmer-Tabelle wischt im Kasten, Luft unten fuer die Icons
+
+* Sprachen: Hinweis auf ausgefallenen Relay-Push in 26 Sprachen uebersetzt
+
 = 4.27.125, 12. November 2026 =
 
 * Die Verbinden-Karte sagt jetzt "with AI help that shows up when you need it". Nach dem Verbinden antwortet die KI sofort, statt die Karte noch einmal zu zeigen. Auf einer Testseite fragt die Karte nicht mehr nach einer anderen Adresse.
 
 = 4.27.124, 12. November 2026 =
 
-* Die Verbinden-Karte sagt jetzt "with AI help that shows up when you need it". Nach dem Verbinden antwortet die KI sofort, statt die Karte noch einmal zu zeigen. Auf einer Testseite fragt die Karte nicht mehr nach einer anderen Adresse.
+* Opt-in-Karte sagt 'with AI help', Sandbox-Liste leer und Token je Kennung mit drin
 
 = 4.27.123, 12. November 2026 =
 

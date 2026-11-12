@@ -32,9 +32,21 @@ if ( $wi_connect_user instanceof WP_User && '' !== (string) $wi_connect_user->us
 	$wi_connect_email = (string) $wi_connect_user->user_email;
 }
 
+// Nach dem Eintragen ueber die Karte gilt die dort eingetragene Adresse (Tobias 2026-11-12):
+// dorthin ging die Mail, die Profiladresse ist dann die falsche, und der Host sucht im
+// falschen Postfach.
+$wi_connect_email_known = false;
+if ( function_exists( 'wi_optin_confirmation_email' ) ) {
+	$wi_connect_stored = wi_optin_confirmation_email();
+	if ( '' !== $wi_connect_stored ) {
+		$wi_connect_email       = $wi_connect_stored;
+		$wi_connect_email_known = true;
+	}
+}
+
 // Steht die Installation schon, ist die Freemius-Adresse die Wahrheit: das WP-Profil kann
 // noch die alte Adresse tragen, weil der Opt-in sie bewusst nicht ueberschreibt.
-if ( ! empty( $wi_connect_mode ) && 'pending' === $wi_connect_mode && function_exists( 'webinarignition_fs' ) ) {
+if ( ! $wi_connect_email_known && ! empty( $wi_connect_mode ) && 'pending' === $wi_connect_mode && function_exists( 'webinarignition_fs' ) ) {
 	$wi_connect_fs = webinarignition_fs();
 	if ( is_object( $wi_connect_fs ) && method_exists( $wi_connect_fs, 'get_user' ) ) {
 		$wi_connect_fs_user = $wi_connect_fs->get_user();

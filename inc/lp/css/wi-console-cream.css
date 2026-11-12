@@ -25,19 +25,37 @@ body#webinarignition_console {
 	/* Die Konsole erbte eine weisse Schriftfarbe und malte sie auf den cremefarbenen Grund.
 	   Jedes Element ohne eigene Farbe war damit unsichtbar (gemessen 2026-11-08: Body
 	   rgb(255,255,255) auf #f9f6ee, zum Beispiel "Send confirmation email" und die
-	   Zeitzonen-Vorschlaege). Die Grundfarbe ist Tinte, text-fill folgt mit, weil es die
-	   color-Angabe sonst uebermalen kann. Elemente auf farbigen Flaechen setzen ihre Farbe
-	   weiterhin selbst. */
+	   Zeitzonen-Vorschlaege). Die Grundfarbe ist Tinte.
+
+	   2026-11-12: text-fill stand hier auf Tinte und wurde damit an JEDES Kind vererbt. Weil
+	   -webkit-text-fill-color beim Malen ueber color gewinnt (auch ueber color !important),
+	   blieb auf jeder farbigen Flaeche das weisse color unsichtbar: "Create New CTA", "Save",
+	   der aktive Reiter und der Stift unten rechts waren braun auf Flamme (gemessen 3,38:1).
+	   Darum steht hier currentColor: jede Stelle nimmt ihre EIGENE color, weiss bleibt weiss. */
 	color: var(--wi-ink);
-	-webkit-text-fill-color: var(--wi-ink);
+	-webkit-text-fill-color: currentColor;
+	/* Systemschrift wie auf der Einstellungen-Seite (wp-admin setzt denselben Stapel).
+	   Vorher Helvetica aus stream.css, dadurch sah die Konsole wie ein eigenes Produkt aus. */
+	--wi-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	font-family: var(--wi-font);
 	--wi-cream: #f9f6ee;
 	--wi-cream-2: #fdfbf6;
 	--wi-cream-3: #f3ede0;
 	--wi-cream-line: rgba(230, 79, 29, 0.16);
 	--wi-brand: #e64f1d;
 	--wi-brand-10: #ba3f17;
+	--wi-brand-20: #8d3011;
+	/* Knopf-Orange, eine Spur tiefer als das Marken-Orange: weisse Schrift erreicht darauf
+	   4,79:1 (WCAG AA) statt 3,82:1. Flaechen, Reiter und Linien bleiben bei --wi-brand. */
+	--wi-brand-btn: #cc4318;
 	--wi-ink: #3c2f26;
 	--wi-ink-soft: #6b5c50;
+}
+
+/* Weisse Schrift auf farbigen Flaechen: die Fuellfarbe folgt der color des Elements.
+ * Ohne diese Zeile uebermalte die von oben geerbte Fuellfarbe jedes color: #fff. */
+body#webinarignition_console * {
+	-webkit-text-fill-color: currentColor;
 }
 
 /* Kopf + Grundflaeche cremig */
@@ -377,17 +395,34 @@ body#webinarignition_console .dash-block-4 {
 	color: #fff !important;
 }
 
-/* --- Primaere Knoepfe (Send, Create New CTA, Save, Launch kit) --- */
+/* --- Primaere Knoepfe (Send, Create New CTA, Save, Launch kit) ---
+ * 2026-11-12: Knopf-Orange ist eine Spur tiefer (--wi-brand-btn), damit die weisse
+ * Schrift 4,79:1 erreicht. Geometrie wie auf der Einstellungen-Seite: 3px Radius,
+ * 30px hoch, 13px Schrift. */
 body#webinarignition_console .btn-primary {
-	background-color: var(--wi-brand) !important;
+	background-color: var(--wi-brand-btn) !important;
 	border-color: var(--wi-brand-10) !important;
 	color: #fff !important;
 	background-image: none !important;
+	border-radius: 3px !important;
+	font-size: 13px;
+	font-weight: 600;
+	min-height: 30px;
+	padding: 0 12px;
+	line-height: 1;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
 }
 body#webinarignition_console .btn-primary:hover,
 body#webinarignition_console .btn-primary:focus {
 	background-color: var(--wi-brand-10) !important;
 	border-color: var(--wi-brand-20) !important;
+	color: #fff !important;
+}
+body#webinarignition_console .btn-primary:active {
+	background-color: var(--wi-brand-20) !important;
 }
 
 /* --- Sekundaere/info Knoepfe (copy, Export CSV, Zurueck/Weiter) ---
@@ -513,12 +548,14 @@ body#webinarignition_console table {
  *    eigenes Console-CSS statt Uebernahme).
  * ===================================================================== */
 
-/* Primaere Aktion (Create New CTA, Send, Launch kit): Flammen-Orange */
+/* Primaere Aktion (Create New CTA, Send, Launch kit): Knopf-Orange (--wi-brand-btn,
+ * 4,79:1 mit weisser Schrift). Weisse Schrift wird hier ausdruecklich als Fuellfarbe
+ * gesetzt, damit keine geerbte Regel sie uebermalen kann. */
 body#webinarignition_console .button,
 body#webinarignition_console button,
 body#webinarignition_console .button.primary,
 body#webinarignition_console input[type="submit"] {
-	background-color: var(--wi-brand) !important;
+	background-color: var(--wi-brand-btn) !important;
 	border-color: var(--wi-brand-10) !important;
 	color: #fff !important;
 	background-image: none !important;
@@ -531,12 +568,13 @@ body#webinarignition_console .button:focus,
 body#webinarignition_console button:focus {
 	background-color: var(--wi-brand-10) !important;
 	border-color: var(--wi-brand-20) !important;
+	color: #fff !important;
 }
 
 /* "success"-Knoepfe (Save) waren gruen -> Flamme wie jeder Primaer-Knopf */
 body#webinarignition_console .button.success,
 body#webinarignition_console button.success {
-	background-color: var(--wi-brand) !important;
+	background-color: var(--wi-brand-btn) !important;
 	border-color: var(--wi-brand-10) !important;
 	color: #fff !important;
 }
@@ -544,6 +582,7 @@ body#webinarignition_console button.success {
 body#webinarignition_console .button.success:hover,
 body#webinarignition_console button.success:hover {
 	background-color: var(--wi-brand-10) !important;
+	color: #fff !important;
 }
 
 /* Sekundaer-Knoepfe (Export CSV, Zurueck, Get Order Code): creme, dunkle Schrift */
@@ -565,10 +604,12 @@ body#webinarignition_console button.alert {
 	color: #fff !important;
 }
 
-/* Rundungen vereinheitlichen (Auftrag A4): gleicher Radius auf allen Knoepfen */
+/* Rundungen vereinheitlichen (Auftrag A4): gleicher Radius auf allen Knoepfen.
+ * 2026-11-12: 3px wie auf der Einstellungen-Seite statt 6px, damit beide Seiten
+ * wie ein Produkt wirken. */
 body#webinarignition_console .button,
 body#webinarignition_console button {
-	border-radius: 6px !important;
+	border-radius: 3px !important;
 }
 
 /* =====================================================================
@@ -1207,4 +1248,368 @@ body#webinarignition_console .wi-console-leads-utm-reset {
 body#webinarignition_console .wi-console-leads-utm-reset:hover {
 	color: #8f3613 !important;
 	text-decoration: none;
+}
+
+/* =====================================================================
+ * 9. Letzte Lesbarkeits- und Aufraeumrunde (Tobias 2026-11-12)
+ *
+ *    Gemessen auf der Konsole, nicht geschaetzt:
+ *      .statsDashbord  border-top/bottom 3px   -> die zwei dicken Striche
+ *                      um "Live-Konsole Dashboard"
+ *      .topArea        border-bottom 1px +
+ *      .mainWrapper    border-top 1px          -> eine 2px-Kante unter dem Kopf
+ *      .cb-enable      Hintergrund switch.gif  -> "On" war gruen, Text braun
+ *      .live_webinar_ctas_position_label.active color #111 auf Orange
+ *      Editor-Werkzeugleiste: Icon-Farbe dunkel auf orangem Knopf
+ * ===================================================================== */
+
+/* Keine dicken Striche mehr um die Ueberschrift und keine doppelte Kante
+ * unter dem Kopf. Eine Linie pro Schnitt reicht, wie auf der Einstellungen-Seite. */
+body#webinarignition_console .statsDashbord {
+	border-width: 0 !important;
+}
+body#webinarignition_console .mainWrapper {
+	border-top: 0 !important;
+}
+
+/* --- On/Off in Marken-Orange -------------------------------------------
+ * Die alten Schalter kommen aus switch.gif (gruen/grau) und werden von der
+ * Bilddatei gefaerbt. Bild aus, Flaeche in Orange, Text weiss. Aus bleibt
+ * creme mit dunkler Schrift, damit man den Zustand ohne Farbunterscheidung
+ * lesen kann (WCAG: nicht nur Farbe). */
+body#webinarignition_console .cb-enable,
+body#webinarignition_console .cb-disable,
+body#webinarignition_console .cb-enable span,
+body#webinarignition_console .cb-disable span {
+	background-image: none !important;
+	border-radius: 3px;
+	line-height: 30px;
+}
+body#webinarignition_console .cb-enable,
+body#webinarignition_console .cb-enable.selected {
+	background-color: var(--wi-brand-btn) !important;
+	border: 1px solid var(--wi-brand-10) !important;
+}
+body#webinarignition_console .cb-enable span,
+body#webinarignition_console .cb-enable.selected span {
+	color: #fff !important;
+	background-image: none !important;
+}
+body#webinarignition_console .cb-disable,
+body#webinarignition_console .cb-disable.selected {
+	background-color: var(--wi-cream-3) !important;
+	border: 1px solid var(--wi-cream-line) !important;
+}
+body#webinarignition_console .cb-disable span,
+body#webinarignition_console .cb-disable.selected span {
+	color: var(--wi-ink) !important;
+	background-image: none !important;
+}
+
+/* --- Gewaehlte Position (Overlay / Sidebar) ----------------------------
+ * Der Grund war orange, die Schrift stand auf #111 (gemessen). */
+body#webinarignition_console .live_webinar_ctas_position_label.active,
+body#webinarignition_console .live_webinar_ctas_alignment_label.active {
+	background-color: var(--wi-brand-btn) !important;
+	border-color: var(--wi-brand-10) !important;
+	color: #fff !important;
+}
+
+/* --- Editor-Werkzeugleiste (Klassischer Editor) ------------------------
+ * Die Knoepfe traegt die Konsole orange ein, die Symbole blieben dunkel.
+ * Weisse Symbole und weisse Beschriftung, damit jedes Werkzeug lesbar ist. */
+body#webinarignition_console .mce-btn,
+body#webinarignition_console .mce-btn button,
+body#webinarignition_console .mce-btn .mce-ico,
+body#webinarignition_console .mce-btn .mce-txt,
+body#webinarignition_console .mce-btn i,
+body#webinarignition_console .mce-btn small,
+body#webinarignition_console .mce-panel .mce-btn {
+	color: #fff !important;
+}
+body#webinarignition_console .mce-btn .mce-ico,
+body#webinarignition_console .mce-btn i {
+	text-shadow: none !important;
+}
+body#webinarignition_console .mce-btn.mce-active,
+body#webinarignition_console .mce-btn.mce-active:hover {
+	background-color: var(--wi-brand-10) !important;
+}
+body#webinarignition_console .mce-btn svg,
+body#webinarignition_console .mce-btn svg path {
+	fill: #fff !important;
+}
+
+/* --- Teilnehmer-Tabelle: waagerecht scrollen statt abschneiden --------- */
+body#webinarignition_console .wi-leads-scroll {
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+	max-width: 100%;
+	/* Platz fuer den Scrollbalken, damit die letzte Zeile nicht darunter liegt. */
+	padding-bottom: 2px;
+}
+body#webinarignition_console .wi-leads-scroll > table {
+	margin-bottom: 0;
+}
+
+/* --- Mobil: Luft unten ------------------------------------------------
+ * Der Stift (Mini-Agent) und die Support-Blase liegen ueber dem Inhalt.
+ * Auf kleinen Displays endet der Inhalt deshalb ueber den Icons. */
+@media screen and (max-width: 782px) {
+	body#webinarignition_console .mainWrapper,
+	body#webinarignition_console .innerContainer {
+		padding-bottom: 120px !important;
+	}
+	/* CTA-Kopf mobil: Titel oben ueber die volle Breite, die Knoepfe copy und
+	 * delete darunter. Vorher sassen sie absolut rechts und deckten den Titel zu;
+	 * mit padding-right: 200px brach der Titel dafuer Wort fuer Wort um. */
+	body#webinarignition_console .auto_action_header {
+		display: block !important;
+		padding: 10px 12px !important;
+	}
+	body#webinarignition_console .auto_action_header h4 {
+		padding-right: 34px !important;
+		margin-bottom: 8px !important;
+	}
+	body#webinarignition_console .auto_action_header .wi-cta-header-actions {
+		position: static !important;
+		transform: none !important;
+		right: auto !important;
+		top: auto !important;
+		display: flex;
+		gap: 8px;
+		/* copy und delete stehen NEBENEINANDER, nie untereinander (Tobias 2026-11-12). */
+		flex-wrap: nowrap;
+		justify-content: flex-start;
+	}
+	body#webinarignition_console .auto_action_header .wi-cta-header-actions .btn {
+		color: var(--wi-ink) !important;
+		white-space: nowrap;
+	}
+}
+
+/* --- Aktiver Reiter bleibt orange -------------------------------------
+ * Der aktive Reiter traegt "dashTopBTN button secondary small success".
+ * Er hat damit ZWEI Klassen (.button.secondary), und die Creme-Regel weiter
+ * oben ist gleich spezifisch, steht aber spaeter in der Datei: sie gewann und
+ * der offene Reiter sah aus wie jeder andere (gemessen 2026-11-12).
+ * Diese Regel zaehlt eine Klasse mehr und gewinnt damit sicher. */
+body#webinarignition_console .dashTopBTN.success,
+body#webinarignition_console .dashTopBTN.success.secondary {
+	background-color: var(--wi-brand) !important;
+	border-color: var(--wi-brand-10) !important;
+	color: #fff !important;
+}
+body#webinarignition_console .dashTopBTN.success:hover,
+body#webinarignition_console .dashTopBTN.success:focus,
+body#webinarignition_console .dashTopBTN.success.secondary:hover,
+body#webinarignition_console .dashTopBTN.success.secondary:focus {
+	background-color: var(--wi-brand-10) !important;
+	color: #fff !important;
+}
+
+/* =====================================================================
+ * 10. Orange Flaeche, weisser Text: eine Regel (Tobias 2026-11-12)
+ *
+ *    Nicht jede Stelle einzeln flicken: wer in dieser Haut Orange malt,
+ *    bekommt weisse Schrift. Creme-Flaechen (secondary, btn, chips) bleiben
+ *    ausgenommen, dort bleibt die Schrift dunkel. Statusfarben sind nicht
+ *    betroffen, weil sie keine Orange-Flaeche haben.
+ * ===================================================================== */
+body#webinarignition_console .button:not(.secondary),
+body#webinarignition_console button:not(.secondary),
+body#webinarignition_console input[type="submit"],
+body#webinarignition_console .btn-primary,
+body#webinarignition_console .button.primary,
+body#webinarignition_console .button.success,
+body#webinarignition_console .dashTopBTN.success,
+body#webinarignition_console .lc-btn.success,
+body#webinarignition_console .lc-btn.active,
+body#webinarignition_console .webinarStatusSelected,
+body#webinarignition_console .cb-enable,
+body#webinarignition_console .cb-enable span,
+body#webinarignition_console .live_webinar_ctas_position_label.active,
+body#webinarignition_console .live_webinar_ctas_alignment_label.active,
+body#webinarignition_console .wi-console-leads-chip.is-active,
+body#webinarignition_console .wi-prompter-mbtn--start,
+body#webinarignition_console .dash-block-1,
+body#webinarignition_console .dash-block-2,
+body#webinarignition_console .dash-block-3,
+body#webinarignition_console .dash-block-4 {
+	color: #fff !important;
+}
+
+/* Symbol und Text in den Reitern mit demselben Abstand.
+ * Gemessen 2026-11-12: "Dashboard" und "Prompter" klebten am Symbol, "CTAs"
+ * und "Fragen" hatten Luft, weil der Abstand aus einem Leerzeichen im Markup
+ * kam. Jetzt gibt ihn das Layout, fuer alle gleich. */
+body#webinarignition_console .wi-console-main-nav .lc-btn,
+body#webinarignition_console .wi-console-main-nav .dashTopBTN,
+body#webinarignition_console .wi-console-external-nav .lc-btn,
+body#webinarignition_console .wi-console-external-nav .dashTopBTN {
+	display: inline-flex !important;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+}
+body#webinarignition_console .wi-console-main-nav a > svg,
+body#webinarignition_console .wi-console-main-nav a > i,
+body#webinarignition_console .wi-console-external-nav a > svg,
+body#webinarignition_console .wi-console-external-nav a > i {
+	margin: 0 !important;
+	flex: 0 0 auto;
+}
+
+/* --- Ueberschriften in der Systemschrift (Tobias 2026-11-12) -----------
+ * Das Theme setzt Ueberschriften mit !important auf Roboto Slab. In der
+ * Konsole stand damit "Live CTAs" in einer Serifenschrift, waehrend alles
+ * andere Systemschrift war. Die Konsole folgt jetzt den Einstellungen:
+ * eine Schrift, auch in den Ueberschriften. */
+body#webinarignition_console h1,
+body#webinarignition_console h2,
+body#webinarignition_console h3,
+body#webinarignition_console h4,
+body#webinarignition_console h5,
+body#webinarignition_console h6,
+body#webinarignition_console .statsTitle,
+body#webinarignition_console .statsTitleCopy,
+body#webinarignition_console .wi-console-topbar-name {
+	font-family: var(--wi-font) !important;
+}
+
+/* =====================================================================
+ * 11. Eine Flaeche, ein Name (Tobias 2026-11-12)
+ *
+ *    Damit eine Farbe an EINER Stelle aenderbar bleibt, bekommt jede orange
+ *    Flaeche denselben Namen. Wer die Farbe global aendert, aendert
+ *    --wi-face. Wer nur eine Stelle aendert, haengt dort eine eigene Klasse
+ *    an (Beispiel: .wi-face-brand--tab) und laesst die anderen in Ruhe.
+ *    Text auf der Flaeche ist immer weiss, nie dunkel.
+ * ===================================================================== */
+body#webinarignition_console {
+	--wi-face: var(--wi-brand-btn);
+	/* Auch die kraeftige Fassung ist knopf-tief: auf dem reinen Marken-Orange (#e64f1d)
+	   stand die weisse Schrift bei 3,82:1 (gemessen 2026-11-12). */
+	--wi-face-strong: var(--wi-brand-btn);
+	--wi-face-down: var(--wi-brand-10);
+	--wi-on-face: #ffffff;
+}
+body#webinarignition_console .wi-face-brand,
+body#webinarignition_console .wi-face-brand:focus {
+	background-color: var(--wi-face) !important;
+	border-color: var(--wi-face-down) !important;
+	color: var(--wi-on-face) !important;
+}
+body#webinarignition_console .wi-face-brand:hover,
+body#webinarignition_console .wi-face-brand:active {
+	background-color: var(--wi-face-down) !important;
+	color: var(--wi-on-face) !important;
+}
+/* Abweichungen je Stelle, ohne die Grundfarbe zu kopieren. */
+body#webinarignition_console .wi-face-brand--tab {
+	background-color: var(--wi-face-strong) !important;
+}
+
+/* =====================================================================
+ * 12. Jede Flaeche traegt ihre Schrift lesbar (Tobias 2026-11-12, hart)
+ *
+ *    Regel: "Jede Flaeche, die Orange traegt, traegt weisse Schrift, ohne
+ *    Ausnahme" und diese Schrift muss lesbar sein.
+ *
+ *    Der Kontrast-Waechter ist in der Konsole abgeschaltet (er schrieb
+ *    Inline-Farben mit !important und machte markierten Text dunkel auf
+ *    Orange). Damit ist die Konsole selbst zustaendig. Gemessen am
+ *    12.11.2026 bei 390px lagen die Flaechen unten unter AA, weil die
+ *    Palette mit der Zeit immer heller wurde:
+ *      aktiver Reiter          weiss auf #e64f1d   3,82:1
+ *      Flaeche "Live"          weiss auf #e64f1d   3,82:1
+ *      KPI 1 Live-Zuschauer    weiss auf #e64f1d   3,82:1
+ *      KPI 2 Registriert       weiss auf #e8895c   2,57:1
+ *      KPI 3 Fragen            weiss auf #d9c3a5   1,71:1
+ *      KPI 4 Aktive Fragen     weiss auf #a8a29b   2,53:1
+ *      Registrant "angesehen"  weiss auf #e5895a   2,61:1
+ *      Reiter "Answered"       #bababa auf Creme     1,94:1
+ *
+ *    Loesung: die Toene bleiben in ihrer Familie (Flamme, Apricot, Sand,
+ *    warmes Grau, Gruen), nur eine Spur tiefer, sodass weiss 4,5:1
+ *    erreicht. Kein Element verliert seine weisse Schrift.
+ * ===================================================================== */
+
+/* Orange Flaechen mit weisser Schrift: knopf-tief (4,79:1). */
+body#webinarignition_console .dashTopBTN.success,
+body#webinarignition_console .dashTopBTN.success.secondary,
+body#webinarignition_console .webinarStatus.webinarStatusSelected,
+body#webinarignition_console .wi-console-leads-chip.is-active,
+body#webinarignition_console .wi-add-tabs .wi-add-tab.wi-add-tab--active,
+body#webinarignition_console .wi-add-tabs .wi-add-tab.wi-add-tab--active:hover,
+body#webinarignition_console .dash-block-6 .dash-stat-label a:first-of-type {
+	background-color: var(--wi-brand-btn) !important;
+	border-color: var(--wi-brand-btn) !important;
+	color: #fff !important;
+}
+
+/* KPI-Leiste im Dashboard: gleiche Familie, tief genug fuer weisse Schrift. */
+body#webinarignition_console .dash-block-1 { background-color: #cc4318 !important; }
+body#webinarignition_console .dash-block-2 { background-color: #b5541f !important; }
+body#webinarignition_console .dash-block-3 { background-color: #8a6b45 !important; }
+body#webinarignition_console .dash-block-4 { background-color: #6f6a64 !important; }
+body#webinarignition_console .dash-block-5 { background-color: #0f7a3d !important; }
+body#webinarignition_console .dash-stat-block {
+	color: #fff !important;
+}
+/* Die Beschriftung war zu 90 % deckend; auf dem dunkleren Sand fehlt der Rest. */
+body#webinarignition_console .dash-stat-block .dash-stat-label {
+	color: #fff !important;
+	opacity: 1 !important;
+}
+
+/* Registranten-KPI: "angesehen" war weiss auf Apricot (2,61:1). */
+body#webinarignition_console .leadStat2 {
+	background-color: #b5541f !important;
+	color: #fff !important;
+}
+body#webinarignition_console .leadStat2 .leadStatLabel {
+	background-color: rgba(0, 0, 0, 0.18) !important;
+	color: #fff !important;
+}
+
+/* Mini-Agent im Panel: die Knoepfe "File", "Link", "Own page", "Speak" sind im
+ * Konsolen-Kontext orange (globale Knopf-Regel), ihre Schrift kam aus dem Panel
+ * und war damit dunkel. Hier festgenagelt: orange Flaeche, weisse Schrift.
+ * Der Waechter ist in der Konsole aus; kommt er zurueck, schreibt er Inline-
+ * Farben mit !important, deshalb steht die Fuellfarbe hier ebenfalls fest. */
+body#webinarignition_console #wi-fea-panel .wi-fea-src {
+	background-color: var(--wi-brand-btn) !important;
+	border-color: var(--wi-brand-btn) !important;
+	color: #fff !important;
+	-webkit-text-fill-color: currentColor !important;
+}
+body#webinarignition_console #wi-fea-panel .wi-fea-src:hover,
+body#webinarignition_console #wi-fea-panel .wi-fea-src[aria-expanded="true"] {
+	background-color: var(--wi-brand-10) !important;
+	border-color: var(--wi-brand-20) !important;
+	color: #fff !important;
+}
+
+/* Ueberschriften, die noch im hellen Marken-Orange standen (#f5601a auf Weiss = 3,20:1). */
+body#webinarignition_console .wi-prompter-title,
+body#webinarignition_console .wi-console-insight__title {
+	color: var(--wi-brand-btn) !important;
+}
+
+/* Reiter "Answered Questions": hellgrau auf Creme war 1,94:1. */body#webinarignition_console .questionTabIt {
+	color: var(--wi-ink-soft) !important;
+}
+body#webinarignition_console .questionTabIt.questionTabSelected,
+body#webinarignition_console .questionTabIt.questionTabSelected:hover {
+	background-color: var(--wi-cream-3) !important;
+	color: var(--wi-ink) !important;
+	border-color: #e8dcc8 !important;
+}
+
+/* "Replay" im Status-Schalter: abgeschaltet heisst nicht unlesbar (2,59:1). */
+body#webinarignition_console #dashboardTab ul.webinarStatus li a.wi-master-replay-disabled,
+body#webinarignition_console #dashboardTab ul.webinarStatus li a.wi-master-replay-disabled:hover {
+	color: var(--wi-ink-soft) !important;
+	opacity: 1 !important;
 }

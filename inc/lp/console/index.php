@@ -1,4 +1,5 @@
 <?php
+
 /**
  * @var $is_host
  * @var $is_support
@@ -6,112 +7,162 @@
  * @var $webinar_data
  * @var $post
  */
-
- if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
- // WP-Standard (THEMA-wi-wp-standard-sprache): the host console UI (and the mini agent it hosts)
- // follows the USER locale, not the campaign language. The console is only ever reached logged-in
- // (auth_redirect in webinarignition_display_console_page); participants are never here.
- if ( is_user_logged_in() && function_exists( 'get_user_locale' ) ) {
- 	$wi_console_ui_locale = (string) get_user_locale();
- 	if ( '' !== $wi_console_ui_locale ) {
- 		switch_to_locale( $wi_console_ui_locale );
- 		if ( class_exists( 'WebinarignitionManager' ) ) {
- 			WebinarignitionManager::webinarignition_load_participant_textdomain( $wi_console_ui_locale );
- 		}
- 	}
- }
-
-$wi_console_webinar_url = function_exists( 'wi_resolve_webinar_room_base_url' )
-	? wi_resolve_webinar_room_base_url( $webinar_data )
-	: '';
-$wi_order_track_url = function_exists( 'wi_get_order_tracking_pixel_url' )
-	? wi_get_order_tracking_pixel_url( $webinar_data )
-	: '';
+if ( !defined( 'ABSPATH' ) ) {
+    exit;
+}
+// Exit if accessed directly
+// WP-Standard (THEMA-wi-wp-standard-sprache): the host console UI (and the mini agent it hosts)
+// follows the USER locale, not the campaign language. The console is only ever reached logged-in
+// (auth_redirect in webinarignition_display_console_page); participants are never here.
+if ( is_user_logged_in() && function_exists( 'get_user_locale' ) ) {
+    $wi_console_ui_locale = (string) get_user_locale();
+    if ( '' !== $wi_console_ui_locale ) {
+        switch_to_locale( $wi_console_ui_locale );
+        if ( class_exists( 'WebinarignitionManager' ) ) {
+            WebinarignitionManager::webinarignition_load_participant_textdomain( $wi_console_ui_locale );
+        }
+    }
+}
+$wi_console_webinar_url = ( function_exists( 'wi_resolve_webinar_room_base_url' ) ? wi_resolve_webinar_room_base_url( $webinar_data ) : '' );
+$wi_order_track_url = ( function_exists( 'wi_get_order_tracking_pixel_url' ) ? wi_get_order_tracking_pixel_url( $webinar_data ) : '' );
 // Prefer the shared site funnel pixel (one product across all webinars) over the campaign wid= pixel.
-$wi_shared_pixel_url    = function_exists( 'wi_funnel_purchase_pixel_url' ) ? wi_funnel_purchase_pixel_url( 0 ) : '';
+$wi_shared_pixel_url = ( function_exists( 'wi_funnel_purchase_pixel_url' ) ? wi_funnel_purchase_pixel_url( 0 ) : '' );
 $wi_order_track_snippet = '';
 if ( $wi_shared_pixel_url ) {
-	$wi_order_track_snippet = "<img src='" . esc_url( $wi_shared_pixel_url ) . "' width='1' height='1' alt='' style='display:none;'>";
+    $wi_order_track_snippet = "<img src='" . esc_url( $wi_shared_pixel_url ) . "' width='1' height='1' alt='' style='display:none;'>";
 } elseif ( $wi_order_track_url ) {
-	$wi_order_track_snippet = "<img src='" . esc_url( $wi_order_track_url ) . "' width='1' height='1' style='display:none;'>";
+    $wi_order_track_snippet = "<img src='" . esc_url( $wi_order_track_url ) . "' width='1' height='1' style='display:none;'>";
 }
-
 ?><!DOCTYPE html>
 <html lang="en" style="margin-top:0 !important;">
 <head>
-	<title><?php esc_html_e( 'WebinarIgnition - Live Webinar Console', 'webinar-ignition' ); ?></title>
+	<title><?php 
+esc_html_e( 'WebinarIgnition - Live Webinar Console', 'webinar-ignition' );
+?></title>
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-	<?php wp_head(); ?>
+	<?php 
+wp_head();
+?>
 </head>
 
 <body 
     id="webinarignition_console"
     rel="js-data-provider"
     class="webinarignition console wi-console"
-    data-webinar-id="<?php echo esc_attr( $webinar_id ); ?>"
-    data-console-view="<?php echo esc_attr( function_exists( 'wi_console_requested_view' ) ? wi_console_requested_view() : '' ); ?>"
-    data-webinar-type="<?php echo esc_attr( webinarignition_is_auto( $webinar_data ) ? 'evergreen' : 'live' ); ?>"
-    data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>"
-    data-post-url="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"
-    data-webinar-url="<?php echo esc_url( $wi_console_webinar_url ); ?>"
-    data-webinarignition-url="<?php echo esc_url( WEBINARIGNITION_URL ); ?>"
-    data-order-track-url="<?php echo esc_url( $wi_order_track_url ); ?>"
-    data-order-track-snippet="<?php echo esc_attr( $wi_order_track_snippet ); ?>"
-    data-ajax-nonce="<?php echo esc_attr( wp_create_nonce( 'webinarignition_ajax_nonce' ) ); ?>"
-    data-can-delete-leads="<?php echo ! empty( $is_admin ) ? 'true' : 'false'; ?>"
-    data-is-support="<?php echo esc_attr( empty( $is_support ) ? 'false' : 'true' ); ?>"
+    data-webinar-id="<?php 
+echo esc_attr( $webinar_id );
+?>"
+    data-console-view="<?php 
+echo esc_attr( ( function_exists( 'wi_console_requested_view' ) ? wi_console_requested_view() : '' ) );
+?>"
+    data-webinar-type="<?php 
+echo esc_attr( ( webinarignition_is_auto( $webinar_data ) ? 'evergreen' : 'live' ) );
+?>"
+    data-ajax-url="<?php 
+echo esc_url( admin_url( 'admin-ajax.php' ) );
+?>"
+    data-post-url="<?php 
+echo esc_url( admin_url( 'admin-post.php' ) );
+?>"
+    data-webinar-url="<?php 
+echo esc_url( $wi_console_webinar_url );
+?>"
+    data-webinarignition-url="<?php 
+echo esc_url( WEBINARIGNITION_URL );
+?>"
+    data-order-track-url="<?php 
+echo esc_url( $wi_order_track_url );
+?>"
+    data-order-track-snippet="<?php 
+echo esc_attr( $wi_order_track_snippet );
+?>"
+    data-ajax-nonce="<?php 
+echo esc_attr( wp_create_nonce( 'webinarignition_ajax_nonce' ) );
+?>"
+    data-can-delete-leads="<?php 
+echo ( !empty( $is_admin ) ? 'true' : 'false' );
+?>"
+    data-is-support="<?php 
+echo esc_attr( ( empty( $is_support ) ? 'false' : 'true' ) );
+?>"
+    <?php 
+/* Tobias 2026-11-12: der Kontrast-Waechter (assets/wi-contrast-guard.js) schrieb auf der
+   Konsole Inline-Farben mit !important. Gegen Inline-!important kommt kein CSS an, deshalb
+   stand "Live" im aktiven orangen Schalter dunkel (gemessen: color rgb(17,17,17) auf
+   #e64f1d). Die Konsole hat ihre eigenen Farben, hier soll der Waechter nicht eingreifen. */
+?>
+    data-wi-contrast-guard="off"
 >
 
 	
-	<?php if ( ! $is_support && ! $is_host && ! current_user_can( 'manage_options' ) ) : ?>
+	<?php 
+if ( !$is_support && !$is_host && !current_user_can( 'manage_options' ) ) {
+    ?>
 			<center>
-				<h2 style="margin-top: 30px;"><?php esc_html_e( 'Not Available - Only Viewable<br> By Admin / Webinar Host', 'webinar-ignition' ); ?></h2>
+				<h2 style="margin-top: 30px;"><?php 
+    esc_html_e( 'Not Available - Only Viewable<br> By Admin / Webinar Host', 'webinar-ignition' );
+    ?></h2>
 
-				<p><?php esc_html_e( '* If you are seeing this as an error, please log into your WP Admin area... *', 'webinar-ignition' ); ?></p>
+				<p><?php 
+    esc_html_e( '* If you are seeing this as an error, please log into your WP Admin area... *', 'webinar-ignition' );
+    ?></p>
 			</center>
-	<?php die(); endif; ?>
+	<?php 
+    die;
+}
+?>
 
-	<?php
-	// Live-room auto-close presence (B2 R2): while the host keeps the console open, the room
-	// must not auto-close after its planned end — on every install. Independent of the
-	// staging-only interactive prompter gate. Enqueues only for logged-in console holders.
-	if ( function_exists( 'wi_admin_presence_maybe_enqueue' ) ) {
-		wi_admin_presence_maybe_enqueue( $webinar_data );
-	}
-	?>
+	<?php 
+// Live-room auto-close presence (B2 R2): while the host keeps the console open, the room
+// must not auto-close after its planned end — on every install. Independent of the
+// staging-only interactive prompter gate. Enqueues only for logged-in console holders.
+if ( function_exists( 'wi_admin_presence_maybe_enqueue' ) ) {
+    wi_admin_presence_maybe_enqueue( $webinar_data );
+}
+?>
 
 	<!-- TOP AREA -->
 	<div class="topArea">
 		<div class="consoleLogo">
-			<?php
-			// Cremiger Kopf (Tobias 2026-10-05): wi-logo.png hat WEISSEN Text und wird
-			// auf hellem Grund unsichtbar. Darum — wie im Admin-Kopf — die Flamme als
-			// Bild plus dunkler Schriftzug; ein eigenes Console-Logo (live_console_logo)
-			// hat weiter Vorrang und bleibt unangetastet.
-			if ( ! empty( $webinar_data->live_console_logo ) ) {
-				?>
-				<img src="<?php echo esc_url( $webinar_data->live_console_logo ); ?>">
-				<?php
-			} else {
-				?>
+			<?php 
+// Cremiger Kopf (Tobias 2026-10-05): wi-logo.png hat WEISSEN Text und wird
+// auf hellem Grund unsichtbar. Darum — wie im Admin-Kopf — die Flamme als
+// Bild plus dunkler Schriftzug; ein eigenes Console-Logo (live_console_logo)
+// hat weiter Vorrang und bleibt unangetastet.
+if ( !empty( $webinar_data->live_console_logo ) ) {
+    ?>
+				<img src="<?php 
+    echo esc_url( $webinar_data->live_console_logo );
+    ?>">
+				<?php 
+} else {
+    ?>
 				<span class="wi-console-brand">
-					<img class="wi-console-flame" src="<?php echo esc_url( WEBINARIGNITION_URL . 'images/wi-flame-icon.png' ); ?>" alt="" border="0">
+					<img class="wi-console-flame" src="<?php 
+    echo esc_url( WEBINARIGNITION_URL . 'images/wi-flame-icon.png' );
+    ?>" alt="" border="0">
 					<span class="wi-console-word">Webinar<em>Ignition</em></span>
 				</span>
-				<?php
-			}
-			?>
+				<?php 
+}
+?>
 		</div>
-		<?php
-		// Tobias 2026-10-07: Der Webinar-Titel gehoert in den Kopf, direkt neben das
-		// Logo — vorher stand er nur als Chip im Dashboard-Bereich, sodass man auf
-		// anderen Reitern (Prompter, Fragen, Registrants) nicht wusste, in welchem
-		// Webinar man gerade ist. Er begleitet jetzt den ganzen Aufenthalt.
-		$wi_console_title = ! empty( $webinar_data->webinarURLName2 ) ? $webinar_data->webinarURLName2 : $data->appname;
-		?>
-		<div class="wi-console-topbar-title" title="<?php echo esc_attr( $wi_console_title ); ?>">
-			<span class="wi-console-topbar-label"><?php esc_html_e( 'Webinar', 'webinar-ignition' ); ?></span>
-			<span class="wi-console-topbar-name"><?php echo esc_html( $wi_console_title ); ?></span>
+		<?php 
+// Tobias 2026-10-07: Der Webinar-Titel gehoert in den Kopf, direkt neben das
+// Logo — vorher stand er nur als Chip im Dashboard-Bereich, sodass man auf
+// anderen Reitern (Prompter, Fragen, Registrants) nicht wusste, in welchem
+// Webinar man gerade ist. Er begleitet jetzt den ganzen Aufenthalt.
+$wi_console_title = ( !empty( $webinar_data->webinarURLName2 ) ? $webinar_data->webinarURLName2 : $data->appname );
+?>
+		<div class="wi-console-topbar-title" title="<?php 
+echo esc_attr( $wi_console_title );
+?>">
+			<span class="wi-console-topbar-label"><?php 
+esc_html_e( 'Webinar', 'webinar-ignition' );
+?></span>
+			<span class="wi-console-topbar-name"><?php 
+echo esc_html( $wi_console_title );
+?></span>
 		</div>
 	</div>
 
@@ -125,198 +176,240 @@ if ( $wi_shared_pixel_url ) {
 
 			<div class="wi-console-main-nav">
 				<a href="#" class="dashTopBTN button lc-btn small" tabID="dashboardTab">
-					<?php echo wi_fa3_icon( 'cogs' ); ?><span class="wi-lbl-long"><?php esc_html_e('Console Dashboard', 'webinar-ignition'); ?></span><span class="wi-lbl-short"><?php esc_html_e('Dashboard', 'webinar-ignition'); ?></span>
+					<?php 
+echo wi_fa3_icon( 'cogs' );
+?><span class="wi-lbl-long"><?php 
+esc_html_e( 'Console Dashboard', 'webinar-ignition' );
+?></span><span class="wi-lbl-short"><?php 
+esc_html_e( 'Dashboard', 'webinar-ignition' );
+?></span>
 				</a>
-				<?php if (! $is_host) : ?>
+				<?php 
+if ( !$is_host ) {
+    ?>
 					<a
 						href="#"
-						<?php echo (webinarignition_is_auto( $webinar_data )) ? ' style="display:none;"' : ''; ?>
+						<?php 
+    echo ( webinarignition_is_auto( $webinar_data ) ? ' style="display:none;"' : '' );
+    ?>
 						class="dashTopBTN button secondary small lc-btn" tabID="onairTab">
-						<?php echo wi_fa3_icon( 'microphone' ); ?><span class="wi-lbl-long"><?php esc_html_e('Live CTAs', 'webinar-ignition'); ?></span><span class="wi-lbl-short"><?php esc_html_e('CTAs', 'webinar-ignition'); ?></span>
+						<?php 
+    echo wi_fa3_icon( 'microphone' );
+    ?><span class="wi-lbl-long"><?php 
+    esc_html_e( 'Live CTAs', 'webinar-ignition' );
+    ?></span><span class="wi-lbl-short"><?php 
+    esc_html_e( 'CTAs', 'webinar-ignition' );
+    ?></span>
 					</a>
-				<?php endif; ?>
-				<?php if ( function_exists( 'wi_host_teleprompter_enabled' ) && wi_host_teleprompter_enabled() ) : ?>
+				<?php 
+}
+?>
+				<?php 
+if ( function_exists( 'wi_host_teleprompter_enabled' ) && wi_host_teleprompter_enabled() ) {
+    ?>
 					<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="prompterTab" id="prompterTabBTN">
-						<?php echo wi_fa3_icon( 'play' ); ?><span class="wi-lbl-long"><?php esc_html_e('Prompter', 'webinar-ignition'); ?></span><span class="wi-lbl-short"><?php esc_html_e('Prompter', 'webinar-ignition'); ?></span>
+						<?php 
+    echo wi_fa3_icon( 'play' );
+    ?><span class="wi-lbl-long"><?php 
+    esc_html_e( 'Prompter', 'webinar-ignition' );
+    ?></span><span class="wi-lbl-short"><?php 
+    esc_html_e( 'Prompter', 'webinar-ignition' );
+    ?></span>
 					</a>
-				<?php endif; ?>
-				<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="questionTab" id="questionTabBTN"><?php echo wi_fa3_icon( 'question-sign' ); ?><span class="wi-lbl-long"><?php esc_html_e('Manage Questions', 'webinar-ignition'); ?></span><span class="wi-lbl-short"><?php esc_html_e('Questions', 'webinar-ignition'); ?></span></a>
-				<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="leadTab" id="leadTabBTN"><?php echo wi_fa3_icon( 'group' ); ?><span class="wi-lbl-long"><?php esc_html_e('Manage Registrants', 'webinar-ignition'); ?></span><span class="wi-lbl-short"><?php esc_html_e('Registrants', 'webinar-ignition'); ?></span></a>
+				<?php 
+}
+?>
+				<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="questionTab" id="questionTabBTN"><?php 
+echo wi_fa3_icon( 'question-sign' );
+?><span class="wi-lbl-long"><?php 
+esc_html_e( 'Manage Questions', 'webinar-ignition' );
+?></span><span class="wi-lbl-short"><?php 
+esc_html_e( 'Questions', 'webinar-ignition' );
+?></span></a>
+				<a href="#" class="dashTopBTN button secondary small lc-btn" tabID="leadTab" id="leadTabBTN"><?php 
+echo wi_fa3_icon( 'group' );
+?><span class="wi-lbl-long"><?php 
+esc_html_e( 'Manage Registrants', 'webinar-ignition' );
+?></span><span class="wi-lbl-short"><?php 
+esc_html_e( 'Registrants', 'webinar-ignition' );
+?></span></a>
 			</div>
-			<?php if (! $is_support && ! $is_host) : ?>
+			<?php 
+if ( !$is_support && !$is_host ) {
+    ?>
 				<div class="wi-console-external-nav">
 					<a
 
-						href="<?php echo esc_url(admin_url()) . 'admin.php?page=webinarignition-dashboard&id=' . esc_html($webinar_data->id); ?>" class="button small secondary lc-btn wi-console-external-link"
+						href="<?php 
+    echo esc_url( admin_url() ) . 'admin.php?page=webinarignition-dashboard&id=' . esc_html( $webinar_data->id );
+    ?>" class="button small secondary lc-btn wi-console-external-link"
 						target="_blank">
-						<?php echo wi_fa3_icon( 'cog' ); ?><span class="wi-lbl-long"><?php esc_html_e('Settings', 'webinar-ignition'); ?></span><span class="wi-lbl-short"><?php esc_html_e('Settings', 'webinar-ignition'); ?></span>
+						<?php 
+    echo wi_fa3_icon( 'cog' );
+    ?><span class="wi-lbl-long"><?php 
+    esc_html_e( 'Settings', 'webinar-ignition' );
+    ?></span><span class="wi-lbl-short"><?php 
+    esc_html_e( 'Settings', 'webinar-ignition' );
+    ?></span>
 					</a>
-					<?php
-					$webinar_preview_url = function_exists( 'wi_webinar_admin_dashboard_preview_url' )
-						? wi_webinar_admin_dashboard_preview_url( $webinar_data )
-						: '';
-					?>
+					<?php 
+    $webinar_preview_url = ( function_exists( 'wi_webinar_admin_dashboard_preview_url' ) ? wi_webinar_admin_dashboard_preview_url( $webinar_data ) : '' );
+    ?>
 
-					<?php if ( ! empty( $webinar_preview_url ) ) : ?>
+					<?php 
+    if ( !empty( $webinar_preview_url ) ) {
+        ?>
 						<a
 
-							href="<?php echo esc_url( $webinar_preview_url ); ?>" class="button small secondary lc-btn wi-console-external-link"
+							href="<?php 
+        echo esc_url( $webinar_preview_url );
+        ?>" class="button small secondary lc-btn wi-console-external-link"
 							target="_blank">
-							<?php echo wi_fa3_icon( 'desktop' ); ?><span class="wi-lbl-long"><?php esc_html_e('Webinar', 'webinar-ignition'); ?></span><span class="wi-lbl-short"><?php esc_html_e('Webinar', 'webinar-ignition'); ?></span>
+							<?php 
+        echo wi_fa3_icon( 'desktop' );
+        ?><span class="wi-lbl-long"><?php 
+        esc_html_e( 'Webinar', 'webinar-ignition' );
+        ?></span><span class="wi-lbl-short"><?php 
+        esc_html_e( 'Webinar', 'webinar-ignition' );
+        ?></span>
 						</a>
-					<?php endif; ?>
+					<?php 
+    }
+    ?>
 				</div>
-			<?php endif; ?>
+			<?php 
+}
+?>
 		</div>
 
 
-		<?php
-		include wi_premium_path( 'inc/lp/console/dash.php' );
-		if ( ! $is_host ) {
-			include 'air.php';
-		}
-		if ( function_exists( 'wi_host_teleprompter_enabled' ) && wi_host_teleprompter_enabled() ) {
-			include wi_premium_path( 'inc/lp/console/prompter.php' );
-		}
-		require wi_premium_path( 'inc/lp/console/question.php' );
-		require 'lead.php';
-		?>
+		<?php 
+include wi_premium_path( 'inc/lp/console/dash.php' );
+if ( !$is_host ) {
+    include 'air.php';
+}
+if ( function_exists( 'wi_host_teleprompter_enabled' ) && wi_host_teleprompter_enabled() ) {
+    include wi_premium_path( 'inc/lp/console/prompter.php' );
+}
+require wi_premium_path( 'inc/lp/console/question.php' );
+require 'lead.php';
+?>
 	</div>
 
-	<?php require wi_premium_path( 'inc/lp/console/partials/footerArea.php' ); ?>
+	<?php 
+require wi_premium_path( 'inc/lp/console/partials/footerArea.php' );
+?>
 
 	<div id="overlay" style="position: fixed; display: none;  width: 100%;  height: 100%;   top: 0;  left: 0;  right: 0; bottom: 0;  background-color: rgba(0,0,0,0.5);   z-index: 2;  cursor: pointer;"></div>
-	<?php echo isset( $webinar_data->live_console_footer_code ) ? do_shortcode( $webinar_data->live_console_footer_code ) : ''; ?>
-	<?php
-	$wi_console_use_lite_editor = function_exists( 'wi_editor_host_prefers_lite' ) && wi_editor_host_prefers_lite();
-	wp_enqueue_editor();
-	wp_enqueue_media();
-	if ( function_exists( 'wi_enqueue_shared_editor' ) ) {
-		wi_enqueue_shared_editor();
-	}
-	if ( function_exists( 'wi_editor_host_is_wpcom' ) && wi_editor_host_is_wpcom() ) {
-		wp_add_inline_script(
-			'wi-shared-editor',
-			'window.wiTinymceCorePaths=' . wp_json_encode(
-				array(
-					'base_url'  => includes_url( 'js/tinymce' ),
-					'skin_url'  => includes_url( 'js/tinymce/skins/lightgray' ),
-					'theme_url' => includes_url( 'js/tinymce/themes/modern/theme.js' ),
-				)
-			) . ';',
-			'before'
-		);
-	}
-	wp_enqueue_script(
-		'webinarignition-live-cta-manager',
-		WEBINARIGNITION_URL . 'assets/webinarignition-live-cta-manager.js',
-		array( 'jquery', 'wp-editor', 'wp-tinymce', 'wi-shared-editor' ),
-		WEBINARIGNITION_VERSION,
-		true
-	);
-	$wi_console_placeholder_items = wi_merge_tag_dropdown_items( $webinar_data, 'cta' );
-	$wi_console_can_use_multi_cta = false;
-	if ( webinarignition_fs()->is__premium_only() ) {
-		$status_check = WebinarignitionLicense::webinarignition_get_license_level();
-		$wi_console_can_use_multi_cta = ( $status_check && wi_license_has_multi_cta( $status_check->name ?? '' ) && webinarignition_fs()->can_use_premium_code() ) || webinarignition_fs()->is_trial();
-	}
-	// Merge console-specific data into the existing WEBINARIGNITION object instead of
-	// overwriting it. Using wp_localize_script here would generate `var WEBINARIGNITION = {…}`
-	// AFTER the full frontend localization, wiping out `assets`, `webinar`, `current_user`,
-	// etc. that webinarignition-frontend.js needs. Object.assign preserves both.
-	$_wi_console_extra = array(
-		'ajax_url'          => admin_url( 'admin-ajax.php' ),
-		'ajax_nonce'        => wp_create_nonce( 'webinarignition_ajax_nonce' ),
-		'node_socket_base_url' => function_exists( 'wi_node_get_base_url' ) ? esc_url_raw( trailingslashit( wi_node_get_base_url() ) ) : '',
-		'node_socket_token'    => function_exists( 'wi_node_get_socket_token' ) ? wi_node_get_socket_token() : '',
-		'node_license_token'   => function_exists( 'wi_node_license_token_get' ) ? wi_node_license_token_get() : '',
-		'site_key'             => function_exists( 'wi_node_get_site_key' ) ? wi_node_get_site_key() : '',
-		'siteKey'              => function_exists( 'wi_node_get_site_key' ) ? wi_node_get_site_key() : '',
-		'qa_chat_refresh'      => ! empty( $webinar_data->webinar_qa_chat_refresh ) ? (int) $webinar_data->webinar_qa_chat_refresh : 10,
-		'nonce'             => wp_create_nonce( 'webinarignition_ajax_nonce' ),
-		'webinar_page'      => 'console',
-		'can_delete_leads'  => ! empty( $is_admin ),
-		'can_use_multi_cta' => (bool) $wi_console_can_use_multi_cta,
-		'custom_dropdown_items' => $wi_console_placeholder_items,
-		'wi_editor_lite'        => $wi_console_use_lite_editor ? '1' : '0',
-		'translations'      => array(
-			'text_saving'                    => esc_html__( 'Save', 'webinar-ignition' ),
-			'save_broadcast'                 => esc_html__( 'Saved Broadcast Message Settings', 'webinar-ignition' ),
-			'save_on_air'                    => esc_html__( 'Save', 'webinar-ignition' ),
-			// ARCHIVIERT 2026-10-01 (Tobias): die Warnung im Live-Moment am Speichern-Knopf ist
-			// stillgelegt — gemessen bleibt beim Inhalts-Speichern der Warenkorb byte-gleich, die
-			// Eingabe steht, der Rahmen wird nicht neu gebaut
-			// (plans/abnahme-beweise/2026-09-30-cta-live-warnung-wortlaut/BEWEIS.md:130-143). Der
-			// Dialog wird nicht mehr aufgerufen (assets/webinarignition-live-cta-manager.js).
-			// Wortlaut bleibt erhalten statt geloescht (Haus-Regel: archivieren statt loeschen).
-			// 'cta_live_save_title'            => esc_html__( 'You are live right now', 'webinar-ignition' ),
-			// 'cta_live_save_body'             => esc_html__( 'The change is in the room right away — nobody loses their cart, only a half-filled checkout form can start over if the offer has to be reloaded. Fatal error: save anyway. Cosmetic detail: it can wait.', 'webinar-ignition' ),
-			// 'cta_live_save_count_prefix'     => esc_html__( 'In the room right now:', 'webinar-ignition' ),
-			// 'cta_live_save_cancel'           => esc_html__( 'Cancel', 'webinar-ignition' ),
-			// 'cta_live_save_confirm'          => esc_html__( 'Save anyway', 'webinar-ignition' ),
-			'tabName_required'               => esc_html__( 'Tab Name is required', 'webinar-ignition' ),
-			'free_plan_limit'                => esc_html__( 'Plan Limit', 'webinar-ignition' ),
-			'multiple_ctas_require_ultimate' => esc_html__( 'Multiple CTAs require Higher plan', 'webinar-ignition' ),
-			'upgrade_now'                    => esc_html__( 'Upgrade Now', 'webinar-ignition' ),
-			'del_all_active_questions_confirmation' => esc_html__( 'Delete all active questions? This cannot be undone.', 'webinar-ignition' ),
-			'del_all_answered_questions_confirmation' => esc_html__( 'Delete all answered questions? This cannot be undone.', 'webinar-ignition' ),
-			'del_all_leads_confirmation' => esc_html__( 'Delete all registrants? This cannot be undone.', 'webinar-ignition' ),
-			'del_leads_admin_only' => esc_html__( 'Only a site administrator can delete registrants. You can still import leads.', 'webinar-ignition' ),
-			// Inline-Bestaetigung in der Zeile statt Browser-Dialog (Tobias 2026-10-30).
-			'del_lead_confirmation' => esc_html__( 'Delete this registrant?', 'webinar-ignition' ),
-			'del_lead_confirm_yes' => esc_html__( 'Delete', 'webinar-ignition' ),
-			'del_lead_confirm_no' => esc_html__( 'Cancel', 'webinar-ignition' ),
-			'del_lead_failed' => esc_html__( 'The registrant could not be deleted.', 'webinar-ignition' ),
-			'order_track_url_unavailable' => esc_html__( 'Order tracking URL is not available yet. Save a registration page for this webinar first.', 'webinar-ignition' ),
-			'utm_filter_title' => esc_html__( 'Filter the registrant list by UTM values (source, medium, campaign, term, content).', 'webinar-ignition' ),
-			'utm_chips_label' => esc_html__( 'Filter by UTM:', 'webinar-ignition' ),
-			'utm_chips_hint' => esc_html__( 'Click one value — or several (all must match), e.g. a newsletter campaign combined with a Facebook source.', 'webinar-ignition' ),
-			'lead_tz_pick' => esc_html__( 'Please pick a timezone first.', 'webinar-ignition' ),
-			'lead_tz_save_failed' => esc_html__( 'The timezone could not be saved.', 'webinar-ignition' ),
-			/* translators: %s: the timezone detected from the participant's browser. */
-			'lead_tz_detected_named' => esc_html__( '(detected: %s)', 'webinar-ignition' ),
-			'lead_add_event_tz' => esc_html__( 'Event timezone', 'webinar-ignition' ),
-			'lead_tz_search' => esc_html__( 'Search timezone', 'webinar-ignition' ),
-			'lead_add_mail_required' => esc_html__( 'Every row needs an email address.', 'webinar-ignition' ),
-			'utm_chips_reset' => esc_html__( 'Reset', 'webinar-ignition' ),
-			'utm_chips_reset_hint' => esc_html__( 'Clear all UTM filters', 'webinar-ignition' ),
-			'lead_add_sending' => esc_html__( 'Adding...', 'webinar-ignition' ),
-			/* translators: %d: number of registrants that were added. */
-			'lead_add_added' => esc_html__( '%d added', 'webinar-ignition' ),
-			/* translators: %d: number of rows that were not added. */
-			'lead_add_skipped' => esc_html__( '%d skipped:', 'webinar-ignition' ),
-			'lead_add_need_row' => esc_html__( 'Add at least one row with a name and an email address.', 'webinar-ignition' ),
-			'lead_add_failed' => esc_html__( 'The registrants could not be added. Please try again.', 'webinar-ignition' ),
-			'lead_add_skip_exists' => esc_html__( 'already registered', 'webinar-ignition' ),
-			'lead_add_skip_tz' => esc_html__( 'invalid timezone', 'webinar-ignition' ),
-			'lead_add_skip_email' => esc_html__( 'invalid email', 'webinar-ignition' ),
-			'lead_add_skip_name' => esc_html__( 'name missing', 'webinar-ignition' ),
-			'lead_add_skip_failed' => esc_html__( 'could not be saved', 'webinar-ignition' ),
-			'lead_add_remove' => esc_html__( 'Remove', 'webinar-ignition' ),
-			'lead_add_skip_no_tz_column' => esc_html__( 'the database does not have the timezone column yet', 'webinar-ignition' ),
-			'lead_add_row_limit' => esc_html__( 'Up to 50 rows at a time. Add these first, then the next ones.', 'webinar-ignition' ),
-			'lead_add_timezone' => esc_html__( 'Timezone', 'webinar-ignition' ),
-			'lead_add_extra_show' => esc_html__( 'Show the other fields of this campaign', 'webinar-ignition' ),
-			'lead_add_extra_hide' => esc_html__( 'Hide the other fields of this campaign', 'webinar-ignition' ),
-			'import_mail_disabled' => esc_html__( 'No confirmation email was sent (checkbox off).', 'webinar-ignition' ),
-		),
-	);
-	// Deep-merge so that nested keys like `translations` are preserved from
-	// the frontend localization (e.g. answer_sent_successfully) and only
-	// console-specific translation keys are added or overridden on top.
-	wp_add_inline_script(
-		'webinarignition-live-cta-manager',
-		'(function(){
+	<?php 
+echo ( isset( $webinar_data->live_console_footer_code ) ? do_shortcode( $webinar_data->live_console_footer_code ) : '' );
+?>
+	<?php 
+$wi_console_use_lite_editor = function_exists( 'wi_editor_host_prefers_lite' ) && wi_editor_host_prefers_lite();
+wp_enqueue_editor();
+wp_enqueue_media();
+if ( function_exists( 'wi_enqueue_shared_editor' ) ) {
+    wi_enqueue_shared_editor();
+}
+if ( function_exists( 'wi_editor_host_is_wpcom' ) && wi_editor_host_is_wpcom() ) {
+    wp_add_inline_script( 'wi-shared-editor', 'window.wiTinymceCorePaths=' . wp_json_encode( array(
+        'base_url'  => includes_url( 'js/tinymce' ),
+        'skin_url'  => includes_url( 'js/tinymce/skins/lightgray' ),
+        'theme_url' => includes_url( 'js/tinymce/themes/modern/theme.js' ),
+    ) ) . ';', 'before' );
+}
+wp_enqueue_script(
+    'webinarignition-live-cta-manager',
+    WEBINARIGNITION_URL . 'assets/webinarignition-live-cta-manager.js',
+    array(
+        'jquery',
+        'wp-editor',
+        'wp-tinymce',
+        'wi-shared-editor'
+    ),
+    WEBINARIGNITION_VERSION,
+    true
+);
+$wi_console_placeholder_items = wi_merge_tag_dropdown_items( $webinar_data, 'cta' );
+$wi_console_can_use_multi_cta = false;
+// Merge console-specific data into the existing WEBINARIGNITION object instead of
+// overwriting it. Using wp_localize_script here would generate `var WEBINARIGNITION = {…}`
+// AFTER the full frontend localization, wiping out `assets`, `webinar`, `current_user`,
+// etc. that webinarignition-frontend.js needs. Object.assign preserves both.
+$_wi_console_extra = array(
+    'ajax_url'              => admin_url( 'admin-ajax.php' ),
+    'ajax_nonce'            => wp_create_nonce( 'webinarignition_ajax_nonce' ),
+    'node_socket_base_url'  => ( function_exists( 'wi_node_get_base_url' ) ? esc_url_raw( trailingslashit( wi_node_get_base_url() ) ) : '' ),
+    'node_socket_token'     => ( function_exists( 'wi_node_get_socket_token' ) ? wi_node_get_socket_token() : '' ),
+    'node_license_token'    => ( function_exists( 'wi_node_license_token_get' ) ? wi_node_license_token_get() : '' ),
+    'site_key'              => ( function_exists( 'wi_node_get_site_key' ) ? wi_node_get_site_key() : '' ),
+    'siteKey'               => ( function_exists( 'wi_node_get_site_key' ) ? wi_node_get_site_key() : '' ),
+    'qa_chat_refresh'       => ( !empty( $webinar_data->webinar_qa_chat_refresh ) ? (int) $webinar_data->webinar_qa_chat_refresh : 10 ),
+    'nonce'                 => wp_create_nonce( 'webinarignition_ajax_nonce' ),
+    'webinar_page'          => 'console',
+    'can_delete_leads'      => !empty( $is_admin ),
+    'can_use_multi_cta'     => (bool) $wi_console_can_use_multi_cta,
+    'custom_dropdown_items' => $wi_console_placeholder_items,
+    'wi_editor_lite'        => ( $wi_console_use_lite_editor ? '1' : '0' ),
+    'translations'          => array(
+        'text_saving'                             => esc_html__( 'Save', 'webinar-ignition' ),
+        'save_broadcast'                          => esc_html__( 'Saved Broadcast Message Settings', 'webinar-ignition' ),
+        'save_on_air'                             => esc_html__( 'Save', 'webinar-ignition' ),
+        'tabName_required'                        => esc_html__( 'Tab Name is required', 'webinar-ignition' ),
+        'free_plan_limit'                         => esc_html__( 'Plan Limit', 'webinar-ignition' ),
+        'multiple_ctas_require_ultimate'          => esc_html__( 'Multiple CTAs require Higher plan', 'webinar-ignition' ),
+        'upgrade_now'                             => esc_html__( 'Upgrade Now', 'webinar-ignition' ),
+        'del_all_active_questions_confirmation'   => esc_html__( 'Delete all active questions? This cannot be undone.', 'webinar-ignition' ),
+        'del_all_answered_questions_confirmation' => esc_html__( 'Delete all answered questions? This cannot be undone.', 'webinar-ignition' ),
+        'del_all_leads_confirmation'              => esc_html__( 'Delete all registrants? This cannot be undone.', 'webinar-ignition' ),
+        'del_leads_admin_only'                    => esc_html__( 'Only a site administrator can delete registrants. You can still import leads.', 'webinar-ignition' ),
+        'del_lead_confirmation'                   => esc_html__( 'Delete this registrant?', 'webinar-ignition' ),
+        'del_lead_confirm_yes'                    => esc_html__( 'Delete', 'webinar-ignition' ),
+        'del_lead_confirm_no'                     => esc_html__( 'Cancel', 'webinar-ignition' ),
+        'del_lead_failed'                         => esc_html__( 'The registrant could not be deleted.', 'webinar-ignition' ),
+        'order_track_url_unavailable'             => esc_html__( 'Order tracking URL is not available yet. Save a registration page for this webinar first.', 'webinar-ignition' ),
+        'utm_filter_title'                        => esc_html__( 'Filter the registrant list by UTM values (source, medium, campaign, term, content).', 'webinar-ignition' ),
+        'utm_chips_label'                         => esc_html__( 'Filter by UTM:', 'webinar-ignition' ),
+        'utm_chips_hint'                          => esc_html__( 'Click one value — or several (all must match), e.g. a newsletter campaign combined with a Facebook source.', 'webinar-ignition' ),
+        'lead_tz_pick'                            => esc_html__( 'Please pick a timezone first.', 'webinar-ignition' ),
+        'lead_tz_save_failed'                     => esc_html__( 'The timezone could not be saved.', 'webinar-ignition' ),
+        'lead_tz_detected_named'                  => esc_html__( '(detected: %s)', 'webinar-ignition' ),
+        'lead_add_event_tz'                       => esc_html__( 'Event timezone', 'webinar-ignition' ),
+        'lead_tz_search'                          => esc_html__( 'Search timezone', 'webinar-ignition' ),
+        'lead_add_mail_required'                  => esc_html__( 'Every row needs an email address.', 'webinar-ignition' ),
+        'utm_chips_reset'                         => esc_html__( 'Reset', 'webinar-ignition' ),
+        'utm_chips_reset_hint'                    => esc_html__( 'Clear all UTM filters', 'webinar-ignition' ),
+        'lead_add_sending'                        => esc_html__( 'Adding...', 'webinar-ignition' ),
+        'lead_add_added'                          => esc_html__( '%d added', 'webinar-ignition' ),
+        'lead_add_skipped'                        => esc_html__( '%d skipped:', 'webinar-ignition' ),
+        'lead_add_need_row'                       => esc_html__( 'Add at least one row with a name and an email address.', 'webinar-ignition' ),
+        'lead_add_failed'                         => esc_html__( 'The registrants could not be added. Please try again.', 'webinar-ignition' ),
+        'lead_add_skip_exists'                    => esc_html__( 'already registered', 'webinar-ignition' ),
+        'lead_add_skip_tz'                        => esc_html__( 'invalid timezone', 'webinar-ignition' ),
+        'lead_add_skip_email'                     => esc_html__( 'invalid email', 'webinar-ignition' ),
+        'lead_add_skip_name'                      => esc_html__( 'name missing', 'webinar-ignition' ),
+        'lead_add_skip_failed'                    => esc_html__( 'could not be saved', 'webinar-ignition' ),
+        'lead_add_remove'                         => esc_html__( 'Remove', 'webinar-ignition' ),
+        'lead_add_skip_no_tz_column'              => esc_html__( 'the database does not have the timezone column yet', 'webinar-ignition' ),
+        'lead_add_row_limit'                      => esc_html__( 'Up to 50 rows at a time. Add these first, then the next ones.', 'webinar-ignition' ),
+        'lead_add_timezone'                       => esc_html__( 'Timezone', 'webinar-ignition' ),
+        'lead_add_extra_show'                     => esc_html__( 'Show the other fields of this campaign', 'webinar-ignition' ),
+        'lead_add_extra_hide'                     => esc_html__( 'Hide the other fields of this campaign', 'webinar-ignition' ),
+        'import_mail_disabled'                    => esc_html__( 'No confirmation email was sent (checkbox off).', 'webinar-ignition' ),
+    ),
+);
+// Deep-merge so that nested keys like `translations` are preserved from
+// the frontend localization (e.g. answer_sent_successfully) and only
+// console-specific translation keys are added or overridden on top.
+wp_add_inline_script( 'webinarignition-live-cta-manager', '(function(){
 			var __wiExtra = ' . wp_json_encode( $_wi_console_extra ) . ';
 			window.WEBINARIGNITION = window.WEBINARIGNITION || {};
 			window.WEBINARIGNITION.translations = Object.assign( {}, window.WEBINARIGNITION.translations || {}, __wiExtra.translations || {} );
 			delete __wiExtra.translations;
 			window.WEBINARIGNITION = Object.assign( window.WEBINARIGNITION, __wiExtra );
-		})();',
-		'before'
-	);
-	wp_footer();
-	?>
+		})();', 'before' );
+wp_footer();
+?>
 	<script>
 	jQuery(function ($) {
 		var $console = $('#webinarignition_console');
@@ -1383,9 +1476,9 @@ if ( $wi_shared_pixel_url ) {
 		}, 500);
 	})();
 	</script>
-	<?php
-	restore_previous_locale();
-	?>
+	<?php 
+restore_previous_locale();
+?>
 
 
 	<style>

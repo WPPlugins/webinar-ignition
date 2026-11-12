@@ -143,6 +143,29 @@ if ( ! function_exists( 'wi_optin_profile_email_is_dead' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_optin_confirmation_email' ) ) {
+	/**
+	 * Die Adresse, an die die Freemius-Bestaetigung gegangen ist.
+	 *
+	 * Tobias 2026-11-12, gemessen auf einer TasteWP-Seite: Die Adresskarte trug
+	 * catch@wp2leads.com ein, die Mail ging dorthin, die Karte im Zustand "Bestaetigung
+	 * unterwegs" sagte aber license@saleswonder.biz, weil sie die Profiladresse druckte.
+	 * Der Host suchte im falschen Postfach.
+	 *
+	 * Ohne Eintragen ueber die Karte ist die Profiladresse die richtige; dann bleibt es bei ihr.
+	 *
+	 * @return string Adresse, oder '' wenn keine bekannt ist.
+	 */
+	function wi_optin_confirmation_email() {
+		$stored = sanitize_email( (string) get_option( 'wi_optin_confirmation_email', '' ) );
+		if ( '' !== $stored && is_email( $stored ) ) {
+			return $stored;
+		}
+		$user = wp_get_current_user();
+		return ( $user instanceof WP_User ) ? (string) $user->user_email : '';
+	}
+}
+
 if ( ! function_exists( 'wi_optin_needs_capture' ) ) {
 	/**
 	 * Should the opt-in card render the email capture field?
@@ -313,6 +336,11 @@ if ( ! function_exists( 'wi_optin_handle_email_capture' ) ) {
 					$result = $fs->opt_in( $email, false, false, false, false, false, false, $wi_marketing_ok, array(), false );
 					if ( false !== $result && ! ( is_object( $result ) && isset( $result->error ) ) ) {
 						$status = 'sent';
+						// Die Adresse, an die die Bestaetigung ging, merken (Tobias 2026-11-12,
+						// gemessen auf TasteWP): die Karte im Zustand "Bestaetigung unterwegs"
+						// druckte die Profiladresse, waehrend die Mail an die hier eingetragene
+						// Adresse ging. Der Host suchte im falschen Postfach.
+						update_option( 'wi_optin_confirmation_email', $email, false );
 						// Tobias 2026-11-09: der Opt-in ist der Moment, in dem die Verbindung
 						// entsteht. Ein negativer Token-Cache aus der Zeit davor darf den ersten
 						// Zug danach nicht 5 Minuten lang blockieren.
