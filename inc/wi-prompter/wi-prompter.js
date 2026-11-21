@@ -3666,7 +3666,7 @@
 	function wipStartMicRecord() {
 		if ( mic.transcribing || mic.starting || mic.recording ) { return; }
 		if ( ! navigator.mediaDevices || ! navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined' ) {
-			wipSetMicStatus( i18n.mic_unavailable_desktop || 'Dictation is not available in this browser.' );
+			wipSetMicStatus( i18n.mic_unavailable_desktop || 'Speech input is not available in this browser. Type your words instead.' );
 			return;
 		}
 		mic.mode = 'recorder';
@@ -3779,8 +3779,9 @@
 		if ( wipIsMobileDevice() ) {
 			return i18n.mic_unavailable_mobile || 'Dictation is not available in this mobile browser. Try Chrome on Android, or Safari on iPhone.';
 		}
-		var recommend = /Win/i.test( navigator.platform || '' ) ? 'Edge' : 'Chrome, Edge or Safari';
-		return ( i18n.mic_unavailable_desktop || 'Dictation is not available in this browser. Try %s instead.' ).replace( '%s', recommend );
+		// Kein Browsername mehr in diesem Satz (Texter 12.11.2026): Safari kann den lokalen
+		// Aufnahme-Weg, eine Empfehlung fuehrte in die falsche Richtung.
+		return ( i18n.mic_unavailable_desktop || 'Speech input is not available in this browser. Type your words instead.' );
 	}
 	if ( micBtn ) {
 		var micUnavailEl = document.getElementById( 'wip_mic_unavail' );

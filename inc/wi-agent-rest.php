@@ -4297,17 +4297,23 @@ function wi_agent_admin_enqueue( $hook ) {
 		array( 'wi-agent-admin' ),
 		$shared_css_ver
 	);
-	$grid_assets = $base_url . 'vendor/webinarignitiongrid/assets/';
+	// Weg A (Tobias, 2026-11-20): select2 liegt jetzt unter assets/select2 und ist damit in
+	// BEIDEN Bauen. Vorher zeigte der Pfad auf vendor/webinarignitiongrid, das
+	// `@fs_premium_only` ist: im Freibau fehlte die Datei, der Server antwortete mit einer
+	// HTML-Seite auf den Skriptpfad, und die Konsole meldete "Unexpected token '<'".
+	// Nicht unter "vendor": dieser Pfadname ist in .git/info/exclude gesperrt und wuerde
+	// beim naechsten Release fehlen.
+	$grid_assets = $base_url . 'assets/select2/';
 	wp_enqueue_style(
 		'wi-agent-select2',
-		$grid_assets . 'css/select2.css',
+		$grid_assets . 'select2.css',
 		array(),
 		'4.1.0'
 	);
 	wp_enqueue_script( 'jquery' );
 	wp_enqueue_script(
 		'wi-agent-select2',
-		$grid_assets . 'js/select2.js',
+		$grid_assets . 'select2.js',
 		array( 'jquery' ),
 		'4.1.0',
 		true
@@ -4336,6 +4342,9 @@ function wi_agent_admin_enqueue( $hook ) {
 		array(
 			'root'         => esc_url_raw( rest_url( 'wi/v1/agent' ) ),
 			'nonce'        => wp_create_nonce( 'wp_rest' ),
+			// §9 Schritt 1 (Tobias 2026-11-13): der "Sign in"-Knopf bei 401 rest_forbidden.
+			// Ohne Adresse kein Knopf; der redirect_to haengt das Skript selbst an.
+			'loginUrl'     => esc_url_raw( wp_login_url() ),
 			// Local vendor base (pdf.js / JSZip) so the page lazy-loads them from THIS install,
 			// never from a CDN (WordPress.org guideline #8). See wiVendorUrl() in wi-agent-admin.js.
 			'assetsUrl'    => esc_url_raw( trailingslashit( $base_url ) . 'assets/' ),
@@ -4380,10 +4389,25 @@ function wi_agent_admin_enqueue( $hook ) {
 			// Tobias 2026-11-11: 'verified' | 'pending' | 'none'. Das JS haelt die Karte im
 			// Verlauf, solange die Adresse nicht bestaetigt ist, und raeumt sie ohne Neuladen weg.
 			'agentState'    => function_exists( 'wi_agent_site_connection_state' ) ? wi_agent_site_connection_state() : 'none',
+			// Plan 39 (Tobias 2026-11-17): derselbe Wert wie das `hidden` am Slot, aus derselben
+			// Funktion. Das JS deckt die Karte beim Aufbau nur noch danach auf, nie im Zustand
+			// `none` von selbst.
+			'connectCardOpen' => function_exists( 'wi_agent_connect_card_reveal' ) && wi_agent_connect_card_reveal(),
 			// Tobias 2026-11-11: Wortlaut der Kontingent-Meldung. Das JS erkennt damit die Blase
 			// im Verlauf, auch wenn sie aus einem frueheren Aufbau stammt, und raeumt sie nach
 			// dem Verbinden weg.
 			'freeNoteText'  => function_exists( 'wi_ai_relay_free_allowance_notice' ) ? wp_strip_all_tags( (string) wi_ai_relay_free_allowance_notice() ) : '',
+			// A4 (Tobias 2026-11-14): der Riegel gegen Rohsaetze kannte nur Englisch. WordPress
+			// liefert seine eigenen Saetze uebersetzt, in jeder Sprache dieser Seite. Deshalb
+			// reisen seine drei Saetze mit, je als msgid und in der Uebersetzung: keine deutsche
+			// Wortliste, kein Raten, dieselbe Regel in allen 26 Sprachen.
+			'rawSentences'  => function_exists( 'wi_agent_raw_sentence_needles' ) ? wi_agent_raw_sentence_needles() : array(),
+			// OPTIN-35 (Tobias 2026-11-14): der lokale Zaehler der freien Antworten, beim Aufbau
+			// gelesen und mit jeder Antwort nachgezogen (res.free_turns). Der Browser haelt die
+			// vierte Frage damit zurueck, statt sie an eine Wand laufen zu lassen.
+			'freeTurns'     => function_exists( 'wi_ai_relay_free_turns_state' ) ? wi_ai_relay_free_turns_state() : array( 'limit' => 3, 'used' => 0, 'remaining' => 3 ),
+			// Die Zeile ueber der Karte, solange die vierte Frage gemerkt ist. Wortlaut vom Texter.
+			'freeHoldText'  => function_exists( 'wi_ai_relay_free_turns_hold_notice' ) ? wp_strip_all_tags( (string) wi_ai_relay_free_turns_hold_notice() ) : '',
 			'i18n'         => array(
 				// Versions-Gate (Tobias 2026-10-15): sekundaerer Reload-Knopf im Versions-Banner.
 				'versionReload'          => __( 'Reload the page', 'webinar-ignition' ),
@@ -4391,6 +4415,10 @@ function wi_agent_admin_enqueue( $hook ) {
 				// diesen Schluessel stand dort der englische Ersatztext aus dem JS.
 				/* translators: placeholder in the agent's message field while the site is not connected; "I" is the agent, not the host. */
 				'versionBlocked'         => __( 'Connect the site first, then I can answer.', 'webinar-ignition' ),
+				// B2 (Tobias 2026-11-16): die Karte sendet per fetch. Bricht die Anfrage selbst,
+				// steht der Satz in der Karte. Derselbe msgid wie der Fehlerstatus des Servers
+				// (wi_optin_email_capture_status_text), damit es eine Uebersetzung bleibt.
+				'connectCardFailed'      => __( 'We could not connect that email right now. Please try again.', 'webinar-ignition' ),
 				'factsSidebarHintSmall'  => __( 'Everything I note about your webinar is behind “Your webinar” below ↘', 'webinar-ignition' ),
 				'resumedLead'            => __( 'Everything you already told me is on the right. Just say how we continue.', 'webinar-ignition' ),
 				'resumedOpen'            => __( 'Still open:', 'webinar-ignition' ),
@@ -4492,7 +4520,7 @@ function wi_agent_admin_enqueue( $hook ) {
 				/* translators: %s: browser name */
 				'micUnavailableBrave' => __( 'Brave blocks this by design. Want to see your words while you talk? Open this page in %s instead. It is built in there. Or click Speak here: we listen and write it all down once you stop, and that stays on your device.', 'webinar-ignition' ),
 				/* translators: %s: browser name */
-				'micUnavailableOpera' => __( 'Opera does not support this. Want to see your words while you talk? Open this page in %s instead. It is built in there. Or click Speak here: we listen and write it all down once you stop, and that stays on your device.', 'webinar-ignition' ),
+				'micUnavailableOpera' => __( 'Not confirmed in Opera. Want to see your words while you talk? Open this page in %s instead. It is built in there. Or click Speak here: we listen and write it all down once you stop, and that stays on your device.', 'webinar-ignition' ),
 				/* translators: %s: browser name */
 				'micUnavailableFirefox' => __( 'Firefox has this switched off. Want to see your words while you talk? Open this page in %s instead. It is built in there. Or click Speak here: we listen and write it all down once you stop, and that stays on your device.', 'webinar-ignition' ),
 				/* translators: %s: browser name */
@@ -4906,6 +4934,14 @@ function wi_agent_admin_enqueue( $hook ) {
 				'typeItBelow'        => __( 'Sure, just type it below.', 'webinar-ignition' ),
 				'applyRetry'         => __( 'That didn’t go through. Let’s try that again.', 'webinar-ignition' ),
 				'chatRetry'          => __( 'Try again', 'webinar-ignition' ),
+				// Tobias 2026-11-13 (§9 Schritt 1): abgelaufener Nonce und abgemeldete Sitzung.
+				// Der WordPress-Rohsatz ("Cookie check failed") kommt nie in den Chat; der erste
+				// Fall laedt die Seite genau einmal neu, die Frage geht danach von selbst raus.
+				'chatSessionRenewing' => __( 'Your session has expired. The page refreshes and your question goes through right after.', 'webinar-ignition' ),
+				'chatReloadExpired'  => __( 'Your session is still expired. Reload the page, then send your question again.', 'webinar-ignition' ),
+				'chatSignInExpired'  => __( 'Your sign-in has expired. Sign in again, then your question goes through.', 'webinar-ignition' ),
+				'chatReloadBtn'      => __( 'Reload', 'webinar-ignition' ),
+				'chatSignInBtn'      => __( 'Sign in', 'webinar-ignition' ),
 				// X: the campaign state belongs next to the webinar title, in brackets — the old
 				// bottom-right "Draft saved ✓" was read as the state of the WEBINAR while it only
 				// meant the conversation was stored, so it goes without replacement.
@@ -5089,6 +5125,48 @@ function wi_agent_admin_enqueue( $hook ) {
 }
 add_action( 'admin_enqueue_scripts', 'wi_agent_admin_enqueue' );
 
+if ( ! function_exists( 'wi_agent_raw_sentence_needles' ) ) {
+	/**
+	 * A4 (Tobias 2026-11-14): die Rohsaetze, die der Riegel in der Blase sicher erkennen muss.
+	 *
+	 * WARUM UEBERSETZT: bis 4.27.156 kannte der Riegel nur englische Muster. Auf einer deutschen
+	 * Seite stand "Die Cookie-Pruefung ist fehlgeschlagen" ungefiltert in der Blase. Eine deutsche
+	 * Wortliste waere der falsche Weg: 26 Sprachen, und jede neue Uebersetzung waere ein neues
+	 * Loch. WordPress hat diese Saetze laengst uebersetzt. Hier stehen die drei gemessenen, je als
+	 * msgid und in der Sprache dieser Seite, und der Riegel prueft beide.
+	 *
+	 * Gemessen am 14.11.2026 in /var/www/html/wp-content/languages/de_DE.po.
+	 *
+	 * @return string[]
+	 */
+	function wi_agent_raw_sentence_needles() {
+		$ids = array(
+			'Cookie check failed',
+			'The link you followed has expired.',
+			'Sorry, you are not allowed to do that.',
+		);
+		$out = array();
+		foreach ( $ids as $id ) {
+			$candidates = array(
+				// WordPress-Kernsaetze: ihre Uebersetzung liegt in "default", sofern die Seite
+				// das Kernsprachpaket hat.
+				(string) translate( $id, 'default' ),
+				// Ohne Kernsprachpaket bleibt das leer. Deshalb stehen dieselben drei msgids
+				// auch im Katalog dieses Plugins (languages/webinar-ignition.pot), und diese
+				// Zeile liest die Uebersetzung von dort (Gegenpruefung Opus, 14.11.2026).
+				(string) __( $id, 'webinar-ignition' ),
+				$id,
+			);
+			foreach ( $candidates as $candidate ) {
+				if ( '' !== $candidate ) {
+					$out[] = $candidate;
+				}
+			}
+		}
+		return array_values( array_unique( $out ) );
+	}
+}
+
 /**
  * Public docs URL (site root). Nginx blocks raw plugin/*.txt with 403.
  *
@@ -5196,12 +5274,12 @@ function wi_agent_admin_page() {
 	// vorhandenem Hinweis. Der Hinweis kommt beim freien Kontingent naemlich erst mit der
 	// Antwort, und ein leerer Slot liess den Klick auf [Seite verbinden] ins Nichts laufen.
 	$wi_agent_connect_card = '';
-	$wi_agent_connect_kind = '';
+	// Der Hinweis wird hier weiter gelesen, weil sein Lesen den Funnel-Schritt quittiert und eine
+	// ueberholte Merkung aufraeumt (beides in inc/wi-agent-version-notice.php). Ob die Karte
+	// offen steht, entscheidet seit Plan 39 nicht mehr sein `kind`, sondern
+	// wi_agent_connect_card_reveal() weiter unten.
 	if ( function_exists( 'wi_agent_version_notice' ) ) {
-		$wi_agent_connect_notice = wi_agent_version_notice();
-		if ( is_array( $wi_agent_connect_notice ) && isset( $wi_agent_connect_notice['kind'] ) ) {
-			$wi_agent_connect_kind = (string) $wi_agent_connect_notice['kind'];
-		}
+		wi_agent_version_notice();
 	}
 	if ( function_exists( 'wi_agent_connect_card_needed' ) && wi_agent_connect_card_needed() ) {
 		// Kompakt: der Hinweis darueber sagt den Satz schon, die Karte bringt nur Feld und Knopf.
@@ -5214,9 +5292,15 @@ function wi_agent_admin_page() {
 		$wi_agent_connect_card = (string) ob_get_clean();
 		$wi_connect_compact    = false;
 	}
-	// Steht der Verbinden-Hinweis an, ist die Karte offen: der Host soll nicht erst einen Knopf
-	// druecken, um das Feld zu sehen, das er braucht (Tobias 2026-11-10).
-	$wi_agent_connect_revealed = ( 'connect' === $wi_agent_connect_kind );
+	// Plan 39 (Tobias 2026-11-17): die Karte steht im HTML, sobald sie gebraucht wird, offen ist
+	// sie erst, wenn der Opt-in der naechste Schritt ist. Ein gemerktes `connect` allein deckte
+	// sie beim ersten Aufbau einer frischen Seite auf, vor der ersten freien Antwort. Dieselbe
+	// Funktion entscheidet hier ueber `hidden` und oben ueber `cfg.connectCardOpen`.
+	$wi_agent_connect_revealed = function_exists( 'wi_agent_connect_card_reveal' ) && wi_agent_connect_card_reveal();
+	// Die Zeile dazu, EINE Quelle fuer Server und Browser. Sie steht IM Slot ueber der Karte.
+	$wi_agent_connect_line = ( '' !== $wi_agent_connect_card && function_exists( 'wi_agent_connect_card_line' ) )
+		? (string) wi_agent_connect_card_line()
+		: '';
 	?>
 	<div class="wrap wi-agent-wrap">
 		<?php $wi_agent_consent = wi_agent_learn_consent_given(); ?>
@@ -5394,11 +5478,6 @@ function wi_agent_admin_page() {
 				        (Pruefer-Fund §NEU 4: dahinter schob ihn der Auto-Abstand an die Unterkante).
 				        Gefuellt von wiRenderVersionBanner() im JS. */ ?>
 				<div id="wi-agent-version-banner" class="wi-agent-version-banner-slot" aria-live="polite"></div>
-				<?php /* Verbinden-Karte (Tobias 2026-11-09): derselbe Slot-Gedanke wie beim Banner,
-				        ausserhalb des Threads, damit ein Verlaufs-Neuaufbau sie nicht wegwirft. Sie
-				        steht hier schon fertig im HTML und wird nur aufgedeckt, wenn der Host
-				        [Connect site] klickt: kein Seitenwechsel, kein Nachladen, kein AJAX. */ ?>
-				<div id="wi-agent-connect-card-slot" class="wi-agent-connect-card-slot"<?php echo $wi_agent_connect_revealed ? "" : " hidden"; ?>><?php echo $wi_agent_connect_card; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- bereits gerendertes, escaped Markup aus UI/opt-in/wi-optin-connect-card.php. ?></div>
 				<?php
 				// E2 (Tobias 2026-11-09): die Startkarte im Chat. Fuenf Quellen, die der Agent
 				// WIRKLICH lesen kann, als erste Nachricht: Datei, Link, eigene Seite, bestehendes
@@ -5512,6 +5591,13 @@ function wi_agent_admin_page() {
 					</div>
 				</div>
 				<div id="wi-agent-thread" aria-live="polite"></div>
+				<?php /* Verbinden-Karte (Tobias 2026-11-09, Stelle korrigiert 2026-11-16, B1):
+				        derselbe Slot-Gedanke wie beim Banner: AUSSERHALB des Threads, damit ein
+				        Verlaufs-Neuaufbau sie nicht wegwirft. Sie steht aber HINTER dem Thread,
+				        nicht davor: vorher lag sie im DOM ueber Startkarte und Verlauf, und die
+				        Zeile der vierten Frage erschien damit ueber Frage 1 statt unter der
+				        letzten Antwort. Gefuellt und aufgedeckt wird sie im JS. */ ?>
+				<div id="wi-agent-connect-card-slot" class="wi-agent-connect-card-slot"<?php echo $wi_agent_connect_revealed ? "" : " hidden"; ?>><?php if ( '' !== $wi_agent_connect_line ) : ?><p class="wi-agent-free-line"><?php echo esc_html( $wi_agent_connect_line ); ?></p><?php endif; ?><?php echo $wi_agent_connect_card; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- bereits gerendertes, escaped Markup aus UI/opt-in/wi-optin-connect-card.php. ?></div>
 				<div id="wi-agent-draft-cart" class="wi-agent-draft-cart" hidden></div>
 				<div id="wi-agent-plan"></div>
 				<div id="wi-agent-clarify" class="wi-agent-clarify" aria-live="polite"></div>

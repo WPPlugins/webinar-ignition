@@ -1900,6 +1900,14 @@ trait WI_Capability_Kernel_Part2 {
 				$data->{"email_notiff_date_{$n}"}          = $mdy;
 				$data->{"email_notiff_time_{$n}"}          = $time;
 				$data->{"email_notiff_schedule_mode_{$n}"} = 'manual';
+				// Eine Zeit, die zum Slot nicht passt, wird nicht angenommen (Tobias 2026-11-14).
+				// Derselbe Trichter wie im Admin-Formular, damit es nur eine Regel gibt.
+				if ( function_exists( 'wi_mail_notif_reject_impossible_manual_slots' ) ) {
+					list( $data, $wi_rejected_slots ) = wi_mail_notif_reject_impossible_manual_slots( $data );
+					if ( ! empty( $wi_rejected_slots ) && function_exists( 'wi_mail_notif_notice_impossible_slots' ) ) {
+						wi_mail_notif_notice_impossible_slots( $data, $wi_rejected_slots );
+					}
+				}
 				$changed[]                                 = 'email_' . $n . '_timing';
 			}
 		}

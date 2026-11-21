@@ -435,6 +435,10 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 					if ( ! empty( $data['notice'] ) && function_exists( 'wi_ai_relay_notice_remember' ) ) {
 						wi_ai_relay_notice_remember( $data );
 					}
+					// Der Bericht des Relays ueber das freie Kontingent (OPTIN-11), siehe unten.
+					if ( function_exists( 'wi_ai_relay_free_answers_report' ) ) {
+						wi_ai_relay_free_answers_report( $data );
+					}
 					if ( ! empty( $data['quota'] ) && function_exists( 'wi_inclusive_tokens_apply_node_quota' ) ) {
 						wi_inclusive_tokens_apply_node_quota( $data['quota'] );
 					}
@@ -490,6 +494,10 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 					if ( ! empty( $data['notice'] ) && function_exists( 'wi_ai_relay_notice_remember' ) ) {
 						wi_ai_relay_notice_remember( $data );
 					}
+					// Der Bericht des Relays ueber das freie Kontingent (OPTIN-11), siehe unten.
+					if ( function_exists( 'wi_ai_relay_free_answers_report' ) ) {
+						wi_ai_relay_free_answers_report( $data );
+					}
 					if ( ! empty( $data['quota'] ) && function_exists( 'wi_inclusive_tokens_apply_node_quota' ) ) {
 						wi_inclusive_tokens_apply_node_quota( $data['quota'] );
 					}
@@ -533,6 +541,14 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 			'via'   => 'node',
 			'raw'   => $raw,
 		);
+	}
+
+	// Freies Kontingent (OPTIN-11, Tobias 2026-11-13): der Relay meldet in jeder Antwort, wie
+	// viele freie Antworten der Seite bleiben. Der Stand wird gemerkt, damit die Zeile mit dem
+	// Feld neben der richtigen Antwort stehen kann. Nur der Relay entscheidet, hier wird nur
+	// sein Bericht abgelegt.
+	if ( function_exists( 'wi_ai_relay_free_answers_report' ) ) {
+		wi_ai_relay_free_answers_report( $data );
 	}
 
 	if ( ! empty( $data['quota'] ) && function_exists( 'wi_inclusive_tokens_apply_node_quota' ) ) {

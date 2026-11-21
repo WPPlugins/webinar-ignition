@@ -70,11 +70,69 @@
 		return true;
 	}
 	var threadLog = [];
+	// §11u Befund 3: die Nachricht, fuer die die Seite schon einmal selbst nachgefragt hat.
+	var wiRetryTurnFor = '';
 	var sessionRestoring = false;
 	// Set while restoreAgentSessionFromServerIfEmpty()'s async server GET is in flight, so an
 	// auto-send (?wi_idea_send=1) waits for the restore to land instead of being overwritten.
 	var wiSessionRestorePending = false;
 	var sessionHydrated = false;
+	// Tobias 2026-11-13 (§9 Schritt 1): WordPress setzt den Nonce EINMAL beim Seitenaufbau
+	// (inc/wi-agent-rest.php:4338), die Frist ist `nonce_life` = 86400 s. Danach antwortet die
+	// Route 403 `rest_cookie_invalid_nonce` ("Cookie check failed"), und WordPress weist ab,
+	// BEVOR der Handler laeuft: der Zug kostet keine freie Antwort, aber eine Erneuerung des
+	// Nonce gibt es nicht. Deshalb merkt sich die Seite die Frage, laedt EINMAL neu und schickt
+	// sie danach selbst. Der Merker liegt in sessionStorage, getrennt je Konto.
+	var WI_RESEND_TURN_KEY = 'wiAgentResendTurn_u' + ( cfg.userId || 0 );
+	// OPTIN-35 (Tobias 2026-11-14): die vierte Frage einer unverbundenen Seite wird gemerkt,
+	// nicht abgewiesen. Eigener Schluessel, NICHT der Wiederhol-Schluessel oben: der gehoert zum
+	// abgelaufenen Nonce und gilt nur 120 Sekunden. Dieser hier lebt, bis die Frage raus ist,
+	// damit sie ein Neuladen und den Klick in der Bestaetigungsmail uebersteht. sessionStorage
+	// ist je Tab: eine zweite Registerkarte bringt keine zweite gemerkte Frage mit.
+	var WI_HELD_TURN_KEY = 'wiAgentHeldTurn_u' + ( cfg.userId || 0 );
+	// Der lokale Zaehler der freien Antworten (OPTIN-35). Beim Aufbau aus der cfg, danach aus
+	// jeder Antwort (res.free_turns) nachgezogen. Eine Zahl, die der Server fuehrt.
+	var wiFreeTurns = cfg.freeTurns || { limit: 3, used: 0, remaining: 3 };
+	var WI_NONCE_RELOAD_KEY = 'wiAgentNonceReloadAt_u' + ( cfg.userId || 0 );
+	var WI_NONCE_RELOAD_WINDOW_MS = 120000;
+	var WI_RESEND_TURN_MAX_AGE_MS = 120000;
+	function wiSessionGetRaw( key ) {
+		try { return window.sessionStorage.getItem( key ); } catch ( e ) { return null; }
+	}
+	function wiSessionSetRaw( key, val ) {
+		try { window.sessionStorage.setItem( key, String( val ) ); } catch ( e ) {}
+	}
+	function wiSessionDropRaw( key ) {
+		try { window.sessionStorage.removeItem( key ); } catch ( e ) {}
+	}
+	// Steht beim Laden eine gemerkte Frage an, ist DIESER Aufruf die Fortsetzung des
+	// Gastgeber-Zugs, nicht der Dashboard-Knopf: die ?wi_idea_*-Parameter wegnehmen, sonst
+	// schickt die Seite die Idee gleichzeitig noch einmal.
+	var wiResumeTurnAfterReload = null;
+	try {
+		var wiResumeTurnRaw = wiSessionGetRaw( WI_RESEND_TURN_KEY );
+		if ( wiResumeTurnRaw ) {
+			var wiResumeTurnData = JSON.parse( wiResumeTurnRaw );
+			var wiResumeTurnAge = Date.now() - ( parseInt( wiResumeTurnData && wiResumeTurnData.at, 10 ) || 0 );
+			if ( wiResumeTurnData && wiResumeTurnData.message && wiResumeTurnAge <= WI_RESEND_TURN_MAX_AGE_MS ) {
+				wiResumeTurnAfterReload = wiResumeTurnData;
+				var wiResumeParams = new URLSearchParams( window.location.search );
+				if ( wiResumeParams.has( 'wi_idea' ) || wiResumeParams.has( 'wi_idea_send' ) || wiResumeParams.has( 'wi_idea_new' ) ) {
+					wiResumeParams.delete( 'wi_idea' );
+					wiResumeParams.delete( 'wi_idea_send' );
+					wiResumeParams.delete( 'wi_idea_new' );
+					var wiResumeQuery = wiResumeParams.toString();
+					try {
+						window.history.replaceState( null, '', window.location.pathname + ( wiResumeQuery ? '?' + wiResumeQuery : '' ) + window.location.hash );
+					} catch ( eHist ) {}
+				}
+			} else {
+				wiSessionDropRaw( WI_RESEND_TURN_KEY );
+			}
+		}
+	} catch ( eResume ) {
+		wiResumeTurnAfterReload = null;
+	}
 	// The dashboard "Webinar Idea (AI chat)" card means: start a NEW webinar, never continue the
 	// last session. It sends ?wi_idea_send=1 for the typed idea and ?wi_idea_new=1 for the mic
 	// button. Read once here, before any restore, so neither the local draft nor the async server
@@ -1685,9 +1743,16 @@
 	 * Remove one entry from the history list (#A1275). Deleting the session you are
 	 * currently in only clears the saved copy — the open chat keeps running, so nothing
 	 * disappears under the host's hands mid-sentence.
+	 *
+	 * B (Tobias 2026-11-20): "delete" must also mean the thread does not come back after a
+	 * reload. The row is deleted on the server, but the open chat keeps its own draft in the
+	 * browser and saved it again on the next autosave — after a reload the deleted session
+	 * was back in the list and in the chat. When the deleted row is the open one, the draft
+	 * goes with it and a fresh session id takes over.
 	 */
 	function deleteHistorySession( id ) {
 		if ( ! id ) { return; }
+		var wasActive = ( id === getActiveSessionId() );
 		var dropLocally = function () {
 			historyList = ( historyList || [] ).filter( function ( r ) { return r && r.id !== id; } );
 			renderHistoryPopover();
@@ -1702,6 +1767,11 @@
 					: ( cfg.i18n.historyDeleteFailed || 'Could not delete that session.' ) );
 				return;
 			}
+			// The server row is gone. If that was the open chat, its browser draft would
+			// write the very same session back on the next tick.
+			if ( wasActive ) {
+				wiDropDeletedActiveSession();
+			}
 			if ( res && res.sessions ) {
 				historyList = res.sessions.length ? res.sessions : [];
 				renderHistoryPopover();
@@ -1711,6 +1781,27 @@
 		} ).catch( function () {
 			setStatus( cfg.i18n.historyDeleteFailed || 'Could not delete that session.' );
 		} );
+	}
+
+	/**
+	 * Forget the open chat after its saved session was deleted (B, Tobias 2026-11-20).
+	 *
+	 * Order matters: the old draft is cleared under the old id, then a new id is minted, so
+	 * the pending autosave cannot post the thread back under the deleted id. No save here —
+	 * an idle new chat must not write an empty row on its own.
+	 */
+	function wiDropDeletedActiveSession() {
+		if ( historySaveTimer ) {
+			window.clearTimeout( historySaveTimer );
+			historySaveTimer = null;
+		}
+		if ( sessionSaveTimer ) {
+			window.clearTimeout( sessionSaveTimer );
+			sessionSaveTimer = null;
+		}
+		try { clearAgentSessionRaw(); } catch ( eClear ) { /* ignore */ }
+		setActiveSessionId( 's' + Date.now().toString( 36 ) + Math.random().toString( 36 ).slice( 2, 8 ) );
+		resetAgentSession( { skipConfirm: true, skipSave: true } );
 	}
 
 	// W1b (2026-09-11): the campaign thread is shared with the frontend mini-agent, which stores
@@ -2322,7 +2413,9 @@
 		if ( resetFromCampaign ) {
 			setActiveSessionId( 's' + Date.now().toString( 36 ) + Math.random().toString( 36 ).slice( 2, 8 ) );
 		}
-		scheduleSaveSession();
+		if ( ! opts.skipSave ) {
+			scheduleSaveSession();
+		}
 	}
 
 	function $( id ) {
@@ -2531,16 +2624,29 @@
 	// English agent replies (notices, error bubbles) even though the translation exists.
 	// `_locale=user` is the core-supported switch for exactly this — wp.apiFetch adds it to
 	// every block-editor request for the same reason.
-	function withUserLocale( path ) {
-		var p = String( path || '' );
-		if ( /[?&]_locale=/.test( p ) ) {
-			return p;
+	// B5 (Tobias 2026-11-16): die Sprachwahl haengt an der FERTIGEN Adresse, nie am Pfad.
+	// Mit leerem Permalink traegt `cfg.root` schon `?rest_route=/wi/v1/agent`; ein `?` im Pfad
+	// machte daraus `…?rest_route=/wi/v1/agent/chat?_locale=user`, und WordPress las
+	// `chat?_locale=user` als Route und antwortete `rest_no_route` (auf /funnel ausgeloest).
+	function apiUrl( path ) {
+		var root = String( cfg.root || '' );
+		var rest = String( path || '' );
+		// Plain permalinks: root is ".../index.php?rest_route=/wi/v1/agent". A "?" inside the
+		// path would start a second query string, the rest_route value then ends in
+		// "/webinars?limit=2000" and WordPress answers rest_no_route (404). Gemessen am
+		// 20.11. auf /funnel4: /agent/webinars?limit=2000 war 404, /agent/status ohne Query 200.
+		if ( root.indexOf( '?' ) !== -1 && rest.indexOf( '?' ) !== -1 ) {
+			rest = rest.replace( '?', '&' );
 		}
-		return p + ( p.indexOf( '?' ) === -1 ? '?' : '&' ) + '_locale=user';
+		var url = root + rest;
+		if ( /[?&]_locale=/.test( url ) ) {
+			return url;
+		}
+		return url + ( url.indexOf( '?' ) === -1 ? '?' : '&' ) + '_locale=user';
 	}
 
 	function api( path, method, body, signal ) {
-		return fetch( cfg.root + withUserLocale( path ), {
+		return fetch( apiUrl( path ), {
 			method: method,
 			headers: {
 				'Content-Type': 'application/json',
@@ -4304,22 +4410,12 @@
 	function wiPlaceConnectNote() {
 		if ( 'verified' === cfg.agentState ) { return; }
 		var slot = document.getElementById( 'wi-agent-connect-card-slot' );
-		var thread = $( 'wi-agent-thread' );
-		if ( ! slot || ! thread || ! slot.firstElementChild ) { return; }
-		slot.hidden = true;
-		var note = document.getElementById( 'wi-agent-connect-note' );
-		if ( ! note ) {
-			note = document.createElement( 'div' );
-			note.id = 'wi-agent-connect-note';
-			note.className = 'wi-agent-msg wi-agent-msg--agent wi-agent-connect-note';
-			thread.appendChild( note );
-		}
-		while ( note.firstChild ) { note.removeChild( note.firstChild ); }
-		var clone = slot.firstElementChild.cloneNode( true );
-		var withId = clone.querySelectorAll( '[id]' );
-		for ( var i = 0; i < withId.length; i++ ) { withId[ i ].id = withId[ i ].id + '-note'; }
-		note.appendChild( clone );
-		try { note.scrollIntoView( { block: 'end' } ); } catch ( e ) { /* ignore */ }
+		if ( ! slot || ! slot.firstElementChild ) { return; }
+		// Messung 13.11. auf /fresh: die Karte wurde als Klon in den Verlauf gehaengt und der
+		// Slot versteckt. Beim naechsten Aufbau des Verlaufs war der Klon weg, der Slot blieb
+		// versteckt, und damit war die Flaeche mit "Erneut senden" gar nicht mehr erreichbar.
+		// Die Karte bleibt jetzt im Slot, wo sie im HTML steht; sie ist Teil des Streams.
+		slot.hidden = false;
 	}
 
 	function wiConnectStatusTick() {
@@ -4332,14 +4428,37 @@
 		} ).catch( function () { /* still not connected */ } );
 	}
 
+	function wiConnectPollStop() {
+		if ( wiConnectPollTimer ) {
+			window.clearInterval( wiConnectPollTimer );
+			wiConnectPollTimer = null;
+		}
+	}
+
 	function wiStartConnectPoll() {
-		if ( 'verified' === cfg.agentState || wiConnectPollTimer ) { return; }
+		if ( 'verified' === cfg.agentState || wiConnectPollTimer || 'hidden' === document.visibilityState ) { return; }
 		// Tobias 2026-11-11: keine Minute warten. Solange die Sperre steht, wird alle vier
 		// Sekunden gefragt; der Server antwortet aus dem gemerkten Stand und geht nur alle
 		// 15 Sekunden selbst zu Freemius. Sobald die Bestaetigung da ist, hoert die Schleife auf.
 		wiConnectPollTimer = window.setInterval( wiConnectStatusTick, 4000 );
+	}
+
+	// §11bb 1: die Zuhoerer gehoeren NICHT in den Start-Pfad. Vorher haengte jeder
+	// Hide-Show-Zyklus einen weiteren Satz an, und beim Zurueckkommen feuerten alle.
+	var wiConnectPollWired = false;
+	function wiConnectPollWire() {
+		if ( wiConnectPollWired ) { return; }
+		wiConnectPollWired = true;
+		// §11y 4 (Tobias 2026-11-15): im verborgenen Tab ruht die Schleife. Vorher fragte ein
+		// offener Tab alle vier Sekunden weiter, rund 900 Anfragen je Stunde. Beim Zurueckkommen
+		// ein Zug, dann laeuft sie wieder.
 		document.addEventListener( 'visibilitychange', function () {
-			if ( 'visible' === document.visibilityState ) { wiConnectStatusTick(); }
+			if ( 'visible' === document.visibilityState ) {
+				wiConnectStatusTick();
+				wiStartConnectPoll();
+			} else {
+				wiConnectPollStop();
+			}
 		} );
 		window.addEventListener( 'focus', wiConnectStatusTick );
 		// Derselbe Browser, andere Karte: die Konto-Seite, auf der der Bestaetigungsklick landet,
@@ -4358,6 +4477,17 @@
 		if ( note && note.parentNode ) { note.parentNode.removeChild( note ); }
 		var slot = document.getElementById( 'wi-agent-connect-card-slot' );
 		if ( slot ) { slot.hidden = true; }
+		// 38 (Tobias 2026-11-16): die Leiste traegt heute nur die Opt-in-Karte, spaeter auch
+		// andere. Nach der Bestaetigung geht je Karte nur die Opt-in-Karte; die Leiste selbst
+		// nur, wenn danach kein Kind mehr uebrig ist. #wi-agent-rail-links liegt ausserhalb.
+		var rail = document.getElementById( 'wi-agent-rail' );
+		if ( rail ) {
+			var optinCards = rail.querySelectorAll( '.wi-agent-rail-card--optin' );
+			for ( var cardIndex = 0; cardIndex < optinCards.length; cardIndex++ ) {
+				if ( optinCards[ cardIndex ].parentNode ) { optinCards[ cardIndex ].parentNode.removeChild( optinCards[ cardIndex ] ); }
+			}
+			if ( ! rail.firstElementChild && rail.parentNode ) { rail.parentNode.removeChild( rail ); }
+		}
 		var stale = document.querySelectorAll( '[data-wi-gate-note]' );
 		for ( var i = 0; i < stale.length; i++ ) {
 			if ( stale[ i ].parentNode ) { stale[ i ].parentNode.removeChild( stale[ i ] ); }
@@ -4374,16 +4504,25 @@
 		}
 		var pending = wiLastBlockedMessage;
 		wiLastBlockedMessage = '';
+		// OPTIN-35: die vierte Frage liegt nicht im Speicher, sondern in sessionStorage und
+		// uebersteht damit das Neuladen. Sie hat Vorrang, weil sie die neuere ist.
+		if ( wiReadHeldTurn() ) {
+			wiSendHeldTurn();
+			return;
+		}
 		if ( pending ) { doChatTurn( pending, { skipEcho: true } ); }
+	}
+
+	// Ist die Karte sichtbar? Nur dann ist ihr Knopf die Handlung und der Chip "Seite verbinden"
+	// faellt weg (Plan 39, Tobias 2026-11-17). Steht sie versteckt im Slot, oeffnet der Chip sie,
+	// statt zu verschwinden.
+	function wiConnectCardVisible() {
+		var el = document.getElementById( 'wi-agent-connect-card-slot' );
+		return !! ( el && el.firstElementChild && ! el.hidden );
 	}
 
 	// Die Karte aufdecken. Ein Ort fuer beide Wege: der Chip-Klick und die Adresse
 	// ?wi_connect=1 (wi_agent_connect_card_url()), mit der der Mini-Agent hierher fuehrt.
-	function wiConnectCardHasContent() {
-		var el = document.getElementById( 'wi-agent-connect-card-slot' );
-		return !! ( el && el.firstElementChild );
-	}
-
 	function wiOpenConnectCard() {
 		var cardSlot = document.getElementById( 'wi-agent-connect-card-slot' );
 		if ( ! cardSlot ) { return false; }
@@ -4424,10 +4563,10 @@
 			for ( var i = 0; i < notice.chips.length; i++ ) {
 				var chip = notice.chips[ i ];
 				if ( ! chip || ! chip.label ) { continue; }
-				// EINE Handlung je Bildschirm (Tobias 2026-11-10): steht die Verbinden-Karte schon
-				// im Chat, ist ihr Knopf die Handlung. Ein zweiter "Seite verbinden"-Knopf direkt
-				// darueber war genau die Doppelung, die er auf der Sandbox gesehen hat.
-				if ( 'connect_site' === chip.action && wiConnectCardHasContent() ) { continue; }
+				// EINE Handlung je Bildschirm (Tobias 2026-11-10): ist die Verbinden-Karte sichtbar,
+				// ist ihr Knopf die Handlung, und der zweite "Seite verbinden"-Knopf faellt weg.
+				// Steht sie nur versteckt im Slot, bleibt der Chip und deckt sie auf (Plan 39).
+				if ( 'connect_site' === chip.action && wiConnectCardVisible() ) { continue; }
 				var a = document.createElement( 'a' );
 				a.className = 'wi-agent-version-chip' + ( chip.primary ? ' wi-agent-version-chip--primary' : '' );
 				a.textContent = chip.label;
@@ -4494,6 +4633,9 @@
 			wiOpenConnectCard();
 		}
 		if ( ! notice || ! notice.text ) { return; }
+		// §11z 2 (Tobias 2026-11-15): bei pending steht die Karte im Verlauf, mit demselben Satz.
+		// Banner plus Karte waren zwei Statuszeilen uebereinander, und §11q erlaubt eine.
+		if ( 'pending' === cfg.agentState ) { return; }
 		// Der Banner bleibt nur, solange kein Verlauf da ist: steht schon ein Gespraech im
 		// Thread, traegt die naechste Antwort den Hinweis selbst, und ein zweiter oben waere
 		// Doppelung.
@@ -4529,6 +4671,543 @@
 		bubble.appendChild( wiVersionChipsRow( notice ) );
 		var slot = $( 'wi-agent-version-banner' );
 		if ( slot ) { slot.innerHTML = ''; }
+	}
+
+	// Freie Antworten (OPTIN-35, Tobias 2026-11-14): die Zeile steht NICHT mehr nach Antwort 2.
+	// Frage 1 bis 3 laufen normal, nur gezaehlt. Erst die vierte Frage haelt die Seite zurueck:
+	// sie wird gemerkt, die Zeile steht ueber der Karte mit dem Feld, und die Antwort kommt nach
+	// dem Eintragen und Bestaetigen der Adresse. Kein Verlust, keine Wand.
+	function wiFreeTurnsExhausted() {
+		// Nur die unverbundene Seite hat freie Antworten. 'pending' hat die Adresse schon, dort
+		// wartet die Bestaetigung, und die Frage darf hinaus.
+		if ( 'none' !== cfg.agentState ) { return false; }
+		if ( ! wiFreeTurns || ! wiFreeTurns.limit ) { return false; }
+		return ( parseInt( wiFreeTurns.used, 10 ) || 0 ) >= ( parseInt( wiFreeTurns.limit, 10 ) || 0 );
+	}
+
+	// Die Zeile ueber der Karte. Sie sitzt IM Slot ueber der Karte und nicht im Verlauf: ein
+	// Neuaufbau des Verlaufs (Neuladen, Verlauf vom Server) wirft sie damit nicht weg, und sie
+	// steht immer direkt ueber dem Feld, zu dem sie fuehrt.
+	function wiShowFreeHold() {
+		var slot = $( 'wi-agent-connect-card-slot' );
+		if ( ! slot ) { return; }
+		// Plan 39 (Tobias 2026-11-17): der Server legt denselben Satz schon in denselben Slot
+		// (`wi_agent_connect_card_line()`). Steht die Zeile da, wird ihr Wortlaut auf den Satz der
+		// vierten Frage gedreht, statt eine zweite Zeile darueber zu legen.
+		var text = cfg.freeHoldText ? String( cfg.freeHoldText ) : '';
+		var line = slot.querySelector( '.wi-agent-free-line' );
+		if ( ! line && text ) {
+			line = document.createElement( 'p' );
+			line.className = 'wi-agent-free-line';
+			slot.insertBefore( line, slot.firstChild );
+		}
+		if ( line && text ) { line.textContent = text; }
+		// Die Karte steht erst bei Frage 4 offen. Ein leerer Slot bleibt leer: dann gibt es
+		// nichts aufzudecken, und die Zeile oben sagt trotzdem, was zu tun ist.
+		if ( slot.firstElementChild ) {
+			slot.hidden = false;
+			// Sie stand bis eben versteckt im DOM: ohne diesen Zug lag ihr Feld hinter dem
+			// Eingabefeld (gemessen 17.11.: Slot-Unterkante 881 px, Feld ab 823 px), und der
+			// Host sah die Zeile, aber nicht die Felder, zu denen sie fuehrt.
+			if ( typeof scrollAgentStreamToElement === 'function' ) {
+				scrollAgentStreamToElement( slot );
+			}
+		}
+		// B1 (Tobias 2026-11-16): die Startkarte gehoert nicht ueber die vierte Frage. Sie
+		// verschwindet mit der Zeile, damit der Blick von der letzten Antwort zur Zeile und
+		// zum Feld geht und nicht erst an "Was sollen wir gestalten?" vorbei.
+		var empty = $( 'wi-agent-empty' );
+		if ( empty ) { empty.classList.add( 'is-hidden' ); }
+	}
+
+	// B2 (Tobias 2026-11-16): die Karte sendet per fetch, nicht als voller Formular-POST.
+	// Ein POST laedt die Seite neu, und Verlauf und gemerkte vierte Frage liegen im Browser.
+	// Gemessen am 16.11.: nach dem Klick stand eine NEUE Agent-Sitzung da, die vierte Frage
+	// lag in der alten. Hier bleibt die Seite stehen, die Antwort setzt den Zustand.
+	function wiConnectCardStatus( form, text ) {
+		if ( ! form ) { return; }
+		var box = form.parentNode ? form.parentNode.querySelector( '.wi-connect-card__status' ) : null;
+		if ( ! box ) {
+			box = document.createElement( 'p' );
+			box.className = 'wi-connect-card__status';
+			box.setAttribute( 'role', 'status' );
+			if ( form.parentNode ) { form.parentNode.insertBefore( box, form.nextSibling ); }
+		}
+		box.textContent = String( text || '' );
+		if ( ! text ) { return; }
+		// Der Satz muss sichtbar sein (gemessen 16.11.: die Karte steht am Ende des Streams
+		// und ihr unterer Teil lag hinter dem Eingabefeld, der Host sah die Bestaetigung nicht).
+		if ( typeof scrollAgentStreamToElement === 'function' ) {
+			scrollAgentStreamToElement( box, 'nearest' );
+		}
+	}
+
+	// B3 (Tobias 2026-11-16): die vierte Frage hat ihre Blase verdient, bevor sie rausgeht.
+	// wiSendHeldTurn() sendet mit skipEcho, damit sie nicht doppelt im Verlauf steht. Kam die
+	// Seite aber frisch vom Server (Neuladen, Klick in der Mail), fehlt die Blase dort, und die
+	// Antwort haette keinen Bezug. EINE Stelle fuer beide Wege.
+	function wiEnsureHeldBubble( message ) {
+		var text = String( message || '' );
+		if ( ! text ) { return; }
+		var last = threadLog.length ? threadLog[ threadLog.length - 1 ] : null;
+		if ( last && 'user' === last.role && String( last.text || '' ) === text ) { return; }
+		appendChatMessage( 'user', text, text );
+	}
+
+	function wiSubmitConnectCard( form, ev ) {
+		if ( ev ) { ev.preventDefault(); }
+		if ( ! form || form.dataset.wiSending === '1' ) { return; }
+		form.dataset.wiSending = '1';
+		var btn = form.querySelector( 'button[type="submit"]' );
+		if ( btn ) { btn.disabled = true; }
+
+		// B3: die gemerkte Frage steht als Blase im Verlauf, BEVOR irgendetwas rausgeht.
+		var held = wiReadHeldTurn();
+		if ( held ) { wiEnsureHeldBubble( held.message ); }
+
+		// B2: den Verlauf synchron schreiben, wie wiChatAuthFailure() es tut. flushSaveSession()
+		// haelt an, solange der Server-Verlauf noch laedt; hier ist der Stand schon da.
+		try {
+			writeAgentSessionRaw( JSON.stringify( captureAgentSession() ) );
+			scheduleHistoryServerSave();
+		} catch ( eSave ) {}
+
+		var body = new FormData( form );
+		body.append( 'wi_optin_ajax', '1' );
+		// Achtung (gemessen 16.11.): `form.action` ist hier NICHT die Adresse. Das Formular
+		// traegt ein Feld `name="action"`, und das ueberschattet die Eigenschaft; fetch landete
+		// damit auf "[object HTMLInputElement]" und die Seite antwortete mit der Startseite.
+		// Deshalb das Attribut lesen, nie die Eigenschaft.
+		var actionUrl = form.getAttribute( 'action' ) || window.location.href;
+		window.fetch( actionUrl, {
+			method: 'POST',
+			credentials: 'same-origin',
+			body: body
+		} ).then( function ( r ) {
+			return r.text().then( function ( text ) {
+				var data = null;
+				try { data = text ? JSON.parse( text ) : null; } catch ( e ) { data = null; }
+				if ( ! r.ok || ! data ) { throw new Error( 'connect_card_failed' ); }
+				return data;
+			} );
+		} ).then( function ( payload ) {
+			var res = ( payload && payload.data ) ? payload.data : payload;
+			form.dataset.wiSending = '';
+			if ( btn ) { btn.disabled = false; }
+			// Den Satz nennt der Server, dieselbe Quelle wie beim Neuladen.
+			wiConnectCardStatus( form, ( res && res.message ) ? res.message : '' );
+			// Entscheidung B (21.11.2026): scheitert die Adresse an der Wegwerf-Liste, deckt
+			// der Server den Haken "trotzdem fortsetzen" auf. Jeder andere Status versteckt
+			// ihn wieder, damit er kein Dauerangebot wird.
+			var overrideRow = form.querySelector( '.wi-connect-card__override' );
+			if ( overrideRow ) {
+				overrideRow.hidden = 'disposable_domain' !== String( ( res && res.status ) || '' );
+			}
+			// Plan 41f (Tobias 2026-11-17): ab dem ersten Absenden heisst derselbe Knopf
+			// "Resend confirmation email". Das Etikett entscheidet der Server (res.button),
+			// damit es nach einem Neuladen dasselbe sagt. Ein Fehlschlag laesst es stehen.
+			if ( btn && res && res.button ) { btn.textContent = String( res.button ); }
+			if ( res && res.email ) {
+				var emailField = document.getElementById( 'wi-connect-card-email' );
+				if ( emailField && ! emailField.value ) { emailField.value = String( res.email ); }
+			}
+			var state = ( res && res.state ) ? String( res.state ) : '';
+			if ( 'verified' === state ) {
+				// wiOnConnected() setzt den Zustand selbst, blendet die Karte aus und schickt
+				// die gemerkte Frage. Vorher aufrufen, sonst steigt es wegen 'verified' aus.
+				wiOnConnected();
+				return;
+			}
+			if ( state && 'none' !== state ) { cfg.agentState = state; }
+			// Kein Neuladen: Blase, Verlauf und Merker bleiben stehen. 'sent' heisst, die Mail
+			// ist unterwegs; die vierte Frage wartet auf die Bestaetigung (wiResumeHeldTurn).
+			if ( held ) { wiShowFreeHold(); }
+		} ).catch( function () {
+			form.dataset.wiSending = '';
+			if ( btn ) { btn.disabled = false; }
+			// Ein Fehlschlag wird in der Karte genannt, nicht verschwiegen: der Host soll
+			// wissen, dass die Adresse nicht eingetragen wurde, und es noch einmal versuchen.
+			wiConnectCardStatus( form, ( cfg.i18n && cfg.i18n.connectCardFailed ) ? cfg.i18n.connectCardFailed : 'We could not connect that email right now. Please try again.' );
+		} );
+	}
+
+	function wiWireConnectCard() {
+		document.addEventListener( 'submit', function ( ev ) {
+			var form = ev.target;
+			if ( ! form || ! form.classList || ! form.classList.contains( 'wi-connect-card__form' ) ) { return; }
+			var slot = document.getElementById( 'wi-agent-connect-card-slot' );
+			if ( ! slot || ! slot.contains( form ) ) { return; }
+			wiSubmitConnectCard( form, ev );
+		}, true );
+	}
+
+	// Die vierte Frage merken: sie steht als Blase im Verlauf, geht aber nicht an den Relay.
+	// Erst das Eintragen und Bestaetigen der Adresse loest sie aus (wiResumeHeldTurn,
+	// wiOnConnected). Der Merker liegt tab-eigen in sessionStorage und faellt vor dem Senden weg.
+	function wiHoldFreeTurn( message, flowChoice, flowStep, flowStrecke ) {
+		wiSessionSetRaw( WI_HELD_TURN_KEY, JSON.stringify( {
+			message: String( message ),
+			at: Date.now(),
+			flowChoice: flowChoice ? String( flowChoice ) : '',
+			flowStep: flowStep ? String( flowStep ) : '',
+			flowStrecke: flowStrecke ? String( flowStrecke ) : ''
+		} ) );
+		// 2f: das Signal in localStorage, damit ein zweiter Tab den Besitzer findet, auch wenn
+		// dieser Tab inzwischen geschlossen ist.
+		wiHeldSignalPublish( message );
+		var ta = $( 'wi-agent-intent' );
+		if ( ta ) { ta.value = ''; autoGrowIntent( ta ); syncWorkflowSteps(); }
+		wiClearPendingFiles();
+		upsertUserPreviewMessage( message, message );
+		wiShowFreeHold();
+		setStatus( '' );
+	}
+
+	// 2f (Tobias 2026-11-20): die vierte Frage ueber den Tab-Wechsel.
+	//
+	// Der Klick in der Bestaetigungsmail oeffnet einen zweiten Tab, meist im Mailprogramm. Die
+	// gemerkte vierte Frage liegt aber in `sessionStorage` des Tabs, in dem sie getippt wurde
+	// (`WI_HELD_TURN_KEY`). Der zweite Tab hat sie nicht und zeigt nur den Verlauf. Deshalb eine
+	// Bruecke zwischen den Tabs derselben Seite: BroadcastChannel, Rueckfall localStorage-Ereignis.
+	//
+	// Der Tab MIT der Frage ist der Besitzer: auf `claim` antwortet er mit `owner` und schickt die
+	// Frage. Ein Tab OHNE Frage fragt nach, wartet 1,5 s und zeigt danach die Zeile mit dem Weg
+	// zurueck. Antwortet niemand (erster Tab zu, Neustart, Handy), liest er den Turn-Log vom
+	// Server und schickt die letzte Frage ohne Antwort. Kein Doppelversand: der Merker `gesendet`
+	// steht VOR dem Senden, tab-uebergreifend in localStorage.
+	//
+	// Der Riegel ist die gemerkte Frage selbst: solange keine vierte Frage wartet, steht kein
+	// Signal in localStorage und die Bruecke tut nichts. Damit ist sie nur im Opt-in-Fall aktiv
+	// und nie beim gewoehnlichen Aufbau der Assistenten-Seite.
+	var WI_BRIDGE_NAME = 'wi-agent-held-turn';
+	var WI_BRIDGE_CLAIM_MS = 1500;
+	var WI_HELD_SIGNAL_KEY = 'wiAgentHeldTurnSignal_u' + ( cfg.userId || 0 );
+	var WI_HELD_SENT_KEY = 'wiAgentHeldTurnSent_u' + ( cfg.userId || 0 );
+	var WI_HELD_SENT_TAB_KEY = 'wiAgentHeldTurnSentTab_u' + ( cfg.userId || 0 );
+	// So lange nach dem Senden zeigt ein ANDERER Tab die Zeile "weiter im ersten Tab". Kurz
+	// gehalten: die Landung aus der Mail folgt dem Senden in Sekunden, ein spaeter geoeffneter
+	// zweiter Tab soll die Zeile nicht mehr sehen.
+	var WI_HELD_SENT_LINE_MS = 120000;
+	var WI_BRIDGE_MSG_KEY = 'wiAgentHeldTurnMsg_u' + ( cfg.userId || 0 );
+	var WI_HELD_BRIDGE_TTL_MS = 2 * 60 * 60 * 1000;
+	var wiBridgeTabId = 't' + Date.now().toString( 36 ) + Math.random().toString( 36 ).slice( 2, 8 );
+	var wiBridgeStarted = false;
+	var wiBridgeChannel = null;
+	var wiBridgeHandlers = [];
+	var wiHeldOwnerSending = false;
+
+	function wiLocalGetRaw( key ) {
+		try { return window.localStorage.getItem( key ); } catch ( e ) { return null; }
+	}
+	function wiLocalSetRaw( key, val ) {
+		try { window.localStorage.setItem( key, String( val ) ); } catch ( e ) {}
+	}
+	function wiLocalDropRaw( key ) {
+		try { window.localStorage.removeItem( key ); } catch ( e ) {}
+	}
+
+	// Das Signal: "in diesem Browser wartet eine gemerkte vierte Frage". Es haelt auch, wenn der
+	// Tab, der sie tippte, geschlossen wird. Nach zwei Stunden gilt es nicht mehr (derselbe
+	// Zeitraum wie beim Ruecksprung-Merker der Bestaetigung).
+	function wiHeldSignalPublish( message ) {
+		var text = String( message || '' );
+		if ( ! text ) { return; }
+		wiLocalSetRaw( WI_HELD_SIGNAL_KEY, JSON.stringify( { message: text, at: Date.now() } ) );
+	}
+	function wiHeldSignalRead() {
+		var raw = wiLocalGetRaw( WI_HELD_SIGNAL_KEY );
+		if ( ! raw ) { return null; }
+		var data = null;
+		try { data = JSON.parse( raw ); } catch ( e ) { data = null; }
+		var at = ( data && data.at ) ? parseInt( data.at, 10 ) : 0;
+		if ( ! data || ! data.message || ! at || ( Date.now() - at ) > WI_HELD_BRIDGE_TTL_MS ) {
+			wiLocalDropRaw( WI_HELD_SIGNAL_KEY );
+			return null;
+		}
+		return data;
+	}
+	function wiHeldSignalClear() {
+		wiLocalDropRaw( WI_HELD_SIGNAL_KEY );
+	}
+
+	// Der Merker `gesendet`, tab-uebergreifend. Er steht, bevor gesendet wird, damit weder ein
+	// zweiter Tab noch ein Neuladen dieselbe Frage ein zweites Mal schickt.
+	function wiHeldWasSent( message ) {
+		var raw = wiLocalGetRaw( WI_HELD_SENT_KEY );
+		if ( ! raw ) { return false; }
+		var data = null;
+		try { data = JSON.parse( raw ); } catch ( e ) { data = null; }
+		var at = ( data && data.at ) ? parseInt( data.at, 10 ) : 0;
+		if ( ! data || ! at || ( Date.now() - at ) > WI_HELD_BRIDGE_TTL_MS ) {
+			wiLocalDropRaw( WI_HELD_SENT_KEY );
+			return false;
+		}
+		return String( data.message || '' ) === String( message || '' );
+	}
+	function wiHeldMarkSent( message ) {
+		var text = String( message || '' );
+		if ( ! text ) { return; }
+		wiLocalSetRaw( WI_HELD_SENT_KEY, JSON.stringify( { message: text, at: Date.now() } ) );
+		// Tab-eigen: dieser Tab hat sie geschickt. Ein Neuladen hier soll keine Zeile zeigen,
+		// die auf einen anderen Tab verweist.
+		wiSessionSetRaw( WI_HELD_SENT_TAB_KEY, JSON.stringify( { message: text, at: Date.now() } ) );
+		wiHeldSignalClear();
+		wiBridgePost( { type: 'sent' } );
+	}
+	// Der tab-uebergreifende Merker, nur wenn er juenger als `ms` ist. null = keiner.
+	function wiHeldSentRecord( ms ) {
+		var raw = wiLocalGetRaw( WI_HELD_SENT_KEY );
+		if ( ! raw ) { return null; }
+		var data = null;
+		try { data = JSON.parse( raw ); } catch ( e ) { data = null; }
+		var at = ( data && data.at ) ? parseInt( data.at, 10 ) : 0;
+		if ( ! data || ! at || ( Date.now() - at ) > ms ) { return null; }
+		return data;
+	}
+	function wiHeldSentByThisTab() {
+		var raw = wiSessionGetRaw( WI_HELD_SENT_TAB_KEY );
+		if ( ! raw ) { return false; }
+		var data = null;
+		try { data = JSON.parse( raw ); } catch ( e ) { data = null; }
+		var at = ( data && data.at ) ? parseInt( data.at, 10 ) : 0;
+		return !! ( data && at && ( Date.now() - at ) <= WI_HELD_BRIDGE_TTL_MS );
+	}
+
+	// Die Bruecke selbst. Zwei Tabs derselben Seite, derselbe Name. Cfg.userId reist mit, damit
+	// zwei angemeldete Admins in einem Browser sich nicht gegenseitig bedienen.
+	function wiBridgeDispatch( msg ) {
+		if ( ! msg || 'object' !== typeof msg ) { return; }
+		if ( msg.from && msg.from === wiBridgeTabId ) { return; }
+		if ( 'undefined' !== typeof msg.userId && ( parseInt( msg.userId, 10 ) || 0 ) !== ( parseInt( cfg.userId, 10 ) || 0 ) ) { return; }
+		for ( var i = 0; i < wiBridgeHandlers.length; i++ ) {
+			try { wiBridgeHandlers[ i ]( msg ); } catch ( e ) {}
+		}
+	}
+	function wiBridgeStart() {
+		if ( wiBridgeStarted ) { return; }
+		wiBridgeStarted = true;
+		if ( 'BroadcastChannel' in window ) {
+			try { wiBridgeChannel = new window.BroadcastChannel( WI_BRIDGE_NAME ); } catch ( e ) { wiBridgeChannel = null; }
+		}
+		if ( wiBridgeChannel ) {
+			wiBridgeChannel.onmessage = function ( ev ) { wiBridgeDispatch( ev && ev.data ); };
+			return;
+		}
+		// Rueckfall ohne BroadcastChannel: ein localStorage-Ereignis, das jede andere Karte hoert.
+		window.addEventListener( 'storage', function ( ev ) {
+			if ( ! ev || WI_BRIDGE_MSG_KEY !== ev.key || ! ev.newValue ) { return; }
+			var data = null;
+			try { data = JSON.parse( ev.newValue ); } catch ( e ) { data = null; }
+			wiBridgeDispatch( data );
+		} );
+	}
+	function wiBridgePost( msg ) {
+		var out = { from: wiBridgeTabId, userId: parseInt( cfg.userId, 10 ) || 0 };
+		for ( var k in msg ) {
+			if ( Object.prototype.hasOwnProperty.call( msg, k ) ) { out[ k ] = msg[ k ]; }
+		}
+		wiBridgeStart();
+		if ( wiBridgeChannel ) {
+			try { wiBridgeChannel.postMessage( out ); } catch ( e ) {}
+			return;
+		}
+		try {
+			window.localStorage.setItem( WI_BRIDGE_MSG_KEY, JSON.stringify( out ) );
+			window.localStorage.removeItem( WI_BRIDGE_MSG_KEY );
+		} catch ( e ) {}
+	}
+	function wiBridgeListen( handler ) {
+		wiBridgeStart();
+		wiBridgeHandlers.push( handler );
+		return function () {
+			var at = wiBridgeHandlers.indexOf( handler );
+			if ( at >= 0 ) { wiBridgeHandlers.splice( at, 1 ); }
+		};
+	}
+
+	// Der Besitzer: er haelt die Frage in seinem sessionStorage.
+	function wiHeldBridgeClaim( msg ) {
+		if ( ! msg || 'claim' !== msg.type ) { return; }
+		var held = wiReadHeldTurn();
+		if ( ! held ) { return; }
+		wiBridgePost( { type: 'owner', to: msg.from } );
+		wiHeldMarkSent( held.message );
+		if ( 'verified' === cfg.agentState ) { wiHeldSendFromOwner(); return; }
+		// Der Besitzer weiss vom Klick noch nichts: einmal den Stand fragen. wiOnConnected()
+		// setzt auf `verified` und schickt die gemerkte Frage ueber denselben Weg wie bisher.
+		wiConnectStatusTick();
+	}
+	function wiHeldSendFromOwner() {
+		if ( wiHeldOwnerSending ) { return; }
+		wiHeldOwnerSending = true;
+		wiSendHeldTurn();
+	}
+
+	// Der neue Tab: kein Merker in diesem Tab. Er fragt nach dem Besitzer.
+	function wiHeldBridgeMaybeClaim() {
+		wiBridgeStart();
+		wiBridgeListen( wiHeldBridgeClaim );
+		var own = wiReadHeldTurn();
+		if ( own ) { wiHeldSignalPublish( own.message ); return; }
+		// Dieser Tab hat die Frage selbst geschickt (Neuladen nach dem Senden): keine Zeile,
+		// die auf einen anderen Tab verweist.
+		if ( wiHeldSentByThisTab() ) { return; }
+		// Ein ANDERER Tab hat sie gerade geschickt, waehrend diese Seite aufgebaut wurde (der
+		// Besitzer erfaehrt es ueber das Zeichen der Konto-Seite und sendet vor unserem
+		// Anspruch). Dann ist die Frage unterwegs, und hier steht die Zeile.
+		if ( 'verified' === cfg.agentState && wiHeldSentRecord( WI_HELD_SENT_LINE_MS ) ) {
+			wiShowTabLine();
+			return;
+		}
+		var sig = wiHeldSignalRead();
+		if ( ! sig ) { return; }
+		// Senden kann nur eine verbundene Seite. Vor der Bestaetigung sagt das Signal nur, dass
+		// im Besitzer-Tab eine Frage wartet; sie geht nach dem Klick dort raus.
+		if ( 'verified' !== cfg.agentState ) { return; }
+		if ( wiHeldWasSent( sig.message ) ) { wiShowTabLine(); return; }
+		wiHeldClaimAndWait();
+	}
+	function wiHeldClaimAndWait() {
+		var answered = false;
+		var off = wiBridgeListen( function ( msg ) {
+			if ( ! msg || msg.to !== wiBridgeTabId ) { return; }
+			if ( 'owner' === msg.type || 'sent' === msg.type ) { answered = true; }
+		} );
+		wiBridgePost( { type: 'claim' } );
+		window.setTimeout( function () {
+			off();
+			if ( answered ) { wiShowTabLine(); return; }
+			wiHeldSendFromLog();
+		}, WI_BRIDGE_CLAIM_MS );
+	}
+
+	// Die letzte Frage im Verlauf, auf die keine Antwort folgt. '' = es ist nichts offen.
+	function wiHeldLastUnansweredText() {
+		if ( ! threadLog.length ) { return ''; }
+		var lastUser = -1;
+		for ( var i = threadLog.length - 1; i >= 0; i-- ) {
+			var entry = threadLog[ i ];
+			if ( entry && 'user' === entry.role && entry.text ) { lastUser = i; break; }
+		}
+		if ( lastUser < 0 ) { return ''; }
+		for ( var j = lastUser + 1; j < threadLog.length; j++ ) {
+			var after = threadLog[ j ];
+			if ( after && 'agent' === after.role ) { return ''; }
+		}
+		return String( threadLog[ lastUser ].text || '' );
+	}
+	// Rueckfall ohne Besitzer: der Verlauf kommt vom Server. Also warten, bis der Aufbau des
+	// Verlaufs durch ist, dann die letzte offene Frage schicken und die Antwort hier zeigen.
+	function wiHeldSendFromLog() {
+		var tries = 0;
+		var attempt = function () {
+			tries++;
+			if ( wiSessionRestorePending || ! sessionHydrated ) {
+				if ( tries < 20 ) { window.setTimeout( attempt, 250 ); } else { wiShowTabLine(); }
+				return;
+			}
+			var text = wiHeldLastUnansweredText();
+			if ( ! text || wiHeldWasSent( text ) ) { wiShowTabLine(); return; }
+			wiHeldMarkSent( text );
+			wiEnsureHeldBubble( text );
+			window.setTimeout( function () {
+				doChatTurn( text, { skipEcho: true } );
+			}, 0 );
+		};
+		attempt();
+	}
+
+	// Die Zeile mit dem Weg zurueck. Sie sitzt im selben Slot wie die Zeile der vierten Frage,
+	// ueber dem Feld. Ein leerer Verlauf bleibt nie stehen: die Zeile ist immer da, wenn dieser
+	// Tab die Frage nicht selbst beantwortet.
+	function wiShowTabLine() {
+		var slot = $( 'wi-agent-connect-card-slot' );
+		if ( ! slot ) { return; }
+		var line = slot.querySelector( '.wi-agent-tab-line' );
+		if ( ! line ) {
+			line = document.createElement( 'p' );
+			line.className = 'wi-agent-free-line wi-agent-tab-line';
+			line.appendChild( document.createTextNode( wiTabLineText() ) );
+			var btn = document.createElement( 'button' );
+			btn.type = 'button';
+			btn.className = 'wi-agent-version-chip';
+			btn.style.marginLeft = '8px';
+			btn.style.cursor = 'pointer';
+			btn.style.fontFamily = 'inherit';
+			btn.textContent = wiTabLineButtonText();
+			btn.addEventListener( 'click', wiTabLineGoToChat );
+			line.appendChild( btn );
+			slot.insertBefore( line, slot.firstChild );
+		}
+		slot.hidden = false;
+		var empty = $( 'wi-agent-empty' );
+		if ( empty ) { empty.classList.add( 'is-hidden' ); }
+		if ( typeof scrollAgentStreamToElement === 'function' ) {
+			scrollAgentStreamToElement( line );
+		}
+	}
+	// Wortlaut von Tobias (2026-11-20). Quelle ist Englisch, die Uebersetzung kommt aus der
+	// Sprachdatei; der Ersatztext hier ist derselbe msgid, nie eine zweite Fassung.
+	function wiTabLineText() {
+		return ( cfg.i18n && cfg.i18n.tabLineText ) ? String( cfg.i18n.tabLineText ) : 'Nothing lost, your chat and question four wait in the first tab.';
+	}
+	function wiTabLineButtonText() {
+		return ( cfg.i18n && cfg.i18n.tabLineButton ) ? String( cfg.i18n.tabLineButton ) : 'Pick up';
+	}
+	// "Pick up": der Tab schliesst sich, wenn der Browser es erlaubt (aus einem Mailprogramm
+	// geoeffnet darf er es oft nicht). Bleibt er stehen, ist das Feld hier das Ziel.
+	function wiTabLineGoToChat() {
+		try { window.close(); } catch ( e ) {}
+		window.setTimeout( function () {
+			var ta = $( 'wi-agent-intent' );
+			if ( ta ) { try { ta.focus(); } catch ( e ) {} }
+		}, 250 );
+	}
+
+	// Die gemerkte Frage lesen. null = keine gemerkt (oder der Eintrag ist unlesbar).
+	function wiReadHeldTurn() {
+		var raw = wiSessionGetRaw( WI_HELD_TURN_KEY );
+		if ( ! raw ) { return null; }
+		try {
+			var data = JSON.parse( raw );
+			return ( data && data.message ) ? data : null;
+		} catch ( e ) { return null; }
+	}
+
+	// Kam die Seite mit einer gemerkten Frage zurueck (Neuladen, Klick in der Mail): ist die
+	// Adresse bestaetigt, geht genau diese Frage raus. Steht die Verbindung noch, bleibt sie
+	// gemerkt und die Zeile ueber der Karte sagt, was fehlt.
+	function wiResumeHeldTurn() {
+		var held = wiReadHeldTurn();
+		if ( ! held ) { return; }
+		// 2f: auch nach einem Neuladen ist dieser Tab der Besitzer. Das Signal sagt es den
+		// anderen Tabs.
+		wiHeldSignalPublish( held.message );
+		if ( 'verified' === cfg.agentState ) {
+			wiSendHeldTurn();
+			return;
+		}
+		wiShowFreeHold();
+	}
+
+	// Die gemerkte Frage senden. Der Merker faellt VOR dem Senden weg, damit ein zweiter Aufbau
+	// dieselbe Frage nicht ein zweites Mal schickt.
+	function wiSendHeldTurn() {
+		var held = wiReadHeldTurn();
+		if ( ! held || ! held.message ) { return; }
+		// B3 (Tobias 2026-11-16): die Blase steht, bevor gesendet wird. Der Zug laeuft mit
+		// skipEcho, damit die Frage nicht doppelt im Verlauf landet.
+		wiEnsureHeldBubble( held.message );
+		wiSessionDropRaw( WI_HELD_TURN_KEY );
+		// 2f Punkt 3: der tab-uebergreifende Merker steht ebenfalls, bevor gesendet wird. Er
+		// verhindert, dass ein zweiter Tab oder ein Neuladen dieselbe Frage noch einmal schickt.
+		wiHeldMarkSent( held.message );
+		if ( held.flowStep ) { wiChatFlowStep = String( held.flowStep ); }
+		if ( held.flowStrecke ) { wiChatFlowStrecke = String( held.flowStrecke ); }
+		var flowChoice = held.flowChoice ? String( held.flowChoice ) : '';
+		window.setTimeout( function () {
+			doChatTurn( String( held.message ), { skipEcho: true, flowChoice: flowChoice } );
+		}, 0 );
 	}
 
 	// P2.11: once the panel first fills, drop one subtle in-chat hint pointing to the right sidebar
@@ -4615,6 +5294,12 @@
 	}
 
 	function buildChatMessageNode( role, text, draftText, turnIndex ) {
+		// Ein WordPress-Rohsatz gehoert in keine Blase (§11u Befund 1), weder aus einem frischen
+		// Fehler noch aus einem alten gespeicherten Turn. Der Text im Verlauf bleibt unangetastet,
+		// hier wird nur gezeichnet.
+		if ( role !== 'user' && wiLooksLikeRawSentence( text ) ) {
+			text = cfg.i18n.applyRetry || 'That didn’t go through. Let’s try that again.';
+		}
 		var savedDraft = ( draftText != null && draftText !== '' ) ? draftText : text;
 		var entry = document.createElement( 'div' );
 		entry.className = 'wi-agent-msg wi-agent-msg--' + role;
@@ -5188,7 +5873,9 @@
 		var text = wasBuild
 			? ( cfg.i18n.nothingBuilt || 'No webinar was created. Nothing has been saved yet.' )
 			: ( cfg.i18n.nothingChanged || 'Nothing was changed. Your webinar is exactly as it was.' );
-		var reason = ( res && ! res.ok && res.error ) ? String( res.error ) : '';
+		// Der Grund kommt vom Server und darf kein Rohsatz sein (§11u Befund 1): dann bleibt der
+		// Satz ohne "Reason:" stehen, statt einen WordPress-Text anzuhängen.
+		var reason = ( res && ! res.ok && res.error && ! wiLooksLikeRawSentence( res.error ) ) ? String( res.error ) : '';
 		if ( reason ) {
 			text += ' ' + ( cfg.i18n.nothingBuiltReason || 'Reason: %s' ).replace( '%s', reason );
 		}
@@ -5248,7 +5935,7 @@
 			syncConsentLock();
 			return true;
 		} ).catch( function ( err ) {
-			setStatus( ( err && err.message ) ? err.message : wiFriendlyFailure( err ) );
+			setStatus( wiFriendlyErrorText( err ) );
 			return false;
 		} );
 	}
@@ -5304,6 +5991,10 @@
 			ta.focus();
 			ta.setSelectionRange( ta.value.length, ta.value.length );
 		} catch ( e ) { /* ignore */ }
+		// 20.11.2026 (Tobias): der Absenden-Pfeil haengt am `input`-Ereignis. Ein programmatisch
+		// gefuelltes Feld feuert es nicht, also blieb der Pfeil versteckt. Hier steht er an der
+		// einen Stelle, durch die Link und eigene Seite laufen.
+		wiSyncSendBtn();
 	}
 	// Ohne Webinare gibt es nichts zu wählen: dann verschwindet "Existing webinar", statt eine
 	// leere Liste zu öffnen. Gleiche Regel wie auf der Startseite (dort fehlt "Own page", wenn
@@ -5544,6 +6235,9 @@
 		scheduleSaveSession();
 		try { ta.focus(); } catch ( e ) { /* ignore */ }
 		if ( name ) { setStatus( ( cfg.i18n.uploadAdded || 'Added %s to the context below. Edit before you send.' ).replace( '%s', name ) ); }
+		// 20.11.2026 (Tobias): Datei, PDF, Office, Einfuegen und Drop landen alle hier, und
+		// keiner von ihnen feuert das `input`-Ereignis, an dem der Absenden-Pfeil haengt.
+		wiSyncSendBtn();
 	}
 	// Ein Chip entfernen heisst: genau seinen Block aus dem Feld nehmen, nicht das ganze Feld
 	// leeren. Was der Host selbst getippt hat, bleibt stehen.
@@ -6166,6 +6860,9 @@
 					syncWorkflowSteps();
 					ta.focus();
 					closeAgentPopover();
+					// 20.11.2026 (Tobias): der Vorschlag fuellt das Feld programmatisch, ohne
+					// `input`-Ereignis. Ohne diesen Aufruf blieb der Absenden-Pfeil versteckt.
+					wiSyncSendBtn();
 				}
 			} );
 		} );
@@ -7176,6 +7873,16 @@
 			return;
 		}
 		message = wiApplyComposerTargetToMessage( message );
+		// OPTIN-35 (Tobias 2026-11-14): die drei freien Antworten sind aufgebraucht und die Seite
+		// ist nicht verbunden. Die Frage geht NICHT an den Relay, dort faellt sie. Sie wird
+		// gemerkt, die Zeile ueber der Karte sagt, was fehlt, und nach dem Eintragen und
+		// Bestaetigen geht genau diese Frage von selbst raus. Der Relay bleibt der Notausgang,
+		// falls dieser Merker einmal fehlt. Die Selbstnachfrage desselben Zugs ist ausgenommen:
+		// sie ist kein zweiter Zug und darf nicht in der Zeile landen.
+		if ( ! hidden && ! ( opts && opts.freeTurnRetry ) && wiFreeTurnsExhausted() ) {
+			wiHoldFreeTurn( message, flowChoice, flowStep, flowStrecke );
+			return;
+		}
 		// WP-3: answering an open privacy question (typed or tapped) drops the banner right away —
 		// the answer consumes the hold on the server.
 		if ( wiPrivacyBannerEl && wiPrivacyAnswerMatches( message ) ) {
@@ -7260,7 +7967,7 @@
 			// the host cannot tell whether anything is actually being written.
 			wiShowThinking( cfg.i18n.statusChatThinking || '' );
 			var wiTurnMessage = message;
-			api( '/chat', 'POST', { message: message, facts: wiFluidFacts, recent: wiRecentForRequest(), target_id: seededId, source_id: srcId, protected: wiProtectedList().filter( function ( k ) { return k !== wiEditKey; } ), images: wiPendingImages.map( function ( im ) { return { media_type: im.media_type, data: im.data }; } ), flow_step: flowStep, flow_choice: flowChoice, flow_strecke: flowStrecke, flow_session: flowSession }, myCtrl ? myCtrl.signal : undefined ).then( function ( res ) {
+			api( '/chat', 'POST', { message: message, facts: wiFluidFacts, recent: wiRecentForRequest(), target_id: seededId, source_id: srcId, protected: wiProtectedList().filter( function ( k ) { return k !== wiEditKey; } ), images: wiPendingImages.map( function ( im ) { return { media_type: im.media_type, data: im.data }; } ), flow_step: flowStep, flow_choice: flowChoice, flow_strecke: flowStrecke, flow_session: flowSession, free_turn_retry: ( opts && opts.freeTurnRetry ) ? 1 : 0 }, myCtrl ? myCtrl.signal : undefined ).then( function ( res ) {
 				wiHideThinking();
 			if ( res && res.ok ) {
 				// DER FLUSS (Tobias 2026-10-06): den offenen Schritt dieser Antwort merken —
@@ -7285,6 +7992,9 @@
 						wiAppendReplyDetails( thread.lastElementChild, res );
 						// Der Hinweis des Relays (update/connect/license) gehoert unter diese Blase.
 						wiAppendVersionChips( thread.lastElementChild, res.relay_notice );
+						// OPTIN-35: der Stand des Zaehlers reist mit jeder Antwort mit. Er
+						// entscheidet, ob die NAECHSTE Frage gehalten wird, nicht diese.
+						if ( res.free_turns ) { wiFreeTurns = res.free_turns; }
 						// Sperre (Tobias 2026-11-09): kommt der Hinweis mit der Antwort, gilt sie
 						// ab jetzt auch hier, nicht nur beim Banner oben.
 						wiApplyVersionBlock( res.relay_notice );
@@ -7295,6 +8005,19 @@
 							thread.lastElementChild.setAttribute( 'data-wi-gate-note', '1' );
 							wiPlaceConnectNote();
 						}
+					}
+					// §11u Befund 3: der Host tippt nicht zweimal. Hat der Server eine echte
+					// Modell-Antwort geliefert und daraus nichts uebernommen (res.retry_turn), fragt
+					// die Seite DIESELBE Nachricht einmal von selbst nach. Der Merker haelt es bei
+					// einem Versuch je Nachricht, auch wenn der Host sie spaeter erneut sendet.
+					if ( res.retry_turn && ! hidden && message && message !== wiRetryTurnFor ) {
+						wiRetryTurnFor = message;
+						window.setTimeout( function () {
+							if ( wiAgentBusy() ) { return; }
+							// freeTurnRetry: derselbe Zug, kein zweiter. Der lokale Zaehler der
+							// freien Antworten bleibt dadurch stehen (Gegenpruefung 14.11.2026).
+							doChatTurn( message, { skipEcho: true, freeTurnRetry: true } );
+						}, 0 );
 					}
 					// A2: auch die Antwort eines verdeckten Loop-Turns bleibt aus wiFluidRecent —
 					// die sichtbare Blase steht im threadLog, aber die Modell-Historie trägt den
@@ -7436,6 +8159,7 @@
 					if ( wiReleaseChatTurn( myCtrl ) ) { wiSyncBusyState(); }
 					return;
 				}
+				if ( ! hidden && wiChatAuthFailure( message, err, { flowChoice: flowChoice, flowStep: flowStep, flowStrecke: flowStrecke } ) ) { return; }
 				wiChatFailure( message, err );
 			} ).finally( function () {
 				wiHideThinking();
@@ -8473,7 +9197,68 @@
 	// Deep-Flow finding 3: raw technical errors ("Failed to fetch", "Internal server error",
 	// "rest_…", HTTP 500) and even the bland "Something went wrong." must NEVER surface in the thread.
 	// Detect anything that looks technical so we can swap it for a friendly, retryable message.
-	var WI_TECH_ERROR_RE = /(failed to fetch|networkerror|load failed|internal server error|server error|rest_[a-z_]+|http[\s_]*\d{3}|\b[45]\d{2}\b|json|syntaxerror|typeerror|undefined|null\b|exception|stack|fatal|timeout|timed out|abort|something went wrong|etwas ist schiefgelaufen)/i;
+	var WI_TECH_ERROR_RE = /(failed to fetch|networkerror|load failed|internal server error|server error|rest_[a-z_]+|cookie check failed|http[\s_]*\d{3}|\b[45]\d{2}\b|json|syntaxerror|typeerror|undefined|null\b|exception|stack|fatal|timeout|timed out|abort|something went wrong|etwas ist schiefgelaufen)/i;
+	// Tobias 2026-11-13 (§11u Befund 1): "AGENT / Cookie check failed" stand zweimal in der Blase.
+	// Der Laufzeit-Weg ist dicht (api() wirft code+status, wiChatAuthFailure/wiFriendlyErrorText
+	// filtern), der Verlaufs-Aufbau zeichnete aber ALTE Turns woertlich, und zwei Stellen gaben
+	// `res.error` blank in die Blase. Deshalb ein eigener, enger Riegel fuer Blaesentext: nur ein
+	// WordPress- oder REST-Rohsatz, nie normale Prosa. WI_TECH_ERROR_RE ist dafuer zu breit
+	// (er trifft auch "500" oder "null" in einem normalen Satz).
+	//
+	// ZWEI STAERKEN, EINE GRENZE (Tobias 2026-11-13, Riegel-Luecke ueber 160 Zeichen): die alte
+	// Fassung gab ab 161 Zeichen IMMER false zurueck, also ging ein langer Rohsatz ungefiltert in
+	// die Blase ("Cookie check failed" plus Erklaerung). Jetzt gilt:
+	//   - starke Marker (WordPress/REST/Transport) zaehlen bis 400 Zeichen,
+	//   - schwache Marker (Syntax-Fehler, "500 error") nur bis 160, weil ein echter Antworttext
+	//     ueber Code sie enthalten kann,
+	//   - laenger als 400 ist Prosa, kein Rohsatz aus WordPress.
+	var WI_RAW_STRONG_RE = /(cookie check failed|nonce (check )?failed|rest_cookie_invalid_nonce|rest_[a-z_]+|failed to fetch|networkerror|internal server error|wp_error|fatal error|stack trace|curl error \d+|http\/1\.[01] [45]\d{2})/i;
+	var WI_RAW_WEAK_RE = /(syntaxerror|typeerror|unexpected token|json parse|\b[45]\d{2} (error|forbidden|unauthorized|bad request)\b)/i;
+	// A4 (Tobias 2026-11-14): WordPress liefert seine Rohsaetze uebersetzt. Die drei Saetze, die
+	// der Chat wirklich gesehen hat, reisen in der Sprache dieser Seite mit (cfg.rawSentences, je
+	// msgid und Uebersetzung). Das ist kein Worterbuch, sondern der Satz, den WordPress selbst
+	// gerade anzeigen wuerde, in allen 26 Sprachen.
+	var WI_RAW_TRANSLATED = [];
+	(function () {
+		var list = ( typeof cfg !== 'undefined' && cfg && cfg.rawSentences ) ? cfg.rawSentences : [];
+		for ( var i = 0; i < list.length; i++ ) {
+			var needle = String( list[ i ] == null ? '' : list[ i ] ).replace( /\s+/g, ' ' ).trim().toLowerCase();
+			// Kurze Reste ("Error") waeren eine Wortliste und traefen normale Prosa.
+			if ( needle.length >= 12 ) { WI_RAW_TRANSLATED.push( needle ); }
+		}
+	}());
+	function wiRawSentenceTranslated( text ) {
+		if ( ! WI_RAW_TRANSLATED.length ) { return false; }
+		var hay = String( text ).toLowerCase();
+		for ( var i = 0; i < WI_RAW_TRANSLATED.length; i++ ) {
+			if ( hay.indexOf( WI_RAW_TRANSLATED[ i ] ) !== -1 ) { return true; }
+		}
+		return false;
+	}
+	var WI_RAW_SENTENCE_MAX = 400;
+	var WI_RAW_SENTENCE_SHORT = 160;
+	function wiLooksLikeRawSentence( text ) {
+		var raw = String( text == null ? '' : text ).replace( /\s+/g, ' ' ).trim();
+		if ( ! raw ) { return false; }
+		// Plan Schritt 7 (15.11.): ein langer Rohsatz rutschte durch, weil die Pruefung bei
+		// WI_RAW_SENTENCE_MAX aufhoerte. Jetzt zaehlen Anfang und Ende, normale Prosa bleibt
+		// stehen, weil der starke Marker eng ist.
+		if ( WI_RAW_STRONG_RE.test( raw.slice( 0, WI_RAW_SENTENCE_MAX ) )
+			|| WI_RAW_STRONG_RE.test( raw.slice( -WI_RAW_SENTENCE_MAX ) ) ) { return true; }
+		if ( raw.length > WI_RAW_SENTENCE_MAX ) { return false; }
+		// Der uebersetzte WordPress-Satz zaehlt wie ein starker Marker: er ist genau der Rohsatz,
+		// den der Host sonst lesen muesste.
+		if ( wiRawSentenceTranslated( raw ) ) { return true; }
+		return raw.length <= WI_RAW_SENTENCE_SHORT && WI_RAW_WEAK_RE.test( raw );
+	}
+	// Der Grund eines fehlgeschlagenen Apply kommt vom Server. Er darf kein Rohsatz sein, sonst
+	// steht wieder ein WordPress-Text in der Blase. EIN Ort fuer alle Aufrufer.
+	function wiServerReasonText( res ) {
+		var fallback = cfg.i18n.statusApplyFailed || 'Could not apply the change.';
+		var raw = ( res && res.error ) ? String( res.error ) : '';
+		if ( ! raw ) { return fallback; }
+		return wiLooksLikeRawSentence( raw ) ? fallback : raw;
+	}
 	function wiFriendlyErrorText( err ) {
 		try { if ( window.console && console.error ) { console.error( '[WI Agent] error', err ); } } catch ( e ) {}
 		var raw = ( err && err.message ) ? String( err.message ) : '';
@@ -8481,6 +9266,142 @@
 		// otherwise fall back to the friendly retry copy. Never echo a technical string.
 		if ( raw && raw.length <= 140 && ! WI_TECH_ERROR_RE.test( raw ) ) { return raw; }
 		return cfg.i18n.applyRetry || 'That didn’t go through. Let’s try that again.';
+	}
+	// Tobias 2026-11-13 (§9 Schritt 1): ein abgelaufener Nonce und eine abgemeldete Sitzung sind
+	// keine Modellfehler. Beide faengt dieser Zweig VOR wiChatFailure() ab, damit der englische
+	// Rohsatz ("Cookie check failed") nie im Chat steht und "Try again" nicht mit demselben alten
+	// Nonce erneut scheitert. Erster Fall: die Frage merken, EINMAL neu laden, danach selbst
+	// senden. Zweiter Fall binnen 2 Minuten oder 401: ein Satz plus Knopf, kein Reload-Loop.
+	function wiIsNonceExpired( err ) {
+		if ( ! err ) { return false; }
+		if ( 'rest_cookie_invalid_nonce' === err.code ) { return true; }
+		return 403 === err.status && /cookie check failed/i.test( String( err.message || '' ) );
+	}
+	function wiIsSignInGone( err ) {
+		return !! ( err && 401 === err.status );
+	}
+	function wiAppendAuthButton( signIn ) {
+		var thread = $( 'wi-agent-thread' );
+		if ( ! thread ) { return; }
+		// Gegenpruefung 13.11.: der Wiederhol-Knopf aus wiChatFailure() traegt dieselbe
+		// Zeilenklasse. Raeumte nur `.wi-agent-authrow` weg, standen zwei Knoepfe, zwei Wege.
+		var old = thread.querySelector( '.wi-fluid-optrow' );
+		if ( old ) { old.remove(); }
+		var row = document.createElement( 'div' );
+		row.className = 'wi-fluid-optrow wi-agent-authrow';
+		row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px;';
+		var b = document.createElement( 'button' );
+		b.type = 'button';
+		b.className = 'button button-primary';
+		b.style.cssText = 'border-radius:16px;white-space:normal;height:auto;padding:6px 14px;';
+		b.textContent = signIn
+			? ( cfg.i18n.chatSignInBtn || 'Sign in' )
+			: ( cfg.i18n.chatReloadBtn || 'Reload' );
+		b.addEventListener( 'click', function () {
+			if ( ! signIn ) { window.location.reload(); return; }
+			var url = cfg.loginUrl || '';
+			if ( ! url ) { return; }
+			var sep = url.indexOf( '?' ) === -1 ? '?' : '&';
+			window.location.href = url + sep + 'redirect_to=' + encodeURIComponent( window.location.href );
+		} );
+		row.appendChild( b );
+		thread.appendChild( row );
+		if ( 'function' === typeof scrollAgentStreamToElement ) { scrollAgentStreamToElement( row, 'nearest' ); }
+	}
+	// Rueckgabe true heisst: uebernommen, wiChatFailure() laeuft nicht mehr.
+	function wiChatAuthFailure( message, err, flow ) {
+		var signIn = wiIsSignInGone( err );
+		if ( ! signIn && ! wiIsNonceExpired( err ) ) { return false; }
+		var lastReload = parseInt( wiSessionGetRaw( WI_NONCE_RELOAD_KEY ), 10 ) || 0;
+		var reloadAllowed = ! signIn && ( ! lastReload || ( Date.now() - lastReload ) > WI_NONCE_RELOAD_WINDOW_MS );
+		if ( reloadAllowed ) {
+			wiSessionSetRaw( WI_NONCE_RELOAD_KEY, String( Date.now() ) );
+			// Die ganze Frage merken, samt Fluss-Markern: nach dem Neuladen sind
+			// wiChatFlowStep und wiChatFlowStrecke weg, der Chip-Klick soll trotzdem
+			// denselben Schritt melden wie vorher.
+			wiSessionSetRaw( WI_RESEND_TURN_KEY, JSON.stringify( {
+				message: message,
+				at: Date.now(),
+				flowChoice: ( flow && flow.flowChoice ) ? String( flow.flowChoice ) : '',
+				flowStep: ( flow && flow.flowStep ) ? String( flow.flowStep ) : '',
+				flowStrecke: ( flow && flow.flowStrecke ) ? String( flow.flowStrecke ) : ''
+			} ) );
+			// Die Frage steht als Blase im Verlauf (der Zug kam nie an). Sie darf nicht ein
+			// zweites Mal in die Modell-Historie wandern, sonst reist sie doppelt mit.
+			var lastRecent = wiFluidRecent.length ? wiFluidRecent[ wiFluidRecent.length - 1 ] : null;
+			if ( lastRecent && 'user' === lastRecent.role && String( lastRecent.content || '' ) === message ) {
+				wiFluidRecent.pop();
+			}
+			setStatus( cfg.i18n.chatSessionRenewing || 'Your session has expired. The page refreshes and your question goes through right after.' );
+			// Den Verlauf MIT der Frage sofort schreiben, nicht ueber flushSaveSession():
+			// das haelt an, solange der Server-Verlauf noch laedt (wiSessionRestorePending),
+			// und genau dann fehlt nach dem Neuladen die Blase zur gemerkten Frage
+			// (gemessen 13.11.: Frage getippt direkt nach dem Aufbau, Antwort landete ohne
+			// Frage im Verlauf).
+			try { writeAgentSessionRaw( JSON.stringify( captureAgentSession() ) ); } catch ( eSave ) {}
+			// Gegenpruefung 13.11.: standen Satz und reload() im selben Tick, sah der Host
+			// keinen Grund, nur einen Sprung. Kurz stehen lassen, dann laden. Genau EIN Timer,
+			// damit kein zweiter Reload dazukommt.
+			window.setTimeout( function () { window.location.reload(); }, 450 );
+			return true;
+		}
+		// Kein zweiter Reload. Der Satz nennt den Grund, der Knopf tut das eine Richtige.
+		setStatus( '' );
+		appendChatMessage( 'agent', signIn
+			? ( cfg.i18n.chatSignInExpired || 'Your sign-in has expired. Sign in again, then your question goes through.' )
+			: ( cfg.i18n.chatReloadExpired || 'Your session is still expired. Reload the page, then send your question again.' ) );
+		// Die Frage bleibt im Feld, damit niemand sie neu tippen muss.
+		var ta = $( 'wi-agent-intent' );
+		if ( ta && ! String( ta.value || '' ).replace( /\s+/g, '' ) ) {
+			ta.value = message;
+			autoGrowIntent( ta );
+			wiSyncSendBtn();
+		}
+		wiAppendAuthButton( signIn );
+		return true;
+	}
+	// Fortsetzung nach dem einmaligen Neuladen: die gemerkte Frage geht genau dann von selbst
+	// raus, wenn das Feld leer ist. Steht inzwischen eigener Text im Feld, gewinnt der Mensch;
+	// die gemerkte Frage kommt dann als Wiederholungs-Knopf, damit nichts verloren geht.
+	function wiResumeTurnIfRemembered() {
+		var record = wiResumeTurnAfterReload;
+		if ( ! record || ! record.message ) { return; }
+		var message = String( record.message );
+		var flowChoice = record.flowChoice ? String( record.flowChoice ) : '';
+		wiResumeTurnAfterReload = null;
+		wiSessionDropRaw( WI_RESEND_TURN_KEY );
+		var tries = 0;
+		var attempt = function () {
+			tries++;
+			if ( ! wiSessionRestorePending && wiFluidChatOn() && ! wiAgentBusy() ) {
+				var ta = $( 'wi-agent-intent' );
+				var typed = ta ? String( ta.value || '' ).replace( /^\s+|\s+$/g, '' ) : '';
+				if ( ! typed ) {
+					// Die Fluss-Marker von vor dem Neuladen zuruecklegen, sonst meldet der
+					// Chip-Klick seinen Schritt nicht mehr.
+					if ( record.flowStrecke ) { wiChatFlowStrecke = String( record.flowStrecke ); }
+					if ( record.flowStep ) { wiChatFlowStep = String( record.flowStep ); }
+					// Dieselbe Frage stand schon als Blase im Verlauf: kein zweites Echo.
+					doChatTurn( message, { skipEcho: true, flowChoice: flowChoice } );
+				} else {
+					wiChatFailure( message, null );
+				}
+				return;
+			}
+			if ( tries < 24 ) {
+				window.setTimeout( attempt, 250 );
+				return;
+			}
+			// Nach rund 6 s nicht bereit: die Frage ins Feld legen, damit sie nicht verloren geht.
+			var fallback = $( 'wi-agent-intent' );
+			if ( fallback && ! String( fallback.value || '' ).replace( /\s+/g, '' ) ) {
+				fallback.value = message;
+				autoGrowIntent( fallback );
+				wiSyncSendBtn();
+				fallback.focus();
+			}
+		};
+		attempt();
 	}
 	// Friendly failure inside the chat thread + a one-click retry chip. Used for the fluid chat and
 	// build/apply flows so a hiccup never leaves the host stuck on a raw error bubble.
@@ -8512,6 +9433,12 @@
 		wiSetBuilding( false );
 		wiSetBuildBusy( false );
 		wiHideThinking();
+		// Gegenpruefung 13.11.: ein abgelaufener Nonce ist kein Bau-Fehler. Vorher stand
+		// danach "Confirm & apply" wieder da, und der zweite Klick scheiterte am selben
+		// alten Nonce. Jetzt gilt hier dieselbe Regel wie im Chat: Satz, einmal neu laden,
+		// danach traegt der frische Nonce den naechsten Klick. Kein gemerkter Zug: der Bau
+		// haengt am Plan, nicht an einer Frage.
+		if ( wiChatAuthFailure( '', err ) ) { return; }
 		setStatus( '' );
 		renderFactsPanel( wiFluidFacts, { ready: true } );
 		appendChatMessage( 'agent', wiFriendlyErrorText( err ) );
@@ -10520,7 +11447,7 @@
 		// Action-Bar zeigt den No-Op weiter über B1.
 		if ( ! ( res && res.ok ) ) {
 			setStatus( '' );
-			appendChatMessage( 'agent', ( res && res.error ) ? res.error : ( cfg.i18n.statusApplyFailed || 'Could not apply the change.' ) );
+			appendChatMessage( 'agent', wiServerReasonText( res ) );
 			renderResult( res );
 			wiSetPendingBuild( null );
 			wiSetBuilding( false );
@@ -10752,7 +11679,7 @@
 				if ( ! ( res && res.ok ) ) {
 					wiSetBuildBusy( false );
 					setStatus( '' );
-					appendChatMessage( 'agent', ( res && res.error ) ? res.error : ( cfg.i18n.statusApplyFailed || 'Could not apply the change.' ) );
+					appendChatMessage( 'agent', wiServerReasonText( res ) );
 					renderResult( res );
 					syncWorkflowSteps();
 					return;
@@ -12033,10 +12960,10 @@
 	function transcribeBlobServer( blob ) {
 		var fd = new FormData();
 		fd.append( 'audio', blob, 'speak.' + fileExtForMime( blob.type ) );
-		return fetch( cfg.root + withUserLocale( '/transcribe' ), {
+		return fetch( apiUrl( '/transcribe' ), {
 			method: 'POST',
 			// Accept + _locale=user: this endpoint's failure message is shown to the host,
-			// so it must arrive in his language (see withUserLocale above).
+			// so it must arrive in his language (see apiUrl above).
 			headers: { 'X-WP-Nonce': cfg.nonce, 'Accept': 'application/json' },
 			credentials: 'same-origin',
 			body: fd
@@ -13251,7 +14178,7 @@
 		if ( ! t ) {
 			return Promise.resolve( '' );
 		}
-		return fetch( cfg.root + withUserLocale( '/detect-language' ), {
+		return fetch( apiUrl( '/detect-language' ), {
 			method: 'POST',
 			headers: { 'X-WP-Nonce': cfg.nonce, 'Accept': 'application/json', 'Content-Type': 'application/json' },
 			credentials: 'same-origin',
@@ -13768,6 +14695,13 @@
 			};
 			attemptAutoSend();
 		}
+		// §9 Schritt 1 (Tobias 2026-11-13): kam diese Seite durch einen abgelaufenen Nonce
+		// hierher, geht die gemerkte Frage jetzt raus, sobald Verlauf und Chat bereit sind.
+		wiResumeTurnIfRemembered();
+		// OPTIN-35 (Tobias 2026-11-14): die vierte Frage hat ein Neuladen ueberlebt. Ist die
+		// Adresse inzwischen bestaetigt, geht sie jetzt raus; sonst steht die Zeile ueber der
+		// Karte und sagt, was noch fehlt.
+		wiResumeHeldTurn();
 		// ?wi_mic=1 (2026-09-08, Dashboard-AI-Chat-Karte): startet die Spracherkennung einmal,
 		// sobald Session-Restore und Fluid-Chat bereit sind. Der Parameter wird unabhängig von
 		// ?wi_idea=... gelesen; mit wi_idea_send schließt er sich aus (Send hat Priorität). Der
@@ -13796,6 +14730,10 @@
 			};
 			attemptMicStart();
 		}
+		// 2f (Tobias 2026-11-20): der Klick in der Mail kann in einem zweiten Tab gelandet sein.
+		// Dann uebernimmt der Tab mit der gemerkten Frage, oder dieser Tab holt sie aus dem
+		// Turn-Log. Ohne gemerkte vierte Frage tut der Aufruf nichts.
+		wiHeldBridgeMaybeClaim();
 		markAgentReturnFromCheckout();
 		maybeWelcomePlusReturn();
 		pollPlusAfterCheckout();
@@ -13835,10 +14773,20 @@
 			if ( 'visible' === document.visibilityState ) { wiMaybeRefreshPreflightTasks(); }
 		} );
 		window.addEventListener( 'focus', wiMaybeRefreshPreflightTasks );
-		// Verbinden-Hinweis im Verlauf (Tobias 2026-11-11): Karte in den Chat, und ohne
-		// Neuladen entsperren, sobald die Adresse bestaetigt ist.
-		wiPlaceConnectNote();
+		// Plan 39 (Tobias 2026-11-17): die Karte deckt sich beim Aufbau NICHT mehr von selbst auf.
+		// Der Server sagt mit cfg.connectCardOpen, ob der Opt-in der naechste Schritt ist (dieselbe
+		// Funktion wie das `hidden` am Slot). Vorher stand hier ein eigener Zweig fuer 'none', und
+		// auf einer frischen Seite war das Feld offen, bevor der Host eine Antwort bekommen hatte.
+		// Im Zustand 'pending' gehoert sie weiterhin offen hin: dort ist sie die Flaeche mit
+		// "Erneut senden". Die vierte Frage deckt sie ueber wiShowFreeHold() auf.
+		if ( cfg.connectCardOpen ) {
+			wiPlaceConnectNote();
+		}
+		wiConnectPollWire();
 		wiStartConnectPoll();
+		// B2 (Tobias 2026-11-16): die Verbinden-Karte sendet im Assistenten per fetch, damit
+		// Verlauf und gemerkte vierte Frage stehen bleiben. Einmal gebunden, nicht je Aufbau.
+		wiWireConnectCard();
 		wiInitAgentFocusMode();
 	} );
 } )();

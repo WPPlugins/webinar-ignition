@@ -348,7 +348,7 @@ function wi_prompter_strings() {
 		// Auftrag 4 (Tobias 2026-07-31): one-sentence, visible reason when dictation is not
 		// offered at all on this device/browser — %s is the recommended browser name.
 		'mic_unavailable_mobile'  => __( 'Dictation is not available in this mobile browser. Try Chrome on Android, or Safari on iPhone.', 'wi-prompter' ),
-		'mic_unavailable_desktop' => __( 'Dictation is not available in this browser. Try %s instead.', 'wi-prompter' ),
+		'mic_unavailable_desktop' => __( 'Speech input is not available in this browser. Type your words instead.', 'wi-prompter' ),
 		'role_label'       => __( 'Who is this webinar for?', 'wi-prompter' ),
 		'role_own'         => __( 'My own topic', 'wi-prompter' ),
 		'role_customer'    => __( 'For a client', 'wi-prompter' ),

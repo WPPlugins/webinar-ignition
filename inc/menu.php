@@ -81,7 +81,7 @@ function get_latest_plugin_version_from_wporg(  $plugin_slug  ) {
 function webinarignition_get_pending_notifications_count(  $menu_item = "all"  ) {
     $notif_count = 0;
     $is_pending_activation = webinarignition_fs()->is_pending_activation();
-    $is_registered = webinarignition_fs()->is_registered() && webinarignition_fs()->is_tracking_allowed();
+    $is_registered = ( function_exists( 'wi_agent_site_is_fully_connected' ) ? wi_agent_site_is_fully_connected() : webinarignition_fs()->is_registered() && webinarignition_fs()->is_tracking_allowed() );
     // $latest_version = "0.0.0";
     // Check if activation is pending and user is not registered
     // var_dump($is_pending_activation); // false
@@ -262,6 +262,30 @@ function wi_optin_remove_duplicate_freemius_account_menu() {
 }
 
 add_action( 'admin_menu', 'wi_optin_remove_duplicate_freemius_account_menu', PHP_INT_MAX );
+/**
+ * Freemius' Konto-Seite hat keinen Menuepunkt mehr, deshalb verweigert WordPress den Aufruf mit
+ * 403 (admin_page_access_denied, wp-admin/includes/menu.php). Tobias 2026-11-16: statt eine
+ * eigene Seite zu registrieren, die dann wieder sichtbar waere, schickt dieser Haken den Host
+ * auf den Assistenten. Er feuert nur bei Verweigerung; im Zustand "verified" bleibt Freemius
+ * Herr der Konto-Seite und der Aufruf gibt weiter 200.
+ *
+ * @return void
+ */
+function wi_optin_account_page_send_to_agent() {
+    if ( empty( $_GET['page'] ) ) {
+        return;
+    }
+    if ( 'webinarignition-dashboard-account' !== sanitize_text_field( wp_unslash( $_GET['page'] ) ) ) {
+        return;
+    }
+    if ( !current_user_can( 'manage_options' ) ) {
+        return;
+    }
+    wp_safe_redirect( admin_url( 'admin.php?page=webinarignition_agent' ) );
+    exit;
+}
+
+add_action( 'admin_page_access_denied', 'wi_optin_account_page_send_to_agent', 1 );
 // 2. Add the notification bubble using the 'admin_menu' filter
 add_filter( 'admin_menu', function () {
     global $menu;
@@ -416,7 +440,7 @@ function webinarignition_admin_menu() {
         'webinarignition_settings',
         'webinarignition_settings_submenu_page'
     );
-    $is_registered = webinarignition_fs()->is_registered() && webinarignition_fs()->is_tracking_allowed();
+    $is_registered = ( function_exists( 'wi_agent_site_is_fully_connected' ) ? wi_agent_site_is_fully_connected() : webinarignition_fs()->is_registered() && webinarignition_fs()->is_tracking_allowed() );
     // ONE permanent account entry (Tobias 2026-09-11 — "saugut"). Before the opt-in it opens the
     // opt-in modal (label "Connect site", badge kept — the host's guaranteed way back into the
     // connect flow). Once connected (registered + tracking) it becomes the single "Account" entry

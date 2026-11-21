@@ -327,6 +327,29 @@ if ( ! function_exists( 'wi_agent_ask_footer_bootstrap' ) ) {
 	add_action( 'admin_footer', 'wi_agent_ask_footer_bootstrap', 100 );
 }
 
+if ( ! function_exists( 'wi_agent_freemius_connect_page_mark' ) ) {
+	/**
+	 * Merkt, dass Freemius in diesem Request seine Verbindungsseite zeichnet.
+	 *
+	 * Das SDK ersetzt den Menuepunkt der Seite durch "Connect the assistant?", solange die Seite
+	 * nicht verbunden ist (`override_plugin_menu_with_activation` -> templates/connect.php). Auf
+	 * dieser Seite gibt es den Mini-Agenten nicht (Tobias, 2026-11-20): er braucht erst das
+	 * Opt-in, das genau diese Seite anbietet.
+	 *
+	 * Gemessen am 20.11.: `is_activation_mode()` allein taugt nicht, lokal ist es true, waehrend
+	 * das Dashboard normal zeichnet. Deshalb der Filter, den das SDK um das Template legt:
+	 * `fs_templates/connect.php_webinar-ignition` (fs_apply_filter(), Affix = Slug).
+	 *
+	 * @param string $html Gerendertes Template.
+	 * @return string Unveraendert.
+	 */
+	function wi_agent_freemius_connect_page_mark( $html ) {
+		$GLOBALS['wi_fs_connect_page_rendered'] = true;
+		return $html;
+	}
+	add_filter( 'fs_templates/connect.php_webinar-ignition', 'wi_agent_freemius_connect_page_mark', 1 );
+}
+
 if ( ! function_exists( 'wi_frontend_edit_agent_resolve' ) ) {
 	/**
 	 * Decide whether this request gets the edit agent, and gather its context. Pure decision —
@@ -712,6 +735,11 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 				// Sperre haengt an der Bestaetigung (Tobias 2026-11-11): 'verified' | 'pending' | 'none'.
 				// Der Mini fragt nur nach, solange 'pending' steht, nicht bei jedem anderen Hinweis.
 				'agentState' => function_exists( 'wi_agent_site_connection_state' ) ? wi_agent_site_connection_state() : 'none',
+				// OPTIN-35, A5 (Tobias 2026-11-14): derselbe lokale Zaehler wie im Studio. Der Mini
+				// haelt die vierte Frage einer unverbundenen Seite zurueck und deckt die Karte auf,
+				// statt den Host in die Sperre des Relays laufen zu lassen.
+				'freeTurns'  => function_exists( 'wi_ai_relay_free_turns_state' ) ? wi_ai_relay_free_turns_state() : array( 'limit' => 3, 'used' => 0, 'remaining' => 3 ),
+				'freeHoldText' => function_exists( 'wi_ai_relay_free_turns_hold_notice' ) ? wp_strip_all_tags( (string) wi_ai_relay_free_turns_hold_notice() ) : '',
 				'i18n'      => array(
 					'open'        => __( 'Edit webinar', 'webinar-ignition' ),
 					'title'       => __( 'Edit this webinar', 'webinar-ignition' ),
@@ -757,6 +785,12 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 					'removeFile'      => __( 'Remove file', 'webinar-ignition' ),
 					'removeImage'     => __( 'Remove image', 'webinar-ignition' ),
 					'error'       => __( 'Something went wrong. Please try again.', 'webinar-ignition' ),
+					// §9 Schritt 1, zweite Flaeche (Tobias 2026-11-13): dieselben Worte wie im
+					// Studio (wi-agent-rest.php), damit beide Tueren gleich klingen. Der
+					// WordPress-Rohsatz ("Cookie check failed") kommt nie in die Blase.
+					'sessionRenewing'     => __( 'Your session has expired. The page refreshes and your question goes through right after.', 'webinar-ignition' ),
+					'sessionStillExpired' => __( 'Your session is still expired. Reload the page, then send your question again.', 'webinar-ignition' ),
+					'signInExpired'       => __( 'Your sign-in has expired. Sign in again, then your question goes through.', 'webinar-ignition' ),
 					// #relay-502 (Tobias 2026-09-25): the AI relay answering 5xx is a short
 					// overload, not a broken request — the JS retries once and then says this
 					// instead of the bland generic line.
@@ -926,6 +960,12 @@ if ( ! function_exists( 'wi_frontend_edit_agent_render' ) ) {
 	 * @return void
 	 */
 	function wi_frontend_edit_agent_render() {
+		// Freemius' Verbindungsseite ("Connect the assistant?") bekommt keinen Mini-Chat
+		// (Tobias, 2026-11-20). Das Flag setzt der Filter um templates/connect.php; er laeuft
+		// im Seiteninhalt, also vor admin_footer.
+		if ( ! empty( $GLOBALS['wi_fs_connect_page_rendered'] ) ) {
+			return;
+		}
 		$resolved = isset( $GLOBALS['wi_frontend_edit_agent_resolved'] ) ? $GLOBALS['wi_frontend_edit_agent_resolved'] : array();
 		// Stufe 2 (2026-09-06): settings-Oberflaeche hat webinar_id 0 — Signal ist die surface.
 		if ( empty( $resolved['surface'] ) ) {
@@ -1020,6 +1060,22 @@ if ( ! function_exists( 'wi_frontend_edit_agent_render' ) ) {
 		echo '<div class="wi-fea-side__list" id="wi-fea-pieces"></div>';
 		echo '</aside>';
 		echo '</div>';
+		// Verbinden-Karte im Mini (OPTIN-30, A5 2026-11-14): dieselbe Karte wie im Studio und im
+		// Dashboard, aus demselben Partial (UI/opt-in/wi-optin-connect-card.php), kein zweiter
+		// Bau. Sie steht versteckt im Markup und wird erst aufgedeckt, wenn die vierte Frage
+		// gemerkt ist (assets/wi-frontend-edit-agent.js, feaHoldFreeTurn).
+		// Auch bei 'pending' (Gegenpruefung Opus, 14.11.2026): genau nach dem Absenden braucht der
+		// Host die Flaeche mit "Erneut senden". Das Partial bringt fuer diesen Fall seine eigene
+		// Flaeche samt Styles mit (wi_optin_panel), es fehlt hier also nichts.
+		if ( function_exists( 'wi_agent_connect_card_needed' ) && wi_agent_connect_card_needed() ) {
+			$wi_connect_compact = true;
+			$wi_connect_mode    = ( function_exists( 'wi_agent_site_connection_state' ) && 'pending' === wi_agent_site_connection_state() ) ? 'pending' : 'capture';
+			ob_start();
+			include WEBINARIGNITION_PATH . 'UI/opt-in/wi-optin-connect-card.php';
+			$wi_fea_connect_card = (string) ob_get_clean();
+			$wi_connect_compact  = false;
+			echo '<div id="wi-fea-connect-slot" class="wi-fea-connect-slot" hidden>' . $wi_fea_connect_card . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fertiges, escaped Markup aus dem Partial.
+		}
 		echo '<div id="wi-fea-quote" class="wi-fea-quote" hidden><span id="wi-fea-quote-text" class="wi-fea-quote-text"></span><button type="button" id="wi-fea-quote-clear" class="wi-fea-quote-clear" aria-label="' . esc_attr__( 'Remove quote', 'webinar-ignition' ) . '">&times;</button></div>';
 		echo '<div class="wi-fea-composer">';
 		// E3 (Tobias 2026-11-09): dieselben Quellen wie die Startkarte im Studio, hier in der

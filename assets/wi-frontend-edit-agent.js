@@ -33,6 +33,66 @@
 		return url;
 	}
 
+	/* §9 Schritt 1, zweite Flaeche (Tobias 2026-11-13): WordPress weist eine Anfrage mit
+	   abgelaufenem Nonce ab, bevor unser Code sie sieht ("Cookie check failed"). Der Satz ist
+	   WordPress-Kern und hat in der Blase nichts zu suchen. EINE Stelle traegt alle Wege:
+	   `api()` baut den Fehler, hier wird er uebersetzt, und der erste Fall laedt die Seite
+	   genau einmal neu, damit der frische Nonce den naechsten Klick traegt. Die Eingabe steht
+	   danach wieder im Feld, damit der Host sie nicht neu tippen muss. */
+	var FEA_NONCE_KEY_BASE = 'wi-fea-nonce|' + ( window.location && window.location.pathname ? window.location.pathname : '' );
+	var FEA_NONCE_RELOAD_KEY = FEA_NONCE_KEY_BASE + '|reload';
+	var FEA_NONCE_TEXT_KEY = FEA_NONCE_KEY_BASE + '|text';
+	var FEA_NONCE_RELOAD_WINDOW_MS = 2 * 60 * 1000;
+
+	function feaSessionGet( key ) {
+		try { return sessionStorage.getItem( key ); } catch ( e ) { return null; }
+	}
+	function feaSessionSet( key, value ) {
+		try { sessionStorage.setItem( key, String( value ) ); } catch ( e ) { /* ignore */ }
+	}
+	function feaSessionDrop( key ) {
+		try { sessionStorage.removeItem( key ); } catch ( e ) { /* ignore */ }
+	}
+
+	// Ein zweiter abgelaufener Nonce binnen zwei Minuten laedt NICHT noch einmal, sonst dreht
+	// die Seite im Kreis. Dann bleibt der Satz mit dem naechsten Schritt stehen.
+	function feaNonceReloadAllowed() {
+		var last = parseInt( feaSessionGet( FEA_NONCE_RELOAD_KEY ) || '0', 10 );
+		return ! last || ( Date.now() - last ) > FEA_NONCE_RELOAD_WINDOW_MS;
+	}
+
+	function feaErrorText( data, status ) {
+		var code = ( data && data.code ) ? String( data.code ) : '';
+		if ( 'rest_cookie_invalid_nonce' === code ) {
+			return feaNonceReloadAllowed() ? cfg.i18n.sessionRenewing : cfg.i18n.sessionStillExpired;
+		}
+		if ( 401 === status || 'rest_forbidden' === code ) {
+			return cfg.i18n.signInExpired;
+		}
+		// Jeder andere WordPress-Kernsatz (rest_*) wird uebersetzt; eigene Meldungen des Servers
+		// (z. B. "Nothing changed") bleiben wortgleich stehen.
+		if ( /^rest_[a-z_]+$/.test( code ) ) {
+			return cfg.i18n.error;
+		}
+		return ( data && data.message ) ? String( data.message ) : cfg.i18n.error;
+	}
+
+	// Nach dem Neuladen: die gemerkte Eingabe zurueck ins Feld, ohne neuen Text und ohne
+	// zweiten Klick. Wird beim Aufbau der Flaeche aufgerufen.
+	function feaRestoreRememberedInput() {
+		var remembered = feaSessionGet( FEA_NONCE_TEXT_KEY );
+		if ( null === remembered || '' === remembered ) { return; }
+		feaSessionDrop( FEA_NONCE_TEXT_KEY );
+		var field = document.getElementById( 'wi-fea-input' );
+		if ( ! field || field.value ) { return; }
+		field.value = remembered;
+		field.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+	}
+
+	// Der Satz in der Blase kommt aus dem Init-Bereich (dort lebt appendMsg). `api()` liegt
+	// ausserhalb und bekommt hier genau eine Funktion gereicht, statt selbst ins DOM zu greifen.
+	var feaAppendAgentMessage = null;
+
 	function api( path, method, body ) {
 		return fetch( apiUrl( path ), {
 			method: method,
@@ -52,13 +112,20 @@
 					data = null;
 				}
 				if ( ! r.ok ) {
-					var msg = cfg.i18n.error;
-					if ( data && data.message ) {
-						msg = data.message;
-					}
-					var err = new Error( msg );
-					err.code = ( data && data.code ) ? String( data.code ) : '';
+					var code = ( data && data.code ) ? String( data.code ) : '';
+					var errMessage = feaErrorText( data, r.status );
+					var err = new Error( errMessage );
+					err.code = code;
 					err.status = r.status;
+					if ( 'rest_cookie_invalid_nonce' === code && feaNonceReloadAllowed() ) {
+						// Satz zuerst sichtbar machen, Frage merken, dann genau ein Neuladen.
+						var typed = document.getElementById( 'wi-fea-input' );
+						if ( typed && typed.value ) { feaSessionSet( FEA_NONCE_TEXT_KEY, typed.value ); }
+						if ( feaAppendAgentMessage ) { feaAppendAgentMessage( errMessage ); }
+						feaSessionSet( FEA_NONCE_RELOAD_KEY, String( Date.now() ) );
+						window.setTimeout( function () { window.location.reload(); }, 450 );
+						return new Promise( function () { /* die Seite geht gleich neu auf */ } );
+					}
 					throw err;
 				}
 				return data;
@@ -123,6 +190,16 @@
 			return;
 		}
 
+		// Ein abgelaufener Nonce hat die Seite genau einmal neu geladen; die dort getippte
+		// Eingabe steht jetzt wieder im Feld (kein neuer Text, kein zweiter Klick).
+		feaRestoreRememberedInput();
+
+		// Der Satz fuer den abgelaufenen Nonce entsteht in api() (ausserhalb dieses Bereichs);
+		// hier bekommt sie die eine Funktion, die in die Blase schreibt.
+		feaAppendAgentMessage = function ( text ) {
+			appendMsg( 'agent', text, 'wi-fea-msg--error' );
+		};
+
 		// #whole-page (2026-09-08): das FEA-Stylesheet macht Button-/Link-Text auf der Seite des
 		// Hosts markierbar (body.wi-fea-quotable), damit Zitate ueber die GANZE Seite gehen —
 		// auch "Platz sichern" & Co. FEA-Code und -Assets laden nur fuer Admins; Teilnehmer
@@ -145,6 +222,10 @@
 		return ( cfg.i18n && cfg.i18n.versionBlocked ) ? cfg.i18n.versionBlocked : 'Connect the site first, then I can answer.';
 	}
 	function feaApplyVersionBlock( notice ) {
+		// Gegenpruefung Opus, 13.11.: bei unbestaetigter Mail ist blocking jetzt false. Der Poll
+		// hing aber an dieser Funktion und startete damit nie, also entsperrte der Mini nicht
+		// ohne Neuladen. Der Poll haengt am Zustand der Seite, nicht an der Sperre.
+		feaGatePollStart();
 		if ( ! notice || ! notice.blocking ) { return; }
 		feaVersionBlocking = true;
 		feaVersionBlockNotice = notice;
@@ -211,6 +292,92 @@
 		for ( var j = 0; j < notes.length; j++ ) {
 			if ( notes[ j ].parentNode ) { notes[ j ].parentNode.removeChild( notes[ j ] ); }
 		}
+	}
+
+	// Freie Antworten (OPTIN-35, A5; Tobias 2026-11-14): der Mini haelt die vierte Frage einer
+	// unverbundenen Seite zurueck, genau wie das Studio. Sie steht als Blase im Verlauf, geht
+	// aber nicht an den Relay, bis die Adresse bestaetigt ist. Der Schluessel ist tab-eigen und
+	// NICHT der Nonce-Schluessel oben; er faellt vor dem Senden weg.
+	var FEA_HELD_TURN_KEY = FEA_NONCE_KEY_BASE + '|held';
+	var feaFreeTurns = cfg.freeTurns || { limit: 3, used: 0, remaining: 3 };
+	var feaHeldPollTimer = null;
+	function feaFreeTurnsExhausted() {
+		if ( 'none' !== cfg.agentState ) { return false; }
+		if ( ! feaFreeTurns || ! feaFreeTurns.limit ) { return false; }
+		return ( parseInt( feaFreeTurns.used, 10 ) || 0 ) >= ( parseInt( feaFreeTurns.limit, 10 ) || 0 );
+	}
+	// Die Zeile ueber der Karte, im Slot und nicht im Verlauf: ein Neuaufbau des Verlaufs wirft
+	// sie damit nicht weg, und sie steht immer direkt ueber dem Feld, zu dem sie fuehrt.
+	function feaShowFreeHold() {
+		var slot = el( 'wi-fea-connect-slot' );
+		if ( ! slot ) { return; }
+		if ( ! slot.querySelector( '.wi-fea-free-line' ) ) {
+			var text = cfg.freeHoldText ? String( cfg.freeHoldText ) : '';
+			if ( text ) {
+				var line = document.createElement( 'p' );
+				line.className = 'wi-fea-free-line';
+				line.textContent = text;
+				slot.insertBefore( line, slot.firstChild );
+			}
+		}
+		if ( slot.firstElementChild ) { slot.hidden = false; }
+	}
+	function feaHoldFreeTurn( message ) {
+		feaSessionSet( FEA_HELD_TURN_KEY, JSON.stringify( { message: String( message ), at: Date.now() } ) );
+		// Die Frage steht im Verlauf (und in der gespeicherten Sitzung), damit sie ein Neuladen
+		// uebersteht. Beim Senden wird sie nicht ein zweites Mal angehaengt (opts.echoDone).
+		thread.push( { role: 'user', content: String( message ) } );
+		appendMsg( 'user', String( message ) );
+		saveHistory();
+		if ( inputEl ) { inputEl.value = ''; }
+		feaShowFreeHold();
+		feaStartHeldPoll();
+	}
+	function feaReadHeldTurn() {
+		var raw = feaSessionGet( FEA_HELD_TURN_KEY );
+		if ( ! raw ) { return null; }
+		try {
+			var data = JSON.parse( raw );
+			return ( data && data.message ) ? data : null;
+		} catch ( e ) { return null; }
+	}
+	function feaSendHeldTurn() {
+		var held = feaReadHeldTurn();
+		if ( ! held || ! held.message ) { return; }
+		feaSessionDrop( FEA_HELD_TURN_KEY );
+		if ( feaHeldPollTimer ) { window.clearInterval( feaHeldPollTimer ); feaHeldPollTimer = null; }
+		window.setTimeout( function () {
+			send( String( held.message ), { echoDone: true } );
+		}, 0 );
+	}
+	// Solange die Frage gemerkt und die Adresse nicht bestaetigt ist, alle vier Sekunden fragen.
+	// Der Server antwortet aus dem gemerkten Stand und geht nur alle 15 Sekunden selbst zu
+	// Freemius. Sobald die Bestaetigung da ist, geht genau diese Frage raus.
+	function feaStartHeldPoll() {
+		if ( feaHeldPollTimer || ! cfg.restRoot || ! cfg.nonce ) { return; }
+		feaHeldPollTimer = window.setInterval( feaHeldTick, 4000 );
+	}
+	function feaHeldTick() {
+		if ( ! cfg.restRoot || ! cfg.nonce ) { return; }
+		if ( ! feaReadHeldTurn() ) { return; }
+		window.fetch( cfg.restRoot + '/status', {
+			credentials: 'same-origin',
+			headers: { 'X-WP-Nonce': cfg.nonce }
+		} ).then( function ( r ) { return r.json(); } ).then( function ( st ) {
+			if ( st && st.connected ) { feaSendHeldTurn(); }
+		} ).catch( function () { /* weiter warten */ } );
+	}
+	// Kam die Seite mit einer gemerkten Frage zurueck: ist die Adresse bestaetigt, geht sie
+	// jetzt raus; sonst bleibt sie gemerkt und die Zeile ueber der Karte sagt, was fehlt.
+	function feaResumeHeldTurn() {
+		var held = feaReadHeldTurn();
+		if ( ! held ) { return; }
+		if ( 'verified' === cfg.agentState ) {
+			feaSendHeldTurn();
+			return;
+		}
+		feaShowFreeHold();
+		feaStartHeldPoll();
 	}
 
 	// Persistent history for this campaign, as {role, content} pairs (the shape the chat
@@ -756,6 +923,10 @@
 			// bewusst an den ANFANG des Threads (oberhalb der Begrüßungen), damit der Host die
 			// blockierte Funktion zuerst sieht. Leer, wenn nichts ansteht.
 			feaVersionBanner();
+			// OPTIN-35 (Tobias 2026-11-14): die vierte Frage hat das Neuladen ueberlebt. Ist die
+			// Adresse inzwischen bestaetigt, geht sie jetzt raus; sonst steht die Zeile ueber der
+			// Karte. Zuletzt, damit der Verlauf vorher steht.
+			feaResumeHeldTurn();
 		} );
 	}
 
@@ -1768,10 +1939,19 @@
 		if ( feaPrivacyBanner && feaPrivacyAnswerMatches( message ) ) {
 			feaClearPrivacyBanner();
 		}
+		// OPTIN-35 (A5, Tobias 2026-11-14): drei freie Antworten sind aufgebraucht und die Seite
+		// ist nicht verbunden. Die Frage geht NICHT an den Relay, dort faellt sie. Sie wird
+		// gemerkt, die Zeile ueber der Karte sagt, was fehlt. Der Relay bleibt der Notausgang.
+		if ( ! hidden && feaFreeTurnsExhausted() ) {
+			feaHoldFreeTurn( message );
+			return;
+		}
 		sending = true;
 		sendBtn.disabled = true;
 		showThinking( hidden ? ( ( cfg.i18n.taskWorking || 'Working on:' ) + ' ' + ( ( opts && opts.label ) || '' ) ) : undefined );
-		if ( ! hidden ) {
+		// echoDone: die Blase steht schon (gehaltene Frage), sie darf nicht ein zweites Mal in
+		// Verlauf und Historie landen.
+		if ( ! hidden && ! ( opts && opts.echoDone ) ) {
 			thread.push( { role: 'user', content: message } );
 			appendMsg( 'user', message );
 		}
@@ -1903,6 +2083,9 @@
 				feaSayVisible = feaSayVisible.replace( feaSayDetails, '' ).replace( /\s+$/, '' );
 			}
 			hideThinking();
+			// OPTIN-35: der Stand des Zaehlers reist mit jeder Antwort mit und entscheidet, ob
+			// die NAECHSTE Frage gehalten wird.
+			if ( res && res.free_turns ) { feaFreeTurns = res.free_turns; }
 			var sayEl = null;
 			if ( say ) {
 				thread.push( { role: 'agent', content: say } );

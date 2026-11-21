@@ -769,7 +769,7 @@ if ( ! function_exists( 'wi_optin_ab_build_dienst_body' ) ) {
 				. esc_html_x( 'The assistant helps you build, it suggests, you decide.', 'admin_marketing', 'webinar-ignition' )
 			. '</span>'
 			. '<span style="display:block; margin-top:10px;">'
-				. esc_html_x( 'It runs on our servers for that, your site connects once. Webinars, registrations, and emails keep running without this connection, only the assistant pauses. We send you a note when we fixed something or a step is stuck, plus usage signals from this site, never participant data.', 'admin_marketing', 'webinar-ignition' )
+				. esc_html_x( 'It runs on our servers for that, your site connects once. We send you a note when we fixed something or a step is stuck, plus usage signals from this site, never participant data.', 'admin_marketing', 'webinar-ignition' )
 			. '</span>'
 			. wi_optin_ab_build_legal_line();
 	}
@@ -792,7 +792,7 @@ if ( ! function_exists( 'wi_optin_ab_build_gegenwert_body' ) ) {
 				. esc_html_x( 'Tell the assistant what you want, it builds with you, faster than alone.', 'admin_marketing', 'webinar-ignition' )
 			. '</span>'
 			. '<span style="display:block; margin-top:10px;">'
-				. esc_html_x( 'Here is what that connection buys you: it runs on our servers, your site connects once. Webinars, registrations, and emails keep running without this connection. We send you a note when we fixed something or a step is stuck, plus usage signals from this site, never participant data.', 'admin_marketing', 'webinar-ignition' )
+				. esc_html_x( 'Here is what that connection buys you: it runs on our servers, your site connects once. We send you a note when we fixed something or a step is stuck, plus usage signals from this site, never participant data.', 'admin_marketing', 'webinar-ignition' )
 			. '</span>'
 			. wi_optin_ab_build_legal_line();
 	}
@@ -815,7 +815,7 @@ if ( ! function_exists( 'wi_optin_ab_build_kurz_body' ) ) {
 				. esc_html_x( 'The assistant helps you build.', 'admin_marketing', 'webinar-ignition' )
 			. '</span>'
 			. '<span style="display:block; margin-top:10px;">'
-				. esc_html_x( 'You decide, it suggests and sets things up. It runs on our servers for that, your site connects once. Webinars, registrations, and emails keep running without it. We send a note for fixes or stuck steps, plus usage signals from this site, never participant data.', 'admin_marketing', 'webinar-ignition' )
+				. esc_html_x( 'You decide, it suggests and sets things up. It runs on our servers for that, your site connects once. We send a note for fixes or stuck steps, plus usage signals from this site, never participant data.', 'admin_marketing', 'webinar-ignition' )
 			. '</span>'
 			. wi_optin_ab_build_legal_line();
 	}

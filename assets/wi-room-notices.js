@@ -114,21 +114,11 @@
 	}
 
 	/**
-	 * Den Host-Hinweis "Bildschirm teilen" in die Ebene holen, damit er nicht mehr hinter der
-	 * Admin-Leiste oder der CTA-Leiste liegt. Er behaelt sein Aussehen und seinen Schliessen-Knopf.
+	 * Der Host-Hinweis "Bildschirm teilen" wird hier NICHT mehr in die Ebene geholt
+	 * (Tobias 12.11.2026): die Ebene liegt fest ueber dem Raum und deckte die Bedienleiste des
+	 * Anbieters zu. Der Kasten nimmt sich jetzt seinen Platz ueber der Anbieter-Flaeche
+	 * (assets/wi-browser-hint.js, placeAboveRoom).
 	 */
-	function adoptHostHint() {
-		var hint = document.getElementById('wi-live-screen-share-hint');
-		if (!hint) {
-			return false;
-		}
-		var host = ensureLayer();
-		if (hint.parentNode !== host) {
-			host.appendChild(hint);
-			hint.classList.add('wi-room-notice-adopted');
-		}
-		return true;
-	}
 
 	/**
 	 * Teilnehmerseite: einmal je Aufruf melden, dass der CTA-Kasten sichtbar war.
@@ -242,10 +232,8 @@
 	function boot() {
 		ensureLayer();
 		placeLayer();
-		adoptHostHint();
-		// Der Host-Hinweis wird erst nach dem Laden eingeblendet; dann noch einmal nachholen.
-		window.setTimeout(adoptHostHint, 1500);
-		window.setTimeout(adoptHostHint, 5000);
+		// Der Host-Hinweis wird seit 12.11.2026 nicht mehr adoptiert: er steht im Fluss
+		// ueber der Anbieter-Flaeche und darf dort bleiben.
 		// Die Leisten entstehen teils spaeter (CTA-Leiste erst mit dem ersten CTA-Payload), und
 		// auf dem Handy wechselt die Admin-Leiste die Hoehe: Lage deshalb nachmessen.
 		window.addEventListener('resize', placeLayer);

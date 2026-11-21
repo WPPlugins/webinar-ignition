@@ -1739,3 +1739,62 @@ body.admin-bar #wi-fea-panel.wi-fea-max {
 		top: 46px;
 	}
 }
+
+/* Verbinden-Karte im Mini (OPTIN-30, A5; Tobias 2026-11-14). Dieselbe Karte wie im Studio,
+   aus demselben Partial. Hier stehen nur die Masse, die der Mini braucht: er laedt auf einer
+   Frontend-Seite, wo die wp-admin-Regeln nicht gelten. */
+.wi-fea-connect-slot {
+	margin: 0 0 8px;
+	padding: 0 12px;
+	flex: 0 0 auto;
+	max-height: 42vh;
+	overflow-y: auto;
+}
+.wi-fea-connect-slot .wi-fea-free-line {
+	margin: 8px 0 10px;
+	padding: 8px 10px;
+	border-left: 3px solid var( --wi-fea-accent, #2271b1 );
+	background: var( --wi-fea-soft, #f6f7f7 );
+	font-size: 13px;
+	line-height: 1.5;
+	white-space: normal;
+}
+.wi-fea-connect-slot .wi-connect-card {
+	margin: 0 0 8px;
+	padding: 10px 12px;
+	background: #fff;
+	border: 1px solid var( --wi-fea-line, #dcdcde );
+	border-radius: 8px;
+}
+.wi-fea-connect-slot .wi-connect-card__form {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+	margin: 0;
+}
+.wi-fea-connect-slot .wi-connect-card__form input[type="email"],
+.wi-fea-connect-slot .wi-connect-card__form input[type="text"] {
+	flex: 1 1 140px;
+	min-width: 0;
+	padding: 6px 8px;
+}
+.wi-fea-connect-slot .wi-connect-card__status {
+	margin: 8px 0 0;
+	font-size: 13px;
+	line-height: 1.45;
+}
+/* Das Label der Karte ist absichtlich nur fuer Screenreader da. Der Mini laedt auf Seiten, die
+   diese wp-admin-Klasse nicht mitbringen; ohne die Regel staende "First name" sichtbar da. */
+.wi-fea-connect-slot .screen-reader-text {
+	border: 0;
+	clip: rect( 1px, 1px, 1px, 1px );
+	clip-path: inset( 50% );
+	height: 1px;
+	margin: -1px;
+	overflow: hidden;
+	padding: 0;
+	position: absolute;
+	width: 1px;
+	word-wrap: normal !important;
+}

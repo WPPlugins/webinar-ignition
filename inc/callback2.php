@@ -5341,6 +5341,15 @@ function webinarignition_edit_callback() {
         if ( !webinarignition_is_auto( $object ) && function_exists( 'wi_mail_notif_sync_offset_mode_dates' ) ) {
             $object = wi_mail_notif_sync_offset_mode_dates( $object );
         }
+        // Eine unmoegliche manuelle Zeit wird nicht gespeichert (Tobias 2026-11-14): Slot 4
+        // stand auf 12:00, waehrend die Mail "eine Stunde nach dem Webinar" heisst. Der Slot
+        // faellt auf seinen Offset zurueck, der Host bekommt den Grund.
+        if ( !webinarignition_is_auto( $object ) && function_exists( 'wi_mail_notif_reject_impossible_manual_slots' ) ) {
+            list( $object, $wi_bad_slot_times ) = wi_mail_notif_reject_impossible_manual_slots( $object );
+            if ( !empty( $wi_bad_slot_times ) && function_exists( 'wi_mail_notif_notice_impossible_slots' ) ) {
+                wi_mail_notif_notice_impossible_slots( $object, $wi_bad_slot_times );
+            }
+        }
         if ( webinarignition_is_auto( $object ) && function_exists( 'wi_mail_notif_eg_recalc_pending_leads' ) ) {
             wi_mail_notif_eg_recalc_pending_leads( $id, $object );
         }

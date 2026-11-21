@@ -11,13 +11,18 @@ if ( ! function_exists( 'wi_mail_wave_begin_live' ) && defined( 'WEBINARIGNITION
 }
 
 /**
- * Webinar live start instant (UTC unix) for abort checks. Returns 0 if unknown — do not abort.
+ * Webinar live END instant (UTC unix) for abort checks. Returns 0 if unknown — do not abort.
+ *
+ * Warum das Ende und nicht der Start (Tobias 2026-11-14): die Live-Mail ("Wir sind live")
+ * geht erst ab dem Start raus, nicht mehr zehn Minuten vorher. Ein Abbruch beim Start
+ * wuerde sie deshalb genau in dem Moment toeten, in dem sie faellig wird. Der Abbruch
+ * gehoert ans Ende: waehrend des Webinars darf die Mail raus, danach nicht mehr.
  *
  * @param object $webinar_data Campaign data object.
  * @return int Unix timestamp (UTC), or 0.
  */
-if ( ! function_exists( 'wi_live_webinar_start_unix_for_notification_abort' ) ) {
-function wi_live_webinar_start_unix_for_notification_abort( $webinar_data ) {
+if ( ! function_exists( 'wi_live_webinar_end_unix_for_notification_abort' ) ) {
+function wi_live_webinar_end_unix_for_notification_abort( $webinar_data ) {
 	if ( ! is_object( $webinar_data ) || ! class_exists( 'WiEventSchedule' ) ) {
 		return 0;
 	}
@@ -25,7 +30,11 @@ function wi_live_webinar_start_unix_for_notification_abort( $webinar_data ) {
 	if ( ! ( $dt instanceof DateTimeImmutable ) ) {
 		return 0;
 	}
-	return $dt->setTimezone( new DateTimeZone( 'UTC' ) )->getTimestamp();
+	$duration = isset( $webinar_data->webinar_start_duration ) ? absint( $webinar_data->webinar_start_duration ) : 0;
+	if ( $duration < 1 ) {
+		$duration = 60; // Dieselbe Vorgabe wie WiEventSchedule::prepare_live_event().
+	}
+	return $dt->getTimestamp() + ( $duration * 60 );
 }
 }
 
@@ -287,8 +296,8 @@ function webinarignition_send_email( $ID, $num, $webinar_data, $wi_batch_last_id
 		}
 
 		$wi_live_num3_abort_utc = 0;
-		if ( 3 === (int) $num && apply_filters( 'wi_live_abort_num3_after_webinar_start', true, $webinar_data, (int) $ID ) ) {
-			$wi_live_num3_abort_utc = (int) wi_live_webinar_start_unix_for_notification_abort( $webinar_data );
+		if ( 3 === (int) $num && apply_filters( 'wi_live_abort_num3_after_webinar_end', true, $webinar_data, (int) $ID ) ) {
+			$wi_live_num3_abort_utc = (int) wi_live_webinar_end_unix_for_notification_abort( $webinar_data );
 		}
 		$wi_live_num3_abort_logged = false;
 
@@ -315,7 +324,7 @@ function webinarignition_send_email( $ID, $num, $webinar_data, $wi_batch_last_id
 		if ( $wi_live_num3_abort_utc > 0 && time() >= $wi_live_num3_abort_utc ) {
 			if ( ! $wi_live_num3_abort_logged && class_exists( 'WebinarIgnition_Logs' ) ) {
 				WebinarIgnition_Logs::add(
-					__( 'Live notification #3 stopped: webinar start reached. Remaining recipients not emailed (avoid late sends during/after the event).', 'webinar-ignition' ),
+					__( 'Live notification #3 stopped: the webinar has ended. The remaining recipients get no mail. A live mail after the event would send them into a closed room.', 'webinar-ignition' ),
 					$ID,
 					WebinarIgnition_Logs::LIVE_EMAIL
 				);
@@ -377,7 +386,7 @@ function webinarignition_send_email( $ID, $num, $webinar_data, $wi_batch_last_id
 				</a>
 				<?php
 				$wi_calendar_url = ob_get_clean();
-		$bdy = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $lead->ID, $bdy, $additional_params );
+		$bdy = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $lead->ID, $bdy, $additional_params, array( 'slot_num' => (int) $num ) );
 		
 		// Add Unsubscribe Text
 		
@@ -855,7 +864,7 @@ function webinarignition_cron_email( $ID, $LEADID, $num, $NAME, $EMAIL, $DATE, $
 		$getBodyEmail .= $unsubscribe_text;
 	}
 	
-	$getBodyEmail = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $LEADID, $getBodyEmail, $additional_params );
+	$getBodyEmail = WebinarignitionManager::webinarignition_replace_email_body_placeholders( $webinar_data, $LEADID, $getBodyEmail, $additional_params, array( 'slot_num' => (int) $num ) );
 	
 	$attachments = [$ics_file];
 	if($num == 2 || $num == 1){

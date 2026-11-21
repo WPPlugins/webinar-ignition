@@ -158,7 +158,7 @@ if ( ! isset( $campaignID ) ) {
 			&& ! wi_mail_notif_is_terminal_status( (string) $webinar_data->{"email_notiff_status_{$num}"} )
 			&& null !== $notif_ts
 			&& (
-				( 3 === (int) $num && $wi_slot3_at_live && $time >= ( $notif_ts - ( function_exists( 'wi_live_email_adaptive_offset_sec' ) ? wi_live_email_adaptive_offset_sec( $campaignID ) : 900 ) ) )
+				( 3 === (int) $num && $wi_slot3_at_live && $time >= max( (int) $notif_ts, (int) ( function_exists( 'wi_mail_notif_live_start_ts' ) ? (int) wi_mail_notif_live_start_ts( $webinar_data ) : 0 ) ) )
 				|| ( ( 3 !== (int) $num || ! $wi_slot3_at_live ) && function_exists( 'wi_mail_notif_should_dispatch_now' ) && wi_mail_notif_should_dispatch_now( $webinar_data, $num, $time ) )
 			)
 		) {

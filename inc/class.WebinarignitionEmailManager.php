@@ -172,21 +172,29 @@ class WebinarignitionEmailManager {
 		}
 
 		// Join URL for {LINK} / {WEBINARURL} — never leave empty when lid is known (AS/admin-ajax belt).
+		// Nach dem Webinar zeigt der Link in die Aufzeichnung, nicht in den Live-Raum (Tobias
+		// 2026-11-14). Gemessen an Michaels Seite: die Aufzeichnungs-Mail ging 19:55 raus, fuenf
+		// Minuten VOR dem Start, und ihr Button trug wi_state=live, also den Live-Raum. Der Slot
+		// sagt, ob diese Mail nach dem Ende rausgeht; nur dann traegt der Link replay.
+		$wi_join_state = 'live';
+		if ( ! empty( $args['slot_num'] ) && function_exists( 'wi_mail_notif_body_join_state' ) ) {
+			$wi_join_state = wi_mail_notif_body_join_state( $webinar_data, (int) $args['slot_num'] );
+		}
 		$join_url = '';
 		if ( ! empty( $lead_id_url ) && function_exists( 'wi_url_live_join' ) ) {
-			$join_url = (string) wi_url_live_join( $webinar_data, $lead_id_url, 'live' );
+			$join_url = (string) wi_url_live_join( $webinar_data, $lead_id_url, $wi_join_state );
 		}
 		if ( '' === $join_url && ! empty( $lead_id_url ) ) {
 			if ( function_exists( 'wi_build_room_query_args' ) ) {
 				$join_url = add_query_arg(
-					wi_build_room_query_args( (int) $webinar_data->id, 'live', $lead_id_url, false ),
+					wi_build_room_query_args( (int) $webinar_data->id, $wi_join_state, $lead_id_url, false ),
 					$base_permalink
 				);
 			} else {
 				$join_url = add_query_arg(
 					array(
 						'wi_id'     => (int) $webinar_data->id,
-						'wi_state'  => 'live',
+						'wi_state'  => $wi_join_state,
 						'lid'       => $lead_id_url,
 					),
 					$base_permalink

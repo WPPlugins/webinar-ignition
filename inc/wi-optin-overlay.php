@@ -61,6 +61,9 @@ if ( ! function_exists( 'wi_optin_overlay_active' ) ) {
 		$is_pending    = method_exists( $fs, 'is_pending_activation' ) && (bool) $fs->is_pending_activation();
 		$is_registered = method_exists( $fs, 'is_registered' ) && method_exists( $fs, 'is_tracking_allowed' )
 			&& (bool) $fs->is_registered() && (bool) $fs->is_tracking_allowed();
+		// Hinweis (Gegenpruefung 13.11.): diese Datei ist zu, wi_optin_overlay_active() gibt
+		// weiter oben unbedingt false zurueck. Eine Anpassung hier wuerde nirgends wirken,
+		// deshalb bleibt die Zeile, wie sie war.
 
 		// Fully connected hosts (registered + tracking) never see an ask again.
 		if ( $is_registered ) {

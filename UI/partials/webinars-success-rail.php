@@ -3,8 +3,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$is_pending_activation = webinarignition_fs()->is_pending_activation();
-$is_registered         = webinarignition_fs()->is_registered() && webinarignition_fs()->is_tracking_allowed();
+// Tobias 2026-11-15 (§11y 1): dieselbe Quelle wie Menue und Leiste.
+$wi_rail_state         = function_exists( 'wi_agent_site_connection_state' ) ? (string) wi_agent_site_connection_state() : '';
+$is_pending_activation = ( 'pending' === $wi_rail_state ) || webinarignition_fs()->is_pending_activation();
+$is_registered         = function_exists( 'wi_agent_site_is_fully_connected' )
+		? wi_agent_site_is_fully_connected()
+		: ( webinarignition_fs()->is_registered() && webinarignition_fs()->is_tracking_allowed() );
 $pending_dismissed     = function_exists( 'wi_optin_pending_ui_is_dismissed' ) && wi_optin_pending_ui_is_dismissed();
 $show_optin_block      = wp_validate_boolean( $is_pending_activation ) || ! $is_registered;
 if ( $show_optin_block && function_exists( 'wi_optin_should_show_primary_ask' ) && ! wi_optin_should_show_primary_ask() ) {

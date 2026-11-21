@@ -35,17 +35,9 @@ body.admin-bar #wi-room-notices {
 	max-width: min(560px, 100%);
 }
 
-/* Der Host-Hinweis "Bildschirm teilen" behaelt sein Aussehen, verliert aber seine eigene
-   Position: in der Ebene bestimmt die Ebene, wo er steht. */
-#wi-room-notices #wi-live-screen-share-hint {
-	position: static;
-	left: auto;
-	right: auto;
-	top: auto;
-	bottom: auto;
-	max-width: 100%;
-	margin: 0;
-}
+/* Der Host-Hinweis "Bildschirm teilen" steht seit 12.11.2026 nicht mehr in dieser Ebene: er
+   nimmt sich seinen Platz ueber der Anbieter-Flaeche, statt sie zu verdecken
+   (assets/wi-browser-hint.css und .js). */
 
 .wi-room-notice {
 	display: flex;

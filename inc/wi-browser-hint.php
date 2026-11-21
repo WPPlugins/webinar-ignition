@@ -1,21 +1,20 @@
 <?php
 /**
- * Browser-Hinweis fuer den Gastgeber (Tobias 2026-11-10).
+ * Browser-Hinweis fuer den Gastgeber (Tobias 2026-11-10, Fassung 12.11.2026).
  *
- * Warum es das gibt: drei Dinge, die der Gastgeber live braucht, gibt es nur in Chrome und
- * Edge. Spracheingabe (Diktat) und der Wort-Mitlauf im Teleprompter brauchen die
- * Spracherkennung des Browsers, und Ton beim Bildschirm-Teilen gibt es nur, wenn ein
- * Browser-Tab geteilt wird. Safari und Firefox koennen keines der drei (gemessen 10.11.2026:
- * Fenster und ganzer Bildschirm tragen in keinem Browser Ton, auf dem Mac auch kein
- * Systemaudio). Wer das erst im Webinar merkt, steht vor 12 Teilnehmern ohne Ton.
+ * Warum es das gibt: Ton beim Bildschirm-Teilen gibt es nur in Chromium, nur beim Teilen eines
+ * Browser-Tabs und nur mit gesetztem Haekchen. Wer das erst im Webinar merkt, steht vor
+ * Teilnehmern ohne Ton. Deshalb eine Zeile im Pre-Flight und derselbe Inhalt im Live-Raum.
  *
- * Zwei Orte, eine Messung: die Zeile im Pre-Flight (wp-admin, direkt unter der Pruefliste)
- * und der Kasten im Live-Raum (inc/wi-live-screen-share-hint.php). Beide lesen dieselbe
- * Erkennung aus assets/wi-browser-hint.js, damit sie sich nie widersprechen.
+ * Aussehen (Tobias 12.11.2026, Variante A): vorne ein Abzeichen mit dem Browser-Namen, dann
+ * genau ein Satz, rechts ein Knopf "Verstanden". Kein zweiter Satz, kein Link, keine Adresse.
  *
- * Die Erkennung ist bewusst im Browser und nicht am Server: der User-Agent ist eingefroren
- * und sagt bei Chrome auf Android seit Chrome 110 immer "Android 10; K". Was der Browser
- * kann, weiss nur der Browser.
+ * Merker je Konto und Browser (Plan §10 Punkt 4c): der Client bildet eine Kennung aus
+ * Browser-Name und gemessenen Faehigkeiten. Der Server haelt die gesehenen Kennungen in einem
+ * der acht vorhandenen Merker: im Pre-Flight `[kennung => zeit]`, im Raum
+ * `[webinarId => [kennung => zeit]]`, je hoechstens 12. Beim Zeichnen schickt der Server die
+ * Kennungen als data-Attribut mit, das Script vergleicht mit der eigenen. Wechselt der Host
+ * Safari → Firefox → Chrome, ist jede Kennung neu, also erscheint der Satz je einmal.
  *
  * @package WebinarIgnition
  */
@@ -26,25 +25,154 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 if ( ! function_exists( 'wi_browser_hint_texts' ) ) {
 	/**
-	 * Die vier Texte, je Ort zwei. Englisch ist die Quellsprache, alles andere kommt ueber
-	 * den Relay (inc/wi-language-relay.php).
+	 * Englisch ist die Quelle; alles andere kommt ueber den Relay (inc/wi-language-relay.php).
 	 *
 	 * @return array
 	 */
 	function wi_browser_hint_texts() {
 		return array(
-			'preflightGood' => __( 'You\'re in the right browser. Voice input, the teleprompter following your words and sound while sharing all work here. You can start.', 'webinar-ignition' ),
-			'preflightBad'  => __( 'Three things you need live don\'t work in this browser: voice input, the teleprompter following your words, and sound while sharing. Chrome and Edge do all three. Run this check there before you go live.', 'webinar-ignition' ),
-			/* translators: the button in Chrome's sharing dialog. In German Chrome it reads "Tab-Audio teilen", in German Edge "Tab-Audio teilen". */
-			'roomOk'        => __( 'Sound while sharing: pick the tab you want to show, then tick the box for tab audio at the bottom left of the picker.', 'webinar-ignition' ),
-			'roomNo'        => __( 'No sound comes through when you share in this browser. Open the room in Chrome or Edge and share the tab there.', 'webinar-ignition' ),
+			'lineShare'   => __( 'Screen sharing', 'webinar-ignition' ),
+			'lineAudio'   => __( 'Audio while sharing', 'webinar-ignition' ),
+			'lineFollow'  => __( 'Word tracking in the teleprompter', 'webinar-ignition' ),
+			'lineSpeech'  => __( 'Live speech input', 'webinar-ignition' ),
+			'leadNo'      => __( '%s can\'t:', 'webinar-ignition' ),
+			'actionLine'  => __( 'Chrome and Edge can do it.', 'webinar-ignition' ),
+			'dismiss'     => __( 'Got it', 'webinar-ignition' ),
 		);
 	}
 }
 
+if ( ! function_exists( 'wi_browser_hint_seen_key' ) ) {
+	/**
+	 * Meta-Schluessel der beiden Merker.
+	 *
+	 * @param string $context 'preflight' oder 'room'.
+	 * @return string
+	 */
+	function wi_browser_hint_seen_key( $context ) {
+		return ( 'room' === $context ) ? 'wi_browser_hint_room_seen' : 'wi_browser_hint_preflight_seen';
+	}
+}
+
+if ( ! function_exists( 'wi_browser_hint_seen_map' ) ) {
+	/**
+	 * Welche Browser-Kennungen hat dieses Konto an diesem Ort schon gesehen?
+	 *
+	 * @param string $context    'preflight' oder 'room'.
+	 * @param int    $webinar_id Kampagne (nur im Raum).
+	 * @return array Kennung => Zeitstempel.
+	 */
+	function wi_browser_hint_seen_map( $context, $webinar_id = 0 ) {
+		$user_id = get_current_user_id();
+		if ( $user_id <= 0 ) {
+			// Ohne Konto gibt es keinen Merker; der Client faellt auf localStorage zurueck.
+			return array();
+		}
+		$raw = get_user_meta( $user_id, wi_browser_hint_seen_key( $context ), true );
+		if ( ! is_array( $raw ) ) {
+			return array();
+		}
+		if ( 'room' === $context ) {
+			$key = (string) (int) $webinar_id;
+			$map = isset( $raw[ $key ] ) && is_array( $raw[ $key ] ) ? $raw[ $key ] : array();
+			return $map;
+		}
+		return $raw;
+	}
+}
+
+if ( ! function_exists( 'wi_browser_hint_clean_kennung' ) ) {
+	/**
+	 * Kennung aus dem Browser: Name, Faehigkeiten und ein kurzer Hash, getrennt durch "|".
+	 * Hier nur pruefen, nicht bauen.
+	 *
+	 * @param string $kennung Rohwert aus dem Request.
+	 * @return string Leer, wenn nichts Brauchbares ankommt.
+	 */
+	function wi_browser_hint_clean_kennung( $kennung ) {
+		$kennung = preg_replace( '/[^A-Za-z0-9|:._-]/', '', (string) $kennung );
+		return substr( (string) $kennung, 0, 80 );
+	}
+}
+
+if ( ! function_exists( 'wi_browser_hint_remember' ) ) {
+	/**
+	 * Eine Kennung merken. Hoechstens 12 je Webinar, hoechstens 12 Webinare je Konto:
+	 * der Merker soll nicht unbegrenzt wachsen.
+	 *
+	 * @param string $context    'preflight' oder 'room'.
+	 * @param int    $webinar_id Kampagne (nur im Raum).
+	 * @param string $kennung    Kennung aus dem Browser.
+	 * @return void
+	 */
+	function wi_browser_hint_remember( $context, $webinar_id, $kennung ) {
+		$user_id = get_current_user_id();
+		$kennung = wi_browser_hint_clean_kennung( $kennung );
+		if ( $user_id <= 0 || '' === $kennung ) {
+			return;
+		}
+		$meta_key = wi_browser_hint_seen_key( $context );
+		$raw      = get_user_meta( $user_id, $meta_key, true );
+		$raw      = is_array( $raw ) ? $raw : array();
+
+		if ( 'room' !== $context ) {
+			$raw[ $kennung ] = time();
+			// Neueste 12 behalten.
+			arsort( $raw );
+			$raw = array_slice( $raw, 0, 12, true );
+			update_user_meta( $user_id, $meta_key, $raw );
+			return;
+		}
+
+		$wid = (string) (int) $webinar_id;
+		if ( '' === $wid || '0' === $wid ) {
+			return;
+		}
+		$map = isset( $raw[ $wid ] ) && is_array( $raw[ $wid ] ) ? $raw[ $wid ] : array();
+		$map[ $kennung ] = time();
+		arsort( $map );
+		$raw[ $wid ] = array_slice( $map, 0, 12, true );
+
+		// Neueste 12 Webinare behalten.
+		$latest = array();
+		foreach ( $raw as $id => $entries ) {
+			$times       = is_array( $entries ) ? array_values( $entries ) : array();
+			$latest[ $id ] = $times ? max( $times ) : 0;
+		}
+		arsort( $latest );
+		$raw = array_intersect_key( $raw, array_slice( $latest, 0, 12, true ) );
+
+		update_user_meta( $user_id, $meta_key, $raw );
+	}
+}
+
+if ( ! function_exists( 'wi_browser_hint_ajax_seen' ) ) {
+	/**
+	 * Der Client meldet, dass er den Satz gezeigt hat. Kein Redirect, der Raum bleibt offen.
+	 *
+	 * @return void
+	 */
+	function wi_browser_hint_ajax_seen() {
+		check_ajax_referer( 'wi_browser_hint_seen', 'nonce' );
+		if ( ! is_user_logged_in() ) {
+			wp_send_json_error( array( 'reason' => 'not_logged_in' ), 403 );
+		}
+		$context = isset( $_POST['context'] ) ? sanitize_key( (string) wp_unslash( $_POST['context'] ) ) : 'preflight';
+		$context = ( 'room' === $context ) ? 'room' : 'preflight';
+		$webinar = isset( $_POST['webinar'] ) ? (int) $_POST['webinar'] : 0;
+		$kennung = isset( $_POST['kennung'] ) ? wi_browser_hint_clean_kennung( wp_unslash( $_POST['kennung'] ) ) : '';
+		if ( '' === $kennung ) {
+			wp_send_json_error( array( 'reason' => 'missing_kennung' ), 400 );
+		}
+		wi_browser_hint_remember( $context, $webinar, $kennung );
+		wp_send_json_success( array( 'remembered' => true ) );
+	}
+}
+add_action( 'wp_ajax_wi_browser_hint_seen', 'wi_browser_hint_ajax_seen' );
+
 if ( ! function_exists( 'wi_browser_hint_assets' ) ) {
 	/**
-	 * CSS + JS bereitstellen, Texte mitgeben. Mehrfachaufruf ist harmlos.
+	 * CSS + JS bereitstellen, Texte und den Meldeweg mitgeben. Mehrfachaufruf ist harmlos.
 	 *
 	 * @return void
 	 */
@@ -84,30 +212,37 @@ if ( ! function_exists( 'wi_browser_hint_assets' ) ) {
 			$ver_js,
 			true
 		);
-		wp_localize_script(
-			'wi-browser-hint',
-			'wiBrowserHintI18n',
-			wi_browser_hint_texts()
-		);
+		$data           = wi_browser_hint_texts();
+		$data['ajaxUrl'] = admin_url( 'admin-ajax.php' );
+		$data['nonce']   = wp_create_nonce( 'wi_browser_hint_seen' );
+		wp_localize_script( 'wi-browser-hint', 'wiBrowserHintI18n', $data );
 	}
 }
 
 if ( ! function_exists( 'wi_browser_hint_render' ) ) {
 	/**
-	 * Platzhalter ausgeben. Das Script waehlt Text und Farbe, weil nur der Browser weiss,
-	 * welcher Browser er ist.
+	 * Platzhalter ausgeben. Text und Sichtbarkeit entscheidet das Script, weil nur der Browser
+	 * weiss, welche Kennung er hat.
 	 *
-	 * @param string $context 'preflight' (wp-admin) oder 'room' (Live-Raum).
-	 * @param int    $webinar_id Kampagne, fuer den Merker je Webinar im Raum.
+	 * @param int $webinar_id Kampagne; im Pre-Flight nur zur Anzeige, der Merker zaehlt je Konto.
 	 * @return void
 	 */
-	function wi_browser_hint_render( $context = 'preflight', $webinar_id = 0 ) {
-		$context = ( 'room' === $context ) ? 'room' : 'preflight';
+	function wi_browser_hint_render( $webinar_id = 0 ) {
+		if ( ! is_user_logged_in() ) {
+			return;
+		}
 		wi_browser_hint_assets();
+		$seen = array_keys( wi_browser_hint_seen_map( 'preflight' ) );
 		printf(
-			'<div class="wi-bh wi-bh--%1$s" data-wi-browser-hint="%1$s" data-webinar="%2$d" hidden><span class="wi-bh__badge"></span><span class="wi-bh__text"></span></div>',
-			esc_attr( $context ),
-			(int) $webinar_id
+			'<div class="wi-bh" data-wi-browser-hint="preflight" data-webinar="%1$d" data-wi-seen="%2$s" hidden>'
+			. '<span class="wi-bh__badge"></span>'
+			. '<p class="wi-bh__lead"></p>'
+			. '<ul class="wi-bh__list"></ul>'
+			. '<p class="wi-bh__action"></p>'
+			. '<button type="button" class="wi-bh__ok"></button>'
+			. '</div>',
+			(int) $webinar_id,
+			esc_attr( implode( ',', $seen ) )
 		);
 	}
 }

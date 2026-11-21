@@ -1288,7 +1288,8 @@ final class WebinarIgnition {
         include_once wi_premium_path( 'inc/wi-frontend-templates-functions.php' );
         include_once WEBINARIGNITION_PATH . 'inc/wi-room-modern-only-migration.php';
         include_once WEBINARIGNITION_PATH . 'inc/wi-general-functions.php';
-        // Tawk.to support chat (admin-only; WI admin + WI frontend surfaces).
+        // Surface detection for WI frontend pages. The tawk.to widget is gone (2026-11-20);
+        // human support runs through the mini agent later.
         include_once WEBINARIGNITION_PATH . 'inc/wi-support-chat.php';
         // Suppress site-wide GTranslate / cookie banners on the webinar room surface only.
         include_once WEBINARIGNITION_PATH . 'inc/wi-participant-distractions.php';

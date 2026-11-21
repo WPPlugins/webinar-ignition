@@ -102,8 +102,13 @@ if ( ! function_exists( 'wi_optin_pending_ui_menu_visible' ) ) {
 		if ( ! is_object( $fs ) ) {
 			return false;
 		}
-		$is_registered = method_exists( $fs, 'is_registered' ) && method_exists( $fs, 'is_tracking_allowed' )
-			&& $fs->is_registered() && $fs->is_tracking_allowed();
+		// Tobias 2026-11-13, Entscheidung C: voll verbunden heisst auch bestaetigte Adresse.
+		// Vorher verschwand der Menue-Punkt auf /fresh, obwohl dort genau der Weg zum erneuten
+		// Senden gebraucht wurde.
+		$is_registered = function_exists( 'wi_agent_site_is_fully_connected' )
+			? wi_agent_site_is_fully_connected()
+			: ( method_exists( $fs, 'is_registered' ) && method_exists( $fs, 'is_tracking_allowed' )
+				&& $fs->is_registered() && $fs->is_tracking_allowed() );
 		if ( $is_registered ) {
 			return false;
 		}

@@ -75,6 +75,40 @@ if ( ! function_exists( 'wi_router_funnel_handle_flow_page' ) ) {
 				$webinar_status                           = 'closed';
 			}
 		}
+		// ONE ENTRY DECISION (2026-11-14, measured on Michael / campaign 4): a link that carries a
+		// participant hash decides the surface, not the presence of the legacy ?webinar key.
+		// Measured before: ?live&lid=<valid> rendered the registration form, the same link with
+		// &webinar rendered the room. A registered participant was sent back to the form and
+		// registered a second time with another address (lead 31 -> 135).
+		// The hash counts only when it belongs to THIS campaign (allow_synthetic=false), so a
+		// foreign or unknown hash keeps today's behaviour and falls through to registration.
+		if ( ! $wi_is_preview_page && '' === (string) $webinar_status && isset( $input_get['live'] ) ) {
+			$_wi_entry_lid = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) : '';
+			if ( '' !== $_wi_entry_lid && function_exists( 'wi_resolve_participant_lead' ) ) {
+				$_wi_entry_lead = wi_resolve_participant_lead( $_wi_entry_lid, $webinar_data, false );
+				if ( is_object( $_wi_entry_lead ) && ! empty( $_wi_entry_lead->ID ) ) {
+					$lead           = $_wi_entry_lead;
+					$webinar_status = function_exists( 'wi_resolve_live_join_funnel_status' )
+						? wi_resolve_live_join_funnel_status( $webinar_data, $_wi_entry_lid, $_wi_entry_lead )
+						: '';
+					// The resolver only reports live intent for ?wi_state=live or ?live&webinar.
+					// For ?live&lid the campaign state decides, and the hash has already proven
+					// that this visitor is a participant of this campaign.
+					if ( '' === (string) $webinar_status ) {
+						$_wi_entry_switch = property_exists( $webinar_data, 'webinar_switch' ) ? (string) $webinar_data->webinar_switch : '';
+						if ( 'live' === $_wi_entry_switch ) {
+							$webinar_status = 'live';
+						} elseif ( 'replay' === $_wi_entry_switch ) {
+							$webinar_status = 'replay';
+						} elseif ( 'closed' === $_wi_entry_switch ) {
+							$webinar_status = 'closed';
+						} else {
+							$webinar_status = 'countdown';
+						}
+					}
+				}
+			}
+		}
 		if ( isset( $_GET['unsubnextwebinar'] ) || isset( $_GET['unsuballwebinar'] ) ) {
 			$webinar_status = 'unsubscribe';
 		}

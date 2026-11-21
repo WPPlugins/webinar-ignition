@@ -640,7 +640,7 @@ if ( true ) {
     echo esc_attr__( 'My color %d', 'webinar-ignition' );
     ?>"
 						data-eyedrop-unsupported="<?php 
-    echo esc_attr__( 'Screen pick needs Chrome, Edge or Firefox. Paste a hex color instead.', 'webinar-ignition' );
+    echo esc_attr__( 'Picking a color from the screen is not available in this browser. Paste a hex color instead.', 'webinar-ignition' );
     ?>"
 						data-eyedrop-fail="<?php 
     echo esc_attr__( 'Could not pick a color. Try again or paste a hex value.', 'webinar-ignition' );

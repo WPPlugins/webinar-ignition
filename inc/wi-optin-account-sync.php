@@ -100,60 +100,62 @@ if ( ! function_exists( 'wi_optin_sync_email_to_groundhogg' ) ) {
 	}
 }
 
-if ( ! function_exists( 'wi_optin_on_freemius_connected_sync_groundhogg' ) ) {
+if ( ! function_exists( 'wi_optin_on_site_verified_sync_groundhogg' ) ) {
 	/**
-	 * Freemius "after_account_connection": the host just opted in — mirror the address into
-	 * Groundhogg once. Only the fully connected state (registered + tracking) counts, which is
-	 * exactly the state the permanent "Account" menu entry switches on.
+	 * Bestaetigte Adresse: den Kontakt genau einmal nach Groundhogg spiegeln (OPTIN-21).
 	 *
-	 * @param FS_User|mixed $fs_user Freemius user entity passed by the SDK.
-	 * @param FS_Site|mixed $install Connected install (unused).
+	 * 2026-11-16, warum der Haken gewechselt hat: bis heute hing die Stelle an dem Haken, den
+	 * Freemius beim Herstellen der Kontoverbindung feuert. Der laeuft beim Opt-in, also in
+	 * dem Moment, in dem die Adresse eingetragen wird und die Bestaetigungsmail gerade
+	 * rausgeht. Damit entstand ein Kontakt fuer eine Adresse, die noch niemand bestaetigt
+	 * hatte, und die Liste fuellte sich mit halben Verbindungen. Jetzt haengt die Stelle am
+	 * eigenen Uebergang `wi_agent_site_verified`, den wi_agent_site_mark_verified() erst beim
+	 * bestaetigten Stand ausloest. Ein vorhandener Kontakt wird nie ueberschrieben.
+	 *
+	 * 2026-11-16, gemessen: eine frische Installation meldet die Seite als verbunden, obwohl
+	 * die Adresse unbestaetigt ist. Deshalb faellt die Stelle nicht mehr auf die
+	 * Profiladresse zurueck (die ist nicht bestaetigt), und der Riegel nimmt den gesetzten
+	 * Merker, nicht nur den Zustand der Seite.
+	 *
+	 * @param string $email Die bestaetigte Adresse; leer heisst: aus dem Freemius-Konto.
 	 * @return void
 	 */
-	function wi_optin_on_freemius_connected_sync_groundhogg( $fs_user = null, $install = null ) {
-		$email = '';
+	function wi_optin_on_site_verified_sync_groundhogg( $email = '' ) {
+		$email = sanitize_email( (string) $email );
 		$first = '';
 		$last  = '';
 
-		if ( is_object( $fs_user ) ) {
-			if ( ! empty( $fs_user->email ) ) {
-				$email = (string) $fs_user->email;
-			}
-			if ( ! empty( $fs_user->first ) ) {
-				$first = (string) $fs_user->first;
-			}
-			if ( ! empty( $fs_user->last ) ) {
-				$last = (string) $fs_user->last;
-			}
-		}
-
 		if ( function_exists( 'webinarignition_fs' ) ) {
 			$fs = webinarignition_fs();
-			if ( is_object( $fs ) ) {
-				if ( '' === $email && method_exists( $fs, 'get_user' ) ) {
-					$account_user = $fs->get_user();
-					if ( is_object( $account_user ) && ! empty( $account_user->email ) ) {
-						$email = (string) $account_user->email;
+			if ( is_object( $fs ) && method_exists( $fs, 'get_user' ) ) {
+				$account_user = $fs->get_user();
+				if ( is_object( $account_user ) ) {
+					if ( '' === $email && ! empty( $account_user->email ) ) {
+						$email = sanitize_email( (string) $account_user->email );
 					}
-				}
-				if ( method_exists( $fs, 'is_registered' ) && method_exists( $fs, 'is_tracking_allowed' )
-					&& ! ( $fs->is_registered() && $fs->is_tracking_allowed() ) ) {
-					return;
+					if ( ! empty( $account_user->first ) ) {
+						$first = (string) $account_user->first;
+					}
+					if ( ! empty( $account_user->last ) ) {
+						$last = (string) $account_user->last;
+					}
 				}
 			}
 		}
 
-		if ( '' === $email ) {
-			$user  = wp_get_current_user();
-			$email = ( $user instanceof WP_User ) ? (string) $user->user_email : '';
+		if ( '' === $email || ! is_email( $email ) ) {
+			// Kein Rueckfall auf die Profiladresse (Tobias 2026-11-16): die ist nicht
+			// bestaetigt. Bleibt die Adresse nach Aktion und Freemius-Konto leer oder
+			// ungueltig, wird nichts geschrieben, statt einen fremden Kontakt anzulegen.
+			return;
 		}
 
-		// Tobias 2026-11-11: Groundhogg haengt an der Bestaetigung, nicht am Eintragen der
-		// Adresse. Freemius legt Konto und Installation sofort an, der Klick in der Mail fehlt
-		// dann noch. Wer hier trotzdem schreibt, baut eine Liste aus halben Verbindungen.
-		// Nachgeholt wird der Kontakt im Uebergang selbst
-		// (inc/wi-ai-relay-auth.php, wi_agent_site_verification_refresh).
-		if ( function_exists( 'wi_agent_site_is_verified' ) && ! wi_agent_site_is_verified() ) {
+		// Der Riegel nimmt den gesetzten Merker (Tobias 2026-11-16): der Zustand der Seite
+		// liefert 'pending', solange Freemius lokal noch is_pending_activation() sagt, auch
+		// wenn der Merker schon steht. Der Merker ist der Beweis, dass die Adresse bestaetigt
+		// wurde, und gewinnt deshalb.
+		if ( function_exists( 'wi_agent_site_verified_mark' ) && wi_agent_site_verified_mark() <= 0
+			&& function_exists( 'wi_agent_site_is_verified' ) && ! wi_agent_site_is_verified() ) {
 			return;
 		}
 
@@ -161,32 +163,8 @@ if ( ! function_exists( 'wi_optin_on_freemius_connected_sync_groundhogg' ) ) {
 	}
 }
 
-if ( ! function_exists( 'wi_optin_account_sync_register_freemius_hooks' ) ) {
-	/**
-	 * Register the Freemius hook once. FS loads on init, so this waits for webinarignition_fs_loaded
-	 * (same pattern as wi-usage-insights.php); the init:25 fallback covers an already-loaded SDK.
-	 *
-	 * @return void
-	 */
-	function wi_optin_account_sync_register_freemius_hooks() {
-		static $registered = false;
-		if ( $registered || ! function_exists( 'webinarignition_fs' ) ) {
-			return;
-		}
-
-		$fs = webinarignition_fs();
-		// Skip the guard/early stub object: only the real Freemius instance can carry FS hooks.
-		if ( ! is_object( $fs ) || ! ( $fs instanceof \Freemius ) || ! method_exists( $fs, 'add_action' ) ) {
-			return;
-		}
-
-		$registered = true;
-		$fs->add_action( 'after_account_connection', 'wi_optin_on_freemius_connected_sync_groundhogg', 20, 2 );
-	}
-}
-
-add_action( 'webinarignition_fs_loaded', 'wi_optin_account_sync_register_freemius_hooks' );
-add_action( 'init', 'wi_optin_account_sync_register_freemius_hooks', 25 );
+// Der eigene Uebergang der Seite, nicht mehr der Haken des SDK (OPTIN-21, 2026-11-16).
+add_action( 'wi_agent_site_verified', 'wi_optin_on_site_verified_sync_groundhogg', 10, 1 );
 
 if ( ! function_exists( 'wi_optin_push_email_to_freemius' ) ) {
 	/**
@@ -197,13 +175,30 @@ if ( ! function_exists( 'wi_optin_push_email_to_freemius' ) ) {
 	 * reflection, no private method. Freemius sends a verification mail to the new address; the
 	 * change only completes once it is confirmed (Freemius' own flow, it cannot be skipped).
 	 *
-	 * @param Freemius $fs        Connected Freemius instance.
-	 * @param string   $new_email New address.
+	 * @param Freemius $fs               Connected Freemius instance.
+	 * @param string   $new_email        New address.
+	 * @param bool     $allow_disposable Der Host hat im selben Absenden ausdruecklich fortgesetzt.
 	 * @return bool
 	 */
-	function wi_optin_push_email_to_freemius( $fs, $new_email ) {
+	function wi_optin_push_email_to_freemius( $fs, $new_email, $allow_disposable = false ) {
 		$new_email = sanitize_email( (string) $new_email );
 		if ( ! is_email( $new_email ) || ! is_object( $fs ) ) {
+			return false;
+		}
+
+		// Gegenpruefung 21.11.2026 (ROT 1): derselbe Tor wie auf der Karte. Bis hierher ging
+		// "Erneut senden" an einer Wegwerf-Adresse ungeprueft zu Freemius, weil nur
+		// `wi_optin_request_confirmation()` prueft und dieser Push einen eigenen Weg nimmt.
+		// Der Riegel sitzt deshalb in DIESER Funktion: sie ist die einzige Stelle, die eine
+		// Adresse an Freemius schickt, also deckt der Riegel auch den Haken an
+		// `profile_update` ab. Ohne ausdrueckliches Fortsetzen (Merker je Adresse, nur
+		// Admins) und ohne Sandbox-Adresse geht nichts raus.
+		// Fail-closed (Gegenpruefung 21.11.2026): fehlt der Helfer, geht nichts raus. Vorher liess
+		// ein `function_exists()` die Adresse ungeprueft durch, wenn der Include fehlte.
+		if ( ! function_exists( 'wi_optin_disposable_may_pass' ) || ! wi_optin_disposable_may_pass( $new_email, $allow_disposable ) ) {
+			return false;
+		}
+		if ( function_exists( 'wi_optin_email_is_sandbox_domain' ) && wi_optin_email_is_sandbox_domain( $new_email ) ) {
 			return false;
 		}
 		if ( ! method_exists( $fs, 'get_api_user_scope' ) || ! method_exists( $fs, 'get_id' ) ) {

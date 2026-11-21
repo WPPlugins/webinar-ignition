@@ -1,3 +1,151 @@
+= 4.28.1 =
+
+* Wegwerf-Postfächer werden beim Verbinden mit Freemius abgewiesen.
+* Eine echte Adresse kann der Admin bewusst trotzdem verbinden, weil die Liste auch echte Domains enthält.
+* Markiert Freemius eine Adresse als verdächtig, steht in der Verbinden-Karte, dass die Bestätigungsmail trotzdem ankommen kann. Kommt die Bestätigungsmail nicht an, steht daneben, was zu tun ist.
+* Die E-Mail-Adresse des WordPress-Administrators ändert sich erst nach der Bestätigung, bis dahin bleibt die bisherige Adresse stehen.
+* Die Verbinden-Karte erscheint erst bei der vierten Frage. Der Klick in der Bestätigungsmail führt auch aus einem anderen Browser-Tab zurück in den Chat.
+
+= 4.27.172 =
+
+* B1 bis B3 und B5: Karte hinter den Verlauf, Absenden per fetch, gehaltene Frage mit Blase, Sprache an der fertigen Adresse (plan:opt-in#31/#32/#33/#35)
+
+= 4.27.171 =
+
+* Premium ohne Lizenz meldet sich als free, damit der Chat antwortet
+
+= 4.27.170 =
+
+* Premium ohne Lizenz verhaelt sich wie Free: kein Lizenzschirm, Chat offen
+
+= 4.27.169 =
+
+* Staging wieder auf den Zweigstand: webinarignition.php und readme.txt standen auf 4.27.79 bei Inhalt 4.27.168
+
+= 4.27.168 =
+
+* Plan Schritte 26 und 27: Groundhogg-Kontakt erst nach der Bestaetigung, Erneut senden ueber den Weg der Karte (OPTIN-21, OPTIN-27)
+
+= 4.27.167 =
+
+* Plan Schritte 6 und 7: Vorname beim erneuten Senden, Riegel ueber 160 Zeichen (OPTIN-33, OPTIN-7)
+
+= 4.27.166 =
+
+* Gegenpruefung 4 eingearbeitet: Zuhoerer, Rueckmeldung, kein Connect-Satz (§11bb)
+
+= 4.27.165 =
+
+* Sprachkatalog, Leiste mit Resend, eine Zustandsquelle, Token in der Karte, Polling ruht (§11x, §11y, §11z)
+
+= 4.27.164 =
+
+* Eine Frage kostet genau eine freie Antwort, und die Sprachdatei kommt von unserem Server mit 8 statt 5 Sekunden Zeit. Die drei deutschen WordPress-Sätze stehen ohne deutsches Sprachpaket im Plugin.
+
+= 4.27.163 =
+
+* Mailzeiten: Hinweise fuer abgelehnte Uhrzeiten auf Deutsch
+
+= 4.27.162 =
+
+* Mailzeiten E3: Live-Mail erst ab Start, Aufzeichnungs-Mail mit wi_state=replay, unmoegliche manuelle Zeit wird abgelehnt
+
+= 4.27.161 =
+
+* Der Zähler der freien Antworten zählt jede Antwort nur einmal. Drei Antworten sind frei, vor der vierten Frage stehen Name und E-Mail, und die Verbinden-Karte öffnet erst dort.
+
+= 4.27.160 =
+
+* OPTIN-35 und OPTIN-7: Karte erst bei Frage vier im Studio aufdecken, Satz des Texters ueber der Karte, Zaehler 24 Stunden wie der Relay, Selbstnachfrage zaehlt einmal, deutsche Rohsaetze im Katalog
+
+= 4.27.159 =
+
+* OPTIN-35 und OPTIN-7: Karte erst bei Frage vier im Studio aufdecken, Satz des Texters ueber der Karte, Zaehler 24 Stunden wie der Relay, Selbstnachfrage zaehlt einmal, deutsche Rohsaetze im Katalog
+
+= 4.27.158 =
+
+* Freie Antworten zaehlt das Plugin selbst, E-Mail-Zeile mit Karte erst nach Frage vier, Vorname und E-Mail Pflicht und vorbefuellt an beiden Dashboard-Formularen, Rohsatz-Riegel fuer deutsche Saetze, Verbinden-Karte im kleinen Editor-Chat
+
+= 4.27.157 =
+
+* Tuer: gueltiger Hash fuehrt zur Danke-Seite statt zur Registrierung, Builder-Editor behaelt seine Vorschau
+
+= 4.27.156 =
+
+* Tuer: gueltiger Hash entscheidet die Flaeche (auch ohne webinar-Schluessel), Builder-Preview gehoert dem Editor
+
+= 4.27.155 =
+
+* OPTIN-21 ein Schreibweg nach Groundhogg, OPTIN-33 Vorname an jeder Tuer, Rohsatz-Riegel ueber 160 Zeichen
+
+= 4.27.154 =
+
+* OPTIN-11: drei freie Antworten, die Zeile mit dem Feld neben der Antwort nach der zweiten
+
+= 4.27.153 =
+
+* Opt-in-Karte ohne Satz ueber Webinare (OPTIN-6), Rest aus 4.27.152
+
+= 4.27.152 =
+
+* Opt-in: user_exist nutzt bestehendes Konto, Vorname im Chat (OPTIN-31, OPTIN-33), drei Chat-Fixes
+
+= 4.27.151 =
+
+* Eine Quelle fuer den Wartezustand: die offene Bestaetigung meldet sich auch ohne Installation, Karte und Leiste sagen dasselbe
+
+= 4.27.150 =
+
+* Anzeige eine Zeile, ein Zustand: kein 'Connect' neben der offenen Mail, kein Satz ueber Webinare und Mails
+
+= 4.27.149 =
+
+* Der Assistent wartet sichtbar auf die Mail, Erneut senden an Leiste, Karte und Hinweis
+
+= 4.27.148 =
+
+* Changelog auf eine Fassung, Stable tag nachgezogen
+
+= 4.27.146 =
+
+* Karte bleibt im Slot, Flaeche mit Erneut senden wieder erreichbar
+
+= 4.27.145 =
+
+* Verbindungszustand C, Gegenpruefung eingearbeitet: eine Quelle fuer Konto, KI und Liste
+
+= 4.27.144 =
+
+* Verbindungszustand C: drei Namen, KI folgt dem Relay, Flaeche mit Erneut senden bei unbestaetigter Mail
+
+= 4.27.143 =
+
+* Verbindungszustand C: Konto, KI und Liste sind drei Namen, die KI folgt dem Relay
+
+= 4.27.142 =
+
+* Zweite Flaeche: Fehlersatz erreicht die Blase, appendMsg aus dem Init-Bereich gereicht
+
+= 4.27.141 =
+
+* Zweite Flaeche: jeder WordPress-Kernsatz wird uebersetzt, abgelaufener Nonce laedt einmal neu und legt die Eingabe zurueck; Erneut-Senden schreibt die Adresse nur noch bei echtem Versand
+
+= 4.27.140 =
+
+* Nonce abgelaufen laedt einmal neu und sendet die Frage selbst; ein Opt-in-Bereich mit SDK-Punkten an Leiste, Karte und Banner, Erneut senden ohne Seitenwechsel
+
+= 4.27.139 =
+
+* Browser-Hinweis als Liste: Abzeichen, Leitsatz, nur die fehlenden Zeilen, Handlungszeile, Verstanden; kein gruener Fall; Merker je Konto und Browser; Kasten ueber der Anbieter-Flaeche
+
+= 4.27.138 =
+
+* Konsole mobil: Abstand vom Inhalt in den hohen Fuss verlegt, nichts mehr oben
+
+= 4.27.137 =
+
+* Browser-Hinweis: nur der gemessene Satz, einmal pro Konto und je Webinar-Host, Kasten verdeckt den Raum nicht mehr, neun falsche Browser-Texte berichtigt
+
 = 4.27.136 =
 
 * Raum-Hinweis: Kasten im Ton-Fall war nicht schliessbar, Schliessen-Knopf haengt jetzt vor allen Verzweigungen

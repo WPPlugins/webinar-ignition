@@ -15858,6 +15858,7 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 		// branch (5.5 %), spread evenly over eleven versions. Only written down here; the answer the
 		// host reads is byte-for-byte the same as before.
 		$fb_lost = array();
+		$fb_retry_turn = false;
 		if ( preg_match( '/"ready"\s*:\s*true/i', $content ) ) {
 			$fb_lost[] = 'ready';
 		}
@@ -15895,15 +15896,19 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 			// 'note' stays 'prose_fallback' (E-094) so the existing count of this branch keeps its
 			// meaning; the empty rescue is recorded in 'prose_lost' instead and stays countable.
 			$fb_lost[] = 'facts';
-			// THEMA-mini-ki-text-erzeugung-ux (Option A, Tobias 2026-09-05): der pauschale
-			// "nichts gespeichert / sende erneut"-Zusatz greift im FRONTEND-Turn nicht mehr.
-			// Der Mini-Agent soll Text-Erzeugungswuensche als strukturierten Draft (text_draft)
-			// beantworten oder EINE Rueckfrage stellen — eine gebrochene Antwort mit "sende
-			// erneut" zu bekleben, wuerde genau den Meta-Prosa-Ton wieder einfuehren, den der
-			// Auftrag entfernt. Studio/Backend behalten den Hinweis unveraendert.
-			if ( ! $is_frontend ) {
-				$fb_repeat = __( 'One correction so you can rely on it: nothing from your last message was saved. Please send it once more, then it lands in your webinar.', 'webinar-ignition' );
-				$say       = ( '' !== $say ) ? $say . "\n\n" . $fb_repeat : $fb_repeat;
+			// Tobias 2026-11-13 (§11u Befund 3): der Host tippt nicht zweimal. Zwei Lagen, zwei
+			// Antworten, und keine davon bittet um eine zweite Nachricht:
+			//   1. Die Antwort war eine Relay-Meldung (kein Modellaufruf, `notice` gesetzt). Dann
+			//      ist "nichts gespeichert" falsch, denn es wurde nichts versucht: die Meldung
+			//      steht allein, ohne Zusatz.
+			//   2. Es kam eine echte Modell-Antwort und trotzdem wurde nichts uebernommen. Dann
+			//      fragt die Seite DIESELBE Nachricht einmal von selbst nach (`retry_turn`), weil
+			//      sie im Verlauf steht und der Server sie hat.
+			// Gemessen 13.11. auf /fresh: Turn 7 im Verlauf war der Connect-Satz plus die Bitte,
+			// erneut zu senden. Der Satz kam als `content` vom Relay, das Plugin hielt ihn fuer
+			// Prosa. FRONTEND war von der Bitte schon ausgenommen, hier gilt es fuer alle Flaechen.
+			if ( ! $is_frontend && empty( $r['notice'] ) ) {
+				$fb_retry_turn = true;
 			}
 		}
 		// Deterministischer Fallback (Tobias 2026-09-15): auch die Prosa-Bergung bekommt einen
@@ -15934,6 +15939,10 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 			// existing count of this branch keeps meaning what it meant. Empty when the reply
 			// carried none of the three.
 			'prose_lost' => implode( '_', $fb_lost ),
+			// §11u Befund 3: nichts gespeichert und KEINE Relay-Meldung heisst, die Seite fragt
+			// dieselbe Nachricht einmal selbst nach. Der Client wiederholt genau einen Zug je
+			// Nachricht, damit daraus keine Schleife wird.
+			'retry_turn' => $fb_retry_turn ? true : false,
 			'protected_suggest' => isset( $fb_suggest ) ? $fb_suggest : null,
 			'prompt_offline' => wi_agent_chat_prompt_offline(),
 			// DER FLUSS (Phase 2c, Tobias 2026-10-06): auch die Prosa-Bergung nimmt die
@@ -16012,7 +16021,63 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
  *                              wegfallenden aelteren Turns; leer => kein Feld im Payload.
  * @return array Turn result, plus the extra `privacy_pending` bool on every path.
  */
-function wi_agent_chat_turn( $facts, $recent, $message, $ui_target = null, $source_id = null, $protected = array(), $images = array(), $ui_surface = null, $ui_page = null, $module = '', $quote_ctx = null, $screen = null, $image_ctx = null, $session_summary = '', $flow_step = '', $flow_choice = '', $flow_strecke = '', $flow_session = '', $flow_signals = array() ) {
+
+if ( ! function_exists( 'wi_agent_chat_free_answers_count' ) ) {
+
+	/**
+	 * Den lokalen Zaehler der freien Antworten fuehren (OPTIN-35, Tobias 2026-11-14).
+	 *
+	 * WARUM HIER: jede Flaeche geht durch wi_agent_chat_turn() (Backend Agent, Studio, Mini
+	 * Chat). Genau ein Zaehler, genau eine Stelle: eine beantwortete Frage einer unverbundenen
+	 * Seite zaehlt eins hoch, und die Antwort traegt den Stand mit (`free_turns`), damit der
+	 * Browser nicht auf einen Bericht des Relays warten muss.
+	 *
+	 * KEINE ZEILE NACH DER ZWEITEN ANTWORT (Tobias 2026-11-14): die Zeile mit dem Feld steht
+	 * nicht mehr nach Antwort 2. Frage 1 bis 3 laufen normal, nur gezaehlt. Erst die vierte
+	 * Frage haelt der Browser zurueck (assets/wi-agent-admin.js, wiHoldFreeTurn) und zeigt die
+	 * Zeile ueber der Karte. Haelt er an, sperrt der Relay weiter als Notausgang.
+	 *
+	 * @param array $out Das Ergebnis des Zuges.
+	 * @param bool  $retry Die Selbstnachfrage derselben Frage (res.retry_turn). Der Relay bucht
+	 *                    eine zweite Anfrage im selben Zug nicht noch einmal, deshalb zaehlt
+	 *                    auch dieser Zaehler sie nicht (Gegenpruefung Opus, 14.11.2026).
+	 * @return array Dasselbe Ergebnis, um free_turns ergaenzt, solange die Seite nicht verbunden ist.
+	 */
+	function wi_agent_chat_free_answers_count( $out, $retry = false ) {
+		if ( ! is_array( $out ) ) {
+			return $out;
+		}
+		// Nur die unverbundene Seite hat freie Antworten. 'pending' hat die Adresse schon
+		// eingetragen, 'verified' braucht kein Kontingent.
+		if ( ! function_exists( 'wi_agent_site_connection_state' ) || 'none' !== wi_agent_site_connection_state() ) {
+			return $out;
+		}
+		if ( ! function_exists( 'wi_ai_relay_free_turns_state' ) ) {
+			return $out;
+		}
+		// Gezaehlt wird nur eine wirklich beantwortete Frage. Ein Halten (Datenschutz, Lizenz,
+		// Kapazitaet, aufgebrauchtes Kontingent) hat keine Antwort gegeben, der Relay-Hinweis
+		// ebenso wenig.
+		$note = isset( $out['note'] ) ? (string) $out['note'] : '';
+		$counted = ! empty( $out['ok'] )
+			&& ! in_array( $note, array( 'license_notice', 'capacity_notice', 'free_allowance_used', 'gentle_pause' ), true )
+			&& 0 !== strpos( $note, 'privacy_hold' )
+			&& empty( $out['relay_notice'] );
+		if ( $counted && ! $retry && function_exists( 'wi_ai_relay_free_turn_bump' ) ) {
+			wi_ai_relay_free_turn_bump();
+		}
+		$out['free_turns'] = wi_ai_relay_free_turns_state();
+		// Funnel: bleibt keine freie Antwort mehr, ist die Karte ab der naechsten Frage da.
+		// Derselbe Schritt wie beim alten Weg ueber die Ablehnung (optin_seen_after_two), nur
+		// einen Zug frueher gezaehlt, weil die Karte jetzt mit der vierten Frage kommt.
+		if ( 0 === (int) $out['free_turns']['remaining'] && function_exists( 'wi_agent_optin_funnel_seen' ) ) {
+			wi_agent_optin_funnel_seen( 'after_two' );
+		}
+		return $out;
+	}
+}
+
+function wi_agent_chat_turn( $facts, $recent, $message, $ui_target = null, $source_id = null, $protected = array(), $images = array(), $ui_surface = null, $ui_page = null, $module = '', $quote_ctx = null, $screen = null, $image_ctx = null, $session_summary = '', $flow_step = '', $flow_choice = '', $flow_strecke = '', $flow_session = '', $flow_signals = array(), $free_turn_retry = false ) {
 	$out = wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target, $source_id, $protected, $images, $ui_surface, $ui_page, $module, $quote_ctx, $screen, $image_ctx, $session_summary, $flow_step, $flow_choice, $flow_strecke, $flow_session, $flow_signals );
 	if ( is_array( $out ) ) {
 		$out['privacy_pending'] = function_exists( 'wi_agent_privacy_pending' ) ? (bool) wi_agent_privacy_pending() : false;
@@ -16100,6 +16165,12 @@ function wi_agent_chat_turn( $facts, $recent, $message, $ui_target = null, $sour
 				}
 			}
 		}
+	}
+	// Freie Antworten (OPTIN-35, Tobias 2026-11-14): der lokale Zaehler wird hier gefuehrt und
+	// reist mit jeder Antwort mit. Genau hier, weil JEDE Flaeche durch diese Funktion geht
+	// (Backend Agent, Studio, Mini Chat) und die Zahl damit ueberall dieselbe ist.
+	if ( function_exists( 'wi_agent_chat_free_answers_count' ) ) {
+		$out = wi_agent_chat_free_answers_count( $out, (bool) $free_turn_retry );
 	}
 	return $out;
 }
@@ -16495,6 +16566,11 @@ add_action(
 						$flow_signals_in      = is_array( $flow_signals_decoded ) ? $flow_signals_decoded : array();
 					}
 					$flow_signals_in = is_array( $flow_signals_in ) ? $flow_signals_in : array();
+					// Selbstnachfrage (Gegenpruefung Opus, 14.11.2026): fragt die Seite DIESELBE
+					// Nachricht nach einem leeren Zug einmal selbst nach, ist das kein zweiter
+					// Zug. Der Relay teilt den Stempel (src/quota/free-allowance.js, TURN_WINDOW_MS),
+					// der lokale Zaehler zaehlt deshalb auch nicht noch einmal. Nur true/1 zaehlt.
+					$free_turn_retry = (bool) $request->get_param( 'free_turn_retry' );
 					$out        = wi_agent_chat_turn(
 						$facts_in,
 						is_array( $recent ) ? $recent : array(),
@@ -16514,7 +16590,8 @@ add_action(
 						$flow_choice_in,
 						$flow_strecke_in,
 						$flow_session_in,
-						$flow_signals_in
+						$flow_signals_in,
+						$free_turn_retry
 					);
 					wi_agent_chat_log_turn( $message, $facts_in, $out, (int) round( ( microtime( true ) - $t0 ) * 1000 ), $surface, $ui_page );
 					return rest_ensure_response( $out );

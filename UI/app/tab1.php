@@ -245,11 +245,11 @@ if ( function_exists( 'wi_preflight_enabled' ) && wi_preflight_enabled() && !emp
 			</div>
 			<div id="wi-preflight-items" style="font-size:14px;color:#1d2327;line-height:1.6;"></div>
 			<?php 
-    // Browser-Zeile direkt unter der Pruefliste (Tobias 2026-11-10): drei Dinge, die der
-    // Gastgeber live braucht, gibt es nur in Chrome und Edge. Der Host soll es hier
-    // erfahren, nicht vor 12 Teilnehmern.
+    // Browser-Zeile direkt unter der Pruefliste (Tobias 2026-11-10): was dieser Browser
+    // kann, gemessen statt geraten. Sie erscheint einmal pro Konto; der Merker haengt an
+    // dieser Zeile (Tobias 12.11.2026).
     if ( function_exists( 'wi_browser_hint_render' ) ) {
-        wi_browser_hint_render( 'preflight', (int) $webinar_data->id );
+        wi_browser_hint_render( (int) $webinar_data->id );
     }
     ?>
 			<div id="wi-preflight-mail-steps-notice" style="display:none;margin-top:8px;padding:8px 12px;font-size:13px;line-height:1.55;background:#edf8f0;border:1px solid #68de7c;border-radius:4px;color:#1d2327;"></div>

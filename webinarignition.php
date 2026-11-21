@@ -3,7 +3,7 @@
 /**
  * Plugin Name: WebinarIgnition
  * Description: WebinarIgnition is a premium webinar solution that allows you to create, run and manage webinars. Build and fully customize, professional webinar registration, confirmation, live webinar and replay pages with ease.
- * Version: 4.27.136
+ * Version: 4.28.1
  * Requires at least: 6.1
  * Tested up to: 7.1
  * Requires PHP: 7.4
@@ -196,7 +196,7 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         define( 'WEBINARIGNITION_PREVIOUS_VERSION', '2.15.2' );
     }
     if ( !defined( 'WEBINARIGNITION_VERSION' ) ) {
-        define( 'WEBINARIGNITION_VERSION', '4.27.136' );
+        define( 'WEBINARIGNITION_VERSION', '4.28.1' );
     }
     if ( !defined( 'WI_LEGACY_ROOM_QUERY_UNTIL' ) ) {
         // Readers still accept legacy live/webinar/watch_type until this date (mail/ICS inbox lifespan).
@@ -677,9 +677,18 @@ if ( function_exists( 'webinarignition_fs' ) ) {
             wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-freemius-checkout-url.php' );
             wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-freemius-usage-insights-permission.php' );
             wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-freemius-optin-resend.php' );
+            // Wegwerf-Adressen vor Freemius abweisen (Entscheidung B, 21.11.2026). Die Daten
+            // laedt erst der erste Aufruf von wi_disposable_domains(), nicht dieser include.
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-disposable-domains.php' );
             wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-optin-email-capture.php' );
             wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-optin-account-sync.php' );
+            // Name, E-Mail und Rechnung auf der Konto-Seite. Das SDK verwirft sie unter
+            // Whitelabel (Entwickler-Lizenz), der Host braucht sie trotzdem (B4, 16.11.).
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-freemius-account-row.php' );
             wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-optin-pending-ui.php' );
+            // Eine Opt-in-Flaeche fuer Assistent, Verbinden-Karte und Dashboard-Banner
+            // (Tobias 2026-11-13, §10): Inhalt aus dem Freemius-Opt-in, Senden ohne Neuladen.
+            wi_safe_require_once( WEBINARIGNITION_PATH . 'UI/opt-in/wi-optin-panel.php' );
             wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-optin-momentum.php' );
             wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-optin-overlay.php' );
             wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-i18n-context.php' );

@@ -2058,3 +2058,86 @@ if ( ! function_exists( 'wi_ty_maybe_redirect_guest_without_lead' ) ) {
 	}
 }
 add_action( 'template_redirect', 'wi_ty_maybe_redirect_guest_without_lead', 2 );
+
+if ( ! function_exists( 'wi_ty_redirect_participant_away_from_registration' ) ) {
+	/**
+	 * A participant who opens a live link must never see the registration form.
+	 *
+	 * Measured 2026-11-14 on Michael / campaign 4 (page 392, mode gb_sc_custom, an OptimizePress
+	 * page whose content carries [wi_webinar_block block="reg_optin_section"]): the funnel router
+	 * never runs on such a page, so ?live&lid=<own hash> rendered the sign-up form, while the same
+	 * link with &webinar rendered the closed page. Holger Scheve (lead 31) was sent back to the
+	 * form on 2026-11-10 20:04 and registered a second time with another address (lead 135).
+	 *
+	 * The rule (Tobias 2026-11-14): a link that carries a hash decides the surface, not the
+	 * presence of a query key. The hash counts only inside its own campaign (allow_synthetic
+	 * false). A foreign or unknown hash keeps today's behaviour and stays on registration.
+	 *
+	 * @return void
+	 */
+	function wi_ty_redirect_participant_away_from_registration() {
+		if ( is_admin() || ! is_singular( 'page' ) ) {
+			return;
+		}
+		if ( function_exists( 'wi_request_is_builder_frame' ) && wi_request_is_builder_frame() ) {
+			return;
+		}
+		// Only a live/replay link: a plain registration visit stays untouched.
+		$_wi_state_raw = isset( $_GET['wi_state'] ) ? sanitize_key( wp_unslash( (string) $_GET['wi_state'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( ! isset( $_GET['live'] ) && 'live' !== $_wi_state_raw && 'replay' !== $_wi_state_raw ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return;
+		}
+		$lid = isset( $_GET['lid'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( '' === $lid || ( function_exists( 'wi_participant_lid_is_placeholder' ) && wi_participant_lid_is_placeholder( $lid ) ) ) {
+			return;
+		}
+		$post_id = (int) get_queried_object_id();
+		if ( $post_id <= 0 ) {
+			return;
+		}
+		// The thank-you page has its own gate and must never be redirected away from.
+		if ( function_exists( 'wi_is_wi_dedicated_thank_you_wp_page' ) && wi_is_wi_dedicated_thank_you_wp_page( $post_id ) ) {
+			return;
+		}
+		$campaign_id = function_exists( 'wi_lookup_campaign_id_for_registration_page' )
+			? (int) wi_lookup_campaign_id_for_registration_page( $post_id )
+			: 0;
+		if ( $campaign_id <= 0 || ! class_exists( 'WebinarignitionManager' ) ) {
+			return;
+		}
+		// This page must be the registration page of that campaign, not its room.
+		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
+		if ( ! is_object( $webinar_data ) ) {
+			return;
+		}
+		$_wi_reg_id = isset( $webinar_data->default_registration_page ) ? absint( $webinar_data->default_registration_page ) : 0;
+		if ( $_wi_reg_id > 0 && $_wi_reg_id !== $post_id ) {
+			return;
+		}
+		// Identity: the hash must belong to THIS campaign. Unknown or foreign: registration stays.
+		if ( ! function_exists( 'wi_resolve_participant_lead' ) ) {
+			return;
+		}
+		$lead = wi_resolve_participant_lead( $lid, $webinar_data, false );
+		if ( ! is_object( $lead ) || empty( $lead->ID ) ) {
+			return;
+		}
+		$target = function_exists( 'wi_url_thankyou_confirmed' ) ? (string) wi_url_thankyou_confirmed( $webinar_data, $lid ) : '';
+		if ( '' === $target && function_exists( 'webinarignition_get_thankyou_confirmed_url' ) ) {
+			$target = (string) webinarignition_get_thankyou_confirmed_url( $webinar_data, $lid );
+		}
+		if ( '' === $target ) {
+			return;
+		}
+		if ( function_exists( 'wi_send_participant_nocache_headers' ) ) {
+			wi_send_participant_nocache_headers();
+		}
+		if ( function_exists( 'wi_ty_safe_redirect_if_different' ) ) {
+			wi_ty_safe_redirect_if_different( esc_url_raw( $target ) );
+			return;
+		}
+		wp_safe_redirect( esc_url_raw( $target ) );
+		exit;
+	}
+}
+add_action( 'template_redirect', 'wi_ty_redirect_participant_away_from_registration', 1 );

@@ -2736,6 +2736,19 @@ option.wi-agent-target-hc {
 .wi-agent-msg--agent .wi-agent-msg-p:last-child {
 	margin-bottom: 0;
 }
+/* Freie Antworten (OPTIN-35, Tobias 2026-11-14): die Zeile steht ueber der Verbinden-Karte,
+   solange die vierte Frage gemerkt ist. Ruhig und klein, damit sie nicht wie eine zweite
+   Antwort aussieht; sie sperrt nichts. */
+.wi-agent-connect-card-slot .wi-agent-free-line {
+	margin: 10px 0 12px;
+	padding: 8px 10px;
+	border-left: 3px solid #2271b1;
+	background: #f6f7f7;
+	font-size: 13px;
+	line-height: 1.5;
+	color: #1d2327;
+	white-space: normal;
+}
 /* #Bullets (2026-09-03): Assistenten-Listen ("- …"-Zeilen) als echte Bullet Points. Das <ul>
    sitzt im Nachrichten-Block; die Disc-Marker stammen aus list-style: disc. */
 .wi-agent-msg--agent ul.wi-agent-bullets {
@@ -2872,9 +2885,14 @@ option.wi-agent-target-hc {
 	align-items: center;
 	margin: 0 0 4px;
 }
-.wi-connect-card__form input[type="email"] {
+.wi-connect-card__form input[type="email"],
+.wi-connect-card__form input[type="text"] {
 	flex: 1 1 240px;
 	min-width: 0;
+}
+/* OPTIN-33: der Vorname steht vor der Adresse und braucht weniger Platz. */
+.wi-connect-card__form input#wi-connect-card-first {
+	flex: 0 1 160px;
 }
 .wi-connect-card__status {
 	margin: 0 0 10px;
@@ -2891,6 +2909,25 @@ option.wi-agent-target-hc {
 	font-size: 12px;
 	color: #646970;
 }
+/* Entscheidung B (21.11.2026): der Haken "trotzdem fortsetzen" nimmt die volle Zeile unter
+   Feld und Knopf. Versteckt ist er ueber das hidden-Attribut; das Skript deckt ihn auf, sobald
+   der Server die Wegwerf-Ablehnung meldet. */
+.wi-connect-card__override {
+	display: flex;
+	flex: 1 1 100%;
+	gap: 6px;
+	align-items: flex-start;
+	margin: 2px 0 0;
+	font-size: 12px;
+	line-height: 1.45;
+	color: #3c434a;
+}
+.wi-connect-card__override[hidden] {
+	display: none;
+}
+.wi-connect-card__override input[type="checkbox"] {
+	margin: 2px 0 0;
+}
 /* Kompakt im Assistenten (Tobias 2026-11-10): der Satz steht im Hinweis darueber, die Karte
    bringt nur Feld, Knopf und Status. Die Statuszeile steht unter dem Formular, nicht darueber. */
 .wi-connect-card--compact {
@@ -2906,6 +2943,13 @@ option.wi-agent-target-hc {
 }
 .wi-connect-card__resend .button-link {
 	font-size: 12px;
+}
+/* 20.11.2026: der Hinweis am Knopf ("Please wait a minute ..."), nicht in der Statuszeile. */
+.wi-connect-card__hint {
+	margin: 4px 0 0;
+	font-size: 12px;
+	line-height: 1.45;
+	color: #b32d2e;
 }
 
 /* #0f: one-time "select text to quote it" hint (shown once ever per user, see wi-agent-admin.js). */
@@ -3298,7 +3342,9 @@ option.wi-agent-target-hc {
 	/* Facts panel becomes an off-canvas drawer from the right. */
 	.wi-agent-facts-panel {
 		position: fixed;
-		top: 0;
+		/* Unter der Admin-Leiste beginnen, sonst liegt die erste Zeile der Karte darunter
+		 * (gemessen 2026-11-20 bei 390 px: Leiste 46 px hoch, Schublade top 0). */
+		top: var(--wp-admin--admin-bar--height, 0px);
 		right: 0;
 		bottom: 0;
 		z-index: 99999;
@@ -4287,6 +4333,25 @@ body.wi-agent-admin-page:not(.wi-agent-admin-embed) .wi-agent-rail-card__text {
 
 body.wi-agent-admin-page:not(.wi-agent-admin-embed) .wi-agent-rail-card__text strong {
 	color: #2c3338;
+}
+
+/* 20.11.2026: der Hinweis am Knopf, nicht in der Statuszeile. */
+body.wi-agent-admin-page:not(.wi-agent-admin-embed) .wi-agent-rail-card__hint {
+	margin: 0 0 8px;
+	color: #b32d2e;
+}
+
+/* §11x 4: Feld und "erneut senden" in der Leiste, gleiche Flaeche wie im Panel. */
+body.wi-agent-admin-page:not(.wi-agent-admin-embed) .wi-agent-rail-card__form {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0 0 8px;
+}
+
+body.wi-agent-admin-page:not(.wi-agent-admin-embed) .wi-agent-rail-card__form input[type="email"] {
+	flex: 1 1 140px;
+	min-width: 0;
 }
 
 body.wi-agent-admin-page:not(.wi-agent-admin-embed) .wi-agent-rail-card__actions {

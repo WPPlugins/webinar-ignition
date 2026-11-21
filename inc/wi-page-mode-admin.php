@@ -4072,17 +4072,22 @@ function wi_sc_no_sc_hint_html( $campaign_id, $headline, $description, $settings
 		. 'padding:5px 8px;font-size:12px;font-family:monospace;word-break:break-all;color:#5a3e00;">'
 		. $suggested_sc_display
 		. '</code>';
+	$wi_copy_ok   = esc_js( __( 'Copied!', 'webinar-ignition' ) );
+	$wi_copy_fail = esc_js( __( 'Copy failed. Select the text and copy it yourself.', 'webinar-ignition' ) );
+	$wi_copy_idle = esc_js( __( 'Copy', 'webinar-ignition' ) );
 	$box .= '<button type="button" onclick="(function(b){var t=document.getElementById(\'' . esc_js( $copy_btn_id ) . '\');'
 		. 'if(!t)return;'
-		. 'navigator.clipboard?navigator.clipboard.writeText(t.textContent.trim()).then(function(){'
-		. 'b.textContent=\'' . esc_js( __( 'Copied!', 'webinar-ignition' ) ) . '\';'
-		. 'setTimeout(function(){b.textContent=\'' . esc_js( __( 'Copy', 'webinar-ignition' ) ) . '\';},2000)'
-		. '}):(function(){var r=document.createRange();r.selectNodeContents(t);'
+		. 'var flash=function(msg,ms){b.textContent=msg;setTimeout(function(){b.textContent=\'' . $wi_copy_idle . '\';},ms);};'
+		. 'var done=function(ok){flash(ok?\'' . $wi_copy_ok . '\':\'' . $wi_copy_fail . '\',ok?2000:4000);};'
+		. 'var tx=t.textContent.trim();'
+		// Erst melden, wenn der Browser den Erfolg bestaetigt hat (gemessen 12.11.2026: die
+		// alte Fassung schrieb "Copied!", auch wenn nichts kopiert wurde).
+		. 'if(navigator.clipboard&&navigator.clipboard.writeText){'
+		. 'navigator.clipboard.writeText(tx).then(function(){done(true);},function(){done(false);});return;}'
+		. 'var r=document.createRange();r.selectNodeContents(t);'
 		. 'var s=window.getSelection();s.removeAllRanges();s.addRange(r);'
-		. 'document.execCommand(\'copy\');s.removeAllRanges();'
-		. 'b.textContent=\'' . esc_js( __( 'Copied!', 'webinar-ignition' ) ) . '\';'
-		. 'setTimeout(function(){b.textContent=\'' . esc_js( __( 'Copy', 'webinar-ignition' ) ) . '\';},2000)'
-		. '})()})(this)" style="'
+		. 'var ok=false;try{ok=document.execCommand(\'copy\');}catch(e){ok=false;}'
+		. 's.removeAllRanges();done(ok);})(this)" style="'
 		. 'flex-shrink:0;padding:5px 12px;background:#f0a500;color:#fff;border:none;'
 		. 'border-radius:3px;font-size:12px;font-weight:600;cursor:pointer;">'
 		. esc_html__( 'Copy', 'webinar-ignition' )

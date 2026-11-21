@@ -1352,13 +1352,25 @@ body#webinarignition_console .wi-leads-scroll > table {
 	margin-bottom: 0;
 }
 
-/* --- Mobil: Luft unten ------------------------------------------------
- * Der Stift (Mini-Agent) und die Support-Blase liegen ueber dem Inhalt.
- * Auf kleinen Displays endet der Inhalt deshalb ueber den Icons. */
+/* --- Mobil: Luft unten, und zwar im Fuss ------------------------------
+ * Gemessen 2026-11-12 auf der Staging-Konsole (390px breit):
+ *   .mainWrapper   y 170..574, padding-bottom 120
+ *   #prompterTab   y 573..1214 (direkt in body, NICHT in .mainWrapper)
+ *   .footerArea    y 1244..1338, 95px hoch
+ * Die 120px Abstand am .mainWrapper landeten damit zwischen den Reitern
+ * und dem Inhalt, also OBEN als leere Creme-Flaeche. Unten blieb der Fuss
+ * mit 95px zu flach, sodass Stift (Mini-Agent) und Support-Blase ueber den
+ * letzten Inhalt lagen.
+ * Darum: kein Abstand am Inhalt, dafuer ein hoher Fuss. Er ist die letzte
+ * Flaeche der Seite; die schwebenden Knoepfe stehen darin, nicht im Inhalt.
+ * Der Fuss muss dort niemand lesen (Tobias 2026-11-12). */
 @media screen and (max-width: 782px) {
 	body#webinarignition_console .mainWrapper,
 	body#webinarignition_console .innerContainer {
-		padding-bottom: 120px !important;
+		padding-bottom: 0 !important;
+	}
+	body#webinarignition_console .footerArea {
+		padding: 24px 20px calc(120px + env(safe-area-inset-bottom, 0px));
 	}
 	/* CTA-Kopf mobil: Titel oben ueber die volle Breite, die Knoepfe copy und
 	 * delete darunter. Vorher sassen sie absolut rechts und deckten den Titel zu;

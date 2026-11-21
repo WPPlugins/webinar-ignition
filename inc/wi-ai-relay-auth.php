@@ -173,6 +173,35 @@ function wi_ai_relay_premium_build() {
 	return $premium;
 }
 
+/**
+ * Darf diese Seite beim Relay als Premium auftreten? (Tobias 2026-11-16)
+ *
+ * Premium ohne Lizenz verhält sich wie die Free-Version. Die Bauart allein reicht dafür
+ * nicht: der Issuer verlangt für eine gemeldete Premium-Bauart eine geprüfte Freemius-Lizenz
+ * und antwortet sonst `premium_build_license_required`, also gar kein Token und ein toter
+ * Chat (gemessen am 16.11. auf dem Cloudways-Staging mit abgemeldeter Lizenz). Dieselbe
+ * Regel steht im Relay selbst: eine Premium-Installation ohne Lizenz ist dort free
+ * (src/token/issuer.js:113-119).
+ *
+ * Deshalb fragt der Token-Weg hier, nicht beim Issuer: ohne nutzbare Lizenz meldet sich die
+ * Seite als free, bekommt die freien Antworten, und danach kommt der Opt-in. Eine gültige
+ * Lizenz ändert am bisherigen Weg nichts.
+ *
+ * @return bool True = Premium-Bauart MIT nutzbarer Lizenz.
+ */
+function wi_ai_relay_license_usable() {
+	if ( ! wi_ai_relay_premium_build() ) {
+		return false;
+	}
+	if ( function_exists( 'webinarignition_fs' ) ) {
+		$fs = webinarignition_fs();
+		if ( is_object( $fs ) && method_exists( $fs, 'can_use_premium_code' ) ) {
+			return (bool) $fs->can_use_premium_code();
+		}
+	}
+	return false;
+}
+
 if ( ! function_exists( 'wi_ai_relay_token_identity' ) ) {
 	/**
 	 * How this site would identify itself if the token were fetched right now.
@@ -186,7 +215,10 @@ if ( ! function_exists( 'wi_ai_relay_token_identity' ) ) {
 	 * @return string 'license' | 'install:<id>' | 'anon'
 	 */
 	function wi_ai_relay_token_identity() {
-		if ( '' !== (string) wi_ai_relay_license_key() ) {
+		// Tobias 2026-11-16: nur eine nutzbare Lizenz reist als Schluessel mit, also zaehlt sie
+		// auch nur dann als Kennung. Sonst bliebe ein Token liegen, das der Relay als free
+		// gebucht hat, waehrend die Seite sich als Lizenz-Installation sieht.
+		if ( wi_ai_relay_license_usable() && '' !== (string) wi_ai_relay_license_key() ) {
 			return 'license';
 		}
 		$install_id = wi_ai_relay_install_id();
@@ -221,6 +253,11 @@ function wi_ai_relay_token_get( $force_refresh = false ) {
 	}
 
 	$identity = wi_ai_relay_token_identity();
+	// Die anonyme Kennung gehoert zum Token: der Relay bucht das freie Kontingent auf die
+	// Kennung IM Token. Wechselt sie und der alte Token bleibt liegen, bucht der Relay weiter
+	// auf die alte Seite, und der Bericht passt nicht mehr zu dieser (gemessen 14.11.2026 auf
+	// /lab: nach dem Wechsel der Kennung meldete der Relay weiter den Stand der alten).
+	$anon_fp  = md5( function_exists( 'wi_ai_relay_anon_site_id' ) ? (string) wi_ai_relay_anon_site_id() : '' );
 	$cached   = get_transient( 'wi_ai_relay_token' );
 	if ( is_array( $cached ) ) {
 		// A token from an older version carries no identity. It fits only while the site is
@@ -229,6 +266,12 @@ function wi_ai_relay_token_get( $force_refresh = false ) {
 		if ( $cached_identity !== $identity ) {
 			delete_transient( 'wi_ai_relay_token' );
 			$cached = false;
+		} elseif ( 'anon' === $identity ) {
+			$cached_fp = isset( $cached['anon_fp'] ) ? (string) $cached['anon_fp'] : '';
+			if ( $cached_fp !== $anon_fp ) {
+				delete_transient( 'wi_ai_relay_token' );
+				$cached = false;
+			}
 		}
 	}
 	if ( ! $force_refresh && is_array( $cached ) ) {
@@ -244,7 +287,7 @@ function wi_ai_relay_token_get( $force_refresh = false ) {
 		}
 	}
 
-	$license_key = wi_ai_relay_license_key();
+	$license_key = wi_ai_relay_license_usable() ? (string) wi_ai_relay_license_key() : '';
 	$install_id  = wi_ai_relay_install_id();
 
 	// A paid install proves itself with its Freemius licence key; a FREE install proves
@@ -263,7 +306,9 @@ function wi_ai_relay_token_get( $force_refresh = false ) {
 		// Bauart, nicht Lizenz: der Issuer verlangt bei gemeldeter Premium-Bauart eine
 		// gepruefte Freemius-Lizenz (Fehlercode premium_build_license_required). Eine
 		// falsche Behauptung hilft dem Client nicht, sie kostet ihn nur den Token.
-		'premium_build'  => wi_ai_relay_premium_build(),
+		// Tobias 2026-11-16: ohne nutzbare Lizenz meldet die Seite deshalb free, damit
+		// Premium ohne Lizenz wie Free laeuft (drei freie Antworten, dann Opt-in).
+		'premium_build'  => wi_ai_relay_license_usable(),
 	);
 	if ( '' !== $license_key ) {
 		$body['license_key'] = $license_key;
@@ -300,6 +345,7 @@ function wi_ai_relay_token_get( $force_refresh = false ) {
 			'token'    => (string) $cached['token'],
 			'exp'      => (int) $cached['exp'],
 			'identity' => $identity,
+			'anon_fp'  => $anon_fp,
 		);
 	}
 
@@ -326,6 +372,9 @@ function wi_ai_relay_token_get( $force_refresh = false ) {
 				'plan'     => isset( $data['plan'] ) ? sanitize_key( (string) $data['plan'] ) : '',
 				// Kennung, mit der dieser Token geholt wurde: nur so lange ist er brauchbar.
 				'identity' => $identity,
+				// Und die anonyme Kennung selbst: der Relay bucht das freie Kontingent auf
+				// sie, ein Wechsel macht den Token fuer das Kontingent unbrauchbar.
+				'anon_fp'  => $anon_fp,
 				// Versions-Gate (Tobias 2026-10-15): der Relay meldet additiv, ob diese
 				// Plugin-Fassung zu alt fuer eine Funktion ist. Fehlt das Feld (alter
 				// Relay), bleibt es false — der Banner erscheint dann einfach nicht.
@@ -467,6 +516,9 @@ function wi_ai_relay_gate_clear_if_connected() {
  */
 function wi_ai_relay_gate_clear() {
 	delete_option( 'wi_ai_relay_gate' );
+	// Der gemeldete Stand des freien Kontingents gehoert zur unverbundenen Seite (OPTIN-11).
+	// Bleibt er stehen, zeigte eine verbundene Seite spaeter eine Zeile, die es nicht gibt.
+	delete_transient( 'wi_ai_free_answers_left' );
 }
 
 /**
@@ -710,19 +762,19 @@ function wi_ai_relay_capacity_kind( $error ) {
 function wi_ai_relay_capacity_notice( $kind = '' ) {
 	switch ( (string) $kind ) {
 		case 'own_quota':
-			$notice = __( 'The AI budget included with your licence is used up for this month. Your webinars, registrations and emails keep running as usual. The assistant is available again at the start of next month.', 'webinar-ignition' );
+			$notice = __( 'The AI budget included with your licence is used up for this month. The assistant is available again at the start of next month.', 'webinar-ignition' );
 			break;
 		case 'provider_rate_limit':
-			$notice = __( 'Too many AI requests arrived at once, so I could not answer this one. None of your budget was used. Your webinars, registrations and emails keep running as usual. Please send the message again in a few seconds.', 'webinar-ignition' );
+			$notice = __( 'Too many AI requests arrived at once, so I could not answer this one. None of your budget was used. Please send the message again in a few seconds.', 'webinar-ignition' );
 			break;
 		case 'provider_busy':
-			$notice = __( 'The AI service is briefly overloaded on its side, so I could not answer this one. This is not your licence and not your budget. Your webinars, registrations and emails keep running as usual. Please send the message again in a moment.', 'webinar-ignition' );
+			$notice = __( 'The AI service is briefly overloaded on its side, so I could not answer this one. This is not your licence and not your budget. Please send the message again in a moment.', 'webinar-ignition' );
 			break;
 		case 'provider_credit':
-			$notice = __( 'The AI assistant is temporarily unavailable. This is on our side, not yours, and it has been reported. Your webinars, registrations and emails keep running as usual. Please try again a little later.', 'webinar-ignition' );
+			$notice = __( 'The AI assistant is temporarily unavailable. This is on our side, not yours, and it has been reported. Please try again a little later.', 'webinar-ignition' );
 			break;
 		default:
-			$notice = __( 'The AI assistant is at its usage limit right now, so I could not answer this one. Your webinars, registrations and emails keep running as usual. Please try again a little later.', 'webinar-ignition' );
+			$notice = __( 'The AI assistant is at its usage limit right now, so I could not answer this one. Please try again a little later.', 'webinar-ignition' );
 			break;
 	}
 	return (string) apply_filters( 'wi_ai_relay_capacity_notice', $notice, (string) $kind );
@@ -738,7 +790,27 @@ function wi_ai_relay_license_notice() {
 	if ( ! wi_ai_relay_auth_enabled() ) {
 		return '';
 	}
-	$notice = __( 'The AI Agent cannot confirm an active WebinarIgnition license right now. If yours is already active, try again in a minute. If not, activate or renew it here, your webinars and emails keep running as usual.', 'webinar-ignition' );
+	// Tobias 2026-11-13, Entscheidung C: wer registriert ist und nur den Klick in der Mail
+	// offen hat, darf nicht den Lizenzsatz lesen. Pruefer-Befund: der Chat antwortete auf
+	// /fresh mit "cannot confirm an active license", obwohl die Lizenz nie das Problem war.
+	if ( function_exists( 'wi_agent_site_connection_state' ) && 'pending' === wi_agent_site_connection_state() ) {
+		// Tobias 2026-11-13 (§11q): kein "Your site is connected" neben der offenen Mail,
+		// und kein Satz ueber Webinare, Registrierungen und Mails. Der Satz sagt nur, was
+		// fehlt und was hilft.
+		// 21.11.2026: der Zweig "bei `address_flagged` ist keine Mail unterwegs" ist gestrichen.
+		// Er hieng an einer falschen Annahme: Freemius' Etikett sagt nicht, dass nichts rausging
+		// (die Mail kam am 21.11. an, waehrend wir `address_flagged` meldeten). Damit gilt auch
+		// dort der Satz, der den einen Schritt nennt: die Bestaetigungsmail oeffnen.
+		$mail = __( 'The email address of your account is not confirmed yet, so the assistant cannot answer. Open the confirmation email and click the link inside, the assistant starts right away.', 'webinar-ignition' );
+		return (string) apply_filters( 'wi_ai_relay_license_notice', $mail );
+	}
+	// 20.11.2026: ohne Verbindung ist die Lizenz nicht die Frage. Der Satz nennt den Schritt,
+	// der hilft, und die Verbinden-Karte steht darunter. Dieselbe Zeile wie im Banner.
+	if ( function_exists( 'wi_agent_site_connection_state' ) && 'none' === wi_agent_site_connection_state() ) {
+		$connect = __( 'Connect this site for the assistant', 'webinar-ignition' );
+		return (string) apply_filters( 'wi_ai_relay_license_notice', $connect );
+	}
+	$notice = __( 'The AI Agent cannot confirm an active WebinarIgnition license right now. If yours is already active, try again in a minute. If not, activate or renew it here.', 'webinar-ignition' );
 	return (string) apply_filters( 'wi_ai_relay_license_notice', $notice );
 }
 
@@ -754,8 +826,221 @@ function wi_ai_relay_license_notice() {
  */
 function wi_ai_relay_free_allowance_notice() {
 	/* translators: the free AI replies of a site that is not connected yet; the connect card sits right below this sentence. */
-	$notice = __( 'The free AI replies for this site are used up. Connect the site to the AI relay on the card below, and the assistant continues right away. Your webinars, registrations and emails keep running as usual.', 'webinar-ignition' );
+	$notice = __( 'The free AI replies for this site are used up. Connect the site to the AI relay on the card below, and the assistant continues right away.', 'webinar-ignition' );
 	return (string) apply_filters( 'wi_ai_relay_free_allowance_notice', $notice );
+}
+
+/**
+ * The relay's report on the free answers of this site, remembered for the next turn
+ * (OPTIN-11, Tobias 2026-11-13).
+ *
+ * WHY: the relay writes `free_allowance: {limit, used, remaining}` into every answer of an
+ * anonymous site. Without remembering it the plugin could only react to the refusal, and
+ * the third answer would be the wall. With it the line with the email field stands beside
+ * the answer after which exactly one free reply is left, and no turn is ever lost.
+ *
+ * This is NOT a second counter (OPTIN-2): the number is the relay's, stored as its last
+ * report and dropped when the site connects or when it gets old. Nothing here decides that
+ * an answer may or may not run; the relay alone does that.
+ *
+ * @param array $data The relay answer, as it came over the wire.
+ * @return void
+ */
+function wi_ai_relay_free_answers_report( $data ) {
+	if ( ! is_array( $data ) || ! isset( $data['free_allowance'] ) || ! is_array( $data['free_allowance'] ) ) {
+		return;
+	}
+	$report    = $data['free_allowance'];
+	$remaining = isset( $report['remaining'] ) ? (int) $report['remaining'] : -1;
+	$limit     = isset( $report['limit'] ) ? (int) $report['limit'] : 0;
+	if ( $remaining < 0 || $limit <= 0 ) {
+		return;
+	}
+	// Eine verbundene Seite hat kein freies Kontingent mehr: ein alter Stand waere hier eine
+	// zweite Wahrheit und wuerde die Zeile an einer Stelle zeigen, an der sie nicht hingehoert.
+	if ( function_exists( 'wi_agent_site_connection_state' ) && 'none' !== wi_agent_site_connection_state() ) {
+		delete_transient( 'wi_ai_free_answers_left' );
+		// Derselbe Grund fuer den lokalen Zaehler (OPTIN-35): verbunden heisst kein freies
+		// Kontingent, ein stehengebliebener Stand waere eine zweite Wahrheit.
+		if ( function_exists( 'wi_ai_relay_free_turns_reset' ) ) {
+			wi_ai_relay_free_turns_reset();
+		}
+		return;
+	}
+	set_transient(
+		'wi_ai_free_answers_left',
+		array(
+			'remaining' => $remaining,
+			'limit'     => $limit,
+			// Die Kennung, unter der der Relay gezaehlt hat. Wechselt sie (neue anonyme Kennung,
+			// frische Installation), gehoert der alte Stand zu einer anderen Seite und wird nicht
+			// mehr gelesen: sonst stuende "eine Antwort frei" da, waehrend drei frei sind.
+			'anon'      => function_exists( 'wi_ai_relay_anon_site_id' ) ? (string) wi_ai_relay_anon_site_id() : '',
+			'at'        => time(),
+		),
+		12 * HOUR_IN_SECONDS
+	);
+}
+
+/**
+ * How many free answers the relay reported for this site, or null when it reported nothing.
+ *
+ * @return int|null
+ */
+function wi_ai_relay_free_answers_left() {
+	$report = get_transient( 'wi_ai_free_answers_left' );
+	if ( ! is_array( $report ) || ! isset( $report['remaining'] ) ) {
+		return null;
+	}
+	$remaining = (int) $report['remaining'];
+	$limit     = isset( $report['limit'] ) ? (int) $report['limit'] : 0;
+	if ( $limit <= 0 || $remaining < 0 || $remaining > $limit ) {
+		return null;
+	}
+	// Ein Stand von einer anderen anonymen Kennung ist nicht dieser Seite ihrer.
+	if ( isset( $report['anon'] ) && '' !== (string) $report['anon'] ) {
+		$current = function_exists( 'wi_ai_relay_anon_site_id' ) ? (string) wi_ai_relay_anon_site_id() : '';
+		if ( '' !== $current && $current !== (string) $report['anon'] ) {
+			return null;
+		}
+	}
+	return $remaining;
+}
+
+/**
+ * Der lokale Zaehler der freien Antworten (OPTIN-35, Tobias 2026-11-14).
+ *
+ * WARUM LOKAL: bis 4.27.156 zeigte die Zeile den Stand, den der Relay zuletzt gemeldet hatte.
+ * Der Bericht kommt aber erst MIT der Antwort, also hinkte die Anzeige immer einen Zug hinterher.
+ * Tobias hat am 14.11. entschieden: das Plugin zaehlt selbst, der Relay bleibt die harte Grenze.
+ * Kein Warten auf einen Bericht, keine zweite Wahrheit: eine Zahl, im Plugin gefuehrt, je
+ * anonymer Kennung, auf die der Relay zaehlt.
+ *
+ * Der Bericht des Relays wird weiter gelesen, aber nur als Untergrenze: meldet er mehr
+ * verbrauchte Antworten als der lokale Zaehler, gewinnt seine Zahl. So faellt der Zaehler nach
+ * einer Neuinstallation oder einem Zug aus einer anderen Flaeche nicht zurueck.
+ *
+ * @return int
+ */
+function wi_ai_relay_free_turn_limit() {
+	return 3;
+}
+
+/**
+ * Wie viele freie Antworten das Plugin fuer diese Seite gezaehlt hat (0 bis Grenze).
+ *
+ * @return int
+ */
+function wi_ai_relay_free_turn_used() {
+	$limit = wi_ai_relay_free_turn_limit();
+	$used  = wi_ai_relay_free_turn_local_used();
+	// Der Relay bleibt die harte Grenze: seine gemeldete Zahl zaehlt, wenn sie hoeher ist.
+	$relay_left = function_exists( 'wi_ai_relay_free_answers_left' ) ? wi_ai_relay_free_answers_left() : null;
+	if ( null !== $relay_left ) {
+		$used = max( $used, $limit - (int) $relay_left );
+	}
+	return max( 0, min( $limit, $used ) );
+}
+
+/**
+ * Nur der lokale Stand, ohne den Bericht des Relays.
+ *
+ * WARUM DAS EINE EIGENE FUNKTION IST (gemessen 14.11.2026 auf /lab): der Bericht des Relays
+ * kommt MIT der Antwort, die gerade gezaehlt wird. `wi_ai_relay_free_turn_used()` liest ihn und
+ * enthaelt damit schon diese Antwort. Wer darauf noch eins addiert, zaehlt jede Antwort doppelt:
+ * nach EINER Antwort stand `used=2` im Browser, waehrend der Relay `remaining=2` meldete, und
+ * die dritte Frage wurde gehalten. Drei freie Antworten wurden so zu zwei.
+ *
+ * Die Erhoehung nimmt deshalb diesen Wert, und nur ihn. Der Bericht bleibt fuer die Anzeige die
+ * Untergrenze, damit der Stand nach einer Neuinstallation nicht zurueckfaellt.
+ *
+ * @return int 0 bis Grenze, nur aus dem lokalen Zaehler.
+ */
+function wi_ai_relay_free_turn_local_used() {
+	$limit = wi_ai_relay_free_turn_limit();
+	$anon  = function_exists( 'wi_ai_relay_anon_site_id' ) ? (string) wi_ai_relay_anon_site_id() : '';
+	$local = 0;
+	$store = get_transient( 'wi_ai_free_turns_local' );
+	if ( is_array( $store ) && isset( $store['used'] ) ) {
+		$store_anon = isset( $store['anon'] ) ? (string) $store['anon'] : '';
+		// Ein Stand von einer anderen anonymen Kennung gehoert zu einer anderen Seite. Dieselbe
+		// Regel wie beim Relay-Bericht: nicht lesen, sonst steht "aufgebraucht" auf einer Seite,
+		// die noch drei freie Antworten hat.
+		if ( '' === $anon || '' === $store_anon || $anon === $store_anon ) {
+			$local = max( 0, (int) $store['used'] );
+		}
+	}
+	return max( 0, min( $limit, $local ) );
+}
+
+/**
+ * Stand fuer die Anzeige: Grenze, verbraucht, uebrig. Eine Quelle fuer Server und Browser.
+ *
+ * @return array{limit:int,used:int,remaining:int}
+ */
+function wi_ai_relay_free_turns_state() {
+	$limit = wi_ai_relay_free_turn_limit();
+	$used  = wi_ai_relay_free_turn_used();
+	return array(
+		'limit'     => $limit,
+		'used'      => $used,
+		'remaining' => max( 0, $limit - $used ),
+	);
+}
+
+/**
+ * Eine freie Antwort zaehlen. Wird genau einmal je beantwortetem Zug einer unverbundenen Seite
+ * aufgerufen (in wi_agent_chat_turn(), dieselbe Tuer fuer alle Flaechen).
+ *
+ * Das Fenster ist das des Relays: 24 Stunden ab der letzten gezaehlten Antwort. Danach faengt
+ * der Zaehler von selbst wieder bei null an (Transient-Ablauf), genau wie der Relay sein
+ * Kontingent rollen laesst.
+ *
+ * @return void
+ */
+function wi_ai_relay_free_turn_bump() {
+	$limit = wi_ai_relay_free_turn_limit();
+	// Gezaehlt wird der lokale Stand plus diese eine Antwort. Nicht der Bericht des Relays:
+	// er enthaelt diese Antwort schon (siehe wi_ai_relay_free_turn_local_used()).
+	$used  = min( $limit, wi_ai_relay_free_turn_local_used() + 1 );
+	set_transient(
+		'wi_ai_free_turns_local',
+		array(
+			'used' => $used,
+			'anon' => function_exists( 'wi_ai_relay_anon_site_id' ) ? (string) wi_ai_relay_anon_site_id() : '',
+			'at'   => time(),
+		),
+		// Dasselbe Fenster wie der Relay (Gegenpruefung Opus, 14.11.2026): dort rollt das
+		// Kontingent in 24 Stunden (src/quota/free-allowance.js, SITE_WINDOW_MS). Mit sieben
+		// Tagen hielt das Plugin nach einem Tag jede Frage fest, waehrend der Relay laengst
+		// wieder antworten wuerde. Eine Zahl, ein Fenster.
+		DAY_IN_SECONDS
+	);
+}
+
+/**
+ * Der Zaehler faellt weg, sobald die Seite verbunden ist: dann gibt es kein freies Kontingent
+ * mehr, und ein stehengebliebener Stand waere eine zweite Wahrheit.
+ *
+ * @return void
+ */
+function wi_ai_relay_free_turns_reset() {
+	delete_transient( 'wi_ai_free_turns_local' );
+}
+
+/**
+ * Die Zeile, die ueber der Karte steht, waehrend die vierte Frage gemerkt ist (OPTIN-35).
+ *
+ * Sie sagt drei Dinge und nichts mehr: die freien Antworten sind aufgebraucht, die Frage ist
+ * gemerkt, und nach dem Eintragen und Bestaetigen kommt die Antwort auf genau diese Frage.
+ * Der Satz kommt vom Texter (14.11.2026) und ist gefiltert wie seine Nachbarn.
+ *
+ * @return string
+ */
+function wi_ai_relay_free_turns_hold_notice() {
+	/* translators: stands above the connect card while the host's fourth question is held back. */
+	$notice = __( 'Your three free answers are used up. Enter your name and email below, confirm the address, and I\'ll answer your saved question.', 'webinar-ignition' );
+	return (string) apply_filters( 'wi_ai_relay_free_turns_hold_notice', $notice );
 }
 
 /**
@@ -777,13 +1062,13 @@ function wi_ai_relay_free_allowance_notice() {
 function wi_ai_relay_unavailable_notice( $kind = '' ) {
 	switch ( (string) $kind ) {
 		case 'not_configured':
-			$notice = __( 'The AI assistant is not set up on this site yet. Your webinars, registrations and emails keep running as usual. Add a key under Settings → Connectors to switch it on.', 'webinar-ignition' );
+			$notice = __( 'The AI assistant is not set up on this site yet. Add a key under Settings → Connectors to switch it on.', 'webinar-ignition' );
 			break;
 		case 'research':
-			$notice = __( 'The AI service could not be reached for this web research step. Your webinars, registrations and emails keep running as usual. Please try again in a moment, or add your own key under Settings → Connectors.', 'webinar-ignition' );
+			$notice = __( 'The AI service could not be reached for this web research step. Please try again in a moment, or add your own key under Settings → Connectors.', 'webinar-ignition' );
 			break;
 		default:
-			$notice = __( 'The AI service could not be reached for this step. Your webinars, registrations and emails keep running as usual. Please try again in a moment, or add your own key under Settings → Connectors.', 'webinar-ignition' );
+			$notice = __( 'The AI service could not be reached for this step. Please try again in a moment, or add your own key under Settings → Connectors.', 'webinar-ignition' );
 			break;
 	}
 	return (string) apply_filters( 'wi_ai_relay_unavailable_notice', $notice, (string) $kind );
@@ -813,6 +1098,22 @@ function wi_agent_site_connection_state() {
 	if ( '' !== (string) wi_ai_relay_license_key() ) {
 		return 'verified';
 	}
+	// Widerruf (Tobias 2026-11-20): ein Freemius-Opt-out beendet den Chat. Der Merker gilt
+	// nur, solange das SDK Bestand meldet. Steht vor jedem Rueckgabezweig, damit die Option
+	// auch dann verschwindet, wenn die lokale Installations-ID schon 0 ist.
+	wi_agent_site_verified_mark_prune();
+	// Tobias 2026-11-13 (§11q): "Connect" ist Freemius' Wort, und die Seite hat entweder den
+	// Assistenten oder nicht. Klickt der Host auf Verbinden, legt Freemius noch KEINE
+	// Installation an: erst der Klick in der Mail erzeugt sie. Genau in dieser Lage meldet
+	// is_pending_activation() true, waehrend get_site() leer ist. Ohne diesen Zweig sagte die
+	// eine Quelle 'none', die Leiste 'pending', und die Karte im Chat bot ein zweites
+	// "Verbinden" an, obwohl die Mail schon unterwegs war (gemessen auf /fresh, 13.11.).
+	if ( function_exists( 'webinarignition_fs' ) ) {
+		$fs_pending = webinarignition_fs();
+		if ( is_object( $fs_pending ) && method_exists( $fs_pending, 'is_pending_activation' ) && $fs_pending->is_pending_activation() ) {
+			return 'pending';
+		}
+	}
 	if ( (int) wi_ai_relay_install_id() <= 0 ) {
 		return 'none';
 	}
@@ -825,6 +1126,12 @@ function wi_agent_site_connection_state() {
 	if ( wi_agent_site_verified_mark() > 0 ) {
 		return 'verified';
 	}
+	// Tobias 2026-11-13, Entscheidung C: hier stand seit dem 13.11. ein Schnellweg, der
+	// "registriert und Tracking erlaubt" als verbunden las. Er war die zweite Wahrheit: auf
+	// /fresh stand die Seite damit auf verbunden, waehrend der Relay den Token mit
+	// email_unverified verweigerte. Verbunden heisst jetzt wieder EINE Tatsache, naemlich die
+	// bestaetigte Konto-Adresse (oder ein Lizenzschluessel). Ob die KI antworten darf, sagt
+	// wi_agent_site_ai_state(), und das kommt aus der Antwort des Relays.
 	$cache = get_transient( 'wi_agent_fs_verified' );
 	if ( is_array( $cache ) && ! empty( $cache['verified'] ) ) {
 		return 'verified';
@@ -835,8 +1142,8 @@ function wi_agent_site_connection_state() {
 			$user = $fs->get_user();
 			if ( is_object( $user ) && method_exists( $user, 'is_verified' ) && $user->is_verified() ) {
 				// Der lokale Freemius-Stand weiss es. Die Merkung setzt der Uebergang selbst
-				// (wi_agent_site_mark_verified, ausgeloest vom SDK-Haken), damit Groundhogg
-				// dabei nicht uebersprungen wird.
+				// (wi_agent_site_mark_verified, ausgeloest vom SDK-Haken). Einen Kontakt legt
+				// dabei inc/wi-optin-account-sync.php an, wenn er noch fehlt (OPTIN-21).
 				return 'verified';
 			}
 		}
@@ -844,9 +1151,64 @@ function wi_agent_site_connection_state() {
 	return 'pending';
 }
 
+
+if ( ! function_exists( 'wi_agent_site_freemius_active' ) ) {
+	/**
+	 * Meldet das lokale Freemius-SDK noch Bestand fuer diese Seite (Tobias 2026-11-20)?
+	 *
+	 * Nur die zwei Werte, die das SDK schon haelt: `is_registered()` und
+	 * `is_tracking_allowed()`. Kein Netzaufruf, keine zweite Wahrheit. Der leichte Stub
+	 * (`WI_Freemius_Stub`, auf fremden Admin-Seiten geladen) antwortet immer `false`; er
+	 * zaehlt hier nicht als Widerruf, sonst loeschte ein fremder Aufruf eine echte Merkung.
+	 *
+	 * @return bool|null true = Bestand, false = widerrufen, null = nicht entscheidbar.
+	 */
+	function wi_agent_site_freemius_active() {
+		if ( ! function_exists( 'webinarignition_fs' ) ) {
+			return null;
+		}
+		$fs = webinarignition_fs();
+		if ( ! is_object( $fs ) ) {
+			return null;
+		}
+		if ( class_exists( 'WI_Freemius_Stub' ) && $fs instanceof WI_Freemius_Stub ) {
+			return null;
+		}
+		if ( ! method_exists( $fs, 'is_registered' ) || ! method_exists( $fs, 'is_tracking_allowed' ) ) {
+			return null;
+		}
+		return ( (bool) $fs->is_registered() && (bool) $fs->is_tracking_allowed() );
+	}
+}
+
+if ( ! function_exists( 'wi_agent_site_verified_mark_prune' ) ) {
+	/**
+	 * Nimmt die Merkung zurueck, wenn Freemius keinen Bestand mehr meldet (Widerruf, Opt-out).
+	 *
+	 * Der Merker war eine Option ohne Ablauf. Ohne diese Pruefung blieb der Chat nach einem
+	 * Opt-out offen, weil `wi_agent_site_connection_state()` ihn vor allem anderen las.
+	 *
+	 * @return bool true, wenn die Merkung wegen Widerruf geloescht wurde.
+	 */
+	function wi_agent_site_verified_mark_prune() {
+		if ( (int) get_option( 'wi_agent_site_verified_at', 0 ) < 1 ) {
+			return false;
+		}
+		if ( false !== wi_agent_site_freemius_active() ) {
+			return false;
+		}
+		delete_option( 'wi_agent_site_verified_at' );
+		delete_transient( 'wi_agent_fs_verified' );
+		return true;
+	}
+}
+
 if ( ! function_exists( 'wi_agent_site_verified_mark' ) ) {
 	/**
 	 * Der dauerhafte Merker "diese Seite hat bestaetigt" (Tobias 2026-11-11).
+	 *
+	 * Gelesen wird er nur, solange Freemius Bestand meldet (Tobias 2026-11-20): nach einem
+	 * Widerruf faellt die Option hier weg, und jeder Leser sieht 0.
 	 *
 	 * @param bool|string $set True = jetzt setzen, false = nur lesen.
 	 * @return int Zeitpunkt, 0 = nicht gesetzt.
@@ -857,6 +1219,7 @@ if ( ! function_exists( 'wi_agent_site_verified_mark' ) ) {
 			update_option( 'wi_agent_site_verified_at', $now, false );
 			return $now;
 		}
+		wi_agent_site_verified_mark_prune();
 		return (int) get_option( 'wi_agent_site_verified_at', 0 );
 	}
 }
@@ -875,9 +1238,9 @@ if ( ! function_exists( 'wi_agent_site_verification_refresh' ) ) {
 	 * sonst wuerde ein kurzer Netzfehler die Sperre verlaengern.
 	 *
 	 * WAS BEI JA: das gemerkte Relay-Nein faellt, der 5-Minuten-Fehlerpuffer des Tokens wird
-	 * verworfen (sonst bliebe die Frage stumm), der Funnel-Schritt wird quittiert und der
-	 * Kontakt geht an Groundhogg. Damit haengt Groundhogg an der Bestaetigung, nicht am
-	 * Eintragen der Adresse.
+	 * verworfen (sonst bliebe die Frage stumm) und der Funnel-Schritt wird quittiert. Einen
+	 * Groundhogg-Kontakt schreibt dieser Uebergang NICHT (OPTIN-21, 13.11.2026): den Status
+	 * schickt Freemius per Webhook, den Kontakt legt inc/wi-optin-account-sync.php an.
 	 *
 	 * @param bool $force Den Puffer uebergehen (nur fuer Tests und die Verwaltung).
 	 * @return string 'verified' | 'pending' | 'none'
@@ -973,15 +1336,27 @@ if ( ! function_exists( 'wi_agent_site_mark_verified' ) ) {
 	 * Drei Wege landen hier: der Klick auf der Seite (Freemius-Aktion account_email_verified),
 	 * die Nachfrage bei Freemius (wi_agent_site_verification_refresh) und ein bereits
 	 * bestaetigter lokaler Stand. Jeder Schritt ist wiederholbar, damit ein zweiter Aufruf
-	 * nichts doppelt tut: die Merkung ist gesetzt, der Kontakt wird nur angelegt, wenn er fehlt.
+	 * nichts doppelt tut.
 	 *
-	 * @param string $email Adresse (leer = aus dem Freemius-Stand nehmen).
-	 * @param string $first Vorname, optional.
-	 * @param string $last  Nachname, optional.
+	 * HIER WIRD NICHT MEHR NACH GROUNDHOGG GESCHRIEBEN (OPTIN-21, Tobias 2026-11-13). Bis
+	 * 13.11. legte diese Stelle zusaetzlich einen Groundhogg-Kontakt an, waehrend derselbe
+	 * Status schon per Webhook `user.email.verified` aus dem Freemius-Dashboard ankam. Zwei
+	 * Schreibwege auf denselben Bestand sind zwei Wahrheiten: der Webhook ist der Weg, und
+	 * `inc/wi-optin-account-sync.php` bleibt die eine Stelle im Plugin, die einen Kontakt
+	 * anlegt, wenn die Seite ohne Webhook verbunden wurde. Ein Kontakt, den es schon gibt,
+	 * wird dort nie ueberschrieben.
+	 *
+	 * Die Adresse reist mit (Tobias 2026-11-16, OPTIN-21): der Uebergang loest am Ende
+	 * `wi_agent_site_verified` aus und gibt die bestaetigte Adresse mit, damit der Kontakt
+	 * in inc/wi-optin-account-sync.php an der richtigen Adresse haengt und nicht an der
+	 * Profiladresse des angemeldeten Nutzers. Hier wird weiterhin kein Kontakt geschrieben.
+	 *
+	 * @param string $email Die bestaetigte Adresse, reist mit dem do_action weiter.
+	 * @param string $first Vorname (unbenutzt, bleibt fuer die Aufrufer).
+	 * @param string $last  Nachname (unbenutzt, bleibt fuer die Aufrufer).
 	 * @return void
 	 */
 	function wi_agent_site_mark_verified( $email = '', $first = '', $last = '' ) {
-		$already = wi_agent_site_verified_mark() > 0;
 		wi_agent_site_verified_mark( true );
 
 		wi_ai_relay_gate_clear();
@@ -993,31 +1368,14 @@ if ( ! function_exists( 'wi_agent_site_mark_verified' ) ) {
 			wi_agent_optin_funnel_done();
 		}
 
-		if ( ! function_exists( 'wi_optin_sync_email_to_groundhogg' ) ) {
-			return;
-		}
-		if ( $already ) {
-			// Schon einmal gelaufen: nur nachziehen, wenn der Kontakt fehlt.
-			return;
-		}
-		if ( '' === $email && function_exists( 'webinarignition_fs' ) ) {
-			$fs = webinarignition_fs();
-			if ( is_object( $fs ) && method_exists( $fs, 'get_user' ) ) {
-				$user = $fs->get_user();
-				if ( is_object( $user ) && ! empty( $user->email ) ) {
-					$email = (string) $user->email;
-					$first = isset( $user->first ) ? (string) $user->first : $first;
-					$last  = isset( $user->last ) ? (string) $user->last : $last;
-				}
-			}
-		}
-		if ( '' === $email ) {
-			$current = wp_get_current_user();
-			$email   = ( $current instanceof WP_User ) ? (string) $current->user_email : '';
-		}
-		if ( '' !== $email ) {
-			wi_optin_sync_email_to_groundhogg( $email, $first, $last );
-		}
+		// Adresse reist mit (OPTIN-21, 2026-11-16): der Kontakt haengt seit heute an diesem
+		// Uebergang, nicht mehr am Opt-in, und braucht die Adresse, die hier bestaetigt ist.
+		do_action( 'wi_agent_site_verified', (string) $email );
+
+		// Gegenpruefung 21.11.2026 (ROT 3): erst NACH dem Uebergang loeschen, damit
+		// `wi_optin_profile_email_adopt()` (Prioritaet 20) noch liest, welcher Nutzer den Opt-in
+		// eingetragen hat. Die Adresse selbst reist als Argument und durfte vorher weg.
+		delete_option( 'wi_optin_confirmation_user' );
 	}
 }
 
@@ -1064,6 +1422,37 @@ if ( ! function_exists( 'wi_agent_site_verified_on_freemius' ) ) {
  */
 function wi_agent_site_is_verified() {
 	return 'verified' === wi_agent_site_connection_state();
+}
+
+if ( ! function_exists( 'wi_agent_site_is_fully_connected' ) ) {
+	/**
+	 * Der eine Ausdruck fuer "nichts mehr zu tun" (Tobias 2026-11-13, Entscheidung C).
+	 *
+	 * Ersetzt das alte "registriert und Tracking erlaubt", das an vier Stellen (Menue,
+	 * Hinweis-Leiste im Dashboard, Erfolgs-Leiste, Ueberlagerung) als "voll verbunden" galt.
+	 * Auf /fresh war das true, also verschwanden alle vier Flaechen, waehrend die KI nicht
+	 * antworten konnte. Jetzt kommt der letzte Teil aus demselben Zustand wie die Anzeige.
+	 *
+	 * @return bool
+	 */
+	function wi_agent_site_is_fully_connected() {
+		if ( ! function_exists( 'webinarignition_fs' ) ) {
+			return false;
+		}
+		$fs = webinarignition_fs();
+		if ( ! is_object( $fs ) ) {
+			return false;
+		}
+		if ( ! ( method_exists( $fs, 'is_registered' ) && $fs->is_registered() ) ) {
+			return false;
+		}
+		if ( ! ( method_exists( $fs, 'is_tracking_allowed' ) && $fs->is_tracking_allowed() ) ) {
+			return false;
+		}
+		return function_exists( 'wi_agent_site_connection_state' )
+			? ( 'verified' === wi_agent_site_connection_state() )
+			: true;
+	}
 }
 
 if ( ! function_exists( 'wi_agent_unlock_signal_render' ) ) {

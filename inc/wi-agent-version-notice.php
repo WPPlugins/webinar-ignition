@@ -78,33 +78,52 @@ if ( ! function_exists( 'wi_agent_version_notice' ) ) {
 		if ( '' === $kind && function_exists( 'wi_agent_site_connection_state' ) && 'pending' === wi_agent_site_connection_state() ) {
 			$kind = 'connect';
 		}
+		// Tobias 2026-11-13, Entscheidung C: steht die Installation schon und fehlt nur der
+		// Klick in der Mail, ist "Connect site" der falsche Weg und der Lizenzsatz auch.
+		// Gegenpruefung Opus: bei Premium-Bauart ohne Lizenz feuerte der Lizenzzweig zuerst und
+		// zeigte "Lizenz nicht bestaetigt" samt Knopf "Activate license" ueber einer Karte, die
+		// den Mail-Satz trug. Deshalb steht die Lage hier einmal, vor beiden Zweigen.
+		$wi_mail_waiting = ( 'email_unverified' === $wi_gate_reason )
+			|| ( function_exists( 'wi_agent_site_connection_state' ) && 'pending' === wi_agent_site_connection_state() );
+
+		// Tobias 2026-11-15 (§11y 3): der Ausweis entscheidet mit. Steht die Seite auf verified
+		// und der Token laesst sich nicht holen, schwieg die Karte, waehrend die Panel-Flaeche
+		// "KI wartet" sagte. Jetzt zeigen beide denselben Satz.
+		if ( '' === $kind
+			&& function_exists( 'wi_agent_site_connection_state' ) && 'verified' === wi_agent_site_connection_state()
+			&& function_exists( 'wi_ai_relay_auth_enabled' ) && wi_ai_relay_auth_enabled() ) {
+			$wi_token = function_exists( 'wi_ai_relay_token_get' ) ? (string) wi_ai_relay_token_get() : '';
+			if ( '' === $wi_token ) {
+				$wi_remembered = get_transient( 'wi_ai_relay_notice' );
+				$wi_kind       = ( is_array( $wi_remembered ) && isset( $wi_remembered['notice'] ) )
+					? sanitize_key( (string) $wi_remembered['notice'] )
+					: '';
+				$kind = in_array( $wi_kind, array( 'license', 'connect' ), true ) ? $wi_kind : 'license';
+			}
+		}
 
 		// Der Hinweis kann auch ohne Versions-Gate anstehen: `connect` (die Seite hat sich
-		// nicht ausgewiesen) und `license` (Premium-Bauart gemeldet, Lizenz nicht bestaetigt).
+		// nicht ausgewiesen) und `license` (der Relay hat eine Lizenz abgelehnt).
 		if ( ! $needs && '' === $kind ) {
 			return null;
 		}
 
-		// Fall B: Premium-Code liegt vor, aber keine gueltige Lizenz — das Update ist
-		// gesperrt, bis die Lizenz aktiv ist. Nur das Plugin kann das beurteilen.
-		// Die Bauart kommt aus dem einen Wrapper (wi_ai_relay_premium_build), nie direkt
-		// aus $fs->is_premium(): Bauart, nicht Lizenz, und faelschbar.
-		$premium_without_license = false;
-		if ( function_exists( 'webinarignition_fs' ) && function_exists( 'wi_ai_relay_premium_build' ) ) {
-			$fs = webinarignition_fs();
-			if ( wi_ai_relay_premium_build() && is_object( $fs ) && method_exists( $fs, 'can_use_premium_code' ) ) {
-				$premium_without_license = ! $fs->can_use_premium_code();
-			}
-		}
-
-		if ( $premium_without_license || 'license' === $kind ) {
+		// Tobias 2026-11-16 (Schnitt): Premium ohne Lizenz verhaelt sich wie Free. Die Bauart
+		// allein ist kein Grund fuer einen Lizenzschirm. Der Relay behandelt eine
+		// Premium-Installation ohne Lizenz ohnehin als free (src/token/issuer.js:113-119) und
+		// gibt ihr die freien Antworten, danach kommt der Opt-in. Bis heute setzte
+		// wi_ai_relay_premium_build() && ! can_use_premium_code() genau diesen Schirm mit
+		// blocking => true, und der Host konnte nicht tippen, bevor er je eine Antwort sah
+		// (gemessen auf /lab, 16.11.). Der Lizenzzweig steht deshalb nur noch, wenn der Relay
+		// selbst eine Lizenz ablehnt, und er sperrt den Chat nie.
+		if ( 'license' === $kind && ! $wi_mail_waiting ) {
 			// Zwei Lagen, zwei Saetze: steht ein Versions-Gate an, ist das Update gesperrt und
 			// der Satz sagt das. Kommt der Lizenz-Fall ohne Update (KI allein gesperrt, Relay
 			// meldet `license`), waere "for the update" falsch; dann gilt der Satz, den das
 			// Produkt schon hat (wortgleich mit wi_ai_relay_license_notice()).
 			$text = $needs
 				? __( 'An active licence is required for the update.', 'webinar-ignition' )
-				: __( 'The AI Agent cannot confirm an active WebinarIgnition license right now. If yours is already active, try again in a minute. If not, activate or renew it here, your webinars and emails keep running as usual.', 'webinar-ignition' );
+				: ( function_exists( 'wi_ai_relay_license_notice' ) ? (string) wi_ai_relay_license_notice() : __( 'The AI Agent cannot confirm an active WebinarIgnition license right now. If yours is already active, try again in a minute. If not, activate or renew it here.', 'webinar-ignition' ) );
 			// Tobias 2026-11-09, gemessen auf einer TasteWP-Sandbox: bei einer nicht
 			// verbundenen Seite ist die Konto-Seite nicht registriert, der Knopf "Lizenz
 			// aktivieren" endete in "Du bist leider nicht berechtigt, auf diese Seite
@@ -147,7 +166,9 @@ if ( ! function_exists( 'wi_agent_version_notice' ) ) {
 					),
 				),
 				'min_version' => (string) $relay['min_version'],
-				'blocking'    => true,
+				// Tobias 2026-11-16: der Chat wird nie durch einen Lizenzstand gesperrt. Der
+				// Hinweis nennt den Weg, das Tippen bleibt offen.
+				'blocking'    => false,
 			);
 		}
 
@@ -172,13 +193,15 @@ if ( ! function_exists( 'wi_agent_version_notice' ) ) {
 					'action'  => 'install_update',
 				);
 			}
-			$chips[] = array(
-				'label'   => __( 'Connect site', 'webinar-ignition' ),
-				'url'     => wi_agent_connect_card_url(),
-				'new_tab' => false,
-				'primary' => true,
-				'action'  => 'connect_site',
-			);
+			if ( ! $wi_mail_waiting ) {
+				$chips[] = array(
+					'label'   => __( 'Connect site', 'webinar-ignition' ),
+					'url'     => wi_agent_connect_card_url(),
+					'new_tab' => false,
+					'primary' => true,
+					'action'  => 'connect_site',
+				);
+			}
 			// Die Verbinden-Karte wird wirklich hingehalten: der Funnel-Schritt geht raus.
 			// Zwei Wege, zwei Schritte, damit sie vergleichbar bleiben (Tobias 2026-11-09):
 			// freies Kontingent aufgebraucht = neuer Weg (ab Frage 3), das Nein eines
@@ -186,17 +209,17 @@ if ( ! function_exists( 'wi_agent_version_notice' ) ) {
 			if ( function_exists( 'wi_agent_optin_funnel_seen' ) ) {
 				wi_agent_optin_funnel_seen( 'free_allowance_used' === $wi_gate_reason ? 'after_two' : 'activation' );
 			}
-			// Tobias 2026-11-11: steht die Installation schon, ist der Satz der Bestaetigung
-			// richtig, nicht der Aufforderung zum Verbinden.
-			$wi_connect_text = ( function_exists( 'wi_agent_site_connection_state' ) && 'pending' === wi_agent_site_connection_state() )
-				? __( 'Almost there: unlock your success path', 'webinar-ignition' )
+			// Tobias 2026-11-11 und 13.11.: steht die Installation schon, ist der Satz der
+			// Bestaetigung richtig, nicht der Aufforderung zum Verbinden.
+			$wi_connect_text = $wi_mail_waiting
+				? __( 'Almost there: confirm your email and the assistant starts', 'webinar-ignition' )
 				: __( 'Connect this site for the assistant', 'webinar-ignition' );
 			return array(
 				'kind'        => 'connect',
 				'text'        => $wi_connect_text,
 				'chips'       => $chips,
 				'min_version' => '',
-				'blocking'    => true,
+				'blocking'    => ! $wi_mail_waiting,
 			);
 		}
 
@@ -335,6 +358,82 @@ if ( ! function_exists( 'wi_agent_version_notice' ) ) {
 			return false;
 		}
 		return ( (int) wi_ai_relay_install_id() <= 0 && '' === (string) wi_ai_relay_license_key() );
+	}
+
+	/**
+	 * Ist die Verbinden-Karte jetzt der naechste Schritt? (Plan 39, Tobias 2026-11-17)
+	 *
+	 * WARUM EINE ZWEITE FRAGE: `wi_agent_connect_card_needed()` sagt, ob die Karte ins HTML
+	 * gehoert. Sie gehoerte bisher auch dann dorthin, wenn der Relay nur `connect` gemeldet
+	 * hatte, und genau das war der Fehler: dieses `connect` entsteht bei JEDEM Relay-Nein
+	 * (`site_not_activated`), also schon beim ersten Aufbau einer frischen Seite. Der Host sah
+	 * das Feld, bevor er eine einzige freie Antwort bekommen hatte (gemessen 17.11.).
+	 *
+	 * Deshalb diese Funktion: offen nur, wenn der Opt-in wirklich ansteht.
+	 *   - die Adresse wartet auf die Bestaetigung ('pending', die Karte traegt "Erneut senden"),
+	 *   - der Relay hat das freie Kontingent abgelehnt (Grund `free_allowance_used`),
+	 *   - die Adresse ist unbestaetigt (Grund `email_unverified`).
+	 * Ein blosses `connect` gibt false: die Karte wartet dann versteckt im HTML und oeffnet sich
+	 * ueber den Chip oder `?wi_connect=1`. Verbunden ('verified') braucht sie nie.
+	 *
+	 * Gegenpruefung 17.11.: `remaining === 0` ist hier wieder raus. Nach drei Antworten und
+	 * einem Neuladen stand die Karte damit offen, ohne dass der Host eine vierte Frage
+	 * gestellt hatte. Die Karte kommt mit der vierten gehaltenen Frage, nicht vorher.
+	 *
+	 * @return bool
+	 */
+	function wi_agent_connect_card_reveal() {
+		if ( ! function_exists( 'wi_agent_site_connection_state' ) ) {
+			return false;
+		}
+		$state = (string) wi_agent_site_connection_state();
+		if ( 'verified' === $state ) {
+			return false;
+		}
+		if ( 'pending' === $state ) {
+			return true;
+		}
+		$reason = function_exists( 'wi_ai_relay_gate_reason' ) ? (string) wi_ai_relay_gate_reason() : '';
+		if ( in_array( $reason, array( 'free_allowance_used', 'email_unverified' ), true ) ) {
+			return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Die Zeile ueber der Karte, EINE Quelle fuer Server und Browser (Plan 39).
+	 *
+	 * Sie sitzt IM Slot ueber der Karte, nicht im Verlauf: ein Neuaufbau des Verlaufs wirft sie
+	 * damit nicht weg, und sie steht immer direkt ueber dem Feld, zu dem sie fuehrt.
+	 * `wiShowFreeHold()` schreibt denselben Satz in dieselbe Klasse `.wi-agent-free-line`; steht
+	 * die Zeile schon im HTML, dreht der Browser nur den Wortlaut und legt keine zweite an.
+	 *
+	 * Drei Lagen, drei Saetze, alle schon uebersetzt:
+	 *   - 'pending': die Opt-in-Flaeche traegt ihren eigenen Satz, hier bleibt es leer.
+	 *   - die Adresse ist unbestaetigt: der Bestaetigungssatz.
+	 *   - freie Antworten verbraucht: der Satz der vierten Frage, wortgleich mit dem Browser.
+	 * Sonst die Einladung: der Host hat den Chip gedrueckt, es fehlt nur die Adresse. Kein
+	 * Status, keine Behauptung ueber eine Mail.
+	 *
+	 * @return string Unescaped text, der Aufrufer escaped.
+	 */
+	function wi_agent_connect_card_line() {
+		if ( ! function_exists( 'wi_agent_site_connection_state' ) ) {
+			return '';
+		}
+		if ( 'pending' === (string) wi_agent_site_connection_state() ) {
+			return '';
+		}
+		if ( function_exists( 'wi_ai_relay_gate_reason' ) && 'email_unverified' === (string) wi_ai_relay_gate_reason() ) {
+			return __( 'Almost there: confirm your email and the assistant starts', 'webinar-ignition' );
+		}
+		if ( function_exists( 'wi_ai_relay_free_turns_state' ) && function_exists( 'wi_ai_relay_free_turns_hold_notice' ) ) {
+			$turns = wi_ai_relay_free_turns_state();
+			if ( is_array( $turns ) && isset( $turns['remaining'] ) && 0 === (int) $turns['remaining'] ) {
+				return wp_strip_all_tags( (string) wi_ai_relay_free_turns_hold_notice() );
+			}
+		}
+		return __( 'Connect this site for the assistant', 'webinar-ignition' );
 	}
 
 	/**

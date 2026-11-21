@@ -1295,8 +1295,26 @@ function wi_mail_notif_dispatch_params( $webinar_data, $num ) {
 	$grace_sec = (int) $tier['grace_sec'];
 	$early_sec = 5 * MINUTE_IN_SECONDS;
 	$campaign_id = isset( $webinar_data->id ) ? absint( $webinar_data->id ) : 0;
+	// Die Live-Mail geht nie vor dem Start raus (Tobias 2026-11-14). Gemessen an Michaels
+	// Webinar vom 10.11.: Start 20:00, Versand 19:50, also zehn Minuten vorher, und der Text
+	// sagte "Wir sind live". Das Fenster darf fuer diesen Slot nicht vor dem Start beginnen.
+	// Fuer alle anderen Slots bleibt die Vorlaufzeit, damit ein paarmal verpasster Cron-Lauf
+	// die Mail nicht sofort kostet.
+	$is_live_slot = ( 3 === $num && wi_mail_notif_slot3_is_at_live( $webinar_data ) ) || 'at' === $off['dir'] || 0 === (int) $off['value'];
 	$grace_sec = (int) apply_filters( 'wi_mail_notif_dispatch_grace_sec', $grace_sec, $campaign_id, $num, $webinar_data, $lead_sec );
 	$early_sec = (int) apply_filters( 'wi_mail_notif_early_start_sec', $early_sec, $campaign_id, $num, $webinar_data, $lead_sec );
+	if ( $is_live_slot ) {
+		$early_sec = 0;
+		// Ohne Vorlauf oeffnet das Fenster erst zum Start. Fuenf Minuten danach waere zu
+		// knapp: Michaels Server hat am 10.11. den Lauf um 21:00 um 45 Minuten verpasst und
+		// die Mail war weg. Die Live-Mail hat deshalb dasselbe 45-Minuten-Fenster wie eine
+		// Mail mit einer Stunde Vorlauf. Das Ende des Webinars beendet sie ohnehin.
+		$grace_sec = max( $grace_sec, 45 * MINUTE_IN_SECONDS );
+	}
+	$send_from_ts = (int) $notif_ts - max( 0, $early_sec );
+	if ( $is_live_slot && null !== $live_ts ) {
+		$send_from_ts = max( $send_from_ts, (int) $live_ts );
+	}
 	return array(
 		'notif_ts'   => (int) $notif_ts,
 		'live_ts'    => $live_ts,
@@ -1304,9 +1322,207 @@ function wi_mail_notif_dispatch_params( $webinar_data, $num ) {
 		'grace_sec'  => max( 60, $grace_sec ),
 		'early_sec'  => max( 0, $early_sec ),
 		'tier'       => (string) $tier['tier'],
-		'send_from_ts' => (int) $notif_ts - max( 0, $early_sec ),
+		'send_from_ts' => (int) $send_from_ts,
 		'window_until_ts' => (int) $notif_ts + max( 60, $grace_sec ),
 	);
+}
+
+/**
+ * Welchen Zustand der Raum-Link in einer Mail traegt.
+ *
+ * EINE Entscheidung fuer alle Mail-Wege (Tobias 2026-11-14). Gemessen an Michaels Seite: die
+ * Aufzeichnungs-Mail ging 19:55 raus, fuenf Minuten vor dem Start, und ihr Button trug
+ * wi_state=live. Der Slot entscheidet, nicht der Zufall: eine Mail, die nach dem Ende rausgeht,
+ * fuehrt in die Aufzeichnung.
+ *
+ * @param object   $webinar_data Campaign.
+ * @param int      $slot_num     Erinnerungs-Slot 1-5, 0 fuer Nicht-Erinnerungen.
+ * @param int|null $now_ts       Unix now (Vorgabe: jetzt).
+ * @return string 'live' oder 'replay'.
+ */
+function wi_mail_notif_body_join_state( $webinar_data, $slot_num, $now_ts = null ) {
+	$slot_num = (int) $slot_num;
+	if ( $slot_num < 1 || ! function_exists( 'wi_mail_notif_slot_sends_after_live' ) ) {
+		return 'live';
+	}
+	$now_ts = null !== $now_ts ? (int) $now_ts : time();
+	return wi_mail_notif_slot_sends_after_live( $webinar_data, $slot_num, $now_ts ) ? 'replay' : 'live';
+}
+
+/**
+ * Live start and end of a campaign in unix time.
+ *
+ * EINE Quelle fuer beide (Tobias 2026-11-14): Start kommt aus demselben Leser wie die
+ * Anzeige (WiEventSchedule::from_campaign_live), das Ende aus Start plus Laufzeit, mit
+ * derselben Vorgabe von 60 Minuten wie prepare_live_event(). Ein zweites Ende irgendwo
+ * anders waere eine zweite Wahrheit.
+ *
+ * @param object $webinar_data Campaign.
+ * @return array{0: int, 1: int} Start, Ende (0,0 wenn unbekannt).
+ */
+function wi_mail_notif_live_window( $webinar_data ) {
+	if ( ! is_object( $webinar_data ) || ! class_exists( 'WiEventSchedule' ) ) {
+		return array( 0, 0 );
+	}
+	$start = WiEventSchedule::from_campaign_live( $webinar_data );
+	if ( ! ( $start instanceof DateTimeImmutable ) ) {
+		return array( 0, 0 );
+	}
+	$duration = isset( $webinar_data->webinar_start_duration ) ? absint( $webinar_data->webinar_start_duration ) : 0;
+	if ( $duration < 1 ) {
+		$duration = 60;
+	}
+	$start_ts = (int) $start->getTimestamp();
+	return array( $start_ts, $start_ts + ( $duration * 60 ) );
+}
+
+/**
+ * Warum eine manuell gesetzte Zeit fuer diesen Slot nicht aufgehen kann.
+ *
+ * Rueckgabe ist ein Code, kein Satz: der Aufrufer entscheidet, wie er es dem Host sagt.
+ * '' heisst, die Zeit passt zum Slot.
+ *
+ * Gemessen an Michaels Kampagne 4: Slot 4 stand auf 12:00 am Webinartag, waehrend der Slot
+ * "eine Stunde nach dem Webinar" heisst. Die Anzeige sagte 12:00, der Versand rechnete 21:00,
+ * und die Mail ging nie raus ("Versandfenster abgelaufen bis 21:45"). Zwei Wahrheiten fuer
+ * eine Zeit. Deshalb wird so eine Eingabe gar nicht erst angenommen.
+ *
+ * @param object      $webinar_data Campaign.
+ * @param int         $num          Slot 1-5.
+ * @param string|null $date         Datum (m-d-Y), null = gespeicherter Wert.
+ * @param string|null $time         Uhrzeit (H:i), null = gespeicherter Wert.
+ * @return string '' | unreadable | after_before_end | at_not_at_start | before_after_start
+ */
+function wi_mail_notif_slot_time_problem( $webinar_data, $num, $date = null, $time = null ) {
+	if ( ! is_object( $webinar_data ) || ! class_exists( 'WiEventSchedule' ) ) {
+		return '';
+	}
+	$num = (int) $num;
+	if ( null === $date ) {
+		$date = isset( $webinar_data->{"email_notiff_date_{$num}"} ) ? (string) $webinar_data->{"email_notiff_date_{$num}"} : '';
+	}
+	if ( null === $time ) {
+		$time = isset( $webinar_data->{"email_notiff_time_{$num}"} ) ? (string) $webinar_data->{"email_notiff_time_{$num}"} : '';
+	}
+	if ( '' === trim( (string) $date ) || '' === trim( (string) $time ) ) {
+		return '';
+	}
+	list( $start_ts, $end_ts ) = wi_mail_notif_live_window( $webinar_data );
+	if ( $start_ts < 1 || $end_ts < 1 ) {
+		return '';
+	}
+	$iana = WiEventSchedule::normalize_tz( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : '' );
+	$dt   = WiEventSchedule::parse_local( $date, $time, $iana );
+	if ( ! ( $dt instanceof DateTimeImmutable ) ) {
+		return 'unreadable';
+	}
+	$ts  = (int) $dt->getTimestamp();
+	$off = wi_mail_notif_get_offset( $webinar_data, $num );
+	if ( 'after' === $off['dir'] && (int) $off['value'] > 0 ) {
+		return $ts < $end_ts ? 'after_before_end' : '';
+	}
+	if ( 'at' === $off['dir'] || 0 === (int) $off['value'] ) {
+		// "Zum Start" heisst zum Start, nicht acht Stunden vorher.
+		return abs( $ts - $start_ts ) > 60 ? 'at_not_at_start' : '';
+	}
+	return $ts >= $start_ts ? 'before_after_start' : '';
+}
+
+/**
+ * Eine unmoegliche manuelle Zeit wird nicht gespeichert.
+ *
+ * Der Slot faellt auf seinen Offset zurueck (die Zeit, die seine Beschreibung ohnehin nennt)
+ * und Datum wie Uhrzeit werden aus diesem Offset neu geschrieben. Damit sagen Anzeige und
+ * Versand wieder dasselbe.
+ *
+ * @param object $webinar_data Campaign.
+ * @return array{0: object, 1: array<int,string>} Campaign und Code je abgelehntem Slot.
+ */
+function wi_mail_notif_reject_impossible_manual_slots( $webinar_data ) {
+	$rejected = array();
+	if ( ! is_object( $webinar_data ) ) {
+		return array( $webinar_data, $rejected );
+	}
+	if ( function_exists( 'webinarignition_is_auto' ) && webinarignition_is_auto( $webinar_data ) ) {
+		return array( $webinar_data, $rejected );
+	}
+	if ( ! class_exists( 'WiEventSchedule' ) ) {
+		return array( $webinar_data, $rejected );
+	}
+	$dt_live = WiEventSchedule::from_campaign_live( $webinar_data );
+	if ( ! ( $dt_live instanceof DateTimeImmutable ) ) {
+		return array( $webinar_data, $rejected );
+	}
+	$duration = isset( $webinar_data->webinar_start_duration ) ? absint( $webinar_data->webinar_start_duration ) : 0;
+	if ( $duration < 1 ) {
+		$duration = 60;
+	}
+	$iana = WiEventSchedule::normalize_tz( isset( $webinar_data->webinar_timezone ) ? $webinar_data->webinar_timezone : '' );
+	$dtz  = WiEventSchedule::make_dtz( $iana );
+
+	for ( $num = 1; $num <= 5; $num++ ) {
+		if ( ! isset( $webinar_data->{"email_notiff_{$num}"} ) || 'off' === $webinar_data->{"email_notiff_{$num}"} ) {
+			continue;
+		}
+		if ( 'manual' !== wi_mail_notif_get_schedule_mode( $webinar_data, $num ) ) {
+			continue;
+		}
+		$problem = wi_mail_notif_slot_time_problem( $webinar_data, $num );
+		if ( '' === $problem ) {
+			continue;
+		}
+		$webinar_data->{"email_notiff_schedule_mode_{$num}"} = 'offset';
+		$dt_slot = wi_mail_notif_slot_datetime( $dt_live, $num, $duration, $webinar_data )->setTimezone( $dtz );
+		$webinar_data->{"email_notiff_date_{$num}"} = $dt_slot->format( 'm-d-Y' );
+		$webinar_data->{"email_notiff_time_{$num}"} = $dt_slot->format( 'H:i' );
+		$rejected[ $num ] = $problem;
+	}
+	return array( $webinar_data, $rejected );
+}
+
+/**
+ * Sagt dem Host, welche manuelle Zeit nicht angenommen wurde und welche jetzt gilt.
+ *
+ * @param object               $webinar_data Campaign (nach der Korrektur).
+ * @param array<int,string>    $rejected     Codes aus wi_mail_notif_reject_impossible_manual_slots().
+ * @return void
+ */
+function wi_mail_notif_notice_impossible_slots( $webinar_data, $rejected ) {
+	if ( ! is_object( $webinar_data ) || empty( $rejected ) ) {
+		return;
+	}
+	$campaign_id = isset( $webinar_data->id ) ? absint( $webinar_data->id ) : 0;
+	if ( $campaign_id < 1 ) {
+		return;
+	}
+	foreach ( $rejected as $num => $code ) {
+		$kept = trim(
+			( isset( $webinar_data->{"email_notiff_date_{$num}"} ) ? (string) $webinar_data->{"email_notiff_date_{$num}"} : '' )
+			. ' ' .
+			( isset( $webinar_data->{"email_notiff_time_{$num}"} ) ? (string) $webinar_data->{"email_notiff_time_{$num}"} : '' )
+		);
+		switch ( $code ) {
+			case 'after_before_end':
+				$msg = 'Reminder %1$d goes out after the webinar, so it cannot go before the end. That time was not saved. It stays at %2$s.';
+				break;
+			case 'at_not_at_start':
+				$msg = 'Reminder %1$d is the live mail. It goes out when the webinar starts. That time was not saved. It stays at %2$s.';
+				break;
+			case 'before_after_start':
+				$msg = 'Reminder %1$d goes out before the webinar, so it cannot go after the start. That time was not saved. It stays at %2$s.';
+				break;
+			default:
+				$msg = 'Reminder %1$d: that time could not be read. The time was not saved. It stays at %2$s.';
+				break;
+		}
+		wi_mail_notif_push_admin_notice(
+			$campaign_id,
+			array(
+				'msg'  => $msg,
+				'args' => array( (int) $num, $kept ),
+			)
+		);
+	}
 }
 
 /**

@@ -1,7 +1,14 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
-$is_pending_activation =  webinarignition_fs()->is_pending_activation();
-$is_registered = webinarignition_fs()->is_registered() && webinarignition_fs()->is_tracking_allowed();
+// Tobias 2026-11-15 (§11x 6, §11y 1, OPTIN-2): eine Quelle. Die Flaeche rechnet den Zustand
+// nicht selbst, sie liest ihn. Vorher zeigte die Hauptseite im Fall "registriert, Tracking an,
+// Mail unbestaetigt" nichts, waehrend Menue und Leiste "Mail bestaetigen" sagten.
+$wi_optin_state        = function_exists( 'wi_agent_site_connection_state' ) ? (string) wi_agent_site_connection_state() : '';
+$wi_optin_fully        = function_exists( 'wi_agent_site_is_fully_connected' ) ? (bool) wi_agent_site_is_fully_connected() : null;
+$is_pending_activation = ( 'pending' === $wi_optin_state ) || webinarignition_fs()->is_pending_activation();
+$is_registered         = ( null !== $wi_optin_fully )
+	? $wi_optin_fully
+	: ( webinarignition_fs()->is_registered() && webinarignition_fs()->is_tracking_allowed() );
 $show_pending_banner = function_exists( 'wi_optin_pending_ui_should_show_banner' )
 	? wi_optin_pending_ui_should_show_banner()
 	: ( $is_pending_activation && wp_validate_boolean( $is_pending_activation ) );
@@ -16,6 +23,16 @@ if ( ! isset( $wi_optin_needs_capture ) ) {
 	$wi_optin_needs_capture = function_exists( 'wi_optin_needs_capture' ) && wi_optin_needs_capture();
 }
 $wi_optin_capture_message = function_exists( 'wi_optin_email_capture_message' ) ? wi_optin_email_capture_message() : '';
+
+// Gegenpruefung 21.11.2026 (GELB): dieses Overlay schickt seine Adresse durch denselben Handler
+// wie die Karte, also greift dort auch das Wegwerf-Tor. Damit der Host eine echte Adresse von
+// der Liste (etwa sify.com) bewusst fortsetzen kann, steht der Haken der Karte nach einer
+// Ablehnung auch hier. Er erscheint nur mit `wi_optin_capture=disposable_domain`.
+$wi_optin_popup_disposable = false;
+if ( isset( $_GET['wi_optin_capture'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Status aus der Weiterleitung, kein Zustand.
+	$wi_optin_popup_key        = sanitize_key( wp_unslash( $_GET['wi_optin_capture'] ) );
+	$wi_optin_popup_disposable = 'disposable_domain' === ( function_exists( 'wi_optin_status_normalize' ) ? wi_optin_status_normalize( $wi_optin_popup_key ) : $wi_optin_popup_key );
+}
 
 // Freemius re-opt-in: three states.
 $wi_fs_reoptin_ajax = null;
@@ -71,6 +88,12 @@ if ( webinarignition_fs()->is_anonymous() ) {
 						$current_user_id = get_current_user_id();
 						$user_data       = get_userdata($current_user_id);
 						$profile_email   = $user_data->user_email;
+						// OPTIN-33 (Tobias 2026-11-13): der Vorname gehoert an jede Tuer, an der ein
+						// Konto entsteht, nicht nur an die Karte im Chat. Diese Flaeche schickte ihn
+						// bisher nicht mit, ein Host, der hier verbindet, kam ohne Vornamen bei
+						// Freemius und damit ohne Vornamen im Webhook an Groundhogg an. Vorschlag,
+						// keine Pflicht: was im Profil steht, steht schon im Feld.
+						$profile_first   = isset( $user_data->first_name ) ? (string) $user_data->first_name : '';
 
 						$profile_email_link = is_array( $wi_fs_reoptin_ajax )
 							? '<a href="#" class="wi-fs-reoptin-trigger">' . esc_html( $profile_email ) . '</a>'
@@ -95,6 +118,17 @@ if ( webinarignition_fs()->is_anonymous() ) {
 						<form class="wi-optin-capture-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 							<input type="hidden" name="action" value="wi_optin_email_capture" />
 							<?php wp_nonce_field( 'wi_optin_email_capture' ); ?>
+							<label class="screen-reader-text" for="wi_optin_capture_first"><?php esc_html_e( 'First name', 'webinar-ignition' ); ?></label>
+							<input
+								type="text"
+								name="wi_optin_capture_first"
+								id="wi_optin_capture_first"
+								class="wi-optin-capture-input"
+								value="<?php echo esc_attr( $profile_first ); ?>"
+								required
+								autocomplete="given-name"
+								placeholder="<?php echo esc_attr__( 'Jane', 'webinar-ignition' ); ?>"
+								/>
 							<label class="screen-reader-text" for="wi_optin_capture_email"><?php esc_html_e( 'Email', 'webinar-ignition' ); ?></label>
 							<input
 								type="email"
@@ -111,6 +145,9 @@ if ( webinarignition_fs()->is_anonymous() ) {
 									<?php esc_html_e( 'Yes, connect me', 'webinar-ignition' ); ?>
 								</button>
 							</div>
+							<?php if ( $wi_optin_popup_disposable ) : ?>
+								<label class="wi-connect-card__override"><input type="checkbox" name="wi_optin_disposable_override" value="1" /><span><?php esc_html_e( 'Connect it anyway.', 'webinar-ignition' ); ?></span></label>
+							<?php endif; ?>
 						</form>
 						<p class="wi-optin-overlay-trust">
 							<?php esc_html_x( 'Usage insights = product activity only, no participant data. Leave anytime.', 'admin_marketing', 'webinar-ignition' ); ?>
@@ -125,6 +162,17 @@ if ( webinarignition_fs()->is_anonymous() ) {
 						<form class="wi-optin-capture-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 							<input type="hidden" name="action" value="wi_optin_email_capture" />
 							<?php wp_nonce_field( 'wi_optin_email_capture' ); ?>
+							<label class="screen-reader-text" for="wi_optin_capture_first"><?php esc_html_e( 'First name', 'webinar-ignition' ); ?></label>
+							<input
+								type="text"
+								name="wi_optin_capture_first"
+								id="wi_optin_capture_first"
+								class="wi-optin-capture-input"
+								value="<?php echo esc_attr( $profile_first ); ?>"
+								required
+								autocomplete="given-name"
+								placeholder="<?php echo esc_attr__( 'Jane', 'webinar-ignition' ); ?>"
+							/>
 							<label class="screen-reader-text" for="wi_optin_capture_email"><?php esc_html_e( 'Email', 'webinar-ignition' ); ?></label>
 							<input
 								type="email"
@@ -140,6 +188,9 @@ if ( webinarignition_fs()->is_anonymous() ) {
 									<?php esc_html_e( 'Yes, connect me', 'webinar-ignition' ); ?>
 								</button>
 							</div>
+							<?php if ( $wi_optin_popup_disposable ) : ?>
+								<label class="wi-connect-card__override"><input type="checkbox" name="wi_optin_disposable_override" value="1" /><span><?php esc_html_e( 'Connect it anyway.', 'webinar-ignition' ); ?></span></label>
+							<?php endif; ?>
 						</form>
 						<?php else : ?>
 						<p class="wi-optin-success-lead">
@@ -255,7 +306,6 @@ if ( webinarignition_fs()->is_anonymous() ) {
 		$admin_email_raw  = function_exists( 'wi_optin_confirmation_email' )
 			? wi_optin_confirmation_email()
 			: ( ( $current_dash_user instanceof WP_User ) ? $current_dash_user->user_email : null );
-		$wi_fs_resend_message = function_exists( 'wi_freemius_resend_confirmation_message' ) ? wi_freemius_resend_confirmation_message( $admin_email_raw ) : '';
 		$dismiss_url = function_exists( 'wi_optin_pending_ui_dismiss_url' )
 			? wi_optin_pending_ui_dismiss_url()
 			: add_query_arg( 'i_confirmed', 'true', admin_url( 'admin.php?page=webinarignition-dashboard' ) );
@@ -263,52 +313,20 @@ if ( webinarignition_fs()->is_anonymous() ) {
 		<div class="webinar_dashboard_box_design wi-optin-pending-card">
 
 			<div class="opt-in-popup" id="opt-in-box">
-				<div class="wi-optin-pending-hero">
-					<div class="wi-optin-pending-hero__head">
-						<span class="dashicons dashicons-email-alt" aria-hidden="true"></span>
-						<h4 class="wi-optin-pending-hero__title"><?php esc_html_e( 'Almost there: unlock your success path', 'webinar-ignition' ); ?></h4>
-					</div>
-					<p class="wi-optin-pending-hero__lead">
-						<?php
-						echo wp_kses_post(
-							sprintf(
-								/* translators: %s: Admin email address */
-								__( 'We sent a short confirmation to <strong>%s</strong>.', 'webinar-ignition' ),
-								esc_html( (string) $admin_email_raw )
-							)
-						);
-						?>
-					</p>
-					<p class="wi-optin-pending-hero__lead">
-						<?php esc_html_e( 'One click in that email connects setup tips, live help, and updates to your webinars.', 'webinar-ignition' ); ?>
-					</p>
-					<p class="wi-optin-pending-hero__fine">
-						<?php esc_html_e( 'Product activity only, never participant data.', 'webinar-ignition' ); ?>
-					</p>
-				</div>
-
-				<div class="wi-optin-pending-body">
-				<?php if ( ! empty( $wi_fs_resend_message ) ) : ?>
-					<p class="wi-fs-resend-message" role="status">
-						<?php echo wp_kses_post( $wi_fs_resend_message ); ?>
-					</p>
+				<?php if ( function_exists( 'wi_optin_panel' ) ) : ?>
+					<?php
+					// Tobias 2026-11-13 (§10): dieselbe Flaeche wie im Assistenten und in der
+					// Verbinden-Karte, Inhalt aus dem Freemius-Optin, Senden ohne Seitenwechsel.
+					echo wi_optin_panel( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fertiges, escaped HTML aus UI/opt-in/wi-optin-panel.php.
+						array(
+							'place'     => 'banner',
+							'email'     => (string) $admin_email_raw,
+							'later'     => ! $wi_optin_overlay_mode,
+							'later_url' => (string) $dismiss_url,
+						)
+					);
+					?>
 				<?php endif; ?>
-
-				<form class="wi-optin-pending-form" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post">
-					<input type="hidden" name="action" value="wi_freemius_resend_confirmation">
-					<?php wp_nonce_field( 'wi_freemius_resend_confirmation' ); ?>
-					<label class="wi-optin-pending-label" for="wi_fs_resend_email">
-						<?php esc_html_e( 'Confirmation goes to this email — change it here if that inbox does not work', 'webinar-ignition' ); ?>
-					</label>
-					<input type="email" name="wi_fs_resend_email" id="wi_fs_resend_email" class="wi-optin-pending-input" value="<?php echo esc_attr( (string) $admin_email_raw ); ?>" required autocomplete="email" />
-					<p class="wi-optin-pending-hint">
-						<?php esc_html_e( 'Entering a different address also updates the WordPress admin email for this site, so your account stays correctly connected.', 'webinar-ignition' ); ?>
-					</p>
-					<button type="submit" class="btn btn-orange popup-btn-opt-in wi-i-confirmed wi-optin-pending-submit">
-						<?php esc_html_e( 'Resend confirmation email', 'webinar-ignition' ); ?>
-					</button>
-				</form>
-				</div>
 
 				<p class="wi-optin-pending-ps">
 					<?php
@@ -321,14 +339,6 @@ if ( webinarignition_fs()->is_anonymous() ) {
 					);
 					?>
 				</p>
-
-				<?php if ( ! $wi_optin_overlay_mode ) : ?>
-				<p class="wi-optin-pending-later">
-					<a href="<?php echo esc_url( $dismiss_url ); ?>">
-						<?php esc_html_e( "I'll confirm later", 'webinar-ignition' ); ?>
-					</a>
-				</p>
-				<?php endif; ?>
 			</div>
 		</div>
 

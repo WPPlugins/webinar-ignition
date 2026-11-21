@@ -121,7 +121,12 @@ if ( ! function_exists( 'wi_l10n_ensure' ) ) {
 			return '';
 		}
 		$net_budget--;
-		$resp = wp_remote_get( $url, array( 'timeout' => 5, 'redirection' => 3 ) );
+		// Frist 8 s statt 5 s (gemessen 14.11.2026 auf dem OLS-VPS /lab): der Relay antwortete
+		// dort in 5,18 s fuer 911 KB, das Plugin brach bei 5 s mit HTTP 000 ab und holte die
+		// deutsche Datei nie. Die Notbremse bleibt (hoechstens zwei Netzversuche je Anfrage,
+		// 20 s Sperre, 5 min negative Merkung), nur das eine Fenster ist gross genug fuer einen
+		// kalten Relay. wp.org wird dabei nie gefragt.
+		$resp = wp_remote_get( $url, array( 'timeout' => 8, 'redirection' => 3 ) );
 
 		delete_transient( $lock_key );
 

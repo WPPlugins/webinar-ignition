@@ -122,8 +122,9 @@ function wi_live_notif_would_send_now( $campaign, $num, $campaign_id = 0, $time 
 	}
 
 	if ( 3 === $num ) {
-		$offset = function_exists( 'wi_live_email_adaptive_offset_sec' ) ? wi_live_email_adaptive_offset_sec( (int) $campaign_id ) : 900;
-		return $time >= ( $notif_ts - $offset );
+		// Dieselbe Regel wie im Cron: die Live-Mail nicht vor dem Start (Tobias 2026-11-14).
+		$floor = ( null !== $wi_event_start_ts && (int) $wi_event_start_ts > 0 ) ? max( (int) $notif_ts, (int) $wi_event_start_ts ) : (int) $notif_ts;
+		return $time >= $floor;
 	}
 
 	if ( function_exists( 'wi_mail_notif_should_dispatch_now' ) ) {

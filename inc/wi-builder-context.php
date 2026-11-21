@@ -1838,6 +1838,26 @@ if ( ! function_exists( 'webinarignition_is_builder_editor_request' ) ) {
 		if ( isset( $_GET['op3editor'] ) && '1' === (string) wp_unslash( $_GET['op3editor'] ) ) {
 			return true;
 		}
+		// WordPress core post preview (get_preview_post_link: ?preview_id=&preview_nonce=) is the
+		// frame a page builder loads in its editor canvas. OptimizePress uses exactly that URL for
+		// the live editor, so without this case the participant funnel took the frame over and the
+		// builder reported "issue with your editor" (2026-11-14, Michael, thank-you page 437).
+		// WI's own dashboard preview uses ?preview=true, so the two stay distinguishable.
+		if ( ! empty( $_GET['preview_id'] ) && ! empty( $_GET['preview_nonce'] ) ) {
+			return true;
+		}
+		// Same canvas, other URL shape: WordPress preview links for a published page are just
+		// ?preview=true. The Referer names the editor (wp-admin post.php, the builder path, or the
+		// builder flag), while WI's dashboard preview comes from the dashboard page. Measured
+		// 2026-11-14: OptimizePress opens post.php?post=437&action=edit and loads
+		// ?preview=true&aiEnableCheckShortcode=true in the designer frame.
+		if ( isset( $_SERVER['HTTP_REFERER'] )
+			&& ( ! empty( $_GET['preview'] ) || ! empty( $_GET['op3editor'] ) ) ) {
+			$wi_builder_ref = (string) wp_unslash( $_SERVER['HTTP_REFERER'] );
+			if ( preg_match( '#/wp-admin/post(-new)?\.php|/op-builder|op3editor#', $wi_builder_ref ) ) {
+				return true;
+			}
+		}
 		if ( function_exists( 'wi_is_optimizepress_builder_request' ) && wi_is_optimizepress_builder_request() ) {
 			return true;
 		}
