@@ -6,8 +6,10 @@ function webinarignition_live_get_lead_by_email( $webinarId, $email, $is_protect
 	$table = $wpdb->prefix . 'webinarignition_leads';
 
 	if ( $is_protected ) {
-		// B2 (2026-11-24): only the legacy, derived hash is resolved from a typed e-mail; a random token never leaves by e-mail alone.
-		return $wpdb->get_row($wpdb->prepare( "SELECT hash_ID AS ID FROM {$table} WHERE email = %s AND app_id = %d AND hash_ID = SHA1(CONCAT(app_id, email))", $email, $webinarId ), OBJECT );
+		// B2 (2026-11-24): only a legacy, derived hash is resolved from a typed e-mail; a random
+		// token never leaves by e-mail alone. Both old formulas count (with and without the lead
+		// ID), but only for a row whose STORED hash really is that value (Nachpruefung 18:20).
+		return $wpdb->get_row($wpdb->prepare( "SELECT hash_ID AS ID FROM {$table} WHERE email = %s AND app_id = %d AND ( hash_ID = SHA1(CONCAT(app_id, email)) OR hash_ID = SHA1(CONCAT(app_id, email, ID)) )", $email, $webinarId ), OBJECT );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	} else {
 		return $wpdb->get_row( $wpdb->prepare( "SELECT ID FROM {$table} WHERE email = %s AND app_id = %d", $email, $webinarId ), OBJECT );

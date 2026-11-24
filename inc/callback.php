@@ -10197,9 +10197,18 @@ function webinarignition_update_webinar_lead_status(
             if ( 'replay' === $status_column ) {
                 $lead_status = 'watched_replay';
             }
-            $updated = $wpdb->update( $table_name, array(
+            $status_update = array(
                 $status_column => $status_column_value,
-            ), array(
+            );
+            // One truth (Nachpruefung 18:20): the same write also sets lead_status, so an
+            // attendance can no longer show event=Yes next to an empty status (or the reverse).
+            if ( 'event' === $status_column ) {
+                $current_status = ( isset( $data->lead_status ) ? strtolower( trim( (string) $data->lead_status ) ) : '' );
+                if ( '' === $current_status || 'no' === $current_status ) {
+                    $status_update['lead_status'] = 'attended';
+                }
+            }
+            $updated = $wpdb->update( $table_name, $status_update, array(
                 $id_column => $lead_id,
             ) );
             // Fresh attendance: seed the attended fingerprint meta so future shows can re-fire.
@@ -10323,15 +10332,29 @@ function webinarignition_delete_lead_by_id(  $lead_id, $webinar_type = 'auto'  )
  */
 function webinarignition_mark_lead_status(  $webinar_data, $lead, $status  ) {
     if ( !empty( $webinar_data ) && !empty( $lead ) ) {
+        // B2 (2026-11-24, Nachpruefung 18:20): a status is a WRITE, so the same rule as every
+        // other write path applies. An old, recomputable hash proves reading and confirming, not
+        // writing; without this check anyone who types a participant's e-mail could set the
+        // status through the room-join hook or the public attending endpoint.
+        if ( function_exists( 'wi_lead_write_hash_is_allowed' ) && !wi_lead_write_hash_is_allowed( $lead ) ) {
+            return false;
+        }
         $is_auto = webinarignition_is_auto( $webinar_data );
         global $wpdb;
         $leads_table = "{$wpdb->prefix}webinarignition_leads";
         if ( $is_auto ) {
             $leads_table .= '_evergreen';
         }
-        $wpdb->update( $leads_table, array(
+        $status_norm = strtolower( trim( (string) $status ) );
+        $update = array(
             'lead_status' => $status,
-        ), array(
+        );
+        // One truth for the console: a live attendance status must also raise the legacy event
+        // column, otherwise the detail row says attending while the event tile still says No.
+        if ( in_array( $status_norm, array('attending', 'attended', 'complete'), true ) ) {
+            $update['event'] = 'Yes';
+        }
+        $wpdb->update( $leads_table, $update, array(
             'ID'     => $lead->ID,
             'app_id' => $webinar_data->id,
         ) );

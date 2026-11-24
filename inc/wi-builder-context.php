@@ -731,7 +731,12 @@ if ( ! function_exists( 'wi_get_order_tracking_pixel_url' ) ) {
 		if ( ! $base || ! $id ) {
 			return '';
 		}
-		return esc_url( add_query_arg( 'trkorder', $id, $base ) );
+		// Signed since 4.28.14: the legacy trkorder link has no other proof, and without one it
+		// could mark a lead purchased for anyone who knows the campaign id.
+		$args = function_exists( 'wi_funnel_purchase_signed_order_args' )
+			? wi_funnel_purchase_signed_order_args( $id, $id )
+			: array( 'trkorder' => $id );
+		return esc_url( add_query_arg( $args, $base ) );
 	}
 }
 

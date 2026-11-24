@@ -4,11 +4,11 @@ Tags: live webinar, meeting, webinar, webinar registration, video conference, ev
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.28.13
+Stable tag: 4.28.17
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Free unlimited live, automated & evergreen webinars on your own site. 500 visitors, zero sales? Sell live, right in the room. WooCommerce ready, 26+ languages.
+Run unlimited live, automated and evergreen webinars on your own site. Sell live, right in the room. WooCommerce ready, 26+ languages.
 
 == Description ==
 
@@ -352,6 +352,12 @@ Emails from WebinarIgnition come in three kinds. Transactional emails (confirmat
 
 == CHANGELOG ==
 
+= 4.28.17, 24. November 2026 =
+
+* **An old participant link cannot be built from an email address.** Whoever does not hold the link does not get in through the address either.
+* **A campaign's purchase link carries a signature.** Only a signed call ties a purchase to a registration.
+* **"Attended" and a registration's status always show the same.**
+
 = 4.28.13, 24. November 2026 =
 
 **Security**
@@ -410,78 +416,3 @@ Emails from WebinarIgnition come in three kinds. Transactional emails (confirmat
 
 * **Voice input checks one capability instead of five.** The message names the cause, and the module shows a hint for your browser.
 * **27 voice cases pass in Chrome, Firefox and Safari.**
-
-= 4.28.2, 21 November 2026 =
-
-* **The built-in agent chat works again.** It no longer gets stuck at the fourth question.
-* **Opt-in improved.** The dead end is gone.
-
-= 4.28.1, 21 November 2026 =
-
-* **Three answers are free.** Ask the assistant before you connect anything.
-
-= 4.27.136, 12 November 2026 =
-
-* **The notice in the room can be closed again.** Its close button was hidden behind the content whenever the sound was on. It comes first now.
-* **The confirmation card names the address of the mail** and fills the resend field with it.
-* **White text stays readable on every filled surface.** Console tiles, status lines and tabs were unreadable in the active state.
-* **The page builder view speaks your language.** 46 of its texts are translated into 26 languages.
-* **A call to action that did not reach the room now shows up for the host.** Before, the change vanished without a word.
-
-= 4.27.125, 12 November 2026 =
-
-* **The assistant does the work.** It says what it helps with and executes, asks before it changes something, and reads code without dumping source at you. A start card with five sources replaces the empty field: your file, a link, your own page, your voice, an example.
-* **Connecting the site is one screen.** Without a connection the assistant shows one line and one button. The connect card stays in the chat as the last message, opens over the chat instead of navigating away, and names a state instead of a promise.
-* **Account, assistant and address list show the same state.** One source decides between connected, waiting for confirmation and disconnected, so card, rail and notice cannot disagree.
-* **The free answers are counted by the plugin itself.** Every answer costs once, three are free, and the field for name and email appears with the fourth question, not before.
-* **The webinar list is fast and searchable.** Twenty rows per page with search and paging. The list loads with one database query instead of forty, and the funnel numbers are computed once per request instead of three thousand times.
-* **Page builders keep their own frame.** Divi, Beaver, WPBakery, Bricks and Oxygen 6 are recognised, the editor keeps its preview, and the assistant names the field it changed instead of promising an edit that cannot apply. Where a builder strips the date fields, the page rebuilds them.
-* **The room and the console are readable and quiet.** White text on every filled surface, a scroll button above the call to action, a timezone you type instead of scroll, and duplicate sections that say which copy is meant.
-* **Registrant data stays with its owner.** A crafted id no longer reads another person's registration. Attendance counts only during the webinar and in the room itself, so a rehearsal stays beside the real numbers.
-* **Short links carry their channel.** A short link sends the source you chose as UTM, can be tested before it is created, and changes its destination without breaking the link.
-* **One-click downgrade in the plugin list**, for hosts who step back from premium to free without losing their data.
-
-= 4.26.2, 25 October 2026 =
-
-* **Who is in the room and how an evergreen series is spread are kept.** The assistant could lose both between two messages. It remembers them now.
-
-= 4.26.1, 25 October 2026 =
-
-* **A webinar built in the chat answers in seconds.** The campaign, its page and its settings are written at once, and the pages finish in the background.
-* **A card shows which step the build is on.** It names the running step out of seven. Once it has two steps measured, it says how long the rest takes.
-* **A second run creates no second page.** A build whose pages were lost runs again instead of reporting itself finished.
-* **The site keeps the channel you really came through.** Only a real channel name is written, and only the first one.
-
-= 4.25.1, 25 October 2026 =
-
-* **The ChatGPT button opens the entry, not an empty directory.** It points at the WebinarIgnition entry, and a host without the app gets a short first-contact screen.
-* **The assistant keeps who is in the room and how an evergreen series is spread.** Both used to be lost between two messages.
-
-= 4.24.1, 24 October 2026 =
-
-* **The card field on a paid webinar is readable again.** On a dark page it was 17 pixels tall with pale text, and the "Powered by Stripe" strip was a white block. It now sits in its own card with the amount, and a declined card says so where you can see it.
-* **The privacy checkbox is visible** on a dark registration page, lined up with the fields.
-* **"Quote" works on a phone.** The button appears while you mark text, sits above the input field, and names the agent reply the quote came from.
-
-= 4.24.0, 24 October 2026 =
-
-* **Changing a date no longer rewrites your texts.** Date, time and time zone are written on their own. Your registration page, your emails and the room follow, and every text stays as you wrote it.
-* **You see what a changed fact touches, and you decide what gets rewritten.** The assistant names the places, offers "Re-write the texts", and nothing is written until you pick and confirm.
-* **A note you gave the assistant can be removed or reworded**, one line at a time.
-* **The privacy line under the sign-up form can be changed** per webinar.
-* **Invitation texts are shown as a proposal first** and stored only when you approve them.
-* **Every change can be taken back**, several steps, with time, author and the changed text.
-* **Text inside a line can be changed, not only a whole block.** Only the marked part changes, and the rest of the line is verified to stand unchanged.
-
-= 4.20.01, 26 September 2026 =
-
-* **Activating or updating the plugin no longer starts a repeated page scan.** The scan runs once, in the background. No settings to change.
-
-= 4.20.00, 21 September 2026 =
-
-* **The assistant writes your thank-you and closed-replay copy.** It does it from your webinar's own facts, so the text matches the room it belongs to.
-* **Your colours follow you onto the site and into the mail**, and every page stays readable.
-
-= 4.13.68, 15 June 2026 =
-
-* **Late and fixed-date registrations, sidebar offers on a phone and instant access land where they belong.** Three paths on the participant side could fail, and they hold now. Nothing to change after updating.

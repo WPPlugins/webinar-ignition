@@ -893,13 +893,9 @@ wp_footer();
 			if (trackUrl) {
 				return "<img src='" + trackUrl + "' width='1' height='1' style='display:none;'>";
 			}
-			var url = $console.data('webinar-url') || window.webinarUrl || '';
-			var id = $console.data('webinar-id') || window.webinarId || '';
-			if (!url || !id) {
-				return translations.order_track_url_unavailable || 'Order tracking URL is not available yet. Save a registration page for this webinar first.';
-			}
-			var sep = url.indexOf('?') !== -1 ? '&' : '?';
-			return "<img src='" + url + sep + 'trkorder=' + id + "' width='1' height='1' style='display:none;'>";
+			// The order link needs the site's signature; a browser cannot compute it, so the
+			// server value above is the only way. Never print an unsigned legacy link.
+			return translations.order_track_url_unavailable || 'Order tracking URL is not available yet. Save a registration page for this webinar first.';
 		}
 		$(document).off('click.wiOrderCode').on('click.wiOrderCode', '#showtrackingcode', function (event) {
 			event.preventDefault();

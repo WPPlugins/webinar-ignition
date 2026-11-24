@@ -13,8 +13,15 @@ if ( ! defined( 'WI_LEAD_DISPLAY_BACKFILL_FLAG' ) ) {
 	define( 'WI_LEAD_DISPLAY_BACKFILL_FLAG', 'webinarignition_lead_display_backfill_v1' );
 }
 
+/*
+ * v2 (2026-11-24): v1 wrote SHA1(app_id, email) as an alias for EVERY row whose hash_ID differed,
+ * including rows with a random hash_ID. The alias lookup then resolved such a row for anyone who
+ * could compute that hash, and the room template put the real random token on the page. v2 only
+ * aliases derived hashes and prunes aliases that point at a random-hash row, so the flag is a new
+ * name: an install that finished v1 must run the corrected pass once.
+ */
 if ( ! defined( 'WI_LEAD_HASH_ALIAS_BACKFILL_FLAG' ) ) {
-	define( 'WI_LEAD_HASH_ALIAS_BACKFILL_FLAG', 'wi_lead_hash_alias_backfill_v1' );
+	define( 'WI_LEAD_HASH_ALIAS_BACKFILL_FLAG', 'wi_lead_hash_alias_backfill_v2' );
 }
 
 if ( ! defined( 'WI_LEAD_IDENTITY_BATCH_SIZE' ) ) {
@@ -92,7 +99,7 @@ if ( ! function_exists( 'wi_lead_hash_alias_lookup_lead_row' ) ) {
 		}
 		$lead_table = $wpdb->prefix . ( $is_evergreen ? 'webinarignition_leads_evergreen' : 'webinarignition_leads' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		return $wpdb->get_row(
+		$lead_row = $wpdb->get_row(
 			$wpdb->prepare(
 				"SELECT * FROM `{$lead_table}` WHERE ID = %d AND app_id = %d LIMIT 1",
 				absint( $alias_row->lead_id ),
@@ -100,6 +107,14 @@ if ( ! function_exists( 'wi_lead_hash_alias_lookup_lead_row' ) ) {
 			),
 			OBJECT
 		);
+		// The alias is the recomputable SHA1(app_id, email). It may only stand for a row whose
+		// OWN hash is derived too. A row with a random token has no legacy link to honour, and
+		// resolving it here would hand that token to anyone who types the e-mail address
+		// (Nachpruefung 2026-11-24, blockierend).
+		if ( ! is_object( $lead_row ) || ( function_exists( 'wi_lead_hash_is_derived' ) && ! wi_lead_hash_is_derived( $lead_row ) ) ) {
+			return null;
+		}
+		return $lead_row;
 	}
 }
 
@@ -111,6 +126,29 @@ if ( ! function_exists( 'wi_lead_identity_leads_table_name' ) ) {
 	function wi_lead_identity_leads_table_name( $evergreen = false ) {
 		global $wpdb;
 		return $wpdb->prefix . ( $evergreen ? 'webinarignition_leads_evergreen' : 'webinarignition_leads' );
+	}
+}
+
+if ( ! function_exists( 'wi_lead_identity_derived_hash_sql' ) ) {
+	/**
+	 * SQL condition: this lead row's hash_ID is a derived (recomputable) legacy token.
+	 *
+	 * The PHP twin is wi_lead_hash_is_derived(). Both live here and in LeadFunctions.php only;
+	 * every alias query uses this fragment so the alias table can never again hold an entry for a
+	 * random-hash row (the token would become readable from a typed e-mail).
+	 *
+	 * @param string $p Table alias of the leads table, e.g. 'l'.
+	 * @return string Parenthesised SQL condition, no user input.
+	 */
+	function wi_lead_identity_derived_hash_sql( $p = 'l' ) {
+		$p = preg_replace( '/[^a-zA-Z0-9_]/', '', (string) $p );
+		if ( '' === $p ) {
+			$p = 'l';
+		}
+		return "(
+			LOWER( {$p}.`hash_ID` ) = LOWER( SHA1( CONCAT( {$p}.`app_id`, {$p}.`email`, {$p}.`ID` ) ) )
+			OR LOWER( {$p}.`hash_ID` ) = LOWER( SHA1( CONCAT( {$p}.`app_id`, {$p}.`email` ) ) )
+		)";
 	}
 }
 
@@ -191,7 +229,10 @@ if ( ! function_exists( 'wi_lead_identity_backfill_hash_alias_batch' ) ) {
 		}
 		$lead_table = wi_lead_identity_leads_table_name( $evergreen );
 		$limit      = (int) WI_LEAD_IDENTITY_BATCH_SIZE;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$derived    = wi_lead_identity_derived_hash_sql( 'l' );
+		// Table names are the plugin prefix plus fixed slugs, never input; the alias column is a
+		// value in %s. Same exception the other lead queries in this file carry.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$inserted = $wpdb->query(
 			$wpdb->prepare(
 				"INSERT IGNORE INTO `{$alias_table}` (app_id, lead_id, hash_alias, alias_type)
@@ -199,6 +240,7 @@ if ( ! function_exists( 'wi_lead_identity_backfill_hash_alias_batch' ) ) {
 				FROM `{$lead_table}` l
 				WHERE l.email IS NOT NULL AND l.email != ''
 				AND l.hash_ID IS NOT NULL AND l.hash_ID != ''
+				AND {$derived}
 				AND LOWER(SHA1(CONCAT(l.app_id, l.email))) != LOWER(l.hash_ID)
 				AND NOT EXISTS (
 					SELECT 1 FROM `{$alias_table}` a
@@ -211,6 +253,7 @@ if ( ! function_exists( 'wi_lead_identity_backfill_hash_alias_batch' ) ) {
 				$limit
 			)
 		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		if ( false === $inserted ) {
 			return 0;
 		}
@@ -234,6 +277,85 @@ if ( ! function_exists( 'wi_lead_identity_backfill_display_is_done' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_lead_identity_prune_hash_alias_batch' ) ) {
+	/**
+	 * Remove aliases that point at no row at all, or at rows whose hash_ID is NOT derived.
+	 *
+	 * v1 left such rows behind; while an alias exists, wi_lead_hash_alias_lookup_lead_row()
+	 * resolves the row from a value anyone can compute from campaign id plus e-mail. The
+	 * lookup itself now refuses those rows as well; this pass removes the stale data so the
+	 * table again means exactly "a legacy derived token for an old row".
+	 *
+	 * The alias row does not record live or evergreen, and both tables number their rows from 1,
+	 * so the alias survives when EITHER table holds a derived row for that id and campaign.
+	 *
+	 * @return int Rows deleted this batch.
+	 */
+	function wi_lead_identity_prune_hash_alias_batch() {
+		global $wpdb;
+		$alias_table = wi_lead_identity_hash_alias_table_name();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $alias_table ) ) !== $alias_table ) {
+			return 0;
+		}
+		$live_table = wi_lead_identity_leads_table_name( false );
+		$auto_table = wi_lead_identity_leads_table_name( true );
+		$limit      = (int) WI_LEAD_IDENTITY_BATCH_SIZE;
+		$derived_l  = wi_lead_identity_derived_hash_sql( 'l' );
+		$derived_e  = wi_lead_identity_derived_hash_sql( 'e' );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// A multi-table DELETE takes no LIMIT (MariaDB, measured 2026-11-24: syntax error near
+		// "LIMIT 300"), so the batch first picks the ids and then deletes exactly those.
+		$deleted = $wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM `{$alias_table}` WHERE id IN (
+					SELECT id FROM (
+						SELECT a.id AS id
+						FROM `{$alias_table}` a
+						LEFT JOIN `{$live_table}` l ON l.ID = a.lead_id AND l.app_id = a.app_id
+						LEFT JOIN `{$auto_table}` e ON e.ID = a.lead_id AND e.app_id = a.app_id
+						WHERE ( l.ID IS NULL OR l.`hash_ID` IS NULL OR l.`hash_ID` = '' OR NOT {$derived_l} )
+						AND ( e.ID IS NULL OR e.`hash_ID` IS NULL OR e.`hash_ID` = '' OR NOT {$derived_e} )
+						ORDER BY a.id ASC
+						LIMIT %d
+					) AS stale_alias
+				)",
+				$limit
+			)
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return false === $deleted ? 0 : (int) $deleted;
+	}
+}
+
+if ( ! function_exists( 'wi_lead_identity_prune_hash_alias_is_done' ) ) {
+	/**
+	 * @return bool True when no stale alias is left.
+	 */
+	function wi_lead_identity_prune_hash_alias_is_done() {
+		global $wpdb;
+		$alias_table = wi_lead_identity_hash_alias_table_name();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $alias_table ) ) !== $alias_table ) {
+			return true;
+		}
+		$live_table = wi_lead_identity_leads_table_name( false );
+		$auto_table = wi_lead_identity_leads_table_name( true );
+		$derived_l  = wi_lead_identity_derived_hash_sql( 'l' );
+		$derived_e  = wi_lead_identity_derived_hash_sql( 'e' );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$remaining = (int) $wpdb->get_var(
+			"SELECT COUNT(*) FROM `{$alias_table}` a
+			LEFT JOIN `{$live_table}` l ON l.ID = a.lead_id AND l.app_id = a.app_id
+			LEFT JOIN `{$auto_table}` e ON e.ID = a.lead_id AND e.app_id = a.app_id
+			WHERE ( l.ID IS NULL OR l.`hash_ID` IS NULL OR l.`hash_ID` = '' OR NOT {$derived_l} )
+			AND ( e.ID IS NULL OR e.`hash_ID` IS NULL OR e.`hash_ID` = '' OR NOT {$derived_e} )"
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return $remaining < 1;
+	}
+}
+
 if ( ! function_exists( 'wi_lead_identity_backfill_hash_alias_is_done' ) ) {
 	/**
 	 * @param bool $evergreen Table.
@@ -243,11 +365,13 @@ if ( ! function_exists( 'wi_lead_identity_backfill_hash_alias_is_done' ) ) {
 		global $wpdb;
 		$alias_table = wi_lead_identity_hash_alias_table_name();
 		$lead_table  = wi_lead_identity_leads_table_name( $evergreen );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$derived     = wi_lead_identity_derived_hash_sql( 'l' );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$remaining = (int) $wpdb->get_var(
 			"SELECT COUNT(*) FROM `{$lead_table}` l
 			WHERE l.email IS NOT NULL AND l.email != ''
 			AND l.hash_ID IS NOT NULL AND l.hash_ID != ''
+			AND {$derived}
 			AND LOWER(SHA1(CONCAT(l.app_id, l.email))) != LOWER(l.hash_ID)
 			AND NOT EXISTS (
 				SELECT 1 FROM `{$alias_table}` a
@@ -255,6 +379,7 @@ if ( ! function_exists( 'wi_lead_identity_backfill_hash_alias_is_done' ) ) {
 				AND a.hash_alias = LOWER(SHA1(CONCAT(l.app_id, l.email)))
 			)"
 		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		return $remaining < 1;
 	}
 }
@@ -273,6 +398,33 @@ if ( ! function_exists( 'wi_lead_identity_migration_run_tick' ) ) {
 				'done'  => true,
 			);
 		}
+		// Security first (2026-11-24): the alias cleanup must not wait behind the display backfill.
+		// The display phase can stay unfinished forever (a row whose e-mail cannot be recovered),
+		// and v1 sat behind exactly that wall, so its aliases were never looked at again.
+		if ( ! get_option( WI_LEAD_HASH_ALIAS_BACKFILL_FLAG ) || $force ) {
+			if ( ! wi_lead_identity_prune_hash_alias_is_done() ) {
+				wi_lead_identity_prune_hash_alias_batch();
+				return array(
+					'phase' => 'alias_prune',
+					'done'  => false,
+				);
+			}
+			if ( ! wi_lead_identity_backfill_hash_alias_is_done( false ) ) {
+				wi_lead_identity_backfill_hash_alias_batch( false );
+				return array(
+					'phase' => 'alias_live',
+					'done'  => false,
+				);
+			}
+			if ( ! wi_lead_identity_backfill_hash_alias_is_done( true ) ) {
+				wi_lead_identity_backfill_hash_alias_batch( true );
+				return array(
+					'phase' => 'alias_evergreen',
+					'done'  => false,
+				);
+			}
+			update_option( WI_LEAD_HASH_ALIAS_BACKFILL_FLAG, time(), false );
+		}
 		if ( ! get_option( WI_LEAD_DISPLAY_BACKFILL_FLAG ) || $force ) {
 			if ( ! wi_lead_identity_backfill_display_is_done( false ) ) {
 				wi_lead_identity_backfill_display_batch( false );
@@ -289,23 +441,6 @@ if ( ! function_exists( 'wi_lead_identity_migration_run_tick' ) ) {
 				);
 			}
 			update_option( WI_LEAD_DISPLAY_BACKFILL_FLAG, time(), false );
-		}
-		if ( ! get_option( WI_LEAD_HASH_ALIAS_BACKFILL_FLAG ) || $force ) {
-			if ( ! wi_lead_identity_backfill_hash_alias_is_done( false ) ) {
-				wi_lead_identity_backfill_hash_alias_batch( false );
-				return array(
-					'phase' => 'alias_live',
-					'done'  => false,
-				);
-			}
-			if ( ! wi_lead_identity_backfill_hash_alias_is_done( true ) ) {
-				wi_lead_identity_backfill_hash_alias_batch( true );
-				return array(
-					'phase' => 'alias_evergreen',
-					'done'  => false,
-				);
-			}
-			update_option( WI_LEAD_HASH_ALIAS_BACKFILL_FLAG, time(), false );
 		}
 		return array(
 			'phase' => 'complete',
@@ -461,6 +596,24 @@ if ( ! function_exists( 'wi_lead_hash_alias_upsert' ) ) {
 		$lead_id    = absint( $lead_id );
 		$hash_alias = strtolower( trim( (string) $hash_alias ) );
 		if ( $app_id < 1 || $lead_id < 1 || 40 !== strlen( $hash_alias ) ) {
+			return;
+		}
+		// Same rule as the lookup: an alias only stands for a row whose own hash is derived.
+		// An alias on a random-token row would publish that token to anyone who types the e-mail.
+		$candidate = null;
+		foreach ( array( 'webinarignition_leads', 'webinarignition_leads_evergreen' ) as $slug ) {
+			$table = $wpdb->prefix . $slug;
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$row = $wpdb->get_row(
+				$wpdb->prepare( "SELECT * FROM `{$table}` WHERE ID = %d AND app_id = %d LIMIT 1", $lead_id, $app_id ),
+				OBJECT
+			);
+			if ( is_object( $row ) ) {
+				$candidate = $row;
+				break;
+			}
+		}
+		if ( ! is_object( $candidate ) || ( function_exists( 'wi_lead_hash_is_derived' ) && ! wi_lead_hash_is_derived( $candidate ) ) ) {
 			return;
 		}
 		if ( function_exists( 'wi_lead_identity_create_hash_alias_table' ) ) {

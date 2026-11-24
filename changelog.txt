@@ -1,3 +1,9 @@
+= 4.28.17 =
+
+* Sicherheit: Ein alter Teilnehmerlink lässt sich nicht mehr aus einer E-Mail-Adresse herleiten. Wer den Link nicht hat, kommt auch über die Adresse nicht an den Zugang.
+* Sicherheit: Der Kauf-Link einer Kampagne trägt jetzt eine Signatur. Nur ein signierter Aufruf ordnet den Kauf einer Anmeldung zu.
+* "Teilgenommen" und der Status einer Anmeldung zeigen jetzt immer dasselbe.
+
 = 4.28.13 =
 
 * Sicherheit: Ein alter Teilnehmerlink ändert eine Anmeldung nur noch im eigenen Browser. Ohne diesen Browser entsteht eine zweite Anmeldung.

@@ -48,6 +48,39 @@ function wi_funnel_purchase_pixel_url( $webinar_id = 0 ) {
 }
 
 /**
+ * Signature for a legacy order-tracking link (?trkorder=…&id=…).
+ *
+ * B2 (2026-11-24): the legacy link carried no proof at all. Anyone could send
+ * `?trkorder=<id or hash>&id=<campaign>` and mark a lead as purchased (trk2 = Yes) or bump the
+ * purchased statistic. The value itself is not secret — the campaign id stands on the page — so
+ * the link now needs a signature only the site can produce.
+ *
+ * @param string|int $trkorder   Value of the trkorder parameter, as it travels in the URL.
+ * @param int        $webinar_id Campaign id the link belongs to.
+ * @return string 12 hex characters.
+ */
+function wi_funnel_purchase_order_hmac( $trkorder, $webinar_id = 0 ) {
+	return substr( hash_hmac( 'sha256', 'trkorder|' . absint( $webinar_id ) . '|' . (string) $trkorder, wp_salt( 'auth' ) ), 0, 12 );
+}
+
+/**
+ * Query args of a signed legacy order-tracking link.
+ *
+ * @param string|int $trkorder   Order-tracking value (campaign id in the console link).
+ * @param int        $webinar_id Campaign id the link belongs to.
+ * @return array<string,string|int>
+ */
+function wi_funnel_purchase_signed_order_args( $trkorder, $webinar_id = 0 ) {
+	$trkorder   = (string) $trkorder;
+	$webinar_id = absint( $webinar_id );
+	return array(
+		'trkorder' => $trkorder,
+		'id'       => $webinar_id,
+		's'        => wi_funnel_purchase_order_hmac( $trkorder, $webinar_id ),
+	);
+}
+
+/**
  * Resolve the leads table for a campaign (evergreen vs live), or '' if the campaign is gone.
  *
  * @param int $webinar_id Campaign ID.
@@ -324,7 +357,9 @@ function wi_funnel_purchase_router() {
 		wi_funnel_purchase_serve_gif();
 	}
 
-	// Legacy top-level ?trkorder={lead}[&id={campaign}] — server-side, no JS/nonce.
+	// Legacy top-level ?trkorder={lead}[&id={campaign}] — server-side, no JS/nonce. Signed since
+	// 4.28.14: without the s= value the link writes nothing, so a forged or reprinted old link
+	// can no longer set trk2 on a lead row or inflate the purchased statistic.
 	if ( isset( $_GET['trkorder'] ) && '' !== $_GET['trkorder'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$lid = sanitize_text_field( wp_unslash( $_GET['trkorder'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$wid = 0;
@@ -333,8 +368,13 @@ function wi_funnel_purchase_router() {
 		} elseif ( isset( $_GET['wid'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			$wid = absint( $_GET['wid'] );
 		}
+		$trk_sig = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$trk_ok  = ( '' !== $trk_sig ) && hash_equals( wi_funnel_purchase_order_hmac( $lid, $wid ), $trk_sig );
 		if ( ! wi_funnel_purchase_rate_limited( $wid ) ) {
-			wi_funnel_purchase_record( $wid, $lid );
+			// A snippet a host pasted before 4.28.17 carries no signature. It must not touch a
+			// lead row, but the purchase itself still happened, so an unsigned call counts as
+			// unattributed instead of vanishing from the numbers (measured decision 2026-11-24).
+			wi_funnel_purchase_record( $wid, $trk_ok ? $lid : '' );
 		}
 	}
 
