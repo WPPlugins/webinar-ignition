@@ -280,7 +280,7 @@ function wi_prompter_relay_error_message( $error ) {
  * @return array<string,string>
  */
 function wi_prompter_strings() {
-	return array(
+	$strings = array(
 		// BEIRAT-DHH + BEIRAT-FRAGEN (Tobias 2026-07-30, "so einfach wie moeglich, der Koeder muss
 		// dem Fisch schmecken, nicht dem Angler"): headline+subhead say what happens, in one line
 		// each — no more "deserves an audience" abstraction before a single question was asked.
@@ -340,6 +340,10 @@ function wi_prompter_strings() {
 		'mic_method_realtime'         => __( 'OpenAI Realtime', 'wi-prompter' ),
 		'mic_method_realtime_hint'    => __( 'Not turned on yet — waiting for spam protection to be finished.', 'wi-prompter' ),
 		'mic_method_realtime_reason'  => __( 'not set up yet', 'wi-prompter' ),
+		// S3 (Plan ~/.opencode/plan/spracheingabe.md, §0/§5a): die sieben Saetze je Ursache werden
+		// unten aus DER einen Quelle (inc/wi-voice-input.php) eingesetzt, nicht hier wiederholt.
+		// Grund (gemessen 21.11.2026): die Domain 'wi-prompter' hat keine eigenen .mo-Dateien, die
+		// 14 msgids blieben darum in jeder Sprache englisch, waehrend die Seite schon uebersetzt war.
 		// E-032/E-033 (Tobias 2026-07-31): plain language, no jargon — "it only listens for one
 		// language at a time"; the added half-sentence keeps it from being mistaken for the
 		// page's own language. Doubles as the caption's own tooltip (see wi-prompter.js
@@ -1282,6 +1286,19 @@ function wi_prompter_strings() {
 		'durationUnit'        => function_exists( 'wi_agent_fact_duration_units' ) ? wi_agent_fact_duration_units() : array( 'de' => 'Minuten', 'en' => 'minutes' ),
 		'languageNames'       => function_exists( 'wi_agent_fact_language_names' ) ? wi_agent_fact_language_names() : array( 'de' => 'Deutsch', 'en' => 'English' ),
 	);
+
+	// S3/S4 (Plan spracheingabe.md): Grund und Handgriff je Ursache aus der einen Quelle. Die
+	// Zuordnung entscheidet assets/wi-voice-input.js (wiVoice.guide()); hier reisen nur die
+	// Saetze, unter den Schluesseln, die wi-prompter.js liest (mic_cause_<id>).
+	if ( function_exists( 'wi_voice_input_hint_strings' ) ) {
+		foreach ( wi_voice_input_hint_strings() as $wi_cause => $wi_pair ) {
+			$wi_key = 'mic_cause_' . str_replace( '-', '_', (string) $wi_cause );
+			$strings[ $wi_key ]          = isset( $wi_pair['reason'] ) ? $wi_pair['reason'] : '';
+			$strings[ $wi_key . '_action' ] = isset( $wi_pair['action'] ) ? $wi_pair['action'] : '';
+		}
+	}
+
+	return $strings;
 }
 
 /**
@@ -2275,6 +2292,11 @@ function wi_prompter_shortcode( $atts ) {
 		wp_enqueue_script( 'wi-prompter-turnstile', 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', array(), null, true );
 		$js_deps[] = 'wi-prompter-turnstile';
 	}
+	// S3 (Plan spracheingabe.md): das gemeinsame Modul entscheidet, welche Methode hier vor dem
+	// Klick geht, und nennt sonst den Grund. Es laeuft vor dem Prompter-Skript.
+	if ( function_exists( 'wi_voice_input_enqueue' ) ) {
+		$js_deps[] = wi_voice_input_enqueue();
+	}
 	wp_enqueue_script( 'wi-prompter', plugins_url( 'wi-prompter.js', __FILE__ ), $js_deps, WI_PROMPTER_VERSION, true );
 	wp_localize_script(
 		'wi-prompter',
@@ -2746,7 +2768,12 @@ function wi_prompter_shortcode( $atts ) {
 			.wip-mic-menu[hidden]{display:none;}
 			.wip-mic-menu__head{margin:0 0 4px;padding:2px 8px 4px;font-size:11px;line-height:1.3;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:#646970;}
 			.wip-mic-menu__method{display:block;}
+			/* S4: eine gesperrte Methode ohne Grund verschwindet (JS setzt hidden); das
+			   display:block oben ueberstimmt das Attribut, darum diese Regel. */
+			.wip-mic-menu__method[hidden]{display:none;}
 			.wip-mic-menu__method.is-unavailable .wip-mic-menu__label{opacity:.5;}
+			/* S3: Grund und Handgriff der gesperrten Methode, unter ihrer Zeile. */
+			.wip-mic-menu__reason:not([hidden]){display:block;padding:0 8px 6px 30px;font-size:11px;line-height:1.35;color:#646970;}
 			.wip-mic-menu__method-btn{display:flex;align-items:center;gap:6px;width:100%;padding:7px 8px;border:0;border-radius:6px;background:transparent;color:#1d2327;font-size:13px;line-height:1.35;text-align:left;cursor:pointer;}
 			.wip-mic-menu__method-btn:hover,.wip-mic-menu__method-btn[aria-expanded="true"]{background:#f0f6fc;}
 			.wip-mic-menu__check{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex:0 0 16px;color:#2271b1;font-size:14px;line-height:1;}
@@ -3899,6 +3926,8 @@ function wi_prompter_shortcode( $atts ) {
 										</button>
 <?php endforeach; ?>
 									</div>
+									<?php /* S3: Grund und Handgriff, VOR dem Klick gefuellt von wi-prompter.js (wipApplyVoiceGuide). */ ?>
+									<span class="wip-mic-menu__reason" role="status" hidden></span>
 								</div>
 								<div class="wip-mic-menu__method" data-method="record">
 									<button type="button" class="wip-mic-menu__method-btn" data-method="record" aria-expanded="false" title="<?php echo esc_attr( $s['mic_method_record_hint'] ); ?>" data-i18n-attr="title:mic_method_record_hint">
@@ -3917,6 +3946,8 @@ function wi_prompter_shortcode( $atts ) {
 										</button>
 <?php endforeach; ?>
 									</div>
+									<?php /* S3: Grund und Handgriff, VOR dem Klick gefuellt von wi-prompter.js (wipApplyVoiceGuide). */ ?>
+									<span class="wip-mic-menu__reason" role="status" hidden></span>
 								</div>
 							</div>
 							<!-- OpenAI Realtime: deliberately NOT rendered — it is not set up on the public

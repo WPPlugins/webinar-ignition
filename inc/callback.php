@@ -392,7 +392,25 @@ function webinarignition_add_lead_callback() {
     $lead = $wpdb->get_row( $wpdb->prepare( "SELECT ID, hash_ID, trk2, utm_source FROM {$table_db_name} WHERE email = %s AND app_id = %d", $post_input['email'], $post_input['id'] ) );
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery
     $wi_reuse_lead = false;
+    // Identity gate (2026-11-24, Scanner-Befund webinarignition_add_lead): die Zeile wird ueber
+    // die GETIPPTE E-Mail gefunden, und das beweist nichts. Reuse, Delete und das Aufheben eines
+    // Abmelde-Vermerks brauchen jetzt einen Nachweis, dass die Zeile diesem Besucher gehoert:
+    // die Anfrage-Kennung, die genau auf diese Zeile fuehrt (40-Hex-Hash, oder Zahl plus Kampagne
+    // aus dem eigenen signierten Cookie), oder das eigene signierte Kampagnen-Cookie mit dieser
+    // Zeile. Ohne Nachweis bleibt die Zeile unveraendert, und die Anmeldung wird eine eigene Zeile.
+    $wi_own_lead_row = null;
     if ( $lead ) {
+        $wi_lid_raw = ( function_exists( 'wi_lead_request_lid_value' ) ? wi_lead_request_lid_value() : '' );
+        $wi_own_lead_row = ( '' !== $wi_lid_raw && function_exists( 'wi_lead_own_row_from_request_lid' ) ? wi_lead_own_row_from_request_lid( $wi_lid_raw, $table_db_name ) : null );
+    }
+    $wi_row_is_own = false;
+    if ( $lead ) {
+        $wi_lead_row_id = (int) $lead->ID;
+        $wi_own_row_id = ( is_object( $wi_own_lead_row ) ? (int) $wi_own_lead_row->ID : 0 );
+        $wi_campaign_id = (int) $post_input['id'];
+        $wi_row_is_own = 0 !== $wi_own_row_id && $wi_own_row_id === $wi_lead_row_id || function_exists( 'wi_lead_row_matches_own_cookie' ) && wi_lead_row_matches_own_cookie( $wi_lead_row_id, $wi_campaign_id );
+    }
+    if ( $lead && $wi_row_is_own ) {
         $is_unsubscribed_to_all = update_option( 'lead_data_restricted_mails' . $post_input['email'], false );
         $webinar_restricted_emails = get_option( 'webinar_data_restricted_mails' . $post_input['id'], array() );
         if ( in_array( $post_input['email'], $webinar_restricted_emails ) ) {
@@ -861,12 +879,24 @@ function webinarignition_add_lead_auto_callback() {
     }
     // P0b Single-Lead: reuse existing evergreen lead (stable hash_ID/trk2) instead of delete when guarded.
     $wi_reuse_eg_lead = null;
+    $wi_eg_row_is_own = false;
     if ( !empty( $webinar_data ) ) {
         global $wpdb;
         $wi_eg_lead_table = $wpdb->prefix . 'webinarignition_leads_evergreen';
         $wi_eg_existing = $wpdb->get_row( $wpdb->prepare( "SELECT ID, hash_ID, trk2, utm_source FROM {$wi_eg_lead_table} WHERE app_id = %d AND email = %s", intval( $post_input['id'] ), $post_input['email'] ) );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         if ( $wi_eg_existing ) {
+            // Identitaets-Tor, gleiche Klasse wie webinarignition_add_lead: die getippte E-Mail
+            // beweist nichts. Ohne eigene Anfrage-Kennung und ohne eigenes signiertes Cookie
+            // bleibt die fremde Zeile stehen (kein Reuse, kein Delete, kein Abmelde-Aufheben),
+            // und die Anmeldung wird eine eigene Zeile.
+            $wi_eg_lid_raw = ( function_exists( 'wi_lead_request_lid_value' ) ? wi_lead_request_lid_value() : '' );
+            $wi_eg_own_row = ( '' !== $wi_eg_lid_raw && function_exists( 'wi_lead_own_row_from_request_lid' ) ? wi_lead_own_row_from_request_lid( $wi_eg_lid_raw, $wi_eg_lead_table ) : null );
+            $wi_eg_row_id = (int) $wi_eg_existing->ID;
+            $wi_eg_own_row_id = ( is_object( $wi_eg_own_row ) ? (int) $wi_eg_own_row->ID : 0 );
+            $wi_eg_row_is_own = 0 !== $wi_eg_own_row_id && $wi_eg_own_row_id === $wi_eg_row_id || function_exists( 'wi_lead_row_matches_own_cookie' ) && wi_lead_row_matches_own_cookie( $wi_eg_row_id, (int) $post_input['id'] );
+        }
+        if ( $wi_eg_existing && $wi_eg_row_is_own ) {
             if ( wi_single_lead_should_reuse_existing( $webinar_data, $wi_eg_existing ) ) {
                 $wi_reuse_eg_lead = $wi_eg_existing;
                 // #B1-R2: re-arm the per-lead mail dedup so the admin notice fires again on this
@@ -1071,14 +1101,16 @@ function webinarignition_add_lead_auto_callback() {
             ), 500 );
         }
     }
-    $is_unsubscribed_to_all = update_option( 'lead_data_restricted_mails' . $post_input['email'], false );
-    $webinar_restricted_emails = get_option( 'webinar_data_restricted_mails' . $post_input['id'], array() );
-    if ( in_array( $post_input['email'], $webinar_restricted_emails ) ) {
-        $key = array_search( $post_input['email'], $webinar_restricted_emails );
-        if ( $key !== false ) {
-            unset($webinar_restricted_emails[$key]);
+    if ( $wi_eg_row_is_own ) {
+        $is_unsubscribed_to_all = update_option( 'lead_data_restricted_mails' . $post_input['email'], false );
+        $webinar_restricted_emails = get_option( 'webinar_data_restricted_mails' . $post_input['id'], array() );
+        if ( in_array( $post_input['email'], $webinar_restricted_emails ) ) {
+            $key = array_search( $post_input['email'], $webinar_restricted_emails );
+            if ( $key !== false ) {
+                unset($webinar_restricted_emails[$key]);
+            }
+            update_option( 'webinar_data_restricted_mails' . $post_input['id'], $webinar_restricted_emails );
         }
-        update_option( 'webinar_data_restricted_mails' . $post_input['id'], $webinar_restricted_emails );
     }
     $out = (int) $wi_eg_insert['lead_id'];
     $hash_ID = $wi_eg_insert['hash_ID'];
@@ -1676,7 +1708,22 @@ if ( !function_exists( 'wi_add_lead_auto_reg_core' ) ) {
         $lead = $wpdb->get_row( $wpdb->prepare( "SELECT ID, hash_ID, trk2, utm_source FROM {$table_db_name} WHERE email = %s AND app_id = %d", $email, $app_id ) );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         $wi_reuse_lead = false;
+        // Identitaets-Tor, gleiche Klasse wie webinarignition_add_lead: die getippte E-Mail beweist
+        // nichts. Ohne eigene Anfrage-Kennung und ohne eigenes signiertes Cookie bleibt die fremde
+        // Zeile stehen (kein Reuse, kein Delete, kein Abmelde-Aufheben), die Anmeldung wird eine
+        // eigene Zeile.
+        $wi_own_lead_row = null;
         if ( $lead ) {
+            $wi_lid_raw = ( function_exists( 'wi_lead_request_lid_value' ) ? wi_lead_request_lid_value() : '' );
+            $wi_own_lead_row = ( '' !== $wi_lid_raw && function_exists( 'wi_lead_own_row_from_request_lid' ) ? wi_lead_own_row_from_request_lid( $wi_lid_raw, $table_db_name ) : null );
+        }
+        $wi_row_is_own = false;
+        if ( $lead ) {
+            $wi_lead_row_id = (int) $lead->ID;
+            $wi_own_row_id = ( is_object( $wi_own_lead_row ) ? (int) $wi_own_lead_row->ID : 0 );
+            $wi_row_is_own = 0 !== $wi_own_row_id && $wi_own_row_id === $wi_lead_row_id || function_exists( 'wi_lead_row_matches_own_cookie' ) && wi_lead_row_matches_own_cookie( $wi_lead_row_id, (int) $app_id );
+        }
+        if ( $lead && $wi_row_is_own ) {
             $is_unsubscribed_to_all = update_option( 'lead_data_restricted_mails' . $email, false );
             $webinar_restricted_emails = get_option( 'webinar_data_restricted_mails' . $app_id, array() );
             if ( in_array( $email, $webinar_restricted_emails ) ) {
@@ -10487,9 +10534,26 @@ function webinarignition_mark_lead_complete() {
 add_action( 'wp_ajax_nopriv_webinarignition_lead_mark_complete', 'webinarignition_mark_lead_complete' );
 add_action( 'wp_ajax_webinarignition_lead_mark_complete', 'webinarignition_mark_lead_complete' );
 // Bump CTA iframe version so all clients reload iframe via polling
-add_action( 'wp_ajax_nopriv_webinarignition_bump_cta_version', 'webinarignition_bump_cta_version' );
 add_action( 'wp_ajax_webinarignition_bump_cta_version', 'webinarignition_bump_cta_version' );
 function webinarignition_bump_cta_version() {
+    // #AS (2026-11-23): this was `wp_ajax_nopriv_` with only a nonce in front of it, so any
+    // visitor of any registration page could raise the CTA version of any campaign and empty
+    // the cart of everybody in that room. Only the host console reloads a CTA, so only the host
+    // console may bump it. The participant side polls `webinarignition_cta_last_changed`, it
+    // never calls this action.
+    //
+    // `wi_current_user_can_live_host_controls()` lives in wi-frontend-functions.php, which an AJAX
+    // request never loads (measured: the fallback gave a host 403 and broke his own CTA button).
+    // The role is checked here and the campaign list right after the record is read.
+    $wi_bump_user = wp_get_current_user();
+    $wi_bump_roles = (array) $wi_bump_user->roles;
+    $wi_bump_admin = user_can( $wi_bump_user, 'manage_options' );
+    if ( !$wi_bump_admin && !in_array( 'webinarignition_host', $wi_bump_roles, true ) ) {
+        wp_send_json_error( array(
+            'message' => 'Insufficient permissions',
+        ), 403 );
+        wp_die();
+    }
     if ( !isset( $_POST['security'] ) || !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ) ), 'webinarignition_ajax_nonce' ) ) {
         wp_send_json_error( array(
             'message' => 'Invalid security token',
@@ -10512,6 +10576,13 @@ function webinarignition_bump_cta_version() {
         wp_send_json_error( array(
             'message' => 'CTA not found',
         ), 404 );
+        wp_die();
+    }
+    // A host may reload only the CTA of a campaign that lists him. Admin above, list here.
+    if ( !$wi_bump_admin && !wi_campaign_lists_user( $results, $wi_bump_user->user_email, 'host' ) ) {
+        wp_send_json_error( array(
+            'message' => 'Insufficient permissions',
+        ), 403 );
         wp_die();
     }
     $current_ver = ( isset( $results->live_ctas[$cta_id]['iframe_ver'] ) ? intval( $results->live_ctas[$cta_id]['iframe_ver'] ) : 0 );

@@ -251,6 +251,12 @@ function wi_ai_relay_token_get( $force_refresh = false ) {
 	if ( ! wi_ai_relay_auth_enabled() ) {
 		return '';
 	}
+	// OPTIN-49: der Widerruf steht an der Tuer, nicht in einer Anzeige. Kein Token heisst
+	// keine Modellantwort, an keiner KI-Flaeche. Nur lesen und leer zurueckgeben, nichts
+	// loeschen: der Lesepfad schreibt keinen Zustand.
+	if ( function_exists( 'wi_agent_site_connection_state' ) && 'opted_out' === wi_agent_site_connection_state() ) {
+		return '';
+	}
 
 	$identity = wi_ai_relay_token_identity();
 	// Die anonyme Kennung gehoert zum Token: der Relay bucht das freie Kontingent auf die
@@ -496,10 +502,19 @@ function wi_ai_relay_gate_clear_if_connected() {
 	if ( ! function_exists( 'wi_agent_site_is_verified' ) && wi_ai_relay_install_id() <= 0 && '' === wi_ai_relay_license_key() ) {
 		return false;
 	}
+	// OPTIN-40 (22.11.2026): eine unbestaetigte Adresse ist kein ueberholter Grund. Ein
+	// Lizenzschluessel macht die Seite `verified`, die Adresse aber nicht bestaetigt; dieser
+	// Zweig raeumte den Grund bisher weg, quittierte den Funnel und machte den Token wertlos.
+	// Geraeumt wird er erst in wi_agent_site_mark_verified(), wenn die Adresse wirklich
+	// bestaetigt ist. Kein Loeschen, kein Token-Verlust, kein Funnel-Schritt.
+	$wi_gate = get_option( 'wi_ai_relay_gate', array() );
+	if ( is_array( $wi_gate ) && ! empty( $wi_gate['reason'] ) && 'email_unverified' === sanitize_key( (string) $wi_gate['reason'] ) ) {
+		return false;
+	}
 	// Der Uebergang selbst (Tobias 2026-11-12): hier faellt die Karte zum ersten Mal, und genau
 	// hier wird ein anonymer Token wertlos. Nur wenn wirklich eine Karte stand, denn derselbe
 	// Aufruf laeuft direkt nach jedem frisch geholten Token und wuerde ihn sonst sofort loeschen.
-	if ( ! empty( get_option( 'wi_ai_relay_gate', array() ) ) ) {
+	if ( ! empty( $wi_gate ) ) {
 		wi_ai_relay_token_invalidate();
 	}
 	wi_ai_relay_gate_clear();
@@ -600,6 +615,36 @@ function wi_ai_relay_notice_remember( $data ) {
  */
 function wi_ai_relay_notice_clear() {
 	delete_transient( 'wi_ai_relay_notice' );
+}
+
+/**
+ * Einen einzelnen gemerkten Hinweis herausnehmen, den Rest stehen lassen (OPTIN-40).
+ *
+ * `wi_ai_relay_notice_clear()` loescht `notice` und `min_version` zusammen. Fuer einen
+ * ueberholten Hinweis (etwa `license`, waehrend die Adresse unbestaetigt ist) ist das zu
+ * breit: `min_version` gehoert weiter dem Versions-Gate. Deshalb diese zweite, enge Stelle.
+ *
+ * @param string $notice Der Hinweis, der nicht mehr gilt (license, connect, update).
+ * @return void
+ */
+function wi_ai_relay_notice_forget( $notice ) {
+	$notice = sanitize_key( (string) $notice );
+	if ( '' === $notice ) {
+		return;
+	}
+	$remembered = get_transient( 'wi_ai_relay_notice' );
+	if ( ! is_array( $remembered ) || empty( $remembered['notice'] ) ) {
+		return;
+	}
+	if ( $notice !== sanitize_key( (string) $remembered['notice'] ) ) {
+		return;
+	}
+	unset( $remembered['notice'] );
+	if ( empty( $remembered ) ) {
+		delete_transient( 'wi_ai_relay_notice' );
+		return;
+	}
+	set_transient( 'wi_ai_relay_notice', $remembered, 5 * MINUTE_IN_SECONDS );
 }
 
 /**
@@ -790,10 +835,27 @@ function wi_ai_relay_license_notice() {
 	if ( ! wi_ai_relay_auth_enabled() ) {
 		return '';
 	}
+	// OPTIN-49 (Tobias 2026-11-23): der Widerruf ist die erste Lage. Ein gemerkter Grund
+	// `email_unverified` oder ein Zustand `pending` darf den Opt-out-Satz nicht verdecken.
+	// Dieser Satz ist die EINE Quelle: Banner, gesperrtes Feld und Kartenkopf lesen ihn hier.
+	// Wortlaut 23.11. berichtigt (Lektor): der alte Satz sagte an zwei Stellen Falsches. "in the
+	// card below" stimmt im Banner und im gesperrten Feld nicht, dort ist keine Karte darunter,
+	// und "connects the site" stimmt nicht, die Seite ist verbunden, es fehlt die Freigabe.
+	// Neu: Ursache, Folge, eine Handlung, kein Ort, keine Zahl.
+	if ( function_exists( 'wi_agent_site_connection_state' ) && 'opted_out' === wi_agent_site_connection_state() ) {
+		$opted_out = __( 'The assistant went quiet when the opt-out stopped the data sharing. Allow the usage signals again and the assistant can answer.', 'webinar-ignition' );
+		return (string) apply_filters( 'wi_ai_relay_license_notice', $opted_out );
+	}
 	// Tobias 2026-11-13, Entscheidung C: wer registriert ist und nur den Klick in der Mail
 	// offen hat, darf nicht den Lizenzsatz lesen. Pruefer-Befund: der Chat antwortete auf
 	// /fresh mit "cannot confirm an active license", obwohl die Lizenz nie das Problem war.
-	if ( function_exists( 'wi_agent_site_connection_state' ) && 'pending' === wi_agent_site_connection_state() ) {
+	// 22.11.2026 (OPTIN-40/44): der Grund entscheidet, nicht nur der Zustand. Liegt
+	// `email_unverified` an, gilt der Mail-Satz auch vor dem Zweig `none` und vor einer
+	// abgelehnten Lizenz. Dieser Satz ist die EINE Quelle: Banner und die Zeile ueber der
+	// Karte lesen ihn hier.
+	$wi_gate_reason = function_exists( 'wi_ai_relay_gate_reason' ) ? (string) wi_ai_relay_gate_reason() : '';
+	if ( 'email_unverified' === $wi_gate_reason
+		|| ( function_exists( 'wi_agent_site_connection_state' ) && 'pending' === wi_agent_site_connection_state() ) ) {
 		// Tobias 2026-11-13 (§11q): kein "Your site is connected" neben der offenen Mail,
 		// und kein Satz ueber Webinare, Registrierungen und Mails. Der Satz sagt nur, was
 		// fehlt und was hilft.
@@ -1081,13 +1143,14 @@ function wi_ai_relay_unavailable_notice( $kind = '' ) {
  *              bestaetigt hat.
  * 'pending'  = Installation vorhanden, Adresse noch nicht bestaetigt.
  * 'none'     = weder Installation noch Lizenz.
+ * 'opted_out'= registriert, aber die Datenfreigabe widerrufen (OPTIN-49).
  *
  * WARUM: bis heute galt die Seite als verbunden, sobald Freemius beim Opt-in eine Installation
  * anlegte. Das passiert fuer eine neue Adresse sofort, also noch vor dem Klick in der Mail.
  * Folge: der Hinweis im Assistenten verschwand ohne Bestaetigung, das Menue zeigte weiter
  * "Seite verbinden", und das Relay antwortete ohne Bestaetigung.
  *
- * @return string 'verified' | 'pending' | 'none'
+ * @return string 'verified' | 'pending' | 'none' | 'opted_out'
  */
 function wi_agent_site_connection_state() {
 	// Eine Stelle fuer den Zustand, ein Filter fuer Sonderfaelle (Weisslabel-Haendler, die die
@@ -1102,6 +1165,16 @@ function wi_agent_site_connection_state() {
 	// nur, solange das SDK Bestand meldet. Steht vor jedem Rueckgabezweig, damit die Option
 	// auch dann verschwindet, wenn die lokale Installations-ID schon 0 ist.
 	wi_agent_site_verified_mark_prune();
+	// OPTIN-49 (Tobias 2026-11-23): der Widerruf steht VOR jedem Rueckgabezweig, der Bestand
+	// behauptet. Ein Opt-out meldet das Konto nicht ab, `is_registered()` bleibt true und die
+	// Konto-Adresse bleibt bestaetigt. Ohne diesen Zweig sagte die eine Quelle weiter
+	// 'verified', der Chat bliebe offen und die Karte kaeme nie zurueck.
+	// Die Bindung der zwei verified-Zweige an den Bestand ist bewusst NICHT gebaut: sie faellt
+	// nach dem Opt-out auf 'pending', und `inc/wi-agent-rest.php` ruft dann den Refresh, der
+	// die Seite binnen 15 Sekunden wieder auf 'verified' setzt (die Adresse gilt ja).
+	if ( function_exists( 'wi_agent_site_freemius_revoked' ) && wi_agent_site_freemius_revoked() ) {
+		return 'opted_out';
+	}
 	// Tobias 2026-11-13 (§11q): "Connect" ist Freemius' Wort, und die Seite hat entweder den
 	// Assistenten oder nicht. Klickt der Host auf Verbinden, legt Freemius noch KEINE
 	// Installation an: erst der Klick in der Mail erzeugt sie. Genau in dieser Lage meldet
@@ -1181,6 +1254,37 @@ if ( ! function_exists( 'wi_agent_site_freemius_active' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_agent_site_freemius_revoked' ) ) {
+	/**
+	 * Hat der Host die Datenfreigabe bei Freemius widerrufen (OPTIN-49, Tobias 2026-11-23)?
+	 *
+	 * WARUM: Der Opt-out meldet das Konto nicht ab. `is_registered()` bleibt true, die
+	 * Konto-Adresse bleibt bestaetigt, und `get_user()->is_verified()` sagt weiter ja. Der
+	 * Widerruf ist deshalb eine eigene Tatsache: registriert ja, Tracking nein. Genau die
+	 * zwei Werte, die das SDK schon haelt; kein Netzaufruf, kein Schreiben.
+	 *
+	 * Der leichte Stub zaehlt nicht, sonst saehe eine fremde Admin-Seite einen Widerruf.
+	 *
+	 * @return bool true = Tracking abgewaehlt.
+	 */
+	function wi_agent_site_freemius_revoked() {
+		if ( ! function_exists( 'webinarignition_fs' ) ) {
+			return false;
+		}
+		$fs = webinarignition_fs();
+		if ( ! is_object( $fs ) ) {
+			return false;
+		}
+		if ( class_exists( 'WI_Freemius_Stub' ) && $fs instanceof WI_Freemius_Stub ) {
+			return false;
+		}
+		if ( ! method_exists( $fs, 'is_registered' ) || ! method_exists( $fs, 'is_tracking_allowed' ) ) {
+			return false;
+		}
+		return ( true === (bool) $fs->is_registered() && false === (bool) $fs->is_tracking_allowed() );
+	}
+}
+
 if ( ! function_exists( 'wi_agent_site_verified_mark_prune' ) ) {
 	/**
 	 * Nimmt die Merkung zurueck, wenn Freemius keinen Bestand mehr meldet (Widerruf, Opt-out).
@@ -1243,11 +1347,19 @@ if ( ! function_exists( 'wi_agent_site_verification_refresh' ) ) {
 	 * schickt Freemius per Webhook, den Kontakt legt inc/wi-optin-account-sync.php an.
 	 *
 	 * @param bool $force Den Puffer uebergehen (nur fuer Tests und die Verwaltung).
-	 * @return string 'verified' | 'pending' | 'none'
+	 * @return string 'verified' | 'pending' | 'none' | 'opted_out'
 	 */
 	function wi_agent_site_verification_refresh( $force = false ) {
+		// Die Lizenz steht vor dem Widerruf (5.4, OPTIN-49): auf einer lizenzierten Seite
+		// bleibt der Chat offen, und der Zustand sagt dort ebenfalls 'verified'. Zwei Leser,
+		// eine Reihenfolge.
 		if ( '' !== (string) wi_ai_relay_license_key() ) {
 			return 'verified';
+		}
+		// OPTIN-49: nach einem Widerruf gibt es nichts zu fragen. Kein Netzaufruf, kein
+		// Merker, keine Chance, die Seite wieder auf 'verified' zu setzen.
+		if ( function_exists( 'wi_agent_site_freemius_revoked' ) && wi_agent_site_freemius_revoked() ) {
+			return 'opted_out';
 		}
 		if ( (int) wi_ai_relay_install_id() <= 0 ) {
 			return 'none';

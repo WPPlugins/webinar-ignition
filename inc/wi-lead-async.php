@@ -357,16 +357,22 @@ if ( ! function_exists( 'wi_lead_async_run_ar_post' ) ) {
 		}
 		$payload = wi_lead_async_build_ar_payload( $lead_core, $webinar, $lead_utm );
 
-		$response = wp_remote_post(
-			(string) $webinar->ar_url,
-			array(
-				'timeout'     => 10,
-				'redirection' => 3,
-				'blocking'    => true,
-				'user-agent'  => 'WebinarIgnition/' . ( defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '0' ) . ' AR-Server',
-				'body'        => $payload,
-			)
+		// #AS (2026-11-23): `wp_safe_remote_post` refuses loopback and private targets, so a URL
+		// that slipped past an older save cannot pull leads into the host's own network. A host
+		// whose autoresponder really lives inside that network opens the door with the same filter
+		// the save uses: add_filter( 'wi_ar_url_allow_private', '__return_true' );
+		$wi_ar_allow_private = (bool) apply_filters( 'wi_ar_url_allow_private', false, (string) $webinar->ar_url );
+		$wi_ar_post_args     = array(
+			'timeout'     => 10,
+			'redirection' => 3,
+			'blocking'    => true,
+			'user-agent'  => 'WebinarIgnition/' . ( defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '0' ) . ' AR-Server',
+			'body'        => $payload,
 		);
+
+		$response = $wi_ar_allow_private
+			? wp_remote_post( (string) $webinar->ar_url, $wi_ar_post_args )
+			: wp_safe_remote_post( (string) $webinar->ar_url, $wi_ar_post_args );
 
 		$failed = false;
 		if ( is_wp_error( $response ) ) {

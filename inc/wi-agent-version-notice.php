@@ -38,8 +38,10 @@ if ( ! function_exists( 'wi_agent_version_notice' ) ) {
 	 *
 	 * Liest nur: den vom Relay gemeldeten Hinweis (wi_ai_relay_version_notice()) und das
 	 * gemerkte Nein des Relays (wi_ai_relay_gate_reason()). Loest selbst keinen Relay-Aufruf
-	 * aus. Die einzige Schreiboperation ist das Aufraeumen eines ueberholten Signals, sobald
-	 * die Seite verbunden ist (siehe wi_ai_relay_gate_reason()).
+	 * aus. Die Schreiboperationen sind zwei Aufraeumungen: ein ueberholter Grund faellt, sobald
+	 * die Seite verbunden ist (siehe wi_ai_relay_gate_reason()), und ein gemerktes `license`
+	 * weicht der unbestaetigten Adresse ueber wi_ai_relay_notice_forget(), das `min_version`
+	 * stehen laesst.
 	 *
 	 * `blocking` (Tobias 2026-11-09): true heisst, der Chat ist gesperrt, solange der Hinweis
 	 * steht: der Host kann dann nicht tippen und nicht senden, weil jede Anfrage wieder an
@@ -65,11 +67,21 @@ if ( ! function_exists( 'wi_agent_version_notice' ) ) {
 		// (optin_seen_after_two fuer das freie Kontingent, optin_seen_activation fuer das Nein
 		// eines fehlgeschlagenen Zuges). Einmal lesen, denn wi_ai_relay_gate_reason() loescht
 		// die Merkung selbst, sobald die Seite verbunden ist.
-		$wi_gate_reason = '';
-		if ( '' === $kind && function_exists( 'wi_ai_relay_gate_reason' ) ) {
-			$wi_gate_reason = (string) wi_ai_relay_gate_reason();
-			if ( in_array( $wi_gate_reason, array( 'free_allowance_used', 'connect', 'email_unverified' ), true ) ) {
+		// 22.11.2026 (OPTIN-40, Schritt 25): der Grund wird UNBEDINGT gelesen. Bis heute stand
+		// er hinter `'' === $kind`, und ein gemerktes `license` verdeckte damit eine
+		// unbestaetigte Adresse. Die Reihenfolge ist `update` vor `email_unverified` vor
+		// `license`: ein Update-Gate bleibt, wie es ist.
+		$wi_gate_reason = function_exists( 'wi_ai_relay_gate_reason' ) ? (string) wi_ai_relay_gate_reason() : '';
+		if ( in_array( $wi_gate_reason, array( 'free_allowance_used', 'connect', 'email_unverified' ), true ) ) {
+			if ( '' === $kind ) {
 				$kind = 'connect';
+			} elseif ( 'email_unverified' === $wi_gate_reason && 'update' !== $kind && ! $needs ) {
+				// Die unbestaetigte Adresse schlaegt den gemerkten Lizenz-Hinweis. Der ueberholte
+				// `license` wird einzeln aus dem Transienten genommen; `min_version` bleibt.
+				$kind = 'connect';
+				if ( function_exists( 'wi_ai_relay_notice_forget' ) ) {
+					wi_ai_relay_notice_forget( 'license' );
+				}
 			}
 		}
 		// Tobias 2026-11-11: auch ohne gespeicherte Ablehnung ist eine angelegte, aber nicht
@@ -86,6 +98,42 @@ if ( ! function_exists( 'wi_agent_version_notice' ) ) {
 		$wi_mail_waiting = ( 'email_unverified' === $wi_gate_reason )
 			|| ( function_exists( 'wi_agent_site_connection_state' ) && 'pending' === wi_agent_site_connection_state() );
 
+		// OPTIN-49 (Tobias 2026-11-23): der Widerruf hat seinen eigenen Rueckkehrer, und er liest
+		// den ZUSTAND, nicht einen gemerkten Grund. Ohne ihn gibt die Funktion bei leerem `$kind`
+		// `null` (`:144`), dann fehlt das Banner UND `blocking`, und das Eingabefeld bliebe offen.
+		// Ein anstehendes Update behaelt seinen Vorrang (OPTIN-40). Kein Funnel-Schritt: der Host
+		// hat nicht ueber das Kontingent entschieden, er hat die Datenfreigabe abgewaehlt.
+		// Der Grund reist nicht mit, beim Rueckweg faellt also nichts zu raeumen.
+		if ( 'update' !== $kind
+			&& function_exists( 'wi_agent_site_connection_state' )
+			&& 'opted_out' === wi_agent_site_connection_state() ) {
+			return array(
+				'kind'        => 'connect',
+				'text'        => function_exists( 'wi_ai_relay_license_notice' ) ? (string) wi_ai_relay_license_notice() : '',
+				'chips'       => array(
+					array(
+						'label'   => __( 'Connect site', 'webinar-ignition' ),
+						'url'     => wi_agent_connect_card_url(),
+						'new_tab' => false,
+						'primary' => true,
+						'action'  => 'connect_site',
+					),
+				),
+				'min_version' => '',
+				'blocking'    => true,
+			);
+		}
+
+		// 20.11.2026: eine abgelehnte Lizenz ist kein Ersatz fuer die Verbindung. Ist die Seite
+		// gar nicht verbunden, gibt es kein Konto und keine Lizenz zu pruefen; der Weg ist die
+		// Verbinden-Karte. Der Lizenzschirm bleibt nur fuer eine verbundene Seite.
+		if ( 'license' === $kind
+			&& function_exists( 'wi_agent_site_connection_state' )
+			&& 'verified' !== wi_agent_site_connection_state() ) {
+			$kind           = 'connect';
+			$wi_gate_reason = 'connect';
+		}
+
 		// Tobias 2026-11-15 (§11y 3): der Ausweis entscheidet mit. Steht die Seite auf verified
 		// und der Token laesst sich nicht holen, schwieg die Karte, waehrend die Panel-Flaeche
 		// "KI wartet" sagte. Jetzt zeigen beide denselben Satz.
@@ -98,7 +146,22 @@ if ( ! function_exists( 'wi_agent_version_notice' ) ) {
 				$wi_kind       = ( is_array( $wi_remembered ) && isset( $wi_remembered['notice'] ) )
 					? sanitize_key( (string) $wi_remembered['notice'] )
 					: '';
-				$kind = in_array( $wi_kind, array( 'license', 'connect' ), true ) ? $wi_kind : 'license';
+				if ( in_array( $wi_kind, array( 'license', 'connect' ), true ) ) {
+					$kind = $wi_kind;
+				} else {
+					// 22.11.2026 (Schritt 32): ohne Aussage des Relays kein Lizenzsatz. Ein fehlender
+					// Token ist keine abgelehnte Lizenz. Die Antwort nennt denselben Satz wie die
+					// Verbindung, traegt keinen Knopf (er bote eine Handlung an, die hier nicht hilft)
+					// und zaehlt keinen Funnel-Schritt. `kind=license` gibt es nur noch nach einer
+					// Ablehnung des Relays, also wenn `wi_ai_relay_version_notice()` sie meldet.
+					return array(
+						'kind'        => 'connect',
+						'text'        => function_exists( 'wi_ai_relay_license_notice' ) ? (string) wi_ai_relay_license_notice() : '',
+						'chips'       => array(),
+						'min_version' => '',
+						'blocking'    => true,
+					);
+				}
 			}
 		}
 
@@ -166,9 +229,11 @@ if ( ! function_exists( 'wi_agent_version_notice' ) ) {
 					),
 				),
 				'min_version' => (string) $relay['min_version'],
-				// Tobias 2026-11-16: der Chat wird nie durch einen Lizenzstand gesperrt. Der
-				// Hinweis nennt den Weg, das Tippen bleibt offen.
-				'blocking'    => false,
+				// Tobias 2026-11-20: eine abgelehnte Lizenz ist ein Widerruf. Der Chat geht zu,
+				// sonst tippt der Host gegen eine Wand, und die Karte mit dem Weg bleibt ohne
+				// Wirkung. Vorher stand hier `false` (16.11.), weil die Bauart allein nicht
+				// sperren sollte; dieser Zweig laeuft aber nur, wenn der Relay selbst ablehnt.
+				'blocking'    => true,
 			);
 		}
 
@@ -211,9 +276,16 @@ if ( ! function_exists( 'wi_agent_version_notice' ) ) {
 			}
 			// Tobias 2026-11-11 und 13.11.: steht die Installation schon, ist der Satz der
 			// Bestaetigung richtig, nicht der Aufforderung zum Verbinden.
-			$wi_connect_text = $wi_mail_waiting
-				? __( 'Almost there: confirm your email and the assistant starts', 'webinar-ignition' )
-				: __( 'Connect this site for the assistant', 'webinar-ignition' );
+			// 22.11.2026 (OPTIN-44): der Mail-Satz hat EINE Quelle, wi_ai_relay_license_notice()
+			// in inc/wi-ai-relay-auth.php. Der kurze Satz "Almost there: confirm your email and
+			// the assistant starts" faellt als Doppelung weg.
+			$wi_connect_text = __( 'Connect this site for the assistant', 'webinar-ignition' );
+			if ( $wi_mail_waiting ) {
+				$wi_mail_text = function_exists( 'wi_ai_relay_license_notice' ) ? (string) wi_ai_relay_license_notice() : '';
+				if ( '' !== $wi_mail_text ) {
+					$wi_connect_text = $wi_mail_text;
+				}
+			}
 			return array(
 				'kind'        => 'connect',
 				'text'        => $wi_connect_text,
@@ -340,45 +412,42 @@ if ( ! function_exists( 'wi_agent_version_notice' ) ) {
 	 * auf [Seite verbinden] deckt nichts auf: auf der TasteWp-Sandbox gemessen, der Host
 	 * drueckte und die Seite blieb stehen.
 	 *
-	 * Deshalb: die Karte steht immer im HTML, sobald die Seite sich beim Relay nicht
-	 * ausweisen kann. Sie ist versteckt, bis jemand sie aufdeckt, und verschwindet mit der
-	 * Sperre, sobald Install-ID oder Lizenz da sind (dieselbe Bedingung wie
-	 * wi_ai_relay_gate_clear_if_connected()).
+	 * Deshalb: die Karte steht immer im HTML, solange die Seite nicht bestaetigt ist. Sie ist
+	 * versteckt, bis jemand sie aufdeckt (vierte Frage, Chip, `?wi_connect=1`).
+	 *
+	 * 21.11.2026 (Tobias, gemessen): die alte Bedingung fragte nach Install-ID UND Lizenz. Sobald
+	 * der Relay beim ersten Zug eine Install-ID vergab, die Seite aber unbestaetigt blieb, war
+	 * die Karte gar nicht mehr im Markup — und die vierte Frage konnte sie nicht aufdecken.
+	 * Jetzt entscheidet der Zustand allein: alles ausser `verified` bekommt die Karte ins HTML.
 	 *
 	 * @return bool
 	 */
 	function wi_agent_connect_card_needed() {
-		if ( function_exists( 'wi_agent_version_notice' ) ) {
-			$notice = wi_agent_version_notice();
-			if ( is_array( $notice ) && isset( $notice['kind'] ) && 'connect' === (string) $notice['kind'] ) {
-				return true;
-			}
-		}
-		if ( ! function_exists( 'wi_ai_relay_install_id' ) || ! function_exists( 'wi_ai_relay_license_key' ) ) {
+		if ( ! function_exists( 'wi_agent_site_connection_state' ) ) {
 			return false;
 		}
-		return ( (int) wi_ai_relay_install_id() <= 0 && '' === (string) wi_ai_relay_license_key() );
+		return 'verified' !== (string) wi_agent_site_connection_state();
 	}
 
 	/**
-	 * Ist die Verbinden-Karte jetzt der naechste Schritt? (Plan 39, Tobias 2026-11-17)
+	 * Ist die Verbinden-Karte jetzt offen? (Plan 39; Fassung 2, Tobias 2026-11-23)
 	 *
 	 * WARUM EINE ZWEITE FRAGE: `wi_agent_connect_card_needed()` sagt, ob die Karte ins HTML
-	 * gehoert. Sie gehoerte bisher auch dann dorthin, wenn der Relay nur `connect` gemeldet
-	 * hatte, und genau das war der Fehler: dieses `connect` entsteht bei JEDEM Relay-Nein
-	 * (`site_not_activated`), also schon beim ersten Aufbau einer frischen Seite. Der Host sah
-	 * das Feld, bevor er eine einzige freie Antwort bekommen hatte (gemessen 17.11.).
+	 * gehoert. Sie gehoert auch dorthin, wenn der Relay nur `connect` gemeldet hatte; dieses
+	 * `connect` entsteht bei JEDEM Relay-Nein (`site_not_activated`), also schon beim ersten
+	 * Aufbau einer frischen Seite. Offen ist sie deshalb nur, wenn der Opt-in ansteht.
 	 *
-	 * Deshalb diese Funktion: offen nur, wenn der Opt-in wirklich ansteht.
-	 *   - die Adresse wartet auf die Bestaetigung ('pending', die Karte traegt "Erneut senden"),
-	 *   - der Relay hat das freie Kontingent abgelehnt (Grund `free_allowance_used`),
-	 *   - die Adresse ist unbestaetigt (Grund `email_unverified`).
-	 * Ein blosses `connect` gibt false: die Karte wartet dann versteckt im HTML und oeffnet sich
-	 * ueber den Chip oder `?wi_connect=1`. Verbunden ('verified') braucht sie nie.
+	 * 23.11.2026 (Tobias): die Sichtbarkeit liest den ZUSTAND, nicht das spaetere Ereignis
+	 * (Skill `wi-zustand-vor-ereignis`). Die Gegenpruefung vom 17.11. hatte `remaining === 0`
+	 * hier bewusst ausgeschlossen, mit dem Satz "Die Karte kommt mit der vierten gehaltenen
+	 * Frage, nicht vorher". Auf `/funnel4` stand danach `used=3`, `remaining=0`,
+	 * `reveal=false`, und der Host sah im Chat nichts, obwohl sein Kontingent laengst
+	 * verbraucht war. Tobias hat diese Entscheidung gekippt: der Zaehler sagt es, der Aufbau
+	 * zeigt es, ein Neuladen nimmt es nicht weg. Kein Klick, keine vierte Frage noetig.
 	 *
-	 * Gegenpruefung 17.11.: `remaining === 0` ist hier wieder raus. Nach drei Antworten und
-	 * einem Neuladen stand die Karte damit offen, ohne dass der Host eine vierte Frage
-	 * gestellt hatte. Die Karte kommt mit der vierten gehaltenen Frage, nicht vorher.
+	 * Der Rumpf ist deshalb nur noch die eine Frage aus `wi_agent_connect_card_mode()`:
+	 * `pending`, `opted_out` (OPTIN-49), die zwei Gate-Gruende und `0 === remaining`.
+	 * Verbunden ('verified') braucht sie nie. Zwei Fragen, eine Antwort, eine Funktion.
 	 *
 	 * @return bool
 	 */
@@ -386,18 +455,54 @@ if ( ! function_exists( 'wi_agent_version_notice' ) ) {
 		if ( ! function_exists( 'wi_agent_site_connection_state' ) ) {
 			return false;
 		}
+		return '' !== (string) wi_agent_connect_card_mode();
+	}
+
+	/**
+	 * Welche Flaeche der Mini im Chat zeigt (Tobias 2026-11-21).
+	 *
+	 * `pending`  = die Adresse wartet auf die Bestaetigung. Im Mini steht dieselbe Karte wie im
+	 *              `capture`, nur offen: der Host kann die Adresse hier aendern (22.11.2026).
+	 * `capture`  = die Adresse fehlt oder das freie Kontingent ist verbraucht. Die Karte aus
+	 *              dem Partial wartet versteckt im Slot und kommt mit der vierten Frage.
+	 * `''`       = keine Flaeche.
+	 *
+	 * WARUM NEBEN `wi_agent_connect_card_reveal()`: die alte Funktion bleibt fuer den grossen
+	 * Assistenten, dort ist das Feld zum Aendern der Adresse gewollt. Der Mini braucht die
+	 * Unterscheidung "Zeile offen" gegen "Karte versteckt", und die kann nur der Server treffen.
+	 *
+	 * Der letzte Zweig ist der lokale Fall: im Mini haelt der Browser die vierte Frage selbst
+	 * (`feaFreeTurnsExhausted`), der Relay lehnt dort nie ab. Ohne `remaining === 0` oeffnete
+	 * die vierte Frage die Karte nie.
+	 *
+	 * @return string 'pending' | 'capture' | ''
+	 */
+	function wi_agent_connect_card_mode() {
+		if ( ! function_exists( 'wi_agent_site_connection_state' ) ) {
+			return '';
+		}
 		$state = (string) wi_agent_site_connection_state();
 		if ( 'verified' === $state ) {
-			return false;
+			return '';
+		}
+		// OPTIN-49: der Widerruf braucht die Adresse wieder, also die Karte im `capture`.
+		if ( 'opted_out' === $state ) {
+			return 'capture';
 		}
 		if ( 'pending' === $state ) {
-			return true;
+			return 'pending';
 		}
 		$reason = function_exists( 'wi_ai_relay_gate_reason' ) ? (string) wi_ai_relay_gate_reason() : '';
 		if ( in_array( $reason, array( 'free_allowance_used', 'email_unverified' ), true ) ) {
-			return true;
+			return 'capture';
 		}
-		return false;
+		if ( function_exists( 'wi_ai_relay_free_turns_state' ) ) {
+			$turns = wi_ai_relay_free_turns_state();
+			if ( is_array( $turns ) && isset( $turns['remaining'] ) && 0 === (int) $turns['remaining'] ) {
+				return 'capture';
+			}
+		}
+		return '';
 	}
 
 	/**
@@ -405,35 +510,66 @@ if ( ! function_exists( 'wi_agent_version_notice' ) ) {
 	 *
 	 * Sie sitzt IM Slot ueber der Karte, nicht im Verlauf: ein Neuaufbau des Verlaufs wirft sie
 	 * damit nicht weg, und sie steht immer direkt ueber dem Feld, zu dem sie fuehrt.
-	 * `wiShowFreeHold()` schreibt denselben Satz in dieselbe Klasse `.wi-agent-free-line`; steht
-	 * die Zeile schon im HTML, dreht der Browser nur den Wortlaut und legt keine zweite an.
 	 *
-	 * Drei Lagen, drei Saetze, alle schon uebersetzt:
-	 *   - 'pending': die Opt-in-Flaeche traegt ihren eigenen Satz, hier bleibt es leer.
-	 *   - die Adresse ist unbestaetigt: der Bestaetigungssatz.
-	 *   - freie Antworten verbraucht: der Satz der vierten Frage, wortgleich mit dem Browser.
+	 * Drei Lagen, zwei Saetze (22.11.2026, OPTIN-40/44):
+	 *   - die Adresse ist unbestaetigt: der Bestaetigungssatz aus wi_ai_relay_license_notice(),
+	 *     EINE Quelle. Das gilt auch im Zustand `pending`; der fruehe Rueckkehr-Zweig fuer
+	 *     `pending` ist weg, `pending` ist jetzt ein Unterfall des Gate-Grundes.
+	 *   - freie Antworten verbraucht: leer, der Satz steht seit 21.11.2026 in der Karte selbst.
 	 * Sonst die Einladung: der Host hat den Chip gedrueckt, es fehlt nur die Adresse. Kein
 	 * Status, keine Behauptung ueber eine Mail.
 	 *
 	 * @return string Unescaped text, der Aufrufer escaped.
 	 */
 	function wi_agent_connect_card_line() {
-		if ( ! function_exists( 'wi_agent_site_connection_state' ) ) {
-			return '';
+		// OPTIN-49: der Widerruf steht VOR der Kontingent-Wache. Bei 3 von 3 behauptete der Kopf
+		// sonst "I'll answer your saved question", und nach einem Opt-out gibt es keine gemerkte
+		// Frage. Auch vor dem Mail-Zweig: der Satz des Widerrufs ist die Lage.
+		if ( function_exists( 'wi_agent_site_connection_state' ) && 'opted_out' === wi_agent_site_connection_state() ) {
+			return function_exists( 'wi_ai_relay_license_notice' ) ? (string) wi_ai_relay_license_notice() : '';
 		}
-		if ( 'pending' === (string) wi_agent_site_connection_state() ) {
-			return '';
+		$wi_reason = function_exists( 'wi_ai_relay_gate_reason' ) ? (string) wi_ai_relay_gate_reason() : '';
+		if ( 'email_unverified' === $wi_reason ) {
+			return function_exists( 'wi_ai_relay_license_notice' ) ? (string) wi_ai_relay_license_notice() : '';
 		}
-		if ( function_exists( 'wi_ai_relay_gate_reason' ) && 'email_unverified' === (string) wi_ai_relay_gate_reason() ) {
-			return __( 'Almost there: confirm your email and the assistant starts', 'webinar-ignition' );
-		}
-		if ( function_exists( 'wi_ai_relay_free_turns_state' ) && function_exists( 'wi_ai_relay_free_turns_hold_notice' ) ) {
+		if ( function_exists( 'wi_ai_relay_free_turns_state' ) ) {
 			$turns = wi_ai_relay_free_turns_state();
 			if ( is_array( $turns ) && isset( $turns['remaining'] ) && 0 === (int) $turns['remaining'] ) {
-				return wp_strip_all_tags( (string) wi_ai_relay_free_turns_hold_notice() );
+				// 21.11.2026: der Satz steht jetzt als erste Zeile in der Karte, zwei Bloecke mit
+				// derselben Bitte waren einer zu viel. Der Slot ueber der Karte bleibt leer.
+				return '';
 			}
 		}
 		return __( 'Connect this site for the assistant', 'webinar-ignition' );
+	}
+
+	/**
+	 * Die Zeile statt nichts bei freiem Kontingent (Plan 39, Fassung 2, Tobias 2026-11-23).
+	 *
+	 * WARUM: `wi_agent_connect_card_reveal()` oeffnet die Karte bei `pending`, `opted_out`,
+	 * den zwei Gate-Gruenden und `0 === remaining`. Bei freiem Kontingent bleibt sie versteckt
+	 * im HTML, und ohne diese Zeile sieht der Host keinen Weg, sie zu oeffnen. Die Zeile traegt
+	 * den BESTEHENDEN Satz aus `wi_agent_connect_card_line()`, keinen zweiten Wortlaut.
+	 *
+	 * Sie gibt leer zurueck, sobald die Karte selbst schon der naechste Schritt ist
+	 * (`wi_agent_connect_card_mode()` nicht leer), und auf einer verbundenen Seite. Nur der
+	 * Server entscheidet, der Browser deckt auf. Im Skript verschwindet die Zeile, sobald die
+	 * Karte sichtbar ist (`wiSyncConnectPrompt`, `feaSyncConnectPrompt`).
+	 *
+	 * @return string Escaped markup; leer, wenn keine Zeile ansteht.
+	 */
+	function wi_agent_connect_card_prompt() {
+		if ( ! wi_agent_connect_card_needed() ) {
+			return '';
+		}
+		if ( '' !== (string) wi_agent_connect_card_mode() ) {
+			return '';
+		}
+		$line = (string) wi_agent_connect_card_line();
+		if ( '' === $line ) {
+			return '';
+		}
+		return '<button type="button" class="wi-agent-connect-prompt" data-wi-connect-open="1">' . esc_html( $line ) . '</button>';
 	}
 
 	/**
@@ -455,7 +591,7 @@ if ( ! function_exists( 'wi_agent_version_notice' ) ) {
 		if ( defined( 'WEBINARIGNITION_UPGRADE_LINK' ) && WEBINARIGNITION_UPGRADE_LINK ) {
 			return (string) WEBINARIGNITION_UPGRADE_LINK;
 		}
-		return 'https://webinarignition.com/pricing/';
+		return 'https://webinarignition.com/#pricing';
 	}
 
 	/**

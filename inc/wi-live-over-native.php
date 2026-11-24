@@ -513,6 +513,13 @@ if ( ! function_exists( 'wi_live_over_filter_template_include_minimal_shell' ) )
 			return $template;
 		}
 		$post_id = (int) get_queried_object_id();
+		// An editor canvas shows the page itself. A closed campaign page must not be swapped for
+		// the minimal participant shell inside the builder, or the host cannot edit it
+		// (2026-11-16, E6.9). The decision is the same one that picks the canvas template.
+		if ( function_exists( 'webinarignition_builder_editor_canvas_for_post' )
+			&& is_array( webinarignition_builder_editor_canvas_for_post( $post_id ) ) ) {
+			return $template;
+		}
 		if ( $post_id <= 0 || ! function_exists( 'wi_live_over_is_closed_wp_page' ) || ! wi_live_over_is_closed_wp_page( $post_id ) ) {
 			return $template;
 		}

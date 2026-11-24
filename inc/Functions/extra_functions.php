@@ -977,8 +977,105 @@ if ( ! function_exists( 'wi_private_campaign_field_keys' ) ) {
 				'csv_key',
 				'paid_code',
 				'custom_registration_pages',
+				// #AS-40036 (2026-11-23): the two console registration tokens. They were the key of
+				// the 9.8 chain: whoever read them from the public registration page could open the
+				// register form and create a webinarignition_host account with any e-mail. The
+				// registration is closed; the tokens stay private anyway, because a future route
+				// that reads them must never find them in a browser again.
+				'host_presenters_url',
+				'support_stuff_url',
 			)
 		);
+	}
+}
+
+if ( ! function_exists( 'wi_ar_url_is_deliverable' ) ) {
+	/**
+	 * #AS (2026-11-23): may this autoresponder URL receive the leads of a webinar?
+	 *
+	 * The URL is where every lead of one webinar is posted, so it is the one place where a wrong
+	 * value moves somebody else's data. A private, local or loopback target is refused here; the
+	 * lead sender additionally uses `wp_safe_remote_post`, so a value that slipped past an older
+	 * save is still not fetched.
+	 *
+	 * Existing customers whose autoresponder really lives inside their own network keep their
+	 * setup with one line:
+	 *
+	 *     add_filter( 'wi_ar_url_allow_private', '__return_true' );
+	 *
+	 * @param string $url Autoresponder form action URL.
+	 * @return bool True when empty (no target) or when the address is a public http(s) URL.
+	 */
+	function wi_ar_url_is_deliverable( $url ) {
+		$url = trim( (string) $url );
+		if ( '' === $url ) {
+			return true;
+		}
+		$allow_private = (bool) apply_filters( 'wi_ar_url_allow_private', false, $url );
+		if ( ! $allow_private ) {
+			if ( ! wp_http_validate_url( $url ) ) {
+				return false;
+			}
+			// Measured 2026-11-23: wp_http_validate_url() lets `http://localhost/hook` through,
+			// because it only inspects IP addresses. A host without a dot, or with one of the
+			// local suffixes, is the same internal target with a name instead of a number.
+			$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+			if ( '' === $host || false === strpos( $host, '.' ) ) {
+				return false;
+			}
+			foreach ( array( '.local', '.internal', '.localhost', '.home.arpa', '.lan' ) as $suffix ) {
+				if ( substr( $host, -strlen( $suffix ) ) === $suffix ) {
+					return false;
+				}
+			}
+
+			return true;
+		}
+		// The filter widens the rule to a well formed http(s) URL, never to javascript: or data:.
+		$scheme = strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) );
+
+		return in_array( $scheme, array( 'http', 'https' ), true ) && '' !== (string) wp_parse_url( $url, PHP_URL_HOST );
+	}
+}
+
+if ( ! function_exists( 'wi_campaign_lists_user' ) ) {
+	/**
+	 * #AS-40036 (2026-11-23): is this e-mail on the campaign's own host or support list?
+	 *
+	 * One place for the question, because three callers ask it: the console router, the console
+	 * flags and the CTA reload. Before this, support access was granted by the role name alone,
+	 * so a helper of one campaign could open the console of every other campaign.
+	 *
+	 * Lives in this always loaded file on purpose: `wi-frontend-functions.php` is only included on
+	 * frontend requests, and an AJAX call is not one, so a helper defined there cannot be used by
+	 * an AJAX handler.
+	 *
+	 * @param object $webinar_data Campaign record.
+	 * @param string $email        User e-mail.
+	 * @param string $kind         'host' or 'support'.
+	 * @return bool
+	 */
+	function wi_campaign_lists_user( $webinar_data, $email, $kind = 'host' ) {
+		if ( ! is_object( $webinar_data ) ) {
+			return false;
+		}
+		$email = sanitize_email( (string) $email );
+		if ( '' === $email ) {
+			return false;
+		}
+		$is_host = ( 'host' === $kind );
+		$count   = isset( $webinar_data->{ $is_host ? 'host_member_count' : 'support_staff_count' } )
+			? (int) $webinar_data->{ $is_host ? 'host_member_count' : 'support_staff_count' }
+			: 0;
+		$prefix  = $is_host ? 'host_member_email_' : 'member_email_';
+		for ( $x = 1; $x <= $count; $x++ ) {
+			$key = $prefix . $x;
+			if ( ! empty( $webinar_data->{$key} ) && $email === $webinar_data->{$key} ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 }
 
@@ -1664,23 +1761,26 @@ if ( ! defined( 'WEBINAR_IGNITION_DISABLE_LOGIN_ON_REGISTER' ) || WEBINAR_IGNITI
 				return;
 			}
 
+			// #AS-40414b (2026-11-23): this is a PLAIN-TEXT mail (wp_mail default), so the HTML
+			// escaping showed up in the host's inbox as "Here&#039;s how to log in". Escaping is
+			// for HTML, and nothing here is printed into HTML.
 			/* translators: %s: user's display name */
-			$message = sprintf( esc_html__( 'Hi %s,', 'webinar-ignition' ), $user->display_name ) . "\r\n\r\n";
+			$message = sprintf( __( 'Hi %s,', 'webinar-ignition' ), $user->display_name ) . "\r\n\r\n";
 			/* translators: %s: blog name */
-			$message .= sprintf( esc_html__( 'Welcome to %s! Here\'s how to log in:', 'webinar-ignition' ), get_option( 'blogname' ) ) . "\r\n\r\n";
+			$message .= sprintf( __( 'Welcome to %s! Here\'s how to log in:', 'webinar-ignition' ), get_option( 'blogname' ) ) . "\r\n\r\n";
 			$message .= wp_login_url() . "\r\n";
 			/* translators: %s: user's login name */
-			$message .= sprintf( esc_html__( 'Username: %s', 'webinar-ignition' ), $user_login ) . "\r\n";
+			$message .= sprintf( __( 'Username: %s', 'webinar-ignition' ), $user_login ) . "\r\n";
 			/* translators: %s: user's password */
-			$message .= sprintf( esc_html__( 'Password: %s', 'webinar-ignition' ), $plaintext_pass ) . "\r\n\r\n";
+			$message .= sprintf( __( 'Password: %s', 'webinar-ignition' ), $plaintext_pass ) . "\r\n\r\n";
 			/* translators: %s: admin email address */
-			$message .= sprintf( esc_html__( 'If you have any problems, please contact us at %s.', 'webinar-ignition' ), get_option( 'admin_email' ) ) . "\r\n\r\n";
-			$message .= esc_html__( 'Thank You,', 'webinar-ignition' ) . "\r\n";
+			$message .= sprintf( __( 'If you have any problems, please contact us at %s.', 'webinar-ignition' ), get_option( 'admin_email' ) ) . "\r\n\r\n";
+			$message .= __( 'Thank You,', 'webinar-ignition' ) . "\r\n";
 			/* translators: %s: blog name */
-			$message .= sprintf( esc_html__( 'The %s Team', 'webinar-ignition' ), esc_html( get_option( 'blogname' ) ) );
+			$message .= sprintf( __( 'The %s Team', 'webinar-ignition' ), get_option( 'blogname' ) );
 
 			/* translators: %s: blog name */
-			wp_mail( $user_email, sprintf( esc_html__( '[%s] Your username and password', 'webinar-ignition' ), get_option( 'blogname' ) ), $message );
+			wp_mail( $user_email, sprintf( __( '[%s] Your username and password', 'webinar-ignition' ), get_option( 'blogname' ) ), $message );
 		}
 	}//end if
 

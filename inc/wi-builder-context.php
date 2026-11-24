@@ -1618,6 +1618,10 @@ if ( ! function_exists( 'webinarignition_builder_runtime_registry' ) ) {
 				'theme_runtime'    => 'theme_wrapped',
 				'editor_query_key' => 'action',
 				'editor_query_val' => 'elementor',
+				// Elementor loads its canvas on `?elementor-preview=<id>`, not on the designer
+				// URL. The canvas is the page's own template: no page template overrides it.
+				'editor_canvas_keys'   => array( 'elementor-preview' ),
+				'canvas_template'      => '',
 				'post_id_keys'     => array( 'post' ),
 				'meta_keys'        => array( '_elementor_data' ),
 				'plugin_files'     => array( 'elementor/elementor.php' ),
@@ -1649,6 +1653,14 @@ if ( ! function_exists( 'webinarignition_builder_runtime_registry' ) ) {
 				'theme_runtime'    => 'theme_wrapped',
 				'editor_query_key' => 'op3editor',
 				'editor_query_val' => '1',
+				// The designer frame arrives as `?preview=true&aiEnableCheckShortcode=true` on
+				// the page permalink, without op3editor. `aiEnableCheckShortcode` is that frame.
+				// Its canvas is OptimizePress' own blank page: op-builder reads the page template
+				// `op_builder_blank` in RegisterPageTemplates::viewTemplate() and renders
+				// blank.php. A page template of WebinarIgnition inside the frame is the wrong
+				// canvas ("issue with your editor").
+				'editor_canvas_keys'   => array( 'aiEnableCheckShortcode' ),
+				'canvas_template'      => 'op_builder_blank',
 				'post_id_keys'     => array( 'post', 'post_id', 'id', 'page_id' ),
 				'meta_keys'        => array( 'op3_is_landing_page' ),
 				// OptimizePress 3 hat keinen festen Ordner in jeder Installation; der Schutz
@@ -1734,17 +1746,18 @@ if ( ! function_exists( 'webinarignition_get_builder_editor_context' ) ) {
 	 * @return array<string,mixed>|null
 	 */
 	function webinarignition_get_builder_editor_context() {
-		// Per-request memoization: $_GET is constant within a single request,
-		// so resolving once is safe and avoids repeated capability/DB calls.
-		static $cached      = false;
+		// Per-request memo in $GLOBALS, the house pattern (see wi_live_over_closed_page_memo):
+		// one request asks once, and a script can ask several requests inside one process by
+		// unsetting the key. $_GET is constant within a real request, so the answer is too.
+		$wi_memo_key = 'wi_builder_editor_context';
 		// Recursion-guard: current_user_can('edit_post') -> map_meta_cap -> get_post
 		// -> get_post_metadata filter (builder_editor_template_meta_stand_down) calls
-		// this function again before $cached is set -> infinite recursion -> fatal.
-		// Return null on re-entry; the outer call sets $cached when it finishes.
+		// this function again before the memo is set -> infinite recursion -> fatal.
+		// Return null on re-entry; the outer call stores its answer.
 		static $in_progress = false;
 
-		if ( false !== $cached ) {
-			return $cached;
+		if ( array_key_exists( $wi_memo_key, $GLOBALS ) ) {
+			return $GLOBALS[ $wi_memo_key ];
 		}
 		if ( $in_progress ) {
 			return null;
@@ -1753,7 +1766,32 @@ if ( ! function_exists( 'webinarignition_get_builder_editor_context' ) ) {
 
 		$result = null;
 		foreach ( webinarignition_builder_runtime_registry() as $id => $builder ) {
-			if ( ! empty( $builder['editor_query_key'] ) ) {
+			$wi_frame_hit = false;
+			$wi_frame_pid = 0;
+
+			// (1) The editor canvas. Every builder loads its canvas on its own query key
+			// (`?elementor-preview=<id>`, `?aiEnableCheckShortcode=true`), and the designer URL
+			// is not in that request. A numeric value names the page, so the canvas needs no
+			// separate id list. Without this the canvas kept WebinarIgnition's page template
+			// and showed the funnel shell instead of the builder's own canvas.
+			foreach ( (array) ( $builder['editor_canvas_keys'] ?? array() ) as $wi_canvas_key ) {
+				$wi_canvas_key = (string) $wi_canvas_key;
+				if ( '' === $wi_canvas_key || ! isset( $_GET[ $wi_canvas_key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+					continue;
+				}
+				$wi_canvas_val = sanitize_text_field( wp_unslash( $_GET[ $wi_canvas_key ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				if ( in_array( strtolower( $wi_canvas_val ), array( '', '0', 'false', 'off' ), true ) ) {
+					continue;
+				}
+				if ( ctype_digit( $wi_canvas_val ) ) {
+					$wi_frame_pid = (int) $wi_canvas_val;
+				}
+				$wi_frame_hit = true;
+				break;
+			}
+
+			// (2) The designer URL. Presence flags carry no meaning (see below).
+			if ( ! $wi_frame_hit && ! empty( $builder['editor_query_key'] ) ) {
 				$key = (string) $builder['editor_query_key'];
 				if ( ! isset( $_GET[ $key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 					continue;
@@ -1771,20 +1809,22 @@ if ( ! function_exists( 'webinarignition_get_builder_editor_context' ) ) {
 				} elseif ( '' === $val || ( isset( $builder['editor_query_val'] ) && (string) $builder['editor_query_val'] !== $val ) ) {
 					continue;
 				}
-			} elseif ( 'thrive' === $id ) {
+			} elseif ( ! $wi_frame_hit && 'thrive' === $id ) {
 				$val = isset( $_GET['tve'] ) ? sanitize_text_field( wp_unslash( $_GET['tve'] ) ) : '';
 				if ( 'true' !== $val && '1' !== $val ) {
 					continue;
 				}
-			} else {
+			} elseif ( ! $wi_frame_hit ) {
 				continue;
 			}
 
-			$post_id = 0;
-			foreach ( (array) ( $builder['post_id_keys'] ?? array() ) as $post_key ) {
-				if ( isset( $_GET[ $post_key ] ) ) {
-					$post_id = absint( wp_unslash( $_GET[ $post_key ] ) );
-					break;
+			$post_id = $wi_frame_pid;
+			if ( $post_id < 1 ) {
+				foreach ( (array) ( $builder['post_id_keys'] ?? array() ) as $post_key ) {
+					if ( isset( $_GET[ $post_key ] ) ) {
+						$post_id = absint( wp_unslash( $_GET[ $post_key ] ) );
+						break;
+					}
 				}
 			}
 			// Designer frames reach us on the page permalink, without a post id
@@ -1805,6 +1845,7 @@ if ( ! function_exists( 'webinarignition_get_builder_editor_context' ) ) {
 					'native_theme'   => isset( $builder['native_theme'] ) ? (string) $builder['native_theme'] : '',
 					'is_editor'     => true,
 					'meta_keys'     => $builder['meta_keys'],
+					'canvas_template' => isset( $builder['canvas_template'] ) ? (string) $builder['canvas_template'] : '',
 				);
 				break;
 			}
@@ -1820,13 +1861,75 @@ if ( ! function_exists( 'webinarignition_get_builder_editor_context' ) ) {
 				'native_theme'   => isset( $builder['native_theme'] ) ? (string) $builder['native_theme'] : '',
 				'is_editor'     => true,
 				'meta_keys'     => $builder['meta_keys'],
+				'canvas_template' => isset( $builder['canvas_template'] ) ? (string) $builder['canvas_template'] : '',
 			);
 			break;
 		}
 
 		$in_progress = false;
-		$cached      = $result;
+		// Condition A (2026-11-16): a result without a page is not remembered. Before `wp` the
+		// queried page is still unknown, so the first call only knows the flag. Remembering that
+		// answer would leave every later call with post_id 0, and the page template comparison
+		// then never matches the page the request asks for. Cheap to resolve twice, wrong to
+		// remember once.
+		if ( null === $result || (int) ( $result['post_id'] ?? 0 ) > 0 ) {
+			$GLOBALS[ $wi_memo_key ] = $result;
+		}
 		return $result;
+	}
+}
+
+if ( ! function_exists( 'webinarignition_builder_editor_canvas_for_post' ) ) {
+	/**
+	 * The page template an editor canvas needs for this page, or null when no canvas applies.
+	 *
+	 * One place decides the canvas (2026-11-16). The registry names the template per builder
+	 * (`canvas_template`), so a new builder is one line, not a new special case. Three
+	 * conditions keep the exception narrow:
+	 *   1. only the page the request actually asks for (`get_queried_object_id()`),
+	 *   2. only on the front end (not wp-admin, not AJAX, not REST, not an autosave),
+	 *   3. only for a user who may edit that page. A frame flag alone is a query string any
+	 *      guest can send, so it never changes the canvas.
+	 *
+	 * @param int $post_id Meta owner / page id.
+	 * @return array{builder:string,canvas_template:string}|null
+	 */
+	function webinarignition_builder_editor_canvas_for_post( $post_id ) {
+		// Re-entry guard: current_user_can('edit_post') -> map_meta_cap -> get_post ->
+		// get_post_metadata -> this filter -> here again. The inner call answers null; the
+		// outer call still decides.
+		static $in_progress = false;
+
+		$post_id = (int) $post_id;
+		if ( $post_id < 1 || $in_progress ) {
+			return null;
+		}
+		if ( is_admin() || ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) ) {
+			return null;
+		}
+		if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
+			return null;
+		}
+		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+			return null;
+		}
+		if ( $post_id !== (int) get_queried_object_id() ) {
+			return null;
+		}
+
+		// The guard must be up before the capability call: that call is what re-enters.
+		$in_progress = true;
+		$can_edit    = function_exists( 'wi_user_can_bypass_wi_funnel_guest_redirects' )
+			&& wi_user_can_bypass_wi_funnel_guest_redirects( $post_id );
+		$ctx         = $can_edit ? webinarignition_get_builder_editor_context() : null;
+		$in_progress = false;
+		if ( ! is_array( $ctx ) || (int) ( $ctx['post_id'] ?? 0 ) !== $post_id ) {
+			return null;
+		}
+		return array(
+			'builder'         => (string) ( $ctx['id'] ?? '' ),
+			'canvas_template' => (string) ( $ctx['canvas_template'] ?? '' ),
+		);
 	}
 }
 

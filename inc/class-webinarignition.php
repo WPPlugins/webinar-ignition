@@ -105,6 +105,12 @@ final class WebinarIgnition {
         add_action( 'admin_init', array($this, 'webinarignition_activate_branding') );
         webinarignition_fs()->add_filter( 'after_skip_url', array($this, 'fs_after_connect_skip_url_cb') );
         webinarignition_fs()->add_filter( 'after_connect_url', array($this, 'fs_after_connect_skip_url_cb') );
+        // 21.11.2026: der Ruecksprung nach dem Verbinden reist als Merkmal in der Adresse. Der
+        // Filter oben (Prioritaet 10) setzt die Adresse ganz; dieser (Prioritaet 20) haengt an,
+        // was er vorfindet. Nicht auf `after_skip_url`: wer das Verbinden ueberspringt, hat
+        // keinen offenen Ruecksprung aus der Karte.
+        webinarignition_fs()->add_filter( 'after_connect_url', array($this, 'wi_optin_home_connect_url_cb'), 20 );
+        webinarignition_fs()->add_filter( 'after_pending_connect_url', array($this, 'wi_optin_home_connect_url_cb'), 20 );
         wi_register_save_surface( array(
             'surface'  => 'funnel',
             'priority' => 100,
@@ -442,6 +448,31 @@ final class WebinarIgnition {
             $url = add_query_arg( 'page', 'webinarignition-dashboard', admin_url( 'admin.php' ) );
         }
         return $url;
+    }
+
+    /**
+     * Der Ruecksprung nach dem Verbinden traegt das Merkmal in der Adresse (21.11.2026).
+     *
+     * WARUM: Freemius leitet nach dem Opt-in selbst um (`admin_init` 10), unser Waechter laeuft
+     * erst bei 20. Das Merkmal muss also in der Adresse stehen, die Freemius fuer
+     * `after_connect_url` und `after_pending_connect_url` baut; die Landung ist ein neuer
+     * Request. Gesetzt wird es nur, solange ein Ruecksprung-Merker offen ist; ohne Merker gibt
+     * es nichts zurueckzuspringen.
+     *
+     * Der Filter laeuft bei Prioritaet 20, weil `fs_after_connect_skip_url_cb` bei 10 die
+     * Adresse ganz ersetzt.
+     *
+     * @param mixed $url Adresse aus dem Freemius-Filter.
+     * @return mixed Dieselbe Adresse, mit `wi_optin_home=1` bei offenem Merker.
+     */
+    public static function wi_optin_home_connect_url_cb( $url ) {
+        if ( !function_exists( 'wi_optin_return_surface_read' ) ) {
+            return $url;
+        }
+        if ( null === wi_optin_return_surface_read() ) {
+            return $url;
+        }
+        return add_query_arg( 'wi_optin_home', '1', $url );
     }
 
     public static function webinarignition_get_plugin_basename() {
@@ -815,6 +846,16 @@ final class WebinarIgnition {
         // Gentle-pause gate reads wi_agent_turn_log_* from wi-agent-rest.php above; load it
         // before wi-agent-chat.php calls wi_ai_gentle_pause_check() during a chat turn.
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-ai-gentle-pause.php' );
+        // Relative day/hour words ("nächsten Dienstag", "in zwei Stunden") to ONE exact date
+        // (Tobias 2026-11-22). Loaded before wi-agent-chat.php, which asks it every turn.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-relative-time.php' );
+        // Link-Register (Stueck 3, 2026-11-21): EINE Stelle baut die Adressen, die der Chat
+        // anbietet. Vor wi-agent-chat.php geladen, weil der Turn-Pfad dort die Ziele in Links
+        // verwandelt; kein Modell baut je eine URL.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-agent-links.php' );
+        // Uebergabe-Schluessel (Stueck 4, 2026-11-21): ein kurzlebiger, einmal einloesbarer
+        // Schluessel traegt die letzte Antwort ins Studio. Eigene REST-Route, eigener Transient.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-agent-task.php' );
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-agent-chat.php' );
         // Versions-Hinweis (Tobias 2026-10-15): EINE Entscheidung fuer alle Tueren — sagt dem
         // Agenten, wenn eine Funktion eine neuere Plugin-Fassung braucht, und trennt den
@@ -1003,6 +1044,15 @@ final class WebinarIgnition {
         // ANONYMOUS participant requests (the live room delivers the offer), where the agent
         // stack is deliberately not loaded — so it cannot live in there. Deliberately tiny.
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-checkout-salutation.php' );
+        // Spracheingabe (Plan ~/.opencode/plan/spracheingabe.md, S3): ein Modul fuer Kontext und
+        // Faehigkeiten plus die sieben Saetze je Ursache. Beide Flaechen des Hinweises und die
+        // vier Diktat-Menues lesen denselben Stand, statt ihn je Datei zu erraten.
+        //
+        // Hier und NICHT im Agenten-Stack: die Raum-Konsole und die oeffentliche Prompter-Seite
+        // laufen fuer anonyme Besucher, dort wird der Agenten-Stack absichtlich nicht geladen.
+        // Am 21.11. gemessen: mit dem Require im Stack fehlte window.wiVoice auf beiden Seiten,
+        // die Sperre vor dem Klick fiel damit still aus.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-voice-input.php' );
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/class-wi-asset-gate.php' );
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-save-dispatcher.php' );
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/class-wi-save-scanner.php' );

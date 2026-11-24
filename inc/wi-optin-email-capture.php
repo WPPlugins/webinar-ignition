@@ -267,6 +267,23 @@ if ( ! function_exists( 'wi_optin_confirmation_email' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_optin_confirmation_email_saved' ) ) {
+	/**
+	 * Die Adresse, an die die letzte Bestaetigung ging: nur der Merker (22.11.2026, OPTIN-39).
+	 *
+	 * Zwei Fragen, zwei Funktionen: `wi_optin_confirmation_email()` sagt, welche Adresse die
+	 * Flaechen anzeigen. Diese hier sagt, an welche die letzte Mail ging. Ohne Profil-Rueckfall:
+	 * eine Profiladresse ist keine Referenz, sonst traefe `first` auf einer Admin-Seite nie ein
+	 * und der Knopf sagte immer "Resend confirmation email".
+	 *
+	 * @return string Adresse, oder '' wenn der Merker leer oder unbrauchbar ist.
+	 */
+	function wi_optin_confirmation_email_saved() {
+		$stored = sanitize_email( (string) get_option( 'wi_optin_confirmation_email', '' ) );
+		return ( '' !== $stored && is_email( $stored ) ) ? $stored : '';
+	}
+}
+
 if ( ! function_exists( 'wi_optin_status_normalize' ) ) {
 	/**
 	 * Die EINE Stelle, die alte Statusnamen auf die drei Namen von Plan 43 abbildet
@@ -292,6 +309,112 @@ if ( ! function_exists( 'wi_optin_status_normalize' ) ) {
 			'pending_rejected' => 'address_flagged',
 		);
 		return isset( $map[ $status ] ) ? $map[ $status ] : $status;
+	}
+}
+
+if ( ! function_exists( 'wi_optin_card_rejection_statuses' ) ) {
+	/**
+	 * Die EINE Liste der Ablehnungen, die die Verbinden-Karte rot zeigt (Tobias 2026-11-21).
+	 *
+	 * Eine Ablehnung heisst: die Adresse kam nicht durch, und der Host muss etwas tun. Sie
+	 * entscheidet an drei Stellen dasselbe: roter Rahmen, Satz zur Admin-Adresse und neutrales
+	 * Knopf-Etikett. `email_taken` steht mit in der Liste; der Name steht im Auftrag, im Code
+	 * hatte er am 21.11. keinen Treffer (`grep -rn email_taken` = 0), er trifft also erst,
+	 * wenn der Kern ihn liefert.
+	 *
+	 * @return array<int,string>
+	 */
+	function wi_optin_card_rejection_statuses() {
+		return array( 'disposable_domain', 'address_flagged', 'sandbox_domain', 'invalid', 'email_taken' );
+	}
+}
+
+if ( ! function_exists( 'wi_optin_card_is_rejection' ) ) {
+	/**
+	 * Ist dieser Status eine Ablehnung? Alte Namen laufen durch dieselbe Abbildung.
+	 *
+	 * @param string $status Statusname aus der Weiterleitung oder dem Kern.
+	 * @return bool
+	 */
+	function wi_optin_card_is_rejection( $status ) {
+		$status = wi_optin_status_normalize( (string) $status );
+		if ( '' === $status ) {
+			return false;
+		}
+		return in_array( $status, wi_optin_card_rejection_statuses(), true );
+	}
+}
+
+if ( ! function_exists( 'wi_optin_card_draft_key' ) ) {
+	/**
+	 * Der Schluessel des Entwurfs, der eine Ablehnung ueberlebt (Tobias 2026-11-21).
+	 *
+	 * Je Nutzer, nicht je Seite: der Ruecksprung landet auf derselben Flaeche, aber ein zweiter
+	 * Host im selben Browser darf nicht den Namen des ersten sehen. Ohne Anmeldung kein
+	 * Entwurf; die Karte gibt es nur mit `manage_options`.
+	 *
+	 * @return string Leer, wenn niemand angemeldet ist.
+	 */
+	function wi_optin_card_draft_key() {
+		$user_id = (int) get_current_user_id();
+		return $user_id > 0 ? 'wi_optin_card_draft_' . $user_id : '';
+	}
+}
+
+if ( ! function_exists( 'wi_optin_card_draft_store' ) ) {
+	/**
+	 * Name und Adresse fuer genau eine Karte merken, bevor die Ablehnung weiterleitet.
+	 *
+	 * Zehn Minuten, damit ein alter Entwurf nicht spaeter ein gutes Feld ueberschreibt. Keine
+	 * Adresse in der URL: sie stuende im Verlauf, im Log und im Referer.
+	 *
+	 * @param string $first Eingetippter Vorname.
+	 * @param string $email Eingetippte Adresse.
+	 * @return void
+	 */
+	function wi_optin_card_draft_store( $first, $email ) {
+		$key = wi_optin_card_draft_key();
+		if ( '' === $key ) {
+			return;
+		}
+		set_transient(
+			$key,
+			array(
+				'first' => sanitize_text_field( (string) $first ),
+				'email' => sanitize_email( (string) $email ),
+			),
+			10 * MINUTE_IN_SECONDS
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_optin_card_draft_take' ) ) {
+	/**
+	 * Den Entwurf lesen und sofort loeschen: er gilt genau fuer die naechste Karte.
+	 *
+	 * Werte werden hier noch einmal sanitiert, weil ein Transient ueber Jahre im Cache liegen
+	 * kann und die Karte sie in ein Feld schreibt. Der Aufrufer escaped.
+	 *
+	 * @return array{first:string,email:string}
+	 */
+	function wi_optin_card_draft_take() {
+		$empty = array(
+			'first' => '',
+			'email' => '',
+		);
+		$key   = wi_optin_card_draft_key();
+		if ( '' === $key ) {
+			return $empty;
+		}
+		$draft = get_transient( $key );
+		delete_transient( $key );
+		if ( ! is_array( $draft ) ) {
+			return $empty;
+		}
+		return array(
+			'first' => isset( $draft['first'] ) ? sanitize_text_field( (string) $draft['first'] ) : '',
+			'email' => isset( $draft['email'] ) ? sanitize_email( (string) $draft['email'] ) : '',
+		);
 	}
 }
 
@@ -496,58 +619,6 @@ if ( ! function_exists( 'wi_optin_result_is_user_exist' ) ) {
 	}
 }
 
-if ( ! function_exists( 'wi_optin_install_with_existing_account' ) ) {
-	/**
-	 * OPTIN-31: die Adresse hat bei Freemius schon ein Konto. Statt eines Fehlers nimmt das
-	 * Plugin dieses Konto und ordnet die Seite ihm zu. Das SDK kann das selbst
-	 * (install_with_user), es braucht nur das Benutzerobjekt zu dieser Adresse.
-	 *
-	 * @param object $fs    Freemius-Instanz des Plugins.
-	 * @param string $email Die eingetragene Adresse.
-	 * @return mixed Ergebnis wie opt_in(): Wahr, Wahrheitswert oder Fehlerobjekt.
-	 */
-	function wi_optin_install_with_existing_account( $fs, $email ) {
-		if ( ! is_object( $fs ) || ! method_exists( $fs, 'install_with_user' ) ) {
-			return false;
-		}
-		if ( ! class_exists( 'Freemius' ) || ! method_exists( 'Freemius', '_get_user_by_email' ) ) {
-			return false;
-		}
-		$fs_user = Freemius::_get_user_by_email( $email );
-		if ( ! is_object( $fs_user ) ) {
-			return false;
-		}
-		// redirect false: der Handler leitet selbst weiter, mit seinem eigenen Status.
-		return $fs->install_with_user( $fs_user, false, false, false, true );
-	}
-}
-
-if ( ! function_exists( 'wi_optin_freemius_knows_email' ) ) {
-	/**
-	 * Kennt Freemius diese Adresse lokal? (Messung 18.11.2026, Plan 43 Regel 6)
-	 *
-	 * `_get_user_by_email()` liest nur `get_all_users()` (class-freemius.php:10354, Suche
-	 * :16543-16553), also die lokale Kontoliste. Auf einer frischen Seite ist sie leer, der
-	 * Retry nach `user_exist` gibt `false`, die zweite Anfrage entsteht nie. Deshalb ist das
-	 * Ergebnis hier die eine Wahrheit fuer Regel 6.
-	 *
-	 * @param string $email Die abgeschickte Adresse.
-	 * @return bool|null true = Konto lokal da, false = nicht da, null = nicht entscheidbar.
-	 */
-	function wi_optin_freemius_knows_email( $email ) {
-		$email = (string) sanitize_email( (string) $email );
-		if ( '' === $email || ! class_exists( 'Freemius' ) || ! method_exists( 'Freemius', '_get_user_by_email' ) ) {
-			return null;
-		}
-		try {
-			$fs_user = Freemius::_get_user_by_email( $email );
-		} catch ( Throwable $e ) {
-			return null;
-		}
-		return is_object( $fs_user );
-	}
-}
-
 /*
  * Plan 43a (Tobias 2026-11-18): die rohe Antwort lesen, bevor das SDK sie wegwirft.
  *
@@ -563,7 +634,7 @@ if ( ! function_exists( 'wi_optin_install_probe_path' ) ) {
 	/**
 	 * Welcher der zwei POST-Pfade ist diese Adresse? (Plan 43a)
 	 *
-	 * Pfad zuerst, Feld danach: `/plugins/{id}/installs.json` ist `install_with_user`,
+	 * Pfad zuerst, Feld danach: `/plugins/{id}/installs.json` ist der Konto-Weg,
 	 * `/action/service/user/install/` ist `opt_in`. Die Reihenfolge ist Pflicht, weil
 	 * "installs" das Wort "install" enthaelt.
 	 *
@@ -694,9 +765,8 @@ if ( ! function_exists( 'wi_optin_install_probe_read' ) ) {
 			$error = '';
 		}
 
-		// Der letzte Treffer zaehlt: der SSL-Rueckfall des SDK und der Retry nach `user_exist`
-		// sind gleichwertig. Mit einem Fehler bleiben beide Haken aus, damit ein alter Treffer
-		// nicht weiterlebt.
+		// Der letzte Treffer zaehlt: mehrere Anfragen im selben Lauf sind gleichwertig. Mit einem
+		// Fehler bleiben beide Haken aus, damit ein alter Treffer nicht weiterlebt.
 		$GLOBALS['wi_optin_install_probe']['flagged'] = '' === $error && is_object( $data ) && ! empty( $data->is_suspicious_email );
 		$GLOBALS['wi_optin_install_probe']['install'] = '' === $error && is_object( $data ) && ( ! empty( $data->install_secret_key ) || ! empty( $data->install_id ) );
 		$GLOBALS['wi_optin_install_probe']['error']   = $error;
@@ -710,7 +780,7 @@ if ( ! function_exists( 'wi_optin_freemius_email_verified' ) ) {
 	 * Ist der Freemius-Nutzer zu DIESER Adresse bestaetigt? (Plan 43, Regel 1)
 	 *
 	 * Nur hier wird `is_verified()` gelesen. Global geprueft meldete die Seite `connected`
-	 * nach einem API-Fehler, weil `install_with_user` `_user` vor der Anfrage setzt
+	 * nach einem API-Fehler, weil der Konto-Weg `_user` vor der Anfrage setzt
 	 * (class-freemius.php:18018) und bei `redirect = false` nicht abraeumt (:18138-18158).
 	 * Der Vergleich der Adresse verhindert, dass ein fremder Konto-Rest mitzaehlt.
 	 *
@@ -748,18 +818,27 @@ if ( ! function_exists( 'wi_optin_status_from_probe' ) ) {
 	/**
 	 * Die Regeln 1 bis 5 und 8 als reine Funktion (Plan 43b, Tobias 2026-11-18; Entscheidung B, 20.11.).
 	 *
-	 * Regel 6 ist der Retry im Aufrufer, nicht hier: diese Funktion sieht kein Netz.
+	 * Regel 6 (Retry) ist am 22.11.2026 entfallen: diese Funktion sieht kein Netz.
 	 * Kein Netz, kein SDK, kein Zustand: derselbe Eingang gibt immer denselben Namen. Damit
 	 * ist jeder Fall ohne Freemius pruefbar (`wp eval`).
 	 *
 	 * @param array $probe    Stand der Sonde: path, flagged, install, error.
 	 * @param bool  $verified Ist der Freemius-Nutzer dieser Adresse bestaetigt.
-	 * @return string new_sent | site_pending | address_flagged | connected | error
+	 * @param bool  $email_taken Meldet Freemius `user_exist` fuer diese Adresse (OPTIN-38).
+	 * @return string new_sent | site_pending | address_flagged | connected | email_taken | error
 	 */
-	function wi_optin_status_from_probe( $probe, $verified = false ) {
+	function wi_optin_status_from_probe( $probe, $verified = false, $email_taken = false ) {
 		$probe = is_array( $probe ) ? $probe : array();
 		$path  = isset( $probe['path'] ) ? (string) $probe['path'] : '';
 		$error = isset( $probe['error'] ) ? (string) $probe['error'] : '';
+
+		// OPTIN-38 (22.11.2026): die Adresse hat bei Freemius schon ein Konto. Der Name steht
+		// VOR Regel 8, weil die Sonde fuer `user_exist` genau dieses `error` traegt und der
+		// Vorrang sonst nie zu `email_taken` kaeme. Ohne den dritten Parameter bleibt jeder
+		// andere Aufrufer bei `error`.
+		if ( $email_taken ) {
+			return 'email_taken';
+		}
 
 		// Regel 8 zuerst, pfadunabhaengig (Plan 43b, Gegenpruefung 19.11.): ein Fehlerrumpf
 		// ergibt `error` und keinen Zustand. Sonst traefe derselbe Fehler auf `installs` ein
@@ -770,7 +849,7 @@ if ( ! function_exists( 'wi_optin_status_from_probe' ) ) {
 			return 'error';
 		}
 
-		// Regel 1 und 2: `install_with_user` ging an /plugins/{id}/installs.json.
+		// Regel 1 und 2: der Konto-Weg ging an /plugins/{id}/installs.json.
 		if ( 'installs' === $path ) {
 			return ( true === $verified ) ? 'connected' : 'new_sent';
 		}
@@ -806,7 +885,7 @@ if ( ! function_exists( 'wi_optin_request_confirmation' ) ) {
 	 * @param string    $first             Vorname (OPTIN-33), reist zu Freemius.
 	 * @param bool|null $marketing_allowed null = gespeicherten Stand des Hakens lesen.
 	 * @param bool      $allow_disposable  Der Admin hat im selben Absenden ausdruecklich fortgesetzt (Entscheidung B).
-	 * @return array{status:string,email:string} new_sent | site_pending | address_flagged | connected | invalid | sandbox_domain | disposable_domain | error
+	 * @return array{status:string,email:string} new_sent | site_pending | address_flagged | connected | invalid | sandbox_domain | disposable_domain | email_taken | error
 	 */
 	function wi_optin_request_confirmation( $email, $first = '', $marketing_allowed = null, $allow_disposable = false ) {
 		$email = sanitize_email( (string) $email );
@@ -855,6 +934,9 @@ if ( ! function_exists( 'wi_optin_request_confirmation' ) ) {
 		$status = 'error';
 		$probe  = array();
 		$fs     = null;
+		// OPTIN-38: das Flag entsteht im `user_exist`-Block und bleibt stehen. Es gibt keinen
+		// Ausgang: es entstand kein zweites Konto und keine zweite Anfrage.
+		$wi_email_taken = false;
 		if ( function_exists( 'webinarignition_fs' ) ) {
 			$fs = webinarignition_fs();
 		}
@@ -864,19 +946,10 @@ if ( ! function_exists( 'wi_optin_request_confirmation' ) ) {
 			try {
 				$result = $fs->opt_in( $email, $first, false, false, false, false, false, $marketing_allowed, array(), false );
 
-				// OPTIN-31 (Tobias 2026-11-13): hat die Adresse bei Freemius schon ein Konto,
-				// meldet der Dienst "user_exist". Dann wird KEIN zweites Konto angelegt: das
-				// bestehende wird genommen und diese Seite ihm zugeordnet.
-				//
-				// Plan 43, Regel 6 (18.11.2026; Regel 7 am 20.11. gestrichen): der Retry braucht
-				// den Nutzer LOKAL (`_get_user_by_email()`, class-freemius.php:10354). Auf einer
-				// frischen Seite ist die Liste leer, der Retry gibt `false`, die zweite Anfrage
-				// entsteht nie.
 				if ( wi_optin_result_is_user_exist( $result ) ) {
-					$wi_known = wi_optin_freemius_knows_email( $email );
-					if ( true === $wi_known ) {
-						$result = wi_optin_install_with_existing_account( $fs, $email );
-					}
+					// OPTIN-31, geaendert 22.11.2026: kein Retry. Ein halb eingerichteter Zustand
+					// (Installation ohne Konto) ist schlimmer als ein fehlender Komfortweg.
+					$wi_email_taken = true;
 				}
 			} catch ( Throwable $e ) {
 				// Nichts setzen: die Sonde im `finally` entscheidet, ein Fehlerrumpf wird `error`.
@@ -889,7 +962,8 @@ if ( ! function_exists( 'wi_optin_request_confirmation' ) ) {
 		// zaehlt nur in Regel 1, der Pfad entscheidet zuerst (Gegenpruefung 18.11.).
 		$status = wi_optin_status_from_probe(
 			$probe,
-			wi_optin_freemius_email_verified( $fs, $email )
+			wi_optin_freemius_email_verified( $fs, $email ),
+			$wi_email_taken
 		);
 
 		if ( 'error' === $status ) {
@@ -998,16 +1072,92 @@ if ( ! function_exists( 'wi_optin_send_attempts_clear' ) ) {
 
 if ( ! function_exists( 'wi_optin_return_surface_names' ) ) {
 	/**
-	 * Die vier Flaechen, auf die ein Ruecksprung zeigen darf (Plan 42a, Tobias 2026-11-17).
+	 * Die fuenf Flaechen, auf die ein Ruecksprung zeigen darf (Plan 42a, Tobias 2026-11-17).
 	 *
 	 * `settings` kam am 20.11.2026 dazu: der Mini laeuft auch auf
 	 * `admin.php?page=webinarignition_settings`, und ohne eigenen Namen fiel die Karte dort
 	 * auf `agent` und warf den Host aus den Einstellungen in den Assistenten.
 	 *
+	 * `frontend` kam am 21.11.2026 dazu (S10): der Mini auf einer Frontend-Seite. Gemerkt wird
+	 * die genaue Adresse dieser Seite; ohne sie faellt der Ruecksprung auf `home_url( '/' )`,
+	 * nie auf den Admin.
+	 *
 	 * @return string[]
 	 */
 	function wi_optin_return_surface_names() {
-		return array( 'agent', 'embed', 'settings', 'webinar' );
+		return array( 'agent', 'embed', 'settings', 'webinar', 'frontend' );
+	}
+}
+
+if ( ! function_exists( 'wi_optin_return_surface_page_url' ) ) {
+	/**
+	 * Die Adresse der Seite, auf der der Chat lief (22.11.2026, OPTIN-42).
+	 *
+	 * Vier Stufen, jede einzeln geprueft, nur ein nicht-leeres Ergebnis kehrt zurueck:
+	 *   1. die gereinigte Rohadresse. Sie traegt den Zustand, den die Seite in der Abfrage
+	 *      haelt: Raum (`wi_id`, `wi_state`, `lid`) und Konsole (`console`, `webinar`).
+	 *   2. der Permalink der aufgeloesten Seite (`is_singular()` + `get_queried_object_id()`),
+	 *      wenn die Rohadresse nichts hergibt.
+	 *   3. der Editor-Kontext (`webinarignition_get_builder_editor_context()`), wenn die Abfrage
+	 *      keine Seite kennt (wp-admin, AJAX).
+	 *   4. leer.
+	 *
+	 * Jede Stufe gibt nur ein nicht-leeres Ergebnis zurueck und faellt sonst weiter: sonst
+	 * verliert ein Host-Fehler die naechste Stufe.
+	 *
+	 * @param string $raw_url Die Adresse, auf der der Chat offen war.
+	 * @return string Die gereinigte Seitenadresse; leer, wenn keine taugt.
+	 */
+	function wi_optin_return_surface_page_url( $raw_url ) {
+		$clean         = function_exists( 'wi_optin_return_surface_clean_url' )
+			? wi_optin_return_surface_clean_url( (string) $raw_url )
+			: '';
+		$can_read_page = function_exists( 'get_permalink' ) && function_exists( 'get_post' );
+
+		// 22.11.2026 (OPTIN-42): Stufe 1 nimmt die Rohadresse nur, wenn die Reinigung den
+		// Seitenbezug nicht weggeschnitten hat. Trug die Abfrage nur Editor- und
+		// Vorschau-Kennwoerter, bleibt `http://host/` stehen, und der Ruecksprung landete auf
+		// der Startseite statt auf der Seite. Dann faellt Stufe 1 auf Permalink oder
+		// Editor-Kontext weiter.
+		$wi_raw_query = array();
+		$wi_raw_parts = wp_parse_url( (string) $raw_url );
+		if ( is_array( $wi_raw_parts ) && ! empty( $wi_raw_parts['query'] ) ) {
+			parse_str( (string) $wi_raw_parts['query'], $wi_raw_query );
+		}
+		$wi_clean_parts     = '' !== $clean ? wp_parse_url( $clean ) : array();
+		$wi_clean_has_query = is_array( $wi_clean_parts ) && ! empty( $wi_clean_parts['query'] );
+		$wi_page_lost       = ! empty( $wi_raw_query ) && ! $wi_clean_has_query;
+
+		// Stufe 1 (OPTIN-42): die Rohadresse selbst. Sie ist die genaueste Quelle, weil sie den
+		// Zustand traegt (Raum, Konsole); der Permalink kennt ihn nicht.
+		if ( '' !== $clean && ! $wi_page_lost ) {
+			return $clean;
+		}
+
+		// Stufe 2 (OPTIN-42): die Abfrage traegt Thrive und jeden unbekannten Builder.
+		if ( $can_read_page && function_exists( 'is_singular' ) && function_exists( 'get_queried_object_id' ) && is_singular() ) {
+			$queried_id = absint( get_queried_object_id() );
+			if ( $queried_id > 0 && get_post( $queried_id ) ) {
+				$page = wi_optin_return_surface_clean_url( (string) get_permalink( $queried_id ) );
+				if ( '' !== $page ) {
+					return $page;
+				}
+			}
+		}
+
+		// Stufe 3 (OPTIN-42): der Editor-Kontext, wenn keine Abfrage dasteht (wp-admin, AJAX).
+		if ( function_exists( 'webinarignition_get_builder_editor_context' ) && $can_read_page ) {
+			$context = webinarignition_get_builder_editor_context();
+			$post_id = is_array( $context ) && isset( $context['post_id'] ) ? absint( $context['post_id'] ) : 0;
+			if ( $post_id > 0 && get_post( $post_id ) ) {
+				$page = wi_optin_return_surface_clean_url( (string) get_permalink( $post_id ) );
+				if ( '' !== $page ) {
+					return $page;
+				}
+			}
+		}
+
+		return '';
 	}
 }
 
@@ -1015,9 +1165,11 @@ if ( ! function_exists( 'wi_optin_return_surface_clean_url' ) ) {
 	/**
 	 * Eine gemerkte Ruecksprung-Adresse pruefen (21.11.2026).
 	 *
-	 * Nur der eigene Admin-Bereich kommt durch: gleicher Host, Pfad unter `/wp-admin/`, keine
-	 * Kennwoerter, die den Vorgang selbst betreffen. Was nicht passt, wird leer und der
-	 * Ruecksprung faellt auf die gerechnete Adresse zurueck.
+	 * Gleicher Host genuegt: jede Seite dieser Installation darf das Ziel sein, Admin wie
+	 * Frontend (21.11.2026, S8). Gespeichert wird nur von einem Nutzer mit `manage_options` und
+	 * gueltiger Nonce (siehe `wi_optin_handle_email_capture`), deshalb braucht die Adresse keinen
+	 * Pfadzwang. Dazu fliegen die Kennwoerter raus, die den Vorgang selbst betreffen. Was nicht
+	 * passt, wird leer und der Ruecksprung faellt auf die gerechnete Adresse zurueck.
 	 *
 	 * @param string $url Rohwert aus dem Formular.
 	 * @return string Leer, wenn die Adresse nicht taugt.
@@ -1031,23 +1183,57 @@ if ( ! function_exists( 'wi_optin_return_surface_clean_url' ) ) {
 		if ( ! is_array( $parts ) || empty( $parts['host'] ) ) {
 			return '';
 		}
-		$admin = wp_parse_url( admin_url( '/' ) );
-		if ( ! is_array( $admin ) || empty( $admin['host'] ) ) {
-			return '';
+		// 22.11.2026 (OPTIN-42): Stufen liefern auch `home_url()`, waehrend hier bisher nur gegen
+		// `admin_url()` geprueft wurde. Bei getrenntem `siteurl` und `home` fiel sonst jede
+		// Frontend-Adresse leer durch. Gueltig ist der Host von einem von beiden.
+		$host        = strtolower( (string) $parts['host'] );
+		$site_urls   = array( admin_url( '/' ) );
+		if ( function_exists( 'home_url' ) ) {
+			$site_urls[] = home_url( '/' );
 		}
-		if ( strtolower( (string) $parts['host'] ) !== strtolower( (string) $admin['host'] ) ) {
+		$known_hosts = array();
+		foreach ( $site_urls as $wi_site_url ) {
+			$wi_site_parts = wp_parse_url( $wi_site_url );
+			if ( is_array( $wi_site_parts ) && ! empty( $wi_site_parts['host'] ) ) {
+				$known_hosts[] = strtolower( (string) $wi_site_parts['host'] );
+			}
+		}
+		if ( ! in_array( $host, $known_hosts, true ) ) {
 			return '';
 		}
 		$path = isset( $parts['path'] ) ? (string) $parts['path'] : '';
-		if ( false === strpos( $path, '/wp-admin/' ) ) {
+		if ( '' === $path ) {
 			return '';
 		}
 		// Alles, was den Vorgang selbst betrifft, gehoert nicht in den Ruecksprung.
 		$query = array();
 		if ( ! empty( $parts['query'] ) ) {
 			parse_str( (string) $parts['query'], $query );
-			foreach ( array( 'fs_action', 'wi_optin_capture', '_wpnonce', 'wi_optin_return_surface', 'wi_optin_return_webinar', 'wi_optin_return_url', 'action' ) as $drop ) {
-				unset( $query[ $drop ] );
+			$drop = array( 'fs_action', 'wi_optin_capture', '_wpnonce', 'wi_optin_return_surface', 'wi_optin_return_webinar', 'wi_optin_return_url', 'action', 'wi_optin_home', 'wi_optin_keep' );
+			// 22.11.2026 (OPTIN-42): auch die Kennwoerter der Editor-Canvas fliegen raus. Sie
+			// stehen in der einen Registry (`inc/wi-builder-context.php`), nicht in einer
+			// zweiten Liste hier. Ohne Registry bleiben die bisherigen Woerter.
+			if ( function_exists( 'webinarignition_builder_runtime_registry' ) ) {
+				foreach ( (array) webinarignition_builder_runtime_registry() as $wi_builder ) {
+					if ( ! is_array( $wi_builder ) ) {
+						continue;
+					}
+					foreach ( (array) ( $wi_builder['editor_canvas_keys'] ?? array() ) as $wi_canvas_key ) {
+						if ( '' !== (string) $wi_canvas_key ) {
+							$drop[] = (string) $wi_canvas_key;
+						}
+					}
+					if ( ! empty( $wi_builder['editor_query_key'] ) ) {
+						$drop[] = (string) $wi_builder['editor_query_key'];
+					}
+				}
+			}
+			// Die Kennwoerter, die WordPress selbst an eine Vorschau haengt.
+			$drop[] = 'preview_id';
+			$drop[] = 'preview_nonce';
+			$drop[] = 'preview';
+			foreach ( array_unique( $drop ) as $drop_key ) {
+				unset( $query[ $drop_key ] );
 			}
 		}
 		$clean = ( is_ssl() ? 'https://' : 'http://' ) . $parts['host'];
@@ -1068,22 +1254,32 @@ if ( ! function_exists( 'wi_optin_return_surface_store' ) ) {
 	 *
 	 * Als Option und nicht als user-Transient: der Klick in der Mail kann aus einem anderen
 	 * Browser oder vom Handy kommen, und auf einer Agentur-Seite ist der zweite Admin ein
-	 * anderer Nutzer. Zwei Stunden, weil ein offener Verbindungsvorgang nicht ewig gilt.
+	 * anderer Nutzer. Sieben Tage, weil eine Bestaetigungsmail auch am naechsten Tag im
+	 * Postfach geoeffnet wird und der Rücksprung dann noch in den Chat fuehren muss.
 	 *
-	 * @param string $surface agent | embed | webinar.
+	 * @param string $surface agent | embed | settings | webinar | frontend; leer oder unbekannt
+	 *                        heisst: die Adresse entscheidet, die Flaeche wird `frontend`.
 	 * @param int    $id      Webinar- oder Kampagnen-Kennung; 0 wenn keine.
 	 * @param string $email   Die abgeschickte Adresse.
-	 * @return bool true, wenn eine bekannte Flaeche gemerkt wurde.
+	 * @param string $url     Adresse der offenen Seite; geprueft von wi_optin_return_surface_clean_url().
+	 * @return bool true, wenn ein Ruecksprung gemerkt wurde.
 	 */
 	function wi_optin_return_surface_store( $surface, $id = 0, $email = '', $url = '' ) {
 		$surface = strtolower( trim( (string) $surface ) );
-		if ( ! in_array( $surface, wi_optin_return_surface_names(), true ) ) {
-			return false;
-		}
 		// 21.11.2026 (Tobias): die Flaeche reicht nicht, der Rücksprung muss auf GENAU die Seite
-		// gehen, auf der der Chat offen war. Der Browser schickt seine Adresse mit; sie wird nur
-		// angenommen, wenn sie im Admin-Bereich dieser Installation liegt.
+		// gehen, auf der der Chat offen war. Der Browser schickt seine Adresse mit; angenommen wird
+		// jede Seite dieses Hosts, Admin wie Frontend, nach der Pruefung durch
+		// wi_optin_return_surface_clean_url().
 		$url = function_exists( 'wi_optin_return_surface_clean_url' ) ? wi_optin_return_surface_clean_url( $url ) : '';
+		// 22.11.2026 (OPTIN-42): auf einer Builder-Seite loest die Flaeche nicht auf, die Adresse
+		// aber schon. Dann traegt die Adresse den Ruecksprung, und die Flaeche heisst `frontend`.
+		// Kein neuer Zustand, nur diese eine Regel.
+		if ( ! in_array( $surface, wi_optin_return_surface_names(), true ) ) {
+			if ( '' === $url ) {
+				return false;
+			}
+			$surface = 'frontend';
+		}
 		update_option(
 			'wi_optin_return_surface',
 			array(
@@ -1104,7 +1300,7 @@ if ( ! function_exists( 'wi_optin_return_surface_read' ) ) {
 	 * Den gemerkten Ruecksprung lesen (Plan 42a).
 	 *
 	 * Lesen loescht nie: derselbe Merker wird von vier Stellen gelesen. Weggeworfen wird nur,
-	 * was nicht mehr gilt (unbekannte Flaeche, aelter als zwei Stunden).
+	 * was nicht mehr gilt (unbekannte Flaeche, aelter als sieben Tage).
 	 *
 	 * @return array|null surface, id, email, at; null wenn kein Merker dasteht.
 	 */
@@ -1118,7 +1314,7 @@ if ( ! function_exists( 'wi_optin_return_surface_read' ) ) {
 			return null;
 		}
 		$at = isset( $state['at'] ) ? (int) $state['at'] : 0;
-		if ( $at <= 0 || ( time() - $at ) > 2 * HOUR_IN_SECONDS ) {
+		if ( $at <= 0 || ( time() - $at ) > 7 * DAY_IN_SECONDS ) {
 			delete_option( 'wi_optin_return_surface' );
 			return null;
 		}
@@ -1178,6 +1374,12 @@ if ( ! function_exists( 'wi_optin_return_surface_url' ) ) {
 			// Weiterleitungspfad aus inc/menu.php.
 			return admin_url( 'admin.php?page=webinarignition_settings&tab=general' );
 		}
+		if ( 'frontend' === $surface ) {
+			// 21.11.2026 (S10): der Mini auf einer Frontend-Seite. Die genaue Adresse steht oben
+			// im Merker; fehlt sie (aelterer Merker, leerer Wert), ist die Startseite der
+			// richtige Ort und nicht der Admin.
+			return home_url( '/' );
+		}
 		return admin_url( 'admin.php?page=webinarignition_agent' );
 	}
 }
@@ -1232,14 +1434,12 @@ if ( ! function_exists( 'wi_optin_handle_email_capture' ) ) {
 		}
 		$email = sanitize_email( $email_raw );
 
-		if ( ! is_email( $email ) ) {
-			wi_optin_email_capture_finish( 'invalid', $email );
-		}
-
 		// OPTIN-33 (Tobias 2026-11-13): der Vorname wird im Chat zusammen mit der Adresse
 		// abgefragt. Er reist als zweites Argument von opt_in() mit, damit Freemius und ueber
 		// den Webhook (OPTIN-21) auch Groundhogg den Host ansprechen. Alte Formulare ohne das
 		// Feld bleiben gueltig, dann ist der Vorname leer und der bisherige Weg gilt.
+		// Steht seit 21.11. VOR der Adresspruefung, damit jede Ablehnung ihn mit in den
+		// Entwurf nehmen kann (`wi_optin_email_capture_finish`), auch die ungueltige Adresse.
 		$first = '';
 		foreach ( array( 'wi_optin_capture_first', 'wi_optin_first' ) as $wi_first_key ) {
 			if ( isset( $_POST[ $wi_first_key ] ) ) {
@@ -1253,6 +1453,10 @@ if ( ! function_exists( 'wi_optin_handle_email_capture' ) ) {
 			$first = substr( $first, 0, 60 );
 		}
 
+		if ( ! is_email( $email ) ) {
+			wi_optin_email_capture_finish( 'invalid', $email, 0, $first );
+		}
+
 		// Entscheidung B (Tobias 2026-11-21): der Haken unter dem Feld ist ein ausdrueckliches
 		// Fortsetzen und reist als einfaches Feld. Rechte prueft `wi_optin_disposable_may_pass()`,
 		// damit der Merker nicht per handgebautem POST an einem Nicht-Admin vorbeigeht. Die
@@ -1262,7 +1466,7 @@ if ( ! function_exists( 'wi_optin_handle_email_capture' ) ) {
 
 		// Deny temporary sandbox addresses as the capture target.
 		if ( wi_optin_email_is_sandbox_domain( $email ) ) {
-			wi_optin_email_capture_finish( 'sandbox_domain', $email );
+			wi_optin_email_capture_finish( 'sandbox_domain', $email, 0, $first );
 		}
 
 		// Reuse the existing disposable + MX/A/AAAA validator. Treffer auf der alten Wegwerf-Liste
@@ -1275,10 +1479,10 @@ if ( ! function_exists( 'wi_optin_handle_email_capture' ) ) {
 				$wi_check_reason = isset( $check['reason'] ) ? (string) $check['reason'] : '';
 				if ( 'disposable_domain' === $wi_check_reason && function_exists( 'wi_optin_disposable_may_pass' ) ) {
 					if ( ! wi_optin_disposable_may_pass( $email, $wi_allow_disposable ) ) {
-						wi_optin_email_capture_finish( 'disposable_domain', $email );
+						wi_optin_email_capture_finish( 'disposable_domain', $email, 0, $first );
 					}
 				} else {
-					wi_optin_email_capture_finish( 'invalid', $email );
+					wi_optin_email_capture_finish( 'invalid', $email, 0, $first );
 				}
 			}
 		}
@@ -1291,8 +1495,10 @@ if ( ! function_exists( 'wi_optin_handle_email_capture' ) ) {
 
 		// Plan 42b (Tobias 2026-11-17): die Flaeche merken, BEVOR Freemius die Ruecksprung-
 		// adresse der Bestaetigungsmail baut (get_opt_in_params(), class-freemius.php:16974-16977).
-		// Ohne Feld bleibt der Merker leer: die Frontend-Karte schickt keins und soll keinen
-		// setzen (Plan 42, Grenze). Ein neues Absenden ueberschreibt den alten Merker.
+		// 22.11.2026 (OPTIN-42): die Karte setzt seit dem 21.11. eine Flaeche, auch die
+		// Frontend-Karte. Die Regel "unbekannte Flaeche mit gueltiger Adresse wird `frontend`"
+		// ist der Rueckfall fuer Renderer ohne Flaeche. Ein neues Absenden ueberschreibt den
+		// alten Merker.
 		$wi_return_surface = isset( $_POST['wi_optin_return_surface'] )
 			? sanitize_key( wp_unslash( $_POST['wi_optin_return_surface'] ) )
 			: '';
@@ -1326,7 +1532,7 @@ if ( ! function_exists( 'wi_optin_handle_email_capture' ) ) {
 		// Merker, sobald der Host in derselben Karte eine Wegwerf-Adresse B eintippt: As Klick
 		// in der Mail spraenge dann nicht mehr zurueck auf den Chat. Es ging nichts raus, also
 		// bleibt genau der Stand stehen, der vor diesem Versuch galt.
-		if ( in_array( $status, array( 'invalid', 'sandbox_domain', 'disposable_domain', 'error' ), true ) ) {
+		if ( in_array( $status, array( 'invalid', 'sandbox_domain', 'disposable_domain', 'email_taken', 'error' ), true ) ) {
 			if ( is_array( $wi_return_previous ) ) {
 				update_option( 'wi_optin_return_surface', $wi_return_previous, true );
 			} else {
@@ -1390,9 +1596,175 @@ if ( ! function_exists( 'wi_optin_handle_email_capture' ) ) {
 
 		// B2 (Tobias 2026-11-16): ein Ende fuer beide Wege. Die Karte im Assistenten bekommt
 		// den Status als Antwort und bleibt stehen; ein voller POST laedt die Seite neu.
-		wi_optin_email_capture_finish( $status, $email, $wi_send_tries );
+		wi_optin_email_capture_finish( $status, $email, $wi_send_tries, $first );
 	}
 	add_action( 'admin_post_wi_optin_email_capture', 'wi_optin_handle_email_capture' );
+}
+
+/*
+ * RUECKWEG NACH EINEM OPT-OUT (A3, Tobias 2026-11-23).
+ *
+ * Der Host hat im Freemius-Panel „Opt Out" geklickt. Konto und Adresse sind bestaetigt, es fehlt
+ * allein die Datenfreigabe. Deshalb fragt die Karte hier KEINEN Namen und KEINE Adresse ab,
+ * sondern zwei Kaestchen, gespiegelt aus dem Panel: `site` (Pflicht, oeffnet den Chat) und
+ * `newsletter` (freiwillig). Beide starten leer.
+ *
+ * Dieser Handler ruft bewusst kein `opt_in()`: das schickte eine Mail und legte einen Kontakt an,
+ * obwohl beides schon steht (OPTIN-41, keine echte Adresse von uns). Er schreibt genau die zwei
+ * Freigaben, die `is_tracking_allowed()` liest, und springt in dieselbe Flaeche zurueck. Danach
+ * ist der Zustand `verified`, die Karte ist weg, der Chat laeuft.
+ */
+
+if ( ! function_exists( 'wi_optin_restore_tracking_permissions' ) ) {
+	/**
+	 * Die zwei Freigaben schreiben, die den Assistenten zurueckbringen (A3, Tobias 2026-11-23).
+	 *
+	 * WARUM HIER und nicht in `opt_in()`: das SDK sendet bei `opt_in()` nur `events` und
+	 * `diagnostic` (`vendor/freemius/includes/class-freemius.php:17189-17205`). Die Freigabe,
+	 * die `is_tracking_allowed()` liest, ist `get_site_permission_name()`; ein gespeichertes
+	 * `false` bleibt `false`, bis jemand es schreibt
+	 * (`class-fs-permission-manager.php:556-568`, geschrieben nur dort). Ohne diesen Schreib-
+	 * vorgang endete der Rueckweg in einer Schleife: `opt_in()`, Mail, Klick, weiter `false`.
+	 *
+	 * Dieselben Wachen wie `wi_agent_site_freemius_active()`: keine Funktion, kein Objekt, der
+	 * leichte Stub, fehlende Methoden ergeben `false`. Kein Netz, keine Mail, kein Kontakt.
+	 *
+	 * @param bool $newsletter Steht der freiwillige Haken? Nur dann wird `newsletter` geschrieben.
+	 * @param bool $diagnostic Steht der dritte Haken? Nur dann wird `diagnostic` geschrieben.
+	 * @return bool true, wenn die Pflicht-Freigabe geschrieben ist.
+	 */
+	function wi_optin_restore_tracking_permissions( $newsletter = false, $diagnostic = false ) {
+		if ( ! function_exists( 'webinarignition_fs' ) ) {
+			return false;
+		}
+		$fs = webinarignition_fs();
+		if ( ! is_object( $fs ) ) {
+			return false;
+		}
+		if ( class_exists( 'WI_Freemius_Stub' ) && $fs instanceof WI_Freemius_Stub ) {
+			return false;
+		}
+		if ( ! class_exists( 'FS_Permission_Manager' ) || ! method_exists( 'FS_Permission_Manager', 'instance' ) ) {
+			return false;
+		}
+		$pm = FS_Permission_Manager::instance( $fs );
+		if ( ! is_object( $pm ) || ! method_exists( $pm, 'get_site_permission_name' ) || ! method_exists( $pm, 'update_permission_tracking_flag' ) ) {
+			return false;
+		}
+		// `site` auf einer freien Seite, `essentials` auf einer Premium-Seite: die Funktion des
+		// SDK entscheidet das, nicht wir (`class-fs-permission-manager.php:603-607`).
+		$site_permission = (string) $pm->get_site_permission_name();
+		if ( '' === $site_permission ) {
+			return false;
+		}
+		if ( ! $pm->update_permission_tracking_flag( $site_permission, true ) ) {
+			return false;
+		}
+		// `newsletter` ist freiwillig und wird nur mit Haken geschrieben. Der Name ist die
+		// SDK-Konstante `FS_Permission_Manager::PERMISSION_NEWSLETTER`; ein unbekannter Name
+		// wird von `is_supported_permission()` abgewiesen, es entsteht also kein Wert
+		// ausserhalb der SDK-Liste.
+		if ( $newsletter ) {
+			$pm->update_permission_tracking_flag( 'newsletter', true );
+		}
+		// `diagnostic` ist der dritte Haken (Tobias 2026-11-23): WordPress- und PHP-Version,
+		// Website-Sprache und Seitentitel, damit ein Update die Seite nicht bricht. Dieselbe
+		// Wache: nur mit Haken, nur ein bekannter Name (`PERMISSION_DIAGNOSTIC`).
+		if ( $diagnostic ) {
+			$pm->update_permission_tracking_flag( 'diagnostic', true );
+		}
+		return true;
+	}
+}
+
+if ( ! function_exists( 'wi_optin_consent_restore_apply' ) ) {
+	/**
+	 * Der eine Entscheid des Rueckwegs, ohne Ausgabe und ohne Sprung (A3, Tobias 2026-11-23).
+	 *
+	 * Hier und nicht im Handler, weil ein `exit` nicht pruefbar ist: die Zellen O-S14 bis O-S17
+	 * rufen diese Funktion direkt. Der Handler darunter ist nur Wachen, Lesen, Sprung.
+	 *
+	 * @param bool $site       Steht der Pflicht-Haken?
+	 * @param bool $newsletter Steht der freiwillige Haken?
+	 * @param bool $diagnostic Steht der dritte freiwillige Haken?
+	 * @return string 'consent_required' | 'restored' | 'not_saved'
+	 */
+	function wi_optin_consent_restore_apply( $site, $newsletter, $diagnostic = false ) {
+		// Ohne die Pflicht-Freigabe wird NICHTS geschrieben: der Assistent braucht diese zwei
+		// Werte, und ein Haken allein beim Newsletter bringt ihn nicht zurueck.
+		if ( ! $site ) {
+			return 'consent_required';
+		}
+		if ( ! wi_optin_restore_tracking_permissions( (bool) $newsletter, (bool) $diagnostic ) ) {
+			return 'not_saved';
+		}
+		// Ein negatives Token aus der Zeit des Widerrufs darf den ersten Zug danach nicht
+		// fuenf Minuten blockieren. Loeschen ist kein Abruf, es geht nichts raus.
+		if ( function_exists( 'wi_ai_relay_token_invalidate' ) ) {
+			wi_ai_relay_token_invalidate();
+		}
+		if ( function_exists( 'wi_ai_relay_notice_clear' ) ) {
+			wi_ai_relay_notice_clear();
+		}
+		return 'restored';
+	}
+}
+
+if ( ! function_exists( 'wi_optin_consent_restore_finish' ) ) {
+	/**
+	 * Zurueck in DIESELBE Flaeche (A3, Tobias 2026-11-23).
+	 *
+	 * Dieselbe Bauart wie `wi_optin_email_capture_redirect()`: der Referer ist die Seite, auf der
+	 * die Karte stand, und ein Status reist als `wi_optin_capture` mit, den die Karte schon liest.
+	 * Bei Erfolg reist KEIN Status: die Seite ist danach `verified`, die Karte ist weg, und eine
+	 * Zeile ueber einen Erfolg waere ein Zustand, den niemand mehr liest.
+	 *
+	 * @param string $status Leer bei Erfolg, `consent_required` ohne Pflicht-Haken.
+	 */
+	function wi_optin_consent_restore_finish( $status = '' ) {
+		$status = sanitize_key( (string) $status );
+		$target = function_exists( 'wp_get_referer' ) ? (string) wp_get_referer() : '';
+		if ( '' === $target ) {
+			$target = admin_url( 'admin.php?page=webinarignition-dashboard' );
+		}
+		$target = remove_query_arg( 'wi_optin_capture', $target );
+		if ( '' !== $status ) {
+			$target = add_query_arg( 'wi_optin_capture', rawurlencode( $status ), $target );
+		}
+		wp_safe_redirect( $target );
+		exit;
+	}
+}
+
+if ( ! function_exists( 'wi_optin_handle_consent_restore' ) ) {
+	/**
+	 * admin_post-Handler des Rueckwegs (A3, Tobias 2026-11-23): Nonce + manage_options, kein
+	 * nopriv. Gleicher Host, weil `wp_get_referer()` nur die eigene Seite zuruecklaesst.
+	 */
+	function wi_optin_handle_consent_restore() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to connect this site.', 'webinar-ignition' ) );
+		}
+
+		check_admin_referer( 'wi_optin_consent_restore' );
+
+		$site       = ! empty( $_POST['wi_optin_consent_site'] );
+		$newsletter = ! empty( $_POST['wi_optin_consent_newsletter'] );
+		$diagnostic = ! empty( $_POST['wi_optin_consent_diagnostic'] );
+
+		$result = wi_optin_consent_restore_apply( $site, $newsletter, $diagnostic );
+
+		if ( 'consent_required' === $result ) {
+			// Ein kurzer Grund in der Karte, kein Vorwurf: das erste Kaestchen ist der Schritt.
+			wi_optin_consent_restore_finish( 'consent_required' );
+		}
+
+		// `not_saved`: das SDK liess sich nicht schreiben. Dann steht die Karte danach weiter im
+		// Widerruf, und es wird nichts behauptet. Kein eigener Satz: dieser Zweig greift nur bei
+		// fehlendem oder beschaedigtem SDK, und dort ist die Karte selbst die Auskunft (Grenze).
+		wi_optin_consent_restore_finish( '' );
+	}
+	add_action( 'admin_post_wi_optin_consent_restore', 'wi_optin_handle_consent_restore' );
 }
 
 if ( ! function_exists( 'wi_optin_freemius_note' ) ) {
@@ -1416,32 +1788,45 @@ if ( ! function_exists( 'wi_optin_email_capture_status_text' ) ) {
 	 * liest ihn beim Neuladen aus der Adresse und beim Absenden per fetch aus der Antwort.
 	 * Zwei Wege, ein Text: sonst sagte die Karte nach dem Klick etwas anderes als danach.
 	 *
-	 * @param string $status new_sent|site_pending|address_flagged|connected|sandbox_domain|disposable_domain|invalid|error (alte Namen werden abgebildet)
+	 * @param string $status new_sent|site_pending|address_flagged|connected|sandbox_domain|disposable_domain|invalid|email_taken|error (alte Namen werden abgebildet)
 	 * @param int    $tries  Wie oft diese Adresse abgeschickt wurde (Plan 41c).
+	 * @param string $email  Die eingetragene Adresse, damit der Satz sie nennen kann (Tobias 2026-11-21).
 	 * @return string Unescaped text, der Aufrufer escaped.
 	 */
-	function wi_optin_email_capture_status_text( $status, $tries = 0 ) {
+	function wi_optin_email_capture_status_text( $status, $tries = 0, $email = '' ) {
 		// Plan 43c/43d (Tobias 2026-11-18): EINE Abbildung, auch fuer den Wert aus der Adresse.
 		$status = wi_optin_status_normalize( $status );
+		// 21.11.2026 (Tobias): die zwei offenen Faelle nennen die Adresse. Faellt sie leer aus,
+		// nimmt der Satz die gemerkte, dann die Admin-Adresse, sonst den Notfall-Wortlaut.
+		// Kein "to ." mehr, wenn ein Aufrufer die Adresse nicht mitgibt.
+		if ( in_array( (string) $status, array( 'new_sent', 'site_pending' ), true ) ) {
+			$email = trim( (string) $email );
+			if ( '' === $email && function_exists( 'wi_optin_confirmation_email' ) ) {
+				$email = trim( (string) wi_optin_confirmation_email() );
+			}
+			if ( '' === $email ) {
+				$email = trim( (string) get_option( 'admin_email' ) );
+			}
+			if ( '' === $email ) {
+				$email = __( 'your address', 'webinar-ignition' );
+			}
+		}
 		$text   = '';
 		switch ( (string) $status ) {
 			// Plan 43c: drei Zustaende, je ein Satz, nie zwei Faelle in einem Satz.
+			// 21.11.2026 (Tobias): `new_sent` und `site_pending` sagen dasselbe, denn in beiden
+			// Faellen wartet der Host auf dieselbe Mail. Der Satz nennt den Weg bei leerem
+			// Postfach schon, deshalb faellt der Zusatz nach drei Versuchen weg.
 			case 'new_sent':
-				$text = __( 'Thanks. Check your inbox and confirm to connect your site.', 'webinar-ignition' );
-				break;
-			// Die Adresse hat ein Konto, die Seite ist nicht verbunden. Der Satz nennt nur, was
-			// aus der Antwort folgt. NICHT "this address is already confirmed": am 18.11. gemessen
-			// hatte `witest4b@euploading.com` `is_verified: false`, waehrend seine Installation
-			// 20910560 `active` war. Seit 19.11. steht der Satz in `__()`, damit POT und beide .mo
-			// ihn uebersetzen koennen; der englische Wortlaut bleibt der Schluessel.
+			// Die Adresse hat ein Konto, die Seite ist nicht verbunden. NICHT "this address is
+			// already confirmed": am 18.11. gemessen hatte `witest4b@euploading.com`
+			// `is_verified: false`, waehrend seine Installation 20910560 `active` war.
 			case 'site_pending':
-				// 20.11.2026: der Satz versprach eine Mail. Freemius sendet nicht immer, und
-				// der Host braucht einen Weg, wenn nichts ankommt. Wer Freemius ist, steht
-				// einmal dahinter, dieselbe Fassung wie im Rechtsabsatz.
-				$text = __( 'We asked Freemius to write to you. If nothing arrives in a few minutes, use a different address.', 'webinar-ignition' );
-				if ( function_exists( 'wi_optin_freemius_note' ) ) {
-					$text .= ' ' . wi_optin_freemius_note();
-				}
+				$text = sprintf(
+					/* translators: %s: the email address the confirmation goes to */
+					__( 'Freemius has sent an email to %s. Click the link in it to connect. If nothing arrives in a few minutes, check the address here or use a different one.', 'webinar-ignition' ),
+					$email
+				);
 				break;
 			// Plan 43c: Freemius hat die Adresse als verdaechtig markiert (`is_suspicious_email`).
 			// 21.11.2026 berichtigt: der alte Satz behauptete, es gehe keine Mail raus. Das war
@@ -1460,8 +1845,20 @@ if ( ! function_exists( 'wi_optin_email_capture_status_text' ) ) {
 			case 'connected':
 				$text = __( 'You are connected.', 'webinar-ignition' );
 				break;
+			// A3 (Tobias 2026-11-23): der Rueckweg aus dem Opt-out. Die Karte schickt ohne den
+			// Pflicht-Haken niemanden weg, sie nennt nur den einen Schritt. Kein Fehler, kein
+			// Vorwurf, deshalb steht der Name auch nicht in `wi_optin_card_rejection_statuses()`.
+			case 'consent_required':
+				$text = wi_optin_consent_required_text();
+				break;
 			case 'sandbox_domain':
 				$text = __( 'That looks like a temporary sandbox address. Please use your real inbox.', 'webinar-ignition' );
+				break;
+			case 'email_taken':
+				// 22.11.2026 (OPTIN-38, E2): die Adresse hat bei Freemius schon ein Konto. Kein
+				// Retry, es ging keine Mail raus und kein zweites Konto entstand. Der Satz nennt
+				// den einen Schritt, der hilft: eine andere Adresse.
+				$text = __( 'This email address already has a Freemius account. Use a different address you can access.', 'webinar-ignition' );
 				break;
 			case 'invalid':
 				$text = __( 'Please enter a valid email address you can open.', 'webinar-ignition' );
@@ -1470,16 +1867,50 @@ if ( ! function_exists( 'wi_optin_email_capture_status_text' ) ) {
 				$text = __( 'We could not connect that email right now. Please try again.', 'webinar-ignition' );
 				break;
 		}
-		// Plan 41c (Tobias 2026-11-17): nach drei Absenden nennt der Satz den Weg ueber eine
-		// andere Adresse. Wortgleich fuer 'new_sent' und 'site_pending' (43h), denn in beiden
-		// Faellen ist die Frage dieselbe: kommt keine Mail, andere Adresse eintragen und neu
-		// senden. Bei `address_flagged` waere der Zusatz falsch, dort ging nichts raus.
-		// Bis 18.11. stand der Zusatz englisch und roh hier. Seit 19.11. geht er durch `__()`,
-		// sonst bliebe er fuer immer englisch; POT und beide .mo brauchen den Satz als Eintrag.
-		if ( (int) $tries >= 3 && in_array( (string) $status, array( 'new_sent', 'site_pending' ), true ) ) {
-			$text .= ' ' . __( 'Change the email address above if you do not receive the mail, then send again.', 'webinar-ignition' );
-		}
 		return $text;
+	}
+}
+
+if ( ! function_exists( 'wi_optin_consent_required_text' ) ) {
+	/**
+	 * Der Satz, wenn der Pflicht-Haken fehlt (A3, Tobias 2026-11-23). EINE Quelle: die Karte
+	 * zeigt ihn als Hinweis neben dem grauen Knopf, der Handler als Status `consent_required`.
+	 * Kein `required` im HTML, damit keine zweite Stimme in der Sprache des Browsers dazwischen
+	 * kommt und der Satz erreichbar bleibt.
+	 *
+	 * @return string
+	 */
+	function wi_optin_consent_required_text() {
+		return __( 'Tick the first box and the assistant answers again.', 'webinar-ignition' );
+	}
+}
+
+if ( ! function_exists( 'wi_optin_email_capture_status_title' ) ) {
+	/**
+	 * Die Ueberschrift zur Karte, solange eine Bestaetigungsmail unterwegs ist
+	 * (Tobias 2026-11-21). Dieselben zwei Faelle wie der Satz, eine Quelle fuer alle Flaechen.
+	 * Leer, sobald das freie Kontingent verbraucht ist: dann traegt die Karte ihren Kopf selbst.
+	 *
+	 * @param string $status Beliebiger Statusname, alte Namen werden abgebildet.
+	 * @return string Ueberschrift, oder '' wenn der Status keine ist.
+	 */
+	function wi_optin_email_capture_status_title( $status ) {
+		$status = function_exists( 'wi_optin_status_normalize' ) ? wi_optin_status_normalize( $status ) : (string) $status;
+		if ( ! in_array( (string) $status, array( 'new_sent', 'site_pending' ), true ) ) {
+			return '';
+		}
+		// EIN Kopf je Karte (Tobias 2026-11-21): dieser Titel ist der Kopf NUR, solange das
+		// freie Kontingent nicht verbraucht ist. Ist es verbraucht, traegt die Karte ihre drei
+		// Zeilen selbst, und "Almost done" darunter war ein zweiter Kopf. Die Stelle hier
+		// versorgt beide Wege, das Neuladen (Karte) und die Antwort ohne Neuladen (JSON), damit
+		// beide denselben Kopf zaehlen.
+		if ( function_exists( 'wi_ai_relay_free_turns_state' ) ) {
+			$turns = wi_ai_relay_free_turns_state();
+			if ( is_array( $turns ) && isset( $turns['remaining'] ) && 0 === (int) $turns['remaining'] ) {
+				return '';
+			}
+		}
+		return __( 'Almost done', 'webinar-ignition' );
 	}
 }
 
@@ -1489,11 +1920,12 @@ if ( ! function_exists( 'wi_optin_email_capture_finish' ) ) {
 	 * Assistenten, bleibt die Seite stehen und die Antwort traegt Status und Zustand. Ein
 	 * voller Formular-POST laedt die Seite neu und wirft Verlauf und gemerkte vierte Frage weg.
 	 *
-	 * @param string $status new_sent|site_pending|address_flagged|connected|sandbox_domain|disposable_domain|invalid|error
+	 * @param string $status new_sent|site_pending|address_flagged|connected|sandbox_domain|disposable_domain|invalid|email_taken|error
 	 * @param string $email  Die eingetragene Adresse, damit die Karte sie behalten kann.
 	 * @param int    $tries  Wie oft diese Adresse abgeschickt wurde (Plan 41d).
+	 * @param string $first  Der eingetippte Vorname, nur fuer den Entwurf nach einer Ablehnung.
 	 */
-	function wi_optin_email_capture_finish( $status, $email = '', $tries = 0 ) {
+	function wi_optin_email_capture_finish( $status, $email = '', $tries = 0, $first = '' ) {
 		$tries  = max( 0, (int) $tries );
 		$status = wi_optin_status_normalize( $status );
 		// Plan 42b (Tobias 2026-11-17), berichtigt 21.11.2026 (Gegenpruefung 21.11., ROT 2):
@@ -1513,21 +1945,51 @@ if ( ! function_exists( 'wi_optin_email_capture_finish' ) ) {
 			}
 		}
 		if ( ! empty( $_POST['wi_optin_ajax'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- check_admin_referer() laeuft im Aufrufer davor.
+			// 22.11.2026 (OPTIN-39, Schritt 24): Etikett und Referenz entstehen NACH dem Merken
+			// und aus derselben Regel wie Karte und Panel. Vorher entschied der Zaehler der
+			// Versuche und liess den Knopf bei `email_taken` leer.
+			$wi_finish_reference = function_exists( 'wi_optin_resend_reference_email' ) ? (string) wi_optin_resend_reference_email() : '';
+			$wi_finish_labels    = function_exists( 'wi_optin_resend_button_labels' )
+				? wi_optin_resend_button_labels()
+				: array( 'first' => '', 'same' => '', 'new' => '' );
+			$wi_finish_state     = function_exists( 'wi_optin_resend_button_state' )
+				? (string) wi_optin_resend_button_state( $email, $wi_finish_reference, $tries )
+				: 'same';
+			$wi_finish_base      = function_exists( 'wi_optin_resend_button_state' )
+				? (string) wi_optin_resend_button_state( $wi_finish_reference, $wi_finish_reference, $tries )
+				: 'same';
+			$wi_finish_label     = isset( $wi_finish_labels[ $wi_finish_state ] ) ? (string) $wi_finish_labels[ $wi_finish_state ] : '';
 			wp_send_json_success(
 				array(
 					'status'  => (string) $status,
+					// 21.11.2026 (Tobias): die Karte faerbt den Rahmen rot und ergaenzt den Satz
+					// zur Admin-Adresse. Dieselbe Liste wie beim Neuladen, eine Quelle.
+					'rejected' => wi_optin_card_is_rejection( $status ),
 					'email'   => (string) $email,
-					'message' => wi_optin_email_capture_status_text( $status, $tries ),
+					// 21.11.2026 (Tobias): Satz und Titel nennen dieselbe Adresse wie die
+					// Karte beim Neuladen, damit Antwort und Seite einen Wortlaut tragen.
+					'message' => wi_optin_email_capture_status_text( $status, $tries, (string) $email ),
+					'title'   => function_exists( 'wi_optin_email_capture_status_title' ) ? (string) wi_optin_email_capture_status_title( $status ) : '',
 					'state'   => function_exists( 'wi_agent_site_connection_state' ) ? (string) wi_agent_site_connection_state() : '',
 					'tries'   => $tries,
-					// Plan 41d: das Etikett ist serverseitig entschieden, damit der Knopf nach
-					// dem ersten Absenden und nach einem Neuladen dasselbe sagt. Ab 1 Versuch
-					// der vorhandene msgid aus der Panel-Flaeche, kein neuer englischer Satz.
-					'button'  => $tries >= 1
-						? ( function_exists( 'wi_optin_resend_button_labels' ) ? (string) wi_optin_resend_button_labels()['same'] : __( 'Resend confirmation email', 'webinar-ignition' ) )
-						: '',
+					// Plan 41d, 22.11.2026 (OPTIN-39): das Etikett ist serverseitig entschieden,
+					// damit der Knopf nach dem ersten Absenden und nach einem Neuladen dasselbe
+					// sagt. `reference` ist die gemerkte Adresse nach dem Merken, `label` der Name
+					// aus der einen Funktion (first/same/new), `button` sein Text fuer alte Aufrufer.
+					'reference' => $wi_finish_reference,
+					'label'     => $wi_finish_state,
+					'base'      => $wi_finish_base,
+					'button'    => $wi_finish_label,
 				)
 			);
+		}
+		// 21.11.2026 (Tobias): nur der volle POST springt und verliert dabei die Eingabe. Vor dem
+		// Sprung legt der Entwurf Name und Adresse fuer die naechste Karte ab, und zwar nur bei
+		// einer Ablehnung: bei `new_sent`/`site_pending` nennt die Karte ohnehin die gemerkte
+		// Adresse, und ein Entwurf dort wuerde ein spaeteres, gutes Feld ueberschreiben. Der
+		// AJAX-Weg bleibt ohne Entwurf: die Karte steht still, die Felder behalten ihren Wert.
+		if ( wi_optin_card_is_rejection( $status ) ) {
+			wi_optin_card_draft_store( (string) $first, (string) $email );
 		}
 		wp_safe_redirect( wi_optin_email_capture_redirect( $status ) );
 		exit;
@@ -1550,7 +2012,9 @@ if ( ! function_exists( 'wi_optin_email_capture_message' ) ) {
 		$tries = ( function_exists( 'wi_optin_confirmation_email' ) )
 			? wi_optin_send_attempts( wi_optin_confirmation_email() )
 			: 0;
-		return wi_optin_email_capture_status_text( sanitize_key( wp_unslash( $_GET['wi_optin_capture'] ) ), $tries );
+		// 21.11.2026 (Tobias): die Adresse, an die die Mail ging, steht im Satz. Sonst
+		// fiele die Zeile auf die Admin-Adresse zurueck und nennte das falsche Postfach.
+		return wi_optin_email_capture_status_text( sanitize_key( wp_unslash( $_GET['wi_optin_capture'] ) ), $tries, wi_optin_confirmation_email() );
 	}
 }
 
@@ -1564,15 +2028,27 @@ if ( ! function_exists( 'wi_optin_email_capture_message' ) ) {
 
 if ( ! function_exists( 'wi_optin_return_surface_handover' ) ) {
 	/**
-	 * Die Uebergabeseite im zweiten Tab (21.11.2026, Tobias).
+	 * Die Uebergabeseite im zweiten Tab (OPTIN-45, 22.11.2026).
 	 *
 	 * Der Klick in der Mail oeffnet einen NEUEN Tab. Der Chat steht im anderen. Diese Seite
-	 * weckt den anderen Tab ueber denselben Speicher, den der Mini schon beobachtet
-	 * (`wi-agent-unlocked`), versucht sich selbst zu schliessen, und sagt es, wenn der
-	 * Browser das verweigert. Der Knopf fuehrt auf genau die gemerkte Seite.
+	 * fragt ihn ueber denselben Speicher, den die Chat-Flaechen schon beobachten: sie schreibt
+	 * `wi-agent-handover-ping` mit Token und Zeit, ein lebender Chat antwortet mit
+	 * `wi-agent-handover-answer`. Kommt die Antwort nicht innerhalb von 1500 ms, ist kein
+	 * Chat-Tab da, und der Host geht hier weiter.
+	 *
+	 * Zwei Zustaende, je genau ein naechster Schritt:
+	 * A (Antwort da): der Chat laeuft im anderen Tab, diese Seite kann schliessen.
+	 * B (keine Antwort): der Chat ist nirgends offen, der Host springt auf die gemerkte Seite.
+	 *
+	 * Kein Fenster wird nach vorn geholt, nichts schliesst sich von selbst, niemand springt
+	 * ohne Klick. Ein Merker "gehaltene Frage gesendet" beweist keinen lebenden Chat; die
+	 * Frage an den anderen Tab beweist ihn.
 	 *
 	 * Bewusst ohne Admin-Rahmen: die Freemius-Kontoseite ist nicht der Ort, an dem der Host
 	 * weiterarbeiten soll.
+	 *
+	 * Ohne JavaScript ist die Seite nicht leer: der Satz aus Zustand B steht im Markup, und der
+	 * Weg zum Chat ist ein Link auf das Ziel. Wer kein Skript hat, kommt so ohne Umweg an.
 	 *
 	 * @param string $target Geprueftes Ruecksprung-Ziel.
 	 * @return void
@@ -1582,10 +2058,19 @@ if ( ! function_exists( 'wi_optin_return_surface_handover' ) ) {
 		if ( ! headers_sent() ) {
 			header( 'Content-Type: text/html; charset=utf-8' );
 		}
-		$title = __( 'All set', 'webinar-ignition' );
-		$line  = __( 'The chat picks up again in the other tab; if this page will not close, use the button below.', 'webinar-ignition' );
-		$back  = __( 'Back to the chat', 'webinar-ignition' );
-		$lang  = function_exists( 'get_user_locale' ) ? str_replace( '_', '-', (string) get_user_locale() ) : 'en-US';
+		// Der Titel darf nur "bestaetigt" sagen, wenn die Adresse es ist. Es gibt einen Weg hierher,
+		// auf dem der Sync lief, die Bestaetigung aber nicht belegt ist (Zugriff verweigert,
+		// wi_optin_return_surface_jump). Dann traegt nur der Satz die Lage, nicht der Titel.
+		$confirmed   = function_exists( 'wi_agent_site_connection_state' ) && 'verified' === wi_agent_site_connection_state();
+		$title       = $confirmed
+			? __( 'Email address confirmed', 'webinar-ignition' )
+			: __( 'Back to your chat', 'webinar-ignition' );
+		$line_a      = __( 'Your chat carries on in the other tab.', 'webinar-ignition' );
+		$line_b      = __( 'Your chat continues here, on the page where you left off.', 'webinar-ignition' );
+		$close_label = __( 'Close this tab', 'webinar-ignition' );
+		$here_label  = __( 'Continue here', 'webinar-ignition' );
+		$go_label    = __( 'Go to the chat', 'webinar-ignition' );
+		$lang        = function_exists( 'get_user_locale' ) ? str_replace( '_', '-', (string) get_user_locale() ) : 'en-US';
 		?>
 <!doctype html>
 <html lang="<?php echo esc_attr( $lang ); ?>">
@@ -1599,21 +2084,80 @@ if ( ! function_exists( 'wi_optin_return_surface_handover' ) ) {
 	.wi-handover{max-width:32rem;margin:0 auto;padding:4rem 1.5rem;text-align:center}
 	.wi-handover h1{font-size:1.5rem;line-height:1.3;margin:0 0 .75rem}
 	.wi-handover p{font-size:1rem;line-height:1.6;margin:0 0 1.5rem;color:#3c434a}
-	.wi-handover a{display:inline-block;background:#2271b1;color:#fff;text-decoration:none;padding:.75rem 1.25rem;border-radius:.5rem;font-weight:600}
-	.wi-handover a:focus{outline:2px solid #2271b1;outline-offset:2px}
+	.wi-handover__actions{margin:0;display:flex;gap:.75rem;justify-content:center;flex-wrap:wrap}
+	.wi-handover__button{font:inherit;font-size:1rem;line-height:1.2;padding:.7rem 1.1rem;border-radius:.375rem;border:1px solid #1d2327;background:#1d2327;color:#fff;cursor:pointer}
+	.wi-handover__button--secondary{background:#fff;color:#1d2327}
+	.wi-handover__button[hidden]{display:none}
 </style>
 </head>
 <body>
 	<main class="wi-handover">
 		<h1><?php echo esc_html( $title ); ?></h1>
-		<p><?php echo esc_html( $line ); ?></p>
-		<a href="<?php echo esc_url( $target ); ?>"><?php echo esc_html( $back ); ?></a>
+		<p id="wi-handover-line"><?php echo esc_html( $line_b ); ?></p>
+		<div class="wi-handover__actions">
+			<button type="button" id="wi-handover-close" class="wi-handover__button" hidden><?php echo esc_html( $close_label ); ?></button>
+			<button type="button" id="wi-handover-here" class="wi-handover__button wi-handover__button--secondary" hidden><?php echo esc_html( $here_label ); ?></button>
+			<a id="wi-handover-go" class="wi-handover__button" href="<?php echo esc_url( $target ); ?>"><?php echo esc_html( $go_label ); ?></a>
+		</div>
 	</main>
 	<script>
 	( function () {
+		var target = <?php echo wp_json_encode( (string) $target, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ); ?>;
+		var lineA = '<?php echo esc_js( $line_a ); ?>';
+		var lineB = '<?php echo esc_js( $line_b ); ?>';
 		try { window.localStorage.setItem( 'wi-agent-unlocked', String( Date.now() ) ); } catch ( e ) {}
-		try { if ( window.opener && ! window.opener.closed ) { window.opener.focus(); } } catch ( e ) {}
-		window.setTimeout( function () { try { window.close(); } catch ( e ) {} }, 600 );
+		// OPTIN-47 (Tobias 2026-11-22): wer hier weiterklickt, macht in genau diesem Tab weiter.
+		// Der Merker traegt die Zeit des Klicks; der ankommende Tab liest ihn beim Aufbau und
+		// wird Besitzer der gehaltenen Frage. Ein alter Merker zieht nicht, deshalb die Zeit.
+		var takeoverKey = 'wi-agent-takeover';
+		function armTakeover() {
+			try { window.localStorage.setItem( takeoverKey, JSON.stringify( { at: Date.now() } ) ); } catch ( e ) {}
+		}
+		// Schliessen immer in dieser Form: manche Browser erlauben `window.close()` erst nach
+		// dem Aufruf auf das eigene Fenster.
+		function closeTab() {
+			try { window.open( '', '_self' ); } catch ( e ) {}
+			try { window.close(); } catch ( e ) {}
+		}
+		var lineEl   = document.getElementById( 'wi-handover-line' );
+		var closeBtn = document.getElementById( 'wi-handover-close' );
+		var hereBtn  = document.getElementById( 'wi-handover-here' );
+		var goBtn    = document.getElementById( 'wi-handover-go' );
+		// Ein Token je Aufbau: eine alte Antwort aus einem frueheren Aufbau darf diesen nicht
+		// auf Zustand A schalten.
+		var token   = String( Date.now() ) + '-' + String( Math.random() ).slice( 2 );
+		var decided = false;
+		var timer   = null;
+		function showState( alive ) {
+			if ( decided ) { return; }
+			decided = true;
+			if ( timer ) { window.clearTimeout( timer ); timer = null; }
+			if ( lineEl ) { lineEl.textContent = alive ? lineA : lineB; }
+			if ( closeBtn ) { closeBtn.hidden = ! alive; }
+			if ( hereBtn ) { hereBtn.hidden = ! alive; }
+			if ( goBtn ) { goBtn.hidden = !! alive; }
+		}
+		// Die Antwort kommt aus dem anderen Tab ueber den Speicher. Nur das eigene Token und
+		// eine frische Zeit zaehlen; die erste passende Antwort entscheidet.
+		window.addEventListener( 'storage', function ( ev ) {
+			if ( ! ev || 'wi-agent-handover-answer' !== ev.key || ! ev.newValue ) { return; }
+			var data = null;
+			try { data = JSON.parse( ev.newValue ); } catch ( e ) { return; }
+			if ( ! data || String( data.t ) !== token || ! data.at ) { return; }
+			if ( ( Date.now() - Number( data.at ) ) > 5000 ) { return; }
+			showState( true );
+		} );
+		function ping() {
+			try { window.localStorage.setItem( 'wi-agent-handover-ping', JSON.stringify( { t: token, at: Date.now() } ) ); } catch ( e ) {}
+		}
+		// Zweimal fragen: ein Tab, der gerade bindet, verpasst den ersten Ping.
+		ping();
+		window.setTimeout( ping, 700 );
+		// 1500 ms ohne Antwort: der Chat ist nirgends offen, der Host geht hier weiter.
+		timer = window.setTimeout( function () { showState( false ); }, 1500 );
+		if ( closeBtn ) { closeBtn.addEventListener( 'click', closeTab ); }
+		if ( hereBtn ) { hereBtn.addEventListener( 'click', function () { armTakeover(); try { window.location.replace( target ); } catch ( e ) {} } ); }
+		if ( goBtn ) { goBtn.addEventListener( 'click', function () { armTakeover(); try { window.location.replace( target ); } catch ( e ) {} } ); }
 	} )();
 	</script>
 </body>
@@ -1631,6 +2175,13 @@ if ( ! function_exists( 'wi_optin_return_surface_jump' ) ) {
 	 * Merker springt niemand, dann bleibt die Konto-Seite unveraendert (kein Fehler, keine
 	 * Meldung, kein Zustand, der etwas behauptet).
 	 *
+	 * Ausnahme seit 21.11.2026: traegt die Anfrage `wi_optin_keep`, bleibt der Merker stehen.
+	 * Das ist die Formularlandung aus der Karte; sie laeuft ueber `sync_user`, bevor der Host
+	 * auf die Mail klickt. Wuerde sie den Merker verbrauchen, spraenge der Klick in der Mail
+	 * nicht mehr zurueck in den Chat (Pruefer-GELB 21.11.2026, Sitzungsentscheidung B3).
+	 * Gesetzt wird das Kennzeichen allein vom Waechter auf der nackten Dashboard-Landung
+	 * (`wi_optin_return_surface_dashboard_guard`), nur fuer den Grund `wi_optin_capture`.
+	 *
 	 * @return bool true, wenn gesprungen wurde; false, wenn kein Merker dasteht.
 	 */
 	function wi_optin_return_surface_jump() {
@@ -1642,7 +2193,9 @@ if ( ! function_exists( 'wi_optin_return_surface_jump' ) ) {
 		if ( '' === $target ) {
 			return false;
 		}
-		wi_optin_return_surface_consume();
+		if ( empty( $_GET['wi_optin_keep'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Kennzeichen der Landung, kein Zustand.
+			wi_optin_return_surface_consume();
+		}
 		wi_optin_return_surface_handover( $target );
 		exit;
 	}
@@ -1724,13 +2277,21 @@ if ( ! function_exists( 'wi_optin_return_surface_denied' ) ) {
 
 if ( ! function_exists( 'wi_optin_return_surface_dashboard_guard' ) ) {
 	/**
-	 * Plan 42f: die nackte Dashboard-Landung. `setup_account()` schickt den Host auf
-	 * `admin.php?page=webinarignition-dashboard` (class-freemius.php:17525), dort wird nichts
-	 * synchronisiert. Der Haken schickt ihn auf die Konto-Adresse mit `fs_action=sync_user`,
-	 * dann tragen die Stellen oben.
+	 * Plan 42f: die nackte Dashboard-Landung, auf der nichts synchronisiert wird. Zwei Wege
+	 * landen hier und tragen ihr Merkmal in der Adresse:
+	 *
+	 *   1. der Klick in der Karte. `wi_optin_email_capture_redirect()` baut die Rueckkehr und
+	 *      haengt `wi_optin_capture=<status>` an; sie ist die einzige Stelle, die das tut.
+	 *   2. der Abschluss des Opt-ins bei Freemius. `after_connect_url` (und
+	 *      `after_pending_connect_url`) bekommt `wi_optin_home=1` von
+	 *      `wi_optin_home_connect_url_cb` (`inc/class-webinarignition.php`), solange ein
+	 *      Ruecksprung-Merker offen ist. Freemius leitet selbst um, bevor dieser Haken laeuft
+	 *      (`admin_init` 10 gegen 20), deshalb reist das Merkmal in der Adresse.
 	 *
 	 * Bedingung eng: genau das Dashboard, ohne `id` und `wi_tab`, ohne `fs_action`, kein AJAX,
-	 * kein Cron, Merker da.
+	 * kein Cron, Merker da, und die Anfrage traegt einen der beiden Anlaesse. Ohne Anlass springt
+	 * nichts: sonst verbraucht jeder Admin, der in den sieben Tagen das nackte Dashboard
+	 * oeffnet, den Merker eines anderen (GELB 21.11.2026).
 	 *
 	 * @return void
 	 */
@@ -1749,10 +2310,22 @@ if ( ! function_exists( 'wi_optin_return_surface_dashboard_guard' ) ) {
 			return;
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		// Zwei Anlaesse, beide aus dem Verbindungsvorgang (siehe Docblock). Keiner davon: nichts.
+		$wi_guard_home    = ! empty( $_GET['wi_optin_home'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Anlass der Landung.
+		$wi_guard_capture = ! empty( $_GET['wi_optin_capture'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Anlass der Landung.
+		if ( ! $wi_guard_home && ! $wi_guard_capture ) {
+			return;
+		}
 		if ( null === wi_optin_return_surface_read() ) {
 			return;
 		}
-		wp_safe_redirect( admin_url( 'admin.php?page=webinarignition-dashboard-account&fs_action=sync_user' ) );
+		$wi_guard_target = admin_url( 'admin.php?page=webinarignition-dashboard-account&fs_action=sync_user' );
+		// Die Formularlandung aus der Karte behaelt den Merker fuer den Klick in der Mail; die
+		// Connect-Landung gibt ihn her. `wi_optin_return_surface_jump()` liest das Kennzeichen.
+		if ( ! $wi_guard_home ) {
+			$wi_guard_target = add_query_arg( 'wi_optin_keep', '1', $wi_guard_target );
+		}
+		wp_safe_redirect( $wi_guard_target );
 		exit;
 	}
 	add_action( 'admin_init', 'wi_optin_return_surface_dashboard_guard', 20 );

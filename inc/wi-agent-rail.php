@@ -228,120 +228,21 @@ if ( ! function_exists( 'wi_agent_rail_optin_lead' ) ) {
 
 if ( ! function_exists( 'wi_agent_rail_optin_card' ) ) {
 	/**
-	 * Compact Opt-in card for the standalone rail, or '' when nothing should show.
+	 * Die frueher kompakte Opt-in-Karte der Leiste, seit 21.11.2026 leer.
 	 *
-	 * Fully connected hosts get no card (the small help links below stay). Pending hosts
-	 * get the confirmation/resend hint, mirroring the dashboard banner. Everyone else not
-	 * fully connected gets one compact connect card that links to the dashboard ask — no
-	 * new capture form, no state flags, and the one-time recovery is never consumed here.
+	 * Die Flaeche im Chat traegt den Schritt selbst: `pending` als offene Zeile mit Adresse und
+	 * "Erneut senden", `capture` als Karte aus demselben Partial wie Studio und Dashboard. Eine
+	 * zweite Fassung in der Fakten-Spalte war ein zweiter Weg fuer denselben Schritt.
 	 *
-	 * @return string
+	 * @return string Immer ''.
 	 */
 	function wi_agent_rail_optin_card() {
-		$state = function_exists( 'wi_agent_rail_host_optin_state' ) ? wi_agent_rail_host_optin_state() : array();
-		if ( ! empty( $state['fully'] ) ) {
-			return '';
-		}
-		if ( empty( $state['should_ask'] ) && empty( $state['pending'] ) ) {
-			return '';
-		}
-
-		$current_user = wp_get_current_user();
-		// Die Adresse, an die Freemius wirklich geschickt hat (Tobias 2026-11-12): nach dem
-		// Eintragen ueber die Karte ist das nicht die Profiladresse.
-		$admin_email  = function_exists( 'wi_optin_confirmation_email' )
-			? wi_optin_confirmation_email()
-			: ( ( $current_user instanceof WP_User ) ? $current_user->user_email : '' );
-
-		if ( ! empty( $state['pending'] ) && empty( $state['pending_dismissed'] ) ) {
-			// Tobias 2026-11-13 (§11q): eine Zeile, ein Zustand. "Connect" ist Freemius' Wort,
-			// nicht unser Zustand, und die Seite ist entweder verbunden oder nicht. Deshalb
-			// steht hier nur, was der Assistent braucht: den Klick in der Mail. Kein
-			// "Your site is connected" daneben, kein Satz ueber Webinare, Registrierungen und
-			// Mails: die laufen ohne uns, und ein Satz darueber sagt dem Host nichts Neues.
-			$out  = '<div class="wi-agent-rail-card wi-agent-rail-card--optin">';
-			$out .= '<p class="wi-agent-rail-card__eyebrow">' . esc_html__( 'Connection', 'webinar-ignition' ) . '</p>';
-			$rail_lead = wi_agent_rail_optin_lead( (string) $admin_email );
-			if ( '' !== (string) $rail_lead ) {
-				$out .= '<p class="wi-agent-rail-card__text">';
-				$out .= $rail_lead;
-				$out .= '</p>';
-			}
-			// Tobias 2026-11-15 (§11x 4): an jeder Stelle Satz, Feld und "erneut senden", nicht nur
-			// in der Karte. Die Leiste ist die Flaeche, die im Assistenten immer sichtbar ist;
-			// ohne Feld kann der Host dort nichts tun, wenn die Mail nicht ankommt.
-			$out .= '<form class="wi-agent-rail-card__form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-			$out .= '<input type="hidden" name="action" value="wi_freemius_resend_confirmation" />';
-			$out .= wp_nonce_field( 'wi_freemius_resend_confirmation', '_wpnonce', true, false );
-			$out .= '<label class="screen-reader-text" for="wi-agent-rail-resend-email">' . esc_html__( 'Email', 'webinar-ignition' ) . '</label>';
-			$out .= '<input type="email" name="wi_fs_resend_email" id="wi-agent-rail-resend-email" value="' . esc_attr( (string) $admin_email ) . '" required autocomplete="email" />';
-			// 20.11.2026: der Knopf nennt den Schritt, wenn die Adresse eine andere ist.
-			$rail_labels = function_exists( 'wi_optin_resend_button_labels' )
-				? wi_optin_resend_button_labels()
-				: array( 'same' => __( 'Resend confirmation email', 'webinar-ignition' ), 'new' => __( 'Send confirmation to the new address', 'webinar-ignition' ) );
-			$out .= '<button type="submit" class="button button-secondary"'
-				. ' data-wi-label-same="' . esc_attr( (string) $rail_labels['same'] ) . '"'
-				. ' data-wi-label-new="' . esc_attr( (string) $rail_labels['new'] ) . '"'
-				. ' data-wi-address="' . esc_attr( (string) $admin_email ) . '">'
-				. esc_html( (string) $rail_labels['same'] )
-				. '</button>';
-			$out .= '</form>';
-			// 20.11.2026: der Hinweis gehoert an den Knopf, nicht in die Statuszeile.
-			$rail_hint = function_exists( 'wi_freemius_resend_confirmation_hint' ) ? (string) wi_freemius_resend_confirmation_hint() : '';
-			if ( '' !== $rail_hint ) {
-				$out .= '<p class="wi-agent-rail-card__text wi-agent-rail-card__hint" role="status">' . esc_html( $rail_hint ) . '</p>';
-			}
-			// §11bb 2 (Opus): die Leiste sendet an admin-post.php und bekommt ?wi_fs_resend=...
-			// zurueck. Ohne diese Zeile sah der Host keine Antwort. Derselbe Text wie im Panel.
-			// 20.11.2026: der Satz zu "Adresse abgelehnt" und "noch nicht verbunden" gehoert in
-			// den Chat, nicht in die Leiste. Hier bleibt nur, was der Klick selbst ausgeloest hat.
-			$wi_rail_status = function_exists( 'wi_freemius_resend_confirmation_message' )
-				? (string) wi_freemius_resend_confirmation_message( (string) $admin_email )
-				: '';
-			$wi_rail_last   = isset( $_GET['wi_fs_resend'] ) ? sanitize_key( wp_unslash( $_GET['wi_fs_resend'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nur die Anzeige des Ergebnisses.
-			if ( in_array( $wi_rail_last, array( 'site_pending', 'address_flagged' ), true ) ) {
-				$wi_rail_status = '';
-			}
-			if ( '' !== $wi_rail_status ) {
-				$out .= '<p class="wi-agent-rail-card__text" role="status">' . esc_html( $wi_rail_status ) . '</p>';
-			}
-			$out .= '<p class="wi-agent-rail-card__later"><a href="'
-				. esc_url( function_exists( 'wi_optin_pending_ui_dismiss_url' ) ? wi_optin_pending_ui_dismiss_url() : wi_agent_rail_optin_connect_url() ) . '">'
-				. esc_html__( "I'll confirm later", 'webinar-ignition' ) . '</a></p>';
-			$out .= '</div>';
-			return $out;
-		}
-
-		if ( ! empty( $state['pending'] ) && ! empty( $state['pending_dismissed'] ) ) {
-			// Pending but dismissed — same compact reopen card the dashboard rail shows.
-			$reopen = function_exists( 'wi_optin_pending_ui_reopen_url' )
-				? wi_optin_pending_ui_reopen_url()
-				: wi_agent_rail_optin_connect_url();
-			// Tobias 2026-11-15 (§11z 1): nach "I'll confirm later" stand hier wieder
-			// "Connect site", obwohl die Mail offen ist. §11q verbietet das. Jetzt derselbe
-			// Satz wie oben, nur mit dem Knopf, der die Karte zurueckholt.
-			$out  = '<div class="wi-agent-rail-card wi-agent-rail-card--optin">';
-			$out .= '<p class="wi-agent-rail-card__eyebrow">' . esc_html__( 'Connection', 'webinar-ignition' ) . '</p>';
-			$out .= '<p class="wi-agent-rail-card__text">';
-			$out .= wi_agent_rail_optin_lead( (string) $admin_email );
-			$out .= '</p>';
-			// §11bb 3 (Opus): der Connect-Satz stand hier neben der offenen Mail. §11q und
-			// OPTIN-8 verbieten ihn. Etikett, Mail-Satz und Knopf tragen die Aussage.
-			$out .= '<p class="wi-agent-rail-card__actions"><a class="button button-primary wi-agent-rail-card__cta" href="' . esc_url( $reopen ) . '">' . esc_html__( 'Show confirmation again', 'webinar-ignition' ) . '</a></p>';
-			$out .= '</div>';
-			return $out;
-		}
-
-		// Anonymous / not fully connected (incl. registered without tracking): one compact
-		// connect card. The dashboard list view picks the right building block there
-		// (second-chance overlay, inline card or the re-opt-in card) — no duplicate logic.
-		$out  = '<div class="wi-agent-rail-card wi-agent-rail-card--optin">';
-		$out .= '<p class="wi-agent-rail-card__eyebrow">' . esc_html__( 'While you get started', 'webinar-ignition' ) . '</p>';
-		$out .= '<h4 class="wi-agent-rail-card__title">' . esc_html__( 'Connect site', 'webinar-ignition' ) . '</h4>';
-		$out .= '<p class="wi-agent-rail-card__text">' . esc_html__( 'Connect so tips and live help match your setup. Product activity only, no participant data.', 'webinar-ignition' ) . '</p>';
-		$out .= '<p class="wi-agent-rail-card__actions"><a class="button button-primary wi-agent-rail-card__cta" href="' . esc_url( wi_agent_rail_optin_connect_url() ) . '">' . esc_html__( 'Connect', 'webinar-ignition' ) . '</a></p>';
-		$out .= '</div>';
-		return $out;
+		// 21.11.2026 (Tobias): die Flaeche im Chat sagt jetzt alles. `pending` steht dort als eine
+		// offene Zeile mit Adresse und "Erneut senden", `capture` als Karte aus demselben Partial.
+		// Die Leiste trug dieselben Knoepfe ein zweites Mal, der Host hatte zwei Wege fuer
+		// denselben Schritt. Sie bleibt als Funktion stehen (kein stiller Umbau, §45) und
+		// liefert nichts mehr; die Hilfe-Links unten (`wi_agent_rail_links`) bleiben.
+		return '';
 	}
 }
 

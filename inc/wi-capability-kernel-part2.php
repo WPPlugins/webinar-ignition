@@ -851,6 +851,13 @@ trait WI_Capability_Kernel_Part2 {
 			if ( function_exists( 'wi_approved_texts_sync_fields' ) ) {
 				wi_approved_texts_sync_fields( $id, (array) $attempted_keys, $fresh );
 			}
+			// RÜCKGÄNGIG FÜR JEDEN KAMPAGNEN-SCHREIBVORGANG (Tobias 2026-11-22): bis heute legte
+			// nur wi_update_settings einen Verlaufs-Schritt an. Ein Termin, ein Evergreen-Zeitplan
+			// oder eine Blacklist laeuft ueber wi_configure_webinar — dort gab es keinen, also
+			// antwortete der Chat auf "rückgängig" mit "nichts zum Rückgängigmachen". Hier ist die
+			// eine Stelle, an der jeder gelandete Write vorbeikommt (configure, improve, settings,
+			// Status): der VOR-Zustand der wirklich geaenderten Felder wird EIN Verlaufs-Schritt.
+			self::push_campaign_field_history( $id, $before, $fresh, $persisted_changed );
 			// The written data is only half of "saved": an anonymous visitor still gets the page
 			// from a page cache. Nothing is done HERE on purpose — inc/wi-page-freshness.php
 			// already hooks `updated_option` for every campaign write: it moves the generation
@@ -864,6 +871,150 @@ trait WI_Capability_Kernel_Part2 {
 			'fresh'         => $fresh,
 			'schedule_gaps' => array(),
 		);
+	}
+
+	/**
+	 * Sichert den VOR-Zustand geaenderter Kampagnen-Felder als EINEN Verlaufs-Schritt (20.11.2026).
+	 *
+	 * Eine Stelle fuer JEDEN gelandeten Write: persist_and_verify_campaign() ruft sie nach der
+	 * bestaetigten Ruecklese. Der Stapel selbst liegt in wi-agent-chat.php (wi_fea_field_history_*),
+	 * damit Chat-Ruecknahme und "Versionen"-Liste dieselbe Quelle lesen.
+	 *
+	 * Objekt-Werte (verschachtelte Kampagnenfelder) werden als Array gesichert und beim
+	 * Zurueckschreiben wieder als Array geschrieben — kein Verlust, kein zweiter Speicher.
+	 *
+	 * @param int         $id          Kampagnen-ID.
+	 * @param object|null $before      Zustand VOR dem Write.
+	 * @param object      $after       Zustand NACH dem Write (frisch aus der DB gelesen).
+	 * @param string[]    $changed_keys Die wirklich geaenderten Feldnamen.
+	 * @return bool true, wenn ein Schritt angelegt wurde.
+	 */
+	private static function push_campaign_field_history( $id, $before, $after, $changed_keys ) {
+		$id = absint( $id );
+		if ( $id < 1 || ! is_object( $before ) || ! is_object( $after ) || ! function_exists( 'wi_fea_field_history_push' ) ) {
+			return false;
+		}
+		// Zaehler und Zeitstempel sind keine Host-Aenderung: sie gehoeren in keinen Verlauf.
+		$volatile = array( 'id', 'lead_count', 'webinar_lead_count', 'reg_count', 'total_registrants', 'last_updated', 'updated_at', 'modified' );
+		$before_vars = get_object_vars( $before );
+		$after_vars  = get_object_vars( $after );
+		// Ein frisch angelegtes Webinar hat keinen VOR-Zustand: ein Verlaufs-Schritt daraus wuerde
+		// beim Zuruecknehmen die halbe Kampagne leeren. Nur Aenderungen an einem BESTAND.
+		if ( count( $before_vars ) < 3 || ! array_key_exists( 'webinarURLName2', $before_vars ) ) {
+			return false;
+		}
+		$before_map  = array();
+		$after_map   = array();
+		$labels      = array();
+		foreach ( (array) $changed_keys as $key ) {
+			$key = (string) $key;
+			if ( '' === $key || in_array( $key, $volatile, true ) ) {
+				continue;
+			}
+			$b = array_key_exists( $key, $before_vars ) ? $before_vars[ $key ] : null;
+			$a = array_key_exists( $key, $after_vars ) ? $after_vars[ $key ] : null;
+			if ( is_object( $b ) ) {
+				$b = json_decode( wp_json_encode( $b ), true );
+			}
+			if ( is_object( $a ) ) {
+				$a = json_decode( wp_json_encode( $a ), true );
+			}
+			$before_map[ $key ] = $b;
+			$after_map[ $key ]  = $a;
+			$name   = self::humanize_changed_fields( array( $key ) );
+			// Ein unbekanntes Feld heisst in humanize_changed_fields() nur "1 more setting" —
+			// fuer den Rueckweg ist der echte Feldname ehrlicher als eine leere Zeile.
+			$plain  = isset( $name[0] ) ? (string) $name[0] : '';
+			if ( '' === $plain || preg_match( '/^\d+\s+more\s+settings?$/i', $plain ) || false !== strpos( $plain, 'weitere Einstellung' ) ) {
+				$plain = self::campaign_field_label( $key );
+				if ( '' === $plain ) {
+					$plain = $key;
+				}
+			}
+			$old    = is_scalar( $b ) ? trim( wp_strip_all_tags( (string) $b ) ) : ( is_array( $b ) ? '[' . count( $b ) . ']' : '' );
+			$new    = is_scalar( $a ) ? trim( wp_strip_all_tags( (string) $a ) ) : ( is_array( $a ) ? '[' . count( $a ) . ']' : '' );
+			$labels[] = $plain . ': ' . self::history_clip_text( $old, 40 ) . ' → ' . self::history_clip_text( $new, 40 );
+		}
+		if ( empty( $before_map ) ) {
+			return false;
+		}
+		// Eine Zeile, kein Textberg: mehr als drei Felder werden zusammengefasst (der komplette
+		// Satz steht in der Antwort; der Host braucht den Kern, nicht jede Reminder-Spalte).
+		if ( count( $labels ) > 3 ) {
+			$rest   = count( $labels ) - 2;
+			$labels = array_slice( $labels, 0, 2 );
+			$labels[] = sprintf(
+				/* translators: %d: number of further changed settings in one undo step. */
+				_n( '%d more change', '%d more changes', $rest, 'webinar-ignition' ),
+				$rest
+			);
+		}
+		return (bool) wi_fea_field_history_push( $id, $before_map, $after_map, implode( ' | ', $labels ) );
+	}
+
+	/**
+	 * Setzt gespeicherte Kampagnenfelder auf einen frueheren Stand zurueck (Tobias 2026-11-22).
+	 *
+	 * Der Rueckweg fuer JEDEN Write, nicht nur fuer die Textfelder von wi_update_settings: ein
+	 * Termin (webinar_date), ein Evergreen-Tag (auto_blacklisted_dates) oder ein Zeitplan liegt
+	 * nicht auf dessen Allowlist. Geschrieben wird ueber DENSELBEN persist-and-verify-Pfad wie
+	 * jeder andere Write, also mit Ruecklese und (durch persist_and_verify_campaign) wieder mit
+	 * eigenem Verlaufs-Schritt — der Rueckgriff bleibt selbst rueckgaengig.
+	 *
+	 * Nur die Felder, die die Kampagne wirklich fuehrt, und nie ein Tabu-Feld. Die Werte kommen
+	 * ausschliesslich aus dem serverseitigen Verlaufs-Stapel, nie aus einem Modell-Argument.
+	 *
+	 * @param int   $id     Kampagnen-ID.
+	 * @param array $fields Map Feldname => Wert VOR dem Write.
+	 * @return array{ok:bool,code?:string,changed?:bool}
+	 */
+	public static function restore_campaign_fields( $id, $fields ) {
+		$id     = absint( $id );
+		$fields = is_array( $fields ) ? $fields : array();
+		if ( $id < 1 || empty( $fields ) ) {
+			return array( 'ok' => false, 'code' => 'field_step_not_found' );
+		}
+		$data = class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_get_webinar_data( $id ) : null;
+		if ( ! is_object( $data ) ) {
+			return array( 'ok' => false, 'code' => 'not_found' );
+		}
+		$taboo     = self::agent_taboo_field_keys();
+		$available = get_object_vars( $data );
+		// Zustand VOR der Aenderung: persist_and_verify_campaign vergleicht gegen DIESEN Stand,
+		// sonst saehe es keinen Unterschied und meldete einen Write, der nicht landete.
+		$before    = self::campaign_field_snapshot( $data );
+		$attempted = array();
+		$needs     = array();
+		foreach ( $fields as $key => $value ) {
+			$key = (string) $key;
+			if ( '' === $key || in_array( $key, $taboo, true ) || ! array_key_exists( $key, $available ) ) {
+				continue;
+			}
+			$target       = is_array( $value ) ? $value : ( is_scalar( $value ) || null === $value ? (string) $value : '' );
+			$current      = $available[ $key ];
+			$attempted[]  = $key;
+			$same         = is_array( $current ) || is_array( $target )
+				? ( wp_json_encode( $current ) === wp_json_encode( $target ) )
+				: ( (string) $current === (string) $target );
+			if ( ! $same ) {
+				$data->{$key} = $target;
+				$needs[]      = $key;
+			}
+		}
+		if ( empty( $attempted ) ) {
+			return array( 'ok' => false, 'code' => 'field_step_not_found', 'restored' => array() );
+		}
+		if ( empty( $needs ) ) {
+			// Stand schon so: kein Write, kein Verlaufs-Schritt, aber ehrlich "unveraendert".
+			return array( 'ok' => true, 'changed' => false, 'unchanged' => true, 'restored' => $attempted );
+		}
+		self::snapshot( $id );
+		$verify  = self::persist_and_verify_campaign( $id, $data, $before, $needs, array( 'id' ) );
+		if ( empty( $verify['ok'] ) ) {
+			return array( 'ok' => false, 'code' => 'persist_mismatch', 'restored' => array() );
+		}
+		self::record_audit( 'restore_campaign_fields', array( 'id' => $id, 'fields' => $attempted ) );
+		return array( 'ok' => true, 'changed' => true, 'restored' => $attempted );
 	}
 
 	/**

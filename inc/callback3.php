@@ -5,6 +5,10 @@ add_action( 'wp_ajax_webinarignition_get_webinar', 'webinarignition_get_webinar'
 
 function webinarignition_get_webinar() {
 
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_send_json_error( [ 'message' => 'Insufficient permissions' ], 403 );
+	}
+
 	if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ?? '' ) ), 'webinarignition_ajax_nonce' ) ) {
 		wp_send_json_error( [ 'message' => 'Invalid security token' ], 403 );
 		exit;

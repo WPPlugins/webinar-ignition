@@ -2913,10 +2913,20 @@ class WI_Capability_Kernel {
 		// und die Normalisierung macht daraus "list"/"facebook". Liefe das Tor zuerst, wuerde es
 		// genau diese Synonyme ablehnen, obwohl der Writer sie seit jeher kennt — kein Create darf
 		// an einem Kanal-Synonym scheitern.
+		// §1 Punkt 6, Entscheidung C (Tobias 2026-11-23): der Riegel bleibt unveraendert (der
+		// Kanal-ARG erreicht weiter nur die acht Schluessel). Aber die Normalisierung wird
+		// sichtbar: nennt der Host einen eigenen Kanal ("Blog", "Podcast"), traegt das Ergebnis
+		// sein Wort als channel_spoken. Vorher sagte die Rueckgabe nur "list", und das Panel
+		// behauptete danach "E-Mail-Liste".
+		$wi_channel_spoken = '';
 		if ( 'wi_create_webinar' === $name && array_key_exists( 'channel', $args ) ) {
+			$wi_channel_raw = is_string( $args['channel'] ) ? trim( $args['channel'] ) : '';
 			$args['channel'] = self::normalize_channel_arg( $args['channel'] );
+			if ( '' !== $wi_channel_raw && strtolower( $wi_channel_raw ) !== (string) $args['channel'] ) {
+				$wi_channel_spoken = trim( sanitize_text_field( $wi_channel_raw ) );
+				$wi_channel_spoken = function_exists( 'mb_substr' ) ? mb_substr( $wi_channel_spoken, 0, 40 ) : substr( $wi_channel_spoken, 0, 40 );
+			}
 		}
-
 		// #Schreib-Harness (Tobias 2026-09-13): the VALUE gate. Until now only the argument
 		// NAMES were checked — a known field could carry any junk and each callback had to
 		// notice (or not) on its own. Every PROVIDED, non-empty value is now validated here,
@@ -2998,6 +3008,13 @@ class WI_Capability_Kernel {
 		// with the identical key and id — a harmless refresh of the same 3-minute window.
 		if ( 'wi_create_webinar' === $name && is_array( $result ) && ! empty( $result['ok'] ) && ! empty( $result['data']['id'] ) ) {
 			self::remember_recent_create( $args, (int) $result['data']['id'] );
+		}
+
+		// §1 Punkt 6, C: der eigene Kanal des Hosts reist als Wort mit, damit weder das Modell
+		// noch das Panel den gespeicherten Schluessel "list" als seine Antwort ausgeben.
+		if ( '' !== $wi_channel_spoken && is_array( $result ) && ! empty( $result['ok'] ) ) {
+			$result['channel_spoken'] = $wi_channel_spoken;
+			$result['channel_key']    = isset( $args['channel'] ) ? (string) $args['channel'] : 'list';
 		}
 
 		$audit_meta = array(
@@ -3210,6 +3227,10 @@ class WI_Capability_Kernel {
 					'created'          => isset( $row->created ) ? (string) $row->created : '',
 					'engine'           => $engine,
 					'agent_selectable' => self::campaign_agent_selectable( $id, false ),
+					// Der Weg in den Editor DIESER Kampagne (Stück 8, 2026-11-21). Der Chat bot
+					// bisher nur den Zielnamen an; ohne Adresse blieb der Host stehen. Dieselbe
+					// Adresse wie in tool_get_webinar, eine Quelle je Zeile.
+					'edit_url'         => admin_url( 'admin.php?page=webinarignition-dashboard&id=' . $id ),
 				);
 				if ( '' === $search ) {
 					$out[] = $entry;
@@ -16009,6 +16030,10 @@ class WI_Capability_Kernel {
 		if ( '' === $url ) {
 			return self::error( 'The autoresponder form action URL is required (the "url" the provider\'s form posts to).' );
 		}
+		// #AS (2026-11-23): same rule as the dashboard save, one place: see wi_ar_url_is_deliverable().
+		if ( function_exists( 'wi_ar_url_is_deliverable' ) && ! wi_ar_url_is_deliverable( $url ) ) {
+			return self::error( 'The autoresponder URL must be a public web address. A local or private address cannot receive leads.' );
+		}
 
 		self::snapshot( $id );
 		$before = self::campaign_field_snapshot( $data );
@@ -18258,27 +18283,11 @@ class WI_Capability_Kernel {
 		}
 		self::record_audit( 'update_settings', array( 'id' => $id, 'fields' => $persisted ) );
 
-		// #Verlauf (Tobias 2026-10-14): Kampagnen-Felder haben KEINE WordPress-Revision (die gibt
-		// es nur fuer Posts). Damit auch ein Titel-, Termin- oder Mailwechsel rueckgaengig gemacht
-		// werden kann, wird der VOR-Zustand der wirklich geaenderten Felder als EIN Verlaufs-Schritt
-		// gesichert — erst NACH der bestaetigten Ruecklese, also nie fuer einen Write, der nicht
-		// gelandet ist. Der Stapel liegt serverseitig (geraeteunabhaengig), nicht im Browser.
-		if ( function_exists( 'wi_fea_field_history_push' ) && is_object( $before_update_settings ) ) {
-			$wi_hist_before = get_object_vars( $before_update_settings );
-			$wi_hist_after  = array();
-			foreach ( $persisted as $wi_hist_key ) {
-				$wi_hist_after[ $wi_hist_key ] = isset( $data->$wi_hist_key ) ? $data->$wi_hist_key : '';
-			}
-			$wi_hist_label = array();
-			foreach ( $persisted as $wi_hist_key ) {
-				$wi_hist_old = isset( $wi_hist_before[ $wi_hist_key ] ) ? trim( wp_strip_all_tags( (string) $wi_hist_before[ $wi_hist_key ] ) ) : '';
-				$wi_hist_new = isset( $wi_hist_after[ $wi_hist_key ] ) ? trim( wp_strip_all_tags( (string) $wi_hist_after[ $wi_hist_key ] ) ) : '';
-				$wi_hist_name = self::humanize_changed_fields( array( $wi_hist_key ) );
-				// Kurz halten: ein Verlaufs-Schritt ist EINE Zeile, kein Textberg (Tobias 2026-10-14).
-				$wi_hist_label[] = ( isset( $wi_hist_name[0] ) ? $wi_hist_name[0] : $wi_hist_key ) . ': ' . self::history_clip_text( $wi_hist_old, 40 ) . ' → ' . self::history_clip_text( $wi_hist_new, 40 );
-			}
-			wi_fea_field_history_push( $id, $wi_hist_before, $wi_hist_after, implode( ' | ', $wi_hist_label ) );
-		}
+		// #Verlauf (Tobias 2026-10-14): Kampagnen-Felder haben KEINE WordPress-Revision. Der
+		// VOR-Zustand der wirklich geaenderten Felder wandert als EIN Verlaufs-Schritt in den
+		// Stapel — seit 22.11.2026 an der einen Stelle, die JEDER gelandete Write durchlaeuft
+		// (persist_and_verify_campaign → push_campaign_field_history), nicht mehr hier. Zwei
+		// Pusher erzeugten pro Write zwei Zeilen in der Host-Liste.
 
 		// #HostPhoto (Tobias 2026-09-25): a host photo or WP host user set through the agent must
 		// reach the registration pages, which BAKE the portrait in. The dashboard save does this in
@@ -19143,6 +19152,10 @@ class WI_Capability_Kernel {
 					'mirror_url'     => $mirror_url,
 					'mirror_expires_gmt' => ( '' !== $mirror_url ) ? (string) $row['mirror_expires_gmt'] : '',
 					'modified'       => (string) $row['modified'],
+					// Link auf GENAU diese Zeile im Webhook-Formular (Stück 8, 2026-11-21). Dieselbe
+					// Adresse wie der Bearbeiten-Link der Liste: ohne die ID landet der Host in einem
+					// leeren Formular, und Speichern legt dort neu an.
+					'edit_url'       => admin_url( 'admin.php?page=webinarignition_settings&tab=webhooks&action=edit&id=' . (int) $row['id'] ),
 				);
 			}
 		}

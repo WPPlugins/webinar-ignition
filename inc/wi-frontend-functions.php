@@ -790,18 +790,25 @@ if ( !function_exists( 'wi_user_is_listed_console_host' ) ) {
         if ( !is_object( $webinar_data ) || !WebinarignitionManager::webinarignition_is_support_enabled( $webinar_data, 'host' ) ) {
             return false;
         }
-        $user_email = sanitize_email( $user_email );
-        if ( '' === $user_email ) {
+        // #AS-40036 (2026-11-23): the list itself is read in wi_campaign_lists_user(), because an
+        // AJAX handler cannot load this file and needs the same answer.
+        return wi_campaign_lists_user( $webinar_data, $user_email, 'host' );
+    }
+
+}
+if ( !function_exists( 'wi_user_is_listed_console_support' ) ) {
+    /**
+     * Support console access: listed e-mail on the campaign (Tab 8 support staff).
+     *
+     * @param object $webinar_data Campaign row.
+     * @param string $user_email   User e-mail.
+     * @return bool
+     */
+    function wi_user_is_listed_console_support(  $webinar_data, $user_email  ) {
+        if ( !is_object( $webinar_data ) ) {
             return false;
         }
-        $count = ( isset( $webinar_data->host_member_count ) ? (int) $webinar_data->host_member_count : 0 );
-        for ($x = 1; $x <= $count; $x++) {
-            $host_member_email_str = 'host_member_email_' . $x;
-            if ( !empty( $webinar_data->{$host_member_email_str} ) && $user_email === $webinar_data->{$host_member_email_str} ) {
-                return true;
-            }
-        }
-        return false;
+        return wi_campaign_lists_user( $webinar_data, $user_email, 'support' );
     }
 
 }
@@ -831,7 +838,7 @@ if ( !function_exists( 'wi_console_resolve_access_flags' ) ) {
             $flags['is_admin'] = true;
             return $flags;
         }
-        if ( in_array( 'webinarignition_support', $roles, true ) ) {
+        if ( in_array( 'webinarignition_support', $roles, true ) && wi_user_is_listed_console_support( $webinar_data, $user->user_email ) ) {
             $flags['is_support'] = true;
         }
         if ( in_array( 'webinarignition_host', $roles, true ) && wi_user_is_listed_console_host( $webinar_data, $user->user_email ) ) {
@@ -2346,27 +2353,25 @@ if ( !function_exists( 'webinarignition_is_dashboard_url' ) ) {
 //end if
 if ( !function_exists( 'wi_user_can_bypass_wi_funnel_guest_redirects' ) ) {
     /**
-     * True when a logged-in funnel editor or WI preview request should not be redirected like a guest.
+     * True when the visitor is the host of this page and must not be redirected like a guest.
+     *
+     * One function decides (2026-11-16, E6.3). Two conditions, nothing else:
+     * a page greater than 0 and `current_user_can( 'edit_post', $post_id )` on that page.
+     *
+     * Why not the frame flag: a query string (`?op3editor=1`, `?bricks=1`) is not a login.
+     * A guest who sends it would slip through every participant redirect and land on a page
+     * he may not see. Why not `?preview=true`: that flag is a link, not a permission, and it
+     * says nothing about which page is edited. The page is the question.
      *
      * @param int $post_id Current singular post ID (0 when unknown).
      * @return bool
      */
     function wi_user_can_bypass_wi_funnel_guest_redirects(  $post_id = 0  ) {
         $post_id = (int) $post_id;
-        if ( !is_user_logged_in() ) {
+        if ( $post_id < 1 || !is_user_logged_in() ) {
             return false;
         }
-        if ( $post_id > 0 && current_user_can( 'edit_post', $post_id ) ) {
-            return true;
-        }
-        if ( class_exists( 'WebinarignitionManager' ) && WebinarignitionManager::webinarignition_url_is_preview_page() ) {
-            return true;
-        }
-        // Dashboard / editor TY links: ?preview=true without WP core is_preview().
-        if ( isset( $_GET['preview'] ) && wp_validate_boolean( wp_unslash( $_GET['preview'] ) ) && current_user_can( 'edit_posts' ) ) {
-            return true;
-        }
-        return false;
+        return (bool) current_user_can( 'edit_post', $post_id );
     }
 
 }
@@ -2751,6 +2756,11 @@ if ( !function_exists( 'webinarignition_template_redirect_cb' ) ) {
                         $_wi_req_path = untrailingslashit( (string) wp_parse_url( home_url( wp_unslash( $_SERVER['REQUEST_URI'] ) ), PHP_URL_PATH ) );
                         $_wi_can_path = untrailingslashit( (string) wp_parse_url( $_wi_canon_ty, PHP_URL_PATH ) );
                         if ( $_wi_req_path !== '' && $_wi_can_path !== '' && $_wi_req_path !== $_wi_can_path ) {
+                            // Through the one funnel: a host who edits this page keeps it (E6.4).
+                            if ( function_exists( 'wi_ty_safe_redirect_if_different' ) ) {
+                                wi_ty_safe_redirect_if_different( $_wi_canon_ty );
+                                return;
+                            }
                             wp_safe_redirect( $_wi_canon_ty );
                             exit;
                         }
@@ -2957,8 +2967,17 @@ if ( !function_exists( 'webinarignition_template_redirect_cb' ) ) {
                         'post_id'    => (int) $post->ID,
                         'editor'     => ( wi_user_can_bypass_wi_funnel_guest_redirects( (int) $post->ID ) ? 1 : 0 ),
                     ) );
-                    wp_safe_redirect( $_wi_room );
-                    exit;
+                    // Own exception for the host: the master switch sends a participant into the
+                    // room, but the host stays on the page and the rest of this callback keeps
+                    // running (G6).
+                    if ( wi_user_can_bypass_wi_funnel_guest_redirects( (int) $post->ID ) ) {
+                        if ( function_exists( 'wi_ty_suppressed_redirect' ) ) {
+                            wi_ty_suppressed_redirect( $_wi_room, 'master_switch_live' );
+                        }
+                    } else {
+                        wp_safe_redirect( $_wi_room );
+                        exit;
+                    }
                 }
             }
         }
@@ -2995,6 +3014,11 @@ if ( !function_exists( 'webinarignition_template_redirect_cb' ) ) {
                 if ( !$_wi_ty_stay_on_page ) {
                     $permalink = WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'registration' );
                     if ( !empty( $permalink ) ) {
+                        // Through the one funnel: a host who edits this page keeps it (E6.4).
+                        if ( function_exists( 'wi_ty_safe_redirect_if_different' ) ) {
+                            wi_ty_safe_redirect_if_different( $permalink );
+                            return;
+                        }
                         wp_safe_redirect( $permalink );
                         exit;
                     }
@@ -3026,6 +3050,11 @@ if ( !function_exists( 'webinarignition_template_redirect_cb' ) ) {
             }
             $page_id = $resolved;
             $permalink = get_permalink( $page_id );
+            // Through the one funnel: a host who edits this page keeps it (E6.4).
+            if ( function_exists( 'wi_ty_safe_redirect_if_different' ) ) {
+                wi_ty_safe_redirect_if_different( $permalink );
+                return;
+            }
             wp_safe_redirect( $permalink );
             exit;
         }
@@ -4777,6 +4806,15 @@ if ( !function_exists( 'webinarignition_template' ) ) {
             if ( $_wi_reg_ty_preview ) {
                 $_wi_ty_resolved_id = ( function_exists( 'wi_resolve_campaign_thankyou_page_id' ) ? (int) wi_resolve_campaign_thankyou_page_id( $webinar_data ) : (( !empty( $webinar_data->custom_thankyou_page ) ? (int) $webinar_data->custom_thankyou_page : 0 )) );
                 if ( $_wi_ty_resolved_id > 0 && $_wi_ty_resolved_id !== (int) $post->ID ) {
+                    // Own exception for the host: he keeps the registration page he edits
+                    // instead of being carried to the thank-you page (G6, E6.5).
+                    if ( function_exists( 'wi_user_can_bypass_wi_funnel_guest_redirects' ) && wi_user_can_bypass_wi_funnel_guest_redirects( (int) $post->ID ) ) {
+                        if ( function_exists( 'wi_ty_suppressed_redirect' ) ) {
+                            $wi_ty_preview_target = ( class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'thank_you' ) : get_permalink( $_wi_ty_resolved_id ) );
+                            wi_ty_suppressed_redirect( (string) $wi_ty_preview_target, 'other_thankyou_page' );
+                        }
+                        return $template;
+                    }
                     $_wi_ty_prev_url = ( class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'thank_you' ) : get_permalink( $_wi_ty_resolved_id ) );
                     if ( $_wi_ty_prev_url ) {
                         wp_safe_redirect( add_query_arg( array(
@@ -5164,30 +5202,12 @@ if ( !function_exists( 'webinarignition_display_console_page' ) ) {
         $is_support = false;
         $is_host = false;
         $is_admin = false;
-        $is_support_stuff_token = '';
-        $support_stuff_token = '';
-        $is_host_presenters_token = '';
-        $host_presenters_token = '';
-        if ( WebinarignitionManager::webinarignition_is_support_enabled( $webinar_data ) ) {
-            $is_support_stuff_token = ( !empty( $_GET['_support_stuff_token'] ) ? sanitize_text_field( wp_unslash( $_GET['_support_stuff_token'] ) ) : '' );
-            $support_stuff_token = ( !empty( $webinar_data->support_stuff_url ) ? $webinar_data->support_stuff_url : '' );
-        }
-        if ( WebinarignitionManager::webinarignition_is_support_enabled( $webinar_data, 'host' ) ) {
-            $is_host_presenters_token = ( !empty( $_GET['_host_presenters_token'] ) ? sanitize_text_field( wp_unslash( $_GET['_host_presenters_token'] ) ) : '' );
-            $host_presenters_token = ( !empty( $webinar_data->host_presenters_url ) ? $webinar_data->host_presenters_url : '' );
-        }
+        // #AS-40036 (2026-11-23): the `_support_stuff_token` and `_host_presenters_token` routes
+        // into a public registration form are gone. Those two tokens stood in the campaign payload,
+        // so a stranger could read them and open the form; the form then created the account. The
+        // console opens with a WordPress login, a host is invited from the backend list.
         $assets = WEBINARIGNITION_URL . 'inc/lp/';
         if ( !is_user_logged_in() ) {
-            if ( !empty( $is_support_stuff_token ) && $is_support_stuff_token === $support_stuff_token ) {
-                include wi_premium_path( 'inc/lp/console/register-support.php' );
-                webinarignition_wi_mark_standalone_full_html_emitted();
-                return;
-            }
-            if ( !empty( $is_host_presenters_token ) && $is_host_presenters_token === $host_presenters_token ) {
-                include wi_premium_path( 'inc/lp/console/register-support.php' );
-                webinarignition_wi_mark_standalone_full_html_emitted();
-                return;
-            }
             if ( function_exists( 'nocache_headers' ) ) {
                 nocache_headers();
             }
@@ -5298,12 +5318,6 @@ if ( !function_exists( 'webinarignition_display_console_page' ) ) {
             $pluginName = 'webinarignition';
             $sitePath = WEBINARIGNITION_URL;
             include 'lp/console/index.php';
-            webinarignition_wi_mark_standalone_full_html_emitted();
-        } elseif ( !empty( $is_support_stuff_token ) && $is_support_stuff_token === $support_stuff_token ) {
-            include wi_premium_path( 'inc/lp/console/register-support.php' );
-            webinarignition_wi_mark_standalone_full_html_emitted();
-        } elseif ( !empty( $is_host_presenters_token ) && $is_host_presenters_token === $host_presenters_token ) {
-            include wi_premium_path( 'inc/lp/console/register-support.php' );
             webinarignition_wi_mark_standalone_full_html_emitted();
         } else {
             exit( esc_html__( 'You need to have the correct privileges to access this page.', 'webinar-ignition' ) );
@@ -5939,6 +5953,14 @@ if ( !function_exists( 'webinarignition_display_countdown_page' ) ) {
             $lead_override = sanitize_text_field( wp_unslash( (string) $_GET['lid'] ) );
         }
         $redirect = webinarignition_get_thankyou_confirmed_url( $webinar_data, $lead_override );
+        // Own exception for the host: the countdown page he edits stays. Its job is to lead a
+        // participant to the thank-you page, not to pull the editor off his page (G6, E6.5).
+        if ( function_exists( 'wi_user_can_bypass_wi_funnel_guest_redirects' ) && wi_user_can_bypass_wi_funnel_guest_redirects( (int) get_queried_object_id() ) ) {
+            if ( '' !== (string) $redirect && function_exists( 'wi_ty_suppressed_redirect' ) ) {
+                wi_ty_suppressed_redirect( (string) $redirect, 'other_thankyou_page' );
+            }
+            return;
+        }
         if ( '' !== $redirect && isset( $_SERVER['REQUEST_URI'] ) ) {
             $_wi_req_url = home_url( wp_unslash( $_SERVER['REQUEST_URI'] ) );
             if ( untrailingslashit( (string) $_wi_req_url ) !== untrailingslashit( (string) $redirect ) ) {

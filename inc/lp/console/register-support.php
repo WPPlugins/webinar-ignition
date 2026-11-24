@@ -7,6 +7,13 @@
 
  if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
+// #AS-40036 (2026-11-23): the public host and support registration is closed. No route includes
+// this file any more; it stays as a hard stop, so a stale include from another branch cannot
+// render a form that creates an account with a typed e-mail.
+if ( ! current_user_can( 'manage_options' ) ) {
+	return;
+}
+
 ?><!DOCTYPE html>
 <html lang="en" style="margin-top:0 !important;">
 <head>

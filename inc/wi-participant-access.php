@@ -250,6 +250,15 @@ if ( ! function_exists( 'wi_maybe_redirect_guest_unauthorized_live_join' ) ) {
 		if ( $wi_is_draft ) {
 			$reg_url = add_query_arg( 'wi_draft', '1', $reg_url );
 		}
+		// Own exception for the host: the room stays open for him even without a lead hash,
+		// because he is the one who has to see and edit it (G6). Participants are unchanged.
+		if ( function_exists( 'wi_user_can_bypass_wi_funnel_guest_redirects' )
+			&& wi_user_can_bypass_wi_funnel_guest_redirects( (int) get_queried_object_id() ) ) {
+			if ( function_exists( 'wi_ty_suppressed_redirect' ) ) {
+				wi_ty_suppressed_redirect( $reg_url, 'room' );
+			}
+			return;
+		}
 		if ( function_exists( 'wi_send_participant_nocache_headers' ) ) {
 			wi_send_participant_nocache_headers();
 		} else {

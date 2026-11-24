@@ -224,7 +224,15 @@
 						$form = $('.wi-optin-form').first();
 					}
 					var $host = $form.length ? $form : $scope;
-					$host.append($field);
+					// #AS-40414d (2026-11-23): on a page that carries the timezone line but no form at
+					// all, `$host` is the document itself and jQuery's append() throws inside
+					// createDocumentFragment — one thrown error and the whole init stops, so the line
+					// never appears. Nothing can carry a hidden value on such a page anyway.
+					try {
+						if ($host.length && $host[0] && $host[0].nodeType === 1) {
+							$host.append($field);
+						}
+					} catch (e) { /* keep going: the line is worth more than the hidden field */ }
 				}
 				$field.val(iana || '');
 				return $field;

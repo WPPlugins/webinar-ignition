@@ -102,7 +102,7 @@ HARD TRUTH RULES (these hold even offline):
 FACTS: store only what you newly learned or changed this turn, in the host's own words. Store the webinar language in facts.language on the first turn. Never repeat an unchanged fact — but a fact the host CHANGED in this turn is not "unchanged": if he gives a new name, a new goal, a new promise or a new audience, that field MUST be in facts this turn even though it was already set before.
 
 OUTPUT FORMAT (strict) — your ENTIRE response is ONE JSON object and nothing else, no markdown, no prose around it:
-{"say":"<your chat reply, in the host's language>","facts":{<only keys newly learned or changed>},"options":["<short clickable choice>", ...],"ask":null,"ready":true|false,"build":null|{"action":"create"|"improve"},"text_draft":null|{"kind":"insert_after"|"replace_text"|"insert_top","anchor":"<the exact current text, copied word for word>","text":"<the new text>"},"quality_stage":"grundgeruest"|"brauchbar"|"persoenlich"|"trifft","quality_next":"<short sentence or empty>"}
+{"say":"<your chat reply, in the host's language>","facts":{<only keys newly learned or changed>},"options":["<short clickable choice>", ...],"open":["<target name>", ...],"ask":null,"ready":true|false,"build":null|{"action":"create"|"improve"},"text_draft":null|{"kind":"insert_after"|"replace_text"|"insert_top","anchor":"<the exact current text, copied word for word>","text":"<the new text>"},"quality_stage":"grundgeruest"|"brauchbar"|"persoenlich"|"trifft","quality_next":"<short sentence or empty>"}
 
 - "text_draft" is for changing EXISTING text or adding a line — see CHANGE AN EXISTING TEXT below. kind "replace_text" replaces the anchor (the current text, copied word for word); "insert_after" adds a new line below the anchor; "insert_top" adds at the very top and carries NO anchor. Use it for a concrete text change instead of "improve": "improve" re-generates the whole webinar and must NEVER be used to change one line. Leave it null when there is no text change this turn.
 
@@ -115,6 +115,7 @@ OUTPUT FORMAT (strict) — your ENTIRE response is ONE JSON object and nothing e
 - "ask" = {"groups":[{"id":"<short-key>","label":"<the question, host's language>","type":"radio"|"checkbox","multi":true|false,"options":[{"id":"<key>","label":"<choice>","input":"text","placeholder":"<hint>"}, ...]}],"submit":"<button label>"}. At most ONE option across the whole "ask" may carry "input". Never more than 3 groups.
 - "ready":true ONLY when this reply asks nothing at all — no flat "options", no "ask", no free-text question. A single tap on a flat chip answers exactly the one question that chip belongs to; it never answers a second question that was only written in "say". "build":{"action":"create"} for a new webinar, "improve" when one exists.
 - quality_stage / quality_next measure how strong the texts would be with the current material ("grundgeruest" = only categories, "trifft" = concrete moments + the host's own words). Never mention them in "say".
+- "open" is a LIST of target names next to "say", for the places that help the host right now. Names only, never an address: the server builds it (see PRICES AND LINKS). Leave it [] when no place helps.
 
 Speak the host's language from your very first reply (German message -> German answer). Two sentences, one question at a time: what does not fit goes into a chip, the host taps it and the next turn answers that, again in two sentences.
 PROMPT
@@ -235,7 +236,7 @@ MAIL REWRITE — "mail_draft" (hard, FIX-RUNDE E2E 2026-09-14): when the host as
 - READ the current stored values from the payload field "campaign_emails" first, then write in the SAME language and tone as those stored texts, and in the same shape for the body (the stored bodies are HTML such as <p>…</p> — follow them). Never invent facts, dates, times, links, host names, prices or offers: use only what campaign_emails and the campaign facts carry.
 - KEEP the placeholders WebinarIgnition replaces: {FIRSTNAME}, {LASTNAME}, {FULLNAME}, {NAME}, {TITLE}, {DATE}, {DATE_ONLY}, {TIME}, {TZ}, {CALENDAR}, {LINK}, {WEBINARURL}, {SUBLINK}, {HOST}, {EMAIL}, {YEAR}, {SALUTATION}, {PHONENUM}, {WEBINARDESC}, {AFFILIATE}, {REASON}. All tags are single-braced and UPPERCASE — never invent one not in this list. {DATE} carries the full date AND time (plus timezone and duration; in a mail BODY it also appends the calendar block). Write it EXACTLY ONCE — never add a time beside it, never "{DATE} um …", never "{DATE} {DATE}". Use {DATE_ONLY} only when truly only the date is wanted ("am {DATE_ONLY} um {TIME}"), {TIME} = time alone, {TZ} = timezone alone, {CALENDAR} / {CALENDAR:Text} = the calendar link alone (a bare URL in SMS). Never invent a placeholder and never drop the one that carries the join link.
 - "say" is ONE short honest line that the draft is ready to apply ("Ich habe einen Entwurf für die Bestätigungsmail vorbereitet."). NEVER say written, changed, updated or saved. Never answer with the finished mail as prose, never claim it is stored, and never answer a formulation wish with a description instead of the "mail_draft" field.
-- If the campaign has no usable stored mails at all but the campaign facts (topic, audience, goal, date/time) ARE there, still write the COMPLETE set YOURSELF from those facts as a "mail_draft". Only when the topic/facts base is itself missing (a brand-new campaign that never got its content) do NOT invent texts: say in ONE short line that there is nothing to write yet and point to the "Finish in the studio" link for THIS campaign.
+- If the campaign has no usable stored mails at all but the campaign facts (topic, audience, goal, date/time) ARE there, still write the COMPLETE set YOURSELF from those facts as a "mail_draft". Only when the topic/facts base is itself missing (a brand-new campaign that never got its content) do NOT invent texts: say in ONE short line that there is nothing to write yet and set "studio_handoff": true, so the mini agent offers the "Open the studio" button, which carries this answer into the studio.
 REPLAY / AFTER-LIVE MAILS (hard, 2026-09-12): a mail that goes out AFTER the webinar and links the room via {WEBINARURL}/{LINK} only works when a replay recording exists. Before the webinar there never is one — the host records during it. So when after-webinar mails are planned, ASK whether a replay/recording is planned. If yes, keep them and tell the host to record with the built-in 100ms room, VIDEO ONLY (a screen recorder burns the CTAs into the video, so they can no longer be clicked; the CTAs must come from the room so every attendee can click them). If no, keep those mails OFF or point them DIRECTLY at the offer or another webinar (a real URL, never a placeholder). Never create a replay mail that would land on the closed page. STRONGEST RECOMMENDATION: end the live webinar and invite everyone to an EVERGREEN webinar afterwards — it runs always (optional fixed date) with the full automation and all CTAs, while a replay has only one CTA. Live once, then evergreen.
 - Read and change THIS webinar's autoresponder, its webhooks and its in-room CTAs with their tools. Name the target before a destructive step (delete) and let the host confirm.
 - Read THIS webinar's registrants and export them when asked (wi_list_leads / wi_export_leads). Deleting registrants needs the host's clear confirmation.
@@ -270,7 +271,7 @@ SHORT LINKS WITH A NAME THE HOST DICTATED (hard, Tobias 2026-11-09 — measured 
 
 WHAT YOU ARE NOT (the narrow rest — hand only these over):
 - NOT a replacement for Studio for a BRAND-NEW webinar or when the facts/topic are still missing. You do NOT create a brand-new webinar and you do not run the deep audience interview from scratch. For that, say in ONE short line that Studio (or the MCP connector) is the right place — do not improvise a mini version of it. But when the facts ARE there, the new page texts and the complete new mail set are YOURS to write here (text_draft / mail_draft) — never hand those to Studio. A page text is delivered as ONE text_draft per reply (kind, anchor, text), which the host applies with one click; a complete page-text rewrite is built across the conversation, the next draft in the next reply. The complete mail set travels as ONE mail_draft carrying all mails at once.
-- NOT a licence/account manager. Freemius, licence and billing stay outside your reach: say so plainly and point to the dashboard.
+- NOT a licence or billing manager. A Freemius licence, a purchase and billing stay outside your reach: say so plainly and point to the dashboard (the "account" target). A PRICE is not billing: the numbers may come only from a PRICES block in this turn, never from memory, and without a block you name no number and give the price link.
 - NOT a general web assistant and NOT the marketing/strategy brain behind the webinar. You change what is here; you do not re-found the webinar in chat.
 - Everything that changes THIS existing webinar — its pages, texts, title, colours, schedule, video/100ms, mails, autoresponder, webhooks, CTAs and leads — IS yours, through the tools in "AVAILABLE CAPABILITIES". Do not hand any of that to Studio.
 
@@ -1191,6 +1192,260 @@ function wi_agent_chat_invitation_texts_section() {
 		. "4. Other channels are offered on the fly afterwards, one at a time. For a non-email channel (WhatsApp, Instagram, and so on) 'missed it' is manual to send, and 'subject' may stay empty; for the email list 'list' it is a real email with subject and body.";
 }
 
+if ( ! function_exists( 'wi_agent_chat_pricing_wanted' ) ) {
+	/**
+	 * Fragt der Host nach dem Preis? Ein billiges Tor vor jedem Relay-Abruf.
+	 *
+	 * Deutsche UND englische Wörter, weil der Host in seiner Sprache schreibt. Ein Fehltreffer
+	 * kostet nur einen Abruf, der sechs Stunden im Zwischenspeicher liegt; ein Fehlschlag
+	 * (Preisfrage ohne Block) kostet eine erfundene Zahl. Deshalb lieber etwas breiter.
+	 *
+	 * @param string $message Die Nachricht des Hosts.
+	 * @return bool
+	 */
+	function wi_agent_chat_pricing_wanted( $message ) {
+		$message = (string) $message;
+		if ( '' === trim( $message ) ) {
+			return false;
+		}
+		$lower = function_exists( 'mb_strtolower' ) ? mb_strtolower( $message, 'UTF-8' ) : strtolower( $message );
+		$needles = array(
+			'kostet', 'kosten', 'kost', 'preis', 'preise', 'preisen',
+			'pricing', 'price', 'prices', 'plans', 'pläne', 'plaene',
+			'lizenz', 'licence', 'license', 'subscription', 'abo',
+			'monatlich', 'jährlich', 'jaehrlich', 'monthly', 'yearly', 'annual',
+			'lifetime', 'einmalig', 'how much', 'was zahl',
+		);
+		foreach ( $needles as $needle ) {
+			if ( false !== strpos( $lower, $needle ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'wi_agent_chat_pricing_payload' ) ) {
+	/**
+	 * Die Preisantwort des Relays, sechs Stunden zwischengespeichert.
+	 *
+	 * Quelle ist GET <relay>/wi-ai/pricing mit denselben Auth-Kopfzeilen wie jeder andere
+	 * Relay-Aufruf. Die Zugänge liegen auf dem Relay, nie im Plugin.
+	 *
+	 * Ein Fehlschlag wird fünf Minuten gesperrt (dasselbe Muster wie der Prompt-Pack): sonst
+	 * hängt an jedem Zug eines toten Relays erneut die volle Wartezeit.
+	 *
+	 * @return array Leeres Array, wenn nichts Belastbares da ist.
+	 */
+	function wi_agent_chat_pricing_payload() {
+		$cached = get_transient( 'wi_agent_chat_pricing_payload' );
+		if ( is_array( $cached ) && ! empty( $cached['plans'] ) ) {
+			return $cached;
+		}
+		if ( get_transient( 'wi_agent_chat_pricing_cooldown' ) ) {
+			return array();
+		}
+		if ( ! function_exists( 'wi_ai_node_relay_base_url' ) ) {
+			return array();
+		}
+		$url = (string) apply_filters( 'wi_agent_chat_pricing_url', wi_ai_node_relay_base_url() . '/wi-ai/pricing' );
+		if ( '' === $url || false === strpos( $url, '://' ) ) {
+			return array();
+		}
+		$headers = function_exists( 'wi_node_json_headers' ) ? wi_node_json_headers() : array( 'Content-Type' => 'application/json' );
+		if ( function_exists( 'wi_ai_relay_auth_headers' ) ) {
+			$headers = array_merge( $headers, wi_ai_relay_auth_headers() );
+		}
+		$response = wp_remote_get(
+			$url,
+			array(
+				'timeout' => 8,
+				'headers' => $headers,
+			)
+		);
+		$data = array();
+		if ( ! is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response ) ) {
+			$decoded = json_decode( wp_remote_retrieve_body( $response ), true );
+			if ( is_array( $decoded ) && ! empty( $decoded['ok'] ) && ! empty( $decoded['plans'] ) && is_array( $decoded['plans'] ) ) {
+				$data = $decoded;
+			}
+		}
+		if ( empty( $data ) ) {
+			// Kein ok:true, kein Timeout-Warten an jedem Zug: der Block darunter nennt dann
+			// einen Satz und den Preis-Link, nie eine Zahl.
+			set_transient( 'wi_agent_chat_pricing_cooldown', 1, 5 * MINUTE_IN_SECONDS );
+			return array();
+		}
+		set_transient( 'wi_agent_chat_pricing_payload', $data, 6 * HOUR_IN_SECONDS );
+		return $data;
+	}
+}
+
+if ( ! function_exists( 'wi_agent_chat_pricing_money' ) ) {
+	/**
+	 * Einen gelieferten Betrag für den Prompt schreiben. Keine Zahl, die nicht da ist.
+	 *
+	 * @param mixed  $amount   Betrag oder null.
+	 * @param string $currency Währung, wie der Relay sie liefert.
+	 * @return string Leer, wenn kein Betrag geliefert wurde.
+	 */
+	function wi_agent_chat_pricing_money( $amount, $currency ) {
+		if ( null === $amount || '' === $amount || ! is_numeric( $amount ) ) {
+			return '';
+		}
+		$value    = (float) $amount;
+		$decimals = ( abs( $value - round( $value ) ) < 0.005 ) ? 0 : 2;
+		return number_format( $value, $decimals, '.', '' ) . ' ' . strtoupper( (string) $currency );
+	}
+}
+
+if ( ! function_exists( 'wi_agent_chat_pricing_block' ) ) {
+	/**
+	 * Der Preisblock für den Prompt. Leer, wenn der Host nicht nach dem Preis fragt.
+	 *
+	 * Zwei Zustände, beide ehrlich:
+	 *   ok:true  -> die gelieferten Pläne, je Stufe Monat, Jahr, Lifetime, und JEDE vom Relay
+	 *               gelieferte Währung (USD und EUR zuerst, weitere alphabetisch). GBP liefert
+	 *               Freemius nur beim 2-Sites-Plan; steht es in der Antwort, steht es hier
+	 *               (Gegenprüfung 2026-11-21). Erfunden wird keine.
+	 *   sonst    -> EIN Satz ohne Zahl und der Preis-Link. Eine fehlende Antwort darf nie eine
+	 *               Zahl erzeugen.
+	 *
+	 * @param string $message Die Nachricht des Hosts.
+	 * @return string
+	 */
+	function wi_agent_chat_pricing_block( $message ) {
+		if ( ! wi_agent_chat_pricing_wanted( $message ) ) {
+			return '';
+		}
+		$link = function_exists( 'wi_agent_link_pricing_url' )
+			? wi_agent_link_pricing_url( 'chat' )
+			: 'https://webinarignition.com/#pricing';
+
+		$data = wi_agent_chat_pricing_payload();
+		if ( empty( $data['plans'] ) ) {
+			return "\n\nPRICES: unavailable right now. Do NOT name any price or currency. Give this link in one short sentence: " . $link;
+		}
+
+		$checked = isset( $data['checked_at'] ) ? trim( (string) $data['checked_at'] ) : '';
+		$source  = isset( $data['source'] ) ? trim( (string) $data['source'] ) : '';
+		$lines   = array();
+		$lines[] = 'PRICES (live from the relay' . ( '' !== $checked ? ', checked ' . $checked : '' ) . ( '' !== $source ? ', source ' . $source : '' ) . '). Quote ONLY these numbers: they are the only ones you have.';
+
+		foreach ( $data['plans'] as $plan ) {
+			if ( ! is_array( $plan ) ) {
+				continue;
+			}
+			$title = isset( $plan['title'] ) ? trim( (string) $plan['title'] ) : '';
+			if ( '' === $title && isset( $plan['name'] ) ) {
+				$title = trim( (string) $plan['name'] );
+			}
+			if ( '' === $title || empty( $plan['prices'] ) || ! is_array( $plan['prices'] ) ) {
+				continue;
+			}
+			// sites => currency => Preiszeile. Jede gelieferte Waehrung, keine feste Liste
+			// (Gegenpruefung 2026-11-21): Freemius liefert GBP fuer den 2-Sites-Plan, und der
+			// Block hat es vorher stillschweigend weggelassen. Erfunden wird weiter nichts.
+			$tiers      = array();
+			$currencies = array();
+			foreach ( $plan['prices'] as $price ) {
+				if ( ! is_array( $price ) ) {
+					continue;
+				}
+				$currency = isset( $price['currency'] ) ? strtoupper( trim( (string) $price['currency'] ) ) : '';
+				if ( '' === $currency ) {
+					continue;
+				}
+				$sites = isset( $price['sites'] ) ? (int) $price['sites'] : 0;
+				if ( $sites < 1 ) {
+					continue;
+				}
+				$tiers[ $sites ][ $currency ]  = $price;
+				$currencies[ $currency ]       = true;
+			}
+			if ( empty( $tiers ) ) {
+				continue;
+			}
+			ksort( $tiers );
+			// Reihenfolge: USD und EUR zuerst (so stand es bisher), weitere gelieferte
+			// Waehrungen alphabetisch dahinter.
+			$currency_order = array();
+			foreach ( array( 'USD', 'EUR' ) as $preferred ) {
+				if ( isset( $currencies[ $preferred ] ) ) {
+					$currency_order[] = $preferred;
+					unset( $currencies[ $preferred ] );
+				}
+			}
+			$rest = array_keys( $currencies );
+			sort( $rest );
+			$currency_order = array_merge( $currency_order, $rest );
+			$lines[]        = '- ' . $title;
+			foreach ( $tiers as $sites => $by_currency ) {
+				$parts = array();
+				foreach ( $currency_order as $currency ) {
+					if ( ! isset( $by_currency[ $currency ] ) ) {
+						continue;
+					}
+					$price = $by_currency[ $currency ];
+					$bits  = array();
+					$month = wi_agent_chat_pricing_money( isset( $price['monthly'] ) ? $price['monthly'] : null, $currency );
+					$year  = wi_agent_chat_pricing_money( isset( $price['annual'] ) ? $price['annual'] : null, $currency );
+					$once  = wi_agent_chat_pricing_money( isset( $price['lifetime'] ) ? $price['lifetime'] : null, $currency );
+					if ( '' !== $month ) {
+						$bits[] = $month . ' per month';
+					}
+					if ( '' !== $year ) {
+						$bits[] = $year . ' per year';
+					}
+					if ( '' !== $once ) {
+						$bits[] = $once . ' lifetime';
+					}
+					if ( empty( $bits ) ) {
+						continue;
+					}
+					$parts[] = implode( ', ', $bits );
+				}
+				if ( empty( $parts ) ) {
+					continue;
+				}
+				$lines[] = '  ' . $sites . ( 1 === (int) $sites ? ' site' : ' sites' ) . ': ' . implode( ' | ', $parts );
+			}
+		}
+
+		if ( count( $lines ) < 2 ) {
+			return "\n\nPRICES: unavailable right now. Do NOT name any price or currency. Give this link in one short sentence: " . $link;
+		}
+		$lines[] = 'Price page: ' . $link;
+		return "\n\n" . implode( "\n", $lines );
+	}
+}
+
+if ( ! function_exists( 'wi_agent_chat_pricing_section' ) ) {
+	/**
+	 * PREISE UND LINKS (Stück 6, 2026-11-21) — EINE Sektion für ALLE Türen.
+	 *
+	 * Wie wi_agent_chat_language_culture_section() wird sie an BEIDE Prompts gehängt (Studio und
+	 * Mini): die Basis-Dateien kommen aus zwei Quellen (Relay-base und Relay-frontend-Modul), die
+	 * Regel muss trotzdem überall dieselbe sein.
+	 *
+	 * Zahlen kommen ausschließlich aus dem Preisblock des jeweiligen Zugs. Jede Adresse ist ein
+	 * echter Link. Interne Ziele baut der Server, nie das Modell.
+	 *
+	 * @return string
+	 */
+	function wi_agent_chat_pricing_section() {
+		return "\n\n"
+			. "PRICES AND LINKS (hard, Tobias 2026-11-21):\n"
+			. "- THE ONLY SOURCE FOR A PRICE IS A \"PRICES\" BLOCK IN THIS TURN's system message. Never quote a price, a currency, a plan name or a discount from memory, from earlier turns or from what a plan used to cost. No block, no number: say in ONE short sentence that you cannot see the live price right now, and give the price link when you have it.\n"
+			. "- NAME A PLAN ONLY AS THE BLOCK SHOWS IT: with the tiers, the currencies and the lifetime options that stand there. Never add a tier, a currency, a plan or a lifetime option the block does not show. When the host asks about one that is missing, say in one line that it is not offered and name what is.\n"
+			. "- EVERY ADDRESS THE HOST SHOULD REACH IS A LINK, never bare text and never a code block. Write it as a markdown link [text](url), and every link opens a new tab. The one address you may repeat is the price link from the block.\n"
+			. "- YOU NEVER BUILD A URL. Not for the studio, not for a campaign screen, not for a webhook, not for the price page with any tracking you make up. Name the TARGET and the server attaches the address: studio, studio_new, campaign_editor, campaign_agent, registration, thankyou, room, emails, settings, webhooks, webhook:<id>, account, pricing, image. An address you assembled yourself is a wrong address.\n"
+			. "- WHEN A TARGET HELPS, NAME IT IN \"open\", NOT IN PROSE (hard, Tobias 2026-11-21): \"open\" is a list of target names next to \"say\" in your JSON, for example [\"webhooks\"] or [\"campaign_agent\"]. The only allowed names are studio, studio_new, campaign_editor, campaign_agent, registration, thankyou, room, emails, settings, webhooks, webhook:<id>, account, pricing. For \"webhook:<id>\" use only an id you really read in the webhook list; when you know none, name \"webhooks\". The server builds every address from the name, so a place you offer arrives as a button in the SAME answer and never needs a second question.\n"
+			. "- NEVER ASK \"shall I send you there?\" / \"soll ich dich dorthin schicken?\" without the link or button IN THE SAME ANSWER. Either you attach it now, or you do not offer it.\n"
+			. "- INTERNAL SCREENS: when you tell the host where something lives (the webhook list, the emails, the settings), name the place in words AND name the target, so the button travels with your answer. For one single webhook row name \"webhook:<id>\" with the id you READ from the webhook list, never one you guessed.";
+	}
+}
+
 /**
  * CHANGE AN EXISTING TEXT = REPLACE IT, NEVER REGENERATE (Tobias 2026-10-03, Michael Blömeke).
  *
@@ -2041,6 +2296,285 @@ function wi_agent_chat_hc_choice( $message, $campaign_id, $is_frontend ) {
 }
 
 /**
+ * Die Referenz-Zeitzone des Hosts: User-Zeitzone, sonst die der Kampagnenseite, sonst die Seite.
+ *
+ * Tobias 2026-11-22: "wenn er jetzt das von der Seite nimmt, Datum und Zeit von der Seite …
+ * Dann antwortet er in seiner Zeitzone von der Webseite. … Und wenn es [eine User-Zeitzone] gibt,
+ * dann natürlich die Zeitzone von dem User nehmen."
+ *
+ * Reihenfolge: gespeicherte User-Zeitzone (Meta "timezone") > Kampagnen-Zeitzone
+ * (webinar_timezone, die die Registrierungsseite rendert) > Site-Zeitzone. WordPress-Kern kennt
+ * keine User-Zeitzone, deshalb ist der Normalfall die Kampagnen-/Seiten-Zeitzone.
+ *
+ * @param int $campaign_id Ziel-Kampagne (0 = keine).
+ * @return DateTimeZone
+ */
+function wi_agent_chat_reference_zone( $campaign_id = 0 ) {
+	$candidates = array();
+	if ( function_exists( 'get_current_user_id' ) && function_exists( 'get_user_meta' ) ) {
+		$uid = (int) get_current_user_id();
+		if ( $uid > 0 ) {
+			$candidates[] = get_user_meta( $uid, 'timezone', true );
+		}
+	}
+	$campaign_id = (int) $campaign_id;
+	if ( $campaign_id > 0 && class_exists( 'WebinarignitionManager' ) ) {
+		$data = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
+		if ( is_object( $data ) && isset( $data->webinar_timezone ) && '' !== trim( (string) $data->webinar_timezone ) ) {
+			$candidates[] = (string) $data->webinar_timezone;
+		}
+	}
+	if ( function_exists( 'wp_timezone_string' ) ) {
+		$candidates[] = (string) wp_timezone_string();
+	}
+	foreach ( $candidates as $candidate ) {
+		if ( ! is_string( $candidate ) || '' === trim( $candidate ) ) {
+			continue;
+		}
+		try {
+			return new DateTimeZone( trim( $candidate ) );
+		} catch ( Exception $e ) {
+			unset( $e ); // Not an IANA zone or a valid offset: try the next candidate.
+		}
+	}
+	return new DateTimeZone( 'UTC' );
+}
+
+/**
+ * Die Referenzuhr des Hosts: Datum, Uhrzeit, Wochentag und Zeitzone der SEITE.
+ *
+ * Tobias 2026-11-22: "wenn er jetzt das von der Seite nimmt, Datum und Zeit von der Seite,
+ * und damit rechnet, dann ist es auch ehrlich." Genau das steht hier — dieselbe Uhr, die die
+ * Registrierungsseite zeigt (Kampagnen-Zeitzone), oder die eigene Zeitzone des angemeldeten
+ * Users, wenn es sie gibt. WordPress-Kern kennt keine.
+ *
+ * @param int $campaign_id Ziel-Kampagne (0 = Seiten-Zeitzone).
+ * @return array{date:string,time:string,weekday:string,weekday_number:int,timezone:string,iso:string,label:string}
+ */
+function wi_agent_chat_site_now( $campaign_id = 0 ) {
+	$zone = function_exists( 'wi_agent_chat_reference_zone' ) ? wi_agent_chat_reference_zone( $campaign_id ) : null;
+	$ref  = function_exists( 'wi_relative_time_reference' )
+		? wi_relative_time_reference( $zone )
+		: array(
+			'date'           => gmdate( 'Y-m-d' ),
+			'time'           => gmdate( 'H:i' ),
+			'weekday'        => gmdate( 'l' ),
+			'weekday_number' => (int) gmdate( 'N' ),
+			'timezone'       => 'UTC',
+			'iso'            => gmdate( 'c' ),
+		);
+	// Eine lesbare Zeile in der Sprache der Seite — der Host sieht auf seiner Seite dieselbe.
+	if ( function_exists( 'wp_date' ) && ( $zone instanceof DateTimeZone ) ) {
+		$ref['label'] = wp_date( 'l, j F Y, H:i', time(), $zone ) . ' (' . $ref['timezone'] . ')';
+	} else {
+		$ref['label'] = $ref['date'] . ' ' . $ref['time'] . ' (' . $ref['timezone'] . ')';
+	}
+	return $ref;
+}
+
+/**
+ * Der vom SERVER gerechnete Termin aus der Host-Nachricht dieses Zuges (Tobias 2026-11-22).
+ *
+ * Gemessen: "außer nächsten Dienstag da ist frei" am Sonntag, 22.11.2026, wurde zu
+ * "Dienstag, 1. Dezember" — der naechste Dienstag war der 24. Ein Modell ohne Uhr rechnet
+ * Kalender falsch. Deshalb rechnet der Server, und das Modell uebernimmt das Ergebnis.
+ *
+ * Null, wenn in der Nachricht nichts Relatives steht: dann bleibt der Payload byte-gleich zu
+ * vorher (Prompt-Cache, aeltere Clients).
+ *
+ * @param string $message     Host-Nachricht dieses Zuges.
+ * @param int    $campaign_id Ziel-Kampagne fuer die Zeitzone (0 = Seite).
+ * @return array|null Aufgeloester Termin (date/time/phrase/day_source/...), sonst null.
+ */
+function wi_agent_chat_resolved_when( $message, $campaign_id = 0 ) {
+	if ( ! function_exists( 'wi_relative_time_resolve' ) ) {
+		return null;
+	}
+	$zone = function_exists( 'wi_agent_chat_reference_zone' ) ? wi_agent_chat_reference_zone( $campaign_id ) : null;
+	$res  = wi_relative_time_resolve( (string) $message, $zone );
+	if ( ! is_array( $res ) || ! isset( $res['status'] ) || 'ok' !== $res['status'] ) {
+		return null;
+	}
+	if ( '' === (string) $res['date'] && '' === (string) $res['time'] ) {
+		return null;
+	}
+	return $res;
+}
+
+/**
+ * Die eine Prompt-Sektion fuer Referenzuhr und Server-Rechnung (Backend UND Mini).
+ *
+ * Steht in einer Funktion, weil beide Oberflaechen ihren Prompt aus verschiedenen Quellen
+ * holen (siehe wi_agent_chat_language_culture_section()) — ohne diese Zeile fehlte die Regel
+ * an genau einer Tuer, und die rechnete weiter selbst.
+ *
+ * @return string
+ */
+function wi_agent_chat_relative_time_section() {
+	return "\n\n"
+		. "THE REFERENCE CLOCK AND THE SERVER'S DATE ARITHMETIC (hard, Tobias 2026-11-22). "
+		. "payload.site_now is the clock of the registration page itself: {date: YYYY-MM-DD, time: HH:MM, weekday, timezone, label}. "
+		. "It is the only reference you may use for days and hours; never use your own idea of today. "
+		. "When payload.resolved_when is present, the SERVER has already turned the host's day or hour words in THIS message into an exact date and time in exactly that clock. "
+		. "Copy it verbatim: resolved_when.date into start_date / auto_date_fixed / the blacklist entry, resolved_when.time into start_time. Never recompute, never round, never move it by a day. "
+		. "ONE READING, NO GUESSING: a named weekday means the NEXT upcoming one (\"nächsten Dienstag\" said on a Sunday is the Tuesday in two days), \"übernächsten\" the one after that; \"in zwei Stunden\" is the wall clock plus two hours and may roll over midnight. "
+		. "If the host's words are genuinely ambiguous (two different days, or a weekday plus \"maybe\"), ask ONE question with two concrete dates as chips, both computed from site_now — never invent a day. "
+		. "When the host asks which date or time you use as a reference, answer in ONE line with site_now's label (date, clock, timezone) and nothing else. "
+		. "A recurring pattern (\"montags\", \"jeweils 18 Uhr\", \"every Tuesday\") is NOT one day: it belongs in the evergreen schedule blocks, and payload.resolved_when is absent for it. "
+		. "After a date, time, schedule or any other successful change, the host can always take it back: offer the undo chip the server adds and never claim an undo in prose (\"rückgängig\" is performed by the server, then you say in one line what it restored).";
+}
+
+/**
+ * Server-Rechnung durchsetzen: der aufgeloeste Termin gewinnt gegen das Modell (2026-11-22).
+ *
+ * Warum hier und nicht im Prompt allein: am 22.11. stand die richtige Uhr im Payload, und das
+ * Modell rechnete trotzdem "nächsten Dienstag" (Sonntag) auf den 1. Dezember. Ein Prompt kann
+ * das nicht garantieren, ein Vergleich schon. Diese Stufe laeuft in enforce_target(), also an
+ * der einen Stelle, durch die jede Modellantwort geht (Mini-Chat, Studio, Backend-Agent).
+ *
+ * Sie schreibt NUR, was der Host in DIESER Nachricht selbst genannt hat (resolved_when), und
+ * nur die Termin-Felder. Evergreen bleibt aussen vor: dort ist ein Wochentag ein Muster
+ * (schedule blocks), kein einzelner Tag — ausser beim Ausschluss ("außer nächsten Dienstag",
+ * dann gehoert der Tag in die Blacklist).
+ *
+ * @param array  $out          Modellantwort (wird veraendert).
+ * @param string $message      Host-Nachricht dieses Zuges.
+ * @param array  $payload_data Payload dieses Zuges (target_campaign fuer Evergreen/Blacklist).
+ * @return array
+ */
+function wi_agent_chat_apply_resolved_when( $out, $message, $payload_data = array() ) {
+	if ( ! is_array( $out ) || empty( $out['ok'] ) ) {
+		return $out;
+	}
+	$rw = null;
+	if ( isset( $payload_data['resolved_when'] ) && is_array( $payload_data['resolved_when'] ) ) {
+		$rw = $payload_data['resolved_when'];
+	} elseif ( function_exists( 'wi_agent_chat_resolved_when' ) ) {
+		$wi_rw_campaign = isset( $payload_data['target_campaign']['id'] ) ? (int) $payload_data['target_campaign']['id'] : 0;
+		$rw = wi_agent_chat_resolved_when( (string) $message, $wi_rw_campaign );
+	}
+	if ( ! is_array( $rw ) || ! isset( $rw['status'] ) || 'ok' !== $rw['status'] ) {
+		return $out;
+	}
+	$date = isset( $rw['date'] ) ? trim( (string) $rw['date'] ) : '';
+	$time = isset( $rw['time'] ) ? trim( (string) $rw['time'] ) : '';
+	if ( '' === $date && '' === $time ) {
+		return $out;
+	}
+	$date_ok = (bool) preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date );
+	$time_ok = (bool) preg_match( '/^\d{2}:\d{2}$/', $time );
+
+	$camp      = isset( $payload_data['target_campaign'] ) && is_array( $payload_data['target_campaign'] ) ? $payload_data['target_campaign'] : array();
+	$camp_date = isset( $camp['date'] ) ? strtoupper( trim( (string) $camp['date'] ) ) : '';
+	$camp_type = isset( $camp['type'] ) ? strtolower( trim( (string) $camp['type'] ) ) : '';
+	$evergreen = ( 'AUTO' === $camp_date || in_array( $camp_type, array( 'evergreen', 'auto' ), true ) );
+
+	$exclusion = (bool) preg_match( '/\b(?:au(?:ß|ss)er|ausgenommen|ausnahme|frei(?:er|en)?\s+tag|blacklist|blockier\w*|nicht\s+am|kein(?:e)?\s+termin)\b/iu', (string) $message );
+
+	// 1) Der Termin als FAKT: die eine Wahrheit fuer die naechsten Zuege.
+	if ( ! $evergreen && $date_ok && isset( $out['facts'] ) && is_array( $out['facts'] ) ) {
+		$out['facts']['start_date'] = $date;
+	}
+	if ( ! $evergreen && $time_ok && isset( $out['facts'] ) && is_array( $out['facts'] ) ) {
+		$out['facts']['start_time'] = $time;
+	}
+
+	// 2) Der Termin im BUILD (die Werte, die wirklich geschrieben werden).
+	if ( ! empty( $out['build'] ) && is_array( $out['build'] ) && ! $evergreen ) {
+		$build = $out['build'];
+		$args  = array();
+		if ( isset( $build['args'] ) && is_array( $build['args'] ) ) {
+			$args = $build['args'];
+		} elseif ( isset( $build['fields'] ) && is_array( $build['fields'] ) ) {
+			$args = $build['fields'];
+		}
+		$is_configure = ( 'invoke' === ( isset( $build['action'] ) ? $build['action'] : '' )
+			&& 'wi_configure_webinar' === ( isset( $build['tool'] ) ? $build['tool'] : '' ) );
+		$is_improve   = ( 'improve' === ( isset( $build['action'] ) ? $build['action'] : '' ) );
+		if ( $is_configure || $is_improve ) {
+			if ( $date_ok ) {
+				$args['start_date'] = $date;
+			}
+			if ( $time_ok ) {
+				$args['start_time'] = $time;
+			}
+			if ( $is_configure ) {
+				$out['build']['args'] = $args;
+			} elseif ( isset( $build['args'] ) && is_array( $build['args'] ) ) {
+				$out['build']['args'] = $args;
+			} else {
+				$out['build']['fields'] = $args;
+			}
+		}
+	}
+
+	// 3) Der Ausschluss auf einer Evergreen-Kampagne: der genannte Tag gehoert in die Blacklist.
+	// Gemessen 22.11.: "außer nächsten Dienstag da ist frei" — der Server kennt die gespeicherte
+	// Liste, also entsteht genau "gespeicherte Tage + der eine genannte Tag". Erfundene Tage, die
+	// weder gespeichert noch gesagt sind, fallen dabei heraus.
+	if ( $evergreen && $date_ok && $exclusion && ! empty( $out['build'] ) && is_array( $out['build'] ) ) {
+		$build = $out['build'];
+		$args  = array();
+		if ( isset( $build['args'] ) && is_array( $build['args'] ) ) {
+			$args = $build['args'];
+		} elseif ( isset( $build['fields'] ) && is_array( $build['fields'] ) ) {
+			$args = $build['fields'];
+		}
+		$is_configure = ( 'invoke' === ( isset( $build['action'] ) ? $build['action'] : '' )
+			&& 'wi_configure_webinar' === ( isset( $build['tool'] ) ? $build['tool'] : '' ) );
+		if ( $is_configure ) {
+			$settings = isset( $args['schedule_settings'] ) && is_array( $args['schedule_settings'] ) ? $args['schedule_settings'] : array();
+			$model_passed = isset( $settings['auto_blacklisted_dates'] ) || isset( $settings['delayed_blacklisted_dates'] );
+			$sched_type   = isset( $camp['lp_schedule_type'] ) ? strtolower( trim( (string) $camp['lp_schedule_type'] ) ) : '';
+			foreach ( array( 'auto_blacklisted_dates', 'delayed_blacklisted_dates' ) as $bl_key ) {
+				if ( ! isset( $settings[ $bl_key ] ) ) {
+					// Nichts erfunden: eine Liste, die die Kampagne nicht fuehrt, entsteht nur,
+					// wenn der Host gerade eine nennt und der Modus dazu passt.
+					$wants_auto    = ( 'auto_blacklisted_dates' === $bl_key && ( '' === $sched_type || 'customized' === $sched_type ) );
+					$wants_delayed = ( 'delayed_blacklisted_dates' === $bl_key && 'delayed' === $sched_type );
+					if ( $model_passed || ( ! $wants_auto && ! $wants_delayed ) ) {
+						continue;
+					}
+				}
+				$stored = isset( $camp[ $bl_key ] ) ? (string) $camp[ $bl_key ] : '';
+				$mine   = array();
+				foreach ( preg_split( '/\s*,\s*/', $stored ) as $one ) {
+					$one = trim( (string) $one );
+					if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $one ) ) {
+						$mine[] = $one;
+					}
+				}
+				$collected = array();
+				foreach ( $mine as $one ) {
+					$collected[ $one ] = true;
+				}
+				$collected[ $date ] = true;
+				// Die vom Modell mitgeschickten Tage zaehlen nur, wenn der Host sie gesagt hat
+				// (Vergleich gegen die gespeicherte Liste) oder es der aufgeloeste Tag ist.
+				$model_list = isset( $settings[ $bl_key ] ) ? (string) $settings[ $bl_key ] : '';
+				foreach ( preg_split( '/\s*,\s*/', $model_list ) as $one ) {
+					$one = trim( (string) $one );
+					if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $one ) && ( isset( $collected[ $one ] ) || $one === $date ) ) {
+						$collected[ $one ] = true;
+					}
+				}
+				$keys = array_keys( $collected );
+				sort( $keys );
+				$settings[ $bl_key ] = implode( ', ', $keys );
+			}
+			$args['schedule_settings'] = $settings;
+			$out['build']['args']      = $args;
+			if ( isset( $out['facts'] ) && is_array( $out['facts'] )
+				&& isset( $out['facts']['start_date'] ) && $date === (string) $out['facts']['start_date'] ) {
+				$out['facts']['start_date'] = ''; // Ein Evergreen hat keinen einzelnen Starttag.
+			}
+		}
+	}
+
+	return $out;
+}
+
+/**
  * Der gemeinsame System-Prompt, wie ihn BEIDE Oberflaechen schicken.
  *
  * Ab hier liest niemand mehr WI_AGENT_CHAT_SYSTEM_PROMPT direkt fuer einen Modellaufruf — sonst
@@ -2105,6 +2639,12 @@ function wi_agent_chat_system_prompt( $module = '', $can_deliver_draft = true ) 
 	// unterschiedlichen Quellen (siehe wi_agent_chat_language_culture_section()).
 	// =====================================================================================
 	$prompt .= wi_agent_chat_language_culture_section();
+	// PREISE UND LINKS (Stueck 6, 2026-11-21): dieselbe eine Sektion wie im Mini-Chat. Der
+	// Studio-Prompt kommt vom Relay, diese Regel ist Plugin-eigen und damit auch ohne Relay da.
+	$prompt .= wi_agent_chat_pricing_section();
+	// REFERENZUHR UND RECHNEN (Tobias 2026-11-22): dieselbe Sektion wie im Mini-Chat. Ein Modell
+	// ohne Uhr rechnete "nächsten Dienstag" auf den uebernaechsten. Additiv, Cache-Praefix stabil.
+	$prompt .= wi_agent_chat_relative_time_section();
 	// TELEPROMPTER (Tobias 2026-10-06): EINE Quelle fuer Backend UND Mini — der Host liest sein
 	// Skript vor; der Agent muss wissen, welches der drei Prompter-Werkzeuge wann richtig ist.
 	// Additiv angehaengt, Cache-Praefix der Basis bleibt stabil. Ohne Host-Flaeche: leerer String.
@@ -3987,51 +4527,73 @@ function wi_fea_maybe_hero_set( $message, $campaign_id, $ui_page, $facts ) {
  * @param array  $facts       Aktuelle Fakten.
  * @return array|null Turn-Ergebnis oder null, wenn keine Undo-Absicht erkennbar ist.
  */
-function wi_fea_maybe_undo( $message, $campaign_id, $ui_page, $facts ) {
+/**
+ * Spricht der Host Deutsch? (eine Stelle fuer die neuen Direktzeilen, 2026-11-22)
+ *
+ * Die neuen Undo- und Referenz-Zeilen tragen ihren Wortlaut direkt, weil sie noch in keiner
+ * .po-Datei stehen: der deutsche Host liest Deutsch, jede andere Sprache die englische Quelle.
+ *
+ * @return bool
+ */
+function wi_agent_chat_host_is_german() {
+	$sig = function_exists( 'wi_agent_chat_host_language_signal' ) ? (string) wi_agent_chat_host_language_signal() : '';
+	return ( 0 === strpos( $sig, 'de' ) );
+}
+
+/**
+ * Ist diese Nachricht eine reine Rücknahme-Absicht? (Tobias 2026-11-22)
+ *
+ * Eine Quelle fuer Mini-Chat und Backend-Agent: "zurück", "rückgängig", "mach das rückgängig",
+ * "undo", "revert", "take it back" — aber nie eine Frage ("soll ich zurücksetzen?"), nie ein
+ * Zitat, nie eine URL. Längengrenze wie bei den Nachbarstufen.
+ *
+ * @param string $message Host-Nachricht.
+ * @return bool
+ */
+function wi_fea_message_is_undo( $message ) {
 	$msg = trim( (string) preg_replace( '/\s+/u', ' ', (string) $message ) );
 	if ( '' === $msg ) {
-		return null;
+		return false;
 	}
-	// Frage/Hedge nie hierher ("soll ich es zuruecksetzen?" -> LLM). URL/Laenge wie die anderen Stufen.
-	if ( wi_fea_is_question_or_hedge( $msg ) ) {
-		return null;
+	if ( function_exists( 'wi_fea_is_question_or_hedge' ) && wi_fea_is_question_or_hedge( $msg ) ) {
+		return false;
 	}
 	if ( preg_match( '/https?:\/\/\S+/iu', $msg ) ) {
-		return null;
+		return false;
 	}
 	$mlen = function_exists( 'mb_strlen' ) ? mb_strlen( $msg ) : strlen( $msg );
 	if ( $mlen < 2 || $mlen > 160 ) {
-		return null;
+		return false;
 	}
-	$quote = wi_fea_parse_quote_prefix( $msg );
-	if ( null !== $quote['quote'] ) {
-		return null;
+	if ( function_exists( 'wi_fea_parse_quote_prefix' ) ) {
+		$quote = wi_fea_parse_quote_prefix( $msg );
+		if ( null !== $quote['quote'] ) {
+			return false;
+		}
+		$msg = trim( (string) $quote['rest'] );
 	}
-	$msg = trim( $quote['rest'] );
-	// Undo-Absicht: reines "zurueck" / "rueckgaengig" / "undo" oder Imperativ mit Undo-Verb.
-	// "zurueck auf den alten Titel" ebenfalls. Alles andere (z. B. "zurueck zur Frage") -> LLM.
-	if ( ! preg_match(
+	return (bool) preg_match(
 		'/^(?:zurück|zurueck|rückgängig|rueckgaengig|mach\w*\s+das\s+rückgängig|mach\w*\s+das\s+rueckgaengig|mach\w*\s+rückgängig|mach\w*\s+rueckgaengig|setz\w*\s+(?:das\s+)?zurück|setz\w*\s+(?:das\s+)?zurueck|nimm\w*\s+(?:das\s+)?zurück|nimm\w*\s+(?:das\s+)?zurueck|undo|revert|go\s+back|take\s+it\s+back)\b/iu',
 		$msg
-	) ) {
+	);
+}
+
+function wi_fea_maybe_undo( $message, $campaign_id, $ui_page, $facts ) {
+	if ( ! wi_fea_message_is_undo( $message ) ) {
 		return null;
 	}
 	$lines_res = wi_fea_text_draft_page_lines( (int) $campaign_id, $ui_page );
 	$post_id   = isset( $lines_res['post_id'] ) ? (int) $lines_res['post_id'] : 0;
-	if ( $post_id < 1 ) {
-		return null;
-	}
-	$post = get_post( $post_id );
-	if ( ! $post || ! is_string( $post->post_content ) ) {
-		return null;
-	}
-	$now = (string) $post->post_content;
+	$post      = $post_id > 0 ? get_post( $post_id ) : null;
+	$now       = ( $post && is_string( $post->post_content ) ) ? (string) $post->post_content : '';
 	// Kandidaten in Reihenfolge: der letzte deterministische Write (klein) zuerst, dann text_draft.
 	$candidates = array();
-	foreach ( array( '_wi_fea_klein_undo', '_wi_fea_text_draft_undo' ) as $meta_key ) {
-		$undo = get_post_meta( $post_id, $meta_key, true );
-		if ( is_array( $undo ) && ! empty( $undo['content'] ) && is_string( $undo['content'] ) && isset( $undo['after'] ) ) {
-			$candidates[] = array( 'key' => $meta_key, 'undo' => $undo );
+	if ( '' !== $now ) {
+		foreach ( array( '_wi_fea_klein_undo', '_wi_fea_text_draft_undo' ) as $meta_key ) {
+			$undo = get_post_meta( $post_id, $meta_key, true );
+			if ( is_array( $undo ) && ! empty( $undo['content'] ) && is_string( $undo['content'] ) && isset( $undo['after'] ) ) {
+				$candidates[] = array( 'key' => $meta_key, 'undo' => $undo );
+			}
 		}
 	}
 	$chosen = null;
@@ -4039,6 +4601,16 @@ function wi_fea_maybe_undo( $message, $campaign_id, $ui_page, $facts ) {
 		if ( (string) $cand['undo']['after'] === $now ) {
 			$chosen = $cand;
 			break;
+		}
+	}
+	// RÜCKGABE EINES KAMPAGNEN-FELDES (Tobias 2026-11-22): Termin, Zeitplan, Blacklist und jeder
+	// andere Feld-Write haben keine Seite und keine Revision — der Verlaufs-Stapel ist ihr
+	// einziger Rueckweg. Gemessen am 22.11.: "rückgängig das war der übernächste di" kam als
+	// "nichts zum Rückgängigmachen" zurueck, weil hier nur Seiten-Texte gesucht wurden.
+	if ( null === $chosen ) {
+		$field_undo = wi_fea_maybe_field_undo( (int) $campaign_id, $facts );
+		if ( is_array( $field_undo ) ) {
+			return $field_undo;
 		}
 	}
 	// Klare Undo-Absicht, aber nichts Wiederherstellbares: ehrliche Antwort statt Modell-Behauptung.
@@ -5195,6 +5767,10 @@ function wi_fea_frontend_deterministic_router( $message, $campaign_id, $ui_page,
 		array( 'category' => 'text_edit', 'stage' => 'micro_reduce', 'fn' => 'wi_fea_maybe_micro_reduce', 'needs_ui_page' => true, 'intent' => true ),
 		array( 'category' => 'text_edit', 'stage' => 'hero_set', 'fn' => 'wi_fea_maybe_hero_set', 'needs_ui_page' => true, 'intent' => true ),
 		array( 'category' => 'text_edit', 'stage' => 'undo', 'fn' => 'wi_fea_maybe_undo', 'needs_ui_page' => true ),
+		// (a2) Auskunft ueber die Rechengrundlage: "welche Uhrzeit und welches Datum hast du als
+		// Referenz?" — der Server antwortet mit der Uhr der Seite, statt es das Modell erfinden
+		// oder die Frage abweisen zu lassen (Tobias 2026-11-22).
+		array( 'category' => 'read', 'stage' => 'reference_time', 'fn' => 'wi_fea_maybe_reference_time', 'needs_ui_page' => false ),
 		// (b) Kontrolle/Status — Mini-eigener Status-Pfad (nach den Text-Stufen).
 		array( 'category' => 'control_status', 'stage' => 'status_switch', 'fn' => 'wi_fea_maybe_status_switch', 'needs_ui_page' => false ),
 		// (c) Mail-Ansicht — LESEND: die gespeicherten Mails als note=mail_read (Tobias 2026-09-30).
@@ -6713,6 +7289,12 @@ function wi_agent_chat_frontend_system_prompt( $module = '' ) {
 	// anhaengen; im Fallback-Fall (oben) steckt sie schon drin.
 	if ( ! $used_full_fallback ) {
 		$prompt .= wi_agent_chat_language_culture_section();
+		// PREISE UND LINKS (Stueck 6, 2026-11-21): dieselbe Sektion wie im Studio. Ohne sie
+		// wuerde der Mini einen Preis aus dem Gedaechtnis nennen oder eine Adresse selbst bauen.
+		$prompt .= wi_agent_chat_pricing_section();
+		// REFERENZUHR UND RECHNEN (Tobias 2026-11-22): dieselbe Sektion wie im Studio. Der Mini
+		// rechnete "nächsten Dienstag" selbst und lag eine Woche daneben.
+		$prompt .= wi_agent_chat_relative_time_section();
 		// TELEPROMPTER (Tobias 2026-10-06): dieselbe eine Quelle wie im Studio. Der Mini sieht
 		// den Backend-Prompt sonst nie — ohne diese Zeile fehlte die Regel an der Mini-Tuer.
 		$prompt .= wi_agent_chat_prompter_section();
@@ -6821,38 +7403,35 @@ function wi_agent_chat_context_signals() {
  * anspricht — und die er als Sprach-Signal ins Payload legt, damit auch Uebergabe-/Antwort-Texte
  * in dieser Sprache entstehen statt gemischt.
  *
- * Reihenfolge identisch zu wi_agent_apply_host_language() (KEINE neue Sprachliste, dieselbe
- * Mechanik):
- *   1. Explizite WP-Profil-Sprache des eingeloggten Users gewinnt (get_user_meta 'locale', nicht
- *      leer und nicht 'site-default').
- *   2. Sonst die BROWSER-Sprache (Accept-Language via wi_prompter_detect_browser_locale +
- *      wi_prompter_handoff_locale) — der Fall "WP-Profil = Site Default, Seite Englisch, Host
- *      spricht Deutsch": bisher meldete das Payload die Seiten-/User-Sprache (en_US) und das
- *      Modell produzierte englische Uebergabe-Texte trotz deutschen Gespraechs.
- *   3. Sonst die WP-Locale (User, dann Seite).
+ * Reihenfolge seit 23.11.2026 EINE Quelle, identisch zu wi_agent_apply_host_language()
+ * (Tobias' Entscheidung: Profil, sonst Seite):
+ *   1. Profil-Sprache, sonst Seitensprache, ueber wi_agent_host_language_locale() (dieselbe
+ *      Quelle wie Admin-Bar und `<html lang>`, §35).
+ *   2. Fehlt der Helper (anderer Stand), die Profil-Sprache direkt, dann get_user_locale().
+ *
+ * Der Browser entscheidet hier NICHT mehr (vorher Signal 2, 2026-09-15). Grund: auf einer
+ * englischen Seite mit deutschem Browser lieferte er einen deutschen Chat, waehrend die
+ * Server-Saetze englisch blieben — genau der Mix, den diese Entscheidung abstellen soll. Der
+ * Browser bleibt auf der oeffentlichen Workshop-Seite (Prompter), wo ein Gast kein Profil hat.
  *
  * @return string WP-Locale-Kennung, z. B. 'de_DE' oder 'en_US'.
  */
 function wi_agent_chat_host_language_signal() {
-	// 1) Explizite Profil-Sprache gewinnt (§35).
+	// 1) Eine Quelle: Profil-Sprache, sonst Seitensprache.
+	if ( function_exists( 'wi_agent_host_language_locale' ) ) {
+		$locale = (string) wi_agent_host_language_locale();
+		if ( '' !== $locale ) {
+			return $locale;
+		}
+	}
+	// 2) Rueckfall fuer einen aelteren Stand ohne den Helper.
 	if ( is_user_logged_in() && function_exists( 'get_user_meta' ) && function_exists( 'get_current_user_id' ) ) {
-		$uid           = (int) get_current_user_id();
+		$uid            = (int) get_current_user_id();
 		$profile_locale = $uid > 0 ? trim( (string) get_user_meta( $uid, 'locale', true ) ) : '';
 		if ( '' !== $profile_locale && 'site-default' !== $profile_locale ) {
 			return $profile_locale;
 		}
 	}
-	// 2) Browser-Sprache (Signal 2, §35a) — der gemessene i18n-Mix-Fall.
-	if ( function_exists( 'wi_prompter_detect_browser_locale' ) && function_exists( 'wi_prompter_handoff_locale' ) ) {
-		$browser = (string) wi_prompter_detect_browser_locale();
-		if ( '' !== $browser ) {
-			$locale = (string) wi_prompter_handoff_locale( $browser );
-			if ( '' !== $locale ) {
-				return $locale;
-			}
-		}
-	}
-	// 3) WP-Locale (User, dann Seite) — das bisherige Verhalten.
 	return function_exists( 'get_user_locale' ) ? (string) get_user_locale() : (string) get_locale();
 }
 
@@ -10297,6 +10876,9 @@ function wi_agent_chat_enforce_target( $facts_in, $out, $message, $ui_target = n
 	if ( ! is_array( $out ) || empty( $out['ok'] ) || ! isset( $out['facts'] ) || ! is_array( $out['facts'] ) ) {
 		return $out;
 	}
+	// SERVER-RECHNUNG ZUERST (Tobias 2026-11-22): was der Server aus "nächsten Dienstag" oder
+	// "in zwei Stunden" gerechnet hat, gewinnt gegen das Modell — bevor irgendein Build laeuft.
+	$out = wi_agent_chat_apply_resolved_when( $out, (string) $message, $payload_data );
 	// #ORT-Garantie fuer Text-Drafts (Tobias 2026-09-26, A′): bei einem MARKIERTEN Zitat-Turn muss
 	// der replace_text-Anker die markierte Zeile sein. Erfindet das Modell einen Anker (gemessen:
 	// "Tobias B" statt der tatsaechlich markierten Zeile), wird der Anker auf den markierten
@@ -11926,11 +12508,35 @@ function wi_agent_chat_enforce_target( $facts_in, $out, $message, $ui_target = n
 			$out['pieces'] = wi_agent_chat_pieces_close_running( $out['pieces'] );
 		}
 	}
+	// RÜCKGÄNGIG IST IMMER DA (Tobias 2026-11-22): "Können Sie das so machen, dass es bei
+	// Änderungen immer rückgängig gibt?" Nach jedem bestätigten Write hängt der Server den Chip
+	// an — der Host muss ihn nicht erraten. Der Chip ist eine Nachricht ("rückgängig"), die die
+	// Undo-Stufe deterministisch ausführt; das Modell behauptet nie ein Undo.
+	if ( ! empty( $out['changed'] ) ) {
+		$wi_undo_opts = isset( $out['options'] ) && is_array( $out['options'] ) ? array_values( $out['options'] ) : array();
+		$wi_has_undo  = false;
+		foreach ( $wi_undo_opts as $wi_undo_opt ) {
+			if ( is_scalar( $wi_undo_opt ) && in_array( strtolower( trim( (string) $wi_undo_opt ) ), array( 'rückgängig', 'rueckgaengig', 'undo', 'revert' ), true ) ) {
+				$wi_has_undo = true;
+				break;
+			}
+		}
+		if ( ! $wi_has_undo && count( $wi_undo_opts ) < 6 ) {
+			$wi_host_lang = function_exists( 'wi_agent_chat_host_language_signal' ) ? (string) wi_agent_chat_host_language_signal() : 'en';
+			$wi_undo_opts[] = ( 0 === strpos( $wi_host_lang, 'de' ) )
+				? __( 'Rückgängig', 'webinar-ignition' )
+				: __( 'Undo', 'webinar-ignition' );
+			$out['options'] = array_values( $wi_undo_opts );
+		}
+	}
 	return wi_agent_chat_turn_contract(
 		$out,
 		isset( $out['facts'] ) ? $out['facts'] : $facts_in,
 		$payload_data,
-		$is_frontend
+		$is_frontend,
+		// BEFUND 1: der Vertrag muss wissen, ob dieser Zug Fakten uebernommen hat. `$facts_in`
+		// ist der Stand VOR dem Merge, `$out['facts']` der danach.
+		is_array( $facts_in ) ? $facts_in : null
 	);
 }
 
@@ -13918,7 +14524,7 @@ function wi_agent_chat_maybe_fill_next_step( $current, $facts, $payload_data ) {
  * @param bool  $is_frontend  Nur der Frontend-Turn haelt den Vertrag.
  * @return array
  */
-function wi_agent_chat_turn_contract( $out, $facts, $payload_data, $is_frontend ) {
+function wi_agent_chat_turn_contract( $out, $facts, $payload_data, $is_frontend, $facts_before = null ) {
 	if ( ! $is_frontend || ! is_array( $out ) || empty( $out['ok'] ) ) {
 		return $out;
 	}
@@ -13954,9 +14560,30 @@ function wi_agent_chat_turn_contract( $out, $facts, $payload_data, $is_frontend 
 	$wi_repaired = false;
 	$wi_say      = trim( (string) ( isset( $out['say'] ) ? $out['say'] : '' ) );
 	if ( '' === $wi_say ) {
-		$out['say']  = __( 'That did not come through on my side. Say it once more in one sentence, then I do it here.', 'webinar-ignition' );
-		$out['note'] = 'empty_turn';
-		$wi_repaired = true;
+		// BEFUND 1 (Tobias 2026-11-22): der Satz sagte "nichts angekommen", auch wenn dieser Zug
+		// Fakten uebernommen hat. Gemessen: die Zeile stand ueber einem Zug mit facts_diff, der
+		// Host las "Das kam bei mir nicht an" und sah daneben seine uebernommenen Fakten. Er darf
+		// nur kommen, wenn wirklich nichts ankam. Kam etwas an, bestaetigt eine kurze, wahre
+		// Zeile die Uebernahme; der naechste Schritt und die Chips tragen den Rest.
+		$wi_arrived = false;
+		if ( is_array( $facts_before ) ) {
+			foreach ( (array) $facts as $wi_fk => $wi_fv ) {
+				$wi_fb = isset( $facts_before[ $wi_fk ] ) ? $facts_before[ $wi_fk ] : null;
+				if ( wp_json_encode( $wi_fb ) !== wp_json_encode( $wi_fv ) ) {
+					$wi_arrived = true;
+					break;
+				}
+			}
+		}
+		$out['say'] = $wi_arrived
+			? __( 'Got it', 'webinar-ignition' )
+			: __( 'That did not come through on my side. Say it once more in one sentence, then I do it here.', 'webinar-ignition' );
+		// `note` wird angehaengt, nie ueberschrieben: der Grund des leeren Zugs bleibt zaehlbar,
+		// auch wenn ein spaeterer Schritt (flow_chips, hc_migration_offer) seinen Grund ergaenzt.
+		$wi_prev_note = isset( $out['note'] ) ? trim( (string) $out['note'] ) : '';
+		$wi_this_note = $wi_arrived ? 'empty_say_facts' : 'empty_turn';
+		$out['note']  = ( '' !== $wi_prev_note ) ? $wi_prev_note . ' ' . $wi_this_note : $wi_this_note;
+		$wi_repaired  = true;
 	}
 
 	$wi_has_next = ( isset( $out['next_step'] ) && is_scalar( $out['next_step'] ) && '' !== trim( (string) $out['next_step'] ) );
@@ -14189,6 +14816,331 @@ function wi_agent_chat_say_promises_apply( $say ) {
 		$say
 	);
 	return ( ( $has_prepared_draft && ( $asks_to_click || $names_apply_button ) ) || $bare_button_waiting );
+}
+
+if ( ! function_exists( 'wi_agent_chat_last_turn_text' ) ) {
+	/**
+	 * #Links (Stueck 5, 2026-11-21): den letzten Satz einer Rolle aus dem Verlauf holen.
+	 *
+	 * Nur der Inhalt, nie eine Zusammenfassung: die Uebergabe soll dort weitermachen, wo der
+	 * Chat aufgehoert hat. Leerer Verlauf oder leere Zeile ergibt ''.
+	 *
+	 * @param array    $recent Verlauf [{role, content}].
+	 * @param string[] $roles  Rollen, die zaehlen (z. B. array( 'user' )).
+	 * @return string
+	 */
+	function wi_agent_chat_last_turn_text( $recent, $roles ) {
+		if ( ! is_array( $recent ) || empty( $recent ) ) {
+			return '';
+		}
+		$roles = is_array( $roles ) ? $roles : array( (string) $roles );
+		for ( $i = count( $recent ) - 1; $i >= 0; $i-- ) {
+			$item = $recent[ $i ];
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+			$role = isset( $item['role'] ) ? strtolower( (string) $item['role'] ) : '';
+			if ( ! in_array( $role, $roles, true ) ) {
+				continue;
+			}
+			$content = isset( $item['content'] ) ? trim( (string) $item['content'] ) : '';
+			if ( '' !== $content ) {
+				return $content;
+			}
+		}
+		return '';
+	}
+}
+
+if ( ! function_exists( 'wi_agent_chat_links_union' ) ) {
+	/**
+	 * #Links (Stueck 5, 2026-11-21): zwei Link-Listen zu EINER machen, Dubletten ueber die
+	 * Adresse. Die Reihenfolge bleibt: erst was schon da war, dann das Neue. Ein Eintrag ohne
+	 * Label oder ohne Adresse wird nicht gezeichnet (kein leerer Knopf).
+	 *
+	 * @param array $links Bestehende Liste [{label,url,target?}].
+	 * @param array $add   Neue Liste [{label,url,target?}].
+	 * @return array<int,array{label:string,url:string,target:string}>
+	 */
+	function wi_agent_chat_links_union( $links, $add ) {
+		$links = is_array( $links ) ? $links : array();
+		$add   = is_array( $add ) ? $add : array();
+		$out   = array();
+		$seen  = array();
+		foreach ( array_merge( $links, $add ) as $link ) {
+			if ( ! is_array( $link ) ) {
+				continue;
+			}
+			$url   = isset( $link['url'] ) ? trim( (string) $link['url'] ) : '';
+			$label = isset( $link['label'] ) ? trim( (string) $link['label'] ) : '';
+			if ( '' === $url || '' === $label || isset( $seen[ $url ] ) ) {
+				continue;
+			}
+			$seen[ $url ] = true;
+			$out[]        = array(
+				'label'  => $label,
+				'url'    => $url,
+				'target' => '_blank',
+			);
+		}
+		return $out;
+	}
+}
+
+if ( ! function_exists( 'wi_agent_chat_studio_task_text' ) ) {
+	/**
+	 * #Uebergabe (Stueck 5, 2026-11-21): den Auftragstext fuer den Studio-Start bauen.
+	 *
+	 * Kein roher Verlauf, sondern eine Fortsetzung: was der Host zuletzt wollte, was der Agent
+	 * zuletzt geantwortet hat, die Kampagne (Titel und ID) und die Bitte, genau dort
+	 * weiterzumachen. Die Teile sind einzeln gekappt, damit die Bitte am Ende nie abgeschnitten
+	 * wird; das Ganze ist hart auf 4.000 Zeichen begrenzt (WI_AGENT_TASK_TEXT_MAX).
+	 *
+	 * @param string $host_sentence   Letzter Satz des Hosts.
+	 * @param string $agent_sentence  Letzte Antwort des Agenten.
+	 * @param int    $campaign_id     Kampagne (0 = Support ohne Kampagne).
+	 * @param string $campaign_title  Interner Kampagnentitel.
+	 * @return string
+	 */
+	function wi_agent_chat_studio_task_text( $host_sentence, $agent_sentence, $campaign_id = 0, $campaign_title = '' ) {
+		$clip           = function_exists( 'wi_agent_task_text_clip' ) ? 'wi_agent_task_text_clip' : '';
+		$host_sentence  = trim( (string) preg_replace( '/\s+/u', ' ', (string) $host_sentence ) );
+		$agent_sentence = trim( (string) preg_replace( '/\s+/u', ' ', (string) $agent_sentence ) );
+		$campaign_id    = absint( $campaign_id );
+		$campaign_title = trim( (string) preg_replace( '/\s+/u', ' ', (string) $campaign_title ) );
+		if ( '' !== $clip ) {
+			$host_sentence  = call_user_func( $clip, $host_sentence, 1000 );
+			$agent_sentence = call_user_func( $clip, $agent_sentence, 2000 );
+			$campaign_title = call_user_func( $clip, $campaign_title, 200 );
+		}
+		$lines = array( __( 'This is how far the chat got:', 'webinar-ignition' ) );
+		if ( '' !== $host_sentence ) {
+			/* translators: %s: the host's last sentence in the chat. */
+			$lines[] = sprintf( __( 'Host: %s', 'webinar-ignition' ), $host_sentence );
+		}
+		if ( '' !== $agent_sentence ) {
+			/* translators: %s: the agent's last reply in the chat. */
+			$lines[] = sprintf( __( 'Assistant: %s', 'webinar-ignition' ), $agent_sentence );
+		}
+		if ( $campaign_id > 0 ) {
+			$lines[] = ( '' !== $campaign_title )
+				/* translators: 1: campaign title, 2: campaign id. */
+				? sprintf( __( 'Campaign: %1$s (ID %2$d)', 'webinar-ignition' ), $campaign_title, $campaign_id )
+				/* translators: %d: campaign id. */
+				: sprintf( __( 'Campaign ID: %d', 'webinar-ignition' ), $campaign_id );
+		}
+		$lines[] = '';
+		$lines[] = ( '' !== $host_sentence )
+			/* translators: %s: the host's last sentence in the chat. */
+			? sprintf( __( 'Please continue here: %s', 'webinar-ignition' ), $host_sentence )
+			: __( 'Please continue here, from that point.', 'webinar-ignition' );
+		$text = implode( "\n", $lines );
+		if ( '' !== $clip ) {
+			return call_user_func( $clip, $text, 4000 );
+		}
+		return substr( $text, 0, 4000 );
+	}
+}
+
+if ( ! function_exists( 'wi_agent_chat_studio_offer' ) ) {
+	/**
+	 * #Uebergabe (Stueck 5, 2026-11-21): der Studio-Knopf als {label,url}.
+	 *
+	 * Die Adresse kommt aus dem Link-Register, nie aus dem Modell. Mit Kampagne ist es die
+	 * bestehende Sitzung dieser Kampagne (?wi_start), ohne Kampagne eine neue Sitzung und der
+	 * Host waehlt das Ziel selbst (Entscheidung Tobias 2026-11-21). Der Auftragsschluessel
+	 * reist IMMER mit (?wi_task); ohne Schluessel bleibt der Knopf trotzdem stehen.
+	 *
+	 * @param int    $campaign_id Kampagne (0 = Support ohne Kampagne).
+	 * @param string $task_key   Schluessel aus wi_agent_task_create(), '' wenn keiner entstand.
+	 * @return array{label:string,url:string}|null
+	 */
+	function wi_agent_chat_studio_offer( $campaign_id, $task_key = '' ) {
+		if ( ! function_exists( 'wi_agent_link_catalog' ) ) {
+			return null;
+		}
+		$campaign_id = absint( $campaign_id );
+		$task_key    = trim( (string) $task_key );
+		$catalog     = wi_agent_link_catalog( array( 'campaign' => $campaign_id, 'channel' => 'chat' ) );
+		// "studio" traegt wi_start und existiert nur mit Kampagne; sonst die neue Sitzung.
+		$target = ( $campaign_id > 0 && isset( $catalog['studio'] ) ) ? 'studio' : 'studio_new';
+		if ( ! isset( $catalog[ $target ]['url'] ) ) {
+			return null;
+		}
+		$url = (string) $catalog[ $target ]['url'];
+		if ( '' !== $task_key ) {
+			$url .= ( false === strpos( $url, '?' ) ? '?' : '&' ) . 'wi_task=' . rawurlencode( $task_key );
+		}
+		return array(
+			// EIN Wortlaut fuer beide Faelle, derselbe wie im Register fuer "studio".
+			'label' => __( 'Open the studio', 'webinar-ignition' ),
+			'url'   => $url,
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_agent_chat_turn_links' ) ) {
+	/**
+	 * #Links (Nachtrag 2026-11-21, Gegenpruefung): die Link-Zeile EINES Turns, fuer BEIDE Tueren.
+	 *
+	 * Eine Stelle baut sie, eine Regel gilt: Bild-Link (nur das Mini hat einen image_block),
+	 * die vom Modell genannten Ziele aus "open" (nur Namen, die das Register kennt) und der
+	 * Text-Rueckfall. Die Reihenfolge bleibt, Dubletten fallen ueber die Adresse heraus.
+	 *
+	 * @param mixed  $open_raw        Modellfeld "open" (Liste, Komma-String oder leer).
+	 * @param int    $campaign_id     Ziel-Kampagne (0 = keine).
+	 * @param string $said            Antwort des Agenten.
+	 * @param string $image_url       Bild-Link des Turns ('' = keiner).
+	 * @param bool   $suppress_studio Studio-Ziele weglassen (der Studio-Knopf ist die Aktion).
+	 * @return array<int,array{label:string,url:string,target:string}>
+	 */
+	function wi_agent_chat_turn_links( $open_raw, $campaign_id, $said, $image_url = '', $suppress_studio = false ) {
+		$campaign_id = absint( $campaign_id );
+		$links       = array();
+		$have        = array();
+		$image_url   = trim( (string) $image_url );
+		if ( '' !== $image_url ) {
+			$links = wi_agent_chat_links_union(
+				$links,
+				array(
+					array(
+						'label' => __( 'Open in dashboard', 'webinar-ignition' ),
+						'url'   => $image_url,
+					),
+				)
+			);
+			$have[] = 'image';
+		}
+		$open_targets = array();
+		if ( is_string( $open_raw ) ) {
+			$open_raw = explode( ',', $open_raw );
+		}
+		if ( is_array( $open_raw ) ) {
+			foreach ( $open_raw as $open_name ) {
+				if ( is_scalar( $open_name ) && '' !== trim( (string) $open_name ) ) {
+					$open_targets[] = trim( (string) $open_name );
+				}
+			}
+		}
+		if ( $suppress_studio ) {
+			$have[]       = 'studio';
+			$have[]       = 'studio_new';
+			$open_targets = array_values( array_diff( $open_targets, array( 'studio', 'studio_new' ) ) );
+		}
+		$ctx = array(
+			'campaign' => $campaign_id,
+			'user_id'  => (int) get_current_user_id(),
+			'channel'  => 'chat',
+		);
+		if ( ! empty( $open_targets ) && function_exists( 'wi_agent_links_for_targets' ) ) {
+			// Gegenpruefung 2026-11-21: "studio" heisst ohne Kampagne die neue Sitzung. Das
+			// Register kennt dort nur "studio_new"; ohne diesen Griff verschwaende der vom
+			// Modell genannte Ort still, obwohl der Knopf existiert.
+			$catalog_now = function_exists( 'wi_agent_link_catalog' ) ? wi_agent_link_catalog( $ctx ) : array();
+			foreach ( $open_targets as $i => $open_name ) {
+				$name_key = strtolower( trim( (string) $open_name ) );
+				if ( 'studio' === $name_key && ! isset( $catalog_now['studio'] ) && isset( $catalog_now['studio_new'] ) ) {
+					$open_targets[ $i ] = 'studio_new';
+				}
+			}
+			$resolved = wi_agent_links_for_targets( $open_targets, $ctx );
+			$links    = wi_agent_chat_links_union( $links, $resolved );
+			// $have merkt nur, was WIRKLICH einen Link ergab (Gegenpruefung 2026-11-21):
+			// vorher stand dort auch ein Ziel, das der Katalog nicht hergibt, und dann
+			// schwieg auch der Text-Rueckfall. Verglichen wird ueber die Adresse.
+			$resolved_urls = array();
+			foreach ( $resolved as $resolved_link ) {
+				if ( isset( $resolved_link['url'] ) ) {
+					$resolved_urls[ (string) $resolved_link['url'] ] = true;
+				}
+			}
+			foreach ( $open_targets as $open_name ) {
+				$name_key = strtolower( trim( (string) $open_name ) );
+				if ( isset( $catalog_now[ $name_key ]['url'] ) && isset( $resolved_urls[ (string) $catalog_now[ $name_key ]['url'] ] ) ) {
+					$have[] = $open_name;
+				}
+			}
+		}
+		if ( function_exists( 'wi_agent_links_from_text' ) ) {
+			$links = wi_agent_chat_links_union(
+				$links,
+				wi_agent_links_from_text( (string) $said, array_merge( $ctx, array( 'have' => $have ) ) )
+			);
+		}
+		return $links;
+	}
+}
+
+if ( ! function_exists( 'wi_agent_chat_attach_studio' ) ) {
+	/**
+	 * #Uebergabe (Nachtrag 2026-11-21, Gegenpruefung): den Studio-Knopf ans ENDE des Turns.
+	 *
+	 * Warum nicht im Ergebnis-Builder: "studio_handoff" bekommt spaeter noch Schreiber
+	 * (wi_agent_chat_enforce_target und der HC-Ausstieg). Ein Knopf, der dort schon entstand,
+	 * kaeme ohne wi_task an, weil er den Schluessel vor dem Flag gebaut hat. Diese Funktion
+	 * laeuft in wi_agent_chat_turn() NACH allen Schreibern und ergaenzt den Knopf genau dann.
+	 *
+	 * @param array  $out            Turn-Ergebnis.
+	 * @param int    $campaign_id    Ziel-Kampagne (0 = keine).
+	 * @param string $message        Host-Nachricht.
+	 * @param array  $recent         Verlauf [{role, content}].
+	 * @param string $campaign_title Interner Kampagnentitel.
+	 * @return array
+	 */
+	function wi_agent_chat_attach_studio( $out, $campaign_id, $message, $recent, $campaign_title = '' ) {
+		if ( ! is_array( $out ) || empty( $out['studio_handoff'] ) ) {
+			return $out;
+		}
+		if ( ! empty( $out['studio']['url'] ) ) {
+			return $out;
+		}
+		$campaign_id = absint( $campaign_id );
+		$host_last   = trim( (string) $message );
+		if ( '' === $host_last || false !== strpos( $host_last, '[[wi-task-continue]]' ) ) {
+			$host_last = wi_agent_chat_last_turn_text( $recent, array( 'user' ) );
+		}
+		$text = wi_agent_chat_studio_task_text(
+			$host_last,
+			isset( $out['say'] ) ? (string) $out['say'] : '',
+			$campaign_id,
+			(string) $campaign_title
+		);
+		$key  = function_exists( 'wi_agent_task_create' )
+			? (string) wi_agent_task_create( $text, $campaign_id, (int) get_current_user_id() )
+			: '';
+		$studio = wi_agent_chat_studio_offer( $campaign_id, $key );
+		if ( ! is_array( $studio ) ) {
+			return $out;
+		}
+		// Ein spaeter gesetztes Flag konnte den Text-Rueckfall schon einen Studio-Link in die
+		// Link-Zeile schreiben. Der Knopf ist die EINE Aktion dorthin, also fliegt der alte
+		// Link ueber seine Register-Adresse heraus.
+		if ( isset( $out['links'] ) && is_array( $out['links'] ) && function_exists( 'wi_agent_link_catalog' ) ) {
+			$catalog = wi_agent_link_catalog( array( 'campaign' => $campaign_id, 'channel' => 'chat' ) );
+			$drop    = array();
+			foreach ( array( 'studio', 'studio_new' ) as $studio_target ) {
+				if ( isset( $catalog[ $studio_target ]['url'] ) ) {
+					$drop[] = (string) $catalog[ $studio_target ]['url'];
+				}
+			}
+			if ( ! empty( $drop ) ) {
+				$kept = array();
+				foreach ( $out['links'] as $link ) {
+					if ( is_array( $link ) && isset( $link['url'] ) && in_array( (string) $link['url'], $drop, true ) ) {
+						continue;
+					}
+					$kept[] = $link;
+				}
+				if ( empty( $kept ) ) {
+					unset( $out['links'] );
+				} else {
+					$out['links'] = $kept;
+				}
+			}
+		}
+		$out['studio'] = $studio;
+		return $out;
+	}
 }
 
 /**
@@ -14491,8 +15443,9 @@ function wi_agent_chat_frontend_turn_out( $j, $r, $facts, $protected, $message, 
 	// Mini-Agent setzt in seinem JSON genau dann "studio_handoff": true, wenn der Wunsch wirklich
 	// der eine Studio-Fall ist (kompletter Themen-Neuaufbau + komplett frische Textgenerierung).
 	// Der Server reicht das Flag unveraendert durch (kein Erraten aus Prosa), damit die Seite den
-	// Studio-Knopf nur fuer DIESEN Turn zeigt. Nur Frontend: der Studio-/Backend-Turn bleibt
-	// byte-gleich (dort gibt es die Aktionszeile ohnehin nicht).
+	// Studio-Knopf nur fuer DIESEN Turn zeigt. Nur Frontend: der Studio-/Backend-Turn kennt die
+	// Aktionszeile des Minis nicht. Die LINK-Zeile dagegen gilt fuer beide Tueren, sie steht
+	// deshalb unten ausserhalb dieses Zweigs (Gegenpruefung 2026-11-21).
 	if ( $is_frontend ) {
 		$wi_turn_out['studio_handoff'] = wi_agent_chat_studio_handoff_flag( isset( $j['studio_handoff'] ) ? $j['studio_handoff'] : null );
 		// Ein-Klick-Angebot (Tobias 2026-09-13): hat dieser Zug einen Fakt geaendert, aus dem
@@ -14504,19 +15457,29 @@ function wi_agent_chat_frontend_turn_out( $j, $r, $facts, $protected, $message, 
 		if ( is_array( $wi_retext ) ) {
 			$wi_turn_out['retext_offer'] = $wi_retext;
 		}
-		// #BildPrompt (Tobias 2026-09-26): deterministischer Dashboard-Link — KEIN Modell.
-		// Nur wenn dieser Turn wirklich einen image_block traegt (der Host hat ein Bild im
-		// Mini-Agent angeklickt) und die Kampagne bekannt ist, reist genau ein Link mit; die UI
-		// rendert ihn als Resultbar-Link unter der Antwort. Ohne image_block bleibt der Turn
-		// byte-gleich (kein Schluessel).
-		if ( $target_id > 0 && ! empty( $payload_data['image_block'] ) ) {
-			$wi_turn_out['links'] = array(
-				array(
-					'label' => __( 'Open in dashboard', 'webinar-ignition' ),
-					'url'   => admin_url( 'admin.php?page=webinarignition-dashboard&id=' . (int) $target_id . '&wi_tab=tab1#lp_host_image' ),
-				),
-			);
-		}
+	}
+	// #Links (Nachtrag 2026-11-21, Gegenpruefung): die Link-Zeile gilt fuer BEIDE Tueren, damit
+	// dieselbe links-Liste im Mini und im Studio ankommt. Drei Quellen, nie ueberschrieben:
+	//   1. der deterministische Bild-Link (nur das Mini schickt einen image_block),
+	//   2. die Ziele, die das Modell im Feld "open" nennt — nur Namen, keine URL; was nicht
+	//      im Register steht, wird verworfen und nicht geraten,
+	//   3. der Text-Rueckfall, wenn der Satz einen Ort nennt (hoechstens EIN Ziel).
+	// Dubletten fallen ueber die Adresse heraus, damit dieselbe Seite nicht zweimal steht.
+	$wi_agent_said = function_exists( 'wi_agent_chat_strip_control_json' )
+		? trim( (string) wi_agent_chat_strip_control_json( (string) $model_say ) )
+		: trim( (string) $model_say );
+	$wi_image_url = ( $target_id > 0 && ! empty( $payload_data['image_block'] ) )
+		? admin_url( 'admin.php?page=webinarignition-dashboard&id=' . (int) $target_id . '&wi_tab=tab1#lp_host_image' )
+		: '';
+	$wi_links = wi_agent_chat_turn_links(
+		isset( $j['open'] ) ? $j['open'] : array(),
+		(int) $target_id,
+		$wi_agent_said,
+		$wi_image_url,
+		! empty( $wi_turn_out['studio_handoff'] )
+	);
+	if ( ! empty( $wi_links ) ) {
+		$wi_turn_out['links'] = $wi_links;
 	}
 	// LOOP-VERTRAG + NÄCHSTER SCHRITT (Bau 3, 2026-09-15): drei additive Felder, die die UI
 	// schon liest (res.next_step; der Continue-Loop nutzt res.task_continue/res.task_label).
@@ -14604,6 +15567,12 @@ function wi_agent_chat_frontend_turn_out( $j, $r, $facts, $protected, $message, 
 		&& wi_agent_chat_say_promises_apply( $model_say )
 	) {
 		return wi_agent_chat_text_draft_retry_fallback( $target_id, $ui_page, $merged, $message, $ui_target, false );
+	}
+	// BEFUND 1 (Tobias 2026-11-22): Rohtext-Anfang und Finish-Grund reisen bis ins Zug-Log.
+	// Additiv und nur fuer das Log; die sichtbare Antwort aendert sich dadurch nicht.
+	if ( is_array( $wi_turn_out ) ) {
+		$wi_turn_out['relay_raw_head'] = isset( $r['content'] ) ? (string) $r['content'] : '';
+		$wi_turn_out['relay_finish']   = isset( $r['finish_reason'] ) ? (string) $r['finish_reason'] : '';
 	}
 	return wi_agent_chat_enforce_target(
 		$facts,
@@ -14862,6 +15831,27 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 	if ( '' === $message ) {
 		return array( 'ok' => false, 'error' => 'empty_message' );
 	}
+	// OPTIN-49 (Tobias 2026-11-23): nach einem Freemius-Opt-out haelt der Zug HIER, vor dem
+	// Datenschutz-Gate und vor jedem Relay-Aufruf. Der Host hat die Datenfreigabe abgewaehlt,
+	// also gibt es keine Antwort und keinen Modellaufruf. Die Blase ist der Satz aus EINER
+	// Quelle, der Hinweis darunter nennt den Weg zurueck. Kein Zug-Log: das Schreiben haelt
+	// wi_agent_chat_log_turn() an einer Stelle an (`:17240`), weil der REST-Aufrufer unbedingt
+	// loggt (`:17623`) und ein Halten kein Zug ist. Der Zaehler der drei freien Antworten bleibt
+	// unberuehrt, weil wi_agent_chat_free_answers_count() bei 'none' !== state aussteigt.
+	if ( function_exists( 'wi_agent_site_connection_state' ) && 'opted_out' === wi_agent_site_connection_state() ) {
+		return array(
+			'ok'           => true,
+			'say'          => function_exists( 'wi_ai_relay_license_notice' ) ? (string) wi_ai_relay_license_notice() : '',
+			'facts'        => is_array( $facts ) ? $facts : array(),
+			'ready'        => false,
+			'options'      => array(),
+			'ask'          => null,
+			'build'        => null,
+			'model'        => '',
+			'note'         => 'opted_out',
+			'relay_notice' => function_exists( 'wi_agent_version_notice' ) ? wi_agent_version_notice() : null,
+		);
+	}
 	// LOOP-VERTRAG (Bau 3, 2026-09-15): die verdeckte Host-Nachricht "[[wi-task-continue]]"
 	// ist KEIN Host-Satz — der Client sendet sie, wenn der Host den Fortsetzungs-Knopf der
 	// laufenden Aufgabe tippt. Fuer das Modell wird sie VOR allen Guards durch einen System-
@@ -14970,6 +15960,20 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 	}
 	if ( is_array( $frontend_route ) ) {
 		return $frontend_route;
+	}
+	// RÜCKGÄNGIG AUCH IM STUDIO/BACKEND (Tobias 2026-11-22): der Mini hat seine Undo-Stufe im
+	// Router; hier fehlte sie ganz, also beantwortete das Modell "rückgängig" mit Prosa. Dieselbe
+	// Stufe, dieselbe Quelle (Verlaufs-Stapel der Kampagne), keine zweite Ruecknahme-Logik.
+	if ( ! $is_frontend && function_exists( 'wi_fea_message_is_undo' ) && wi_fea_message_is_undo( $message ) ) {
+		$wi_back_undo_id = ( null !== $ui_target && (int) $ui_target > 0 )
+			? (int) $ui_target
+			: (int) ( isset( $facts['existing_webinar_id'] ) ? $facts['existing_webinar_id'] : 0 );
+		if ( $wi_back_undo_id > 0 ) {
+			$wi_back_undo = wi_fea_maybe_field_undo( $wi_back_undo_id, $facts );
+			if ( is_array( $wi_back_undo ) ) {
+				return $wi_back_undo;
+			}
+		}
 	}
 	$signal = wi_agent_chat_context_signals();
 	// #Verlauf Weg C (Tobias 2026-09-26): KEIN harter Schnitt mehr. Der Mini-Client schickt den
@@ -15270,6 +16274,10 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 
 	$payload_data = array(
 			'today'              => function_exists( 'wp_date' ) ? ( wp_date( 'l, j F Y' ) . ' (' . wp_date( 'Y-m-d' ) . ')' ) : gmdate( 'Y-m-d' ),
+			// REFERENZUHR DER SEITE (Tobias 2026-11-22): Datum, Uhrzeit, Wochentag und Zeitzone,
+			// mit denen die Registrierungsseite selbst rechnet. Das Modell rechnet nicht mehr
+			// selbst — es uebernimmt resolved_when (siehe wi_agent_chat_relative_time_section()).
+			'site_now'           => function_exists( 'wi_agent_chat_site_now' ) ? wi_agent_chat_site_now( (int) $target_id ) : null,
 			'facts'              => $facts,
 			// LOKALISIERTE ANZEIGE (Entscheidung 2c/3, Tobias 2026-09-08): die termin- und
 			// sprachbezogenen Fakten in ihrer lokalisierten Form (Kampagnensprache facts.language).
@@ -15347,6 +16355,13 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 	// bleibt der Payload byte-identisch zu vorher (aeltere Clients/Turns unveraendert).
 	if ( '' !== trim( (string) $session_summary ) ) {
 		$payload_data['session_summary'] = ( function_exists( 'mb_substr' ) ? mb_substr( (string) $session_summary, 0, 500 ) : substr( (string) $session_summary, 0, 500 ) );
+	}
+	// TERMIN AUS DER HOST-NACHRICHT (Tobias 2026-11-22): der Server rechnet "nächsten Dienstag"
+	// und "in zwei Stunden" aus, das Modell uebernimmt das Ergebnis. Nur gesetzt, wenn die
+	// Nachricht wirklich etwas Relatives traegt — sonst bleibt der Payload byte-gleich.
+	$wi_resolved_when = wi_agent_chat_resolved_when( (string) $message, (int) $target_id );
+	if ( is_array( $wi_resolved_when ) ) {
+		$payload_data['resolved_when'] = $wi_resolved_when;
 	}
 	// #K2 (Tobias 2026-09-26): die letzte wirklich gespeicherte Aenderung an DIESER Kampagne
 	// (von DIESEM Host) als kurzer Anker fuer knappe Folge-Befehle. Nur Frontend, nur wenn ein
@@ -15638,6 +16653,12 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 			);
 		}
 	}
+	// PREISBLOCK (Stueck 6, 2026-11-21): NUR bei einer Preisfrage, sonst leer, und erst HIER
+	// gebaut — hinter dem fruehen Ausstieg fuer einen HC-Chip, damit ein Turn ohne Modellaufruf
+	// nicht auf einen Relay-Abruf wartet. Der Abruf liegt sechs Stunden im Zwischenspeicher; ein
+	// Turn ohne Preisfrage bleibt byte-gleich (Provider-Cache-Praefix unberuehrt). Der Block
+	// reist als eigene Zeile an BEIDE Tueren, damit keine Zahl aus dem Gedaechtnis kommt.
+	$pricing_rule = function_exists( 'wi_agent_chat_pricing_block' ) ? wi_agent_chat_pricing_block( (string) $message ) : '';
 	// Without images the user content stays the byte-identical JSON string — prompt caching depends
 	// on a stable prefix, so a text-only turn must not change a single byte. With images the relay
 	// needs an ARRAY of content blocks to spot the image blocks and route the turn to Gemini Vision.
@@ -15651,13 +16672,13 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 			// QUELLE, kein Bearbeiten-Ziel" dastehen. Ohne Quelle ist $source_rule leer und der
 			// Prefix bleibt byte-gleich (Prompt-Cache unberuehrt).
 			$messages = array(
-				array( 'role' => 'system', 'content' => wi_agent_chat_frontend_system_prompt( $module ) . $source_rule . $hc_rule ),
+				array( 'role' => 'system', 'content' => wi_agent_chat_frontend_system_prompt( $module ) . $source_rule . $hc_rule . $pricing_rule ),
 				array( 'role' => 'user', 'content' => $payload ),
 			);
 		} else {
 			$messages = array(
 				array( 'role' => 'system', 'content' => wi_agent_chat_system_prompt( $backend_module ) ),
-				array( 'role' => 'system', 'content' => wi_agent_chat_dashboard_prompt() . $source_rule . $hc_rule ),
+				array( 'role' => 'system', 'content' => wi_agent_chat_dashboard_prompt() . $source_rule . $hc_rule . $pricing_rule ),
 				array( 'role' => 'user', 'content' => $payload ),
 			);
 		}
@@ -15673,13 +16694,13 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 		);
 		if ( $is_frontend ) {
 			$messages = array(
-				array( 'role' => 'system', 'content' => wi_agent_chat_frontend_system_prompt( $module ) . $source_rule . $hc_rule ),
+				array( 'role' => 'system', 'content' => wi_agent_chat_frontend_system_prompt( $module ) . $source_rule . $hc_rule . $pricing_rule ),
 				array( 'role' => 'user', 'content' => $user_content ),
 			);
 		} else {
 			$messages = array(
 				array( 'role' => 'system', 'content' => wi_agent_chat_system_prompt( $backend_module ) ),
-				array( 'role' => 'system', 'content' => wi_agent_chat_dashboard_prompt() . $source_rule . $hc_rule ),
+				array( 'role' => 'system', 'content' => wi_agent_chat_dashboard_prompt() . $source_rule . $hc_rule . $pricing_rule ),
 				array( 'role' => 'user', 'content' => $user_content ),
 			);
 		}
@@ -15958,6 +16979,10 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 			// haengt den passenden Chip direkt unter die Blase. null, wenn keiner ansteht.
 			'relay_notice' => ( ! empty( $r['notice'] ) && function_exists( 'wi_agent_version_notice' ) ) ? wi_agent_version_notice() : null,
 		);
+		// BEFUND 1 (Tobias 2026-11-22): auch die Prosa-Bergung traegt Rohtext-Anfang und
+		// Finish-Grund bis ins Zug-Log. Nur Diagnose, die Antwort bleibt byte-gleich.
+		$wi_pf_out['relay_raw_head'] = isset( $r['content'] ) ? (string) $r['content'] : '';
+		$wi_pf_out['relay_finish']   = isset( $r['finish_reason'] ) ? (string) $r['finish_reason'] : '';
 		if ( '' !== $wi_pf_next_step ) {
 			$wi_pf_out['next_step'] = $wi_pf_next_step;
 		// TURN-VERTRAG (Tobias 2026-09-15): $payload_data reist mit, damit der eine Pruefer in
@@ -16081,6 +17106,14 @@ function wi_agent_chat_turn( $facts, $recent, $message, $ui_target = null, $sour
 	$out = wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target, $source_id, $protected, $images, $ui_surface, $ui_page, $module, $quote_ctx, $screen, $image_ctx, $session_summary, $flow_step, $flow_choice, $flow_strecke, $flow_session, $flow_signals );
 	if ( is_array( $out ) ) {
 		$out['privacy_pending'] = function_exists( 'wi_agent_privacy_pending' ) ? (bool) wi_agent_privacy_pending() : false;
+		// OPTIN-49 (Tobias 2026-11-23): ein Halten wird nicht verziert. Der Kern hat den Zug
+		// absichtlich angehalten (note=opted_out), es gibt keine Antwort und keinen naechsten
+		// Schritt. Ohne diesen Rueckkehrer haengen die zwei Chip-Zweige unten einem gesperrten
+		// Chat tippbare Knoepfe an und haengen `flow_chips` an die note, wodurch der Halten-Riegel
+		// im Zug-Log nicht mehr greift. Bauart wie die Ausnahme fuer `note=mail_read` (`:17127`).
+		if ( 0 === strpos( isset( $out['note'] ) ? (string) $out['note'] : '', 'opted_out' ) ) {
+			return $out;
+		}
 		// #code-names (Tobias 2026-11-10): a name the source does not contain is dropped before the
 		// host reads it. Measured: an invented hook name that sounded
 		// exactly right and existed nowhere. Same door for every surface, so no surface can forget it.
@@ -16172,6 +17205,21 @@ function wi_agent_chat_turn( $facts, $recent, $message, $ui_target = null, $sour
 	if ( function_exists( 'wi_agent_chat_free_answers_count' ) ) {
 		$out = wi_agent_chat_free_answers_count( $out, (bool) $free_turn_retry );
 	}
+	// #Uebergabe (Nachtrag 2026-11-21, Gegenpruefung): der Studio-Knopf entsteht ERST HIER, nach
+	// allen Schreibern von "studio_handoff" (Ergebnis-Builder, enforce_target, HC-Ausstieg).
+	// Damit traegt jeder Uebergabe-Turn den Schluessel wi_task, auch wenn das Flag erst spaeter
+	// im Turn gesetzt wurde. Dieselbe Ziel-Aufloesung wie im Kern: UI-Ziel vor Fakt, ein
+	// gewaehlter HC-Quell-Webinar ist nie das Ziel.
+	if ( is_array( $out ) && function_exists( 'wi_agent_chat_attach_studio' ) ) {
+		$wi_studio_id = ( null !== $ui_target && (int) $ui_target > 0 )
+			? (int) $ui_target
+			: (int) ( isset( $out['facts']['existing_webinar_id'] ) ? $out['facts']['existing_webinar_id'] : ( isset( $facts['existing_webinar_id'] ) ? $facts['existing_webinar_id'] : 0 ) );
+		if ( $source_id > 0 && $wi_studio_id === (int) $source_id ) {
+			$wi_studio_id = 0;
+		}
+		$wi_studio_title = ( isset( $out['facts']['title'] ) && is_scalar( $out['facts']['title'] ) ) ? (string) $out['facts']['title'] : '';
+		$out = wi_agent_chat_attach_studio( $out, $wi_studio_id, $message, $recent, $wi_studio_title );
+	}
 	return $out;
 }
 
@@ -16223,6 +17271,16 @@ function wi_agent_chat_log_turn( $message, $facts_before, $out, $ms, $ui_surface
 		// Log steht (die Ersetzung der aktuellen $message oben gilt nur fuer den Modell-Kontext).
 		$message = str_replace( '[[wi-task-continue]]', 'task_continue', (string) $message );
 		$out          = is_array( $out ) ? $out : array();
+		// OPTIN-49 (Tobias 2026-11-23): ein Halten ist kein Zug. Nach einem Freemius-Opt-out
+		// gibt der Zug eine Blase mit dem Satz und `note=opted_out` zurueck, ohne Modellaufruf.
+		// Der REST-Aufrufer loggt unbedingt (`:17623`), deshalb steht die Wache hier und nicht
+		// dort: eine Stelle traegt auch jeden kuenftigen Aufrufer. Bauart wie `privacy_hold`
+		// unten (`:17290`), das aus demselben Grund nichts in den Log traegt.
+		// Praefix statt Gleichheit, wie bei `privacy_hold`: ein angehaengtes Wort darf den
+		// Riegel nicht aushebeln.
+		if ( 0 === strpos( isset( $out['note'] ) ? (string) $out['note'] : '', 'opted_out' ) ) {
+			return;
+		}
 		$facts_before = is_array( $facts_before ) ? $facts_before : array();
 		$facts_after  = ( isset( $out['facts'] ) && is_array( $out['facts'] ) ) ? $out['facts'] : array();
 		$diff         = array();
@@ -16258,6 +17316,11 @@ function wi_agent_chat_log_turn( $message, $facts_before, $out, $ms, $ui_surface
 			'message'      => $scrub( $message, 2000 ),
 			'say'          => $scrub( $say, 2000 ),
 			'say_len'      => strlen( $say ),
+			// BEFUND 1 (Tobias 2026-11-22): ohne den Rohtext und den Finish-Grund war am leeren
+			// Zug nicht zu erkennen, ob das Modell nichts lieferte oder der Umschlag zerbrach.
+			// Nur der Anfang, nie der ganze Text: derselbe Scrubber wie oben, 200 Zeichen.
+			'raw_head'     => isset( $out['relay_raw_head'] ) ? $scrub( (string) $out['relay_raw_head'], 200 ) : '',
+			'finish'       => isset( $out['relay_finish'] ) ? sanitize_key( (string) $out['relay_finish'] ) : '',
 			'options'      => ( isset( $out['options'] ) && is_array( $out['options'] ) ) ? array_slice( array_map( 'strval', $out['options'] ), 0, 6 ) : array(),
 			'facts_diff'   => $diff,
 			'note'         => isset( $out['note'] ) ? sanitize_key( (string) $out['note'] ) : '',
@@ -17036,7 +18099,13 @@ function wi_fea_field_history_push( $campaign_id, $before, $after, $label = '' )
 	$changed_before = array();
 	foreach ( $after as $key => $new_value ) {
 		$old_value = array_key_exists( $key, $before ) ? $before[ $key ] : null;
-		if ( (string) $old_value === (string) $new_value ) {
+		// Auch Listen und verschachtelte Felder zaehlen (Evergreen-Zeitplan, Mail-Felder):
+		// ein "(string)"-Vergleich machte aus zwei Arrays zweimal "Array" und hielt eine echte
+		// Aenderung fuer "unveraendert".
+		$same = is_array( $old_value ) || is_array( $new_value )
+			? ( wp_json_encode( $old_value ) === wp_json_encode( $new_value ) )
+			: ( (string) $old_value === (string) $new_value );
+		if ( $same ) {
 			continue;
 		}
 		$changed_before[ (string) $key ] = $old_value;
@@ -17080,15 +18149,18 @@ function wi_fea_field_history_push( $campaign_id, $before, $after, $label = '' )
 /**
  * Setze Kampagnen-Felder auf einen Verlaufs-Schritt zurueck.
  *
- * Schreibt ueber DENSELBEN Kernel-Weg wie jeder andere Feld-Write (wi_update_settings) — kein
- * zweiter Schreibpfad, keine Umgehung von Whitelist/Sanitizing. Vorher wird der JETZT-Zustand als
- * eigener Schritt gesichert, damit auch dieser Schritt rueckgaengig bleibt.
+ * Schreibt ueber DENSELBEN Kernel-Schreibpfad wie jeder andere Feld-Write (Ruecklese inklusive) —
+ * kein zweiter Speicher, keine Umgehung von Whitelist/Sanitizing. Der Verlaufs-Schritt fuer diesen
+ * Rueckgriff entsteht im Schreibpfad selbst, damit auch er rueckgaengig bleibt.
  *
- * @param int $campaign_id Kampagnen-ID.
- * @param int $seq         Schritt-Nummer aus wi_fea_field_history_entries().
+ * @param int  $campaign_id Kampagnen-ID.
+ * @param int  $seq         Schritt-Nummer aus wi_fea_field_history_entries().
+ * @param bool $pop_top     true nur fuer "rückgängig" im Chat: der verbrauchte Schritt (und
+ *                          alles Neuere) faellt vom Stapel, damit ein zweites "rückgängig" den
+ *                          Schritt DAVOR zurueckholt statt denselben hin und her zu schalten.
  * @return array{ok:bool,code?:string,changed?:bool}
  */
-function wi_fea_field_history_restore( $campaign_id, $seq ) {
+function wi_fea_field_history_restore( $campaign_id, $seq, $pop_top = false ) {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		return array( 'ok' => false, 'code' => 'not_allowed' );
 	}
@@ -17112,11 +18184,45 @@ function wi_fea_field_history_restore( $campaign_id, $seq ) {
 		return array( 'ok' => false, 'code' => 'field_step_not_found' );
 	}
 	// Den JETZT-Zustand dieser Felder sichern, bevor zurueckgeschrieben wird (Rueckweg offen).
-	// Prüfer-Fund MITTEL (2026-10-14): KEIN eigener Push hier — wi_update_settings() legt bei
-	// jedem bestaetigten Feld-Write selbst einen Verlaufs-Schritt an (inc/wi-capability-kernel.php,
-	// tool_update_settings). Ein zweiter Push erzeugte pro Rueckgriff ZWEI Zeilen in der
-	// Host-Liste und liesse den Stapel doppelt wachsen.
-	$write = WI_Capability_Kernel::invoke( 'wi_update_settings', array( 'id' => $campaign_id, 'fields' => $step['before'] ) );
+	// Der Verlaufs-Schritt entsteht im Schreibpfad selbst (persist_and_verify_campaign →
+	// push_campaign_field_history), also auch fuer diesen Rueckgriff — kein zweiter Push hier.
+	//
+	// RÜCKGABE JEDES SCHREIBVORGANGS (Tobias 2026-11-22): wi_update_settings kennt nur die
+	// Journey-Textfelder. Termin (webinar_date), Evergreen-Zeitplan und Blacklist liegen NICHT
+	// darauf und kamen hier als "nicht gefunden" zurueck — genau der Fall "rückgängig das war der
+	// übernächste di". restore_campaign_fields() schreibt dieselben Felder ueber denselben
+	// persist-and-verify-Pfad; nur wenn es sie nicht kann, faellt es auf den alten Weg zurueck.
+	$write   = null;
+	if ( class_exists( 'WI_Capability_Kernel' ) ) {
+		// Textfelder behalten ihren alten Weg (wi_update_settings): er zieht Seitentitel,
+		// Listen-Spalte und die Kopie mit. Nur wenn ein Feld NICHT darauf liegt (Termin,
+		// Evergreen-Zeitplan, Blacklist), schreibt der allgemeine Rueckweg.
+		$wi_update_known = array_merge(
+			WI_Capability_Kernel::journey_copy_text_keys(),
+			WI_Capability_Kernel::journey_copy_html_keys(),
+			array( 'lp_host_image', 'webinar_host_wp_user_id', 'email_signup', 'wi_on_time_auto_open_room', 'email_notiff_1', 'email_notiff_2', 'email_notiff_3', 'email_notiff_4', 'email_notiff_5' )
+		);
+		$wi_all_known = true;
+		foreach ( (array) $step['before'] as $wi_step_key => $wi_step_val ) {
+			if ( ! in_array( (string) $wi_step_key, $wi_update_known, true ) ) {
+				$wi_all_known = false;
+				break;
+			}
+		}
+		if ( ! $wi_all_known && method_exists( 'WI_Capability_Kernel', 'restore_campaign_fields' ) ) {
+			$write = WI_Capability_Kernel::restore_campaign_fields( $campaign_id, $step['before'] );
+		}
+	}
+	if ( null === $write ) {
+		// Rueckfall fuer Textfelder (und alles, was der allgemeine Weg nicht kennt).
+		$write = WI_Capability_Kernel::invoke( 'wi_update_settings', array( 'id' => $campaign_id, 'fields' => $step['before'] ) );
+	} elseif ( ! empty( $write['ok'] ) && isset( $write['restored'] ) && is_array( $write['restored'] ) ) {
+		// Felder, die die Kampagne nicht fuehrt (oder ein Tabu-Feld), gehen den Text-Weg.
+		$rest = array_diff_key( (array) $step['before'], array_flip( $write['restored'] ) );
+		if ( ! empty( $rest ) ) {
+			WI_Capability_Kernel::invoke( 'wi_update_settings', array( 'id' => $campaign_id, 'fields' => $rest ) );
+		}
+	}
 	if ( empty( $write['ok'] ) ) {
 		return array(
 			'ok'   => false,
@@ -17128,7 +18234,208 @@ function wi_fea_field_history_restore( $campaign_id, $seq ) {
 	if ( ! empty( $write['data']['unchanged'] ) ) {
 		return array( 'ok' => false, 'code' => 'already_that_state' );
 	}
+	// Chat-Ruecknahme: den verbrauchten Schritt vom Stapel nehmen, damit wiederholtes
+	// "rückgängig" Schritt fuer Schritt weiter zurueckgeht (ein Toggle waere kein Undo).
+	$wi_pop_field_step = static function () use ( $campaign_id, $seq ) {
+		$stack_after = get_option( 'wi_fea_field_history_' . $campaign_id, array() );
+		if ( ! is_array( $stack_after ) ) {
+			return;
+		}
+		$stack_after = array_values(
+			array_filter(
+				$stack_after,
+				static function ( $entry ) use ( $seq ) {
+					return ! ( is_array( $entry ) && isset( $entry['seq'] ) && (int) $entry['seq'] >= $seq );
+				}
+			)
+		);
+		update_option( 'wi_fea_field_history_' . $campaign_id, $stack_after, false );
+	};
+	// Stand schon so (z. B. zweimal derselbe Schritt): kein Write, Schritt verbraucht, weiter.
+	if ( ! empty( $write['unchanged'] ) ) {
+		if ( $pop_top ) {
+			$wi_pop_field_step();
+		}
+		return array( 'ok' => true, 'changed' => false, 'unchanged' => true );
+	}
+	if ( $pop_top ) {
+		$wi_pop_field_step();
+	}
 	return array( 'ok' => true, 'changed' => true );
+}
+
+/**
+ * "Welche Uhrzeit und welches Datum hast du als Referenz?" — ehrlich vom Server (2026-11-22).
+ *
+ * Gemessen am 22.11.: der Host fragte genau das, und der Chat antwortete "Das kam bei mir nicht
+ * an. Sag es nochmal in einem Satz". Eine berechtigte Frage nach der Rechengrundlage bekam keine
+ * Antwort. Hier antwortet der Server mit der Uhr der Seite (dieselbe, mit der die Registrierungs-
+ * seite rechnet) — eine Zeile, kein Modell, keine Ausrede.
+ *
+ * Nur diese enge Absicht: eine Frage nach der REFERENZ (hast du / nutzt du / rechnest du /
+ * do you use), nicht "wann soll das Webinar starten" (das ist eine Frage AN den Host).
+ *
+ * @param string $message     Host-Nachricht.
+ * @param int    $campaign_id Ziel-Kampagne (nur fuer die Absenderform).
+ * @param array  $facts       Fakten (reisen unveraendert mit).
+ * @return array|null Turn-Ergebnis oder null (kein Treffer).
+ */
+function wi_fea_maybe_reference_time( $message, $campaign_id, $facts ) {
+	$msg = trim( (string) preg_replace( '/\s+/u', ' ', (string) $message ) );
+	if ( '' === $msg ) {
+		return null;
+	}
+	$mlen = function_exists( 'mb_strlen' ) ? mb_strlen( $msg ) : strlen( $msg );
+	if ( $mlen > 200 ) {
+		return null;
+	}
+	$l = function_exists( 'mb_strtolower' ) ? mb_strtolower( $msg, 'UTF-8' ) : strtolower( $msg );
+	if ( ! preg_match( '/\b(?:referenz|bezug|grundlage|uhrzeit|datum|tag|zeit|reference|clock|date|time)\b/u', $l ) ) {
+		return null;
+	}
+	if ( ! preg_match( '/(?:hast\s+du|nutzt\s+du|nimmst\s+du|verwendest\s+du|rechnest\s+du|mit\s+welch|von\s+welch|welche[rn]?\s+(?:uhrzeit|datum|tag|zeit)|do\s+you\s+(?:use|have)|what\s+(?:date|time)|which\s+(?:date|time)|your\s+reference)/u', $l ) ) {
+		return null;
+	}
+	// Kein Change-Wunsch, nur die Auskunft.
+	if ( preg_match( '/\b(?:ändere|aendere|setze|verschiebe|change|set|move|reschedule)\b/u', $l ) ) {
+		return null;
+	}
+	$now = function_exists( 'wi_agent_chat_site_now' ) ? wi_agent_chat_site_now( (int) $campaign_id ) : array( 'label' => '' );
+	$say = wi_agent_chat_host_is_german()
+		? sprintf( 'Ich rechne mit der Uhr dieser Seite: %s. Jeder Tag und jede Uhrzeit, die du nennst, wird von dort aus gerechnet.', (string) ( isset( $now['label'] ) ? $now['label'] : '' ) )
+		/* translators: %s: the page's own date, clock and timezone, e.g. "Sunday, 22 November 2026, 15:49 (Europe/Berlin)" */
+		: sprintf( __( 'I work with the clock of this page: %s. Every day and hour you name is counted from there.', 'webinar-ignition' ), (string) ( isset( $now['label'] ) ? $now['label'] : '' ) );
+	return array(
+		'ok'             => true,
+		'say'            => $say,
+		'note'           => 'reference_time',
+		'changed'        => false,
+		'privacy_pending' => ( function_exists( 'wi_agent_privacy_pending' ) ? (bool) wi_agent_privacy_pending() : false ),
+		'facts'          => is_array( $facts ) ? $facts : array(),
+		'options'        => array(),
+		'build'          => null,
+		'ready'          => false,
+		'model'          => '',
+	);
+}
+
+/**
+ * "rückgängig" fuer einen KAMPAGNEN-FELD-Schritt (Tobias 2026-11-22).
+ *
+ * Der Chat kannte bisher nur Seiten-Texte (klein_edit/text_draft). Termin, Zeitplan, Blacklist,
+ * Titel und Mails laufen ueber den Verlaufs-Stapel — ohne diese Stufe antwortete der Chat auf
+ * "rückgängig das war der übernächste di" mit "gerade gibt es nichts zum Rückgängigmachen",
+ * obwohl der Schritt direkt davor geschrieben wurde.
+ *
+ * Gibt null zurueck, wenn kein Schritt da ist (dann bleibt es bei der ehrlichen Zeile des
+ * Aufrufers), sonst ein fertiges Turn-Array mit dem, was wirklich wiederhergestellt wurde.
+ *
+ * @param int   $campaign_id Ziel-Kampagne.
+ * @param array $facts       Aktuelle Fakten (reisen unveraendert mit).
+ * @return array|null
+ */
+function wi_fea_maybe_field_undo( $campaign_id, $facts ) {
+	$campaign_id = (int) $campaign_id;
+	if ( $campaign_id < 1 ) {
+		return null;
+	}
+	$entries = wi_fea_field_history_entries( $campaign_id, 1 );
+	if ( empty( $entries ) || ! is_array( $entries[0] ) ) {
+		return null;
+	}
+	$top   = $entries[0];
+	$seq   = isset( $top['id'] ) ? (int) $top['id'] : 0;
+	$label = isset( $top['label'] ) ? trim( (string) $top['label'] ) : '';
+	if ( $seq < 1 ) {
+		return null;
+	}
+	$res = wi_fea_field_history_restore( $campaign_id, $seq, true );
+	// Ein Schritt, der den Zustand schon traegt (typisch: die Gegenrichtung eines frueheren
+	// Undos), wird verbraucht und der naechste Schritt darunter zurueckgeholt — hoechstens fuenf,
+	// damit ein alter Stapel die Antwort nicht in die Laenge zieht.
+	$hops = 0;
+	while ( ! empty( $res['ok'] ) && empty( $res['changed'] ) && $hops < 5 ) {
+		$hops++;
+		$next = wi_fea_field_history_entries( $campaign_id, 1 );
+		if ( empty( $next ) || ! is_array( $next[0] ) || (int) $next[0]['id'] < 1 ) {
+			break;
+		}
+		$label = isset( $next[0]['label'] ) ? trim( (string) $next[0]['label'] ) : '';
+		$res   = wi_fea_field_history_restore( $campaign_id, (int) $next[0]['id'], true );
+	}
+	// Nichts (mehr) zu holen: ehrliche Zeile, kein "Rückgängig" ohne Wirkung.
+	if ( ! empty( $res['ok'] ) && empty( $res['changed'] ) ) {
+		return array(
+			'ok'      => true,
+			'say'     => wi_agent_chat_host_is_german()
+				? 'Gerade gibt es nichts zum Rückgängigmachen. Die letzte Änderung ist schon übernommen oder zurückgenommen.'
+				: __( 'There is nothing to undo right now — the last change was already applied or reverted.', 'webinar-ignition' ),
+			'note'    => '',
+			'changed' => false,
+			'options' => array(),
+			'build'   => null,
+			'ready'   => false,
+			'model'   => '',
+		);
+	}
+	if ( empty( $res['ok'] ) ) {
+		$code = isset( $res['code'] ) ? (string) $res['code'] : 'save_failed';
+		if ( 'already_that_state' === $code ) {
+			return array(
+				'ok'      => true,
+				'say'     => wi_agent_chat_host_is_german()
+					? 'Gerade gibt es nichts zum Rückgängigmachen. Die letzte Änderung ist schon übernommen oder zurückgenommen.'
+					: __( 'There is nothing to undo right now — the last change was already applied or reverted.', 'webinar-ignition' ),
+				'note'    => '',
+				'changed' => false,
+				'options' => array(),
+				'build'   => null,
+				'ready'   => false,
+				'model'   => '',
+			);
+		}
+		return array(
+			'ok'      => true,
+			'say'     => wi_agent_chat_host_is_german()
+				? 'Das konnte ich nicht zurücknehmen, es wurde nichts geändert. Bitte stelle den Wert direkt in den Webinar-Einstellungen ein.'
+				: __( 'I could not take that change back — nothing was changed. Please open the webinar settings and adjust the value directly.', 'webinar-ignition' ),
+			'note'    => 'field_undo_failed',
+			'changed' => false,
+			'options' => array(),
+			'build'   => null,
+			'ready'   => false,
+			'model'   => '',
+		);
+	}
+	if ( function_exists( 'wi_agent_turn_log_add' ) ) {
+		wi_agent_turn_log_add(
+			'chat_undo',
+			array(
+				'campaign' => $campaign_id,
+				'field'    => $label,
+			)
+		);
+	}
+	$say = ( '' !== $label )
+		? ( wi_agent_chat_host_is_german()
+			? sprintf( 'Rückgängig: %s. Der vorherige Stand ist wiederhergestellt.', $label )
+			/* translators: %s: the changed campaign fields, e.g. "Date and time: 2026-11-24 → 2026-12-01" */
+			: sprintf( __( 'Undone: %s. The previous state is restored.', 'webinar-ignition' ), $label ) )
+		: ( wi_agent_chat_host_is_german()
+			? 'Rückgängig. Der vorherige Stand ist wiederhergestellt.'
+			: __( 'Undone. The previous state is restored.', 'webinar-ignition' ) );
+	return array(
+		'ok'             => true,
+		'say'            => $say,
+		'note'           => 'field_undo',
+		'changed'        => true,
+		'privacy_pending' => ( function_exists( 'wi_agent_privacy_pending' ) ? (bool) wi_agent_privacy_pending() : false ),
+		'facts'          => is_array( $facts ) ? $facts : array(),
+		'options'        => array(),
+		'build'          => null,
+		'ready'          => false,
+		'model'          => '',
+	);
 }
 
 /** REST: POST wi/v1/agent/text-draft-revert { campaign_id, page } -> Undo-Write. Admin only. */

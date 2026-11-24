@@ -3744,7 +3744,10 @@ function wi_ensure_gb_modern_room_edit_page(  $campaign_id, $webinar_data = null
 }
 
 function webinarignition_edit_callback() {
-    if ( !current_user_can( 'edit_posts' ) ) {
+    // #AS-40414 (2026-11-23): `edit_posts` let a contributor write ANY campaign field of ANY
+    // campaign, `ar_url` included, and with it redirect every lead of that webinar to his own
+    // server. A campaign is the host's property, so only an administrator saves it.
+    if ( !current_user_can( 'manage_options' ) ) {
         wp_send_json_error( array(
             'message' => 'Insufficient permissions',
         ), 403 );
@@ -3759,6 +3762,27 @@ function webinarignition_edit_callback() {
     $post_input = filter_input_array( INPUT_POST );
     $webinar_iid = sanitize_text_field( $post_input['id'] );
     $webinar_oold_data = WebinarignitionManager::webinarignition_get_webinar_data( $webinar_iid );
+    // #AS (2026-11-23): the autoresponder URL is where every lead of this webinar is posted.
+    // A local, private or malformed address is refused before the first write, and the field is
+    // handed back with the stored value, so the form does not show a URL that was never saved.
+    $wi_form_ar_url = ( isset( $post_input['ar_url'] ) ? trim( (string) $post_input['ar_url'] ) : '' );
+    if ( '' !== $wi_form_ar_url && !wi_ar_url_is_deliverable( $wi_form_ar_url ) ) {
+        $wi_ar_url_message = __( 'The autoresponder URL must be a public web address. A local or private address cannot receive leads.', 'webinar-ignition' );
+        // #AS-40414c (2026-11-23): the refusal is a FIELD error, not a page error. `wi_required_empty`
+        // puts the sentence at the field and marks it, `wi_required_restore` puts the stored address
+        // back in — without it the box kept the address that was never saved. The top notice that
+        // alone carried this sentence sits over the status buttons on the Übersicht.
+        wp_send_json_error( array(
+            'message'             => $wi_ar_url_message,
+            'wi_ar_url_invalid'   => true,
+            'wi_required_empty'   => array(
+                'ar_url' => $wi_ar_url_message,
+            ),
+            'wi_required_restore' => array(
+                'ar_url' => ( is_object( $webinar_oold_data ) && isset( $webinar_oold_data->ar_url ) ? (string) $webinar_oold_data->ar_url : '' ),
+            ),
+        ) );
+    }
     // WEBINAR-TITEL UND GASTGEBER (Tobias 2026-08-06): Der Halt sitzt hier, VOR dem ersten
     // Schreibvorgang dieser Funktion (100ms-Vorlagenkarte, verknuepfte Seite, Kampagnen-Zeile).
     // Ein Halt weiter unten haette die Haelfte davon schon geschrieben.
@@ -5548,7 +5572,20 @@ function webinarignition_edit_callback() {
             wp_update_post( $my_post );
         }
     }
-    do_action( 'webinar_saved', $webinar_data, $old_webinar_data );
+    // #AS-40414b (2026-11-23): an action called "after save" has to carry the campaign as it stands
+    // AFTER the write. `$webinar_data` above is the row as it stood before it (read at the top of
+    // this function for the schedule comparison), and $old_webinar_data is the same row — so every
+    // listener that compared a field saw "no change", and every listener that creates a member
+    // account saw the member list of the PREVIOUS save. Measured on staging 2026-11-23, campaign
+    // 99563: a host added in the Emails tab only got his WordPress account on the SECOND save, and
+    // the invitation mail hung on a checkbox that the stored row no longer renders.
+    $wi_saved_webinar = WebinarignitionManager::webinarignition_get_webinar_data( $id );
+    if ( !is_object( $wi_saved_webinar ) ) {
+        $wi_saved_webinar = $webinar_data;
+    }
+    do_action( 'webinar_saved', $wi_saved_webinar, $old_webinar_data );
+    // Read once more after the listeners ran: their writes (100ms codes, AR change stamps) belong in
+    // the response, not in the snapshot the action saw.
     $fresh_webinar = WebinarignitionManager::webinarignition_get_webinar_data( $id );
     $response_data = array(
         'webinar'               => $fresh_webinar,
@@ -5757,6 +5794,10 @@ function webinarignition_save_support_staff(  $webinar_data, $old_webinar_data  
                 if ( empty( $member ) ) {
                     $password = wp_generate_password( absint( 15 ), true, false );
                     $display_name = $member_first_name . ' ' . $member_last_name;
+                    // #AS-40414b (2026-11-23): the console gate reads the ROLE and the campaign's
+                    // support list (wi_console_resolve_access_flags). A supporter created here as
+                    // `subscriber` therefore stood in the list and still could not enter — the same
+                    // door the hotfix closed for strangers was closed for him too.
                     $user_id = wp_insert_user( array(
                         'user_login'   => $member_email,
                         'user_email'   => sanitize_email( $member_email ),
@@ -5764,11 +5805,15 @@ function webinarignition_save_support_staff(  $webinar_data, $old_webinar_data  
                         'display_name' => $display_name,
                         'first_name'   => $member_first_name,
                         'last_name'    => $member_last_name,
-                        'role'         => 'subscriber',
+                        'role'         => 'webinarignition_support',
                     ) );
-                    $str = $user_id . time() . uniqid( '', true );
-                    $_wi_support_token = md5( $str );
-                    update_user_meta( $user_id, '_wi_support_token', $_wi_support_token );
+                    if ( !is_wp_error( $user_id ) ) {
+                        $str = $user_id . time() . uniqid( '', true );
+                        $_wi_support_token = md5( $str );
+                        update_user_meta( $user_id, '_wi_support_token', $_wi_support_token );
+                        // Same invitation as for a host: without the password the account is unusable.
+                        webinarignition_new_user_notification( $user_id, $password );
+                    }
                 }
                 //end if
             }
@@ -5782,18 +5827,26 @@ function webinarignition_save_support_staff(  $webinar_data, $old_webinar_data  
 add_action( 'init', 'webinarignition_add_additional_host_role' );
 function webinarignition_add_additional_host_role() {
     add_role( 'webinarignition_host', 'WebinarIgnition Host', array(
-        'edit_posts'           => true,
-        'edit_others_posts'    => true,
-        'edit_published_posts' => true,
-        'publish_posts'        => true,
-        'edit_pages'           => true,
         'edit_published_pages' => true,
-        'publish_pages'        => true,
-        'edit_others_pages'    => true,
     ) );
     $host_role = get_role( 'webinarignition_host' );
-    if ( $host_role && $host_role->has_cap( 'manage_options' ) ) {
-        $host_role->remove_cap( 'manage_options' );
+    if ( $host_role ) {
+        // Existing installs already carry the old role: add_role() does nothing there, so the
+        // eight caps are removed here, on every load, but only written when one is still there.
+        foreach ( array(
+            'edit_posts',
+            'edit_others_posts',
+            'edit_published_posts',
+            'publish_posts',
+            'edit_pages',
+            'publish_pages',
+            'edit_others_pages',
+            'manage_options'
+        ) as $wi_host_forbidden_cap ) {
+            if ( $host_role->has_cap( $wi_host_forbidden_cap ) ) {
+                $host_role->remove_cap( $wi_host_forbidden_cap );
+            }
+        }
     }
     $subscriber_role = get_role( 'subscriber' );
     if ( $subscriber_role ) {
@@ -5803,6 +5856,54 @@ function webinarignition_add_additional_host_role() {
     if ( $support_role && !$support_role->has_cap( 'wi_access_live_console' ) ) {
         $support_role->add_cap( 'wi_access_live_console' );
     }
+}
+
+add_filter(
+    'map_meta_cap',
+    'wi_host_role_cannot_edit_pages',
+    10,
+    4
+);
+/**
+ * #AS-40036 (2026-11-23): a host moderates a webinar, he does not edit pages.
+ *
+ * `webinarignition_host` keeps `edit_published_pages` for one week as the marker that
+ * `wi_current_user_can_live_host_controls()` reads, because roughly twenty console checks hang on
+ * that function. The marker must not hand back the WordPress page editor with it: WordPress maps
+ * `edit_page` on a published page to `edit_published_pages`, so any published page of the site was
+ * editable by a host. This filter turns the concrete page caps off for the host role and leaves the
+ * bare capability alone, so the console keeps its signal and the editor stays closed.
+ *
+ * Week 1 of 4.29 removes the marker and with it this filter.
+ *
+ * @param string[] $caps    Primitive capabilities.
+ * @param string   $cap     Capability being checked.
+ * @param int      $user_id User ID.
+ * @param array    $args    Capability arguments, `$args[0]` is the post ID for a page.
+ * @return string[]
+ */
+function wi_host_role_cannot_edit_pages(
+    $caps,
+    $cap,
+    $user_id,
+    $args
+) {
+    if ( !in_array( $cap, array(
+        'edit_page',
+        'delete_page',
+        'publish_pages',
+        'edit_others_pages'
+    ), true ) ) {
+        return $caps;
+    }
+    $user = get_userdata( $user_id );
+    if ( !$user || !in_array( 'webinarignition_host', (array) $user->roles, true ) ) {
+        return $caps;
+    }
+    if ( user_can( $user_id, 'manage_options' ) ) {
+        return $caps;
+    }
+    return array('do_not_allow');
 }
 
 add_filter(
@@ -5861,8 +5962,19 @@ function webinarignition_save_additional_hosts(  $webinar_data  ) {
                             'last_name'    => $host_member_last_name,
                             'role'         => 'webinarignition_host',
                         ) );
-                        if ( isset( $webinar_data->send_user_notification ) && !empty( $webinar_data->send_user_notification ) ) {
-                            webinarignition_new_user_notification( $user_id, null, 'both' );
+                        // #AS-40414b (2026-11-23): the invitation used to hang on two things that could
+                        // never both be true.
+                        // 1. `send_user_notification` is posted only by the "Add Host Member" row the
+                        //    browser builds (assets/webinarignition-webinar.js). The stored row in
+                        //    UI/app/tab8.php has no such checkbox, so every save after the first posts
+                        //    nothing — and the first save was the one that created no account.
+                        // 2. The call read like wp_new_user_notification( $id, null, 'both' ), while
+                        //    webinarignition_new_user_notification() takes the plaintext password as
+                        //    its second argument; an empty password returned before the host's mail.
+                        // An admin who adds a host expects that host to be able to log in, so the
+                        // invitation goes out whenever this function creates the account.
+                        if ( !is_wp_error( $user_id ) ) {
+                            webinarignition_new_user_notification( $user_id, $password );
                         }
                     }
                 }

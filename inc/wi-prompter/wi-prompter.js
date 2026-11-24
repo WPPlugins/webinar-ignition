@@ -502,6 +502,8 @@
 		// The disabled Realtime row is not rendered anymore (see wi-prompter.php) — removed
 		// 2026-08-28 so the dropdown stays clean until Realtime is actually set up.
 		if ( 'function' === typeof wipMicMenuCheckmarks ) { wipMicMenuCheckmarks(); }
+		// S3: die Gruende sind uebersetzte Saetze — nach einem Sprachwechsel neu einsetzen.
+		if ( 'function' === typeof wipApplyVoiceGuide ) { wipApplyVoiceGuide(); }
 		// The pencil buttons in the fact sidebar carry "Edit: <field>" as title + aria-label,
 		// composed server-side from two translated pieces. They have no data-i18n of their own
 		// (the field name lives in the sibling span), so they were the largest remaining hole:
@@ -578,6 +580,12 @@
 		// Anzeigen frisch aus dem aktuellen i18n gebaut werden — ein Rebuild beim Sprachwechsel
 		// ist nicht mehr noetig (der naechste Aufruf von wipRenderDirectionChips zieht nach).
 		updateComposerLock();
+		// S3/S4 (Plan spracheingabe.md, 21.11.2026): die sieben Saetze der Spracheingabe stehen in
+		// `i18n` und wurden hier bisher nicht neu geschrieben. Die Seite rendert bewusst englisch
+		// (wi_prompter_apply_ui_locale('en')), der Sprachwechsel holt die Uebersetzung nach — ohne
+		// diesen Aufruf blieben die Gruende englisch, waehrend der Rest der Seite schon deutsch war
+		// (gemessen am 21.11.: „No microphone is plugged in…" bei deutscher Oberflaeche).
+		if ( 'function' === typeof wipApplyVoiceGuide ) { wipApplyVoiceGuide(); }
 	}
 
 	function fetchUiStrings( locale, onDone ) {
@@ -2853,8 +2861,32 @@
 	}
 	// Live Web Speech is only considered usable when the browser REALLY has it: a constructor
 	// alone is not enough (Brave), and a runtime network failure marks it blocked for the session.
+	// S3: the shared module also knows the secure context and Brave through its own measurement.
 	function wipWebSpeechUsable() {
+		if ( window.wiVoice && 'function' === typeof window.wiVoice.can && ! window.wiVoice.can( 'live' ) ) {
+			return false;
+		}
 		return !! getSpeechRecognitionCtor() && ! wipIsBraveBrowser() && ! wipWebSpeechBlocked();
+	}
+	// The record path needs the browser APIs here; whether a microphone exists at all is async
+	// and arrives through wiVoice.guide() in wipApplyVoiceGuide().
+	function wipCanRecordNow() {
+		if ( window.wiVoice && 'function' === typeof window.wiVoice.can && ! window.wiVoice.can( 'record' ) ) {
+			return false;
+		}
+		return !!( navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined' );
+	}
+	// S3 (Plan spracheingabe.md, §5a): Grund und Handgriff je Ursache. Englisch ist die Quelle,
+	// die Uebersetzung kommt ueber die eigene Textdomain dieser Seite.
+	function wipVoiceHintText( cause ) {
+		var voice = window.wiVoice;
+		if ( ! cause || ! voice || 'function' !== typeof voice.hint ) {
+			return '';
+		}
+		var key = 'mic_cause_' + String( cause ).replace( /-/g, '_' );
+		var one = {};
+		one[ cause ] = { reason: i18n[ key ] || '', action: i18n[ key + '_action' ] || '' };
+		return voice.hint( cause, one );
 	}
 	// Method preference: 'webspeech' (default when live dictation works) or 'record' (local
 	// Whisper). Persisted; a browser without live Web Speech (Brave/Safari/Firefox) starts on
@@ -3080,27 +3112,88 @@
 			if ( btn ) { btn.setAttribute( 'aria-expanded', active ? 'true' : 'false' ); }
 		}
 	}
-	// Reflect which method is active (checkmark) and whether live Web Speech is actually usable —
-	// a browser without it (Brave/Safari/Firefox) greys the row out and falls back to "record".
+	// Reflect which method is active (checkmark) and keep the stored choice on a method that
+	// exists. Whether a row is locked is NOT decided here: wipApplyVoiceGuide() is the one
+	// writer, because only it knows the async truth (no device, denied, dead service) and the
+	// reason. Two writers left a clickable dead row behind (reviewer, S3).
 	function wipSyncMicMethodUi() {
 		var menu = wipMicMenuEl;
 		if ( ! menu ) { return; }
-		var wsUsable = wipWebSpeechUsable();
-		var wsMethod = menu.querySelector( '.wip-mic-menu__method[data-method="webspeech"]' );
-		var wsBtn = wsMethod ? wsMethod.querySelector( '.wip-mic-menu__method-btn' ) : null;
-		if ( wsMethod ) {
-			if ( wsUsable ) {
-				wsMethod.classList.remove( 'is-unavailable' );
-				if ( wsBtn ) { wsBtn.disabled = false; }
-			} else {
-				wsMethod.classList.add( 'is-unavailable' );
-				if ( wsBtn ) { wsBtn.disabled = true; }
-			}
-		}
-		if ( 'webspeech' === wipMicMethodPreference() && ! wsUsable ) {
+		var usableByMethod = {
+			webspeech: wipWebSpeechUsable(),
+			record: wipCanRecordNow()
+		};
+		if ( 'webspeech' === wipMicMethodPreference() && ! usableByMethod.webspeech ) {
 			wipSetMicMethodPreference( 'record' );
 		}
+		if ( 'record' === wipMicMethodPreference() && ! usableByMethod.record && usableByMethod.webspeech ) {
+			wipSetMicMethodPreference( 'webspeech' );
+		}
 		wipMicMenuCheckmarks();
+	}
+
+	// S3: die asynchrone Wahrheit (Mikrofon vorhanden, Berechtigung, Dienst) plus Grund und
+	// Handgriff. Diese Funktion ist die EINE Stelle, die eine Methodenzeile sperrt oder freigibt;
+	// wipSyncMicMethodUi() davor setzt nur Wahl und Haken. Laeuft beim Aufbau, beim Oeffnen des
+	// Menues und nach einem Sprachwechsel.
+	function wipApplyVoiceGuide() {
+		var voice = window.wiVoice;
+		if ( ! voice || 'function' !== typeof voice.guide ) { return; }
+		voice.guide().then( function ( guide ) {
+			var hint = wipVoiceHintText( guide.cause );
+			// Der Sperr-Merker der Sitzung (Netzfehler) sperrt live zusaetzlich. Er hat keinen
+			// eigenen cause-Eintrag, darum traegt der Eintrag den Satz 7, statt ohne Grund
+			// dazustehen.
+			var blockLive = wipWebSpeechBlocked();
+			if ( ! hint && blockLive && guide.live ) {
+				hint = wipVoiceHintText( 'no-service' );
+			}
+			var usableByMethod = {
+				webspeech: guide.live && ! blockLive,
+				record: guide.record
+			};
+			if ( wipMicMenuEl ) {
+				var rows = wipMicMenuEl.querySelectorAll( '.wip-mic-menu__method[data-method]' );
+				for ( var i = 0; i < rows.length; i++ ) {
+					var id = rows[ i ].getAttribute( 'data-method' ) || '';
+					if ( ! Object.prototype.hasOwnProperty.call( usableByMethod, id ) ) { continue; }
+					var usable = !! usableByMethod[ id ];
+					var btn = rows[ i ].querySelector( '.wip-mic-menu__method-btn' );
+					var reasonEl = rows[ i ].querySelector( '.wip-mic-menu__reason' );
+					rows[ i ].classList.toggle( 'is-unavailable', ! usable );
+					if ( btn ) { btn.disabled = ! usable; }
+					if ( reasonEl ) {
+						reasonEl.textContent = usable ? '' : hint;
+						reasonEl.hidden = usable || ! hint;
+					}
+					// Eine gesperrte Methode ohne Grund (Aufnahme tot, live laeuft) wird
+					// ausgeblendet, statt ohne Grund dazustehen. Kein neuer Satz dafuer.
+					rows[ i ].hidden = ! usable && ! hint;
+				}
+			}
+			if ( 'webspeech' === wipMicMethodPreference() && ! usableByMethod.webspeech && usableByMethod.record ) {
+				wipSetMicMethodPreference( 'record' );
+			}
+			if ( 'record' === wipMicMethodPreference() && ! usableByMethod.record && usableByMethod.webspeech ) {
+				wipSetMicMethodPreference( 'webspeech' );
+			}
+			wipMicMenuCheckmarks();
+			var usable = guide.live || guide.record;
+			var mic = document.getElementById( 'wip_mic' );
+			var unavailEl = document.getElementById( 'wip_mic_unavail' );
+			if ( mic ) {
+				if ( usable ) {
+					mic.removeAttribute( 'disabled' );
+				} else {
+					mic.setAttribute( 'disabled', 'disabled' );
+					if ( hint ) { mic.setAttribute( 'title', hint ); }
+				}
+			}
+			if ( ! usable && unavailEl && hint ) {
+				unavailEl.textContent = hint;
+				unavailEl.removeAttribute( 'hidden' );
+			}
+		} );
 	}
 	function wipMicMenuCheckmarks() {
 		if ( ! wipMicMenuEl ) { return; }
@@ -3127,6 +3220,7 @@
 			wipMicCloseMenu();
 		} else {
 			wipSyncMicMethodUi();
+			wipApplyVoiceGuide();
 			wipMicMenuOpenMethod( '' ); // languages stay collapsed: both methods visible at once
 			wipMicMenuOpenPanel( true );
 		}
@@ -3176,9 +3270,11 @@
 			if ( 'Escape' === ev.key ) { wipMicCloseMenu(); }
 		} );
 		wipSyncMicMethodUi();
+		wipApplyVoiceGuide();
 	}
 	function wipMicMenuOpenForLanguage() {
 		wipSyncMicMethodUi();
+		wipApplyVoiceGuide();
 		wipMicMenuOpenMethod( wipMicMethodPreference() );
 		wipMicMenuOpenPanel( true );
 	}
@@ -3471,6 +3567,7 @@
 				wipSetWebSpeechBlocked();
 				wipSetMicMethodPreference( 'record' );
 				wipSyncMicMethodUi();
+				wipApplyVoiceGuide();
 				window.setTimeout( function () {
 					if ( ! mic.recording && ! mic.transcribing ) { wipStartMicRecord(); }
 				}, 60 );
@@ -3752,6 +3849,11 @@
 			return;
 		}
 		if ( mic.transcribing || mic.starting ) { return; }
+		// Satz 7b sagt "starte das Diktat neu" — darum faellt der Probe-Cache hier, sonst bliebe
+		// eine einmal falsche Messung fuer die ganze Seitenlebensdauer stehen (Plan §5a).
+		if ( window.wiVoice && 'function' === typeof window.wiVoice.reset ) {
+			window.wiVoice.reset();
+		}
 		if ( 'record' === wipMicMethodPreference() || ! wipWebSpeechUsable() ) {
 			wipStartMicRecord();
 		} else {
@@ -3762,8 +3864,8 @@
 	// Auftrag 4 (Tobias 2026-07-31): "Prüf, was das Gerät wirklich kann, statt es aus der
 	// Bildschirmbreite zu raten." getSpeechRecognitionCtor() below already does exactly that —
 	// it asks the browser directly ('SpeechRecognition' in window), not screen width. What was
-	// missing on this page (unlike the plugin, which already explains itself via
-	// wiLiveDictationUnavailableHint()) is telling the VISITOR why, in one sentence, when it is
+	// missing on this page (the plugin agent explains itself in its status line) is telling the
+	// VISITOR why, in one sentence, when it is
 	// missing — and phrasing that sentence for their actual device (phone vs. desktop), so a
 	// phone visitor is not told to "try Safari" when their phone's Safari is the very browser
 	// that is missing it.
@@ -3785,7 +3887,7 @@
 	}
 	if ( micBtn ) {
 		var micUnavailEl = document.getElementById( 'wip_mic_unavail' );
-		var canRecord = !!( navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined' );
+		var canRecord = wipCanRecordNow();
 		var canLive = wipWebSpeechUsable();
 		if ( canLive || canRecord ) {
 			// (2026-08-27) — the mic works whenever EITHER live Web Speech OR the local record path
@@ -3805,6 +3907,9 @@
 			micUnavailEl.removeAttribute( 'hidden' );
 		}
 		micBtn.addEventListener( 'click', wipMicClick );
+		// S3: die gemessene Wahrheit (Mikrofon, Berechtigung, Dienst) und der Grund je Ursache
+		// ersetzen hier die Vermutung aus der Bildschirmbreite.
+		wipApplyVoiceGuide();
 	}
 
 	// Datei anhaengen (Tobias 2026-07-30, erweitert 2026-08-05): Server prueft Inhalt und Groesse,

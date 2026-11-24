@@ -89,81 +89,11 @@ class WebinarignitionAjax {
     }
 
     public static function webinarignition_register_support() {
-        $nonce = ( isset( $_POST['security'] ) ? $_POST['security'] : $_POST['nonce'] ?? '' );
-        if ( !wp_verify_nonce( sanitize_text_field( wp_unslash( $nonce ) ), 'webinarignition_ajax_nonce' ) && !current_user_can( 'manage_options' ) ) {
-            wp_send_json_error( [
-                'message' => 'Invalid security token',
-            ], 403 );
-            exit;
-        }
-        $data = self::webinarignition_get_form_data();
-        if ( empty( $data['app_id'] ) || empty( $data['support_stuff_url'] ) && empty( $data['host_presenters_url'] ) ) {
-            self::error_response( array(
-                'message' => __( 'Error', 'webinar-ignition' ) . ': ' . __( 'Cheating, huh!!!.', 'webinar-ignition' ),
-            ) );
-        }
-        $app_id = sanitize_text_field( $data['app_id'] );
-        $webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $app_id );
-        if ( empty( $webinar_data ) ) {
-            self::error_response( array(
-                'message' => __( 'Error', 'webinar-ignition' ) . ': ' . __( 'Cheating, huh!!!.', 'webinar-ignition' ),
-            ) );
-        }
-        $host_presenters_url = sanitize_text_field( $data['host_presenters_url'] );
-        $support_stuff_url = sanitize_text_field( $data['support_stuff_url'] );
-        if ( !empty( $host_presenters_url ) && !empty( $support_stuff_url ) ) {
-            self::error_response( array(
-                'message' => __( 'Error', 'webinar-ignition' ) . ': ' . __( 'Cheating, huh!!!.', 'webinar-ignition' ),
-            ) );
-        }
-        if ( !empty( $host_presenters_url ) ) {
-            if ( empty( $webinar_data->host_presenters_url ) || !hash_equals( (string) $webinar_data->host_presenters_url, (string) $host_presenters_url ) ) {
-                self::error_response( array(
-                    'message' => __( 'Error', 'webinar-ignition' ) . ': ' . __( 'Cheating, huh!!!.', 'webinar-ignition' ),
-                ) );
-            }
-        } elseif ( empty( $webinar_data->support_stuff_url ) || !hash_equals( (string) $webinar_data->support_stuff_url, (string) $support_stuff_url ) ) {
-            self::error_response( array(
-                'message' => __( 'Error', 'webinar-ignition' ) . ': ' . __( 'Cheating, huh!!!.', 'webinar-ignition' ),
-            ) );
-        }
-        unset($data['app_id']);
-        unset($data['host_presenters_url']);
-        unset($data['support_stuff_url']);
-        $errors = array();
-        foreach ( $data as $field => $value ) {
-            if ( empty( $value ) ) {
-                $errors[$field] = __( 'Field required', 'webinar-ignition' );
-            } elseif ( 'email' === $field && empty( filter_var( $value, FILTER_VALIDATE_EMAIL ) ) ) {
-                $errors[$field] = __( 'Wrong email', 'webinar-ignition' );
-            } else {
-                if ( 'email' === $field ) {
-                    $value = filter_var( $value, FILTER_VALIDATE_EMAIL );
-                } else {
-                    $value = sanitize_text_field( $value );
-                }
-                $data[$field] = $value;
-            }
-        }
-        if ( !empty( $errors ) ) {
-            self::error_response( array(
-                'errors' => $errors,
-            ) );
-        }
-        $_wi_support_token = WebinarignitionManager::webinarignition_register_support(
-            $app_id,
-            $data,
-            $host_presenters_url,
-            $support_stuff_url
-        );
-        if ( empty( $_wi_support_token ) ) {
-            self::error_response( array(
-                'message' => __( 'Error', 'webinar-ignition' ) . ': ' . __( 'Cheating, huh!!!', 'webinar-ignition' ),
-            ) );
-        }
-        self::webinarignition_success_response( array(
-            'data' => $data,
-        ) );
+        // #AS-40036 (2026-11-23): closed. This method is kept as a hard stop, not as a handler:
+        // it is registered nowhere. Whoever calls it gets the same answer as a missing action.
+        wp_send_json_error( array(
+            'message' => 'Registration is handled by the site administrator.',
+        ), 403 );
     }
 
     public static function webinarignition_submit_chat_question() {
@@ -1027,8 +957,12 @@ class WebinarignitionAjax {
 
 add_action( 'wp_ajax_nopriv_webinarignition_add_lead_check_secure', array('WebinarignitionAjax', 'webinarignition_add_lead_check_secure') );
 add_action( 'wp_ajax_webinarignition_add_lead_check_secure', array('WebinarignitionAjax', 'webinarignition_add_lead_check_secure') );
-add_action( 'wp_ajax_nopriv_webinarignition_register_support', array('WebinarignitionAjax', 'webinarignition_register_support') );
-add_action( 'wp_ajax_webinarignition_register_support', array('WebinarignitionAjax', 'webinarignition_register_support') );
+// #AS-40036 (2026-11-23): the public host and support registration is closed for good.
+// `wp_ajax_nopriv_webinarignition_register_support` was the last step of a 9.8 chain: the two
+// console tokens stood in the public campaign payload, the nonce stood on every registration
+// page, and the handler turned both into a `webinarignition_host` account with any e-mail the
+// caller typed. Hosts and support are created by an administrator from the backend list, and the
+// invitation mail is `webinarignition_new_user_notification()` on the `webinar_saved` hook.
 add_action( 'wp_ajax_nopriv_webinarignition_submit_chat_question', array('WebinarignitionAjax', 'webinarignition_submit_chat_question') );
 add_action( 'wp_ajax_webinarignition_submit_chat_question', array('WebinarignitionAjax', 'webinarignition_submit_chat_question') );
 add_action( 'wp_ajax_nopriv_webinarignition_load_chat_messages', array('WebinarignitionAjax', 'webinarignition_load_chat_messages') );

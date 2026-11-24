@@ -129,15 +129,18 @@ if ( ! function_exists( 'wi_optin_panel_assets' ) ) {
 	// 20.11.2026: der Knopf nennt den Schritt. Ist die Adresse eine andere als die, an die
 	// zuletzt gesendet wurde, heisst er "Send confirmation to the new address". Beim Tippen
 	// entschieden, damit der Host den Schritt sieht, bevor er klickt.
+	// 22.11.2026 (OPTIN-39): der Server rechnet, der Browser tippt nach. Der Grundwert
+	// (first oder same) steht im Attribut, `new` gilt nur bei Abweichung von der gemerkten
+	// Adresse.
 	function syncButtonLabel( form ) {
 		var button = form.querySelector( 'button[type="submit"]' );
 		var field = form.querySelector( 'input[type="email"]' );
 		if ( ! button || ! field ) { return; }
-		var same = button.getAttribute( 'data-wi-label-same' ) || '';
+		var base = button.dataset.wiLabelBase || '';
 		var fresh = button.getAttribute( 'data-wi-label-new' ) || '';
 		var known = ( button.getAttribute( 'data-wi-address' ) || '' ).trim().toLowerCase();
 		var typed = ( field.value || '' ).trim().toLowerCase();
-		var label = ( known && typed && typed !== known ) ? fresh : same;
+		var label = ( known && typed && typed !== known ) ? fresh : base;
 		if ( label ) { button.textContent = label; }
 	}
 	document.addEventListener( 'input', function ( ev ) {
@@ -166,7 +169,6 @@ if ( ! function_exists( 'wi_optin_panel_assets' ) ) {
 		body.set( 'action', ajax.action );
 
 		if ( button ) {
-			button.setAttribute( 'data-wi-label', button.textContent );
 			button.disabled = true;
 		}
 		panel.classList.remove( 'is-ok', 'is-error' );
@@ -194,8 +196,22 @@ if ( ! function_exists( 'wi_optin_panel_assets' ) ) {
 				}
 				showStatus( ( result && result.message ) ? String( result.message ) : '', ok );
 				showHint( ( result && result.hint ) ? String( result.hint ) : '' );
-				if ( button && result && result.button ) {
-					button.setAttribute( 'data-wi-label', String( result.button ) );
+				// 22.11.2026 (OPTIN-39): die gemerkte Adresse kommt aus der Antwort, nie aus dem
+				// Feld. Sonst sagte das Panel nach `address_flagged` "neu" und die Karte "gleich".
+				// `label` ist der Name (first/same/new), `button` sein Text; der Text wird aus dem
+				// eigenen Attribut gelesen, damit der Browser keine zweite Regel traegt.
+				if ( button && result && result.reference ) {
+					button.setAttribute( 'data-wi-address', String( result.reference ) );
+				}
+				if ( button && result && result.base ) {
+					var baseText = button.getAttribute( 'data-wi-label-' + String( result.base ) ) || '';
+					if ( baseText ) { button.dataset.wiLabelBase = baseText; }
+				}
+				if ( button && result && result.label ) {
+					var labelText = button.getAttribute( 'data-wi-label-' + String( result.label ) ) || '';
+					if ( ! labelText ) { labelText = result.button ? String( result.button ) : ''; }
+					if ( labelText ) { button.textContent = labelText; }
+				} else if ( button && result && result.button ) {
 					button.textContent = String( result.button );
 				}
 			} )
@@ -203,8 +219,10 @@ if ( ! function_exists( 'wi_optin_panel_assets' ) ) {
 			.then( function () {
 				if ( button ) {
 					button.disabled = false;
-					var label = button.getAttribute( 'data-wi-label' );
-					if ( label ) { button.textContent = label; }
+					// 22.11.2026 (OPTIN-39): das Etikett kommt aus den Attributen der Antwort.
+					// Der alte Rueckfall auf den vor dem Absenden gemerkten Text haette den
+					// Serverwert wieder ueberschrieben.
+					syncButtonLabel( form );
 				}
 			} );
 	} );
@@ -302,14 +320,25 @@ if ( ! function_exists( 'wi_optin_panel' ) ) {
 		// 20.11.2026: der Knopf nennt den Schritt. Bleibt die Adresse gleich, sendet er die
 		// Bestaetigung erneut; tippt der Host eine andere Adresse, sendet er sie an die neue.
 		// Beide Etiketten reisen mit, das Skript unten waehlt beim Tippen. EINE Quelle.
+		// 22.11.2026 (OPTIN-39, Schritt 18): dieselbe Funktion wie die Karte. Die gemerkte
+		// Adresse steht im Attribut, nie das Feld; der Grundwert (first oder same) reist mit und
+		// ist das Ziel, auf das das Skript zurueckfaellt, wenn das Feld wieder die Referenz traegt.
 		$wi_panel_labels = function_exists( 'wi_optin_resend_button_labels' )
 			? wi_optin_resend_button_labels()
-			: array( 'same' => __( 'Resend confirmation email', 'webinar-ignition' ), 'new' => __( 'Send confirmation to the new address', 'webinar-ignition' ) );
+			: array( 'first' => __( 'Send confirmation', 'webinar-ignition' ), 'same' => __( 'Resend confirmation email', 'webinar-ignition' ), 'new' => __( 'Send confirmation to the new address', 'webinar-ignition' ) );
+		$wi_panel_reference = function_exists( 'wi_optin_resend_reference_email' ) ? (string) wi_optin_resend_reference_email() : '';
+		$wi_panel_tries     = function_exists( 'wi_optin_send_attempts' ) ? (int) wi_optin_send_attempts( $email ) : 0;
+		$wi_panel_state     = function_exists( 'wi_optin_resend_button_state' ) ? (string) wi_optin_resend_button_state( $email, $wi_panel_reference, $wi_panel_tries ) : 'same';
+		$wi_panel_base      = function_exists( 'wi_optin_resend_button_state' ) ? (string) wi_optin_resend_button_state( $wi_panel_reference, $wi_panel_reference, $wi_panel_tries ) : 'same';
+		$wi_panel_label     = isset( $wi_panel_labels[ $wi_panel_state ] ) ? (string) $wi_panel_labels[ $wi_panel_state ] : '';
+		$wi_panel_base_text = isset( $wi_panel_labels[ $wi_panel_base ] ) ? (string) $wi_panel_labels[ $wi_panel_base ] : $wi_panel_label;
 		$out .= '<button type="submit" class="button button-primary"'
+			. ' data-wi-label-first="' . esc_attr( (string) $wi_panel_labels['first'] ) . '"'
 			. ' data-wi-label-same="' . esc_attr( (string) $wi_panel_labels['same'] ) . '"'
 			. ' data-wi-label-new="' . esc_attr( (string) $wi_panel_labels['new'] ) . '"'
-			. ' data-wi-address="' . esc_attr( (string) $email ) . '">'
-			. esc_html( (string) $wi_panel_labels['same'] )
+			. ' data-wi-label-base="' . esc_attr( $wi_panel_base_text ) . '"'
+			. ' data-wi-address="' . esc_attr( $wi_panel_reference ) . '">'
+			. esc_html( $wi_panel_label )
 			. '</button>';
 		// Gegenpruefung 21.11.2026 (GELB): dieser Weg meldet seit heute `disposable_domain`,
 		// also braucht er denselben ausdruecklichen Fortsetzen-Haken wie die Karte. Sonst waere

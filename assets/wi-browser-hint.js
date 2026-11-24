@@ -63,7 +63,12 @@
 		// Tab-Ton ist Browser-Technik: nur Chromium liefert beim Teilen eine Tonspur.
 		var chromium = isChromiumUA || isEdge || isOpera || isBrave;
 		// Brave hat die Schnittstelle, der Dienst dahinter ist gesperrt (gemessen).
+		// Liegt wi-voice-input vor, entscheidet das Modul; ohne Modul bleibt die lokale Pruefung.
 		var speech = speechInterface && !isBrave;
+		var voice = window.wiVoice;
+		if (voice && typeof voice.live === 'function') {
+			speech = !!voice.live();
+		}
 
 		function browserName() {
 			if (isBrave) { return 'Brave'; }
@@ -190,12 +195,25 @@
 	var i18n = window.wiBrowserHintI18n || {};
 
 	/**
+	 * Ohne HTTPS sperrt der Browser das Mikrofon; dann gibt es nur diese eine Zeile.
+	 *
+	 * @return {boolean}
+	 */
+	function isInsecure() {
+		var voice = window.wiVoice;
+		return !!(voice && typeof voice.context === 'function' && voice.context() !== 'secure');
+	}
+
+	/**
 	 * Die Zeilen, die hier fehlen, in der Reihenfolge von Tobias (12.11.2026).
 	 * Was vorhanden ist, wird nicht erwaehnt.
 	 *
 	 * @return {Array} Beschriftungen.
 	 */
 	function missingLines() {
+		if (isInsecure()) {
+			return [i18n.lineHttps || ''];
+		}
 		var a = abilities();
 		var lines = [];
 		if (!a.displayMedia) {
@@ -219,17 +237,18 @@
 			// In Ordnung: keine Meldung, kein Merker (Tobias 12.11.2026).
 			return;
 		}
+		var a = abilities();
 		var badge = box.querySelector('.wi-bh__badge');
 		var lead = box.querySelector('.wi-bh__lead');
 		var list = box.querySelector('.wi-bh__list');
 		var action = box.querySelector('.wi-bh__action');
 		var ok = box.querySelector('.wi-bh__ok');
 		if (badge) {
-			badge.textContent = abilities().name;
+			badge.textContent = a.name;
 		}
 		if (lead) {
 			// Ganzsatz ueber der Liste (Tobias 12.11.2026): "Brave kann nicht:".
-			lead.textContent = (i18n.leadNo || '%s can\'t:').replace('%s', abilities().name);
+			lead.textContent = (i18n.leadNo || '%s can\'t:').replace('%s', a.name);
 		}
 		if (list) {
 			for (var i = 0; i < lines.length; i++) {
@@ -239,7 +258,10 @@
 			}
 		}
 		if (action) {
-			action.textContent = i18n.actionLine || '';
+			// S4: der Handgriff gehoert zur Spracheingabe. Ohne HTTPS hilft er nicht, und fehlt
+			// nur das Teilen oder der Ton, haette er mit dem Grund nichts zu tun; das leere
+			// Element verschwindet per CSS (.wi-bh__action:empty).
+			action.textContent = (isInsecure() || a.speech) ? '' : (i18n.actionLine || '');
 		}
 		if (ok) {
 			ok.textContent = i18n.dismiss || 'Got it';

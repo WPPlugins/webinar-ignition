@@ -4308,23 +4308,77 @@
 		wiLockTargetPill();
 	}
 
+	// #Links (Nachtrag 2026-11-21, Gegenpruefung): die deterministische Link-Zeile des Servers
+	// (res.links) und der Studio-Knopf (res.studio) gehoeren unter die Antwort. Beides sind
+	// Server-Daten, nie HTML aus dem Modell. Steht eine Adresse schon im Antworttext, wird sie
+	// nicht ein zweites Mal gezeichnet.
+	function wiAppendResultLinks( entry, res ) {
+		if ( ! entry || ! res ) {
+			return;
+		}
+		var row = null;
+		var ensureRow = function () {
+			if ( ! row ) {
+				row = document.createElement( 'div' );
+				row.className = 'wi-agent-links';
+				entry.appendChild( row );
+			}
+			return row;
+		};
+		var hrefOf = function ( href ) {
+			var probe = document.createElement( 'a' );
+			probe.href = String( href );
+			return probe.href;
+		};
+		var seen = {};
+		var existing = entry.querySelectorAll( 'a[href]' );
+		for ( var i = 0; i < existing.length; i++ ) {
+			seen[ existing[ i ].href ] = true;
+		}
+		var add = function ( href, label, cls ) {
+			var key = hrefOf( href );
+			if ( ! key || seen[ key ] ) {
+				return;
+			}
+			seen[ key ] = true;
+			ensureRow().appendChild( wiAgentLink( href, label, cls ) );
+		};
+		if ( Object.prototype.toString.call( res.links ) === '[object Array]' ) {
+			for ( var j = 0; j < res.links.length; j++ ) {
+				var item = res.links[ j ];
+				if ( ! item || ! item.url || ! item.label ) {
+					continue;
+				}
+				add( item.url, item.label, 'wi-agent-link-button' );
+			}
+		}
+		if ( res.studio && res.studio.url ) {
+			add( res.studio.url, res.studio.label || 'Studio', 'wi-agent-link-button wi-agent-link-button--primary' );
+		}
+	}
+
 	// Sperre (Tobias 2026-11-09): solange ein Hinweis steht, der `blocking` meldet, kann der
 	// Host nicht tippen und nicht senden, jede Anfrage endet sonst wieder an derselben Wand,
 	// und er tippt ins Leere. Die Entscheidung kommt vom Server (notice.blocking), das JS raet
 	// nichts; ohne blocking wird nichts angefasst. Das Flag haelt die Sperre auch dann fest,
 	// wenn der Turn-Zustand den Senden-Knopf sonst wieder freigibt (wiSyncSendBtn).
 	var wiVersionBlocking = false;
-	function wiVersionBlockText() {
-		return ( cfg.i18n && cfg.i18n.versionBlocked ) ? cfg.i18n.versionBlocked : 'Connect the site first, then I can answer.';
+	var wiVersionBlockNotice = null;
+	// Schritt 32 (22.11.2026): der Satz kommt aus der Antwort des Servers, nicht aus einer
+	// zweiten Fassung im Skript. Ohne den Satz in der Antwort bleibt der Platzhalter, wie er war.
+	function wiVersionBlockText( notice ) {
+		return ( notice && notice.text ) ? String( notice.text ) : '';
 	}
 	function wiApplyVersionBlock( notice ) {
 		if ( ! notice || ! notice.blocking ) { return; }
+		wiVersionBlockNotice = notice;
 		if ( ! wiVersionBlockPrior ) { wiVersionBlockPrior = wiVersionBlockSnapshot(); }
 		wiVersionBlocking = true;
 		var ta = $( 'wi-agent-intent' );
 		if ( ta ) {
 			ta.disabled = true;
-			ta.placeholder = wiVersionBlockText();
+			var blockText = wiVersionBlockText( notice );
+			if ( blockText ) { ta.placeholder = blockText; }
 		}
 		var blockSend = $( 'wi-agent-send' );
 		if ( blockSend ) { blockSend.disabled = true; }
@@ -4407,15 +4461,55 @@
 		if ( 'function' === typeof wiSyncSendBtn ) { wiSyncSendBtn(); }
 	}
 
+	// Der Kopf der Verbinden-Karte ist EIN Knoten, der immer im Markup steht und zwei Varianten
+	// der Ueberschrift traegt (UI/opt-in/wi-optin-connect-card.php). Hier wird nur dieser eine
+	// Knoten umgeschaltet, nie ein zweites Element aufgedeckt:
+	//   Zaehler 0                      -> quota sichtbar, fallback versteckt, Knoten sichtbar
+	//   Zaehler > 0, Statustitel da    -> Knoten hidden, der Status ist der Kopf
+	//   Zaehler > 0, Slotzeile da      -> Knoten hidden, die Slotzeile ist der Kopf (nur Studio)
+	//   Zaehler > 0, sonst             -> fallback sichtbar, Knoten sichtbar
+	// Die Karte deckt sich an fuenf Stellen auf; jede zieht den Kopf nach, damit er zum Zaehler
+	// passt und nicht zum Stand des Seitenaufbaus (21.11.2026, Tobias: im Mini fehlte er ganz).
+	// Gelesen wird `remaining`, NICHT `wiFreeTurnsExhausted()`: das gibt ausserhalb von `none`
+	// false. Der Statustitel wird im DOM gelesen (`wiConnectCardStatus` legt ihn dort an), kein
+	// neuer Zustand vom Server.
+	function wiSyncConnectHead() {
+		var slot = document.getElementById( 'wi-agent-connect-card-slot' );
+		if ( ! slot ) { return; }
+		var remaining = ( wiFreeTurns && 'undefined' !== typeof wiFreeTurns.remaining && null !== wiFreeTurns.remaining )
+			? parseInt( wiFreeTurns.remaining, 10 )
+			: null;
+		if ( null === remaining || isNaN( remaining ) ) { return; }
+		var intro = slot.querySelector( '.wi-connect-card__intro' );
+		if ( ! intro ) { return; }
+		// OPTIN-49: nach einem Freemius-Opt-out hat der SERVER den Kopf entschieden (der Satz
+		// des Widerrufs, Variante fallback, sichtbar). Der Zaehler darf ihn nicht ueberschreiben,
+		// sonst behauptet der Kontingent-Kopf bei 3 von 3 eine gemerkte Frage, die es nicht gibt.
+		if ( '1' === intro.getAttribute( 'data-wi-head-lock' ) ) { return; }
+		var used = 0 === remaining;
+		var titleEl = slot.querySelector( '.wi-connect-card__alert-title' );
+		var hasTitle = !! titleEl && '' !== String( titleEl.textContent || '' ).replace( /\s+/g, '' );
+		// Im Studio druckt der Server die Zeile aus wi_agent_connect_card_line() vor die Karte.
+		// Steht sie da, ist SIE der Kopf, und der Ein-Zeiler der Karte faellt weg (sonst zweimal
+		// derselbe Satz). Die Tab-Zeile traegt dieselbe Klasse, sagt aber etwas anderes: sie ist
+		// ausgenommen. Im Mini gibt es die Zeile nicht, dort bleibt es beim Ein-Zeiler.
+		var freeLine = slot.querySelector( '.wi-agent-free-line:not(.wi-agent-tab-line)' );
+		var quotaHead = intro.querySelector( '[data-wi-head="quota"]' );
+		var fallbackHead = intro.querySelector( '[data-wi-head="fallback"]' );
+		if ( quotaHead ) { quotaHead.hidden = ! used; }
+		if ( fallbackHead ) { fallbackHead.hidden = used; }
+		intro.hidden = used ? false : ( hasTitle || !! freeLine );
+	}
+
 	function wiPlaceConnectNote() {
 		if ( 'verified' === cfg.agentState ) { return; }
-		var slot = document.getElementById( 'wi-agent-connect-card-slot' );
-		if ( ! slot || ! slot.firstElementChild ) { return; }
 		// Messung 13.11. auf /fresh: die Karte wurde als Klon in den Verlauf gehaengt und der
 		// Slot versteckt. Beim naechsten Aufbau des Verlaufs war der Klon weg, der Slot blieb
 		// versteckt, und damit war die Flaeche mit "Erneut senden" gar nicht mehr erreichbar.
 		// Die Karte bleibt jetzt im Slot, wo sie im HTML steht; sie ist Teil des Streams.
-		slot.hidden = false;
+		// §5.9, Schritt 4 (Tobias 2026-11-23): EIN Oeffner, hier ohne Fokuswechsel. Dieser Aufruf
+		// kommt beim Seitenaufbau und nach einer gehaltenen Frage, nicht von einem Klick.
+		wiOpenConnectCard( { focus: false } );
 	}
 
 	function wiConnectStatusTick() {
@@ -4426,6 +4520,22 @@
 		} ).then( function ( r ) { return r.json(); } ).then( function ( st ) {
 			if ( st && st.connected ) { wiOnConnected(); }
 		} ).catch( function () { /* still not connected */ } );
+	}
+
+	// OPTIN-45 (22.11.2026): der zweite Tab der Bestaetigungsseite fragt ueber den Speicher,
+	// ob der Chat hier noch lebt. Er schreibt `wi-agent-handover-ping` mit Token und Zeit;
+	// dieser Tab antwortet einmal mit demselben Token, solange der Ping hoechstens fuenf
+	// Sekunden alt ist. Eine alte Antwort aus einem frueheren Aufbau zaehlt damit nicht.
+	function wiHandoverAnswer( ev ) {
+		if ( ! ev || ! ev.newValue ) { return; }
+		var ping = null;
+		try { ping = JSON.parse( ev.newValue ); } catch ( e ) { return; }
+		if ( ! ping || 'undefined' === typeof ping.t || ! ping.at ) { return; }
+		if ( ( Date.now() - Number( ping.at ) ) > 5000 ) { return; }
+		try {
+			window.localStorage.setItem( 'wi-agent-handover-answer', JSON.stringify( { t: ping.t, from: 'studio', at: Date.now() } ) );
+		} catch ( e ) {}
+		wiConnectStatusTick();
 	}
 
 	function wiConnectPollStop() {
@@ -4464,7 +4574,12 @@
 		// Derselbe Browser, andere Karte: die Konto-Seite, auf der der Bestaetigungsklick landet,
 		// schreibt ein Zeichen. Das kommt hier ohne Server an, deshalb entsperrt es sofort.
 		window.addEventListener( 'storage', function ( ev ) {
-			if ( ev && 'wi-agent-unlocked' === ev.key ) { wiConnectStatusTick(); }
+			if ( ! ev ) { return; }
+			if ( 'wi-agent-unlocked' === ev.key ) { wiConnectStatusTick(); return; }
+			if ( 'wi-agent-handover-ping' === ev.key ) { wiHandoverAnswer( ev ); return; }
+			// OPTIN-47: in einem anderen Tab wurde "Continue here" geklickt. Der bisherige
+			// Besitzer gibt ab; der ankommende Tab hat den Merker noch vor sich.
+			if ( WI_TAKEOVER_KEY === ev.key ) { wiHeldTakeoverYield(); }
 		} );
 	}
 
@@ -4477,6 +4592,11 @@
 		if ( note && note.parentNode ) { note.parentNode.removeChild( note ); }
 		var slot = document.getElementById( 'wi-agent-connect-card-slot' );
 		if ( slot ) { slot.hidden = true; }
+		// §5.9, Schritt 3: mit der Karte faellt auch die Zeile, die zu ihr fuehrte.
+		var promptLines = document.querySelectorAll( '[data-wi-connect-open]' );
+		for ( var pl = 0; pl < promptLines.length; pl++ ) {
+			if ( promptLines[ pl ].parentNode ) { promptLines[ pl ].parentNode.removeChild( promptLines[ pl ] ); }
+		}
 		// 38 (Tobias 2026-11-16): die Leiste traegt heute nur die Opt-in-Karte, spaeter auch
 		// andere. Nach der Bestaetigung geht je Karte nur die Opt-in-Karte; die Leiste selbst
 		// nur, wenn danach kein Kind mehr uebrig ist. #wi-agent-rail-links liegt ausserhalb.
@@ -4521,9 +4641,23 @@
 		return !! ( el && el.firstElementChild && ! el.hidden );
 	}
 
-	// Die Karte aufdecken. Ein Ort fuer beide Wege: der Chip-Klick und die Adresse
-	// ?wi_connect=1 (wi_agent_connect_card_url()), mit der der Mini-Agent hierher fuehrt.
-	function wiOpenConnectCard() {
+	// §5.9, Schritt 3 (Tobias 2026-11-23): die Zeile ueber dem Dock steht nur, solange die Karte
+	// versteckt ist. Sichtbar ist sie nach DERSELBEN Frage wie ihr `hidden` am Slot
+	// (wiConnectCardVisible). Aufgerufen aus jedem Weg, der den Slot aufdeckt.
+	function wiSyncConnectPrompt() {
+		var lines = document.querySelectorAll( '[data-wi-connect-open]' );
+		if ( ! lines.length ) { return; }
+		var visible = wiConnectCardVisible();
+		for ( var i = 0; i < lines.length; i++ ) {
+			lines[ i ].hidden = visible;
+		}
+	}
+
+	// Die Karte aufdecken. Ein Ort fuer alle Wege: der Chip-Klick, die Adresse
+	// ?wi_connect=1 (wi_agent_connect_card_url()), die Zeile statt nichts (§5.9) und
+	// wiPlaceConnectNote(). `opts.focus === false` laesst den Fokus, wo er ist: der Aufbau
+	// soll nicht ins E-Mail-Feld springen, wenn der Host gerade tippt.
+	function wiOpenConnectCard( opts ) {
 		var cardSlot = document.getElementById( 'wi-agent-connect-card-slot' );
 		if ( ! cardSlot ) { return false; }
 		// Leerer Slot (Tobias 2026-11-10): kann vorkommen, wenn die Seite die Karte beim Aufbau
@@ -4532,9 +4666,21 @@
 		// der Host drueckte [Seite verbinden] und es passierte nichts.
 		if ( ! cardSlot.firstElementChild ) { return false; }
 		cardSlot.hidden = false;
-		var emailField = document.getElementById( 'wi-connect-card-email' );
-		if ( emailField ) {
-			try { emailField.focus(); } catch ( e ) { /* ignore */ }
+		wiSyncConnectHead();
+		wiSyncConnectPrompt();
+		// §5.9, Schritt 4 (Tobias 2026-11-23): die Felder muessen im Sichtfeld stehen, nicht
+		// hinter dem Eingabefeld (gemessen 17.11.: Slot-Unterkante 881 px, Feld ab 823 px).
+		// Ein Tick verzoegert, damit der spaetere Layout-Lauf sie nicht zurueckschiebt.
+		window.setTimeout( function () {
+			if ( 'function' === typeof scrollAgentStreamToElement ) {
+				scrollAgentStreamToElement( cardSlot, 'end' );
+			}
+		}, 0 );
+		if ( ! ( opts && opts.focus === false ) ) {
+			var emailField = document.getElementById( 'wi-connect-card-email' );
+			if ( emailField ) {
+				try { emailField.focus(); } catch ( e ) { /* ignore */ }
+			}
 		}
 		return true;
 	}
@@ -4685,27 +4831,19 @@
 		return ( parseInt( wiFreeTurns.used, 10 ) || 0 ) >= ( parseInt( wiFreeTurns.limit, 10 ) || 0 );
 	}
 
-	// Die Zeile ueber der Karte. Sie sitzt IM Slot ueber der Karte und nicht im Verlauf: ein
-	// Neuaufbau des Verlaufs (Neuladen, Verlauf vom Server) wirft sie damit nicht weg, und sie
-	// steht immer direkt ueber dem Feld, zu dem sie fuehrt.
+	// Die Karte aufdecken. Der Satz, der hier frueher stand, ist seit 21.11.2026 die erste Zeile
+	// der Karte selbst (`UI/opt-in/wi-optin-connect-card.php`); eine zweite Zeile darueber mit
+	// derselben Bitte war einer zu viel. Diese Funktion deckt den Slot nur noch auf.
 	function wiShowFreeHold() {
 		var slot = $( 'wi-agent-connect-card-slot' );
 		if ( ! slot ) { return; }
-		// Plan 39 (Tobias 2026-11-17): der Server legt denselben Satz schon in denselben Slot
-		// (`wi_agent_connect_card_line()`). Steht die Zeile da, wird ihr Wortlaut auf den Satz der
-		// vierten Frage gedreht, statt eine zweite Zeile darueber zu legen.
-		var text = cfg.freeHoldText ? String( cfg.freeHoldText ) : '';
-		var line = slot.querySelector( '.wi-agent-free-line' );
-		if ( ! line && text ) {
-			line = document.createElement( 'p' );
-			line.className = 'wi-agent-free-line';
-			slot.insertBefore( line, slot.firstChild );
-		}
-		if ( line && text ) { line.textContent = text; }
 		// Die Karte steht erst bei Frage 4 offen. Ein leerer Slot bleibt leer: dann gibt es
-		// nichts aufzudecken, und die Zeile oben sagt trotzdem, was zu tun ist.
+		// nichts aufzudecken.
 		if ( slot.firstElementChild ) {
 			slot.hidden = false;
+			wiSyncConnectHead();
+			// §5.9: die Zeile statt nichts verschwindet mit der sichtbaren Karte.
+			wiSyncConnectPrompt();
 			// Sie stand bis eben versteckt im DOM: ohne diesen Zug lag ihr Feld hinter dem
 			// Eingabefeld (gemessen 17.11.: Slot-Unterkante 881 px, Feld ab 823 px), und der
 			// Host sah die Zeile, aber nicht die Felder, zu denen sie fuehrt.
@@ -4714,8 +4852,8 @@
 			}
 		}
 		// B1 (Tobias 2026-11-16): die Startkarte gehoert nicht ueber die vierte Frage. Sie
-		// verschwindet mit der Zeile, damit der Blick von der letzten Antwort zur Zeile und
-		// zum Feld geht und nicht erst an "Was sollen wir gestalten?" vorbei.
+		// verschwindet mit der Verbinden-Karte, damit der Blick von der letzten Antwort zur
+		// Karte und ihrem Feld geht und nicht erst an "Was sollen wir gestalten?" vorbei.
 		var empty = $( 'wi-agent-empty' );
 		if ( empty ) { empty.classList.add( 'is-hidden' ); }
 	}
@@ -4724,17 +4862,51 @@
 	// Ein POST laedt die Seite neu, und Verlauf und gemerkte vierte Frage liegen im Browser.
 	// Gemessen am 16.11.: nach dem Klick stand eine NEUE Agent-Sitzung da, die vierte Frage
 	// lag in der alten. Hier bleibt die Seite stehen, die Antwort setzt den Zustand.
-	function wiConnectCardStatus( form, text ) {
+	function wiConnectCardStatus( form, text, title ) {
 		if ( ! form ) { return; }
-		var box = form.parentNode ? form.parentNode.querySelector( '.wi-connect-card__status' ) : null;
+		// 21.11.2026 (Tobias): die Antwort steht im Flex-Kasten des Formulars, direkt hinter dem
+		// Adressfeld, und nimmt eine eigene Zeile. Vorher lag sie hinter dem ganzen Formular und
+		// rutschte im Mini unter den sichtbaren Rand.
+		var box = form.querySelector( '.wi-connect-card__status' );
+		if ( ! box && form.parentNode ) {
+			box = form.parentNode.querySelector( '.wi-connect-card__status' );
+		}
 		if ( ! box ) {
 			box = document.createElement( 'p' );
-			box.className = 'wi-connect-card__status';
+			box.className = 'wi-connect-card__status wi-connect-card__alert';
 			box.setAttribute( 'role', 'status' );
-			if ( form.parentNode ) { form.parentNode.insertBefore( box, form.nextSibling ); }
+			var anchor = form.querySelector( 'input[type="email"]' );
+			if ( anchor && anchor.parentNode ) {
+				anchor.parentNode.insertBefore( box, anchor.nextSibling );
+			} else if ( form.parentNode ) {
+				form.parentNode.insertBefore( box, form.nextSibling );
+			}
 		}
-		box.textContent = String( text || '' );
-		if ( ! text ) { return; }
+		// 21.11.2026 (Tobias): EINE Antwort, neutral, nie rot, ohne Admin-Satz. Der Satz steht
+		// im Span, der Titel davor als eigener Span. Beide kommen vom Server (`message` und
+		// `title` im JSON, dieselbe Quelle wie die PHP-Vorlage), damit ein Neuladen und die
+		// Antwort ohne Neuladen denselben Wortlaut tragen.
+		var span = box.querySelector( '.wi-connect-card__alert-text' );
+		if ( ! span ) {
+			box.textContent = '';
+			span = document.createElement( 'span' );
+			span.className = 'wi-connect-card__alert-text';
+			box.appendChild( span );
+		}
+		var titleEl = box.querySelector( '.wi-connect-card__alert-title' );
+		if ( title ) {
+			if ( ! titleEl ) {
+				titleEl = document.createElement( 'span' );
+				titleEl.className = 'wi-connect-card__alert-title';
+				box.insertBefore( titleEl, box.firstChild );
+			}
+			titleEl.textContent = String( title );
+		} else if ( titleEl && titleEl.parentNode ) {
+			titleEl.parentNode.removeChild( titleEl );
+		}
+		span.textContent = String( text || '' );
+		box.setAttribute( 'role', 'status' );
+		if ( ! text && ! title ) { return; }
 		// Der Satz muss sichtbar sein (gemessen 16.11.: die Karte steht am Ende des Streams
 		// und ihr unterer Teil lag hinter dem Eingabefeld, der Host sah die Bestaetigung nicht).
 		if ( typeof scrollAgentStreamToElement === 'function' ) {
@@ -4755,6 +4927,11 @@
 	}
 
 	function wiSubmitConnectCard( form, ev ) {
+		// A3 (Tobias 2026-11-23): der Rueckweg im Widerruf ist ein VOLLER POST. Er schreibt die
+		// zwei Freigaben und springt in dieselbe Flaeche zurueck; die Karte ist danach weg, weil
+		// der Server `verified` liest. Ein JSON-Weg muesste die Karte danach von Hand schliessen
+		// und den Chat freigeben, also eine zweite Wahrheit neben dem Server.
+		if ( form && form.getAttribute && form.getAttribute( 'data-wi-consent' ) === '1' ) { return; }
 		if ( ev ) { ev.preventDefault(); }
 		if ( ! form || form.dataset.wiSending === '1' ) { return; }
 		form.dataset.wiSending = '1';
@@ -4795,7 +4972,7 @@
 			form.dataset.wiSending = '';
 			if ( btn ) { btn.disabled = false; }
 			// Den Satz nennt der Server, dieselbe Quelle wie beim Neuladen.
-			wiConnectCardStatus( form, ( res && res.message ) ? res.message : '' );
+			wiConnectCardStatus( form, ( res && res.message ) ? res.message : '', ( res && res.title ) ? res.title : '' );
 			// Entscheidung B (21.11.2026): scheitert die Adresse an der Wegwerf-Liste, deckt
 			// der Server den Haken "trotzdem fortsetzen" auf. Jeder andere Status versteckt
 			// ihn wieder, damit er kein Dauerangebot wird.
@@ -4804,9 +4981,21 @@
 				overrideRow.hidden = 'disposable_domain' !== String( ( res && res.status ) || '' );
 			}
 			// Plan 41f (Tobias 2026-11-17): ab dem ersten Absenden heisst derselbe Knopf
-			// "Resend confirmation email". Das Etikett entscheidet der Server (res.button),
+			// "Resend confirmation email". Das Etikett entscheidet der Server (res.label),
 			// damit es nach einem Neuladen dasselbe sagt. Ein Fehlschlag laesst es stehen.
-			if ( btn && res && res.button ) { btn.textContent = String( res.button ); }
+			// 22.11.2026 (OPTIN-39): `label` ist der Name (first/same/new), `button` sein Text.
+			// `reference` und die Grundform kommen aus derselben Funktion wie Karte und Panel;
+			// `data-wi-address` ist die gemerkte Adresse, nie der Feldwert.
+			if ( btn && res && 'undefined' !== typeof res.reference ) { btn.setAttribute( 'data-wi-address', String( res.reference ) ); }
+			if ( btn && res && res.base ) {
+				var baseText = btn.getAttribute( 'data-wi-label-' + String( res.base ) ) || '';
+				if ( baseText ) { btn.setAttribute( 'data-wi-label-base', baseText ); }
+			}
+			if ( btn && res && res.label ) {
+				var labelText = btn.getAttribute( 'data-wi-label-' + String( res.label ) ) || '';
+				if ( ! labelText ) { labelText = res.button ? String( res.button ) : ''; }
+				if ( labelText ) { btn.textContent = labelText; }
+			} else if ( btn && res && res.button ) { btn.textContent = String( res.button ); }
 			if ( res && res.email ) {
 				var emailField = document.getElementById( 'wi-connect-card-email' );
 				if ( emailField && ! emailField.value ) { emailField.value = String( res.email ); }
@@ -4827,11 +5016,20 @@
 			if ( btn ) { btn.disabled = false; }
 			// Ein Fehlschlag wird in der Karte genannt, nicht verschwiegen: der Host soll
 			// wissen, dass die Adresse nicht eingetragen wurde, und es noch einmal versuchen.
-			wiConnectCardStatus( form, ( cfg.i18n && cfg.i18n.connectCardFailed ) ? cfg.i18n.connectCardFailed : 'We could not connect that email right now. Please try again.' );
+			wiConnectCardStatus( form, ( cfg.i18n && cfg.i18n.connectCardFailed ) ? cfg.i18n.connectCardFailed : 'We could not connect that email right now. Please try again.', '' );
 		} );
 	}
 
 	function wiWireConnectCard() {
+		// §5.9, Schritt 3 (Tobias 2026-11-23): die Zeile statt nichts oeffnet die Karte ueber
+		// denselben Oeffner wie der Chip. Ein Zuhoerer am Dokument, damit ein zweiter Aufbau der
+		// Zeile keinen zweiten braucht.
+		document.addEventListener( 'click', function ( ev ) {
+			var opener = ( ev.target && ev.target.closest ) ? ev.target.closest( '[data-wi-connect-open]' ) : null;
+			if ( ! opener ) { return; }
+			ev.preventDefault();
+			wiOpenConnectCard();
+		} );
 		document.addEventListener( 'submit', function ( ev ) {
 			var form = ev.target;
 			if ( ! form || ! form.classList || ! form.classList.contains( 'wi-connect-card__form' ) ) { return; }
@@ -4839,6 +5037,63 @@
 			if ( ! slot || ! slot.contains( form ) ) { return; }
 			wiSubmitConnectCard( form, ev );
 		}, true );
+		// 22.11.2026 (OPTIN-39): beim Tippen das Etikett nachziehen, aber nicht rechnen. Der
+		// Server hat `data-wi-address` (die gemerkte Adresse) und `data-wi-label-base` gesetzt;
+		// `new` gilt nur, wenn das Feld davon abweicht. Dieselbe Regel wie im Panel und im Mini.
+		document.addEventListener( 'input', function ( ev ) {
+			var field = ev.target;
+			if ( ! field || ! field.type || 'email' !== field.type ) { return; }
+			var form = field.form;
+			if ( ! form || ! form.classList || ! form.classList.contains( 'wi-connect-card__form' ) ) { return; }
+			var slot = document.getElementById( 'wi-agent-connect-card-slot' );
+			if ( ! slot || ! slot.contains( form ) ) { return; }
+			wiSyncConnectLabel( form );
+		}, true );
+		// A3b (Tobias 2026-11-23): der Pflicht-Haken traegt den Stern, der Knopf bleibt grau, bis
+		// er sitzt. Der Server entscheidet weiter die Pflicht; das Skript nimmt nur den toten
+		// Klick weg. Ohne JavaScript bleibt der Knopf offen und der Satz kommt wie bisher.
+		document.addEventListener( 'change', function ( ev ) {
+			var box = ev.target;
+			if ( ! box || 'checkbox' !== box.type ) { return; }
+			var form = box.form;
+			if ( ! form || ! form.classList || ! form.classList.contains( 'wi-connect-card__form' ) ) { return; }
+			var slot = document.getElementById( 'wi-agent-connect-card-slot' );
+			if ( ! slot || ! slot.contains( form ) ) { return; }
+			wiSyncConnectConsent( form );
+		}, true );
+		wiSyncConnectConsent();
+	}
+
+	// Ein Pflicht-Haken, ein Knopf, ein Hinweis. Karte und Mini binden je ihre eigene Karte
+	// (OPTIN-43), die Regel ist dieselbe: `data-wi-required="1"` am Kaestchen, sonst nichts.
+	function wiSyncConnectConsent( form ) {
+		var slot = document.getElementById( 'wi-agent-connect-card-slot' );
+		if ( ! slot ) { return; }
+		var forms = form ? [ form ] : slot.querySelectorAll( '.wi-connect-card__form' );
+		Array.prototype.forEach.call( forms, function ( f ) {
+			var reqs = f.querySelectorAll( 'input[data-wi-required="1"]' );
+			if ( ! reqs.length ) { return; }
+			var ready = true;
+			Array.prototype.forEach.call( reqs, function ( r ) {
+				if ( ! r.checked ) { ready = false; }
+			} );
+			var btn = f.querySelector( 'button[type="submit"]' );
+			if ( btn ) { btn.disabled = ! ready; }
+			var hint = f.querySelector( '[data-wi-req-hint]' );
+			if ( hint ) { hint.hidden = !! ready; }
+		} );
+	}
+
+	function wiSyncConnectLabel( form ) {
+		var btn = form.querySelector( 'button[type="submit"]' );
+		var field = form.querySelector( 'input[type="email"]' );
+		if ( ! btn || ! field ) { return; }
+		var base = btn.getAttribute( 'data-wi-label-base' ) || '';
+		var fresh = btn.getAttribute( 'data-wi-label-new' ) || '';
+		var known = ( btn.getAttribute( 'data-wi-address' ) || '' ).trim().toLowerCase();
+		var typed = ( field.value || '' ).trim().toLowerCase();
+		var label = ( known && typed && typed !== known ) ? fresh : base;
+		if ( label ) { btn.textContent = label; }
 	}
 
 	// Die vierte Frage merken: sie steht als Blase im Verlauf, geht aber nicht an den Relay.
@@ -4890,6 +5145,15 @@
 	var WI_HELD_SENT_LINE_MS = 120000;
 	var WI_BRIDGE_MSG_KEY = 'wiAgentHeldTurnMsg_u' + ( cfg.userId || 0 );
 	var WI_HELD_BRIDGE_TTL_MS = 2 * 60 * 60 * 1000;
+	// OPTIN-47 (Tobias 2026-11-22): "Continue here" auf der Uebergabeseite schreibt diesen
+	// Merker mit der Zeit des Klicks. Der ankommende Tab liest ihn beim Aufbau und wird damit
+	// Besitzer der gehaltenen Frage. Nur ein frischer Merker zieht, und der Verbraucher nimmt
+	// ihn beim Lesen weg: ein Neuladen loest ihn kein zweites Mal aus.
+	var WI_TAKEOVER_KEY = 'wi-agent-takeover';
+	var WI_TAKEOVER_FRESH_MS = 10000;
+	// Steht, sobald ein anderer Tab per "Continue here" uebernommen hat. Der bisherige Besitzer
+	// antwortet dann auf keinen Anspruch mehr und laesst seine Frage fallen.
+	var wiHeldGivenUp = false;
 	var wiBridgeTabId = 't' + Date.now().toString( 36 ) + Math.random().toString( 36 ).slice( 2, 8 );
 	var wiBridgeStarted = false;
 	var wiBridgeChannel = null;
@@ -5025,9 +5289,47 @@
 		};
 	}
 
+	// OPTIN-47 (Tobias 2026-11-22): der Weg von "Continue here" in den Besitz.
+	//
+	// Der Merker der Uebergabeseite sagt: dieser Tab hat gerade geklickt. Damit ist er der
+	// Besitzer. Er liest die gehaltene Frage aus dem gemeinsamen Signal, weil der alte Tab sie
+	// in seinem sessionStorage hatte und sie beim Abgeben fallen gelassen hat. Danach geht
+	// genau der Weg, den jeder Besitzer geht: verbunden wird gesendet, sonst steht die Karte.
+	function wiTakeoverConsume() {
+		var raw = wiLocalGetRaw( WI_TAKEOVER_KEY );
+		if ( ! raw ) { return false; }
+		// Einmal gelesen heisst verbraucht: der Merker faellt hier weg, nicht erst nach dem
+		// Senden. Ein Neuladen findet ihn nicht mehr.
+		wiLocalDropRaw( WI_TAKEOVER_KEY );
+		var data = null;
+		try { data = JSON.parse( raw ); } catch ( e ) { data = null; }
+		var at = ( data && data.at ) ? parseInt( data.at, 10 ) : 0;
+		return !! ( at && ( Date.now() - at ) <= WI_TAKEOVER_FRESH_MS );
+	}
+	function wiHeldTakeoverStart() {
+		var sig = wiHeldSignalRead();
+		// Ohne gehaltene Frage gibt es nichts zu uebernehmen.
+		if ( ! sig || ! sig.message ) { return; }
+		// Die Frage gehoert ab jetzt diesem Tab. Der alte Tab hat sie beim Abgeben fallen
+		// gelassen, deshalb liegt sie in genau einem Tab.
+		wiSessionSetRaw( WI_HELD_TURN_KEY, JSON.stringify( { message: String( sig.message ), at: Date.now() } ) );
+		wiResumeHeldTurn();
+	}
+	// Der bisherige Besitzer gibt ab: keine Antwort auf einen Anspruch mehr, und die Zeile
+	// sagt, dass der Chat im anderen Tab weitergeht. Seine Frage faellt hier weg, damit ein
+	// Neuladen dieses Tabs sie nicht ein zweites Mal schickt.
+	function wiHeldTakeoverYield() {
+		if ( wiHeldGivenUp || ! wiReadHeldTurn() ) { return; }
+		wiHeldGivenUp = true;
+		wiSessionDropRaw( WI_HELD_TURN_KEY );
+		wiShowTabLine();
+	}
+
 	// Der Besitzer: er haelt die Frage in seinem sessionStorage.
 	function wiHeldBridgeClaim( msg ) {
 		if ( ! msg || 'claim' !== msg.type ) { return; }
+		// Hat ein anderer Tab per "Continue here" uebernommen, gibt dieser hier nicht mehr ab.
+		if ( wiHeldGivenUp ) { return; }
 		var held = wiReadHeldTurn();
 		if ( ! held ) { return; }
 		wiBridgePost( { type: 'owner', to: msg.from } );
@@ -5052,6 +5354,9 @@
 		// Dieser Tab hat die Frage selbst geschickt (Neuladen nach dem Senden): keine Zeile,
 		// die auf einen anderen Tab verweist.
 		if ( wiHeldSentByThisTab() ) { return; }
+		// OPTIN-47: kam dieser Tab ueber "Continue here", ist er der Besitzer. Der Merker ist
+		// dabei verbraucht, damit ein Neuladen ihn nicht ein zweites Mal ausloest.
+		if ( wiTakeoverConsume() ) { wiHeldTakeoverStart(); return; }
 		// Ein ANDERER Tab hat sie gerade geschickt, waehrend diese Seite aufgebaut wurde (der
 		// Besitzer erfaehrt es ueber das Zeichen der Konto-Seite und sendet vor unserem
 		// Anspruch). Dann ist die Frage unterwegs, und hier steht die Zeile.
@@ -5128,18 +5433,12 @@
 			line = document.createElement( 'p' );
 			line.className = 'wi-agent-free-line wi-agent-tab-line';
 			line.appendChild( document.createTextNode( wiTabLineText() ) );
-			var btn = document.createElement( 'button' );
-			btn.type = 'button';
-			btn.className = 'wi-agent-version-chip';
-			btn.style.marginLeft = '8px';
-			btn.style.cursor = 'pointer';
-			btn.style.fontFamily = 'inherit';
-			btn.textContent = wiTabLineButtonText();
-			btn.addEventListener( 'click', wiTabLineGoToChat );
-			line.appendChild( btn );
 			slot.insertBefore( line, slot.firstChild );
 		}
 		slot.hidden = false;
+		wiSyncConnectHead();
+		// §5.9: der Slot ist jetzt offen, die Zeile statt nichts faellt mit ihm weg.
+		wiSyncConnectPrompt();
 		var empty = $( 'wi-agent-empty' );
 		if ( empty ) { empty.classList.add( 'is-hidden' ); }
 		if ( typeof scrollAgentStreamToElement === 'function' ) {
@@ -5150,18 +5449,6 @@
 	// Sprachdatei; der Ersatztext hier ist derselbe msgid, nie eine zweite Fassung.
 	function wiTabLineText() {
 		return ( cfg.i18n && cfg.i18n.tabLineText ) ? String( cfg.i18n.tabLineText ) : 'Nothing lost, your chat and question four wait in the first tab.';
-	}
-	function wiTabLineButtonText() {
-		return ( cfg.i18n && cfg.i18n.tabLineButton ) ? String( cfg.i18n.tabLineButton ) : 'Pick up';
-	}
-	// "Pick up": der Tab schliesst sich, wenn der Browser es erlaubt (aus einem Mailprogramm
-	// geoeffnet darf er es oft nicht). Bleibt er stehen, ist das Feld hier das Ziel.
-	function wiTabLineGoToChat() {
-		try { window.close(); } catch ( e ) {}
-		window.setTimeout( function () {
-			var ta = $( 'wi-agent-intent' );
-			if ( ta ) { try { ta.focus(); } catch ( e ) {} }
-		}, 250 );
 	}
 
 	// Die gemerkte Frage lesen. null = keine gemerkt (oder der Eintrag ist unlesbar).
@@ -5382,8 +5669,52 @@
 		wrap.appendChild( document.createTextNode( token ) );
 		return wrap;
 	}
+	// #Links (Nachtrag 2026-11-21, Gegenpruefung): EIN Helfer baut jeden Link im Studio-Chat.
+	// Dieselbe Regel wie im Mini (feaLink): neuer Tab, kein window.opener, Text statt HTML.
+	// Die zwei Tueren bleiben getrennte Dateien, ihr Verhalten ist gleich und wird von EINEM
+	// gemeinsamen Fall geprueft (scripts/wi-agent-link-render-test.js).
+	function wiAgentLink( href, label, className ) {
+		var a = document.createElement( 'a' );
+		a.className = className || 'wi-agent-link';
+		a.href = String( href );
+		a.target = '_blank';
+		a.rel = 'noopener noreferrer';
+		a.textContent = ( label != null && label !== '' ) ? String( label ) : String( href );
+		return a;
+	}
+	function wiAgentLinkIsSafe( href ) {
+		// #Links (Stufe 12, Gegenpruefung 2026-11-21): dieselbe Regel wie im Mini-Chat und wie
+		// serverseitig in wi_agent_link_is_safe_url — https, eigene Installation oder die eine
+		// Preis-Adresse. Die Liste kommt aus PHP (wiAgent.linkPrefixes). Ein fremder oder
+		// unsicherer Treffer aus dem Modelltext bleibt Text, kein Klick.
+		var url = String( href || '' );
+		if ( url.indexOf( 'https://' ) !== 0 ) {
+			return false;
+		}
+		if ( /[\s<>"']/.test( url ) ) {
+			return false;
+		}
+		var prefixes = [];
+		if ( typeof window !== 'undefined' && window.wiAgent && window.wiAgent.linkPrefixes && window.wiAgent.linkPrefixes.length ) {
+			prefixes = window.wiAgent.linkPrefixes;
+		} else if ( typeof location !== 'undefined' && location.origin ) {
+			prefixes = [ location.origin + '/' ];
+		}
+		prefixes = prefixes.concat( [ 'https://webinarignition.com/?' ] );
+		for ( var i = 0; i < prefixes.length; i++ ) {
+			var prefix = String( prefixes[ i ] || '' );
+			if ( prefix !== '' && url.indexOf( prefix ) === 0 ) {
+				return true;
+			}
+		}
+		return false;
+	}
 	function appendInlineFormattedLine( parent, line ) {
-		var re = /\*\*([^*]+)\*\*|(^|[\s(:"'])#([0-9a-fA-F]{6})(?![0-9a-fA-F])/g;
+		// #Links (Nachtrag 2026-11-21): neben **fett** und #RRGGBB werden jetzt auch
+		// [Text](url) und nackte http(s)-Adressen echte Links. Ein Satzzeichen direkt hinter
+		// der Adresse gehoert zum Satz, nicht zur Adresse. Gleiche Regel wie feaAppendText im
+		// Mini; die zwei Tueren sind getrennte Dateien mit gleichem Verhalten.
+		var re = /\*\*([^*]+)\*\*|(^|[\s(:"'])#([0-9a-fA-F]{6})(?![0-9a-fA-F])|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"']+)/g;
 		var lastIndex = 0;
 		var m;
 		var any = false;
@@ -5396,6 +5727,27 @@
 				var strong = document.createElement( 'strong' );
 				strong.appendChild( document.createTextNode( m[ 1 ] ) );
 				parent.appendChild( strong );
+			} else if ( m[ 5 ] !== undefined ) {
+				if ( wiAgentLinkIsSafe( m[ 5 ] ) ) {
+					parent.appendChild( wiAgentLink( m[ 5 ], m[ 4 ] ) );
+				} else {
+					parent.appendChild( document.createTextNode( m[ 0 ] ) );
+				}
+			} else if ( m[ 6 ] !== undefined ) {
+				var href = m[ 6 ];
+				var tail = '';
+				while ( href.length > 1 && /[.,;:!?)\]]$/.test( href ) ) {
+					tail = href.slice( -1 ) + tail;
+					href = href.slice( 0, -1 );
+				}
+				if ( ! wiAgentLinkIsSafe( href ) ) {
+					parent.appendChild( document.createTextNode( m[ 0 ] ) );
+				} else {
+					parent.appendChild( wiAgentLink( href ) );
+					if ( tail !== '' ) {
+						parent.appendChild( document.createTextNode( tail ) );
+					}
+				}
 			} else {
 				if ( m[ 2 ] ) {
 					parent.appendChild( document.createTextNode( m[ 2 ] ) );
@@ -6756,7 +7108,8 @@
 		// nicht von einem spaeteren Ziel-Wechsel wieder ueberschrieben werden. Der Rest dieser
 		// Funktion laeuft weiter, die Start-Flaeche haengt daran.
 		if ( wiVersionBlocking ) {
-			ta.placeholder = wiVersionBlockText();
+			var blockedText = wiVersionBlockText( wiVersionBlockNotice );
+			if ( blockedText ) { ta.placeholder = blockedText; }
 		} else if ( effectiveSessionWebinarId() > 0 || sessionDraftTitle() ) {
 			ta.placeholder = cfg.i18n.placeholderImprove || ta.placeholder;
 		} else {
@@ -7307,6 +7660,116 @@
 		return true;
 	}
 
+	// #Uebergabe (Stueck 7, 2026-11-21): ?wi_task=<schluessel> kommt vom Studio-Knopf des
+	// Mini-Agenten (res.studio.url). Der Schluessel traegt den letzten Stand des Chats und wird
+	// GENAU EINMAL eingeloest (POST wi/v1/agent/task-take). Danach steht der Text im Feld und
+	// geht einmal raus; die Adresse verliert wi_task, damit ein Neuladen nichts doppelt sendet.
+	// wi_start bleibt stehen: es seedet die Kampagne wie bisher (wiSeedStartWebinarFromUrl).
+	var wiTaskTakeStarted = false;
+	function wiConsumeTaskUrlParam() {
+		try {
+			var url = new URL( window.location.href );
+			if ( ! url.searchParams.has( 'wi_task' ) ) { return; }
+			url.searchParams.delete( 'wi_task' );
+			var qs = url.searchParams.toString();
+			window.history.replaceState( null, '', url.pathname + ( qs ? '?' + qs : '' ) + url.hash );
+		} catch ( eTaskConsume ) { /* ignore */ }
+	}
+	function wiTaskNoticeText( key, fallback ) {
+		return ( cfg.i18n && cfg.i18n[ key ] ) ? cfg.i18n[ key ] : fallback;
+	}
+	// #Uebergabe (Nachtrag 2026-11-21, Gegenpruefung): EINE Stelle entscheidet den Satz aus dem
+	// Grund des Servers (invalid | expired | user_mismatch). Ohne Grund ist es ein Netzfehler,
+	// nicht "abgelaufen", und ein fremdes Konto ist auch keins.
+	function wiTaskFailureKey( code ) {
+		code = code ? String( code ) : '';
+		if ( 'user_mismatch' === code ) { return 'taskForeignAccount'; }
+		if ( 'expired' === code || 'invalid' === code ) { return 'taskExpired'; }
+		return 'taskOffline';
+	}
+	function wiTaskNotice( text ) {
+		// KEIN leerer Studio-Start und kein automatisches Senden: nur diese eine Zeile. Sie
+		// wartet, bis der Verlauf-Restore durch ist, sonst wuerde ein Neuaufbau des Threads sie
+		// wieder wegnehmen.
+		var tries = 0;
+		var show = function () {
+			tries++;
+			if ( ! wiSessionRestorePending ) {
+				appendChatMessage( 'agent', text );
+				return;
+			}
+			if ( tries < 20 ) {
+				setTimeout( show, 250 );
+			}
+		};
+		show();
+	}
+	function wiTaskFailureNotice( err ) {
+		var key = wiTaskFailureKey( err && err.code ? err.code : '' );
+		var fallback = {
+			taskExpired: 'The hand-over has expired or was already used. Please write your last request again.',
+			taskForeignAccount: 'This hand-over belongs to a different account. Nothing was sent.',
+			taskOffline: 'The connection failed, so the hand-over was not taken. Nothing was sent. Please write your last request again.'
+		};
+		wiTaskNotice( wiTaskNoticeText( key, fallback[ key ] ) );
+	}
+	function wiSendSeededTaskOnce() {
+		var tries = 0;
+		var attempt = function () {
+			tries++;
+			if ( ! wiSessionRestorePending && wiFluidChatOn() && ! wiAgentBusy() ) {
+				var ta = $( 'wi-agent-intent' );
+				var text = ( ta && ta.value || '' ).replace( /^\s+|\s+$/g, '' );
+				if ( text ) {
+					// Derselbe Sendeweg wie Enter und der Senden-Pfeil — nichts neu gebaut.
+					doChatTurn( text );
+				}
+				return;
+			}
+			if ( tries < 20 ) {
+				setTimeout( attempt, 250 );
+			}
+		};
+		attempt();
+	}
+	function wiSeedTaskFromUrl() {
+		if ( wiTaskTakeStarted ) { return false; }
+		var key = '';
+		try {
+			var p = new URLSearchParams( window.location.search );
+			key = ( p.get( 'wi_task' ) || '' ).replace( /\s+/g, '' );
+		} catch ( eTaskUrl ) {
+			key = '';
+		}
+		if ( ! key ) { return false; }
+		wiTaskTakeStarted = true;
+		// Adresse zuerst bereinigen: ein zweiter Lauf (F5) findet den Schluessel nicht mehr.
+		wiConsumeTaskUrlParam();
+		if ( ! /^[a-f0-9]{32}$/.test( key ) ) {
+			wiTaskFailureNotice( { code: 'invalid' } );
+			return true;
+		}
+		api( '/task-take', 'POST', { key: key } ).then( function ( data ) {
+			var ta = $( 'wi-agent-intent' );
+			if ( ! data || true !== data.ok || ! data.text || ! ta ) {
+				wiTaskFailureNotice( { code: ( data && data.reason ) ? data.reason : '' } );
+				return;
+			}
+			// value only — never HTML, so the carried sentence cannot inject markup.
+			ta.value = String( data.text );
+			wiFirstIdeaApplied = true;
+			autoGrowIntent( ta );
+			wiSyncSendBtn();
+			syncWorkflowSteps();
+			scheduleSaveSession();
+			ta.focus( { preventScroll: true } );
+			wiSendSeededTaskOnce();
+		} ).catch( function ( err ) {
+			wiTaskFailureNotice( err );
+		} );
+		return true;
+	}
+
 	// #A1293: fluid chat layer — one small /agent/chat turn per message, rendered in the existing
 	// thread with clickable option chips. Reuses consent, api(), abort, upsertUserPreviewMessage.
 	var wiFluidFacts = {}, wiFluidRecent = [];
@@ -7627,15 +8090,8 @@
 				}
 			} );
 			html += '</div>';
-			// Regel 2: a multi group cannot auto-advance on a single click like a radio pick — nobody
-			// knows when the host is done ticking boxes. It gets its own gated confirm button under the
-			// options; clicking it locks the group (Regel 3, wiBindAskGroups) and counts it as answered
-			// for the shared "Continue" gate below.
-			if ( g.multi ) {
-				html += '<p class="wi-agent-ask-group-footer">' +
-					'<button type="button" class="button wi-agent-ask-group-confirm" data-group="' + gi + '" disabled>' +
-					esc( cfg.i18n.askConfirmSelection || 'Confirm selection' ) + '</button></p>';
-			}
+			// No per-group confirm button: a checkbox group counts as answered as soon as one box
+			// sits (Regel 2/3, Tobias 2026-11-23), and stays freely editable until "Continue".
 			html += '</div>';
 		} );
 		return html;
@@ -7679,10 +8135,8 @@
 			return ok;
 		}
 		function groupComplete( gEl, g ) {
-			// Regel 2/3: a multi (checkbox) group only counts as answered once its own confirm button
-			// locked it — that explicit "I'm done picking" click is the signal a single radio click
-			// gives for free, and the same flag freezes the group (see confirm handler below).
-			if ( g.multi ) { return 'confirmed' === gEl.getAttribute( 'data-ask-state' ); }
+			// Jede Gruppe misst gleich: mindestens eine Wahl, Freitext gefuellt, wenn er gewaehlt ist.
+			// Kein Gruppen-Confirm, keine Sperre (Tobias 2026-11-23).
 			return optionsAnswered( gEl, g );
 		}
 		function syncSubmit() {
@@ -7714,35 +8168,6 @@
 		} );
 		syncTextVisibility();
 		syncSubmit();
-
-		// Regel 2/3: each multi group's own confirm button — disabled until >= 1 box is checked (plus
-		// any picked free-text option filled in). Clicking it never calls onSubmit()/doChatTurn(); it
-		// only locks THIS group (frozen, selection stays visible per Regel 3) and re-checks the shared
-		// "Continue" gate, exactly like completing a radio group already does.
-		groupEls.forEach( function ( gEl, gi ) {
-			var g = groups[ gi ];
-			if ( ! g.multi ) { return; }
-			var confirmBtn = gEl.querySelector( '.wi-agent-ask-group-confirm' );
-			if ( ! confirmBtn ) { return; }
-			function syncGroupConfirm() {
-				if ( 'confirmed' === gEl.getAttribute( 'data-ask-state' ) ) { return; }
-				confirmBtn.disabled = ! optionsAnswered( gEl, g );
-			}
-			gEl.querySelectorAll( 'input[type="checkbox"]' ).forEach( function ( inp ) {
-				inp.addEventListener( 'change', syncGroupConfirm );
-			} );
-			gEl.querySelectorAll( '.wi-agent-ask-option-input' ).forEach( function ( ta ) {
-				ta.addEventListener( 'input', syncGroupConfirm );
-			} );
-			syncGroupConfirm();
-			confirmBtn.addEventListener( 'click', function () {
-				if ( confirmBtn.disabled ) { return; }
-				gEl.setAttribute( 'data-ask-state', 'confirmed' );
-				gEl.querySelectorAll( 'input' ).forEach( function ( inp ) { inp.disabled = true; } );
-				confirmBtn.disabled = true;
-				syncSubmit();
-			} );
-		} );
 
 		if ( submitBtn ) {
 			submitBtn.addEventListener( 'click', function () {
@@ -7992,9 +8417,16 @@
 						wiAppendReplyDetails( thread.lastElementChild, res );
 						// Der Hinweis des Relays (update/connect/license) gehoert unter diese Blase.
 						wiAppendVersionChips( thread.lastElementChild, res.relay_notice );
+						// #Links (Nachtrag 2026-11-21): Link-Zeile und Studio-Knopf aus der Antwort.
+						wiAppendResultLinks( thread.lastElementChild, res );
 						// OPTIN-35: der Stand des Zaehlers reist mit jeder Antwort mit. Er
 						// entscheidet, ob die NAECHSTE Frage gehalten wird, nicht diese.
-						if ( res.free_turns ) { wiFreeTurns = res.free_turns; }
+						if ( res.free_turns ) {
+							wiFreeTurns = res.free_turns;
+							// 21.11.2026: der Zaehler aendert sich auch bei offener Karte, etwa wenn das
+							// 24-Stunden-Fenster ablaeuft. Ohne diesen Zug bliebe der Kopf beim alten Stand.
+							wiSyncConnectHead();
+						}
 						// Sperre (Tobias 2026-11-09): kommt der Hinweis mit der Antwort, gilt sie
 						// ab jetzt auch hier, nicht nur beim Banner oben.
 						wiApplyVersionBlock( res.relay_notice );
@@ -12251,6 +12683,7 @@
 			wiMicMenuCheckmarks();
 			wiMicMenuOpenMethod( micMethodPreference() );
 			wiMicMenuOpenPanel( true );
+			wiMicApplyVoiceGuide();
 		}
 	}
 	function initMicLangMenu() {
@@ -12302,6 +12735,7 @@
 			}
 		} );
 		wiMicMenuCheckmarks();
+		wiMicApplyVoiceGuide();
 	}
 
 	// Option A (Tobias 2026-09-10): "Auto" must use the HOST's own language for the live
@@ -12723,118 +13157,32 @@
 			return !! ( navigator.brave && navigator.brave.isBrave );
 		} catch ( e ) { return false; }
 	}
-	function wiLiveDictationUnavailableHint() {
-		var recommend = wiMicRecommendedBrowserLabel( wiMicDetectPlatform() );
-		if ( wiIsBraveBrowser() ) {
-			return ( cfg.i18n.micNoLiveBrave || 'Want to see your words while you talk? Open this page in %s instead. It is built in there. Brave blocks it here, so we write it down once you stop, and that stays on your device.' ).replace( '%s', recommend );
-		}
-		return ( cfg.i18n.micNoLiveGeneric || 'Want to see your words while you talk? Open this page in %s instead. It is built in there. Not available in this browser, so we write it down once you stop, and that stays on your device.' ).replace( '%s', recommend );
-	}
-
-	// Detect the current browser so the "can't do this" message names only the
-	// browser the host is actually using — not a list of every browser that fails.
-	// Order matters: several browsers report as Chrome in the user agent, so the
-	// distinctive signal (Brave API, Opera brand/token, Edge token) must be checked
-	// before the generic Chrome/Safari fallback.
-	function wiMicDetectBrowser() {
-		try {
-			if ( wiIsBraveBrowser() ) {
-				return 'brave';
-			}
-			var ua = navigator.userAgent || '';
-			var brands = ( navigator.userAgentData && navigator.userAgentData.brands ) || [];
-			var i;
-			for ( i = 0; i < brands.length; i++ ) {
-				if ( brands[ i ] && /Opera/i.test( brands[ i ].brand || '' ) ) {
-					return 'opera';
-				}
-			}
-			if ( /OPR\//.test( ua ) ) {
-				return 'opera';
-			}
-			if ( /Edg\//.test( ua ) ) {
-				return 'edge';
-			}
-			if ( /Firefox\//.test( ua ) ) {
-				return 'firefox';
-			}
-			if ( /Safari\//.test( ua ) && ! /Chrome\//.test( ua ) && ! /Chromium\//.test( ua ) ) {
-				return 'safari';
-			}
-			if ( /Chrome\//.test( ua ) || /Chromium\//.test( ua ) ) {
-				return 'chrome';
-			}
-		} catch ( e ) { /* ignore */ }
-		return 'unknown';
-	}
-
-	// Detect the host's operating system so the fallback hint can name a browser
-	// that is actually installed there. Safari does not exist on Windows/Android/Linux,
-	// so recommending it there sends the host nowhere. iPadOS reports itself as "Mac" in
-	// navigator.platform, so a touch-capable "Mac" is treated as iPad instead.
-	function wiMicDetectPlatform() {
-		try {
-			var uaData = navigator.userAgentData;
-			var platform = String( ( uaData && uaData.platform ) || navigator.platform || '' );
-			var ua = navigator.userAgent || '';
-			var touchMac = /Mac/i.test( platform ) && navigator.maxTouchPoints && navigator.maxTouchPoints > 1;
-			if ( /iPhone|iPod|iPad/i.test( ua ) || touchMac ) {
-				return 'ios';
-			}
-			if ( /Android/i.test( ua ) ) {
-				return 'android';
-			}
-			if ( /Win/i.test( platform ) ) {
-				return 'windows';
-			}
-			if ( /Mac/i.test( platform ) ) {
-				return 'mac';
-			}
-			if ( /Linux/i.test( platform ) ) {
-				return 'linux';
-			}
-		} catch ( e ) { /* ignore */ }
-		return 'unknown';
-	}
-
-	// Name the browser the host most likely already has for this platform — one
-	// primary pick, at most one alternative, never a roll call of every browser.
-	function wiMicRecommendedBrowserLabel( platform ) {
-		if ( 'mac' === platform ) { return 'Safari'; }
-		if ( 'windows' === platform ) { return 'Edge'; }
-		if ( 'ios' === platform ) { return 'Safari'; }
-		if ( 'android' === platform ) { return 'Chrome'; }
-		return 'Chrome or Edge';
-	}
-
-	// One message, matched to the browser the host is actually on — never a roll call
-	// of every browser that does or does not support this. Chrome/Edge/Safari normally
-	// support live text, so a failure there is a transient hiccup (micNetwork); Brave,
-	// Opera and Firefox leave it out by design and get their own explanation, leading
-	// with what the host wants (seeing words appear live) and naming only a browser
-	// that actually exists on their platform (Safari is not on Windows/Android/Linux).
+	// S4: the hint speaks the cause from §5a, never a browser name. Whether the host is on
+	// Brave, Firefox or Opera no longer changes the sentence: Brave means "the service is
+	// blocked", every other browser without live means "recording only". The browser
+	// detection that used to name Chrome, Edge, Safari, Firefox, Opera or Brave is gone; the
+	// module's own measurement answers the same question without the user agent.
 	function wiMicUnavailableHint() {
-		var browser = wiMicDetectBrowser();
-		var recommend = wiMicRecommendedBrowserLabel( wiMicDetectPlatform() );
-		if ( 'brave' === browser ) {
-			return ( cfg.i18n.micUnavailableBrave || cfg.i18n.micWebSpeechUnavailable || cfg.i18n.micNetwork || '' ).replace( '%s', recommend );
+		var voice = window.wiVoice;
+		if ( ! voice || 'function' !== typeof voice.can ) {
+			return cfg.i18n.micWebSpeechUnavailable || cfg.i18n.micNetwork || '';
 		}
-		if ( 'opera' === browser ) {
-			return ( cfg.i18n.micUnavailableOpera || cfg.i18n.micWebSpeechUnavailable || cfg.i18n.micNetwork || '' ).replace( '%s', recommend );
+		if ( 'function' === typeof voice.context && 'secure' !== voice.context() ) {
+			return wiVoiceHintText( 'insecure' );
 		}
-		if ( 'firefox' === browser ) {
-			return ( cfg.i18n.micUnavailableFirefox || cfg.i18n.micWebSpeechUnavailable || cfg.i18n.micNetwork || '' ).replace( '%s', recommend );
+		if ( voice.can( 'live' ) ) {
+			// The browser has the live path, so what failed is the service behind it.
+			return wiVoiceHintText( 'no-service' ) || cfg.i18n.micNetwork;
 		}
-		if ( 'chrome' === browser || 'edge' === browser || 'safari' === browser ) {
-			return ( cfg.i18n.micNetwork || cfg.i18n.micWebSpeechUnavailable || '' ).replace( '%s', recommend );
-		}
-		return ( cfg.i18n.micWebSpeechUnavailable || cfg.i18n.micNetwork || '' ).replace( '%s', recommend );
+		return wiVoiceHintText( wiIsBraveBrowser() ? 'brave' : 'record-only' )
+			|| cfg.i18n.micWebSpeechUnavailable || cfg.i18n.micNetwork || '';
 	}
 	function markWebSpeechBlocked() {
 		try {
 			sessionStorage.setItem( WS_BLOCKED_SESSION_KEY, String( Date.now() ) );
 		} catch ( e ) { /* ignore */ }
 		syncMicLiveButtonVisibility();
+		wiMicApplyVoiceGuide();
 	}
 
 	function clearWebSpeechBlocked() {
@@ -12842,6 +13190,7 @@
 			sessionStorage.removeItem( WS_BLOCKED_SESSION_KEY );
 		} catch ( e ) { /* ignore */ }
 		syncMicLiveButtonVisibility();
+		wiMicApplyVoiceGuide();
 	}
 
 	// E-030 rebuild: dictation is now ONE icon control. Web Speech live needs the browser's
@@ -12849,28 +13198,117 @@
 	// (the flow itself reports a missing mic), so the control is essentially always usable.
 	// What changes at runtime is whether the "Web Speech" METHOD row in the dropdown is live or
 	// greyed out — never which mic button shows (there is only one).
+	//
+	// S3: the shared module owns the browser question (secure context, Brave, constructor).
+	// wiMicApplyVoiceGuide() below owns the row display; this check stays the one truth for the
+	// click path, so the button never starts a method the module says is dead.
 	function wiMicWebSpeechUsable() {
+		if ( window.wiVoice && 'function' === typeof window.wiVoice.can && ! window.wiVoice.can( 'live' ) ) {
+			return false;
+		}
 		return !! getSpeechRecognitionCtor() && ! isWebSpeechBlocked();
 	}
 	function syncMicLiveButtonVisibility() {
 		var wrap = $( 'wi-agent-mic-wrap' );
 		if ( ! wrap ) { return; }
-		var wsUsable = wiMicWebSpeechUsable();
-		var wsMethod = wiMicMenuEl ? wiMicMenuEl.querySelector( '.wi-agent-mic-menu__method[data-method="webspeech"]' ) : null;
-		if ( wsMethod ) {
-			var wsBtn = wsMethod.querySelector( '.wi-agent-mic-menu__method-btn' );
-			if ( wsUsable ) {
-				wsMethod.classList.remove( 'is-unavailable' );
-				if ( wsBtn ) { wsBtn.disabled = false; }
-			} else {
-				wsMethod.classList.add( 'is-unavailable' );
-				if ( wsBtn ) { wsBtn.disabled = true; }
-			}
-		}
 		// Record-then-transcribe always exists → the control stays visible; hiding it would
 		// silently remove the only dictation path on browsers without live Web Speech.
 		wrap.removeAttribute( 'hidden' );
 		wrap.style.display = '';
+	}
+
+	// S3 (Plan spracheingabe.md, §5a): VOR dem Klick sagen, welche Methode jetzt geht, und bei
+	// einer gesperrten den Grund mit Handgriff nennen. Die Entscheidung faellt einmal im
+	// gemeinsamen Modul (wiVoice.guide(), dieselbe Reihenfolge wie §5a); hier wird sie nur
+	// angezeigt. Fehlt das Modul, bleibt die bisherige Anzeige stehen statt zu raten.
+	function wiVoiceHintText( cause ) {
+		var voice = window.wiVoice;
+		if ( ! voice || 'function' !== typeof voice.hint || ! cause ) {
+			return '';
+		}
+		return voice.hint( cause, cfg.voiceHints || {} );
+	}
+	function wiMicApplyVoiceGuide() {
+		var voice = window.wiVoice;
+		if ( ! voice || 'function' !== typeof voice.guide || ! wiMicMenuEl ) {
+			return;
+		}
+		voice.guide().then( function ( guide ) {
+			var hint = wiVoiceHintText( guide.cause );
+			// Der Sperr-Merker der Sitzung (Netzfehler) bleibt eine zweite, kurzfristige Ursache:
+			// er sperrt nur live, nie die Aufnahme. Er hat keinen eigenen cause-Eintrag, darum
+			// traegt der Eintrag hier den Satz der Ursache "Dienst antwortet nicht" (7), statt
+			// ohne Grund dazustehen.
+			var sessionBlockedLive = guide.live && ! wiMicWebSpeechUsable();
+			if ( ! hint && sessionBlockedLive ) {
+				hint = wiVoiceHintText( 'no-service' );
+			}
+			var methods = {
+				webspeech: guide.live && wiMicWebSpeechUsable(),
+				record: guide.record
+			};
+			var rows = wiMicMenuEl.querySelectorAll( '.wi-agent-mic-menu__method[data-voice-gated]' );
+			for ( var i = 0; i < rows.length; i++ ) {
+				var methodId = rows[ i ].getAttribute( 'data-method' ) || '';
+				var usable = !! methods[ methodId ];
+				var btn = rows[ i ].querySelector( '.wi-agent-mic-menu__method-btn' );
+				var reasonEl = rows[ i ].querySelector( '.wi-agent-mic-menu__reason' );
+				rows[ i ].classList.toggle( 'is-unavailable', ! usable );
+				if ( btn ) {
+					if ( ! btn.getAttribute( 'data-wi-voice-title' ) ) {
+						btn.setAttribute( 'data-wi-voice-title', btn.getAttribute( 'title' ) || '' );
+					}
+					btn.disabled = ! usable;
+					if ( ! usable && hint ) {
+						btn.title = hint;
+					} else {
+						var ownBtnTitle = btn.getAttribute( 'data-wi-voice-title' );
+						if ( ownBtnTitle ) { btn.setAttribute( 'title', ownBtnTitle ); }
+					}
+				}
+				if ( reasonEl ) {
+					reasonEl.textContent = usable ? '' : hint;
+					reasonEl.hidden = usable || ! hint;
+				}
+				// Eine gesperrte Methode ohne Grund (Aufnahme tot, live laeuft) wird ausgeblendet,
+				// statt ohne Grund dazustehen. Ein eigener Satz dafuer existiert nicht.
+				rows[ i ].hidden = ! usable && ! hint;
+			}
+			var anyUsable = guide.live || guide.record;
+			// Eine gespeicherte Methode, die gerade nicht geht, faellt auf die andere zurueck.
+			// Sonst startet der naechste Klick auf einem gesperrten Weg.
+			if ( anyUsable ) {
+				if ( 'record' === micMethodPreference() && ! methods.record && methods.webspeech ) {
+					setMicMethodPreference( 'webspeech' );
+				}
+				if ( 'webspeech' === micMethodPreference() && ! methods.webspeech && methods.record ) {
+					setMicMethodPreference( 'record' );
+				}
+			}
+			wiMicMenuCheckmarks();
+			var go = $( 'wi-agent-mic-go' );
+			if ( ! go ) { return; }
+			// Die eigenen Beschriftungen einmal sichern, vor dem ersten Ueberschreiben.
+			if ( ! go.getAttribute( 'data-wi-voice-title' ) ) {
+				go.setAttribute( 'data-wi-voice-title', go.getAttribute( 'title' ) || '' );
+				go.setAttribute( 'data-wi-voice-label', go.getAttribute( 'aria-label' ) || '' );
+			}
+			if ( anyUsable ) {
+				go.disabled = false;
+				var ownTitle = go.getAttribute( 'data-wi-voice-title' );
+				if ( ownTitle ) { go.setAttribute( 'title', ownTitle ); }
+				var ownLabel = go.getAttribute( 'data-wi-voice-label' );
+				if ( ownLabel ) { go.setAttribute( 'aria-label', ownLabel ); }
+				return;
+			}
+			// Kein Weg offen: der Knopf ist gesperrt, der Grund steht sichtbar da und im Tooltip.
+			go.disabled = true;
+			if ( hint ) {
+				go.setAttribute( 'title', hint );
+				go.setAttribute( 'aria-label', hint );
+			}
+			if ( 'function' === typeof setStatus ) { setStatus( hint ); }
+		} );
 	}
 
 	// Dictation test (Tobias): removed — the dedicated Test button is gone. The live/record
@@ -13264,6 +13702,49 @@
 	// paths capture the provider in a local before the cleanup and hand it in here. Kept as an
 	// argument on purpose: a marker surviving on micRecState would let a later line inherit the
 	// provider of an earlier session, and a wrong provider is worse than an empty one.
+	// S6 (2026-11-21): four fields say WHERE a dictation failed, not just that it did. Without them
+	// the rows only count sessions, and "Chrome cannot listen on http" and "Firefox never had live"
+	// look like the same failure — though one is fixable and the other is a browser limit.
+	// Slugs only, no browser name in any user-facing sentence.
+	function sttBrowserSlug() {
+		var ua = '';
+		try { ua = String( navigator.userAgent || '' ); } catch ( e ) { ua = ''; }
+		try {
+			if ( navigator.brave && typeof navigator.brave.isBrave === 'function' ) {
+				return 'brave';
+			}
+		} catch ( e ) { /* not Brave, keep reading the UA */ }
+		if ( /Edg\//.test( ua ) ) { return 'edge'; }
+		if ( /OPR\//.test( ua ) ) { return 'opera'; }
+		if ( /Firefox\//.test( ua ) ) { return 'firefox'; }
+		if ( /Chrome\//.test( ua ) ) { return 'chrome'; }
+		if ( /Safari\//.test( ua ) ) { return 'safari'; }
+		return 'other';
+	}
+
+	// The module owns the capability answer; the payload only reads it. 'unknown' when the module
+	// is missing, so a row never claims a browser could not listen when nobody asked it.
+	function sttAbilitySlug() {
+		if ( ! window.wiVoice ) { return 'unknown'; }
+		try {
+			if ( window.wiVoice.live() ) { return 'live'; }
+			return window.wiVoice.record() ? 'record' : 'none';
+		} catch ( e ) {
+			return 'unknown';
+		}
+	}
+
+	// The way this session actually ran, in three words the store can group by: live, record,
+	// compare. Empty when nothing started.
+	function sttMethodSlug() {
+		var mode = micRecState.mode || '';
+		var provider = micRecState.sttProvider || '';
+		if ( 'compare' === mode || 'compare_both' === provider ) { return 'compare'; }
+		if ( 'webspeech' === provider ) { return 'live'; }
+		if ( 'recorder' === mode || 'whisper_local' === provider || 'whisper' === provider ) { return 'record'; }
+		return provider ? 'record' : '';
+	}
+
 	function sttTelemetryPayload( outcome, errorCode, charsReturned, providerUsed ) {
 		var started = micRecState.recordStartedAt || Date.now();
 		return {
@@ -13273,7 +13754,11 @@
 			load_ms: micRecState.loadMs || 0,
 			locale: speechLocaleHint(),
 			error_code: errorCode || '',
-			chars_returned: Math.max( 0, parseInt( charsReturned, 10 ) || 0 )
+			chars_returned: Math.max( 0, parseInt( charsReturned, 10 ) || 0 ),
+			browser: sttBrowserSlug(),
+			context: ( window.wiVoice && window.wiVoice.context ) ? window.wiVoice.context() : 'unknown',
+			ability: sttAbilitySlug(),
+			method: sttMethodSlug()
 		};
 	}
 
@@ -13569,7 +14054,9 @@
 			return;
 		}
 		if ( ! getSpeechRecognitionCtor() ) {
-			setStatus( cfg.i18n.micNoSupport );
+			// Die Aufnahme lebt hier, nur live fehlt. Darum die Ursache "nur Aufnahme" statt
+			// "beides tot" (S4, Pruefer-Befund).
+			setStatus( wiVoiceHintText( 'record-only' ) || cfg.i18n.micWebSpeechUnavailable || cfg.i18n.micNoSupport );
 			return;
 		}
 		if ( typeof MediaRecorder === 'undefined' ) {
@@ -14461,6 +14948,11 @@
 			scrollConsentUnlockIntoView();
 			return;
 		}
+		// Satz 7b sagt "starte das Diktat neu" — darum faellt der Probe-Cache hier, sonst bliebe
+		// eine einmal falsche Messung fuer die ganze Seitenlebensdauer stehen (Plan §5a).
+		if ( window.wiVoice && 'function' === typeof window.wiVoice.reset ) {
+			window.wiVoice.reset();
+		}
 		if ( 'record' === micMethodPreference() || ! wiMicWebSpeechUsable() ) {
 			toggleMicLocal();
 		} else {
@@ -14664,6 +15156,12 @@
 		// Phase 4: ?wi_idea=... prefill runs AFTER the intent listeners and after
 		// restoreAgentSession(), so the host's one-sentence idea wins over any restored draft.
 		var wiSeedLanded = wiSeedFirstIdeaFromUrl();
+		// #Uebergabe (Stueck 7, 2026-11-21): der Studio-Knopf des Mini-Agenten reist mit
+		// ?wi_task=<schluessel>. Er wird hier eingeloest, NACH dem Session-Restore und nach dem
+		// wi_start-Seed, damit der Text im Feld landet und genau einmal rausgeht. Kommt nichts
+		// zurueck (abgelaufen, benutzt, fremder Benutzer), steht eine Zeile und es wird nicht
+		// gesendet.
+		wiSeedTaskFromUrl();
 		// 2026-09-08 (dashboard AI-chat card): with ?wi_idea_send=1, start the conversation once
 		// the async session restore and the fluid-chat init have settled. The server restore
 		// (restoreAgentSessionFromServerIfEmpty) runs async and would overwrite the thread if it

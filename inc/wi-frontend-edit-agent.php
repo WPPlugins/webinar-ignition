@@ -636,10 +636,15 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 			array(),
 			$wi_fea_asset_ver
 		);
+		// S3 (Plan spracheingabe.md): das gemeinsame Modul entscheidet VOR dem Klick, ob live
+		// oder Aufnahme hier geht, und liefert den Grund. Es laeuft vor dem Mini-Agenten.
+		if ( function_exists( 'wi_voice_input_enqueue' ) ) {
+			wi_voice_input_enqueue();
+		}
 		wp_enqueue_script(
 			'wi-frontend-edit-agent',
 			WEBINARIGNITION_URL . 'assets/wi-frontend-edit-agent.js',
-			array(),
+			array( 'wi-voice-input' ),
 			$wi_fea_asset_ver,
 			true
 		);
@@ -708,6 +713,10 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 				// ueberschreiben sich die beiden Verlaeufe derselben Kampagne (Beleg: Store
 				// wi_agent_session_history_v1, User 1, fe99029 = Mini, fe8 = Studio unter fe-Id).
 				'sessionId' => (string) $resolved['session_id'],
+				// #Links (Stufe 12, 2026-11-21): welche Adressen der Fliesstext als Link zeichnen
+				// darf. Dieselbe Liste wie wi_agent_link_is_safe_url serverseitig — http:// und
+				// fremde Hosts bleiben Text.
+				'linkPrefixes' => function_exists( 'wi_agent_link_safe_prefixes' ) ? array_values( wi_agent_link_safe_prefixes() ) : array(),
 				'pluginVer' => defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '',
 				// #studio-link (Tobias 2026-09-12): der Agent-Tab DERSELBEN Kampagne als Link
 				// neben [Vorschau]/[Neu laden] unter einer Editor-Antwort. Leer ohne Kampagne
@@ -721,6 +730,10 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 				'userLang'    => $wi_fea_user_lang,
 				'siteLang'    => $wi_fea_site_lang,
 				'webinarLang' => $wi_fea_webinar_lang,
+				// S3 (Plan spracheingabe.md): Grund und Handgriff je Ursache aus derselben Quelle
+				// wie im Studio und im Raum (inc/wi-voice-input.php). Die Zuordnung entscheidet
+				// wiVoice.guide(); hier reisen nur die Saetze.
+				'voiceHints'  => function_exists( 'wi_voice_input_hint_strings' ) ? wi_voice_input_hint_strings() : array(),
 				'flameUrl'  => WEBINARIGNITION_URL . 'images/logo-avatar.png',
 				// Prüfer-NIEDRIG-3 (2026-09-05): Reload-Undo. Liegt auf dem Ziel-Post der aktuellen
 				// Teilnehmer-Seite noch ein text_draft-Undo-Stand, zeigt die UI nach dem Laden eine
@@ -740,6 +753,11 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 				// statt den Host in die Sperre des Relays laufen zu lassen.
 				'freeTurns'  => function_exists( 'wi_ai_relay_free_turns_state' ) ? wi_ai_relay_free_turns_state() : array( 'limit' => 3, 'used' => 0, 'remaining' => 3 ),
 				'freeHoldText' => function_exists( 'wi_ai_relay_free_turns_hold_notice' ) ? wp_strip_all_tags( (string) wi_ai_relay_free_turns_hold_notice() ) : '',
+				// Welche Flaeche der Chat zeigt (21.11.2026): `pending` druckt der Server als eine
+				// offene Zeile mit Adresse und "Erneut senden", `capture` stellt die Karte aus dem
+				// Partial versteckt in den Slot, `''` gar nichts. Die Entscheidung liegt in
+				// `wi_agent_connect_card_mode()`, damit Server und Browser denselben Wert lesen.
+				'connectCardMode' => function_exists( 'wi_agent_connect_card_mode' ) ? (string) wi_agent_connect_card_mode() : '',
 				'i18n'      => array(
 					'open'        => __( 'Edit webinar', 'webinar-ignition' ),
 					'title'       => __( 'Edit this webinar', 'webinar-ignition' ),
@@ -755,10 +773,12 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 					'micStart'    => __( 'Speak', 'webinar-ignition' ),
 					'micStop'     => __( 'Stop', 'webinar-ignition' ),
 					'micFailed'   => __( 'Could not transcribe speech. Please type instead.', 'webinar-ignition' ),
-					'micNoMic'    => __( 'No microphone was found.', 'webinar-ignition' ),
+					// S4 (Plan spracheingabe.md): Grund und Handgriff aus der einen Satzquelle,
+					// keine eigene Formulierung und kein Browser-Name im Mini-Agenten.
+					'micNoMic'    => wi_voice_input_sentence( 'no-device' ),
 					'micNoSpeech' => __( 'No speech detected. Please try again.', 'webinar-ignition' ),
-					'micDenied'   => __( 'Microphone permission was blocked.', 'webinar-ignition' ),
-					'micNoSupport' => __( 'This browser cannot transcribe speech. Please type instead.', 'webinar-ignition' ),
+					'micDenied'   => wi_voice_input_sentence( 'denied' ),
+					'micNoSupport' => wi_voice_input_sentence( 'none' ),
 					'micLoading'  => __( 'Loading speech recognition… (first time only)', 'webinar-ignition' ),
 					'micTranscribing' => __( 'Transcribing…', 'webinar-ignition' ),
 					// #sprachwahl (Tobias 2026-09-14): Kauderwelsch-Zeile, waehrend das Sprachenmenue
@@ -918,6 +938,9 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 					'badSending'   => __( 'Sending…', 'webinar-ignition' ),
 					'badThanks'    => __( 'Thank you, it arrived.', 'webinar-ignition' ),
 					'badFailed'    => __( 'Could not send. Please try again.', 'webinar-ignition' ),
+					// 22.11.2026 (OPTIN-43): derselbe Satz wie im Studio, wenn das Absenden der
+					// Verbinden-Karte scheitert. Vorhandene msgid, kein neuer Satz.
+					'connectCardFailed' => __( 'We could not connect that email right now. Please try again.', 'webinar-ignition' ),
 					// #savedirty (Tobias 2026-09-14): der Mini bietet offene, ungespeicherte
 					// Aenderungen im wp-admin-Editor als Knopf an ("Aenderungen speichern"), der
 					// ueber den vorhandenen Weg (window.webinarignition_saveIt) speichert.
@@ -1026,16 +1049,10 @@ if ( ! function_exists( 'wi_frontend_edit_agent_render' ) ) {
 
 		echo '<div id="wi-fea-root" class="wi-fea-root" hidden>';
 		echo '<button type="button" id="wi-fea-fab" class="wi-fea-fab" aria-label="' . esc_attr( $open_label ) . '" title="' . esc_attr( $open_label ) . '"><span aria-hidden="true">' . $fab_glyph . '</span></button>';
-		// Phase 3 (2026-08-31): der Frontend-Edit-Agent bereitet nur vor — erstellt aber nicht.
-		// Der Host wechselt mit einem Klick ins Studio, statt den Ablauf hier neu zu beginnen.
-		// #A1 (2026-09-05): der grosse Agent ist jetzt als zweiter Editor-Tab (tabAgent) in den
-		// je-Editor eingebettet — der Uebergabe-Link oeffnet den je-Editor dieser Kampagne MIT
-		// Agent-Tab in einem NEUEN Tab (wi_tab=tabAgent). Label bleibt "Finish in the studio".
-		// Stufe 2 (2026-09-06): Einstellungs-Seiten haben keine Kampagne — dort entfaellt der
-		// Studio-Link (der Mini ist auf der Settings-Seite selbst der zustaendige Agent).
-		$studio_label = __( 'Finish in the studio', 'webinar-ignition' );
-		$studio_url   = admin_url( 'admin.php?page=webinarignition-dashboard&id=' . (int) $resolved['webinar_id'] . '&wi_tab=tabAgent' );
-
+		// #Links (Stueck 7, 2026-11-21; Entscheidung Tobias 2026-11-21): der Studio-Weg sitzt
+		// NICHT mehr im Kopf des Panels. Der Chat traegt ihn als Knopf in der Antwort, wo die
+		// Uebergabe wirklich passiert — ein Weg statt zwei. Das Feld studioUrl in der cfg bleibt
+		// als Rueckfall fuer aeltere Server-Antworten ohne res.studio.
 		echo '<div id="wi-fea-panel" class="wi-fea-panel" role="dialog" aria-label="' . esc_attr( $title ) . '" hidden>';
 		echo '<div class="wi-fea-head">';
 		// GROSS/KLEIN oben links (Tobias 2026-11-09): der Blick landet zuerst dort, und der
@@ -1046,9 +1063,6 @@ if ( ! function_exists( 'wi_frontend_edit_agent_render' ) ) {
 			. ' aria-label="' . esc_attr( $grow_label ) . '" title="' . esc_attr( $grow_label ) . '">'
 			. '<span aria-hidden="true">&#10530;</span></button>';
 		echo '<span class="wi-fea-head-title" id="wi-fea-head-title">' . esc_html( $title ) . '</span>';
-		if ( $has_campaign ) {
-			echo '<a id="wi-fea-studio" class="wi-fea-studio" href="' . esc_url( $studio_url ) . '" target="_blank" rel="noopener">' . esc_html( $studio_label ) . '</a>';
-		}
 		echo '<button type="button" id="wi-fea-close" class="wi-fea-close" aria-label="' . esc_attr( $close_label ) . '">&times;</button></div>';
 		// DIE ARBEITSFLAECHE (Tobias 2026-11-09): Chat und Teile-Spalte liegen in EINEM Koerper,
 		// damit die grosse Form sie nebeneinander stellen kann. Klein ist die Spalte unsichtbar
@@ -1060,23 +1074,43 @@ if ( ! function_exists( 'wi_frontend_edit_agent_render' ) ) {
 		echo '<div class="wi-fea-side__list" id="wi-fea-pieces"></div>';
 		echo '</aside>';
 		echo '</div>';
-		// Verbinden-Karte im Mini (OPTIN-30, A5 2026-11-14): dieselbe Karte wie im Studio und im
-		// Dashboard, aus demselben Partial (UI/opt-in/wi-optin-connect-card.php), kein zweiter
-		// Bau. Sie steht versteckt im Markup und wird erst aufgedeckt, wenn die vierte Frage
-		// gemerkt ist (assets/wi-frontend-edit-agent.js, feaHoldFreeTurn).
-		// Auch bei 'pending' (Gegenpruefung Opus, 14.11.2026): genau nach dem Absenden braucht der
-		// Host die Flaeche mit "Erneut senden". Das Partial bringt fuer diesen Fall seine eigene
-		// Flaeche samt Styles mit (wi_optin_panel), es fehlt hier also nichts.
+		// Verbinden-Flaeche im Mini (OPTIN-30, A5 2026-11-14; eine Karte seit 22.11.2026):
+		// der Server entscheidet ueber `wi_agent_connect_card_mode()`.
+		//   - `pending` und `capture`: DIESELBE Karte aus dem Partial wie Studio und Dashboard.
+		//     Im `pending` steht sie offen (die Adresse wartet auf die Bestaetigung, der Host
+		//     kann sie hier aendern), im `capture` versteckt im Slot und aufgedeckt erst von der
+		//     vierten gehaltenen Frage (assets/wi-frontend-edit-agent.js, feaShowFreeHold).
+		// Ein eigener Pending-Zweig mit versteckten Feldern ist weg (OPTIN-42/43): der
+		// Wegwerf-Haken ist das Kaestchen der Karte, und die Karte bindet der Mini selbst.
+		// §5.9, Schritt 3 (Tobias 2026-11-23): bei freiem Kontingent steht statt nichts eine
+		// Zeile ueber dem Feld. Dieselbe Funktion, derselbe Satz wie im Studio.
+		$wi_fea_connect_prompt = '';
+		if ( function_exists( 'wi_agent_connect_card_prompt' ) ) {
+			$wi_fea_connect_prompt = (string) wi_agent_connect_card_prompt();
+		}
 		if ( function_exists( 'wi_agent_connect_card_needed' ) && wi_agent_connect_card_needed() ) {
-			$wi_connect_compact = true;
-			$wi_connect_mode    = ( function_exists( 'wi_agent_site_connection_state' ) && 'pending' === wi_agent_site_connection_state() ) ? 'pending' : 'capture';
+			$wi_fea_connect_mode = function_exists( 'wi_agent_connect_card_mode' ) ? (string) wi_agent_connect_card_mode() : '';
+			$wi_connect_compact  = true;
+			$wi_connect_mode     = ( 'pending' === $wi_fea_connect_mode ) ? 'pending' : 'capture';
+			// OPTIN-49: derselbe Kartenkopf wie im Studio. Der Server hat ihn entschieden, das
+			// Skript zieht ihn nicht nach (Wache auf data-wi-head-lock).
+			$wi_connect_opted_out = ( function_exists( 'wi_agent_site_connection_state' ) && 'opted_out' === wi_agent_site_connection_state() );
 			ob_start();
 			include WEBINARIGNITION_PATH . 'UI/opt-in/wi-optin-connect-card.php';
 			$wi_fea_connect_card = (string) ob_get_clean();
 			$wi_connect_compact  = false;
-			echo '<div id="wi-fea-connect-slot" class="wi-fea-connect-slot" hidden>' . $wi_fea_connect_card . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fertiges, escaped Markup aus dem Partial.
+			// OPTIN-49: nach einem Widerruf ist der Chat gesperrt, also oeffnet der SERVER den
+			// Slot. Seit §5.9 (23.11.2026) ist das keine eigene Rechnung mehr: dieselbe Funktion
+			// wie im Studio entscheidet, ein Zustand, eine Antwort.
+			$wi_fea_connect_open = ( function_exists( 'wi_agent_connect_card_reveal' ) && wi_agent_connect_card_reveal() );
+			echo '<div id="wi-fea-connect-slot" class="wi-fea-connect-slot" data-wi-connect-mode="' . esc_attr( $wi_connect_mode ) . '"' . ( $wi_fea_connect_open ? '' : ' hidden' ) . '>' . $wi_fea_connect_card . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fertiges, escaped Markup aus dem Partial.
 		}
 		echo '<div id="wi-fea-quote" class="wi-fea-quote" hidden><span id="wi-fea-quote-text" class="wi-fea-quote-text"></span><button type="button" id="wi-fea-quote-clear" class="wi-fea-quote-clear" aria-label="' . esc_attr__( 'Remove quote', 'webinar-ignition' ) . '">&times;</button></div>';
+		// §5.9, Schritt 3 (Tobias 2026-11-23): die Zeile ueber dem Feld, wenn die Karte versteckt
+		// wartet. Markup escaped in wi_agent_connect_card_prompt(), kein zweiter Satz.
+		if ( '' !== $wi_fea_connect_prompt ) {
+			echo $wi_fea_connect_prompt; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in wi_agent_connect_card_prompt().
+		}
 		echo '<div class="wi-fea-composer">';
 		// E3 (Tobias 2026-11-09): dieselben Quellen wie die Startkarte im Studio, hier in der
 		// Leiste unter dem Feld. Jeder Knopf tut genau das, was er sagt — und nur, was dieser

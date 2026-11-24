@@ -36,10 +36,71 @@ if ( ! function_exists( 'wi_optin_ab_is_disabled' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_optin_ab_new_variants' ) ) {
+	/**
+	 * Die drei Einladungen A, B, C (20.11.2026).
+	 *
+	 * Kennung und Anzeige sind getrennt: `handlung` heisst im Test A, `nutzen` heisst B,
+	 * `mini` heisst C. Der Empfaenger zeigt A, B, C vor der 1. Ziehung.
+	 *
+	 * @return string[]
+	 */
+	function wi_optin_ab_new_variants() {
+		return array( 'handlung', 'nutzen', 'mini' );
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_live_variants' ) ) {
+	/**
+	 * Die 13 Fassungen 1 bis 13 in der Nummerierung des Empfaengers
+	 * (`live-mu-plugins/wi-optin-ab-receiver.mu.php`).
+	 *
+	 * @return string[]
+	 */
+	function wi_optin_ab_live_variants() {
+		return array( 'current', 'default', 'tobias', 'kreativ', 'proof', 'quick', 'anchor', 'coupon', 'suggestive', 'weiter', 'inklusive', 'sicherheit', 'success' );
+	}
+}
+
 if ( ! function_exists( 'wi_optin_ab_variants' ) ) {
 	function wi_optin_ab_variants() {
-		$variants = array( 'dienst', 'gegenwert', 'kurz' );
+		// Die drei alten 4.27.4-Fassungen bleiben in der Liste, damit eine gespeicherte
+		// Ziehung gueltig bleibt und eine bestehende Installation ihren Text behaelt.
+		$variants = array_merge(
+			wi_optin_ab_new_variants(),
+			wi_optin_ab_live_variants(),
+			array( 'dienst', 'gegenwert', 'kurz' )
+		);
 		return array_values( array_intersect( (array) apply_filters( 'wi_optin_ab_variants', $variants ), $variants ) );
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_draw_variant' ) ) {
+	/**
+	 * Die erste Ziehung: 60 Prozent A, B, C, 40 Prozent die 13 (20.11.2026).
+	 *
+	 * Gezogen wird nur beim ersten Aufruf je Installation. Eine gespeicherte Kennung wird
+	 * nie neu gezogen, sonst wechselte der Text mitten im Test.
+	 *
+	 * @return string
+	 */
+	function wi_optin_ab_draw_variant() {
+		$accepted = wi_optin_ab_variants();
+		$new      = array_values( array_intersect( wi_optin_ab_new_variants(), $accepted ) );
+		$live     = array_values( array_intersect( wi_optin_ab_live_variants(), $accepted ) );
+
+		if ( empty( $new ) && empty( $live ) ) {
+			return 'handlung';
+		}
+		if ( empty( $live ) ) {
+			return $new[ wp_rand( 0, count( $new ) - 1 ) ];
+		}
+		if ( empty( $new ) ) {
+			return $live[ wp_rand( 0, count( $live ) - 1 ) ];
+		}
+
+		$pool = wp_rand( 1, 100 ) <= 60 ? $new : $live;
+		return $pool[ wp_rand( 0, count( $pool ) - 1 ) ];
 	}
 }
 
@@ -73,7 +134,7 @@ if ( ! function_exists( 'wi_optin_ab_get_variant' ) ) {
 			return $stored;
 		}
 
-		$variant = $variants[ wp_rand( 0, count( $variants ) - 1 ) ];
+		$variant = wi_optin_ab_draw_variant();
 		update_option( 'wi_optin_ab_variant', $variant, false );
 		return $variant;
 	}
@@ -751,14 +812,51 @@ if ( ! function_exists( 'wi_optin_ab_build_legal_line' ) ) {
 			. esc_html_x( 'privacy policy', 'admin_marketing', 'webinar-ignition' )
 			. '</a>';
 
-		$text = sprintf(
+		// 20.11.2026: wer Freemius ist, steht einmal davor, mit derselben Fassung wie im Satz
+		// bei `site_pending` (wi_optin_freemius_note). Danach der Rechtsabsatz ohne das alte
+		// "(USA)", damit dieselbe Tatsache nicht zweimal dasteht.
+		$freemius_note = function_exists( 'wi_optin_freemius_note' ) ? wi_optin_freemius_note() : '';
+		// 20.11.2026 (Tobias): was mitreist, ist eine Rechtsangabe und gilt fuer jede Fassung.
+		// Der Satz stand nur in der Punktliste von C und wird hier unveraendert verschoben,
+		// damit A und B ihn auch tragen.
+		$text          = '' !== $freemius_note ? esc_html( $freemius_note ) . ' ' : '';
+		$text         .= esc_html( __( 'Your site address, the plugin version and your installation number go to our service. With a licence, its key travels too, for the licence check.', 'webinar-ignition' ) ) . ' ';
+		$text         .= sprintf(
 			/* translators: 1: link to terms, 2: link to privacy policy */
-			esc_html_x( 'The connection runs through Freemius (USA) and our service, and what you write in the assistant goes to an AI provider to be answered. You can disconnect your site anytime in your account. Our %1$s and %2$s apply.', 'admin_marketing', 'webinar-ignition' ),
+			esc_html_x( 'The connection runs through Freemius and our service, and what you write in the assistant goes to an AI provider to be answered. You can disconnect your site anytime in your account. Our %1$s and %2$s apply.', 'admin_marketing', 'webinar-ignition' ),
 			$terms,
 			$privacy
 		);
 
 		return '<span style="display:block; margin-top:10px; font-size:0.9em; color:#666;">' . $text . '</span>';
+	}
+}
+
+if ( ! function_exists( 'wi_optin_connect_legal_line' ) ) {
+	/**
+	 * Die eine Stelle fuer den Rechtsabsatz der Verbinden-Karte (Tobias 2026-11-21).
+	 *
+	 * Karte, Panel, Leiste und Popup ziehen denselben Satz von hier, damit der Host nicht
+	 * zwei Fassungen derselben Rechtsangabe liest. Kein Kasten, kein Stil: der Aufrufer
+	 * setzt das Element drumherum. Zwei Links, beide Adressen am 2026-11-09 mit 200 geprueft.
+	 *
+	 * @return string Unescaped text mit zwei fertigen Link-Tags, der Aufrufer escaped oder
+	 *                setzt ihn als HTML in seinen Kasten.
+	 */
+	function wi_optin_connect_legal_line() {
+		$terms = '<a href="https://webinarignition.com/terms" target="_blank" rel="noopener noreferrer">'
+			. esc_html_x( 'terms', 'admin_marketing', 'webinar-ignition' )
+			. '</a>';
+		$privacy = '<a href="https://webinarignition.com/privacy-policy-agreement/" target="_blank" rel="noopener noreferrer">'
+			. esc_html_x( 'privacy policy', 'admin_marketing', 'webinar-ignition' )
+			. '</a>';
+
+		return sprintf(
+			/* translators: 1: link to terms, 2: link to privacy policy */
+			esc_html__( 'Our %1$s and %2$s apply. Your site address, the plugin version and the installation number go to our service; with a licence, the key travels too. What you write in the assistant goes to an AI provider.', 'webinar-ignition' ),
+			$terms,
+			$privacy
+		);
 	}
 }
 
@@ -831,6 +929,120 @@ if ( ! function_exists( 'wi_optin_ab_build_kurz_message' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_optin_ab_build_point_list' ) ) {
+	/**
+	 * Eine Liste mit Haken, eine Zeile je Punkt (A, B, C, 20.11.2026).
+	 *
+	 * @param string[] $points Bereits uebersetzte Texte.
+	 * @return string HTML, escaped bis auf den Haken.
+	 */
+	function wi_optin_ab_build_point_list( $points ) {
+		$html = '<span style="display:block; margin-left:4px; line-height:2;">';
+		foreach ( (array) $points as $point ) {
+			$html .= wi_optin_bullet() . esc_html( (string) $point ) . '<br>';
+		}
+		return $html . '</span>';
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_abc_body' ) ) {
+	/**
+	 * Rumpf der drei neuen Einladungen: ein Satz, die Punkte, der Rechtsabsatz.
+	 *
+	 * @param string   $sentence Leer, wenn die Fassung ohne Satz beginnt (C).
+	 * @param string[] $points   Bereits uebersetzte Texte.
+	 * @return string
+	 */
+	function wi_optin_ab_build_abc_body( $sentence, $points ) {
+		$html = '';
+		if ( '' !== (string) $sentence ) {
+			$html .= '<span style="display:block; margin-bottom:6px;">' . esc_html( (string) $sentence ) . '</span>';
+		}
+		$html .= wi_optin_ab_build_point_list( $points );
+		return $html . wi_optin_ab_build_legal_line();
+	}
+}
+
+if ( ! function_exists( 'wi_optin_ab_build_abc_message' ) ) {
+	/**
+	 * Die sechs Fassungen von A, B und C: je eine fuer Neuinstallation und Update.
+	 *
+	 * Quelle ist der Abschnitt "Endfassung A, B, C nach Lektor" in
+	 * `~/.opencode/plan/opt-in.md`. Englisch ist der Schluessel, die Uebersetzung kommt
+	 * ueber POT und die `.mo`.
+	 *
+	 * @param string $variant handlung | nutzen | mini.
+	 * @param string $mode    fresh | update.
+	 * @return string
+	 */
+	function wi_optin_ab_build_abc_message( $variant, $mode ) {
+		$update = 'update' === $mode;
+
+		if ( 'handlung' === $variant ) {
+			$title    = $update
+				? __( 'The update is in place. Here is what the click sets off.', 'webinar-ignition' )
+				: __( 'Three answers first. Then the card, the mail, the click.', 'webinar-ignition' );
+			$sentence = $update
+				? __( 'After the update the card appears once. This is the order:', 'webinar-ignition' )
+				: __( 'You have three answers in the chat before this card, free and without an account.', 'webinar-ignition' );
+			$points   = $update
+				? array(
+					__( 'You fill in your first name and your address on this card.', 'webinar-ignition' ),
+					__( 'Connect hands both to Freemius and opens the account.', 'webinar-ignition' ),
+					__( 'Freemius sends a mail, one click in it confirms the address.', 'webinar-ignition' ),
+					__( 'After that the assistant answers as often as you ask.', 'webinar-ignition' ),
+				)
+				: array(
+					__( 'You type your first name and your address into the card.', 'webinar-ignition' ),
+					__( 'The click on connect hands both to Freemius.', 'webinar-ignition' ),
+					__( 'Freemius sends a mail, one click in it confirms the address.', 'webinar-ignition' ),
+					__( 'From then on the assistant answers without a limit.', 'webinar-ignition' ),
+				);
+			return wi_optin_ab_build_shell( $title, '', wi_optin_ab_build_abc_body( $sentence, $points ) );
+		}
+
+		if ( 'nutzen' === $variant ) {
+			$title    = $update
+				? __( 'After the update: one card is all you fill in.', 'webinar-ignition' )
+				: __( 'The chat asks. One card is all you fill in.', 'webinar-ignition' );
+			$sentence = $update
+				? __( 'The update brings the card once. The order in short:', 'webinar-ignition' )
+				: __( 'The first three answers need no account. After that, the card asks for what the chat cannot hold.', 'webinar-ignition' );
+			$points   = $update
+				? array(
+					__( 'You enter first name and address in the card, nothing else.', 'webinar-ignition' ),
+					__( 'Connect sends both to Freemius.', 'webinar-ignition' ),
+					__( 'A mail arrives at that address.', 'webinar-ignition' ),
+					__( 'One click in it confirms the address.', 'webinar-ignition' ),
+					__( 'The account is open, and the assistant answers as often as you ask.', 'webinar-ignition' ),
+				)
+				: array(
+					__( 'You answer in your own words, or take a suggestion next to the question.', 'webinar-ignition' ),
+					__( 'If an answer leaves something open, it asks again, right there.', 'webinar-ignition' ),
+					__( 'Your answers go into the setup. The card asks only first name and address.', 'webinar-ignition' ),
+					__( 'One click on connect sends both to Freemius, and a mail arrives.', 'webinar-ignition' ),
+					__( 'One click in the mail confirms the address, and the assistant answers as often as you ask.', 'webinar-ignition' ),
+				);
+			return wi_optin_ab_build_shell( $title, '', wi_optin_ab_build_abc_body( $sentence, $points ) );
+		}
+
+		// 'mini' traegt den Text von C.
+		$title  = $update
+			? __( 'After the update: what the assistant does, and what travels.', 'webinar-ignition' )
+			: __( 'What the assistant does for you, and what travels for it.', 'webinar-ignition' );
+		$points = array(
+			__( 'It builds the webinar with you in the chat, one question at a time.', 'webinar-ignition' ),
+			__( 'You ask what you want to know, and it answers right there.', 'webinar-ignition' ),
+			__( 'It writes the texts for your page and your invitation mails.', 'webinar-ignition' ),
+			__( 'No form that you fill in field by field.', 'webinar-ignition' ),
+			__( 'What you write in the assistant goes to an AI provider, to be answered.', 'webinar-ignition' ),
+			__( 'No participant data leaves your site: no lead names, no addresses, no answers from your participants.', 'webinar-ignition' ),
+			__( 'In your account you disconnect the site at any time, and the connection stops.', 'webinar-ignition' ),
+		);
+		return wi_optin_ab_build_shell( $title, '', wi_optin_ab_build_abc_body( '', $points ) );
+	}
+}
+
 if ( ! function_exists( 'wi_optin_ab_render_connect_message' ) ) {
 	function wi_optin_ab_render_connect_message( $message, $mode ) {
 		if ( wi_optin_ab_is_disabled() ) {
@@ -840,6 +1052,10 @@ if ( ! function_exists( 'wi_optin_ab_render_connect_message' ) ) {
 		}
 
 		$variant = wi_optin_ab_get_variant();
+		// 20.11.2026: die drei neuen Einladungen A, B, C.
+		if ( in_array( $variant, wi_optin_ab_new_variants(), true ) ) {
+			return wi_optin_ab_build_abc_message( $variant, $mode );
+		}
 		// 4.27.4 Nachbesserung: 'current' und 'default' bleiben als Namen erhalten, zeigen aber
 		// die dienst-Fassung samt Rechts-Absatz. Vorher fiel 'default' auf den Freemius-Text
 		// zurueck, und der traegt keinen Rechts-Absatz.
@@ -899,6 +1115,18 @@ if ( ! function_exists( 'wi_optin_ab_buttons' ) ) {
 		}
 
 		$map = array(
+			'handlung' => array(
+				'connect' => __( 'Yes, connect my site', 'webinar-ignition' ),
+				'skip'    => __( 'Not now, I\'ll stay without the assistant', 'webinar-ignition' ),
+			),
+			'nutzen'  => array(
+				'connect' => __( 'Yes, take me to the card', 'webinar-ignition' ),
+				'skip'    => __( 'Not now, I stay without the assistant', 'webinar-ignition' ),
+			),
+			'mini'    => array(
+				'connect' => __( 'Yes, I read it, connect my site', 'webinar-ignition' ),
+				'skip'    => __( 'No thanks, leave my site unconnected', 'webinar-ignition' ),
+			),
 			'current' => array(
 				'connect' => _x( '👉 Yes, I\'m in', 'admin_marketing', 'webinar-ignition' ),
 				'skip'    => _x( 'No thanks, I\'ll figure the tech out alone', 'admin_marketing', 'webinar-ignition' ),

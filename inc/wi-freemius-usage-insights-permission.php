@@ -15,14 +15,52 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @return bool
  */
 function wi_usage_insights_newsletter_allowed() {
-	if ( ! function_exists( 'webinarignition_fs' ) || ! class_exists( 'FS_Permission_Manager' ) ) {
-		return true;
+	if ( ! class_exists( 'FS_Permission_Manager' ) ) {
+		// Ohne die Klasse gibt es keine gespeicherte Entscheidung; ohne Entscheidung gilt NEIN.
+		return false;
 	}
 
-	return FS_Permission_Manager::instance( webinarignition_fs() )->is_permission_allowed(
-		FS_Permission_Manager::PERMISSION_NEWSLETTER,
-		true
-	);
+	return wi_freemius_permission_given( FS_Permission_Manager::PERMISSION_NEWSLETTER );
+}
+
+/**
+ * Whether a Freemius permission counts as GIVEN: stored AND true.
+ *
+ * §5.10, Schritt 36 (Tobias 2026-11-23): "Gegeben" heisst gespeichert und wahr, nicht der
+ * SDK-Standard. Gemessen am 20.11. auf dem lokalen Platz: das zweite Argument von
+ * is_permission_allowed() ist NICHT die Vorgabe. Die Methode reicht es nur durch, wenn die
+ * Berechtigung unbekannt ist; bei einer bekannten liest sie den Speicher und ohne Eintrag den
+ * festen SDK-Wert `true`
+ * (vendor/freemius/includes/managers/class-fs-permission-manager.php:481-512 und :588-598).
+ * Ein `false` an dieser Stelle aendert also nichts. Was zaehlt, ist die Frage, ob der Host
+ * ueberhaupt etwas gespeichert hat: ohne Eintrag gilt NEIN, mit gespeichertem `true` bleibt es
+ * `true`. Eine Stelle fragt das SDK, zwei Namen lesen sie.
+ *
+ * @param string $permission Eine der FS_Permission_Manager::PERMISSION_*-Konstanten.
+ * @return bool
+ */
+function wi_freemius_permission_given( $permission ) {
+	if ( ! function_exists( 'webinarignition_fs' ) || ! class_exists( 'FS_Permission_Manager' ) ) {
+		// Ohne Freemius gibt es keine gespeicherte Entscheidung. Ohne Entscheidung gilt NEIN.
+		return false;
+	}
+
+	$pm = FS_Permission_Manager::instance( webinarignition_fs() );
+
+	if ( ! method_exists( $pm, 'is_permission_set' ) ) {
+		// Ohne diese Methode laesst sich "nichts gespeichert" nicht von "gespeichert: nein"
+		// unterscheiden, weil is_permission_allowed() ohne Eintrag fest `true` liest. Bei
+		// dieser Wahl gilt die Vorgabe NEIN. Freemius laedt die hoechste SDK-Fassung
+		// (vendor/freemius/start.php), die mitgelieferte hat die Methode.
+		return false;
+	}
+
+	if ( ! $pm->is_permission_set( $permission ) ) {
+		return false;
+	}
+
+	// Zweites Argument: nur fuer eine unbekannte Berechtigung, kein Vorgabewert.
+	return $pm->is_permission_allowed( $permission, false );
 }
 
 /**
@@ -87,7 +125,13 @@ function wi_freemius_usage_insights_inject_opt_out_row() {
 
 	$permission = $pm->get_newsletter_permission();
 	$permission['optional'] = true;
-	$permission['default'] = $pm->is_permission_allowed( FS_Permission_Manager::PERMISSION_NEWSLETTER, true );
+	// 20.11.2026 (Tobias): dieselbe Quelle wie das Tor, sonst zeigt der Opt-out-Kasten einen
+	// Haken, den niemand gesetzt hat. Ein `false` als zweites Argument von
+	// is_permission_allowed() hilft hier naemlich nicht: die Methode gibt es nur bei einer
+	// unbekannten Berechtigung zurueck und liest sonst den Speicher, ohne Eintrag `true`
+	// (vendor/freemius/includes/managers/class-fs-permission-manager.php:481-486, :588-598).
+	// Gegenpruefung 20.11.2026: der Haken stand deshalb auf AN, waehrend das Tor NEIN sagte.
+	$permission['default'] = wi_usage_insights_newsletter_allowed();
 
 	ob_start();
 	$pm->render_permission( $permission );

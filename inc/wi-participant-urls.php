@@ -64,27 +64,53 @@ if ( ! function_exists( 'wi_ty_current_request_url' ) ) {
 
 if ( ! function_exists( 'wi_request_is_builder_frame' ) ) {
 	/**
-	 * True while a page builder loads a page inside its own editor frame.
+	 * True while the host loads this page inside a builder's own editor frame.
 	 *
 	 * One name for every builder, so a participant redirect can never be written against a
-	 * single builder again (2026-11-11, Michael / OptimizePress, thank-you page):
-	 * the registration page stood down for the builder, the thank-you page did not, because
-	 * its older guest gate ended in a bare wp_safe_redirect(). OptimizePress then replaces the
-	 * designer frame with the registration page and reports "issue with your editor", although
-	 * the page itself is fine. The flag alone is the signal, exactly like the five TY redirects
-	 * that got this guard on 2026-10-21; the page behind it carries no lead data.
+	 * single builder again (2026-11-11, Michael / OptimizePress, thank-you page).
+	 *
+	 * Since 2026-11-16 the flag alone is not the answer: it is a query string, not a login.
+	 * A frame counts only when the requester may edit the page in the frame
+	 * (`wi_user_can_bypass_wi_funnel_guest_redirects`). A guest with `?op3editor=1` is
+	 * redirected like every guest, and the builder's own canvas keeps working because the
+	 * builder's browser carries the editor's session (E6.3, E6.10).
 	 *
 	 * @return bool
 	 */
 	function wi_request_is_builder_frame() {
-		if ( function_exists( 'webinarignition_is_builder_editor_request' ) ) {
-			return (bool) webinarignition_is_builder_editor_request();
+		$wi_is_frame = function_exists( 'webinarignition_is_builder_editor_request' )
+			? (bool) webinarignition_is_builder_editor_request()
+			: ( function_exists( 'wi_is_optimizepress_builder_request' ) && (bool) wi_is_optimizepress_builder_request() );
+		if ( ! $wi_is_frame ) {
+			return false;
 		}
-		if ( function_exists( 'wi_is_optimizepress_builder_request' ) ) {
-			return (bool) wi_is_optimizepress_builder_request();
+		if ( ! function_exists( 'wi_user_can_bypass_wi_funnel_guest_redirects' ) ) {
+			return false;
 		}
-		return false;
+		return (bool) wi_user_can_bypass_wi_funnel_guest_redirects( (int) get_queried_object_id() );
 	}
+}
+
+/**
+ * Remember a redirect that was not sent, so the host can see why his page stayed.
+ *
+ * The funnel is the one place that suppresses a participant redirect for a host, so it is
+ * the one place that can name the reason. Nothing is printed here: the notice reads this
+ * list at `wp_footer` (same request). Defined without a guard on purpose: this file is loaded
+ * through `*_once` only, and the plan counts exactly two occurrences of this name here.
+ *
+ * @param string $target Absolute URL that was not requested.
+ * @param string $reason Reason code: page_edited, master_switch_live, other_thankyou_page, room.
+ * @return void
+ */
+function wi_ty_suppressed_redirect( $target, $reason ) {
+	if ( ! isset( $GLOBALS['wi_ty_held_redirects'] ) || ! is_array( $GLOBALS['wi_ty_held_redirects'] ) ) {
+		$GLOBALS['wi_ty_held_redirects'] = array();
+	}
+	$GLOBALS['wi_ty_held_redirects'][] = array(
+		'target' => (string) $target,
+		'reason' => (string) $reason,
+	);
 }
 
 if ( ! function_exists( 'wi_ty_safe_redirect_if_different' ) ) {
@@ -92,15 +118,22 @@ if ( ! function_exists( 'wi_ty_safe_redirect_if_different' ) ) {
 	 * wp_safe_redirect only when target differs from current request (loop guard).
 	 *
 	 * Every participant redirect in the registration / thank-you / live flow goes through here,
-	 * so the builder guard lives here once instead of in every caller.
+	 * so the one decision about who is a host lives here once instead of in every caller
+	 * (E6.4). A suppressed redirect is recorded for the notice instead of being swallowed.
 	 *
 	 * @param string $target Absolute URL.
 	 * @param int    $status HTTP status code.
 	 * @return bool True when redirect was sent.
 	 */
 	function wi_ty_safe_redirect_if_different( $target, $status = 302 ) {
-		// A page builder editor frame is never a participant request: no redirect, no exit.
-		if ( wi_request_is_builder_frame() ) {
+		// One decision for the whole funnel: the host of this page is not a participant, so no
+		// redirect and no exit. It covers the editor frame as well, because the frame check asks
+		// the same question. The held redirect is recorded for the notice.
+		$wi_funnel_post_id = (int) get_queried_object_id();
+		if ( $wi_funnel_post_id > 0
+			&& function_exists( 'wi_user_can_bypass_wi_funnel_guest_redirects' )
+			&& wi_user_can_bypass_wi_funnel_guest_redirects( $wi_funnel_post_id ) ) {
+			wi_ty_suppressed_redirect( $target, 'page_edited' );
 			return false;
 		}
 		$target = untrailingslashit( (string) $target );

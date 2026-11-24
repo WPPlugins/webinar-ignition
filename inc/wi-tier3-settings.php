@@ -1193,7 +1193,10 @@ if ( ! class_exists( 'WI_Tier3_Settings' ) ) {
 					'switch'   => 'enable_support',
 					'prefix'   => 'member_',
 					'count'    => 'support_staff_count',
-					'role'     => 'subscriber',
+					// #AS-40414b (2026-11-23): the console gate wants this role PLUS the campaign's
+					// support list. A supporter created here as `subscriber` stood in the list and
+					// was still refused, exactly like the admin save was before the same fix.
+					'role'     => 'webinarignition_support',
 					'token'    => '_wi_support_token',
 					'kind'     => 'support',
 					'fallback' => 'webinarignition_add_additional_host_role',
@@ -1261,6 +1264,12 @@ if ( ! class_exists( 'WI_Tier3_Settings' ) ) {
 			}
 			if ( ! empty( $spec['token'] ) && ! get_user_meta( $user_id, (string) $spec['token'], true ) ) {
 				update_user_meta( $user_id, (string) $spec['token'], md5( $user_id . time() . uniqid( '', true ) ) );
+			}
+			// #AS-40414b (2026-11-23): the account is created to be used. Without the invitation the
+			// password this line throws away is the only copy of a login nobody can enter, so the
+			// same mail the admin save sends goes out here as well (one recipient, once).
+			if ( function_exists( 'webinarignition_new_user_notification' ) ) {
+				webinarignition_new_user_notification( $user_id, $password );
 			}
 			return array( 'ok' => true, 'user_id' => (int) $user_id, 'existed' => false );
 		}

@@ -36,7 +36,8 @@ if ( ! function_exists( 'wi_browser_hint_texts' ) ) {
 			'lineFollow'  => __( 'Word tracking in the teleprompter', 'webinar-ignition' ),
 			'lineSpeech'  => __( 'Live speech input', 'webinar-ignition' ),
 			'leadNo'      => __( '%s can\'t:', 'webinar-ignition' ),
-			'actionLine'  => __( 'Chrome and Edge can do it.', 'webinar-ignition' ),
+			'actionLine'  => wi_voice_input_action_line(),
+			'lineHttps'   => __( 'The page is not served over HTTPS, so the microphone is blocked.', 'webinar-ignition' ),
 			'dismiss'     => __( 'Got it', 'webinar-ignition' ),
 		);
 	}
@@ -183,19 +184,24 @@ if ( ! function_exists( 'wi_browser_hint_assets' ) ) {
 		}
 		$done = true;
 
-		$ver     = defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1';
-		$ver_js  = $ver;
-		$ver_css = $ver;
-		// Die beiden Dateien aendern sich auch durch chirurgische Patches auf Kundenseiten,
+		$ver       = defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '1';
+		$ver_js    = $ver;
+		$ver_css   = $ver;
+		$ver_voice = $ver;
+		// Die Dateien aendern sich auch durch chirurgische Patches auf Kundenseiten,
 		// deshalb die Dateizeit als Version (dieselbe Ueberlegung wie im Raum-Hinweis).
 		if ( defined( 'WEBINARIGNITION_PATH' ) ) {
-			$path_js  = WEBINARIGNITION_PATH . 'assets/wi-browser-hint.js';
-			$path_css = WEBINARIGNITION_PATH . 'assets/wi-browser-hint.css';
+			$path_js    = WEBINARIGNITION_PATH . 'assets/wi-browser-hint.js';
+			$path_css   = WEBINARIGNITION_PATH . 'assets/wi-browser-hint.css';
+			$path_voice = WEBINARIGNITION_PATH . 'assets/wi-voice-input.js';
 			if ( is_readable( $path_js ) ) {
 				$ver_js = (string) filemtime( $path_js );
 			}
 			if ( is_readable( $path_css ) ) {
 				$ver_css = (string) filemtime( $path_css );
+			}
+			if ( is_readable( $path_voice ) ) {
+				$ver_voice = (string) filemtime( $path_voice );
 			}
 		}
 
@@ -206,9 +212,16 @@ if ( ! function_exists( 'wi_browser_hint_assets' ) ) {
 			$ver_css
 		);
 		wp_enqueue_script(
+			'wi-voice-input',
+			WEBINARIGNITION_URL . 'assets/wi-voice-input.js',
+			array(),
+			$ver_voice,
+			true
+		);
+		wp_enqueue_script(
 			'wi-browser-hint',
 			WEBINARIGNITION_URL . 'assets/wi-browser-hint.js',
-			array(),
+			array( 'wi-voice-input' ),
 			$ver_js,
 			true
 		);

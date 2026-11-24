@@ -819,6 +819,11 @@ function wi_interactive_prompter_prepare( $webinar_data ) {
 		wp_register_script( 'socket-io', WEBINARIGNITION_URL . 'assets/socket.io.min.js', array(), null, true );
 	}
 	$wi_interactive_console_deps = array( 'jquery', 'socket-io' );
+	// S3 (Plan spracheingabe.md): das gemeinsame Modul entscheidet VOR dem Klick, ob die
+	// Sprachausloeser hier gehen, und nennt sonst den Grund.
+	if ( function_exists( 'wi_voice_input_enqueue' ) ) {
+		$wi_interactive_console_deps[] = wi_voice_input_enqueue();
+	}
 	if ( ! wp_script_is( 'wi-interactive-console', 'registered' ) ) {
 		wp_register_script(
 			'wi-interactive-console',
@@ -863,6 +868,9 @@ function wi_interactive_prompter_prepare( $webinar_data ) {
 		// is ever swapped for an image fetched from an external CDN.
 		'icons'                => function_exists( 'wi_icon_js_map' ) ? wi_icon_js_map( array( 'mic', 'circle-pause' ) ) : array(),
 		'translations'         => array(
+			// S3 (Plan spracheingabe.md): Grund und Handgriff je Ursache, dieselbe Quelle wie im
+			// Studio und im Mini-Agenten (inc/wi-voice-input.php).
+			'voice_hints'    => function_exists( 'wi_voice_input_hint_strings' ) ? wi_voice_input_hint_strings() : array(),
 			'load_kit'       => esc_html__( 'Load launch kit script', 'webinar-ignition' ),
 			'fire_line'      => /* translators: Prompter toggle — a script line at which a trigger fires. Not a line of fire. */ esc_html__( 'Fire line', 'webinar-ignition' ),
 			'word_mark'      => /* translators: Prompter toggle — paint the words the speech recognition already heard. */ esc_html__( 'Words', 'webinar-ignition' ),
@@ -879,8 +887,6 @@ function wi_interactive_prompter_prepare( $webinar_data ) {
 			'active_hint'    => esc_html__( 'The prompters of this room were listening — your triggers are being fired to the webinar in real time.', 'webinar-ignition' ),
 			'stt_on'         => esc_html__( 'Sprachauslöser starten', 'webinar-ignition' ),
 			'stt_off'        => esc_html__( 'Voice triggers are on. Say a slide name to fire it.', 'webinar-ignition' ),
-			'stt_unavailable' => esc_html__( 'Speech recognition is not available in this browser.', 'webinar-ignition' ),
-			'stt_denied'     => esc_html__( 'Mikrofon blockiert / aus', 'webinar-ignition' ),
 			'stt_lang'       => esc_html__( 'Sprache', 'webinar-ignition' ),
 			'stt_auto'       => esc_html__( 'Automatisch', 'webinar-ignition' ),
 			'stt_de'         => esc_html__( 'Deutsch', 'webinar-ignition' ),

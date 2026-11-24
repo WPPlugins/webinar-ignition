@@ -1533,7 +1533,7 @@ function wi_agent_learn_emit( $event, $extra = array() ) {
 	// filling them in wi-agent-chat.php alone would have written nothing and read as "the build failed".
 	// Both gates and the relay had to learn them in the same change, for the reason named above this
 	// line — this list is only the first of three, and the last one is the one that writes.
-	foreach ( array( 'provider', 'outcome', 'duration_ms', 'load_ms', 'locale', 'error_code', 'funnel_stage', 'chars_returned', 'chars_sent', 'units_estimate', 'units_charged', 'quality_stage', 'protected_drop' ) as $stt_key ) {
+	foreach ( array( 'provider', 'outcome', 'duration_ms', 'load_ms', 'locale', 'error_code', 'funnel_stage', 'chars_returned', 'chars_sent', 'units_estimate', 'units_charged', 'quality_stage', 'protected_drop', 'browser', 'context', 'ability', 'method' ) as $stt_key ) {
 		if ( ! isset( $extra[ $stt_key ] ) ) {
 			continue;
 		}
@@ -2023,6 +2023,12 @@ function wi_agent_rest_stt_telemetry( $request ) {
 			// BT: length only, never the transcript itself — enough to tell "dictation returned
 			// nothing" from "dictation returned a sentence" without storing what was said.
 			'chars_returned' => isset( $body['chars_returned'] ) ? (int) $body['chars_returned'] : 0,
+			// S6 (2026-11-21): where the failure happened. Slugs only, all four go through
+			// sanitize_key() below, so nothing free-form can reach the store.
+			'browser'      => isset( $body['browser'] ) ? (string) $body['browser'] : '',
+			'context'      => isset( $body['context'] ) ? (string) $body['context'] : '',
+			'ability'      => isset( $body['ability'] ) ? (string) $body['ability'] : '',
+			'method'       => isset( $body['method'] ) ? (string) $body['method'] : '',
 		)
 	);
 	return new WP_REST_Response( array( 'ok' => true ), 200 );
@@ -2341,26 +2347,29 @@ function wi_agent_mic_lang_choices() {
 
 /**
  * E-030 (Tobias 2026-07-31): the three known ways to turn speech into text here — the
- * "Method" half of the single dictation control. Hint text and availability are the measured
- * numbers from plans/AUSGANG.md ## DIKTAT-SPRACHE (OpenAI's own pricing page, MDN browser-
- * compat data), not guesses. Realtime stays `available => false` with a named reason until
- * Tobias turns it on (Turnstile abuse-protection is being built first) — "ein Eintrag, der
- * ins Leere führt, ist schlimmer als keiner" (Tobias).
+ * "Method" half of the single dictation control.
  *
- * @return array<string,array{label:string,hint:string,available:bool,unavailable_reason:string}>
+ * S3 (Plan ~/.opencode/plan/spracheingabe.md): `available` says only what THIS server knows.
+ * OpenAI Realtime is not set up, so it stays false with its reason. Whether Web Speech or the
+ * browser recorder works is a fact about the browser, not about the server — those two carry
+ * null here, and assets/wi-voice-input.js decides the display for them before the first click
+ * (wiVoice.guide()). A true/false guess here would be a second truth next to the module.
+ * The two hints carry the wording from the lektor (2026-11-21): no browser name, no price.
+ *
+ * @return array<string,array{label:string,hint:string,available:bool|null,unavailable_reason:string}>
  */
 function wi_agent_mic_method_choices() {
 	return array(
 		'webspeech' => array(
 			'label'              => __( 'Web Speech (instant)', 'webinar-ignition' ),
-			'hint'               => __( 'Text appears while you talk. Free. Needs Chrome, Edge or Safari — not Firefox by default.', 'webinar-ignition' ),
-			'available'          => true,
+			'hint'               => __( 'Speak, and your text appears.', 'webinar-ignition' ),
+			'available'          => null,
 			'unavailable_reason' => '',
 		),
 		'record' => array(
 			'label'              => __( 'Record, then write it down', 'webinar-ignition' ),
-			'hint'               => __( 'Text appears after you stop talking, not live. Detects the language on its own. Costs a small fraction of a cent per minute.', 'webinar-ignition' ),
-			'available'          => true,
+			'hint'               => __( 'Record your voice, get the text back in the language you spoke.', 'webinar-ignition' ),
+			'available'          => null,
 			'unavailable_reason' => '',
 		),
 		'realtime' => array(
@@ -4168,93 +4177,133 @@ function wi_agent_post_max_bytes() {
 }
 
 /**
- * Oberflaechen-Sprache des Admin-Studio-Agenten an die BROWSER-Sprache des Hosts angleichen
- * (Tobias 2026-09-12, Option A).
+ * Die EINE Host-Sprache: Profil-Sprache, sonst Seitensprache (Tobias 2026-11-23).
  *
- * Warum: Bisher folgte die Agent-Seite nur der WP-Locale (Profil-Sprache, sonst Seitensprache).
- * Auf einer englischen Seite mit deutschem Browser und "Site Default"-Profil ergab das einen
- * deutschen Chat in englischer Oberflaeche — ein Mix. Der Frontend-Agent
- * (inc/wi-prompter/wi-prompter.php) richtet sich laengst nach der Browsersprache; diese
- * Funktion zieht die Agent-Seite nach: Browsersprache -> WP-Locale -> passende
- * webinar-ignition-Uebersetzung.
+ * Warum: bis 23.11.2026 nahm der Agent am Admin-Screen die BROWSER-Sprache
+ * (Option A, 2026-09-12), waehrend REST und Chat-Signal der WP-Locale folgten. Ergebnis auf
+ * einer englischen Seite mit deutschem Browser: deutsche Oberflaeche, englische Server-Saetze.
+ * Die Entscheidung von Tobias: Profil, sonst Seite. Der Browser entscheidet nur auf der
+ * oeffentlichen Workshop-Seite (Prompter), weil ein Gast kein Profil hat.
+ *
+ * Quelle ist WebinarignitionManager::webinarignition_get_chrome_locale(). Dieselbe Quelle
+ * tragen schon Admin-Bar, `<html lang>` und die Host-Werkzeuge im Raum (§35), also gibt es
+ * keine zweite Sprachliste.
+ *
+ * Bewusst NICHT get_user_locale(): das faellt auf die aktive Locale zurueck, und die kann auf
+ * einer Teilnehmerseite die Kampagnensprache sein.
+ *
+ * @return string WP-Locale-Kennung, z. B. 'de_DE' oder 'en_US', nie leer.
+ */
+function wi_agent_host_language_locale() {
+	if ( class_exists( 'WebinarignitionManager' ) && method_exists( 'WebinarignitionManager', 'webinarignition_get_chrome_locale' ) ) {
+		$locale = (string) WebinarignitionManager::webinarignition_get_chrome_locale();
+		if ( '' !== $locale ) {
+			return $locale;
+		}
+	}
+	return function_exists( 'get_user_locale' ) ? (string) get_user_locale() : (string) get_locale();
+}
+
+/**
+ * Die webinar-ignition-Texte auf die Host-Sprache stellen.
  *
  * Reihenfolge (bewusst):
- *   1. Nur auf dem Agent-Screen (wi_agent_is_admin_screen()).
- *   2. Explizite Profil-Sprache gewinnt (§35 User-Wahl): meta `locale` gesetzt und nicht
- *      'site-default' -> WP hat genau diese Locale schon geladen, nichts tun.
- *   3. Sonst Browsersprache (wi_prompter_detect_browser_locale, immer geladen) auf eine
- *      WP-Kennung abbilden (wi_prompter_handoff_locale, z. B. 'de' -> 'de_DE').
- *   4. Ist sie gleich der bereits aktiven Locale -> nichts tun.
- *   5. Sonst die passende webinar-ignition-.mo laden (laedt nur, wenn eine lesbare Datei
+ *   1. Kontext 'screen': nur auf der Agent-Seite (wi_agent_is_admin_screen()). Kontext 'rest':
+ *      fuer die Agent-Routen, gesetzt in wi_agent_rest_apply_host_language().
+ *   2. Ziel ist wi_agent_host_language_locale(): Profil-Sprache, sonst Seitensprache.
+ *   3. Ist sie gleich der bereits aktiven Locale -> nichts tun.
+ *   4. Sonst die passende webinar-ignition-.mo laden (laedt nur, wenn eine lesbare Datei
  *      existiert, siehe WebinarignitionManager::webinarignition_load_participant_textdomain).
- *   6. Wurde keine .mo geladen UND ist die Zielsprache Englisch (Basis 'en', z. B. 'en_US'),
+ *   5. Wurde keine .mo geladen UND ist die Zielsprache Englisch (Basis 'en', z. B. 'en_US'),
  *      die aktive Locale aber nicht: die Domain entladen -> WordPress zeigt den englischen
- *      Quelltext. Ohne diesen Schritt bliebe eine deutsche Seite bei englischem Browser
- *      deutsch, weil es kein webinar-ignition-en_US.mo gibt. Genau so macht es der
- *      Frontend-Agent (inc/wi-prompter/wi-prompter.php:1774-1788, dort fuer 'en').
+ *      Quelltext. Ohne diesen Schritt bliebe eine deutsche Seite auf einer englischen Seite
+ *      deutsch, weil es kein webinar-ignition-en_US.mo gibt.
  *
  * WICHTIG — NICHT per determine_locale-Filter umschalten (Tobias 2026-09-12): Das WP-Admin-MENUE
  * ("Create Webinar") wird bei admin_menu gebaut, also VOR admin_enqueue_scripts, und muss in der
  * WP-Locale (User/Seite) bleiben. Der Textdomain-Load hier greift daher erst ab
  * admin_enqueue_scripts und laesst das Menue unangetastet. Das ist Absicht.
  *
- * Idempotent (static guard): der zweite Aufruf in wi_agent_admin_page() ist ein No-op.
+ * Idempotent (static guard je Kontext): der zweite Aufruf in wi_agent_admin_page() ist ein No-op.
  *
+ * @param string $context 'screen' (Standard) oder 'rest'.
  * @return void
  */
-function wi_agent_apply_host_language() {
-	static $done = false;
-	if ( $done ) {
+function wi_agent_apply_host_language( $context = 'screen' ) {
+	static $done = array();
+	$context     = 'rest' === (string) $context ? 'rest' : 'screen';
+	if ( ! empty( $done[ $context ] ) ) {
 		return;
 	}
 
-	if ( ! wi_agent_is_admin_screen() ) {
+	if ( 'screen' === $context && ! wi_agent_is_admin_screen() ) {
 		return;
 	}
 	// Guard erst NACH dem Screen-Check setzen: ein Aufruf auf einem Nicht-Agent-Screen darf den
 	// Helper nicht dauerhaft sperren (Pruefer-Befund 2026-09-12).
-	$done = true;
+	$done[ $context ] = true;
 
-	// 2) Explizite Profil-Sprache gewinnt (§35): WP hat genau diese Locale schon geladen.
-	$user_locale = (string) get_user_meta( get_current_user_id(), 'locale', true );
-	if ( '' !== $user_locale && 'site-default' !== $user_locale ) {
-		return;
-	}
-
-	// 3) Browsersprache -> WP-Kennung. Beide Helfer mit function_exists absichern; fehlen
-	//    sie (anderer Stand), bleibt alles wie bisher.
-	if ( ! function_exists( 'wi_prompter_detect_browser_locale' ) || ! function_exists( 'wi_prompter_handoff_locale' ) ) {
-		return;
-	}
-	$browser = (string) wi_prompter_detect_browser_locale();
-	if ( '' === $browser ) {
-		return;
-	}
-	$locale = (string) wi_prompter_handoff_locale( $browser );
+	$locale = wi_agent_host_language_locale();
 	if ( '' === $locale ) {
 		return;
 	}
 
-	// 4) Schon aktiv? Nichts tun (case-insensitive, WP-Kennungen sind gemischt geschrieben).
+	// Schon aktiv? Nichts tun (case-insensitive, WP-Kennungen sind gemischt geschrieben).
 	if ( strtolower( $locale ) === strtolower( (string) determine_locale() ) ) {
 		return;
 	}
 
-	// 5) Passende Uebersetzung laden — nur wenn Klasse/Methode und eine lesbare .mo existieren.
+	// Passende Uebersetzung laden — nur wenn Klasse/Methode und eine lesbare .mo existieren.
 	$loaded = '';
 	if ( class_exists( 'WebinarignitionManager' ) && method_exists( 'WebinarignitionManager', 'webinarignition_load_participant_textdomain' ) ) {
 		$loaded = (string) WebinarignitionManager::webinarignition_load_participant_textdomain( $locale, 'webinar-ignition' );
 	}
 
-	// 6) Kein .mo geladen und Zielsprache Englisch, aktive Locale aber nicht: Domain entladen,
-	//    damit WordPress den englischen Quelltext zeigt (siehe Doc-Block). Kein halber Zustand:
-	//    die Entladung passiert nur, wenn oben wirklich nichts geladen wurde.
+	// Kein .mo geladen und Zielsprache Englisch, aktive Locale aber nicht: Domain entladen,
+	// damit WordPress den englischen Quelltext zeigt (siehe Doc-Block). Kein halber Zustand:
+	// die Entladung passiert nur, wenn oben wirklich nichts geladen wurde.
 	$locale_base = strtolower( explode( '_', $locale )[0] );
 	$active_base = strtolower( explode( '_', (string) determine_locale() )[0] );
 	if ( '' === $loaded && 'en' === $locale_base && 'en' !== $active_base && function_exists( 'unload_textdomain' ) ) {
 		unload_textdomain( 'webinar-ignition' );
 	}
 }
+
+/**
+ * Host-Sprache auch fuer die Agent-Routen (Tobias 2026-11-23).
+ *
+ * Die Saetze des Servers (`__()` in den Agent-Routen, etwa die 403 der Rechtepruefung) sollen
+ * dieselbe Sprache sprechen wie die Oberflaeche des Hosts. Der Filter laeuft vor der
+ * permission_callback, also auch fuer die Fehlertexte. Er greift nur im Agent-Namensraum.
+ *
+ * @param mixed           $result  Vorergebnis (null = WordPress soll weiterlaufen).
+ * @param WP_REST_Server  $server  Server-Instanz (ungenutzt).
+ * @param WP_REST_Request $request Anfrage.
+ * @return mixed Unveraendert.
+ */
+function wi_agent_rest_apply_host_language( $result, $server, $request ) {
+	if ( ! $request instanceof WP_REST_Request ) {
+		return $result;
+	}
+	if ( 0 !== strpos( (string) $request->get_route(), '/wi/v1/agent' ) ) {
+		return $result;
+	}
+	wi_agent_apply_host_language( 'rest' );
+
+	// Warum zusaetzlich determine_locale: ein REST-Aufruf ist NICHT admin, dort nimmt WordPress
+	// die Seitensprache, nicht die Profil-Sprache. Liegt das Profil anders als die Seite, faellt
+	// jeder Schritt, der auf determine_locale() zurueckstellt, in die Seitensprache — etwa der
+	// Kernel nach einem Kampagnen-Text (inc/wi-capability-kernel.php:9193-9222, $current =
+	// webinarignition_get_current_locale() = determine_locale()). Danach waeren die Server-Saetze
+	// wieder in der Seitensprache. Der Filter haelt sie auf der Host-Sprache.
+	// Der Kernel setzt fuer seine eigenen Lookups denselben Filter bei 99999 und kommt damit
+	// spaeter dran, weil add_filter bei gleicher Prioritaet anhaengt: Kampagnen-Texte behalten
+	// ihre Sprache, nur das Zurueckstellen landet bei der Host-Sprache.
+	add_filter( 'determine_locale', 'wi_agent_host_language_locale', 99999 );
+
+	return $result;
+}
+add_filter( 'rest_pre_dispatch', 'wi_agent_rest_apply_host_language', 10, 3 );
 
 function wi_agent_admin_enqueue( $hook ) {
 	if ( false === strpos( (string) $hook, 'webinarignition_agent' ) ) {
@@ -4325,10 +4374,15 @@ function wi_agent_admin_enqueue( $hook ) {
 		$shared_ver,
 		true
 	);
+	// S3 (Plan spracheingabe.md): das gemeinsame Modul fuer Kontext und Faehigkeiten laeuft VOR
+	// dem Agenten-Skript, damit die Methodenzeile beim ersten Oeffnen schon die Wahrheit sagt.
+	if ( function_exists( 'wi_voice_input_enqueue' ) ) {
+		wi_voice_input_enqueue();
+	}
 	wp_enqueue_script(
 		'wi-agent-admin',
 		$base_url . 'assets/wi-agent-admin.js',
-		array( 'jquery', 'wi-agent-select2', 'wi-agent-shared' ),
+		array( 'jquery', 'wi-agent-select2', 'wi-agent-shared', 'wi-voice-input' ),
 		$ver,
 		true
 	);
@@ -4366,6 +4420,10 @@ function wi_agent_admin_enqueue( $hook ) {
 			'speechForceLang' => true,
 			'speechWhisperAutoLang' => true,
 			'speechCompareEnabled' => $stt_compare,
+			// S3 (Plan spracheingabe.md): Grund und Handgriff je Ursache, dieselbe Quelle wie im
+			// Mini-Agenten und im Raum (inc/wi-voice-input.php). Die Zuordnung entscheidet
+			// wiVoice.guide(); hier reisen nur die Saetze.
+			'voiceHints'   => function_exists( 'wi_voice_input_hint_strings' ) ? wi_voice_input_hint_strings() : array(),
 			'userId'       => get_current_user_id(),
 			'pluginVer'    => defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '',
 			'planTier'     => function_exists( 'wi_ai_plan_tier' ) ? wi_ai_plan_tier() : 0,
@@ -4378,6 +4436,9 @@ function wi_agent_admin_enqueue( $hook ) {
 			'plusVipUpgradeUrl' => function_exists( 'wi_ai_plus_vip_checkout_url' ) ? wi_ai_plus_vip_checkout_url( 'agent' ) : '',
 			'agentPageUrl' => admin_url( 'admin.php?page=webinarignition_agent' ),
 			'docsUrl'      => wi_agent_llms_txt_url(),
+			// #Links (Stufe 12, 2026-11-21): welche Adressen der Studio-Text als Link zeichnen
+			// darf. Dieselbe Liste wie wi_agent_link_is_safe_url serverseitig.
+			'linkPrefixes' => function_exists( 'wi_agent_link_safe_prefixes' ) ? array_values( wi_agent_link_safe_prefixes() ) : array(),
 			'inclusiveRemaining' => function_exists( 'wi_inclusive_tokens_remaining_display' ) ? wi_inclusive_tokens_remaining_display() : ( function_exists( 'wi_inclusive_tokens_remaining' ) ? wi_inclusive_tokens_remaining() : null ),
 			'inclusiveBudget'    => function_exists( 'wi_inclusive_tokens_budget' ) ? wi_inclusive_tokens_budget() : null,
 			'showQuotaUi'        => function_exists( 'wi_inclusive_tokens_show_admin_quota_ui' ) && wi_inclusive_tokens_show_admin_quota_ui(),
@@ -4411,14 +4472,14 @@ function wi_agent_admin_enqueue( $hook ) {
 			'i18n'         => array(
 				// Versions-Gate (Tobias 2026-10-15): sekundaerer Reload-Knopf im Versions-Banner.
 				'versionReload'          => __( 'Reload the page', 'webinar-ignition' ),
-				// Sperre (Tobias 2026-11-10): der Platzhalter im Feld sagt den Grund. Ohne
-				// diesen Schluessel stand dort der englische Ersatztext aus dem JS.
-				/* translators: placeholder in the agent's message field while the site is not connected; "I" is the agent, not the host. */
-				'versionBlocked'         => __( 'Connect the site first, then I can answer.', 'webinar-ignition' ),
 				// B2 (Tobias 2026-11-16): die Karte sendet per fetch. Bricht die Anfrage selbst,
 				// steht der Satz in der Karte. Derselbe msgid wie der Fehlerstatus des Servers
 				// (wi_optin_email_capture_status_text), damit es eine Uebersetzung bleibt.
 				'connectCardFailed'      => __( 'We could not connect that email right now. Please try again.', 'webinar-ignition' ),
+				// 2f (Tobias 2026-11-20): die Zeile im zweiten Tab, wenn die vierte Frage im
+				// ersten Tab wartet. Quelle ist Englisch; die Uebersetzung kommt ueber den
+				// normalen Weg, nicht als deutsche Fassung im Code.
+				'tabLineText'            => __( 'Nothing lost, your chat and question four wait in the first tab.', 'webinar-ignition' ),
 				'factsSidebarHintSmall'  => __( 'Everything I note about your webinar is behind “Your webinar” below ↘', 'webinar-ignition' ),
 				'resumedLead'            => __( 'Everything you already told me is on the right. Just say how we continue.', 'webinar-ignition' ),
 				'resumedOpen'            => __( 'Still open:', 'webinar-ignition' ),
@@ -4437,6 +4498,12 @@ function wi_agent_admin_enqueue( $hook ) {
 				'consentNoticeTitle'     => __( 'Learning notice', 'webinar-ignition' ),
 				'thinking'               => __( 'Working on it…', 'webinar-ignition' ),
 				'taskWorking'            => __( 'Working on:', 'webinar-ignition' ),
+				// #Uebergabe (Stueck 7, 2026-11-21; Nachtrag 2026-11-21): drei Gruende, drei
+				// Saetze. In JEDEM Fall steht nur diese eine Zeile und es wird NICHTS gesendet
+				// (kein leerer Studio-Start).
+				'taskExpired'            => __( 'The hand-over has expired or was already used. Please write your last request again.', 'webinar-ignition' ),
+				'taskForeignAccount'     => __( 'This hand-over belongs to a different account. Nothing was sent.', 'webinar-ignition' ),
+				'taskOffline'            => __( 'The connection failed, so the hand-over was not taken. Nothing was sent. Please write your last request again.', 'webinar-ignition' ),
 				'historyDeleteOne'       => __( 'Delete this session', 'webinar-ignition' ),
 				'historyClearConfirm'    => __( 'Delete all sessions you created? Sessions from other users and the current chat stay.', 'webinar-ignition' ),
 				'historyDeleteFailed'    => __( 'Could not delete that session. Please try again.', 'webinar-ignition' ),
@@ -4508,23 +4575,15 @@ function wi_agent_admin_enqueue( $hook ) {
 				'micLoading'   => __( 'Loading speech model (one-time download)...', 'webinar-ignition' ),
 				'micTranscribing' => __( 'Transcribing your speech...', 'webinar-ignition' ),
 				'micTranscribingLongHint' => __( 'Transcribing your speech... Longer recordings can take a moment. If the browser asks whether to wait, choose Wait.', 'webinar-ignition' ),
-				'micNoSupport' => __( 'Speech input needs a modern browser with microphone support. Type your request instead.', 'webinar-ignition' ),
-				'micDenied'    => __( 'Microphone access was blocked. Allow the mic, or type your request.', 'webinar-ignition' ),
+				'micNoSupport' => wi_voice_input_sentence( 'none' ),
+				'micDenied'    => wi_voice_input_sentence( 'denied' ),
 				'micNoSpeech'  => __( 'No speech detected. Try again, or type your request.', 'webinar-ignition' ),
-				'micNoMic'     => __( 'No microphone found. Type your request instead.', 'webinar-ignition' ),
+				'micNoMic'     => wi_voice_input_sentence( 'no-device' ),
 				'micNetwork'   => __( 'Cloud browser speech failed. Switched to on-device transcription.', 'webinar-ignition' ),
-				/* translators: %s: browser name */
-				'micNoLiveBrave'     => __( 'Want to see your words while you talk? Open this page in %s instead. It is built in there. Brave blocks it here, so we write it down once you stop, and that stays on your device.', 'webinar-ignition' ),
-				/* translators: %s: browser name */
-				'micNoLiveGeneric'   => __( 'Want to see your words while you talk? Open this page in %s instead. It is built in there. Not available in this browser, so we write it down once you stop, and that stays on your device.', 'webinar-ignition' ),
-				/* translators: %s: browser name */
-				'micUnavailableBrave' => __( 'Brave blocks this by design. Want to see your words while you talk? Open this page in %s instead. It is built in there. Or click Speak here: we listen and write it all down once you stop, and that stays on your device.', 'webinar-ignition' ),
-				/* translators: %s: browser name */
-				'micUnavailableOpera' => __( 'Not confirmed in Opera. Want to see your words while you talk? Open this page in %s instead. It is built in there. Or click Speak here: we listen and write it all down once you stop, and that stays on your device.', 'webinar-ignition' ),
-				/* translators: %s: browser name */
-				'micUnavailableFirefox' => __( 'Firefox has this switched off. Want to see your words while you talk? Open this page in %s instead. It is built in there. Or click Speak here: we listen and write it all down once you stop, and that stays on your device.', 'webinar-ignition' ),
-				/* translators: %s: browser name */
-				'micWebSpeechUnavailable' => __( 'This browser cannot show your words while you talk. Open this page in %s to get that. Or click Speak here: we listen and write it all down once you stop, and that stays on your device.', 'webinar-ignition' ),
+				// S4 (Plan spracheingabe.md): jeder Grund kommt aus der einen Satzquelle
+				// (inc/wi-voice-input.php). Dieser Schluessel ist der Rueckfall der JS-Meldungen,
+				// wenn das Modul fehlt, und traegt die Ursache "nur Aufnahme".
+				'micWebSpeechUnavailable' => wi_voice_input_sentence( 'record-only' ),
 				'micRetry'     => __( 'Retrying...', 'webinar-ignition' ),
 				'micFailed'    => __( 'Could not transcribe. Click Speak, talk, click again. Or type your request.', 'webinar-ignition' ),
 				'micLabel'     => __( 'Speak', 'webinar-ignition' ),
@@ -4597,7 +4656,6 @@ function wi_agent_admin_enqueue( $hook ) {
 				'micCompareUseWebSpeech' => __( 'Use Web Speech result', 'webinar-ignition' ),
 				'micCompareUseWhisper' => __( 'Use Whisper result', 'webinar-ignition' ),
 				'micLocalHint' => __( 'One-time browser download (~75–250 MB). Auto-detects language each time. Pause briefly to switch language in one recording.', 'webinar-ignition' ),
-				'micFastHint'  => __( 'Live browser speech (Chrome/Edge). Best when you stick to one language.', 'webinar-ignition' ),
 				'micHintWhisperOnly' => __( '1 Type or speak · 2 Preview plan · 3 Confirm & apply. Speak auto-detects language. Pause ~1 s to switch language in one recording.', 'webinar-ignition' ),
 				'createdTitle' => __( 'Webinar created', 'webinar-ignition' ),
 				'audienceProfileTitle' => __( 'How we understand your audience', 'webinar-ignition' ),
@@ -5145,6 +5203,15 @@ if ( ! function_exists( 'wi_agent_raw_sentence_needles' ) ) {
 			'The link you followed has expired.',
 			'Sorry, you are not allowed to do that.',
 		);
+		// msgid => Uebersetzung aus dem Katalog dieses Plugins. Die Literale in __() sind
+		// Absicht: ein Extraktor loest Variablen nicht auf, __( $id, ... ) weiter unten
+		// landet deshalb in keinem POT. Ohne diese Zeilen verschwinden die drei msgids
+		// beim naechsten POT-Schnitt (gemessen 21.11.2026, Lauf gegen 4.28.2).
+		$own = array(
+			'Cookie check failed'                    => __( 'Cookie check failed', 'webinar-ignition' ),
+			'The link you followed has expired.'     => __( 'The link you followed has expired.', 'webinar-ignition' ),
+			'Sorry, you are not allowed to do that.' => __( 'Sorry, you are not allowed to do that.', 'webinar-ignition' ),
+		);
 		$out = array();
 		foreach ( $ids as $id ) {
 			$candidates = array(
@@ -5155,6 +5222,9 @@ if ( ! function_exists( 'wi_agent_raw_sentence_needles' ) ) {
 				// auch im Katalog dieses Plugins (languages/webinar-ignition.pot), und diese
 				// Zeile liest die Uebersetzung von dort (Gegenpruefung Opus, 14.11.2026).
 				(string) __( $id, 'webinar-ignition' ),
+				// Derselbe Wert aus $own. Der Weg ueber $id allein traegt den Satz nicht in
+				// den POT; diese Zeile haelt ihn dort und bleibt fuer neue ids leer.
+				isset( $own[ $id ] ) ? (string) $own[ $id ] : '',
 				$id,
 			);
 			foreach ( $candidates as $candidate ) {
@@ -5287,6 +5357,11 @@ function wi_agent_admin_page() {
 		// Tobias 2026-11-11: steht die Installation schon, ist der naechste Schritt das erneute
 		// Senden an eine waehlbare Adresse, nicht ein zweiter Opt-in.
 		$wi_connect_mode = ( function_exists( 'wi_agent_site_connection_state' ) && 'pending' === wi_agent_site_connection_state() ) ? 'pending' : 'capture';
+		// OPTIN-49 (Tobias 2026-11-23): der Widerruf ist ein eigener Kartenkopf. Die Karte
+		// erzwingt damit die Variante `fallback`, haelt den Intro-Knoten sichtbar und sperrt den
+		// Kopf gegen die Nachzieher. Bei 3 von 3 verbrauchten Antworten behauptete der
+		// Kontingent-Kopf sonst eine gemerkte Frage, die es nach einem Opt-out nicht gibt.
+		$wi_connect_opted_out = ( function_exists( 'wi_agent_site_connection_state' ) && 'opted_out' === wi_agent_site_connection_state() );
 		ob_start();
 		include WEBINARIGNITION_PATH . 'UI/opt-in/wi-optin-connect-card.php';
 		$wi_agent_connect_card = (string) ob_get_clean();
@@ -5297,10 +5372,11 @@ function wi_agent_admin_page() {
 	// sie beim ersten Aufbau einer frischen Seite auf, vor der ersten freien Antwort. Dieselbe
 	// Funktion entscheidet hier ueber `hidden` und oben ueber `cfg.connectCardOpen`.
 	$wi_agent_connect_revealed = function_exists( 'wi_agent_connect_card_reveal' ) && wi_agent_connect_card_reveal();
-	// Die Zeile dazu, EINE Quelle fuer Server und Browser. Sie steht IM Slot ueber der Karte.
-	$wi_agent_connect_line = ( '' !== $wi_agent_connect_card && function_exists( 'wi_agent_connect_card_line' ) )
-		? (string) wi_agent_connect_card_line()
-		: '';
+	// §5.9, Schritt 3 (Tobias 2026-11-23): bei freiem Kontingent steht statt nichts eine Zeile,
+	// die die Karte aufdeckt. Sie traegt den bestehenden Satz aus wi_agent_connect_card_line(),
+	// keinen zweiten Wortlaut, und verschwindet mit der sichtbaren Karte
+	// (assets/wi-agent-admin.js, wiSyncConnectPrompt).
+	$wi_agent_connect_prompt = function_exists( 'wi_agent_connect_card_prompt' ) ? (string) wi_agent_connect_card_prompt() : '';
 	?>
 	<div class="wrap wi-agent-wrap">
 		<?php $wi_agent_consent = wi_agent_learn_consent_given(); ?>
@@ -5581,7 +5657,7 @@ function wi_agent_admin_page() {
 							'utm_campaign' => 'chatgpt_connect',
 							'src'          => 'agent-startcard',
 						),
-						'https://webinarignition.com/ways'
+						'https://mcp.webinarignition.com/ways'
 					);
 					?>
 					<p class="wi-agent-startcard__connect">
@@ -5597,7 +5673,7 @@ function wi_agent_admin_page() {
 				        nicht davor: vorher lag sie im DOM ueber Startkarte und Verlauf, und die
 				        Zeile der vierten Frage erschien damit ueber Frage 1 statt unter der
 				        letzten Antwort. Gefuellt und aufgedeckt wird sie im JS. */ ?>
-				<div id="wi-agent-connect-card-slot" class="wi-agent-connect-card-slot"<?php echo $wi_agent_connect_revealed ? "" : " hidden"; ?>><?php if ( '' !== $wi_agent_connect_line ) : ?><p class="wi-agent-free-line"><?php echo esc_html( $wi_agent_connect_line ); ?></p><?php endif; ?><?php echo $wi_agent_connect_card; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- bereits gerendertes, escaped Markup aus UI/opt-in/wi-optin-connect-card.php. ?></div>
+				<div id="wi-agent-connect-card-slot" class="wi-agent-connect-card-slot"<?php echo $wi_agent_connect_revealed ? "" : " hidden"; ?>><?php echo $wi_agent_connect_card; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- bereits gerendertes, escaped Markup aus UI/opt-in/wi-optin-connect-card.php. ?></div>
 				<div id="wi-agent-draft-cart" class="wi-agent-draft-cart" hidden></div>
 				<div id="wi-agent-plan"></div>
 				<div id="wi-agent-clarify" class="wi-agent-clarify" aria-live="polite"></div>
@@ -5608,6 +5684,11 @@ function wi_agent_admin_page() {
 					<span class="wi-agent-mic-progress-track"><span class="wi-agent-mic-progress-bar"></span></span>
 				</div>
 			</div>
+
+			<?php // §5.9, Schritt 3 (Tobias 2026-11-23): bei freiem Kontingent die Zeile statt nichts. Das Markup ist in wi_agent_connect_card_prompt() escaped. ?>
+			<?php if ( '' !== $wi_agent_connect_prompt ) : ?>
+				<?php echo $wi_agent_connect_prompt; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in wi_agent_connect_card_prompt(). ?>
+			<?php endif; ?>
 
 			<div class="wi-agent-dock">
 				<div id="wi-agent-actionbar" class="wi-agent-actionbar" hidden aria-label="<?php esc_attr_e( 'Review your webinar', 'webinar-ignition' ); ?>"></div>
@@ -5689,8 +5770,9 @@ function wi_agent_admin_page() {
 								<div class="wi-agent-mic-menu" id="wi-agent-mic-menu" hidden>
 									<p class="wi-agent-mic-menu__head"><?php esc_html_e( 'Dictate with', 'webinar-ignition' ); ?></p>
 <?php foreach ( wi_agent_mic_method_choices() as $wi_mic_method_id => $wi_mic_method ) : ?>
-									<div class="wi-agent-mic-menu__method<?php echo $wi_mic_method['available'] ? '' : ' is-disabled'; ?>" data-method="<?php echo esc_attr( $wi_mic_method_id ); ?>">
-<?php if ( $wi_mic_method['available'] ) : ?>
+									<?php $wi_mic_method_server_locked = ( false === $wi_mic_method['available'] ); ?>
+									<div class="wi-agent-mic-menu__method<?php echo $wi_mic_method_server_locked ? ' is-disabled' : ''; ?>" data-method="<?php echo esc_attr( $wi_mic_method_id ); ?>"<?php echo $wi_mic_method_server_locked ? '' : ' data-voice-gated="1"'; ?>>
+<?php if ( ! $wi_mic_method_server_locked ) : ?>
 										<button type="button" class="wi-agent-mic-menu__method-btn" data-method="<?php echo esc_attr( $wi_mic_method_id ); ?>" aria-expanded="false" title="<?php echo esc_attr( $wi_mic_method['hint'] ); ?>">
 											<span class="wi-agent-mic-menu__check" aria-hidden="true"></span>
 											<span class="wi-agent-mic-menu__label"><?php echo esc_html( $wi_mic_method['label'] ); ?></span>
@@ -5706,6 +5788,8 @@ function wi_agent_admin_page() {
 											</button>
 <?php endforeach; ?>
 										</div>
+										<?php /* S3: Grund und Handgriff der gesperrten Methode, VOR dem Klick gefuellt von assets/wi-agent-admin.js (wiMicApplyVoiceGuide) aus wiVoice.guide(). */ ?>
+										<span class="wi-agent-mic-menu__reason" role="status" hidden></span>
 <?php else : ?>
 										<span class="wi-agent-mic-menu__check" aria-hidden="true"></span>
 										<span class="wi-agent-mic-menu__label"><?php echo esc_html( $wi_mic_method['label'] . ' — ' . $wi_mic_method['unavailable_reason'] ); ?></span>

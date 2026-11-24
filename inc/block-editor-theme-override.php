@@ -508,16 +508,6 @@ class WebinarIgnition_Theme_Manager {
     }
 
     /**
-     * Builder editors (Oxygen/Breakdance canvas) must not inherit WI registration
-     * page-template meta; the builder owns the canvas for this request only.
-     *
-     * @param mixed  $value   Metadata value or null.
-     * @param int    $post_id Post ID.
-     * @param string $meta_key Meta key.
-     * @param bool   $single  Whether single meta was requested.
-     * @return mixed
-     */
-    /**
      * Preview/autosave revisions do not copy _wp_page_template — inherit from parent so
      * Gutenberg "View page" and ?preview=true resolve the WI landing template.
      *
@@ -547,16 +537,34 @@ class WebinarIgnition_Theme_Manager {
         return $single ? $parent_tpl : array( $parent_tpl );
     }
 
+    /**
+     * An editor canvas gets the builder's own page template, never WebinarIgnition's shell.
+     *
+     * One place decides (2026-11-16): `webinarignition_builder_editor_canvas_for_post()`
+     * checks the three conditions (this page, front end, capability) and returns the
+     * `canvas_template` from the builder registry: `op_builder_blank` for OptimizePress,
+     * empty for Elementor. Nothing is written: `_wp_page_template` stays untouched in the
+     * database, this filter only answers the read.
+     *
+     * @param mixed  $value    Metadata value or null.
+     * @param int    $post_id  Post ID.
+     * @param string $meta_key Meta key.
+     * @param bool   $single   Whether single meta was requested.
+     * @return mixed
+     */
     public static function builder_editor_template_meta_stand_down( $value, $post_id, $meta_key, $single ) {
-        unset( $single );
-        if ( '_wp_page_template' !== $meta_key || ! function_exists( 'webinarignition_get_builder_editor_context' ) ) {
+        if ( '_wp_page_template' !== $meta_key || ! function_exists( 'webinarignition_builder_editor_canvas_for_post' ) ) {
             return $value;
         }
-        $ctx = webinarignition_get_builder_editor_context();
-        if ( ! is_array( $ctx ) || (int) ( $ctx['post_id'] ?? 0 ) !== (int) $post_id ) {
+        $canvas = webinarignition_builder_editor_canvas_for_post( $post_id );
+        if ( ! is_array( $canvas ) ) {
             return $value;
         }
-        return '';
+        $template = (string) ( $canvas['canvas_template'] ?? '' );
+        if ( '' === $template ) {
+            return $single ? $template : array();
+        }
+        return $single ? $template : array( $template );
     }
 
     // =========================================================================

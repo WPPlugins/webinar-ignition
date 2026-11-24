@@ -411,16 +411,19 @@ if ( ! function_exists( 'wi_ajax_test_ar_connection' ) ) {
 		$payload = apply_filters( 'wi_ar_connection_test_payload', $payload, $webinar );
 
 		$start    = microtime( true );
-		$response = wp_remote_post(
-			$ar_url,
-			array(
-				'timeout'     => 8,
-				'redirection' => 0,
-				'blocking'    => true,
-				'user-agent'  => 'WebinarIgnition/' . ( defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '0' ) . ' AR-Probe',
-				'body'        => $payload,
-			)
+		// #AS (2026-11-23): the test probe follows the same rule as the real send: no loopback,
+		// no private target, unless the host opened the door with `wi_ar_url_allow_private`.
+		$wi_ar_test_args = array(
+			'timeout'     => 8,
+			'redirection' => 0,
+			'blocking'    => true,
+			'user-agent'  => 'WebinarIgnition/' . ( defined( 'WEBINARIGNITION_VERSION' ) ? WEBINARIGNITION_VERSION : '0' ) . ' AR-Probe',
+			'body'        => $payload,
 		);
+		$wi_ar_test_private = (bool) apply_filters( 'wi_ar_url_allow_private', false, $ar_url );
+		$response = $wi_ar_test_private
+			? wp_remote_post( $ar_url, $wi_ar_test_args )
+			: wp_safe_remote_post( $ar_url, $wi_ar_test_args );
 		$latency_ms = (int) round( ( microtime( true ) - $start ) * 1000 );
 
 		if ( is_wp_error( $response ) ) {

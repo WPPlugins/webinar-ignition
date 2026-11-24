@@ -999,7 +999,13 @@ if ( ! function_exists( 'wi_ty_request_is_builder_surface' ) ) {
 	 * @return bool
 	 */
 	function wi_ty_request_is_builder_surface() {
-		return function_exists( 'webinarignition_is_builder_editor_request' ) && webinarignition_is_builder_editor_request();
+		// The flag alone is a query string, not a login (2026-11-16, E6.3/E6.10): a surface only
+		// counts as a builder surface for the user who may edit the page on screen.
+		if ( ! function_exists( 'webinarignition_is_builder_editor_request' ) || ! webinarignition_is_builder_editor_request() ) {
+			return false;
+		}
+		return function_exists( 'wi_user_can_bypass_wi_funnel_guest_redirects' )
+			&& wi_user_can_bypass_wi_funnel_guest_redirects( (int) get_queried_object_id() );
 	}
 }
 
@@ -1084,6 +1090,11 @@ if ( ! function_exists( 'wi_ty_redirect_to_canonical_page_if_needed' ) ) {
 		$_wi_req_path = untrailingslashit( (string) wp_parse_url( home_url( wp_unslash( $_SERVER['REQUEST_URI'] ) ), PHP_URL_PATH ) );
 		$_wi_can_path = untrailingslashit( (string) wp_parse_url( $target, PHP_URL_PATH ) );
 		if ( $_wi_req_path !== '' && $_wi_can_path !== '' && $_wi_req_path !== $_wi_can_path ) {
+			// Through the one funnel: a host who edits this page keeps it (E6.4).
+			if ( function_exists( 'wi_ty_safe_redirect_if_different' ) ) {
+				wi_ty_safe_redirect_if_different( $target );
+				return;
+			}
 			wp_safe_redirect( $target );
 			exit;
 		}
@@ -1331,56 +1342,6 @@ if ( ! function_exists( 'wi_ty_append_preview_params_to_admin_view_link' ) ) {
 add_filter( 'page_link', 'wi_ty_append_preview_params_to_admin_view_link', 21, 2 );
 add_filter( 'post_type_link', 'wi_ty_append_preview_params_to_admin_view_link', 21, 2 );
 
-if ( ! function_exists( 'wi_ty_redirect_editor_to_preview_if_needed' ) ) {
-	/**
-	 * Logged-in editors opening a custom TY page without ?preview= get the dashboard TY preview URL.
-	 *
-	 * @return void
-	 */
-	function wi_ty_redirect_editor_to_preview_if_needed() {
-		// A page builder editor request is never redirected (2026-10-21, OptimizePress).
-		if ( wi_ty_request_is_builder_surface() ) {
-			return;
-		}
-		if ( is_admin() || ! is_singular( 'page' ) ) {
-			return;
-		}
-		if ( isset( $_GET['preview'] ) && wp_validate_boolean( wp_unslash( $_GET['preview'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			return;
-		}
-		if ( function_exists( 'wi_ty_is_confirmed_request' ) && wi_ty_is_confirmed_request() ) {
-			return;
-		}
-		$post_id = (int) get_queried_object_id();
-		if ( $post_id <= 0 || ! is_user_logged_in() || ! current_user_can( 'edit_post', $post_id ) ) {
-			return;
-		}
-		if ( ! function_exists( 'wi_ty_post_is_admin_preview_surface' ) ) {
-			return;
-		}
-		$cid = wi_ty_post_is_admin_preview_surface( $post_id );
-		if ( $cid <= 0 || ! class_exists( 'WebinarignitionManager' ) ) {
-			return;
-		}
-		$permalink = get_permalink( $post_id );
-		if ( ! $permalink ) {
-			return;
-		}
-		$target = add_query_arg(
-			array(
-				'preview' => 'true',
-				'lid'     => '[lead_id]',
-			),
-			$permalink
-		);
-		if ( untrailingslashit( (string) $target ) === untrailingslashit( home_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ) ) ) ) {
-			return;
-		}
-		wp_safe_redirect( $target );
-		exit;
-	}
-}
-
 if ( ! function_exists( 'wi_ty_redirect_instant_lead_to_live_room_if_needed' ) ) {
 	/**
 	 * Instant evergreen TY fallback: send attendee to live room (GB + legacy TY surfaces).
@@ -1450,6 +1411,14 @@ if ( ! function_exists( 'wi_ty_redirect_instant_lead_to_live_room_if_needed' ) )
 			return;
 		}
 		if ( function_exists( 'wi_ty_request_is_on_live_join_url' ) && wi_ty_request_is_on_live_join_url( $webinar_data, $lid, $room ) ) {
+			return;
+		}
+		// Own exception for the host: the room jump is a participant step, and a host who opens
+		// this page stays on it (G6). The notice names the reason.
+		if ( function_exists( 'wi_user_can_bypass_wi_funnel_guest_redirects' ) && wi_user_can_bypass_wi_funnel_guest_redirects( (int) get_queried_object_id() ) ) {
+			if ( function_exists( 'wi_ty_suppressed_redirect' ) ) {
+				wi_ty_suppressed_redirect( $room, 'master_switch_live' );
+			}
 			return;
 		}
 		wp_safe_redirect( $room );
@@ -1689,7 +1658,9 @@ if ( ! function_exists( 'wi_ty_redirect_confirmed_to_live_room_if_master_live' )
 }
 add_action( 'template_redirect', 'wi_ty_redirect_confirmed_to_live_room_if_master_live', 6 );
 
-add_action( 'template_redirect', 'wi_ty_redirect_editor_to_preview_if_needed', 1 );
+// The editor detour to `?preview=true&lid=[lead_id]` is gone (2026-11-16, E6.5 / step 30).
+// A host who opens the page he edits stays on it: no intermediate preview hop, no placeholder
+// lid in the editor path. What a participant sees is unchanged.
 
 if ( ! function_exists( 'wi_ty_redirect_to_admin_custom_thankyou_if_needed' ) ) {
 	/**
@@ -1727,6 +1698,11 @@ if ( ! function_exists( 'wi_ty_redirect_to_admin_custom_thankyou_if_needed' ) ) 
 			&& $resolved_ty > 0 && function_exists( 'wi_ty_admin_dashboard_preview_url' ) ) {
 			$target = wi_ty_admin_dashboard_preview_url( $resolved_ty );
 			if ( '' !== (string) $target ) {
+				// Through the one funnel: a host who edits this page keeps it (E6.4).
+				if ( function_exists( 'wi_ty_safe_redirect_if_different' ) ) {
+					wi_ty_safe_redirect_if_different( $target );
+					return;
+				}
 				wp_safe_redirect( $target );
 				exit;
 			}
@@ -1809,6 +1785,11 @@ if ( ! function_exists( 'wi_ty_redirect_to_admin_custom_thankyou_if_needed' ) ) 
 		$_wi_req_path = untrailingslashit( (string) wp_parse_url( home_url( wp_unslash( $_SERVER['REQUEST_URI'] ) ), PHP_URL_PATH ) );
 		$_wi_can_path = untrailingslashit( (string) wp_parse_url( $target, PHP_URL_PATH ) );
 		if ( $_wi_req_path !== '' && $_wi_can_path !== '' && $_wi_req_path !== $_wi_can_path ) {
+			// Through the one funnel: a host who edits this page keeps it (E6.4).
+			if ( function_exists( 'wi_ty_safe_redirect_if_different' ) ) {
+				wi_ty_safe_redirect_if_different( $target );
+				return;
+			}
 			wp_safe_redirect( $target );
 			exit;
 		}
@@ -2141,3 +2122,160 @@ if ( ! function_exists( 'wi_ty_redirect_participant_away_from_registration' ) ) 
 	}
 }
 add_action( 'template_redirect', 'wi_ty_redirect_participant_away_from_registration', 1 );
+
+if ( ! function_exists( 'wi_ty_held_redirect_events' ) ) {
+	/**
+	 * Redirects the funnel held back for this host during this request.
+	 *
+	 * @return array<int,array{target:string,reason:string}>
+	 */
+	function wi_ty_held_redirect_events() {
+		$events = isset( $GLOBALS['wi_ty_held_redirects'] ) && is_array( $GLOBALS['wi_ty_held_redirects'] )
+			? $GLOBALS['wi_ty_held_redirects']
+			: array();
+		$clean  = array();
+		foreach ( $events as $event ) {
+			if ( ! is_array( $event ) ) {
+				continue;
+			}
+			$clean[] = array(
+				'target' => isset( $event['target'] ) ? (string) $event['target'] : '',
+				'reason' => isset( $event['reason'] ) ? (string) $event['reason'] : '',
+			);
+		}
+		return $clean;
+	}
+}
+
+if ( ! function_exists( 'wi_ty_editor_preview_reason_label' ) ) {
+	/**
+	 * The reason clause per code, built into the notice sentence as %2$s (G6, E6.8).
+	 *
+	 * @param string $reason Reason code from the funnel.
+	 * @return string Translated clause, lower case, no full stop.
+	 */
+	function wi_ty_editor_preview_reason_label( $reason ) {
+		switch ( (string) $reason ) {
+			case 'master_switch_live':
+				return __( 'your campaign is live', 'webinar-ignition' );
+			case 'other_thankyou_page':
+				return __( 'your campaign uses a different thank-you page', 'webinar-ignition' );
+			case 'room':
+				return __( 'the room needs a valid participant link', 'webinar-ignition' );
+			case 'page_edited':
+			default:
+				return __( 'you can edit this page', 'webinar-ignition' );
+		}
+	}
+}
+
+if ( ! function_exists( 'wi_ty_editor_preview_master_switch_state' ) ) {
+	/**
+	 * Master switch of the campaign behind this page: live, not_live, or unknown.
+	 *
+	 * @param int $post_id Page id.
+	 * @return string
+	 */
+	function wi_ty_editor_preview_master_switch_state( $post_id ) {
+		$post_id = (int) $post_id;
+		if ( $post_id < 1 || ! class_exists( 'WebinarignitionManager' ) ) {
+			return 'unknown';
+		}
+		$campaign_id = function_exists( 'wi_ty_resolve_campaign_id_for_post' ) ? (int) wi_ty_resolve_campaign_id_for_post( $post_id ) : 0;
+		if ( $campaign_id < 1 ) {
+			$campaign_id = (int) get_post_meta( $post_id, 'webinarignitionx_webinar_id', true );
+		}
+		if ( $campaign_id < 1 ) {
+			return 'unknown';
+		}
+		$webinar_data = WebinarignitionManager::webinarignition_get_webinar_data( $campaign_id );
+		if ( ! is_object( $webinar_data ) || ! isset( $webinar_data->webinar_switch ) ) {
+			return 'unknown';
+		}
+		return 'live' === (string) $webinar_data->webinar_switch ? 'live' : 'not_live';
+	}
+}
+
+if ( ! function_exists( 'wi_ty_editor_preview_notice_html' ) ) {
+	/**
+	 * The host notice about a held redirect, or an empty string when nothing was held.
+	 *
+	 * Fixed top right with inline CSS on purpose: the OptimizePress canvas calls wp_footer()
+	 * (blank.php) but has no admin bar, so nothing may depend on admin styles or scripts
+	 * (E6.7). Same shape as the FSE text-override banner.
+	 *
+	 * Three parts, one sentence each: the title, the sentence with the held target path and the
+	 * reason clause, and the master switch state underneath. The sentence is built from three
+	 * translated pieces (`to %1$s`, the reason clause, the whole sentence) so each language can
+	 * order them its own way.
+	 *
+	 * @return string
+	 */
+	function wi_ty_editor_preview_notice_html() {
+		$events = wi_ty_held_redirect_events();
+		if ( empty( $events ) ) {
+			return '';
+		}
+		$last    = end( $events );
+		$post_id = (int) get_queried_object_id();
+		$switch  = wi_ty_editor_preview_master_switch_state( $post_id );
+
+		$switch_label = 'live' === $switch
+			? __( 'Webinar status: live', 'webinar-ignition' )
+			: ( 'not_live' === $switch
+				? __( 'Webinar status: not live', 'webinar-ignition' )
+				: __( 'Webinar status: unknown', 'webinar-ignition' ) );
+
+		// The path, never the whole URL: the host already knows his own domain.
+		$path = (string) wp_parse_url( (string) $last['target'], PHP_URL_PATH );
+		if ( '' === $path ) {
+			$path = '/';
+		}
+		$path_phrase = sprintf(
+			/* translators: %1$s: path of the page the participant redirect would have opened */
+			__( 'to "%1$s"', 'webinar-ignition' ),
+			$path
+		);
+		$sentence    = sprintf(
+			/* translators: %1$s: target path with preposition ("to /page/"), %2$s: reason clause ("you can edit this page") */
+			__( 'Normally the page sends a visitor %1$s, because %2$s. You are viewing this page in preview. Your participants still get the redirect.', 'webinar-ignition' ),
+			$path_phrase,
+			wi_ty_editor_preview_reason_label( $last['reason'] )
+		);
+
+		$css = '.wi-editor-preview-notice{box-sizing:border-box;position:fixed;z-index:99998;top:12px;right:12px;max-width:360px;padding:10px 12px;background:#fcf9e8;border:1px solid #dba617;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);font-size:13px;line-height:1.45;color:#1d2327;text-align:left}'
+			. '.wi-editor-preview-notice__title{display:block;margin:0 0 4px;font-size:13px;font-weight:600;color:#1d2327}'
+			. '.wi-editor-preview-notice__body,.wi-editor-preview-notice__meta{margin:0;color:#1d2327}'
+			. '.wi-editor-preview-notice__meta{margin-top:4px;font-size:12px;opacity:.8;word-break:break-word}';
+
+		$html  = '<style id="wi-editor-preview-notice-css">' . $css . '</style>';
+		$html .= '<div id="wi-editor-preview-notice" class="wi-editor-preview-notice" role="status" data-wi-editor-preview-notice="1">';
+		$html .= '<strong class="wi-editor-preview-notice__title">' . esc_html__( 'Redirect on hold', 'webinar-ignition' ) . '</strong>';
+		$html .= '<p class="wi-editor-preview-notice__body">' . esc_html( $sentence ) . '</p>';
+		$html .= '<p class="wi-editor-preview-notice__meta">' . esc_html( $switch_label ) . '</p>';
+		$html .= '</div>';
+		return $html;
+	}
+}
+
+if ( ! function_exists( 'wi_ty_render_editor_preview_notice' ) ) {
+	/**
+	 * Print the notice at wp_footer, for the host only, and only when the funnel held something.
+	 *
+	 * @return void
+	 */
+	function wi_ty_render_editor_preview_notice() {
+		if ( is_admin() ) {
+			return;
+		}
+		if ( ! function_exists( 'wi_user_can_bypass_wi_funnel_guest_redirects' )
+			|| ! wi_user_can_bypass_wi_funnel_guest_redirects( (int) get_queried_object_id() ) ) {
+			return;
+		}
+		$html = wi_ty_editor_preview_notice_html();
+		if ( '' !== $html ) {
+			echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built and escaped above.
+		}
+	}
+}
+add_action( 'wp_footer', 'wi_ty_render_editor_preview_notice', 20 );

@@ -173,6 +173,11 @@ if ( ! function_exists( 'wi_router_maybe_redirect_surface_mismatch' ) ) {
 			if ( '' !== (string) $target && isset( $_SERVER['REQUEST_URI'] ) ) {
 				$_wi_req = home_url( wp_unslash( $_SERVER['REQUEST_URI'] ) );
 				if ( untrailingslashit( (string) $_wi_req ) !== untrailingslashit( (string) $target ) ) {
+					// Through the one funnel: a host who edits this page keeps it (E6.4).
+					if ( function_exists( 'wi_ty_safe_redirect_if_different' ) ) {
+						wi_ty_safe_redirect_if_different( $target );
+						return;
+					}
 					wp_safe_redirect( $target );
 					exit;
 				}

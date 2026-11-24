@@ -1213,83 +1213,8 @@
 			}, 1000);
 		}
 
-		// register-support.php
-		$(document.body).on("click", "#registerSupport_button", function () {
-			var btn = $(this);
-			var formData = $("#registerSupport_form").serializeArray();
-			var data = {
-				action: "webinarignition_register_support",
-				formData: formData,
-				security: nonce,
-				nonce : nonce,
-			};
-			var fields = $(".registerSupport_row");
-
-			fields.each(function () {
-				$(this).removeClass("errored");
-			});
-
-			ajaxRequest(
-				data,
-				function (response) {
-					console.log(response);
-				},
-				function (response) {
-					if (response.errors) {
-						$.each(response.errors, function (field, error) {
-							$("#registerSupport_" + field).addClass("errored");
-						});
-					}
-					console.log(response);
-				}
-			);
-		});
-
-		function ajaxRequest(data, cb, cbError) {
-			$.ajax({
-				type: "post",
-				url: ajax_url,
-				data: data,
-				success: function (response) {
-					var decoded;
-
-					try {
-						decoded = $.parseJSON(response);
-					} catch (err) {
-						console.log(err);
-						decoded = false;
-					}
-
-					if (decoded) {
-						if (decoded.success) {
-							if (decoded.message) {
-								alert(decoded.message);
-							}
-
-							if (decoded.url) {
-								window.location.replace(decoded.url);
-							} else if (decoded.reload) {
-								window.location.reload();
-							}
-
-							if (typeof cb === "function") {
-								cb(decoded);
-							}
-						} else {
-							if (decoded.message) {
-								alert(decoded.message);
-							}
-
-							if (typeof cbError === "function") {
-								cbError(decoded);
-							}
-						}
-					} else {
-						alert(translations.something_went_wrong);
-					}
-				},
-			});
-		}
+		// #AS-40036 (2026-11-23): the public host and support registration is closed. The form,
+		// its two token fields and this request went with it. Hosts are invited from the backend.
 
 		/**
 		 * Code Starts...

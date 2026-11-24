@@ -114,6 +114,18 @@ if ( ! function_exists( 'wi_router_gb_try_reg_ty_preview' ) ) {
 			? (int) wi_resolve_campaign_thankyou_page_id( $webinar_data )
 			: ( ! empty( $webinar_data->custom_thankyou_page ) ? (int) $webinar_data->custom_thankyou_page : 0 );
 		if ( $_wi_ty_resolved_id > 0 && $_wi_ty_resolved_id !== (int) $post->ID ) {
+			// Own exception for the host: he keeps the registration page he edits instead of
+			// being carried to the thank-you page (G6, E6.5).
+			if ( function_exists( 'wi_user_can_bypass_wi_funnel_guest_redirects' )
+				&& wi_user_can_bypass_wi_funnel_guest_redirects( (int) $post->ID ) ) {
+				if ( function_exists( 'wi_ty_suppressed_redirect' ) ) {
+					$wi_ty_preview_target = class_exists( 'WebinarignitionManager' )
+						? WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'thank_you' )
+						: get_permalink( $_wi_ty_resolved_id );
+					wi_ty_suppressed_redirect( (string) $wi_ty_preview_target, 'other_thankyou_page' );
+				}
+				return array( 'handled' => false, 'template' => $template );
+			}
 			$_wi_ty_prev_url = class_exists( 'WebinarignitionManager' )
 				? WebinarignitionManager::webinarignition_get_permalink( $webinar_data, 'thank_you' )
 				: get_permalink( $_wi_ty_resolved_id );

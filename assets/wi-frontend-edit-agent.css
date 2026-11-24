@@ -152,20 +152,6 @@ body:has( .sidebar-toggle-container.showOnVideo ) #wi-fea-panel {
 	font-weight: 700;
 }
 
-.wi-fea-studio {
-	margin-left: auto;
-	margin-right: 10px;
-	font-size: 12px;
-	font-weight: 600;
-	color: #2271b1;
-	text-decoration: none;
-	white-space: nowrap;
-}
-
-.wi-fea-studio:hover {
-	text-decoration: underline;
-}
-
 .wi-fea-close {
 	border: none;
 	background: none;
@@ -402,12 +388,38 @@ body:has( .sidebar-toggle-container.showOnVideo ) #wi-fea-panel {
 .wi-fea-result--reload:hover {
 	background-color: #eef6ee;
 }
-/* #studio-link (Tobias 2026-09-12): der Studio-Link ist ein <a> in derselben Aktionszeile —
-   dieselbe Knopf-Optik wie [Vorschau]/[Neu laden], nur ohne Link-Unterstreichung. */
+/* Der Studio-Link ist ein <a> in derselben Aktionszeile — dieselbe Knopf-Optik wie
+   [Vorschau]/[Neu laden], nur ohne Link-Unterstreichung. */
 a.wi-fea-result {
 	text-decoration: none;
 	display: inline-flex;
 	align-items: center;
+}
+
+/* #Links (Stueck 7, 2026-11-21): der Studio-Knopf ist die EINE primaere Aktion unter der
+   Antwort, wenn der Chat uebergibt. Gefuellt in der Marke, damit er nicht wie eine von drei
+   gleichrangigen Nebenaktionen aussieht. */
+a.wi-fea-result--studio-primary,
+a.wi-fea-result--studio-primary:hover {
+	background-color: var( --wi-fea-brand );
+	border-color: var( --wi-fea-brand );
+	color: #ffffff;
+}
+a.wi-fea-result--studio-primary:hover {
+	background-color: var( --wi-fea-brand-dark );
+	border-color: var( --wi-fea-brand-dark );
+}
+
+/* #Links (Stueck 7, 2026-11-21): eine Adresse im Fliesstext ist ein echter Link, im neuen
+   Tab. Wortbruch statt Ueberlauf, weil eine lange Adresse sonst die Sprechblase sprengt. */
+.wi-fea-link {
+	color: #2271b1;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	word-break: break-word;
+}
+.wi-fea-link:hover {
+	color: #135e96;
 }
 
 .wi-fea-hex {
@@ -1337,6 +1349,38 @@ body.wi-fea-quotable #wi-fea-root .wi-fea-msg * {
 .wi-fea-maildraft-html table {
 	max-width: 100%;
 }
+/* ANTWORT-CHIPS (Tobias 2026-11-23): die Chips unter einer Antwort (res.options) hatten KEINE
+   eigene Regel und erbten damit die kleinen wp-admin-Buttons. Sie sind die Hauptbedienung im
+   Chat, also lesbar und tippbar: 13.5px, 8px/14px Innenabstand, ganze Pille, Umbruch erlaubt.
+   Gilt fuer den Mini; das Studio hat seine eigene Regel (.wi-agent-chip). */
+.wi-fea-options {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 4px 0 10px;
+}
+.wi-fea-option {
+	font: inherit;
+	font-size: 13.5px;
+	line-height: 1.35;
+	border: 1px solid var( --wi-fea-line, #c3c4c7 );
+	color: var( --wi-fea-ink, #1d2327 );
+	background: #ffffff;
+	border-radius: 16px;
+	padding: 8px 14px;
+	cursor: pointer;
+	white-space: normal;
+	height: auto;
+	max-width: 100%;
+	text-align: left;
+}
+.wi-fea-option:hover {
+	border-color: var( --wi-fea-brand, #1a7f37 );
+}
+.wi-fea-option[disabled] {
+	opacity: 0.55;
+	cursor: default;
+}
 /* Naechster-Schritt-Chip (Tobias 2026-09-15; Aufraeumen 2026-09-20): der empfohlene naechste
    Schritt (res.next_step) steht im Mini-Agent als EIN hervorgehobener Chip vor den Options
    (renderOptions() in wi-frontend-edit-agent.js). Die Marken-Hervorhebung setzt das JS
@@ -1349,7 +1393,7 @@ body.wi-fea-quotable #wi-fea-root .wi-fea-msg * {
 	color: var( --wi-fea-brand, #1a7f37 );
 	background: #ffffff;
 	border-radius: 16px;
-	padding: 6px 14px;
+	padding: 8px 14px;
 	cursor: pointer;
 	white-space: normal;
 	height: auto;
@@ -1414,30 +1458,6 @@ body.wi-fea-quotable #wi-fea-root .wi-fea-msg * {
 	border-color: var( --wi-fea-brand, #1a7f37 );
 	box-shadow: 0 0 0 1px var( --wi-fea-brand, #1a7f37 );
 	background: #eef6ee;
-}
-/* Mehrfachauswahl: eigener Bestaetigungs-Knopf unter den Optionen; nach dem Klick ist die Gruppe
-   gesperrt (Auswahl bleibt sichtbar), bis "Weiter" die gebuendelte Antwort schickt. */
-.wi-fea-ask-group-footer {
-	margin: 8px 0 0;
-}
-.wi-fea-ask-group-confirm {
-	font-size: 12px;
-	border: 1px solid var( --wi-fea-line, #c3c4c7 );
-	background: #ffffff;
-	color: var( --wi-fea-ink, #1d2327 );
-	border-radius: 8px;
-	padding: 5px 12px;
-	cursor: pointer;
-}
-.wi-fea-ask-group-confirm[disabled] {
-	opacity: 0.5;
-	cursor: default;
-}
-.wi-fea-ask-group[data-ask-state="confirmed"] .wi-fea-ask-options {
-	opacity: 0.72;
-}
-.wi-fea-ask-group[data-ask-state="confirmed"] .wi-fea-ask-option {
-	cursor: default;
 }
 /* Freitext-Feld ("Ich tippe es unten"): JS schaltet es sichtbar/aktiv. */
 .wi-fea-ask-option-input {
@@ -1609,13 +1629,13 @@ body.wi-fea-quotable #wi-fea-root .wi-fea-msg * {
 	gap: 9px;
 	width: 100%;
 	margin: 0 0 6px;
-	padding: 8px 10px;
+	padding: 10px 12px;
 	border: 1px solid var( --wi-fea-line );
-	border-radius: 8px;
+	border-radius: 10px;
 	background: #fff;
 	color: var( --wi-fea-ink );
 	font: inherit;
-	font-size: 13px;
+	font-size: 14px;
 	line-height: 1.35;
 	text-align: left;
 	cursor: pointer;
@@ -1746,18 +1766,47 @@ body.admin-bar #wi-fea-panel.wi-fea-max {
 .wi-fea-connect-slot {
 	margin: 0 0 8px;
 	padding: 0 12px;
+	/* 20.11.2026: die Karte nimmt ihre Hoehe; das Panel waechst mit (Regel unten), damit
+	   Feld, Knopf und Absender zusammen sichtbar sind. */
 	flex: 0 0 auto;
 	max-height: 42vh;
 	overflow-y: auto;
 }
-.wi-fea-connect-slot .wi-fea-free-line {
-	margin: 8px 0 10px;
-	padding: 8px 10px;
-	border-left: 3px solid var( --wi-fea-accent, #2271b1 );
-	background: var( --wi-fea-soft, #f6f7f7 );
+/* §5.10 (Tobias 2026-11-23): die Zeile bei freiem Kontingent traegt im Mini dieselbe Klasse
+   und dieselben Werte wie im Studio. Der Mini laedt wi-agent-admin.css nicht, darum steht die
+   Regel hier ein zweites Mal. Der `[hidden]`-Waechter ist Pflicht: `display: block` schlaegt
+   sonst den Browser-Stil, und die Zeile bliebe ueber der offenen Karte stehen
+   (assets/wi-frontend-edit-agent.js, feaSyncConnectPrompt). */
+.wi-agent-connect-prompt {
+	display: block;
+	flex: 0 0 auto;
+	width: 100%;
+	margin: 0;
+	padding: 8px 16px;
+	border: 0;
+	border-top: 1px solid #dcdcde;
+	background: #f6f7f7;
+	color: #2271b1;
+	font-family: inherit;
 	font-size: 13px;
 	line-height: 1.5;
-	white-space: normal;
+	text-align: left;
+	cursor: pointer;
+}
+.wi-agent-connect-prompt:hover,
+.wi-agent-connect-prompt:focus {
+	background: #f0f0f1;
+	color: #135e96;
+}
+.wi-agent-connect-prompt[hidden] {
+	display: none;
+}
+/* 22.11.2026: der Zustand `pending` traegt dieselbe Karte wie `capture`, nur offen
+   (der Host kann die Adresse dort aendern). Eigene Pending-Regeln gibt es nicht mehr. */
+/* 20.11.2026: steht die Verbinden-Karte im Panel, bekommt es die Hoehe, die sie braucht.
+   Sonst lag der Knopf unter dem Rand (gemessen: Karte 375px, Absender 167px). */
+#wi-fea-panel:has(.wi-fea-connect-slot:not([hidden])) {
+	max-height: min(720px, calc(100vh - 120px));
 }
 .wi-fea-connect-slot .wi-connect-card {
 	margin: 0 0 8px;
@@ -1765,6 +1814,44 @@ body.admin-bar #wi-fea-panel.wi-fea-max {
 	background: #fff;
 	border: 1px solid var( --wi-fea-line, #dcdcde );
 	border-radius: 8px;
+}
+/* 21.11.2026 (Tobias): ein Kopf mit drei Zeilen, immer sichtbar, auch kompakt. Der Mini laedt
+   wi-agent-admin.css nicht, deshalb stehen die Regeln hier vollstaendig. */
+.wi-fea-connect-slot .wi-connect-card__title {
+	margin: 0 0 6px;
+	font-size: 14px;
+	line-height: 1.4;
+}
+.wi-fea-connect-slot .wi-connect-card__title strong {
+	font-weight: 600;
+}
+.wi-fea-connect-slot .wi-connect-card__lead {
+	margin: 0 0 6px;
+	font-size: 13px;
+	line-height: 1.5;
+}
+.wi-fea-connect-slot .wi-connect-card__note {
+	margin: 0 0 10px;
+	font-size: 12px;
+	line-height: 1.45;
+	color: var( --wi-fea-muted, #646970 );
+}
+.wi-fea-connect-slot .wi-connect-card__field-label {
+	flex: 1 1 100%;
+	margin: 0 0 2px;
+	font-size: 12px;
+	line-height: 1.4;
+	color: var( --wi-fea-text-soft, #3c434a );
+}
+.wi-fea-connect-slot .wi-connect-card__legal {
+	margin: 8px 0 0;
+	font-size: 11px;
+	line-height: 1.45;
+	color: var( --wi-fea-muted, #646970 );
+}
+.wi-fea-connect-slot .wi-connect-card__legal a {
+	color: inherit;
+	text-decoration: underline;
 }
 .wi-fea-connect-slot .wi-connect-card__form {
 	display: flex;
@@ -1779,10 +1866,81 @@ body.admin-bar #wi-fea-panel.wi-fea-max {
 	min-width: 0;
 	padding: 6px 8px;
 }
+/* OPTIN-48: der Kasten kommt aus dem Studio (assets/wi-agent-admin.css:3000), die Lage bleibt
+   hier. Die Zeile steht im Flex-Kasten des Formulars, nimmt dort die volle Zeile und bringt
+   keinen eigenen Aussenabstand mit; das regelt die Alert-Regel darunter. */
 .wi-fea-connect-slot .wi-connect-card__status {
 	margin: 8px 0 0;
+	padding: 8px 10px;
+	border-radius: 4px;
+	background: #f0f6fc;
+	border: 1px solid #c5d9ed;
+	color: #1d2327;
 	font-size: 13px;
 	line-height: 1.45;
+}
+/* 21.11.2026: die Antwort steht im Flex-Kasten des Formulars und nimmt eine eigene Zeile;
+   vorher stand das inline (UI/opt-in/wi-optin-connect-card.php). Der Abstand kommt vom gap des
+   Kastens, die Zeile bringt keinen eigenen mit. Beide Klassen im Selektor, damit die Regel die
+   Statuszeile oben sicher ueberschreibt; sie steht deshalb nach ihr. Neutral, nie rot: der
+   Titel steht als eigene Zeile ueber dem Satz. */
+.wi-fea-connect-slot .wi-connect-card__status.wi-connect-card__alert {
+	flex: 1 1 100%;
+	margin: 0;
+}
+.wi-fea-connect-slot .wi-connect-card__alert-title {
+	display: block;
+	margin: 0 0 2px;
+	font-weight: 600;
+}
+/* A3 (Tobias 2026-11-23): der Rueckweg aus dem Opt-out. Zwei Kaestchen ueber die volle Breite,
+   der Knopf darunter. Dieselbe Form wie im Studio (assets/wi-agent-admin.css), hier mit dem
+   Slot davor, weil der Mini seine eigene Stildatei laedt. */
+.wi-fea-connect-slot .wi-connect-card__consent {
+	display: flex;
+	flex: 1 1 100%;
+	gap: 6px;
+	align-items: flex-start;
+	margin: 0;
+	font-size: 12px;
+	line-height: 1.45;
+	color: #3c434a;
+}
+.wi-fea-connect-slot .wi-connect-card__consent input[type="checkbox"] {
+	margin: 2px 0 0;
+}
+/* A3b (Tobias 2026-11-23): Stern am Pflicht-Haken, grauer Knopf bis er sitzt, ein Hinweis in
+   Worten des Servers. Dieselbe Regel wie im Studio, hier auf den Slot begrenzt. */
+.wi-fea-connect-slot .wi-connect-card__req {
+	margin-left: 2px;
+	color: #b32d2e;
+	font-weight: 600;
+}
+.wi-fea-connect-slot .wi-connect-card__consent-hint {
+	flex: 1 1 100%;
+	margin: 0 0 8px;
+	font-size: 12px;
+	line-height: 1.45;
+	color: #646970;
+}
+.wi-fea-connect-slot .wi-connect-card__consent-hint[hidden] {
+	display: none;
+}
+.wi-fea-connect-slot .wi-connect-card__form button[type="submit"]:disabled,
+.wi-fea-connect-slot .wi-connect-card__form button[type="submit"][disabled] {
+	background: #dcdcde;
+	border-color: #dcdcde;
+	color: #8c8f94;
+	cursor: not-allowed;
+	box-shadow: none;
+	opacity: 1;
+}
+/* 20.11.2026: der Hinweis am Knopf, gleiche Stelle wie im Studio. */
+.wi-fea-connect-slot .wi-connect-card__hint {
+	margin: 4px 0 0;
+	font-size: 13px;
+	line-height: 1.45;
+	color: #b32d2e;
 }
 /* Das Label der Karte ist absichtlich nur fuer Screenreader da. Der Mini laedt auf Seiten, die
    diese wp-admin-Klasse nicht mitbringen; ohne die Regel staende "First name" sichtbar da. */

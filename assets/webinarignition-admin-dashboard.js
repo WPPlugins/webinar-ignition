@@ -1498,12 +1498,17 @@ jQuery(document).ready(function ($) {
 		function wiMarkRequiredEmptyFields(payload) {
 			var fields = payload && payload.wi_required_empty;
 			if (!fields || typeof fields !== "object") {
-				return;
+				return false;
 			}
 			var restore = (payload && payload.wi_required_restore) || {};
 			var $firstField = null;
+			var wiSawVisibleField = false;
 			Object.keys(fields).forEach(function (name) {
-				var $inputs = $('#editApp [name="' + name + '"]');
+				// Some fields post a hidden twin and show the real box under the same id (the AR
+				// form action URL is `#ar_url` on screen and `[name="ar_url"]` in the payload).
+				// getElementById, not a `#name` selector: a key with brackets would throw and stop
+				// the whole handler before the sentence is placed.
+				var $inputs = $('#editApp [name="' + name + '"]').add($(document.getElementById(name)));
 				if (!$inputs.length) {
 					return;
 				}
@@ -1518,6 +1523,9 @@ jQuery(document).ready(function ($) {
 				}
 				var $visible = $inputs.filter(":visible").first();
 				var $target = $visible.length ? $visible : $inputs.first();
+				if ($visible.length) {
+					wiSawVisibleField = true;
+				}
 				$target.addClass("invalid");
 				$target.one("input", function () {
 					$(this).removeClass("invalid");
@@ -1536,6 +1544,9 @@ jQuery(document).ready(function ($) {
 			if ($firstField) {
 				$firstField.trigger("focus");
 			}
+			// True only when the sentence really stands where the host looks. A field in a tab he
+			// is not on would otherwise refuse the save with no visible reason at all.
+			return wiSawVisibleField;
 		}
 
 		// `onRejected` (optional, dritter Parameter): laeuft, wenn der Server diesen Zug ablehnt.
@@ -1689,8 +1700,10 @@ jQuery(document).ready(function ($) {
 							if (data && data.success === false) {
 								wiSaveDone();
 								wiSetSaveButtonsState("idle", $sourceButton);
-								wiMarkRequiredEmptyFields(data && data.data);
-								wiShowMasterSwitchNotice($( ".saveIt" ).first(), (data && data.data && data.data.message) || wiGetTranslation("save_error", "Could not save settings."), true);
+								var wiFieldErrorShown = wiMarkRequiredEmptyFields(data && data.data);
+								if (!wiFieldErrorShown) {
+									wiShowMasterSwitchNotice($( ".saveIt" ).first(), (data && data.data && data.data.message) || wiGetTranslation("save_error", "Could not save settings."), true);
+								}
 								if (typeof onRejected === "function") {
 									onRejected(data);
 								}
@@ -1744,8 +1757,10 @@ jQuery(document).ready(function ($) {
 							} else {
 								wiSaveDone();
 								wiSetSaveButtonsState("idle", $sourceButton);
-								wiMarkRequiredEmptyFields(data && data.data);
-								wiShowMasterSwitchNotice($( ".saveIt" ).first(), (data && data.data && data.data.message) || wiGetTranslation("save_error", "Could not save settings."), true);
+								var wiFieldErrorShownNoCb = wiMarkRequiredEmptyFields(data && data.data);
+								if (!wiFieldErrorShownNoCb) {
+									wiShowMasterSwitchNotice($( ".saveIt" ).first(), (data && data.data && data.data.message) || wiGetTranslation("save_error", "Could not save settings."), true);
+								}
 							}
 						}
 					})

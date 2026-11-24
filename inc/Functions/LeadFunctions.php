@@ -328,6 +328,57 @@ if ( ! function_exists( 'wi_lead_own_row_from_request_lid' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_lead_request_lid_value' ) ) {
+	/**
+	 * The raw lid a registration request carried, exactly as it arrived.
+	 *
+	 * One place decides which request field is the identity, so the three anonymous
+	 * registration handlers cannot drift apart again. The value is NOT filtered here: it goes
+	 * into wi_lead_own_row_from_request_lid(), which decides once what it is (40-hex hash or
+	 * numeric id) and then queries exactly that.
+	 *
+	 * @return string Raw request value, empty when the request carried none.
+	 */
+	function wi_lead_request_lid_value() {
+		foreach ( array( 'lid', 'hash', 'lead_id' ) as $wi_field ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- the calling handler verified its nonce.
+			if ( isset( $_POST[ $wi_field ] ) && is_scalar( $_POST[ $wi_field ] ) ) {
+				$wi_value = trim( (string) wp_unslash( $_POST[ $wi_field ] ) );
+				if ( '' !== $wi_value ) {
+					return $wi_value;
+				}
+			}
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the calling handler verified its nonce.
+		if ( isset( $_GET['lid'] ) && is_scalar( $_GET['lid'] ) ) {
+			return trim( (string) wp_unslash( $_GET['lid'] ) );
+		}
+		return '';
+	}
+}
+
+if ( ! function_exists( 'wi_lead_row_matches_own_cookie' ) ) {
+	/**
+	 * Does THIS browser's own signed campaign cookie point at the given lead row?
+	 *
+	 * The second proof next to the request lid: a participant who returns in the same browser
+	 * carries a signed cookie with lead id plus campaign. The cookie is signed, so a typed
+	 * e-mail alone can never produce this answer.
+	 *
+	 * @param int $lead_id    Numeric lead row id.
+	 * @param int $webinar_id Campaign id of the row.
+	 * @return bool
+	 */
+	function wi_lead_row_matches_own_cookie( $lead_id, $webinar_id ) {
+		$lead_id    = absint( $lead_id );
+		$webinar_id = absint( $webinar_id );
+		if ( $lead_id < 1 || $webinar_id < 1 || ! function_exists( 'wi_lid_own_campaign_from_cookie' ) ) {
+			return false;
+		}
+		return $webinar_id === (int) wi_lid_own_campaign_from_cookie( $lead_id );
+	}
+}
+
 if ( ! function_exists( 'wi_external_lid_lookup_is_denied' ) ) {
 	/**
 	 * Hash gate for the RAW lookup path (FUND C follow-up, 2026-10-02).

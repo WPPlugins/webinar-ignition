@@ -4,7 +4,7 @@ Tags: live webinar, meeting, webinar, webinar registration, video conference, ev
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.28.1
+Stable tag: 4.28.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -351,6 +351,49 @@ WebinarIgnition may connect to: freemius.com and checkout.freemius.com (required
 Emails from WebinarIgnition come in three kinds. Transactional emails (confirmation, reminders, error reports, 'we fixed this') belong to the service. Product updates and help emails about WebinarIgnition, including when a step is stuck, also belong to the service, because they help you use the plugin. Offers from other providers are marketing and need your own consent. Every non-transactional email carries a one-click unsubscribe link, and you choose there whether you want product updates only or offers too.
 
 == CHANGELOG ==
+
+= 4.28.10, 24. November 2026 =
+
+* Bisher genügte die getippte E-Mail-Adresse, um eine fremde Anmeldung zu ändern oder zu löschen. Jetzt braucht es dafür den persönlichen Zugangslink oder den eigenen Browser. Ohne diesen Nachweis bleibt die alte Anmeldung unangetastet, und es entsteht eine zweite, eigene Anmeldung.
+
+= 4.28.8, 23. November 2026 =
+
+* Moderatoren und Helfer kommen nicht mehr über einen offenen Link ins Webinar. Der Administrator lädt sie im Backend ein. Sie bekommen eine Einladungsmail mit ihren Zugangsdaten.
+* Die Rolle "WebinarIgnition Host" hat keine Schreibrechte auf Beiträge und Seiten mehr. Wer moderiert, schreibt keine Beiträge und bearbeitet keine fremden Seiten. Die Konsole läuft wie gewohnt weiter.
+* Nur ein Administrator speichert die Einstellungen einer Kampagne. Ein angemeldeter Autor kann fremde Kampagnen nicht mehr überschreiben.
+* Die Adresse des Autoresponders muss eine öffentliche Webadresse sein. Lokale und interne Adressen werden abgelehnt, damit keine Leads an einen unbekannten Ort gehen.
+* Wer nicht angemeldet ist, kann die Anzeige eines Call-to-Action nicht mehr für alle Teilnehmer neu laden lassen.
+
+= 4.28.7, 22. November 2026 =
+
+* Datum: Referenzuhr ist die Kampagnen-Zeitzone (User-Zeitzone, wenn vorhanden)
+
+= 4.28.6, 22. November 2026 =
+
+* Datum exakt (naechster Dienstag, in zwei Stunden) und Rueckgaengig fuer jede Aenderung
+
+= 4.28.5, 22. November 2026 =
+
+**Der Chat öffnet den Bildschirm, den du nennst**
+
+* Nennt der Chat eine Adresse, tippst du sie an. Sie öffnet sich in einem neuen Tab, und das Chat-Panel bleibt offen.
+* Fragst du nach dem Preis, antwortet der Chat mit den echten Plänen und Preisen aus Freemius und dem Link daneben. Ist der Preis gerade nicht abrufbar, nennt er keine Zahl, sondern nur den Link.
+* Ein Knopf nimmt die letzte Antwort und die wichtigsten Fakten mit ins Studio. Dort machst du weiter, ohne etwas neu zu tippen.
+* Sagst du, wohin du willst, öffnet sich der passende Bildschirm: Kampagne, Registrierung, Danke-Seite, Raum, E-Mails oder Einstellungen. Bei einem Webhook ist es genau das Formular dieser Zeile.
+* Adressen, die der Chat selbst formuliert, werden nur dann zum Link, wenn sie zu einer erlaubten Adresse gehören. Fremde Ziele bleiben Text.
+
+= 4.28.4, 21. November 2026 =
+
+* Spracheingabe S6: Telemetrie nennt Browser, Kontext, Faehigkeit, Methode
+
+= 4.28.3, 21. November 2026 =
+
+* Spracheingabe S3 bis S5 und S7: eine Faehigkeit statt fuenf, Saetze je Ursache, Browser-Hinweis am Modul, Matrix 27/27 in Chrome, Firefox, WebKit
+
+= 4.28.2, 21 November 2026 =
+
+* **The built-in agent chat works again.** It no longer gets stuck at the fourth question.
+* **Opt-in improved.** The dead end is gone.
 
 = 4.28.1, 21 November 2026 =
 

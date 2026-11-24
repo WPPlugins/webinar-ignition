@@ -827,8 +827,48 @@ option.wi-agent-target-hc {
    auf weiss); ohne :not() gewann diese Regel gegen .wi-agent-version-chip--primary und die
    Beschriftung stand blau auf blau, also unsichtbar bis zum Hover (Tobias 2026-11-10,
    TasteWP-Sandbox gemessen). */
-.wi-agent-msg--agent a:not(.wi-agent-version-chip) {
+.wi-agent-msg--agent a:not(.wi-agent-version-chip):not(.wi-agent-link-button) {
 	color: #2271b1;
+}
+
+/* #Links (Nachtrag 2026-11-21): die Knopfzeile unter einer Antwort. Der Studio-Knopf ist die
+   EINE primaere Aktion einer Uebergabe; die uebrigen Ziele bleiben Nebenaktionen. */
+.wi-agent-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 10px;
+}
+
+.wi-agent-link-button {
+	display: inline-flex;
+	align-items: center;
+	border: 1px solid #dcdcde;
+	background: #ffffff;
+	color: #1d2327;
+	border-radius: 6px;
+	padding: 5px 12px;
+	font-weight: 600;
+	font-size: 13px;
+	line-height: 1.3;
+	text-decoration: none;
+}
+
+.wi-agent-link-button:hover {
+	background: #f0f0f1;
+	color: #1d2327;
+}
+
+.wi-agent-link-button--primary,
+.wi-agent-link-button--primary:hover {
+	background: #2271b1;
+	border-color: #2271b1;
+	color: #ffffff;
+}
+
+.wi-agent-link-button--primary:hover {
+	background: #135e96;
+	border-color: #135e96;
 }
 
 #wi-agent-plan,
@@ -1133,6 +1173,19 @@ option.wi-agent-target-hc {
 }
 .wi-agent-mic-menu__method.is-unavailable .wi-agent-mic-menu__label {
 	opacity: 0.5;
+}
+/* S4: eine gesperrte Methode ohne Grund verschwindet (JS setzt hidden). Das display:block
+   oben ueberstimmt das hidden-Attribut, darum diese Regel. */
+.wi-agent-mic-menu__method[hidden] {
+	display: none;
+}
+/* S3: Grund und Handgriff der gesperrten Methode, unter ihrer Zeile (wiMicApplyVoiceGuide). */
+.wi-agent-mic-menu__reason:not([hidden]) {
+	display: block;
+	padding: 0 8px 6px 30px;
+	font-size: 11px;
+	line-height: 1.35;
+	color: #646970;
 }
 .wi-agent-mic-menu__method-btn {
 	display: flex;
@@ -1982,25 +2035,6 @@ option.wi-agent-target-hc {
 	border-color: #2271b1;
 	box-shadow: 0 0 0 1px #2271b1;
 	background: #f0f6fc;
-}
-
-/* Multi (checkbox) group gets its own confirm button under the options (Regel 2) — a single click can't
-   auto-advance like a radio pick. Once confirmed the group locks: dimmed, no-pointer, selection stays
-   visible instead of disappearing (Regel 3). */
-.wi-agent-ask-group-footer {
-	margin: 8px 0 0;
-}
-
-.wi-agent-ask-group-confirm {
-	font-size: 12px;
-}
-
-.wi-agent-ask-group[data-ask-state="confirmed"] .wi-agent-ask-options {
-	opacity: 0.72;
-}
-
-.wi-agent-ask-group[data-ask-state="confirmed"] .wi-agent-ask-option {
-	cursor: default;
 }
 
 /* Free-text option — "I'll type it below" (Regel 3). JS toggles display/disabled; this keeps the
@@ -2878,6 +2912,84 @@ option.wi-agent-target-hc {
 	border: 1px solid #dcdcde;
 	border-radius: 8px;
 }
+/* 21.11.2026 (Tobias): ein Kopf mit drei Zeilen, immer sichtbar, auch kompakt. Fett die
+   Aussage, normal der Weg, klein die Erklaerung zu Konto und Adresse. Danach Feld, Knopf,
+   Antwort und genau eine Rechtszeile. */
+.wi-connect-card__title {
+	margin: 0 0 6px;
+	font-size: 14px;
+	line-height: 1.4;
+}
+.wi-connect-card__title strong {
+	font-weight: 600;
+}
+.wi-connect-card__lead {
+	margin: 0 0 6px;
+	font-size: 13px;
+	line-height: 1.5;
+}
+.wi-connect-card__note {
+	margin: 0 0 10px;
+	font-size: 12px;
+	line-height: 1.45;
+	color: #646970;
+}
+/* 21.11.2026 (Tobias): Netz ohne JavaScript, nur im Studio-Slot. Druckt das Studio die Zeile
+   aus wi_agent_connect_card_line() ueber die Karte, ist SIE der Kopf; die fallback-Variante der
+   Karte faellt dann weg, sonst stuende derselbe Satz zweimal untereinander. Die Tab-Zeile
+   (`.wi-agent-tab-line`) ist ausgenommen: ihr Satz handelt vom ersten Tab, nicht vom Verbinden.
+   Der Mini hat diese Zeile nicht, dort greift die Regel nicht. Mit JavaScript zieht
+   wiSyncConnectHead() denselben Zustand am Kopfknoten nach. */
+.wi-agent-connect-card-slot .wi-agent-free-line:not(.wi-agent-tab-line) ~ .wi-connect-card .wi-connect-card__intro [data-wi-head="fallback"] {
+	display: none;
+}
+/* §5.9 (Tobias 2026-11-23): statt nichts eine Zeile bei freiem Kontingent. Sie steht ueber dem
+   Dock, traegt den bestehenden Satz aus wi_agent_connect_card_line() und deckt die Karte auf.
+   Ruhig wie ein Link, nicht wie ein zweiter Knopf. Sie verschwindet, sobald die Karte sichtbar
+   ist (assets/wi-agent-admin.js, wiSyncConnectPrompt). */
+.wi-agent-connect-prompt {
+	display: block;
+	flex: 0 0 auto;
+	width: 100%;
+	margin: 0;
+	padding: 8px 16px;
+	border: 0;
+	border-top: 1px solid #dcdcde;
+	background: #f6f7f7;
+	color: #2271b1;
+	font-family: inherit;
+	font-size: 13px;
+	line-height: 1.5;
+	text-align: left;
+	cursor: pointer;
+}
+.wi-agent-connect-prompt:hover,
+.wi-agent-connect-prompt:focus {
+	background: #f0f0f1;
+	color: #135e96;
+}
+.wi-agent-connect-prompt[hidden] {
+	display: none;
+}
+/* Die Gruppenbeschriftung ueber den zwei Feldern: im Flex-Kasten eine eigene Zeile. */
+.wi-connect-card__field-label {
+	flex: 1 1 100%;
+	margin: 0 0 2px;
+	font-size: 12px;
+	line-height: 1.4;
+	color: #3c434a;
+}
+/* Die Rechtszeile steht einmal, klein, unaufdringlich. Die Links bleiben sichtbar. */
+.wi-connect-card__legal {
+	margin: 8px 0 0;
+	font-size: 11px;
+	line-height: 1.45;
+	color: #646970;
+}
+.wi-connect-card__legal a {
+	color: inherit;
+	text-decoration: underline;
+}
 .wi-connect-card__form {
 	display: flex;
 	flex-wrap: wrap;
@@ -2928,6 +3040,48 @@ option.wi-agent-target-hc {
 .wi-connect-card__override input[type="checkbox"] {
 	margin: 2px 0 0;
 }
+/* A3 (Tobias 2026-11-23): der Rueckweg aus dem Opt-out. Zwei Kaestchen ueber die volle Breite,
+   der Knopf darunter. Dieselbe Form wie der Fortsetzen-Haken: es ist dieselbe Art Freigabe. */
+.wi-connect-card__consent {
+	display: flex;
+	flex: 1 1 100%;
+	gap: 6px;
+	align-items: flex-start;
+	margin: 0;
+	font-size: 12px;
+	line-height: 1.45;
+	color: #3c434a;
+}
+.wi-connect-card__consent input[type="checkbox"] {
+	margin: 2px 0 0;
+}
+/* A3b (Tobias 2026-11-23): der Pflicht-Haken traegt einen Stern, der Knopf bleibt grau, bis er
+   sitzt. Der Hinweis nennt den Schritt in Worten des Servers, damit niemand auf einen toten
+   Knopf tippt. Dieselbe Form wie die Statuszeile, nur leiser. */
+.wi-connect-card__req {
+	margin-left: 2px;
+	color: #b32d2e;
+	font-weight: 600;
+}
+.wi-connect-card__consent-hint {
+	flex: 1 1 100%;
+	margin: 0 0 8px;
+	font-size: 12px;
+	line-height: 1.45;
+	color: #646970;
+}
+.wi-connect-card__consent-hint[hidden] {
+	display: none;
+}
+.wi-connect-card__form button[type="submit"]:disabled,
+.wi-connect-card__form button[type="submit"][disabled] {
+	background: #dcdcde;
+	border-color: #dcdcde;
+	color: #8c8f94;
+	cursor: not-allowed;
+	box-shadow: none;
+	opacity: 1;
+}
 /* Kompakt im Assistenten (Tobias 2026-11-10): der Satz steht im Hinweis darueber, die Karte
    bringt nur Feld, Knopf und Status. Die Statuszeile steht unter dem Formular, nicht darueber. */
 .wi-connect-card--compact {
@@ -2937,6 +3091,20 @@ option.wi-agent-target-hc {
 }
 .wi-connect-card--compact .wi-connect-card__status {
 	margin: 8px 0 0;
+}
+/* 21.11.2026: die Antwort steht im Flex-Kasten des Formulars und nimmt eine eigene Zeile;
+   vorher stand das inline (UI/opt-in/wi-optin-connect-card.php). Der Abstand kommt vom gap des
+   Kastens, die Zeile bringt keinen eigenen mit. Beide Klassen im Selektor, damit die Regel die
+   kompakte Statuszeile oben sicher ueberschreibt; sie steht deshalb nach ihr. Neutral, nie rot:
+   der Titel steht als eigene Zeile ueber dem Satz. */
+.wi-connect-card__status.wi-connect-card__alert {
+	flex: 1 1 100%;
+	margin: 0;
+}
+.wi-connect-card__alert-title {
+	display: block;
+	margin: 0 0 2px;
+	font-weight: 600;
 }
 .wi-connect-card__resend {
 	margin: 6px 0 0;

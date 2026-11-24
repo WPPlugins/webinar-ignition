@@ -467,13 +467,27 @@ function webinarignition_admin_menu() {
         // Tobias 2026-11-11: die Karte sitzt im Assistenten. Der Klick auf "Seite verbinden"
         // landete vorher auf dem Dashboard, wo bei leerer Webinar-Liste keine Karte steht.
         $optin_menu_url = ( function_exists( 'wi_agent_is_enabled' ) && wi_agent_is_enabled() ? admin_url( 'admin.php?page=webinarignition_agent' ) : (( function_exists( 'wi_optin_pending_ui_reopen_url' ) ? wi_optin_pending_ui_reopen_url( false ) : 'admin.php?page=webinarignition-dashboard#opt-in-box' )) );
-        $submenu['webinarignition-dashboard'][] = array(
-            //phpcs:ignore
-            sprintf( '<span class="opt-in-menu-item">%s <span class="update-plugins">1</span></span>', __( 'Connect site', 'webinar-ignition' ) ),
-            'manage_options',
-            $optin_menu_url,
-            __( 'Connect site', 'webinar-ignition' ),
-        );
+        // 21.11.2026 (Tobias): steht die Bestaetigung noch aus, ist der naechste Schritt die
+        // Mail, nicht ein zweites Verbinden. Derselbe Ort wie "Connect site", nur der Name sagt
+        // den Schritt (§11q: keine Behauptung "verbunden", solange die Adresse offen ist).
+        if ( function_exists( 'wi_agent_site_connection_state' ) && 'pending' === wi_agent_site_connection_state() ) {
+            $wi_menu_confirm_label = __( 'Confirm email address', 'webinar-ignition' );
+            $submenu['webinarignition-dashboard'][] = array(
+                //phpcs:ignore
+                sprintf( '<span class="opt-in-menu-item">%s <span class="update-plugins">1</span></span>', $wi_menu_confirm_label ),
+                'manage_options',
+                $optin_menu_url,
+                $wi_menu_confirm_label,
+            );
+        } else {
+            $submenu['webinarignition-dashboard'][] = array(
+                //phpcs:ignore
+                sprintf( '<span class="opt-in-menu-item">%s <span class="update-plugins">1</span></span>', __( 'Connect site', 'webinar-ignition' ) ),
+                'manage_options',
+                $optin_menu_url,
+                __( 'Connect site', 'webinar-ignition' ),
+            );
+        }
     }
     // "Grid View" im Menue ist NICHT das Grid — es ist die Upgrade-Seite dazu
     // (admin/views/tabs/grid.php). Sie gehoert deshalb genau denen, die das Grid NICHT haben.

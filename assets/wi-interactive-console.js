@@ -1045,6 +1045,73 @@
 		return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 	}
 
+	// S3/S4 (Plan spracheingabe.md, §5a): VOR und NACH dem Klick nennt die Flaeche den Grund
+	// aus der einen Satzquelle. Diese Flaeche bietet nur live an. Welche Ursache gilt,
+	// entscheidet das gemeinsame Modul: der Fehlercode des Recognizers nennt sie fuer diesen
+	// Versuch (wiVoice.causeForError), sonst misst wiVoice.guide() den Zustand. Hier wird nur
+	// angezeigt.
+	function voiceHintText(cause) {
+		var voice = window.wiVoice;
+		if (!voice || 'function' !== typeof voice.hint || !cause) { return ''; }
+		var hints = (C.translations && C.translations.voice_hints) ? C.translations.voice_hints : {};
+		return voice.hint(cause, hints);
+	}
+	function sttShowCause(cause) {
+		var text = cause ? voiceHintText(cause) : '';
+		if (text) { setSttStatus(text, 'is-error'); }
+		return text;
+	}
+	function sttShowErrorCode(code) {
+		var voice = window.wiVoice;
+		var cause = (voice && 'function' === typeof voice.causeForError) ? voice.causeForError(code) : '';
+		if (cause) { return sttShowCause(cause); }
+		// Kein Code (etwa ein werfendes new SR() oder start()): das Modul misst den Zustand.
+		// Findet es keine Ursache, bleibt Satz 7: ein Fehlstart hat immer einen Grund, und
+		// "Mic blocked" ohne Satz waere eine leere Meldung.
+		if (voice && 'function' === typeof voice.guide) {
+			voice.guide().then(function (guide) {
+				sttShowCause(guide.cause || 'no-service');
+			});
+		}
+		return '';
+	}
+	// Kein Recognizer im Browser: die Aufnahme traegt dann allein (record-only) oder gar nichts
+	// (none). Dieselbe Regel wie §5a, ohne die Aufnahme totzusagen, wenn sie lebt.
+	function sttShowNoRecognizer() {
+		var voice = window.wiVoice;
+		if (voice && 'function' === typeof voice.can && voice.can('record')) {
+			return sttShowCause('record-only');
+		}
+		return sttShowCause('none');
+	}
+
+	function applyVoiceGuide() {
+		var voice = window.wiVoice;
+		if (!voice || 'function' !== typeof voice.guide) { return; }
+		voice.guide().then(function (guide) {
+			var $btn = $('#wiPrompterMic');
+			if (!$btn.length) { return; }
+			var hint = voiceHintText(guide.cause);
+			// 'no-service' ist voruebergehend: Satz 7b sagt "starte das Diktat neu", also bleibt
+			// der Knopf dafuer offen und der Klick probiert es erneut. Jede andere Sperre ist
+			// hart, dort ist der Knopf zu.
+			var retryable = guide.cause === 'no-service';
+			if (!guide.live && !retryable) {
+				$btn.attr('disabled', 'disabled');
+				if (hint) {
+					$btn.attr('title', hint).attr('aria-label', hint);
+				}
+				sttShowCause(guide.cause);
+				return;
+			}
+			$btn.removeAttr('disabled');
+			if (!guide.live && hint) {
+				$btn.attr('title', hint).attr('aria-label', hint);
+				sttShowCause(guide.cause);
+			}
+		});
+	}
+
 	function sttMatchTranscript() {
 		var t = (lastTranscript || '').toLowerCase();
 		if (!t) return;
@@ -1242,7 +1309,7 @@
 		var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 		if (!SR) {
 			showMicState('error');
-			setSttStatus((T.stt_unavailable || 'Speech recognition not supported'), 'is-error');
+			sttShowNoRecognizer();
 			releaseSttStream();
 			return;
 		}
@@ -1251,7 +1318,7 @@
 			rec = new SR();
 		} catch (e) {
 			showMicState('error');
-			setSttStatus((T.stt_denied || 'Microphone blocked'), 'is-error');
+			sttShowErrorCode('');
 			sttOn = false;
 			releaseSttStream();
 			return;
@@ -1313,7 +1380,7 @@
 				sttOn = false;
 				sttLastError = code;
 				showMicState('error');
-				setSttStatus((T.stt_denied || 'Microphone blocked'), 'is-error');
+				sttShowErrorCode(code);
 				releaseSttStream();
 				return;
 			}
@@ -1323,7 +1390,7 @@
 			sttOn = false;
 			sttLastError = code || 'error';
 			showMicState('error');
-			setSttStatus((T.stt_unavailable || 'Speech recognition not available'), 'is-error');
+			sttShowErrorCode(code);
 			releaseSttStream();
 		};
 		rec.onend = function () {
@@ -1344,7 +1411,7 @@
 			sttOn = false;
 			sttLastError = 'start';
 			showMicState('error');
-			setSttStatus((T.stt_denied || 'Microphone blocked'), 'is-error');
+			sttShowErrorCode('');
 			sttRec = null;
 			releaseSttStream();
 		}
@@ -1354,6 +1421,11 @@
 		// A second start while a start is still pending would open a second recognizer and orphan
 		// the first. Ignore it until the first one settles.
 		if (sttStarting) { return; }
+		// Satz 7b sagt "starte das Diktat neu" — darum faellt der Probe-Cache hier, sonst bliebe
+		// eine einmal falsche Messung fuer die ganze Seitenlebensdauer stehen (Plan §5a).
+		if (window.wiVoice && 'function' === typeof window.wiVoice.reset) {
+			window.wiVoice.reset();
+		}
 		stopStt();
 
 		showMicState('loading');
@@ -1361,7 +1433,7 @@
 
 		if (!speechSupported()) {
 			showMicState('error');
-			setSttStatus((T.stt_unavailable || 'Speech recognition not supported'), 'is-error');
+			sttShowNoRecognizer();
 			return;
 		}
 
@@ -1793,6 +1865,9 @@
 		if (!speechSupported()) {
 			$('#wiPrompterMic').attr('disabled', 'disabled');
 		}
+		// S3: die gemessene Wahrheit (HTTPS, Mikrofon, Berechtigung, Dienst) statt der reinen
+		// Konstruktor-Pruefung.
+		applyVoiceGuide();
 
 		// SPRACHWECHSEL WIRKT SOFORT (Tobias 2026-10-07): rec.lang wird nur beim Start gesetzt —
 		// im Dropdown auf Deutsch stellen, während das Mikro läuft, änderte bisher NICHTS (die

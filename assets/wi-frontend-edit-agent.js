@@ -218,8 +218,8 @@
 	var feaVersionBlockPriorPlaceholder = null;
 	var feaGatePollTimer = null;
 	var feaGateListenersBound = false;
-	function feaVersionBlockText() {
-		return ( cfg.i18n && cfg.i18n.versionBlocked ) ? cfg.i18n.versionBlocked : 'Connect the site first, then I can answer.';
+	function feaVersionBlockText( notice ) {
+		return ( notice && notice.text ) ? String( notice.text ) : '';
 	}
 	function feaApplyVersionBlock( notice ) {
 		// Gegenpruefung Opus, 13.11.: bei unbestaetigter Mail ist blocking jetzt false. Der Poll
@@ -232,7 +232,8 @@
 		if ( inputEl ) {
 			if ( null === feaVersionBlockPriorPlaceholder ) { feaVersionBlockPriorPlaceholder = inputEl.getAttribute( 'placeholder' ); }
 			inputEl.disabled = true;
-			inputEl.placeholder = feaVersionBlockText();
+			var feaBlockedText = feaVersionBlockText( notice );
+			if ( feaBlockedText ) { inputEl.placeholder = feaBlockedText; }
 		}
 		if ( sendBtn ) { sendBtn.disabled = true; }
 		feaGatePollStart();
@@ -248,26 +249,86 @@
 		// Kontingent, Version) aendern sich ohne Zutun nicht, eine Dauerabfrage waere Last ohne
 		// Wirkung (Gegenpruefung 11.11.).
 		if ( 'pending' !== cfg.agentState ) { return; }
-		if ( feaGatePollTimer || ! cfg.restRoot || ! cfg.nonce ) { return; }
+		if ( ! cfg.restRoot || ! cfg.nonce ) { return; }
+		// Erst die Zuhoerer, dann der Takt: eine Seite, die in einem Hintergrund-Tab aufgeht,
+		// darf ihren Takt nicht verlieren, sobald der Tab sichtbar wird.
+		if ( ! feaGateListenersBound ) {
+			feaGateListenersBound = true;
+			document.addEventListener( 'visibilitychange', function () {
+				if ( 'visible' === document.visibilityState ) {
+					feaGatePollStart();
+					feaGateTick();
+				} else {
+					feaGatePollStop();
+				}
+			} );
+			window.addEventListener( 'focus', feaGateTick );
+			window.addEventListener( 'storage', function ( ev ) {
+				if ( ev && 'wi-agent-unlocked' === ev.key ) { feaGateTick(); }
+			} );
+		}
+		if ( feaGatePollTimer ) { return; }
+		// 20.11.2026: im verborgenen Tab ruht die Frage, wie im Backend-Agenten
+		// (assets/wi-agent-admin.js, wiStartConnectPoll). Ein offener Hintergrund-Tab soll
+		// nicht alle vier Sekunden fragen.
+		if ( 'hidden' === document.visibilityState ) { return; }
 		feaGatePollTimer = window.setInterval( feaGateTick, 4000 );
-		if ( feaGateListenersBound ) { return; }
-		feaGateListenersBound = true;
-		document.addEventListener( 'visibilitychange', function () {
-			if ( 'visible' === document.visibilityState ) { feaGateTick(); }
-		} );
-		window.addEventListener( 'focus', feaGateTick );
+	}
+	function feaGatePollStop() {
+		if ( feaGatePollTimer ) { window.clearInterval( feaGatePollTimer ); feaGatePollTimer = null; }
+	}
+	// OPTIN-45 (22.11.2026): der zweite Tab der Bestaetigungsseite fragt ueber den Speicher,
+	// ob der Chat hier noch lebt. Der alte Zuhoerer unten haengt am Poll, und der laeuft nur im
+	// Zustand `pending`; ein bereits verifizierter Mini antwortete also nie. Dieser Zuhoerer
+	// bindet einmal, unabhaengig vom Zustand, und antwortet mit `from: 'mini'`.
+	var feaHandoverBound = false;
+	function feaHandoverListen() {
+		if ( feaHandoverBound ) { return; }
+		feaHandoverBound = true;
 		window.addEventListener( 'storage', function ( ev ) {
-			if ( ev && 'wi-agent-unlocked' === ev.key ) { feaGateTick(); }
+			if ( ! ev || 'wi-agent-handover-ping' !== ev.key || ! ev.newValue ) { return; }
+			var ping = null;
+			try { ping = JSON.parse( ev.newValue ); } catch ( e ) { return; }
+			if ( ! ping || 'undefined' === typeof ping.t || ! ping.at ) { return; }
+			if ( ( Date.now() - Number( ping.at ) ) > 5000 ) { return; }
+			try {
+				window.localStorage.setItem( 'wi-agent-handover-answer', JSON.stringify( { t: ping.t, from: 'mini', at: Date.now() } ) );
+			} catch ( e ) {}
+			feaGatePollStart();
+			feaGateTick();
 		} );
 	}
 	function feaGateTick() {
-		if ( ! feaVersionBlocking || ! cfg.restRoot || ! cfg.nonce ) { return; }
+		// 20.11.2026 (Tobias): hier brach die Frage ab, solange die Versionssperre NICHT stand.
+		// Bei unbestaetigter Mail stand sie nicht, also fragte der Mini nie nach und die Karte
+		// blieb nach der Bestaetigung stehen, bis jemand neu laedt. Jetzt fragt er, solange der
+		// Zustand `pending` ist, bis `verified` oder `none` kommt. Derselbe Statusaufruf wie im
+		// Backend-Agenten.
+		if ( 'pending' !== cfg.agentState ) { return; }
+		if ( 'hidden' === document.visibilityState ) { return; }
+		if ( ! cfg.restRoot || ! cfg.nonce ) { return; }
 		window.fetch( cfg.restRoot + '/status', {
 			credentials: 'same-origin',
 			headers: { 'X-WP-Nonce': cfg.nonce }
 		} ).then( function ( r ) { return r.json(); } ).then( function ( st ) {
-			if ( st && st.connected ) { feaGateUnlock(); }
+			if ( ! st ) { return; }
+			if ( st.connected ) { feaGateConnected(); return; }
+			// `none`: es gibt nichts mehr zu bestaetigen, die Karte zum Eintragen steht schon.
+			if ( st.state && 'pending' !== st.state ) { feaGatePollStop(); }
 		} ).catch( function () { /* weiter warten */ } );
+	}
+	// Bestaetigt: Karte weg, Sperre weg, Frage ruht. Eine Stelle, die diesen Uebergang ausfuehrt.
+	function feaGateConnected() {
+		cfg.agentState = 'verified';
+		feaGatePollStop();
+		feaGateUnlock();
+		var slot = el( 'wi-fea-connect-slot' );
+		if ( slot ) { slot.hidden = true; }
+		// §5.9: mit der Karte faellt auch die Zeile, die zu ihr fuehrte.
+		var lines = document.querySelectorAll( '[data-wi-connect-open]' );
+		for ( var i = 0; i < lines.length; i++ ) {
+			if ( lines[ i ].parentNode ) { lines[ i ].parentNode.removeChild( lines[ i ] ); }
+		}
 	}
 	function feaGateUnlock() {
 		if ( ! feaVersionBlocking ) { return; }
@@ -306,21 +367,240 @@
 		if ( ! feaFreeTurns || ! feaFreeTurns.limit ) { return false; }
 		return ( parseInt( feaFreeTurns.used, 10 ) || 0 ) >= ( parseInt( feaFreeTurns.limit, 10 ) || 0 );
 	}
-	// Die Zeile ueber der Karte, im Slot und nicht im Verlauf: ein Neuaufbau des Verlaufs wirft
-	// sie damit nicht weg, und sie steht immer direkt ueber dem Feld, zu dem sie fuehrt.
+	// Die Karte aufdecken: `capture` vom Server ODER lokal erschoepft (21.11.2026). Der Server
+	// kennt den Zaehler nur beim Aufbau, der Browser fuehrt ihn danach weiter (`res.free_turns`).
+	// Dieselben drei Faelle wie `wi_agent_connect_card_mode()`. Im Zustand `pending` steht die
+	// Zeile mit Adresse und "Erneut senden" schon offen im Markup; hier gibt es dann nichts zu tun.
 	function feaShowFreeHold() {
+		if ( ! cfg ) { return; }
+		if ( 'capture' !== cfg.connectCardMode && ! feaFreeTurnsExhausted() ) { return; }
+		feaShowConnectSlot();
+	}
+	// 21.11.2026 (Tobias): der Kopf der Karte ist EIN Knoten, der immer im Markup steht
+	// (UI/opt-in/wi-optin-connect-card.php). Darin liegen zwei Varianten der Ueberschrift,
+	// `data-wi-head="quota"` (drei Zeilen) und `data-wi-head="fallback"` (eine Zeile). Hier wird
+	// nur dieser eine Knoten umgeschaltet, nie ein zweites Element aufgedeckt:
+	//   Zaehler 0                      -> quota sichtbar, fallback versteckt, Knoten sichtbar
+	//   Zaehler > 0, Statustitel da    -> Knoten hidden, der Status ist der Kopf
+	//   Zaehler > 0, kein Statustitel  -> fallback sichtbar, Knoten sichtbar
+	// `feaFreeTurns` fuehrt den Zaehler im Browser weiter; `feaFreeTurnsExhausted()` taugt hier
+	// nicht, es gibt ausserhalb von `none` false. Der Statustitel wird im DOM gelesen, nicht als
+	// neuer Zustand vom Server gefuehrt.
+	function feaSyncConnectHead() {
 		var slot = el( 'wi-fea-connect-slot' );
 		if ( ! slot ) { return; }
-		if ( ! slot.querySelector( '.wi-fea-free-line' ) ) {
-			var text = cfg.freeHoldText ? String( cfg.freeHoldText ) : '';
-			if ( text ) {
-				var line = document.createElement( 'p' );
-				line.className = 'wi-fea-free-line';
-				line.textContent = text;
-				slot.insertBefore( line, slot.firstChild );
-			}
+		var remaining = ( feaFreeTurns && 'undefined' !== typeof feaFreeTurns.remaining && null !== feaFreeTurns.remaining )
+			? parseInt( feaFreeTurns.remaining, 10 )
+			: null;
+		if ( null === remaining || isNaN( remaining ) ) { return; }
+		var intro = slot.querySelector( '.wi-connect-card__intro' );
+		if ( ! intro ) { return; }
+		// OPTIN-49: derselbe Riegel wie im Studio (wiSyncConnectHead). Nach einem Opt-out traegt
+		// der Kopf den Satz des Widerrufs, und der Zaehler laesst ihn stehen.
+		if ( '1' === intro.getAttribute( 'data-wi-head-lock' ) ) { return; }
+		var used = 0 === remaining;
+		var titleEl = slot.querySelector( '.wi-connect-card__alert-title' );
+		var hasTitle = !! titleEl && '' !== String( titleEl.textContent || '' ).replace( /\s+/g, '' );
+		var quotaHead = intro.querySelector( '[data-wi-head="quota"]' );
+		var fallbackHead = intro.querySelector( '[data-wi-head="fallback"]' );
+		if ( quotaHead ) { quotaHead.hidden = ! used; }
+		if ( fallbackHead ) { fallbackHead.hidden = used; }
+		intro.hidden = used ? false : hasTitle;
+	}
+	// 21.11.2026 (Tobias): nur noch aus feaShowFreeHold gerufen. Die Karte aus dem Partial
+	// steht versteckt im Slot und kommt mit der vierten gehaltenen Frage.
+	function feaShowConnectSlot() {
+		var slot = el( 'wi-fea-connect-slot' );
+		if ( ! slot ) { return; }
+		if ( ! slot.firstElementChild ) { return; }
+		slot.hidden = false;
+		feaSyncConnectHead();
+		// §5.9 (Tobias 2026-11-23): mit der sichtbaren Karte verschwindet die Zeile.
+		feaSyncConnectPrompt();
+	}
+	// §5.9, Schritt 3 (Tobias 2026-11-23): dieselbe Zeile wie im Studio, ein eigener Binder
+	// (der Mini laedt wi-agent-admin.js nicht). Sie steht nur bei freiem Kontingent im Markup;
+	// sichtbar ist die Karte nach `feaShowConnectSlot()` oder dem Klick hier.
+	function feaOpenConnectCard() {
+		var slot = el( 'wi-fea-connect-slot' );
+		if ( ! slot || ! slot.firstElementChild ) { return false; }
+		slot.hidden = false;
+		feaSyncConnectHead();
+		feaSyncConnectPrompt();
+		// §5.10, Schritt 35 (Tobias 2026-11-23): wie im Studio landet der Fokus im Mailfeld,
+		// sobald die Karte offen ist. Im Widerruf gibt es kein Feld, dann bleibt der Fokus.
+		var cardField = document.getElementById( 'wi-connect-card-email' );
+		if ( cardField ) {
+			try { cardField.focus(); } catch ( e ) { /* ignore */ }
 		}
-		if ( slot.firstElementChild ) { slot.hidden = false; }
+		return true;
+	}
+	function feaSyncConnectPrompt() {
+		var lines = document.querySelectorAll( '[data-wi-connect-open]' );
+		if ( ! lines.length ) { return; }
+		var slot = el( 'wi-fea-connect-slot' );
+		var visible = !! ( slot && slot.firstElementChild && ! slot.hidden );
+		for ( var i = 0; i < lines.length; i++ ) {
+			lines[ i ].hidden = visible;
+		}
+	}
+	function feaBindConnectPrompt() {
+		var line = document.querySelector( '[data-wi-connect-open]' );
+		if ( ! line ) { return; }
+		line.addEventListener( 'click', function ( ev ) {
+			ev.preventDefault();
+			feaOpenConnectCard();
+		} );
+	}
+	// 22.11.2026 (OPTIN-43): der Mini bindet SEINE Karte selbst. `wi-agent-admin.js` laedt hier
+	// nicht, also gibt es keinen gemeinsamen Binder: dieselbe Karte, dieselbe Antwort, ein
+	// eigener Slot. `wi_optin_email_capture` mit `wi_optin_ajax=1`, Antwort als JSON
+	// (message, title, status, button, label, reference, base).
+	function feaSubmitConnectCard( form, ev ) {
+		// A3 (Tobias 2026-11-23): der Rueckweg im Widerruf ist ein VOLLER POST, kein fetch. Er
+		// schreibt die zwei Freigaben und springt in dieselbe Flaeche zurueck; danach liest der
+		// Server `verified`, die Karte ist weg. Kein zweiter Zustand im Browser.
+		if ( form && form.getAttribute && form.getAttribute( 'data-wi-consent' ) === '1' ) { return; }
+		if ( ev ) { ev.preventDefault(); }
+		if ( ! form || form.dataset.wiSending === '1' ) { return; }
+		form.dataset.wiSending = '1';
+		var btn = form.querySelector( 'button[type="submit"]' );
+		if ( btn ) { btn.disabled = true; }
+		var body = new FormData( form );
+		body.append( 'wi_optin_ajax', '1' );
+		// `form.action` ist hier NICHT die Adresse: das Formular traegt ein Feld `name="action"`,
+		// das die Eigenschaft ueberschattet (gemessen 16.11. im Backend-Agenten). Das Attribut lesen.
+		var actionUrl = form.getAttribute( 'action' ) || window.location.href;
+		window.fetch( actionUrl, {
+			method: 'POST',
+			credentials: 'same-origin',
+			body: body
+		} ).then( function ( r ) {
+			return r.text().then( function ( text ) {
+				var data = null;
+				try { data = text ? JSON.parse( text ) : null; } catch ( e ) { data = null; }
+				if ( ! r.ok || ! data ) { throw new Error( 'connect_card_failed' ); }
+				return data;
+			} );
+		} ).then( function ( payload ) {
+			var res = ( payload && payload.data ) ? payload.data : payload;
+			form.dataset.wiSending = '';
+			if ( btn ) { btn.disabled = false; }
+			feaConnectCardStatus( form, ( res && res.message ) ? String( res.message ) : '', ( res && res.title ) ? String( res.title ) : '' );
+			// Entscheidung B (21.11.2026): nur nach `disposable_domain` steht der Haken da.
+			var overrideRow = form.querySelector( '.wi-connect-card__override' );
+			if ( overrideRow ) {
+				overrideRow.hidden = 'disposable_domain' !== String( ( res && res.status ) || '' );
+			}
+			// Das Etikett kommt vom Server: `label` ist der Name (first/same/new), `button` sein
+			// Text. Der Browser liest den Text aus seinem eigenen Attribut, er rechnet nicht.
+			if ( btn ) {
+				if ( res && 'undefined' !== typeof res.reference ) { btn.setAttribute( 'data-wi-address', String( res.reference ) ); }
+				if ( res && res.base ) {
+					var baseText = btn.getAttribute( 'data-wi-label-' + String( res.base ) ) || '';
+					if ( baseText ) { btn.setAttribute( 'data-wi-label-base', baseText ); }
+				}
+				if ( res && res.label ) {
+					var labelText = btn.getAttribute( 'data-wi-label-' + String( res.label ) ) || '';
+					if ( ! labelText ) { labelText = ( res && res.button ) ? String( res.button ) : ''; }
+					if ( labelText ) { btn.textContent = labelText; }
+				} else if ( res && res.button ) {
+					btn.textContent = String( res.button );
+				}
+			}
+			var state = ( res && res.state ) ? String( res.state ) : '';
+			if ( 'verified' === state ) {
+				feaGateConnected();
+				return;
+			}
+			if ( state && 'none' !== state ) { cfg.agentState = state; }
+		} ).catch( function () {
+			form.dataset.wiSending = '';
+			if ( btn ) { btn.disabled = false; }
+			// Kein neuer Satz: derselbe Text wie im Studio.
+			var failed = ( cfg && cfg.i18n && cfg.i18n.connectCardFailed ) ? cfg.i18n.connectCardFailed : ( ( cfg && cfg.i18n && cfg.i18n.badFailed ) ? cfg.i18n.badFailed : '' );
+			feaConnectCardStatus( form, failed, '' );
+		} );
+	}
+	// Der Satz zur Antwort steht IM Formular, direkt hinter dem Knopf. Dieselbe Stelle wie im
+	// Studio (`wiConnectCardStatus`), damit beide Flaechen gleich aussehen.
+	function feaConnectCardStatus( form, text, title ) {
+		if ( ! form ) { return; }
+		var box = form.querySelector( '.wi-connect-card__status' );
+		if ( ! box ) {
+			box = document.createElement( 'p' );
+			box.className = 'wi-connect-card__status wi-connect-card__alert';
+			box.setAttribute( 'role', 'status' );
+			form.appendChild( box );
+		}
+		var titleEl = box.querySelector( '.wi-connect-card__alert-title' );
+		if ( title ) {
+			if ( ! titleEl ) {
+				titleEl = document.createElement( 'span' );
+				titleEl.className = 'wi-connect-card__alert-title';
+				box.insertBefore( titleEl, box.firstChild );
+			}
+			titleEl.textContent = String( title );
+		} else if ( titleEl && titleEl.parentNode ) {
+			titleEl.parentNode.removeChild( titleEl );
+		}
+		var span = box.querySelector( '.wi-connect-card__alert-text' );
+		if ( ! span ) {
+			span = document.createElement( 'span' );
+			span.className = 'wi-connect-card__alert-text';
+			box.appendChild( span );
+		}
+		span.textContent = String( text || '' );
+		box.hidden = ! text && ! title;
+	}
+	// Beim Tippen: Feld gegen `data-wi-address`, sonst `data-wi-label-base`. Der Server rechnet,
+	// der Browser tippt nach (OPTIN-39).
+	function feaSyncConnectLabel( form ) {
+		var btn = form.querySelector( 'button[type="submit"]' );
+		var field = form.querySelector( 'input[type="email"]' );
+		if ( ! btn || ! field ) { return; }
+		var base = btn.getAttribute( 'data-wi-label-base' ) || '';
+		var fresh = btn.getAttribute( 'data-wi-label-new' ) || '';
+		var known = ( btn.getAttribute( 'data-wi-address' ) || '' ).trim().toLowerCase();
+		var typed = ( field.value || '' ).trim().toLowerCase();
+		var label = ( known && typed && typed !== known ) ? fresh : base;
+		if ( label ) { btn.textContent = label; }
+	}
+	function feaBindConnectCard() {
+		var slot = document.getElementById( 'wi-fea-connect-slot' );
+		if ( ! slot ) { return; }
+		var form = slot.querySelector( '.wi-connect-card__form' );
+		if ( ! form ) { return; }
+		form.addEventListener( 'submit', function ( ev ) {
+			feaSubmitConnectCard( form, ev );
+		} );
+		var field = form.querySelector( 'input[type="email"]' );
+		if ( field ) {
+			field.addEventListener( 'input', function () { feaSyncConnectLabel( form ); } );
+		}
+		// A3b (Tobias 2026-11-23): der Pflicht-Haken traegt den Stern, der Knopf bleibt grau,
+		// bis er sitzt. Dieselbe Regel wie im Studio, ein eigener Binder (OPTIN-43). Ohne
+		// JavaScript bleibt der Knopf offen und der Server antwortet mit demselben Satz.
+		form.addEventListener( 'change', function ( ev ) {
+			var box = ev.target;
+			if ( ! box || 'checkbox' !== box.type ) { return; }
+			feaSyncConnectConsent( form );
+		} );
+		feaSyncConnectConsent( form );
+	}
+
+	function feaSyncConnectConsent( form ) {
+		if ( ! form ) { return; }
+		var reqs = form.querySelectorAll( 'input[data-wi-required="1"]' );
+		if ( ! reqs.length ) { return; }
+		var ready = true;
+		Array.prototype.forEach.call( reqs, function ( r ) {
+			if ( ! r.checked ) { ready = false; }
+		} );
+		var btn = form.querySelector( 'button[type="submit"]' );
+		if ( btn ) { btn.disabled = ! ready; }
+		var hint = form.querySelector( '[data-wi-req-hint]' );
+		if ( hint ) { hint.hidden = !! ready; }
 	}
 	function feaHoldFreeTurn( message ) {
 		feaSessionSet( FEA_HELD_TURN_KEY, JSON.stringify( { message: String( message ), at: Date.now() } ) );
@@ -376,7 +656,12 @@
 			feaSendHeldTurn();
 			return;
 		}
-		feaShowFreeHold();
+		// 22.11.2026: im Zustand `pending` steht die Karte schon offen im Slot; der Host hat sie
+		// mit dem Seitenaufbau bekommen. Die gehaltene Frage beweist nur, dass er die vierte
+		// Frage gestellt hat, hier gibt es nichts aufzudecken.
+		if ( 'pending' !== cfg.agentState ) {
+			feaShowFreeHold();
+		}
 		feaStartHeldPoll();
 	}
 
@@ -477,8 +762,53 @@
 		wrap.appendChild( document.createTextNode( token ) );
 		return wrap;
 	}
+	// #Links (Stueck 7, 2026-11-21): EIN Helfer baut jeden Link — im Fliesstext und in der
+	// Knopfzeile. Immer neuer Tab, nie window.opener, immer Text statt HTML aus dem Modell.
+	function feaLink( href, label, className ) {
+		var a = document.createElement( 'a' );
+		a.className = className || 'wi-fea-link';
+		a.href = String( href );
+		a.target = '_blank';
+		a.rel = 'noopener noreferrer';
+		a.textContent = ( label != null && label !== '' ) ? String( label ) : String( href );
+		return a;
+	}
+	// #Links (Stufe 12, Gegenpruefung 2026-11-21): eine Adresse aus dem MODELLTEXT wird nur
+	// gezeichnet, wenn sie dieselbe Pruefung besteht wie ein vom Server gebauter Link
+	// (wi_agent_link_is_safe_url): https, eigene Installation oder die eine Preis-Adresse.
+	// Die Liste kommt aus PHP (linkPrefixes) — eine Wahrheit, nicht zwei. Was nicht durchkommt
+	// (http://, fremder Host), bleibt Text: lesbar, aber kein Klick.
+	function feaLinkIsSafe( href ) {
+		var url = String( href || '' );
+		if ( url.indexOf( 'https://' ) !== 0 ) {
+			return false;
+		}
+		if ( /[\s<>"']/.test( url ) ) {
+			return false;
+		}
+		var prefixes = [];
+		if ( typeof window !== 'undefined' && window.wiFea && window.wiFea.linkPrefixes && window.wiFea.linkPrefixes.length ) {
+			prefixes = window.wiFea.linkPrefixes;
+		} else if ( typeof location !== 'undefined' && location.origin ) {
+			prefixes = [ location.origin + '/' ];
+		}
+		prefixes = prefixes.concat( [ 'https://webinarignition.com/?' ] );
+		for ( var i = 0; i < prefixes.length; i++ ) {
+			var prefix = String( prefixes[ i ] || '' );
+			if ( prefix !== '' && url.indexOf( prefix ) === 0 ) {
+				return true;
+			}
+		}
+		return false;
+	}
 	function feaAppendText( parent, text ) {
-		var re = /\*\*([^*]+)\*\*|(^|[\s(:"'])#([0-9a-fA-F]{6})(?![0-9a-fA-F])/g;
+		// #Links (Stueck 7, 2026-11-21): neben **fett** und #RRGGBB wird jetzt auch jede
+		// http(s)-Adresse ein echter Link. Eine Markdown-Adresse [Text](url) aus dem Prompt
+		// bekommt den Text als Beschriftung, damit keine eckigen Klammern im Chat stehen.
+		// Ein Satzzeichen direkt hinter der Adresse gehoert zum Satz, nicht zur Adresse: es
+		// wird abgeschnitten und als Text hinter dem Link gezeichnet, damit der Link nicht
+		// auf "…/preise." zeigt.
+		var re = /\*\*([^*]+)\*\*|(^|[\s(:"'])#([0-9a-fA-F]{6})(?![0-9a-fA-F])|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"']+)/g;
 		var lastIndex = 0;
 		var m;
 		while ( ( m = re.exec( text ) ) !== null ) {
@@ -489,6 +819,28 @@
 				var strong = document.createElement( 'strong' );
 				strong.appendChild( document.createTextNode( m[ 1 ] ) );
 				parent.appendChild( strong );
+			} else if ( m[ 5 ] !== undefined ) {
+				if ( feaLinkIsSafe( m[ 5 ] ) ) {
+					parent.appendChild( feaLink( m[ 5 ], m[ 4 ] ) );
+				} else {
+					// Nicht sicher (http://, fremder Host): der Satz bleibt lesbar, aber ohne Klick.
+					parent.appendChild( document.createTextNode( m[ 0 ] ) );
+				}
+			} else if ( m[ 6 ] !== undefined ) {
+				var href = m[ 6 ];
+				var tail = '';
+				while ( href.length > 1 && /[.,;:!?)\]]$/.test( href ) ) {
+					tail = href.slice( -1 ) + tail;
+					href = href.slice( 0, -1 );
+				}
+				if ( ! feaLinkIsSafe( href ) ) {
+					parent.appendChild( document.createTextNode( m[ 0 ] ) );
+				} else {
+					parent.appendChild( feaLink( href ) );
+					if ( tail !== '' ) {
+						parent.appendChild( document.createTextNode( tail ) );
+					}
+				}
 			} else {
 				if ( m[ 2 ] ) {
 					parent.appendChild( document.createTextNode( m[ 2 ] ) );
@@ -1139,8 +1491,9 @@
 			return ok;
 		}
 		function groupComplete( gEl, g ) {
-			// Mehrfachauswahl zaehlt erst nach dem eigenen Bestaetigungs-Klick als beantwortet.
-			if ( g.multi ) { return 'confirmed' === gEl.getAttribute( 'data-ask-state' ); }
+			// Jede Gruppe zaehlt mit demselben Mass: mindestens eine Wahl, und ein gewaehltes
+			// Freitext-Feld ist gefuellt. Kein Gruppen-Confirm, keine Sperre (Tobias 2026-11-23:
+			// die Karte sperrte sich nach dem Bestaetigen selbst).
 			return optionsAnswered( gEl, g );
 		}
 		function syncSubmit() {
@@ -1175,32 +1528,8 @@
 		syncTextVisibility();
 		syncSubmit();
 
-		// Mehrfachauswahl (Checkbox): eigener Bestaetigungs-Knopf sperrt die Gruppe (Auswahl
-		// bleibt sichtbar) und zaehlt sie fuer das gemeinsame "Weiter" als beantwortet.
-		groupEls.forEach( function ( gEl, gi ) {
-			var g = groups[ gi ];
-			if ( ! g.multi ) { return; }
-			var confirmBtn = gEl.querySelector( '.wi-fea-ask-group-confirm' );
-			if ( ! confirmBtn ) { return; }
-			function syncGroupConfirm() {
-				if ( 'confirmed' === gEl.getAttribute( 'data-ask-state' ) ) { return; }
-				confirmBtn.disabled = ! optionsAnswered( gEl, g );
-			}
-			gEl.querySelectorAll( 'input[type="checkbox"]' ).forEach( function ( inp ) {
-				inp.addEventListener( 'change', syncGroupConfirm );
-			} );
-			gEl.querySelectorAll( '.wi-fea-ask-option-input' ).forEach( function ( ta ) {
-				ta.addEventListener( 'input', syncGroupConfirm );
-			} );
-			syncGroupConfirm();
-			confirmBtn.addEventListener( 'click', function () {
-				if ( confirmBtn.disabled ) { return; }
-				gEl.setAttribute( 'data-ask-state', 'confirmed' );
-				gEl.querySelectorAll( 'input' ).forEach( function ( inp ) { inp.disabled = true; } );
-				confirmBtn.disabled = true;
-				syncSubmit();
-			} );
-		} );
+		// Kein Gruppen-Bestaetigungsknopf mehr: eine Mehrfachauswahl ist beantwortet, sobald ein
+		// Kaestchen sitzt, und bleibt bis zum gemeinsamen "Weiter" frei aenderbar.
 
 		if ( submitBtn ) {
 			submitBtn.addEventListener( 'click', function () {
@@ -1277,18 +1606,6 @@
 				}
 			} );
 			gWrap.appendChild( optsWrap );
-			if ( g.multi ) {
-				var gFoot = document.createElement( 'p' );
-				gFoot.className = 'wi-fea-ask-group-footer';
-				var cBtn = document.createElement( 'button' );
-				cBtn.type = 'button';
-				cBtn.className = 'wi-fea-ask-group-confirm';
-				cBtn.setAttribute( 'data-group', String( gi ) );
-				cBtn.disabled = true;
-				cBtn.textContent = cfg.i18n.askConfirmSelection || 'Confirm selection';
-				gFoot.appendChild( cBtn );
-				gWrap.appendChild( gFoot );
-			}
 			wrap.appendChild( gWrap );
 		} );
 		var foot = document.createElement( 'p' );
@@ -1728,32 +2045,49 @@
 				try { window.location.reload(); } catch ( e2 ) { /* ignore */ }
 			}, 'wi-fea-result--reload' );
 		}
-		// #studio-link (Tobias 2026-09-12, §47): der grosse Agent DERSELBEN Kampagne (Agent-Tab,
-		// geteilter Thread fe<id>) ist ein KONDITIONALER Knopf, kein Dauerangebot. Er erscheint nur,
-		// wenn DIESER Turn eine echte Studio-Uebergabe ist: der Server setzt dafuer res.studio_handoff
-		// (der Mini-Agent liefert das strukturierte Feld "studio_handoff": true — nie aus Prosa
-		// geraten). ZWEI Wege ans Flag: (a) §47 — der Mini setzt es selbst, wenn die Fakten/das
-		// Thema fehlen und das komplette Frage-Interview noetig ist; (b) Server-Guard — der Server
-		// setzt es (note=cannot_do_offer), wenn der Wunsch an diesem Webinar nachweislich nicht
-		// ausfuehrbar ist (z. B. Umfrage auf der Danke-Seite, Fremdsystem-Verbindung) und das Modell
-		// sonst eine Aenderung behauptet haette, ohne etwas zu liefern. Manuelle Textaenderungen,
-		// Termine, Farben usw. sind Mini-Faelle und zeigen den Knopf nicht. Der Kopf-Studio-Link
-		// (wi-fea-studio im Panel) bleibt unabhaengig davon.
-		// Geprueft 2026-09-12: der Mini speichert unter Session 'fe<campaign_id>'
-		// (inc/wi-frontend-edit-agent.php), und der Agent-Tab (wi_tab=tabAgent) haengt an
-		// demselben Shared-Thread fe<id> (assets/wi-agent-admin.js) — der letzte gesprochene
-		// Stand ist dort also wirklich da. [Neu laden] bleibt allein dem echten Write vorbehalten.
-		if ( cfg.studioUrl && opts.studio ) {
-			var studio = document.createElement( 'a' );
-			studio.className = 'wi-fea-result wi-fea-result--studio';
-			studio.href = cfg.studioUrl;
-			studio.target = '_blank';
-			studio.rel = 'noopener';
-			studio.textContent = cfg.i18n.resultStudio || 'Studio';
-			bar.appendChild( studio );
-		}
 		if ( bar.childNodes.length ) {
 			entry.appendChild( bar );
+		}
+	}
+
+	// #Links (Stueck 7, 2026-11-21): der Studio-Weg ist EINE Aktion, kein Dauerangebot, und gilt
+	// auf JEDER Flaeche — auch im Support ohne Kampagne (Entscheidung Tobias 2026-11-21).
+	// Quelle ist res.studio vom Server ({label,url} mit wi_task-Schluessel). Aeltere
+	// Server-Antworten ohne res.studio fallen auf cfg.studioUrl + res.studio_handoff zurueck.
+	// Steht dieselbe Adresse schon in der Link-Zeile (res.links), wird sie nicht doppelt
+	// gezeichnet.
+	function feaStudioAction( entry, res ) {
+		if ( ! entry || ! res ) {
+			return;
+		}
+		var href = '';
+		var label = '';
+		if ( res.studio && res.studio.url ) {
+			href = String( res.studio.url );
+			label = String( res.studio.label || ( cfg.i18n && cfg.i18n.resultStudio ) || 'Studio' );
+		} else if ( cfg.studioUrl && res.studio_handoff ) {
+			href = String( cfg.studioUrl );
+			label = ( cfg.i18n && cfg.i18n.resultStudio ) || 'Studio';
+		}
+		if ( ! href ) {
+			return;
+		}
+		var probe = document.createElement( 'a' );
+		probe.href = href;
+		var existing = entry.querySelectorAll( 'a[href]' );
+		for ( var i = 0; i < existing.length; i++ ) {
+			if ( existing[ i ].href === probe.href ) {
+				return;
+			}
+		}
+		var row = document.createElement( 'div' );
+		row.className = 'wi-fea-resultbar wi-fea-resultbar--studio';
+		row.appendChild( feaLink( href, label, 'wi-fea-result wi-fea-result--studio-primary' ) );
+		var firstBar = entry.querySelector( '.wi-fea-resultbar' );
+		if ( firstBar && firstBar.parentNode === entry ) {
+			entry.insertBefore( row, firstBar );
+		} else {
+			entry.appendChild( row );
 		}
 	}
 
@@ -2084,8 +2418,12 @@
 			}
 			hideThinking();
 			// OPTIN-35: der Stand des Zaehlers reist mit jeder Antwort mit und entscheidet, ob
-			// die NAECHSTE Frage gehalten wird.
-			if ( res && res.free_turns ) { feaFreeTurns = res.free_turns; }
+			// die NAECHSTE Frage gehalten wird. Er kann sich auch bei offener Karte aendern,
+			// etwa wenn das 24-Stunden-Fenster ablaeuft; der Kopf wird darum nachgezogen.
+			if ( res && res.free_turns ) {
+				feaFreeTurns = res.free_turns;
+				feaSyncConnectHead();
+			}
 			var sayEl = null;
 			if ( say ) {
 				thread.push( { role: 'agent', content: say } );
@@ -2188,6 +2526,7 @@
 				sending = false;
 				sendBtn.disabled = false;
 				feaRenderReplyActions( res );
+				feaStudioAction( sayEl, res );
 				saveHistory();
 				return;
 			}
@@ -2198,6 +2537,7 @@
 				sending = false;
 				sendBtn.disabled = false;
 				feaRenderReplyActions( res );
+				feaStudioAction( sayEl, res );
 				saveHistory();
 				return;
 			}
@@ -2207,7 +2547,7 @@
 			// uebernimmt applyBuild.
 			// WP-Fix (2026-09-05): ein deterministischer Kleinedit (note=klein_edit) meldet
 			// changed:true — dann [Neu laden] anbieten, damit der Host die gespeicherte Seite sieht.
-			feaEditorActions( sayEl, { changed: !!( res && res.changed ), studio: !!( res && res.studio_handoff ) } );
+			feaEditorActions( sayEl, { changed: !!( res && res.changed ) } );
 			// #status-undo (Tobias 2026-09-15): hat der Server einen Status-Schalter gemeldet
 			// (res.status_switched), haengt die Antwort-Bubble den "Rueckgaengig"-Knopf an —
 			// in die vorhandene Aktionszeile, sonst eine eigene kleine Zeile. Er schaltet den
@@ -2239,15 +2579,13 @@
 					if ( ! linkItem || ! linkItem.url || ! linkItem.label ) {
 						continue;
 					}
-					var linkA = document.createElement( 'a' );
-					linkA.className = 'wi-fea-result wi-fea-result--link';
-					linkA.href = String( linkItem.url );
-					linkA.target = '_blank';
-					linkA.rel = 'noopener';
-					linkA.textContent = String( linkItem.label );
-					linkBar.appendChild( linkA );
+					linkBar.appendChild( feaLink( linkItem.url, linkItem.label, 'wi-fea-result wi-fea-result--link' ) );
 				}
 			}
+			// #Links (Stueck 7, 2026-11-21): der Studio-Knopf kommt NACH der Link-Zeile, damit
+			// die Dublettenpruefung sie schon sieht; er setzt sich davor, solange er die eine
+			// primaere Aktion ist.
+			feaStudioAction( sayEl, res );
 			// #hardreload (Prüfer-Auflage 2026-09-05): der deterministische Kleinedit schreibt die
 			// DB, aber auf Teilnehmer-Seiten (Reg/TY/Raum, nicht der Backend-Editor) zeigt die Seite
 			// hinter dem Chat noch den ALTEN Text — feaEditorActions kehrt bei !feaIsEditor() um.
@@ -2411,9 +2749,16 @@
 		// Sperre VOR den Rueckgaben: sie gilt auch dann, wenn der Banner nicht gezeichnet wird
 		// (weil schon ein Verlauf da ist). Der Hinweis steht dann in der Blase der Antwort.
 		feaApplyVersionBlock( notice );
-		if ( ! notice || ! notice.text || ! notice.chips || ! notice.chips.length ) {
+		// Der Satz ist der Grund des Banners, die Chips sind Beiwerk (Entscheidung 22.11.2026,
+		// Schritt 32). Der neue Fall kind=connect liefert chips=array(): mit der alten
+		// Chips-Bedingung zeigte der Mini nie den Satz, nur den abgeschnittenen Platzhalter,
+		// waehrend das Studio denselben Hinweis laengst ohne Chips zeichnete.
+		if ( ! notice || ! notice.text ) {
 			return;
 		}
+		// §11z 2 (Tobias 2026-11-15): bei pending steht die Karte im Verlauf, mit demselben Satz.
+		// Banner plus Karte waren zwei Statuszeilen uebereinander, und §11q erlaubt eine.
+		if ( 'pending' === cfg.agentState ) { return; }
 		// Der Banner bleibt nur, solange kein Verlauf da ist: steht schon eine Antwort im Thread,
 		// traegt deren Blase den Hinweis selbst, und ein zweiter oben waere Doppelung.
 		if ( thread.length > 0 ) {
@@ -2435,7 +2780,11 @@
 		line.textContent = notice.text;
 		entry.appendChild( line );
 
-		entry.appendChild( feaVersionChipsRow( notice ) );
+		// Ohne Chips bliebe ein leerer Flex-Kasten stehen. Die Zeile nur anhaengen, wenn sie
+		// einen Chip traegt; die Sperre selbst haengt nicht daran.
+		if ( notice.chips && notice.chips.length ) {
+			entry.appendChild( feaVersionChipsRow( notice ) );
+		}
 
 		// Ganz oben einsetzen — vor Verlauf und Begruessungen, damit es das Erste ist.
 		if ( threadEl.firstChild ) {
@@ -5149,6 +5498,56 @@
 		sttNote( cfg.i18n.micUnclearSpeech || cfg.i18n.micTranscribing || '' );
 		feaMicOpen( true );
 	}
+	// S3 (Plan spracheingabe.md, §5a): VOR dem Klick sagen, was hier geht. Der Mini-Agent hat
+	// keinen Methodenwaehler — er nimmt live, sonst die Aufnahme. Darum sagt der Knopf selbst,
+	// welche Methode jetzt traegt, und nennt bei einer Sperre Grund und Handgriff aus derselben
+	// Quelle wie das Studio (wiVoice.guide() + cfg.voiceHints). Fehlt das Modul, bleibt alles
+	// wie bisher, statt zu raten.
+	function feaVoiceHintText( cause ) {
+		var voice = window.wiVoice;
+		if ( ! voice || 'function' !== typeof voice.hint || ! cause ) {
+			return '';
+		}
+		return voice.hint( cause, ( cfg && cfg.voiceHints ) ? cfg.voiceHints : {} );
+	}
+	function feaVoiceSetButtonGated( btn, gated, hint ) {
+		if ( ! btn ) {
+			return;
+		}
+		if ( ! btn.getAttribute( 'data-wi-voice-title' ) ) {
+			btn.setAttribute( 'data-wi-voice-title', btn.getAttribute( 'title' ) || '' );
+		}
+		btn.disabled = !! gated;
+		if ( gated && hint ) {
+			btn.setAttribute( 'title', hint );
+		} else {
+			var own = btn.getAttribute( 'data-wi-voice-title' );
+			if ( own ) { btn.setAttribute( 'title', own ); }
+		}
+	}
+	function feaApplyVoiceGuide() {
+		var voice = window.wiVoice;
+		if ( ! voice || 'function' !== typeof voice.guide ) {
+			return;
+		}
+		voice.guide().then( function ( guide ) {
+			var hint = feaVoiceHintText( guide.cause );
+			var usable = guide.live || guide.record;
+			var speakBtn = el( 'wi-fea-src-speak' );
+			feaVoiceSetButtonGated( micBtn, ! usable, hint );
+			feaVoiceSetButtonGated( speakBtn, ! usable, hint );
+			if ( ! usable ) {
+				if ( micBtn ) { micBtn.setAttribute( 'aria-label', hint || ( cfg.i18n.micStart || 'Speak' ) ); }
+				if ( hint ) { sttNote( hint ); }
+				return;
+			}
+			// Nur die Aufnahme traegt: das steht vor dem Klick da, nicht erst nach dem Start.
+			if ( ! guide.live && hint ) {
+				if ( micBtn ) { micBtn.setAttribute( 'title', hint ); }
+				sttNote( hint );
+			}
+		} );
+	}
 	function initMicMenu() {
 		var caret = el( 'wi-fea-mic-caret' );
 		var menu = feaMicMenuEl();
@@ -5184,6 +5583,7 @@
 			} );
 		}
 		feaMicCheckmarks();
+		feaApplyVoiceGuide();
 	}
 
 	// Option A (Tobias 2026-09-10): shadow audio capture, mirrored from the backend Studio agent
@@ -5840,7 +6240,10 @@
 			// the existing server /transcribe endpoint before giving up.
 			return transcribeBlobServer( blob ).then( function ( res ) {
 				if ( res && res.skip ) {
-					throw new Error( cfg.i18n.micNoSupport || cfg.i18n.micFailed );
+					// Aufnahme und lokale Whisper sind gelaufen, nur die Transkription fehlt (501,
+					// kein Server-Schluessel). "Beides tot" waere falsch; der ehrliche Satz ist der
+					// generische Fehler (S4, Pruefer-Befund).
+					throw new Error( cfg.i18n.micFailed || 'Could not transcribe speech. Please type instead.' );
 				}
 				return ( res && res.text ) ? res.text : '';
 			} );
@@ -5942,6 +6345,11 @@
 		// Neues Diktat beginnt: eine noch ausstehende Whisper-Freigabe abbrechen, damit die evtl.
 		// noch gehaltene (oder gerade neu aufgebaute) Pipeline nicht versehentlich freigegeben wird.
 		clearWhisperIdleTimer();
+		// Satz 7b sagt "starte das Diktat neu" — darum faellt der Probe-Cache hier, sonst bliebe
+		// eine einmal falsche Messung fuer die ganze Seitenlebensdauer stehen (Plan §5a).
+		if ( window.wiVoice && 'function' === typeof window.wiVoice.reset ) {
+			window.wiVoice.reset();
+		}
 		var Ctor = getSpeechRecognitionCtor();
 		if ( Ctor && ! isWebSpeechBlocked() ) {
 			startWebSpeech();
@@ -6336,6 +6744,9 @@
 		installPencils();
 		initMicMenu();
 		feaInitSources();
+		feaBindConnectCard();
+		feaBindConnectPrompt();
+		feaHandoverListen();
 		loadHistory();
 		// #zustand: der Host bleibt, wo er war. War der Mini-Agent offen, oeffnet er sich nach dem
 		// Reload wieder (ohne den Fokus zu stehlen); war er zu oder ist kein Zustand gemerkt, bleibt

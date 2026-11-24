@@ -9,12 +9,13 @@ if ( ! function_exists( 'wi_optin_resend_button_labels' ) ) {
 	 * Adresse, sendet der Klick die Bestaetigung an die neue Adresse. Der Knopf sagt dann den
 	 * Schritt, nicht "erneut". EINE Quelle fuer Leiste, Panel und die Antwort ohne Seitenwechsel.
 	 *
-	 * @return array{same:string,new:string}
+	 * @return array{same:string,new:string,first:string}
 	 */
 	function wi_optin_resend_button_labels() {
 		return array(
-			'same' => __( 'Resend confirmation email', 'webinar-ignition' ),
-			'new'  => __( 'Send confirmation to the new address', 'webinar-ignition' ),
+			'same'  => __( 'Resend confirmation email', 'webinar-ignition' ),
+			'new'   => __( 'Send confirmation to the new address', 'webinar-ignition' ),
+			'first' => __( 'Send confirmation', 'webinar-ignition' ),
 		);
 	}
 }
@@ -23,37 +24,46 @@ if ( ! function_exists( 'wi_optin_resend_reference_email' ) ) {
 	/**
 	 * Die Adresse, an die die letzte Bestaetigung ging. Daran misst sich "gleich" und "neu".
 	 *
-	 * @return string
+	 * 22.11.2026 (OPTIN-39, ROT 2): nur der Merker, kein Profil-Rueckfall. Eine Profiladresse
+	 * ist keine Referenz; mit ihr traefe `first` auf einer Admin-Seite nie ein.
+	 *
+	 * @return string Leer, wenn keine Bestaetigung gemerkt ist.
 	 */
 	function wi_optin_resend_reference_email() {
-		if ( function_exists( 'wi_optin_confirmation_email' ) ) {
-			$stored = (string) wi_optin_confirmation_email();
-			if ( '' !== $stored ) {
-				return $stored;
-			}
-		}
-		$user = wp_get_current_user();
-		return ( $user instanceof WP_User ) ? (string) $user->user_email : '';
+		return function_exists( 'wi_optin_confirmation_email_saved' )
+			? (string) wi_optin_confirmation_email_saved()
+			: '';
 	}
 }
 
-if ( ! function_exists( 'wi_optin_resend_is_new_address' ) ) {
+if ( ! function_exists( 'wi_optin_resend_button_state' ) ) {
 	/**
-	 * Ist die Adresse im Feld eine andere als die, an die zuletzt gesendet wurde?
+	 * Das Etikett des Knopfes als Name: first, same oder new (OPTIN-39, 22.11.2026).
 	 *
-	 * @param string $email Gewuenschte Adresse.
-	 * @return bool
+	 * EINE Regel fuer Karte, Panel und Antwort. Sie haengt am Vergleich von Feld und
+	 * Referenz, nicht am Zaehler der Versuche: der Zaehler steigt nur bei `new_sent` und
+	 * `site_pending`, bei `email_taken` blieb der Knopf deshalb leer.
+	 *
+	 * `first`  keine Referenz und kein Versand,
+	 * `new`    Feld und Referenz sind beide da und verschieden,
+	 * `same`   sonst.
+	 *
+	 * @param string $typed     Adresse im Feld.
+	 * @param string $reference Adresse, an die die letzte Bestaetigung ging.
+	 * @param int    $tries     Wie oft diese Adresse abgeschickt wurde.
+	 * @return string first | same | new
 	 */
-	function wi_optin_resend_is_new_address( $email ) {
-		$email = sanitize_email( (string) $email );
-		if ( '' === $email ) {
-			return false;
+	function wi_optin_resend_button_state( $typed, $reference = '', $tries = 0 ) {
+		$typed     = sanitize_email( (string) $typed );
+		$reference = sanitize_email( (string) $reference );
+		$tries     = max( 0, (int) $tries );
+		if ( '' !== $reference && '' !== $typed && 0 !== strcasecmp( $typed, $reference ) ) {
+			return 'new';
 		}
-		$reference = sanitize_email( wi_optin_resend_reference_email() );
-		if ( '' === $reference ) {
-			return false;
+		if ( '' === $reference && $tries < 1 ) {
+			return 'first';
 		}
-		return 0 !== strcasecmp( $email, $reference );
+		return 'same';
 	}
 }
 
@@ -193,7 +203,7 @@ if ( ! function_exists( 'wi_freemius_resend_confirmation_core' ) ) {
 					$wi_resend_status = function_exists( 'wi_optin_status_normalize' )
 						? wi_optin_status_normalize( (string) $confirmation['status'] )
 						: (string) $confirmation['status'];
-					$status           = in_array( $wi_resend_status, array( 'new_sent', 'site_pending', 'address_flagged', 'connected', 'error', 'disposable_domain' ), true )
+					$status           = in_array( $wi_resend_status, array( 'new_sent', 'site_pending', 'address_flagged', 'connected', 'error', 'disposable_domain', 'email_taken' ), true )
 						? $wi_resend_status
 						: 'error';
 				}
@@ -222,9 +232,7 @@ if ( ! function_exists( 'wi_freemius_resend_confirmation_core' ) ) {
 			wi_optin_last_status_write( $status );
 		}
 
-		if ( in_array( $status, array( 'new_sent', 'site_pending' ), true ) ) {
-			set_transient( $cooldown_key, 1, MINUTE_IN_SECONDS );
-
+		if ( in_array( $status, array( 'new_sent', 'site_pending', 'address_flagged' ), true ) ) {
 			// Die Profiladresse bleibt hier stehen (Gegenpruefung 21.11.2026, ROT 1). Bis heute
 			// schrieb dieser Zweig die neue Adresse sofort ins WP-Profil, ohne die Riegel von
 			// `wi_optin_profile_email_adopt()` (alte Adresse tot, neue nicht auf der Liste, nicht
@@ -232,7 +240,9 @@ if ( ! function_exists( 'wi_freemius_resend_confirmation_core' ) ) {
 			// Karte abgestellt hat: eine Behauptung wurde zur Admin-Adresse. Umgestellt wird
 			// erst beim Uebergang nach `verified`.
 
-			// Erst jetzt ist die Adresse wahr: die Mail ging an sie.
+			// Erst jetzt ist die Adresse wahr: die Mail ging an sie. 22.11.2026 (Schritt 23):
+			// auch `address_flagged` merkt sie, wie der Karten-Handler es seit dem 21.11. tut.
+			// Sonst sagte das Panel nach `address_flagged` "neu", die Karte "gleich".
 			update_option( 'wi_optin_confirmation_email', $email, false );
 			// Gegenpruefung 21.11.2026 (ROT 3): der Opt-in gehoert einem Nutzer. Der Uebergang
 			// nach `verified` darf nur dessen Adresse umstellen, nicht die des Admins, der
@@ -240,6 +250,12 @@ if ( ! function_exists( 'wi_freemius_resend_confirmation_core' ) ) {
 			if ( $current_user instanceof WP_User && $current_user->ID > 0 ) {
 				update_option( 'wi_optin_confirmation_user', array( 'user' => (int) $current_user->ID, 'email' => $email ), false );
 			}
+		}
+
+		if ( in_array( $status, array( 'new_sent', 'site_pending' ), true ) ) {
+			// Der Cooldown bleibt an den zwei Versand-Status: nur dort ist eine frische Mail
+			// unterwegs. `address_flagged` merkt die Adresse, sperrt aber nicht eine Minute.
+			set_transient( $cooldown_key, 1, MINUTE_IN_SECONDS );
 			// Ein negativer Token-Cache aus der Zeit davor darf den ersten Zug danach nicht
 			// 5 Minuten lang blockieren (Tobias 2026-11-09).
 			if ( function_exists( 'wi_ai_relay_token_invalidate' ) ) {
@@ -321,19 +337,31 @@ if ( ! function_exists( 'wi_freemius_handle_resend_confirmation_ajax' ) ) {
 		$email  = isset( $_POST['wi_fs_resend_email'] ) ? sanitize_email( wp_unslash( $_POST['wi_fs_resend_email'] ) ) : '';
 		wi_freemius_resend_store_first_name();
 		$result   = wi_freemius_resend_confirmation_core( $email );
-		$labels   = function_exists( 'wi_optin_resend_button_labels' ) ? wi_optin_resend_button_labels() : array( 'same' => '', 'new' => '' );
-		$is_new   = function_exists( 'wi_optin_resend_is_new_address' ) ? wi_optin_resend_is_new_address( $email ) : false;
+		$labels   = function_exists( 'wi_optin_resend_button_labels' ) ? wi_optin_resend_button_labels() : array( 'same' => '', 'new' => '', 'first' => '' );
+		// 22.11.2026 (OPTIN-39, Schritt 23): das Etikett entsteht NACH dem Merken und aus dem
+		// Referenzvergleich, nicht aus "ist die Adresse neu". Karte und Panel lesen damit
+		// dieselbe Regel und dieselbe Adresse; `button` traegt den Text derselben Regel.
+		$reference = function_exists( 'wi_optin_resend_reference_email' ) ? (string) wi_optin_resend_reference_email() : '';
+		$wi_tries  = function_exists( 'wi_optin_send_attempts' ) ? (int) wi_optin_send_attempts( $email ) : 0;
+		$state     = function_exists( 'wi_optin_resend_button_state' ) ? wi_optin_resend_button_state( $email, $reference, $wi_tries ) : 'same';
+		$base      = function_exists( 'wi_optin_resend_button_state' ) ? wi_optin_resend_button_state( $reference, $reference, $wi_tries ) : 'same';
+		$label     = isset( $labels[ $state ] ) ? (string) $labels[ $state ] : '';
 		wp_send_json(
 			array(
-				'ok'      => ! empty( $result['ok'] ),
-				'status'  => (string) $result['status'],
-				'message' => function_exists( 'wi_freemius_resend_status_text' ) ? (string) wi_freemius_resend_status_text( (string) $result['status'] ) : '',
-				'email'   => (string) $result['email'],
+				'ok'        => ! empty( $result['ok'] ),
+				'status'    => (string) $result['status'],
+				'message'   => function_exists( 'wi_freemius_resend_status_text' ) ? (string) wi_freemius_resend_status_text( (string) $result['status'] ) : '',
+				'email'     => (string) $result['email'],
 				// 20.11.2026: das Etikett nennt den Schritt, und der Hinweis gehoert an den Knopf,
 				// nicht in die Statuszeile. Beides entscheidet der Server, damit es nach einem
-				// Neuladen dasselbe sagt.
-				'button'  => $is_new ? (string) $labels['new'] : (string) $labels['same'],
-				'hint'    => function_exists( 'wi_freemius_resend_hint_text' ) ? (string) wi_freemius_resend_hint_text( (string) $result['status'] ) : '',
+				// Neuladen dasselbe sagt. 22.11.2026: `label` ist der Name aus der einen Regel
+				// (first/same/new), `button` sein Text, `reference` die gemerkte Adresse. Damit setzt
+				// das Panel `data-wi-address` auf die Referenz und nicht auf den Feldwert.
+				'reference' => $reference,
+				'label'     => $state,
+				'base'      => $base,
+				'button'    => $label,
+				'hint'      => function_exists( 'wi_freemius_resend_hint_text' ) ? (string) wi_freemius_resend_hint_text( (string) $result['status'] ) : '',
 			)
 		);
 	}
@@ -391,6 +419,12 @@ if ( ! function_exists( 'wi_freemius_resend_status_text' ) ) {
 				// (die Mail kam an). Derselbe Satz wie in der Karte, EINE Quelle.
 				return function_exists( 'wi_optin_email_capture_status_text' )
 					? (string) wi_optin_email_capture_status_text( 'address_flagged' )
+					: '';
+			case 'email_taken':
+				// 22.11.2026 (OPTIN-38): die Adresse hat bei Freemius schon ein Konto, es ging
+				// nichts raus. Derselbe Satz wie in der Karte, EINE Quelle.
+				return function_exists( 'wi_optin_email_capture_status_text' )
+					? (string) wi_optin_email_capture_status_text( 'email_taken' )
 					: '';
 			case 'disposable_domain':
 				// Entscheidung B (21.11.2026): die Adresse steht auf der Wegwerf-Liste, das Tor
