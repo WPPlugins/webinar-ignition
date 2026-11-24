@@ -121,7 +121,9 @@ class WebinarignitionUpdates {
 			}
 		}
 		
-		$leads = $wpdb->get_results( "SELECT ID, app_id, email FROM {$table_name}", ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// B2 (2026-11-24): only fill an empty hash. A row that already has one keeps it, so this
+		// migration can never turn a random participant token back into a recomputable hash.
+		$leads = $wpdb->get_results( "SELECT ID, app_id, email FROM {$table_name} WHERE hash_ID IS NULL OR hash_ID = ''", ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		if ( ! empty( $leads ) ) {
 			foreach ( $leads as $lead ) {
 				$lead_hashed_id = sha1( $lead['app_id'] . $lead['email'] );
@@ -155,7 +157,9 @@ class WebinarignitionUpdates {
 		}
 
 		
-		$leads = $wpdb->get_results( "SELECT ID, app_id, email FROM {$table_name}", ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// B2 (2026-11-24): only fill an empty hash. A row that already has one keeps it, so this
+		// migration can never turn a random participant token back into a recomputable hash.
+		$leads = $wpdb->get_results( "SELECT ID, app_id, email FROM {$table_name} WHERE hash_ID IS NULL OR hash_ID = ''", ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		if ( ! empty( $leads ) ) {
 			foreach ( $leads as $lead ) {

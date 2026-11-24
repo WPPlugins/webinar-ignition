@@ -121,7 +121,7 @@ if ( ! function_exists( 'wi_insert_evergreen_lead' ) ) {
 			return $fail;
 		}
 
-		$hash_id = sha1( $webinar_id . $email . $lead_id );
+		$hash_id = wi_lead_new_hash_id();
 		update_option( 'webinarignition_lead_confirmed_' . $lead_id, false );
 		$wpdb->query( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			"UPDATE $table_db_name SET hash_ID = %s WHERE ID = %d",
@@ -183,7 +183,7 @@ if ( ! function_exists( 'wi_insert_live_lead' ) ) {
 			return $fail;
 		}
 
-		$hash_id = sha1( $webinar_id . $email . $lead_id );
+		$hash_id = wi_lead_new_hash_id();
 		update_option( 'webinarignition_lead_confirmed_' . $lead_id, false );
 		$wpdb->query( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			"UPDATE $table_db_name SET hash_ID = %s WHERE ID = %d",

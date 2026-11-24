@@ -1,3 +1,8 @@
+= 4.28.12 =
+
+* Sicherheit: Der persönliche Teilnehmerlink ist jetzt eine Zufallszahl. Aus Kampagne, E-Mail und Lead-Nummer lässt er sich nicht mehr errechnen.
+* Alte Links öffnen weiter den Raum und bestätigen die Anmeldung. Wer darüber etwas ändern will, braucht den eigenen Browser, sonst entsteht eine zweite Anmeldung.
+
 = 4.28.11 =
 
 * Sicherheit: Ein Beitragsautor konnte Webinare und einzelne Anmeldungen löschen. Beides darf jetzt nur noch ein Administrator der Seite.

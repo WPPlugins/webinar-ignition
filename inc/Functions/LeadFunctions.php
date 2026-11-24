@@ -265,6 +265,61 @@ if ( ! function_exists( 'wi_lid_is_hash' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_lead_new_hash_id' ) ) {
+	/**
+	 * Random participant token for a NEW lead row (B2, 2026-11-24).
+	 *
+	 * Five places used sha1( campaign + email + lead id ): anyone who knew the email could
+	 * recompute the token and write to a stranger's row. New rows draw 64 random characters
+	 * from the CSPRNG behind wp_generate_password() and hash them to the 40-hex shape every
+	 * existing reader expects.
+	 *
+	 * @return string 40 lowercase hex characters.
+	 */
+	function wi_lead_new_hash_id() {
+		return sha1( wp_generate_password( 64, true, true ) );
+	}
+}
+
+if ( ! function_exists( 'wi_lead_hash_is_derived' ) ) {
+	/**
+	 * Was this row's hash_ID computed from public and typed values instead of drawn at random?
+	 *
+	 * Old rows carry sha1( campaign + email + lead id ), or sha1( campaign + email ) from the
+	 * 2.2.17 migration. Both are recomputable, so they must not count as proof for a WRITE.
+	 * Reading and confirming stay allowed, which is why only the write callers use the flag.
+	 *
+	 * @param object $row Lead row with hash_ID, app_id, email and ID.
+	 * @return bool
+	 */
+	function wi_lead_hash_is_derived( $row ) {
+		if ( ! is_object( $row ) || empty( $row->hash_ID ) ) {
+			return false;
+		}
+		$hash = strtolower( trim( (string) $row->hash_ID ) );
+		if ( '' === $hash ) {
+			return false;
+		}
+		$app_id = isset( $row->app_id ) ? (string) $row->app_id : '';
+		$email  = isset( $row->email ) ? (string) $row->email : '';
+		$row_id = isset( $row->ID ) ? (int) $row->ID : 0;
+
+		$candidates = array();
+		if ( '' !== $app_id && '' !== $email && $row_id > 0 ) {
+			$candidates[] = sha1( $app_id . $email . $row_id );
+		}
+		if ( '' !== $app_id && '' !== $email ) {
+			$candidates[] = sha1( $app_id . $email );
+		}
+		foreach ( $candidates as $candidate ) {
+			if ( hash_equals( $candidate, $hash ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
 if ( ! function_exists( 'wi_lead_own_row_from_request_lid' ) ) {
 	/**
 	 * Resolve a lead row from a lid that arrived in a REQUEST, and only if it is the caller's own.
@@ -285,9 +340,12 @@ if ( ! function_exists( 'wi_lead_own_row_from_request_lid' ) ) {
 	 *
 	 * @param string $raw   Raw request value (already unslashed/sanitized, not re-filtered).
 	 * @param string $table Full lead table name (prefix plus fixed slug).
+	 * @param bool   $for_write True when the caller is about to change the row. A derived
+	 *                          (recomputable) hash is not proof for a write, so the resolver
+	 *                          returns null; the same value still reads and confirms.
 	 * @return object|null Lead row or null.
 	 */
-	function wi_lead_own_row_from_request_lid( $raw, $table ) {
+	function wi_lead_own_row_from_request_lid( $raw, $table, $for_write = false ) {
 		global $wpdb;
 
 		$raw   = trim( (string) $raw );
@@ -324,7 +382,16 @@ if ( ! function_exists( 'wi_lead_own_row_from_request_lid' ) ) {
 			$wi_sql = $wpdb->prepare( "SELECT * FROM `{$table}` WHERE ID = %d AND app_id = %d LIMIT 1", (int) $raw, $wi_own_campaign );
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- prepared above.
-		return $wpdb->get_row( $wi_sql, OBJECT );
+		$wi_row = $wpdb->get_row( $wi_sql, OBJECT );
+
+		// B2 (2026-11-24): a recomputable hash proves who someone is for reading, not for
+		// writing. Derived hashes from before this release stay readable and confirmable, but
+		// they no longer let a caller change, delete or unblock a row.
+		if ( $for_write && wi_lead_hash_is_derived( $wi_row ) ) {
+			return null;
+		}
+
+		return $wi_row;
 	}
 }
 

@@ -401,7 +401,7 @@ function webinarignition_add_lead_callback() {
     $wi_own_lead_row = null;
     if ( $lead ) {
         $wi_lid_raw = ( function_exists( 'wi_lead_request_lid_value' ) ? wi_lead_request_lid_value() : '' );
-        $wi_own_lead_row = ( '' !== $wi_lid_raw && function_exists( 'wi_lead_own_row_from_request_lid' ) ? wi_lead_own_row_from_request_lid( $wi_lid_raw, $table_db_name ) : null );
+        $wi_own_lead_row = ( '' !== $wi_lid_raw && function_exists( 'wi_lead_own_row_from_request_lid' ) ? wi_lead_own_row_from_request_lid( $wi_lid_raw, $table_db_name, true ) : null );
     }
     $wi_row_is_own = false;
     if ( $lead ) {
@@ -891,7 +891,7 @@ function webinarignition_add_lead_auto_callback() {
             // bleibt die fremde Zeile stehen (kein Reuse, kein Delete, kein Abmelde-Aufheben),
             // und die Anmeldung wird eine eigene Zeile.
             $wi_eg_lid_raw = ( function_exists( 'wi_lead_request_lid_value' ) ? wi_lead_request_lid_value() : '' );
-            $wi_eg_own_row = ( '' !== $wi_eg_lid_raw && function_exists( 'wi_lead_own_row_from_request_lid' ) ? wi_lead_own_row_from_request_lid( $wi_eg_lid_raw, $wi_eg_lead_table ) : null );
+            $wi_eg_own_row = ( '' !== $wi_eg_lid_raw && function_exists( 'wi_lead_own_row_from_request_lid' ) ? wi_lead_own_row_from_request_lid( $wi_eg_lid_raw, $wi_eg_lead_table, true ) : null );
             $wi_eg_row_id = (int) $wi_eg_existing->ID;
             $wi_eg_own_row_id = ( is_object( $wi_eg_own_row ) ? (int) $wi_eg_own_row->ID : 0 );
             $wi_eg_row_is_own = 0 !== $wi_eg_own_row_id && $wi_eg_own_row_id === $wi_eg_row_id || function_exists( 'wi_lead_row_matches_own_cookie' ) && wi_lead_row_matches_own_cookie( $wi_eg_row_id, (int) $post_input['id'] );
@@ -1715,7 +1715,7 @@ if ( !function_exists( 'wi_add_lead_auto_reg_core' ) ) {
         $wi_own_lead_row = null;
         if ( $lead ) {
             $wi_lid_raw = ( function_exists( 'wi_lead_request_lid_value' ) ? wi_lead_request_lid_value() : '' );
-            $wi_own_lead_row = ( '' !== $wi_lid_raw && function_exists( 'wi_lead_own_row_from_request_lid' ) ? wi_lead_own_row_from_request_lid( $wi_lid_raw, $table_db_name ) : null );
+            $wi_own_lead_row = ( '' !== $wi_lid_raw && function_exists( 'wi_lead_own_row_from_request_lid' ) ? wi_lead_own_row_from_request_lid( $wi_lid_raw, $table_db_name, true ) : null );
         }
         $wi_row_is_own = false;
         if ( $lead ) {
@@ -1836,7 +1836,7 @@ if ( !function_exists( 'wi_add_lead_auto_reg_core' ) ) {
                         'message' => __( 'We could not save your registration. Please try again.', 'webinar-ignition' ),
                     );
                 }
-                $hash_ID = sha1( $post_input['id'] . $post_input['email'] . $out );
+                $hash_ID = wi_lead_new_hash_id();
                 $wpdb->query( $wpdb->prepare( "UPDATE {$table_db_name} SET hash_ID = %s WHERE ID = %d", $hash_ID, $out ) );
             }
         }
@@ -2087,7 +2087,7 @@ function webinarignition_add_lead_fb(
     );
     $wpdb->query( $wpdb->prepare );
     $get_lead_id = $wpdb->insert_id;
-    $hash_ID = sha1( $ID . $email . $get_lead_id );
+    $hash_ID = wi_lead_new_hash_id();
     $wpdb->prepare( "UPDATE {$table_db_name} SET hash_ID = %s WHERE ID = %d", $hash_ID, $get_lead_id );
     $wpdb->query( $wpdb->prepare );
     echo esc_attr( $get_lead_id );
@@ -4613,7 +4613,7 @@ function webinarignition_track_order_callback() {
     $table_db_name = ( webinarignition_is_auto( $webinarData ) ? $wpdb->prefix . 'webinarignition_leads_evergreen' : $wpdb->prefix . 'webinarignition_leads' );
     // Identity (2026-11-03): same rule as everywhere else, one resolver, write scoped to the row.
     // The lead id in the request is the participant's own hash, never a bare number.
-    $wi_track_row = ( function_exists( 'wi_lead_own_row_from_request_lid' ) ? wi_lead_own_row_from_request_lid( $lead, $table_db_name ) : null );
+    $wi_track_row = ( function_exists( 'wi_lead_own_row_from_request_lid' ) ? wi_lead_own_row_from_request_lid( $lead, $table_db_name, true ) : null );
     if ( is_object( $wi_track_row ) ) {
         // app_id nur setzen, wenn die Zeile eines hat: aus NULL wird sonst eine 0, und
         // WHERE app_id = 0 trifft nie eine Zeile. Die Zeile ist ueber die Kennung schon aufgeloest.
@@ -4664,7 +4664,7 @@ function webinarignition_store_phone_callback() {
     // int and used as the primary key of the UPDATE, with no app_id and no ownership check, so
     // any visitor could overwrite any lead's phone number. The shared resolver decides once what
     // the value is, and the write is scoped to that row.
-    $lead = ( function_exists( 'wi_lead_own_row_from_request_lid' ) ? wi_lead_own_row_from_request_lid( $wi_raw, $table_db_name ) : null );
+    $lead = ( function_exists( 'wi_lead_own_row_from_request_lid' ) ? wi_lead_own_row_from_request_lid( $wi_raw, $table_db_name, true ) : null );
     if ( empty( $lead ) ) {
         // Antwort ohne 404: das Frontend haengt am Erfolgs-Handler und zeigt den Telefon-Block
         // sonst gar nicht. Gespeichert wird in diesem Fall nichts.
@@ -4707,7 +4707,7 @@ function webinarignition_store_phone_auto_callback() {
     // int and used as the primary key of the UPDATE, with no app_id and no ownership check, so
     // any visitor could overwrite any lead's phone number. The shared resolver decides once what
     // the value is, and the write is scoped to that row.
-    $lead = ( function_exists( 'wi_lead_own_row_from_request_lid' ) ? wi_lead_own_row_from_request_lid( $wi_raw, $table_db_name ) : null );
+    $lead = ( function_exists( 'wi_lead_own_row_from_request_lid' ) ? wi_lead_own_row_from_request_lid( $wi_raw, $table_db_name, true ) : null );
     if ( empty( $lead ) ) {
         // Antwort ohne 404: das Frontend haengt am Erfolgs-Handler und zeigt den Telefon-Block
         // sonst gar nicht. Gespeichert wird in diesem Fall nichts.
@@ -5922,7 +5922,7 @@ function webinarignition_import_csv_leads_core(  $app_id, $csv_string, $opts = a
             ) );
         }
         $new_lead_id = $wpdb->insert_id;
-        $hash_ID = sha1( $app_id . $email . $new_lead_id );
+        $hash_ID = wi_lead_new_hash_id();
         // Host-trusted CSV/console import: mark confirmed so renotify and mail flows include the lead.
         update_option( 'webinarignition_lead_confirmed_' . $new_lead_id, true );
         $wpdb->query( $wpdb->prepare( "UPDATE {$table_db_name} SET hash_ID = %s WHERE ID = %d", $hash_ID, $new_lead_id ) );
