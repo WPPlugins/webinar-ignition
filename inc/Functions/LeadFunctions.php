@@ -6,7 +6,8 @@ function webinarignition_live_get_lead_by_email( $webinarId, $email, $is_protect
 	$table = $wpdb->prefix . 'webinarignition_leads';
 
 	if ( $is_protected ) {
-		return $wpdb->get_row($wpdb->prepare( "SELECT hash_ID AS ID FROM {$table} WHERE email = %s AND app_id = %d", $email, $webinarId ), OBJECT );
+		// B2 (2026-11-24): only the legacy, derived hash is resolved from a typed e-mail; a random token never leaves by e-mail alone.
+		return $wpdb->get_row($wpdb->prepare( "SELECT hash_ID AS ID FROM {$table} WHERE email = %s AND app_id = %d AND hash_ID = SHA1(CONCAT(app_id, email))", $email, $webinarId ), OBJECT );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	} else {
 		return $wpdb->get_row( $wpdb->prepare( "SELECT ID FROM {$table} WHERE email = %s AND app_id = %d", $email, $webinarId ), OBJECT );
@@ -79,11 +80,13 @@ if ( ! function_exists( 'wi_lead_lookup_canonical' ) ) {
 			if ( is_object( $row ) ) {
 				return function_exists( 'wi_hydrate_lead_row_for_display' ) ? wi_hydrate_lead_row_for_display( $row, $webinar_data ) : $row;
 			}
-			// SHA1 legacy fallback (old registration path).
+			// SHA1 legacy fallback (old registration path). B2 (2026-11-24): only a row whose
+			// STORED hash is that legacy value. Otherwise anyone who knows an e-mail could compute
+			// this value, open the page and read the real random token out of it.
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- WI lead table from fixed prefix slug.
 			$row = $wpdb->get_row(
 				$wpdb->prepare(
-					'SELECT * FROM `' . $table . '` WHERE app_id = %d AND SHA1(CONCAT(app_id, email)) = %s LIMIT 1',
+					'SELECT * FROM `' . $table . '` WHERE app_id = %d AND SHA1(CONCAT(app_id, email)) = %s AND hash_ID = SHA1(CONCAT(app_id, email)) LIMIT 1',
 					$webinar_id,
 					$raw
 				),
@@ -320,6 +323,32 @@ if ( ! function_exists( 'wi_lead_hash_is_derived' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wi_lead_write_hash_is_allowed' ) ) {
+	/**
+	 * May this hash prove identity for a WRITE? (B2, 2026-11-24)
+	 *
+	 * A random token is proof on its own. A derived, recomputable hash is not, unless the
+	 * request also carries this browser's own signed campaign cookie for the same row. An
+	 * administrator may always write.
+	 *
+	 * @param object $row Lead row with ID, app_id, email and hash_ID.
+	 * @return bool
+	 */
+	function wi_lead_write_hash_is_allowed( $row ) {
+		if ( ! wi_lead_hash_is_derived( $row ) ) {
+			return true;
+		}
+		if ( is_user_logged_in() && current_user_can( 'manage_options' ) ) {
+			return true;
+		}
+		return function_exists( 'wi_lead_row_matches_own_cookie' )
+			&& wi_lead_row_matches_own_cookie(
+				isset( $row->ID ) ? (int) $row->ID : 0,
+				isset( $row->app_id ) ? (int) $row->app_id : 0
+			);
+	}
+}
+
 if ( ! function_exists( 'wi_lead_own_row_from_request_lid' ) ) {
 	/**
 	 * Resolve a lead row from a lid that arrived in a REQUEST, and only if it is the caller's own.
@@ -385,9 +414,10 @@ if ( ! function_exists( 'wi_lead_own_row_from_request_lid' ) ) {
 		$wi_row = $wpdb->get_row( $wi_sql, OBJECT );
 
 		// B2 (2026-11-24): a recomputable hash proves who someone is for reading, not for
-		// writing. Derived hashes from before this release stay readable and confirmable, but
-		// they no longer let a caller change, delete or unblock a row.
-		if ( $for_write && wi_lead_hash_is_derived( $wi_row ) ) {
+		// writing. The own signed browser cookie stays a second proof, so a participant who
+		// follows an old link in their own browser keeps full access. A stranger with only
+		// the recomputable value gets null.
+		if ( $for_write && $is_hash && ! wi_lead_write_hash_is_allowed( $wi_row ) ) {
 			return null;
 		}
 

@@ -3916,6 +3916,11 @@ if ( !function_exists( 'wi_mark_replay_watched' ) ) {
         if ( empty( $lead ) ) {
             return false;
         }
+        // B2 (2026-11-24): an old, computable hash writes nothing unless this browser's own
+        // signed cookie proves the same row. Administrators stay allowed.
+        if ( 'hash_ID' === $column && !wi_lead_write_hash_is_allowed( $lead ) ) {
+            return false;
+        }
         $written = false;
         if ( 'yes' !== strtolower( trim( (string) $lead->replay ) ) ) {
             $wpdb->update( $table, array(
@@ -10105,6 +10110,11 @@ function webinarignition_update_webinar_lead_status(
     // Prepare and execute the query
     $data = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `{$table_name}` L WHERE L.`{$id_column}` = %s", $lead_id ), OBJECT );
     if ( !empty( $data ) ) {
+        // B2 (2026-11-24): an old, computable hash writes no status unless this browser's own
+        // signed cookie proves the same row. Administrators stay allowed.
+        if ( 'hash_ID' === $id_column && !wi_lead_write_hash_is_allowed( $data ) ) {
+            return false;
+        }
         $attended = trim( strtolower( $data->event ) );
         $watched_replay = trim( strtolower( $data->replay ) );
         $status_column_value = 'Yes';

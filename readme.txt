@@ -4,7 +4,7 @@ Tags: live webinar, meeting, webinar, webinar registration, video conference, ev
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.28.12
+Stable tag: 4.28.13
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -352,52 +352,64 @@ Emails from WebinarIgnition come in three kinds. Transactional emails (confirmat
 
 == CHANGELOG ==
 
+= 4.28.13, 24. November 2026 =
+
+**Security**
+
+* **An old participant link changes a registration only in the browser it was opened in.** Without that browser a second registration is created.
+* **An access link never goes out through an email address alone.** Phone, purchase tracking, replay and status follow the same rule.
+
 = 4.28.12, 24. November 2026 =
 
-* Sicherheit: Der persönliche Teilnehmerlink ist jetzt eine Zufallszahl. Aus Kampagne, E-Mail und Lead-Nummer lässt er sich nicht mehr errechnen.
-* Alte Links öffnen weiter den Raum und bestätigen die Anmeldung. Wer darüber etwas ändern will, braucht den eigenen Browser, sonst entsteht eine zweite Anmeldung.
+* **The personal participant link is now a random number.** Campaign, email and lead number no longer compute it.
+* **Old links still open the room and confirm the registration.** Changing anything through them needs your own browser, otherwise a second registration is created.
 
 = 4.28.11, 24. November 2026 =
 
-* Sicherheit: Ein Beitragsautor konnte Webinare und einzelne Anmeldungen löschen. Beides darf jetzt nur noch ein Administrator der Seite.
+* **Only an administrator deletes webinars and single registrations.** A post author could do both before.
 
 = 4.28.10, 24. November 2026 =
 
-* Bisher genügte die getippte E-Mail-Adresse, um eine fremde Anmeldung zu ändern oder zu löschen. Jetzt braucht es dafür den persönlichen Zugangslink oder den eigenen Browser. Ohne diesen Nachweis bleibt die alte Anmeldung unangetastet, und es entsteht eine zweite, eigene Anmeldung.
+**Security**
+
+* **Your email address no longer changes someone else's registration.** The link in your email or the browser you used is required.
+* **Without that proof your own registration stays as it is, and a separate one is created.**
 
 = 4.28.8, 23. November 2026 =
 
-* Moderatoren und Helfer kommen nicht mehr über einen offenen Link ins Webinar. Der Administrator lädt sie im Backend ein. Sie bekommen eine Einladungsmail mit ihren Zugangsdaten.
-* Die Rolle "WebinarIgnition Host" hat keine Schreibrechte auf Beiträge und Seiten mehr. Wer moderiert, schreibt keine Beiträge und bearbeitet keine fremden Seiten. Die Konsole läuft wie gewohnt weiter.
-* Nur ein Administrator speichert die Einstellungen einer Kampagne. Ein angemeldeter Autor kann fremde Kampagnen nicht mehr überschreiben.
-* Die Adresse des Autoresponders muss eine öffentliche Webadresse sein. Lokale und interne Adressen werden abgelehnt, damit keine Leads an einen unbekannten Ort gehen.
-* Wer nicht angemeldet ist, kann die Anzeige eines Call-to-Action nicht mehr für alle Teilnehmer neu laden lassen.
+**Security**
+
+* **Moderators come by invitation, not by an open link.** You invite them, and the access details arrive by email.
+* **The moderator role loses its writing rights on posts and pages.** The console keeps working as before.
+* **Only an administrator saves campaign settings.** A moderator cannot overwrite someone else's campaign.
+* **The autoresponder address must be a public web address.** Local and internal addresses are refused.
+* **A visitor can no longer trigger your call to action again.** Changing it now needs a logged-in user.
 
 = 4.28.7, 22. November 2026 =
 
-* Datum: Referenzuhr ist die Kampagnen-Zeitzone (User-Zeitzone, wenn vorhanden)
+* **The date follows the timezone of the campaign.** Your own timezone wins where it is set.
 
 = 4.28.6, 22. November 2026 =
 
-* Datum exakt (naechster Dienstag, in zwei Stunden) und Rueckgaengig fuer jede Aenderung
+* **Dates like "next Tuesday" or "in two hours" are understood exactly.** Every change can be undone.
 
 = 4.28.5, 22. November 2026 =
 
-**Der Chat öffnet den Bildschirm, den du nennst**
+**The chat opens the screen you name**
 
-* Nennt der Chat eine Adresse, tippst du sie an. Sie öffnet sich in einem neuen Tab, und das Chat-Panel bleibt offen.
-* Fragst du nach dem Preis, antwortet der Chat mit den echten Plänen und Preisen aus Freemius und dem Link daneben. Ist der Preis gerade nicht abrufbar, nennt er keine Zahl, sondern nur den Link.
-* Ein Knopf nimmt die letzte Antwort und die wichtigsten Fakten mit ins Studio. Dort machst du weiter, ohne etwas neu zu tippen.
-* Sagst du, wohin du willst, öffnet sich der passende Bildschirm: Kampagne, Registrierung, Danke-Seite, Raum, E-Mails oder Einstellungen. Bei einem Webhook ist es genau das Formular dieser Zeile.
-* Adressen, die der Chat selbst formuliert, werden nur dann zum Link, wenn sie zu einer erlaubten Adresse gehören. Fremde Ziele bleiben Text.
+* **Name an address and the chat makes it a link.** It opens in a new tab and the chat panel stays open.
+* **Ask for the price and the chat answers with the real plans and prices from Freemius**, with the link beside them. If the price cannot be read right now, it names no number, only the link.
+* **One button carries the last answer and the key facts into the studio.** You continue there without typing anything again.
+* **Say where you want to go and the matching screen opens:** campaign, registration, thank-you page, room, emails or settings. For a webhook it is the form of that very row.
 
 = 4.28.4, 21. November 2026 =
 
-* Spracheingabe S6: Telemetrie nennt Browser, Kontext, Faehigkeit, Methode
+* **The plugin notes which browser and which voice path a recording used.** That is how a failing voice input gets a cause instead of a guess.
 
 = 4.28.3, 21. November 2026 =
 
-* Spracheingabe S3 bis S5 und S7: eine Faehigkeit statt fuenf, Saetze je Ursache, Browser-Hinweis am Modul, Matrix 27/27 in Chrome, Firefox, WebKit
+* **Voice input checks one capability instead of five.** The message names the cause, and the module shows a hint for your browser.
+* **27 voice cases pass in Chrome, Firefox and Safari.**
 
 = 4.28.2, 21 November 2026 =
 

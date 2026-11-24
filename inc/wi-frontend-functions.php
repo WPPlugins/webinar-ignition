@@ -2480,8 +2480,14 @@ if ( !function_exists( 'wi_doi_find_latest_lead_context_by_email' ) ) {
         $tables = array($wpdb->prefix . 'webinarignition_leads', $wpdb->prefix . 'webinarignition_leads_evergreen');
         foreach ( $tables as $table ) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-            $row = $wpdb->get_row( $wpdb->prepare( "SELECT app_id, ID, hash_ID FROM `{$table}` WHERE email = %s ORDER BY ID DESC LIMIT 1", $email ), ARRAY_A );
+            $row = $wpdb->get_row( $wpdb->prepare( "SELECT app_id, ID, email, hash_ID FROM `{$table}` WHERE email = %s ORDER BY ID DESC LIMIT 1", $email ), ARRAY_A );
             if ( empty( $row['app_id'] ) ) {
+                continue;
+            }
+            // B2 (2026-11-24): an e-mail alone must never hand out a random token. This bridge
+            // therefore only repairs links for rows whose stored hash is the legacy derived one.
+            $wi_row_obj = (object) $row;
+            if ( $is_protected && function_exists( 'wi_lead_hash_is_derived' ) && !wi_lead_hash_is_derived( $wi_row_obj ) ) {
                 continue;
             }
             $lead_id = ( $is_protected && !empty( $row['hash_ID'] ) ? (string) $row['hash_ID'] : (string) $row['ID'] );

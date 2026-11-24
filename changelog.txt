@@ -1,3 +1,8 @@
+= 4.28.13 =
+
+* Sicherheit: Ein alter Teilnehmerlink ändert eine Anmeldung nur noch im eigenen Browser. Ohne diesen Browser entsteht eine zweite Anmeldung.
+* Sicherheit: Ein Zugangslink geht nie mehr allein über eine E-Mail-Adresse heraus. Auch Telefon, Kauf-Tracking, Replay und Status folgen derselben Regel.
+
 = 4.28.12 =
 
 * Sicherheit: Der persönliche Teilnehmerlink ist jetzt eine Zufallszahl. Aus Kampagne, E-Mail und Lead-Nummer lässt er sich nicht mehr errechnen.
