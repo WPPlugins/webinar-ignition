@@ -4,7 +4,7 @@ Tags: live webinar, meeting, webinar, webinar registration, video conference, ev
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.28.10
+Stable tag: 4.28.11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -351,6 +351,10 @@ WebinarIgnition may connect to: freemius.com and checkout.freemius.com (required
 Emails from WebinarIgnition come in three kinds. Transactional emails (confirmation, reminders, error reports, 'we fixed this') belong to the service. Product updates and help emails about WebinarIgnition, including when a step is stuck, also belong to the service, because they help you use the plugin. Offers from other providers are marketing and need your own consent. Every non-transactional email carries a one-click unsubscribe link, and you choose there whether you want product updates only or offers too.
 
 == CHANGELOG ==
+
+= 4.28.11, 24. November 2026 =
+
+* Sicherheit: Ein Beitragsautor konnte Webinare und einzelne Anmeldungen löschen. Beides darf jetzt nur noch ein Administrator der Seite.
 
 = 4.28.10, 24. November 2026 =
 

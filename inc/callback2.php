@@ -6153,8 +6153,11 @@ function webinarignition_after_auto_webinar_callback() {
 // Delete Campaign
 add_action( 'wp_ajax_webinarignition_delete_campaign', 'webinarignition_delete_campaign_callback' );
 function webinarignition_delete_campaign_callback() {
-    // Check user capabilities
-    if ( !current_user_can( 'edit_posts' ) ) {
+    // #AS-40414 (2026-11-24): `edit_posts` liess einen Contributor JEDE Kampagne loeschen, auch
+    // die des Administrators, weil der Nonce auf jeder oeffentlichen Webinarseite steht. Loeschen
+    // ist nicht umkehrbar, also gilt hier dieselbe Wache wie in webinarignition_edit_callback
+    // und in webinarignition_delete_lead_callback: nur ein Administrator.
+    if ( !current_user_can( 'manage_options' ) ) {
         wp_send_json_error( [
             'message' => 'Insufficient permissions',
         ], 403 );

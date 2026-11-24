@@ -1055,6 +1055,23 @@ function wi_agent_chat_language_culture_section() {
 }
 
 /**
+ * DER BEHALTENE AUFTRAG DES HOSTS (Tobias 2026-11-24) — EINE Sektion fuer ALLE Tueren.
+ *
+ * facts.brief stand bisher nur als JSON im Payload; kein Satz sagte dem Modell, was der Schluessel
+ * bedeutet (Nebenbefund der Gegenpruefung Runde 2). Ohne den Satz konnte das Modell den Auftrag als
+ * alten Gespraechstext lesen und uebergehen. Wie wi_agent_chat_language_culture_section() wird die
+ * Sektion an BEIDE Prompts angehaengt (Backend und Mini-Chat/FEA), die Basis bleibt byte-gleich.
+ *
+ * @return string
+ */
+function wi_agent_chat_host_brief_section() {
+	return "\n\n"
+		. "THE HOST'S KEPT BRIEF — facts.brief (hard, Tobias 2026-11-24): facts.brief is what the host already settled for THIS webinar: audience, goal, style_sample, channel. Treat it as his standing instruction, not as old chat text. Every text you write follows it: his audience, his goal, his wording style, his channel. Do not ask again what stands there, and do not contradict it.\n"
+		. "- The host's own words in THIS conversation beat the brief, field by field. When he corrects the audience, the goal, the style or the channel, his new wording counts from that turn on, and facts carries it back in brief.\n"
+		. "- When facts has no brief, never invent an audience, a goal or a style. Ask only for what neither the brief nor this conversation has given you.";
+}
+
+/**
  * TELEPROMPTER (Tobias 2026-10-06) — EINE Sektion fuer ALLE Tueren.
  *
  * Der Host kann das Skript, das er im Webinar vorliest, vom Agenten schreiben/lesen/aendern
@@ -2639,6 +2656,9 @@ function wi_agent_chat_system_prompt( $module = '', $can_deliver_draft = true ) 
 	// unterschiedlichen Quellen (siehe wi_agent_chat_language_culture_section()).
 	// =====================================================================================
 	$prompt .= wi_agent_chat_language_culture_section();
+	// BEHALTENER AUFTRAG (Tobias 2026-11-24): facts.brief ist die stehende Anweisung des Hosts.
+	// Ohne den Satz stand der Schluessel nur als JSON im Payload (Nebenbefund der Gegenpruefung).
+	$prompt .= wi_agent_chat_host_brief_section();
 	// PREISE UND LINKS (Stueck 6, 2026-11-21): dieselbe eine Sektion wie im Mini-Chat. Der
 	// Studio-Prompt kommt vom Relay, diese Regel ist Plugin-eigen und damit auch ohne Relay da.
 	$prompt .= wi_agent_chat_pricing_section();
@@ -7289,6 +7309,9 @@ function wi_agent_chat_frontend_system_prompt( $module = '' ) {
 	// anhaengen; im Fallback-Fall (oben) steckt sie schon drin.
 	if ( ! $used_full_fallback ) {
 		$prompt .= wi_agent_chat_language_culture_section();
+		// BEHALTENER AUFTRAG (Tobias 2026-11-24): derselbe Satz wie im Studio. Der Mini sah
+		// facts.brief sonst nur als JSON-Schluessel ohne Bedeutung.
+		$prompt .= wi_agent_chat_host_brief_section();
 		// PREISE UND LINKS (Stueck 6, 2026-11-21): dieselbe Sektion wie im Studio. Ohne sie
 		// wuerde der Mini einen Preis aus dem Gedaechtnis nennen oder eine Adresse selbst bauen.
 		$prompt .= wi_agent_chat_pricing_section();
@@ -13290,6 +13313,32 @@ function wi_agent_facts_from_campaign( $id ) {
 		}
 	}
 
+	// #host-fakt und #brief (Tobias 2026-11-23/24, gemessen): der Sprecher stand auf der
+	// Kampagne (wi_webinar_host), kam aber in keinem Fakt vor. Folge: der Chat meldete bei jedem
+	// fertigen Webinar "offen ist noch der Sprecher". Dazu der Auftrag des Hosts aus dem Bau
+	// (Zielgruppe, Ziel, Kanal, Stilprobe): er lag nur im Prompt und war danach weg, deshalb
+	// fragte der Chat nach dem, was ihm schon gesagt wurde. Angebot und Host-Satz stehen bewusst
+	// NICHT hier: die haben mit lp_offer_description und lp_host_info einen Besitzer.
+	// Beides nur setzen, wenn es wirklich da ist (gleiche Regel wie invite_texts).
+	$wi_host_name = $get( 'webinar_host' );
+	if ( '' !== $wi_host_name ) {
+		$facts['host'] = $wi_host_name;
+	}
+
+	// #brief — GEHOERT ZUM PAAR, NICHT OHNE WRITER COMMITTEN. Der Writer ist
+	// remember_host_brief() in inc/wi-capability-kernel.php.
+	// Ohne ihn bleibt facts.brief fuer immer leer.
+	//
+	// Hier wird NUR gelesen. Der Vorrang entsteht nicht an dieser Stelle: dieser Leser baut seine
+	// Fakten aus der Kampagne und kennt keine Gespraechsfakten (audience/goal/channel/style_sample
+	// entstehen erst im Turn). Die erste Fassung pruefte den Vorrang genau hier und war damit
+	// toter Code (Gegenpruefung 24.11.2026). Der Vorrang sitzt in
+	// wi_agent_chat_brief_with_fresh_facts() und laeuft im Turn, wo beide Seiten vorliegen.
+	$wi_brief = get_option( 'wi_host_brief_' . (int) $id, array() );
+	if ( is_array( $wi_brief ) && ! empty( $wi_brief ) ) {
+		$facts['brief'] = $wi_brief;
+	}
+
 	return $facts;
 }
 
@@ -15826,6 +15875,53 @@ function wi_agent_chat_flow_fallback_options( $out ) {
 	return array_slice( $labels, 0, 6 );
 }
 
+/**
+ * Den behaltenen Auftrag des Hosts (facts.brief) mit dem abgleichen, was er in DIESEM Gespraech
+ * gesagt hat (Gegenpruefung 24.11.2026).
+ *
+ * Warum nicht im Faktenleser: wi_agent_facts_from_campaign() liest die Kampagne und kennt keine
+ * Gespraechsfakten. audience/goal/channel/style_sample entstehen erst im Turn. Der Vorrang
+ * gehoert deshalb hierher, wo beide Seiten vorliegen.
+ *
+ * Zwei Aufgaben, eine Wahrheit je Feld:
+ * - Der Brief kommt IMMER frisch aus der Ablage, nie aus der Kopie der Sitzung. Sonst behauptet
+ *   eine laufende Sitzung nach einer Korrektur im Verbessern-Pfad den alten Auftrag.
+ * - Sagt der Host im Gespraech einen Wert selbst, gewinnt er im Brief. Dann koennen facts.goal und
+ *   facts.brief.goal nie auseinanderlaufen, und das Modell muss nicht raten, welcher Satz gilt.
+ *
+ * @param array      $facts       Gespraechsfakten, duerfen eine Kopie des letzten Turns tragen.
+ * @param array|null $fresh_brief Der Brief, wie er JETZT in der Ablage steht, oder null.
+ * @return array
+ */
+function wi_agent_chat_brief_with_fresh_facts( $facts, $fresh_brief ) {
+	$facts = is_array( $facts ) ? $facts : array();
+
+	// Kein Brief in der Ablage: keine Kopie behaupten, die es nicht mehr gibt.
+	if ( ! is_array( $fresh_brief ) || empty( $fresh_brief ) ) {
+		unset( $facts['brief'] );
+		return $facts;
+	}
+
+	$brief = array();
+	foreach ( $fresh_brief as $wi_key => $wi_value ) {
+		if ( is_scalar( $wi_value ) && '' !== trim( (string) $wi_value ) ) {
+			$brief[ (string) $wi_key ] = (string) $wi_value;
+		}
+	}
+	foreach ( array( 'audience', 'goal', 'channel', 'style_sample' ) as $wi_slot ) {
+		$wi_fresh = ( isset( $facts[ $wi_slot ] ) && is_scalar( $facts[ $wi_slot ] ) ) ? trim( (string) $facts[ $wi_slot ] ) : '';
+		if ( '' !== $wi_fresh ) {
+			$brief[ $wi_slot ] = $wi_fresh;
+		}
+	}
+	if ( ! empty( $brief ) ) {
+		$facts['brief'] = $brief;
+	} else {
+		unset( $facts['brief'] );
+	}
+	return $facts;
+}
+
 function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, $source_id = null, $protected = array(), $images = array(), $ui_surface = null, $ui_page = null, $module = '', $quote_ctx = null, $screen = null, $image_ctx = null, $session_summary = '', $flow_step = '', $flow_choice = '', $flow_strecke = '', $flow_session = '', $flow_signals = array() ) {
 	$message = trim( wp_strip_all_tags( (string) $message ) );
 	if ( '' === $message ) {
@@ -16101,8 +16197,15 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 	$target_camp = wi_agent_target_campaign_state( $target_id );
 	// #HC-Import: the chosen source's own state, read once and reused for the payload + prompt.
 	$source_camp = ( $source_id > 0 ) ? wi_agent_target_campaign_state( $source_id ) : null;
+	$wi_seed_brief = null;
 	if ( $target_id > 0 ) {
 		$seed = wi_agent_facts_from_campaign( $target_id );
+		// #brief (Gegenpruefung 24.11.2026): den Brief NICHT aus der Sitzungskopie behalten. Die
+		// Kopie im Payload ist der Stand des letzten Turns; nach einer Korrektur im
+		// Verbessern-Pfad behauptete sie weiter den alten Auftrag. Also hier frisch aus der Ablage
+		// lesen, danach mit dem abgleichen, was der Host in diesem Gespraech gesagt hat.
+		$wi_seed_brief = ( isset( $seed['brief'] ) && is_array( $seed['brief'] ) ) ? $seed['brief'] : null;
+		unset( $seed['brief'] );
 		foreach ( $seed as $sk => $sv ) {
 			// Type is not negotiable — an evergreen campaign stays evergreen until the
 			// host explicitly converts it. Everything else only fills a gap.
@@ -16111,6 +16214,12 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 			}
 		}
 	}
+	// #brief (Gegenpruefung Runde 2, 24.11.2026): auch OHNE Ziel laufen lassen. Ohne ui_target und
+	// ohne existing_webinar_id ist $target_id 0, ebenso beim Import, wenn Quelle und Ziel gleich
+	// sind. Stuende der Aufruf im Block oben, ginge die alte Kopie aus dem Payload unveraendert in
+	// den Prompt, und der Host bekaeme einen Auftrag zu hoeren, den er laengst korrigiert hat.
+	// Ohne Ziel gibt es keinen frischen Brief, dann wird die Kopie verworfen.
+	$facts = wi_agent_chat_brief_with_fresh_facts( $facts, $wi_seed_brief );
 	// WP-Stufe-1 (2026-09-05): nur Frontend — sichtbaren Text der AKTIVEN Seite als page_text
 	// mitliefern, damit der Mini-Agent zitierten Seitentext der Headline zuordnen kann
 	// (Messung: er las den internen Titel und sah den sichtbaren Text nie). Prüfer-Fixrunde
@@ -16289,7 +16398,19 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 			// noch leer sind, reisen als eigene Liste mit — getrennt von 'facts'. So sieht das Modell
 			// auf einen Blick, was fehlt (entspricht der READY-THRESHOLD-Regel: topic, audience,
 			// participant_goal, speaker, host), statt es sich aus dem langen Prompt zu erschliessen.
-			'open_required'      => array_values( array_filter( array( 'topic', 'audience', 'participant_goal', 'channel', 'title', 'speaker', 'host' ), static function ( $k ) use ( $facts ) { return empty( $facts[ $k ] ); } ) ),
+			'open_required'      => array_values( array_filter( array( 'topic', 'audience', 'participant_goal', 'channel', 'title', 'speaker', 'host' ), static function ( $k ) use ( $facts ) {
+				if ( ! empty( $facts[ $k ] ) ) {
+					return false;
+				}
+				// #brief (Gegenpruefung Runde 3, 24.11.2026): der behaltene Auftrag beantwortet
+				// audience und channel bereits. Stand hier nur $facts, meldete die Liste beide als
+				// offen, waehrend der Prompt sagt "frag nicht noch einmal danach". Eine Quelle: der
+				// Brief, den derselbe Turn gerade frisch gelesen hat.
+				if ( 'audience' === $k || 'channel' === $k ) {
+					return ! ( isset( $facts['brief'] ) && is_array( $facts['brief'] ) && ! empty( $facts['brief'][ $k ] ) );
+				}
+				return true;
+			} ) ),
 			'site_context'       => $signal['site'],
 			'user_context'       => $signal['user'],
 			'language'           => $signal['language'],

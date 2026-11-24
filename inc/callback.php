@@ -3698,8 +3698,11 @@ function webinarignition_delete_lead_core(  $ID, $webinar_id  ) {
 
 add_action( 'wp_ajax_webinarignition_delete_lead_auto', 'webinarignition_delete_lead_auto_callback' );
 function webinarignition_delete_lead_auto_callback() {
-    // Check user capabilities
-    if ( !current_user_can( 'edit_posts' ) ) {
+    // #AS-40414 (2026-11-24): `edit_posts` liess einen Contributor jede Evergreen-Anmeldung
+    // loeschen, weil der Nonce auf jeder oeffentlichen Webinarseite steht. Die Konsole zeigt
+    // den Loesch-Knopf ohnehin nur bei `manage_options` (data-can-delete-leads in
+    // inc/lp/console/index.php), der Server zieht jetzt nach.
+    if ( !current_user_can( 'manage_options' ) ) {
         wp_send_json_error( [
             'message' => 'Insufficient permissions',
         ], 403 );

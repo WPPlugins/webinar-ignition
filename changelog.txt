@@ -1,3 +1,7 @@
+= 4.28.11 =
+
+* Sicherheit: Ein Beitragsautor konnte Webinare und einzelne Anmeldungen löschen. Beides darf jetzt nur noch ein Administrator der Seite.
+
 = 4.28.10 =
 
 * Bisher genügte die getippte E-Mail-Adresse, um eine fremde Anmeldung zu ändern oder zu löschen. Jetzt braucht es dafür den persönlichen Zugangslink oder den eigenen Browser. Ohne diesen Nachweis bleibt die alte Anmeldung unangetastet, und es entsteht eine zweite, eigene Anmeldung.

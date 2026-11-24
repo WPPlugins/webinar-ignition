@@ -124,6 +124,19 @@ class WI_Capability_Kernel {
 	private static $require_text_approval = false;
 
 	/**
+	 * #brief (Tobias 2026-11-24): der Kanal, den der Host WIRKLICH genannt hat.
+	 *
+	 * invoke() normalisiert `channel` vor dem Callback auf die acht Schluessel; "Blog" oder
+	 * "Podcast" wird dabei zu "list", und das gesprochene Wort waere weg. Hier steht es, solange
+	 * es schon ein echter Schluessel war. Ein erfundenes Wort landet nie hier, damit der Brief
+	 * keinen Kanal behauptet, den es nicht gibt. Wird beim Lesen und bei jedem Create neu
+	 * gesetzt, damit kein zweiter Aufruf im selben Request den Wert erbt.
+	 *
+	 * @var string
+	 */
+	private static $host_brief_channel = '';
+
+	/**
 	 * #A-async (2026-09-06): ist der aktuelle Request zum async Build angemeldet?
 	 *
 	 * Nur die eigene Agent-Oberflaeche (wi_agent_rest_invoke) setzt das — der MCP-Adapter und
@@ -2919,8 +2932,16 @@ class WI_Capability_Kernel {
 		// sein Wort als channel_spoken. Vorher sagte die Rueckgabe nur "list", und das Panel
 		// behauptete danach "E-Mail-Liste".
 		$wi_channel_spoken = '';
+		// #brief: immer leeren, auch wenn diesmal gar kein channel-Argument kommt. Sonst erbt
+		// ein zweiter Create im selben Request den Kanal des ersten.
+		self::$host_brief_channel = '';
 		if ( 'wi_create_webinar' === $name && array_key_exists( 'channel', $args ) ) {
 			$wi_channel_raw = is_string( $args['channel'] ) ? trim( $args['channel'] ) : '';
+			// #brief: das gesprochene Wort festhalten, BEVOR die Normalisierung es einebnet.
+			// Nur wenn es schon einer der acht Schluessel ist, und immer setzen (auch leer):
+			// sonst erbt ein zweiter Create im selben Request den Kanal des ersten.
+			$wi_channel_lc = strtolower( $wi_channel_raw );
+			self::$host_brief_channel = in_array( $wi_channel_lc, array( 'list', 'personal', 'facebook', 'whatsapp', 'instagram', 'linkedin', 'telegram', 'youtube' ), true ) ? $wi_channel_lc : '';
 			$args['channel'] = self::normalize_channel_arg( $args['channel'] );
 			if ( '' !== $wi_channel_raw && strtolower( $wi_channel_raw ) !== (string) $args['channel'] ) {
 				$wi_channel_spoken = trim( sanitize_text_field( $wi_channel_raw ) );
@@ -6546,6 +6567,77 @@ class WI_Capability_Kernel {
 	}
 
 	/**
+	 * Den Auftrag des Hosts behalten (Tobias 2026-11-24, Entscheidung B, gemessen am 23.11.).
+	 *
+	 * Warum: Zielgruppe, Ziel, Kanal und Stilprobe reisten nur im Prompt mit und waren nach dem
+	 * Bau weg. Die Texte stimmten, aber der Chat meldete bei jeder fertigen Kampagne "offen ist
+	 * noch die Zielgruppe", und eine spaetere Text-Runde konnte das Ziel nicht mehr halten.
+	 * Gemessen: Kampagne 68 hatte 442 Meta-Zeilen und keinen einzigen fuer audience/goal.
+	 *
+	 * NUR was der Host SELBST gesagt hat, und nur was auf der Kampagne keinen Besitzer hat:
+	 * - kein Rueckfall auf das Thema. build_wizard_session_for_agent() setzt Zielgruppe und Ziel
+	 *   auf das Thema, wenn der Host nichts nannte; das hier zu speichern hiesse, das Thema als
+	 *   Zielgruppe und als Ziel zu behaupten (der bekannte Fehler "Goal: <the topic>").
+	 * - Kanal nur, wenn invoke() ihn als echten Schluessel gesehen hat (self::$host_brief_channel);
+	 *   "Blog" wird dort zu "list" und darf hier nicht als Kanal stehen.
+	 * - kein Angebot und kein Host-Satz: die haben mit lp_offer_description und lp_host_info
+	 *   einen Besitzer. Eine Kopie waere eine zweite Wahrheit.
+	 * - die Stilprobe kommt mit: sie hat KEINEN Kampagnen-Besitzer (Fakten-Registry `arg => null`,
+	 *   sonst nur in der Wizard-Sitzung) und war nach dem Bau und einem Neuladen weg.
+	 *
+	 * EINE Ablage je Kampagne, Schluessel ist die interne Kampagnen-ID (dieselbe, mit der
+	 * wi_agent_facts_from_campaign() und der Read-back arbeiten, nicht die Post-ID).
+	 *
+	 * @param int   $campaign_id Interne Kampagnen-ID.
+	 * @param array $args        wi_create_webinar / wi_improve_webinar args.
+	 * @param bool  $merge       true = nur die mitgegebenen Felder ersetzen, alles andere stehen
+	 *                           lassen (Verbessern-Pfad). false = den Brief neu schreiben
+	 *                           (Anlegen-Pfad: ein zweiter Anlage-Lauf soll nichts Altes behalten).
+	 * @return void
+	 */
+	private static function remember_host_brief( $campaign_id, $args, $merge = false ) {
+		$campaign_id = (int) $campaign_id;
+		if ( $campaign_id < 1 ) {
+			return;
+		}
+		$args = is_array( $args ) ? $args : array();
+
+		// #brief-nachziehen (Tobias 2026-11-24): wi_improve_webinar traegt nur das Feld, das der
+		// Host gerade korrigiert hat. Ohne Zusammenfuehren loeschte "die Zielgruppe ist eine
+		// andere" das Ziel und die Stilprobe, denn ein leeres Argument heisst "nicht genannt",
+		// nicht "leeren". Der Anlege-Pfad ersetzt weiter ganz.
+		$brief = array();
+		if ( $merge ) {
+			$wi_brief_existing = get_option( 'wi_host_brief_' . $campaign_id, array() );
+			if ( is_array( $wi_brief_existing ) ) {
+				$brief = $wi_brief_existing;
+			}
+		}
+		foreach ( array( 'audience' => 'target_audience', 'goal' => 'primary_goal', 'style_sample' => 'style_sample' ) as $slot => $arg_key ) {
+			if ( isset( $args[ $arg_key ] ) && '' !== trim( (string) $args[ $arg_key ] ) ) {
+				$brief[ $slot ] = sanitize_textarea_field( (string) $args[ $arg_key ] );
+			}
+		}
+		// Die Stilprobe reist in JEDEN Turn. Dieselbe Kappung, die der Generator beim Texten
+		// anwendet (wi-ai-generator.php:4833), damit die Fakten nicht das Turn-Budget sprengen.
+		if ( isset( $brief['style_sample'] ) ) {
+			$brief['style_sample'] = function_exists( 'mb_substr' )
+				? mb_substr( $brief['style_sample'], 0, 3000 )
+				: substr( $brief['style_sample'], 0, 3000 );
+		}
+		if ( '' !== self::$host_brief_channel ) {
+			$brief['channel'] = self::$host_brief_channel;
+			// Nur einmal je Anlage: der naechste Create im selben Request darf den Kanal nicht erben.
+			self::$host_brief_channel = '';
+		}
+
+		if ( empty( $brief ) ) {
+			return;
+		}
+		update_option( 'wi_host_brief_' . $campaign_id, $brief, false );
+	}
+
+	/**
 	 * Wizard session for agent create — richer than flat topic string (#A1245).
 	 *
 	 * @param array  $args  wi_create_webinar args.
@@ -7906,6 +7998,8 @@ class WI_Capability_Kernel {
 		}
 
 		self::record_audit( 'create_webinar', array( 'id' => $campaignID, 'type' => $type, 'reminders' => $reminders, 'video' => $video, 'via' => 'ai', 'reminder_frame' => $reminder_frame, 'page_path' => $page_path ) );
+		// #brief (Tobias 2026-11-24): den Auftrag des Hosts behalten, bevor die args verfallen.
+		self::remember_host_brief( $campaignID, $args );
 
 		$audience_profile_summary = self::build_audience_profile_summary(
 			isset( $generated['audience_brief'] ) ? $generated['audience_brief'] : null,
@@ -8357,6 +8451,8 @@ class WI_Capability_Kernel {
 		}
 
 		self::record_audit( 'create_webinar', array( 'id' => $id, 'type' => $type, 'reminders' => $reminders, 'video' => $video ) );
+		// #brief (Tobias 2026-11-24): auch der Basis-Vorlagen-Weg behaelt den Auftrag.
+		self::remember_host_brief( $id, $args );
 
 		// #video-inherited (Tobias 2026-10-05): name the video the new campaign really carries
 		// (read back, never the intent) and ask about it once as result data.
@@ -17335,7 +17431,12 @@ class WI_Capability_Kernel {
 		}
 
 		$audience_profile_summary = '';
-		$want_copy = self::text_conversion_booster_enabled( self::tc_booster_arg( $args, ( '' !== $topic || '' !== $audience ) ) );
+		// #brief-nachziehen (Tobias 2026-11-24, Landebedingung 2): das Ziel zaehlt wie Zielgruppe
+		// und Thema. Vorher galt nur "topic oder audience" als Grund fuer eine Text-Runde, und ein
+		// reines "das Ziel ist ein anderes" endete als "Nothing concrete changed" — der Host hoerte
+		// eine Fehlermeldung fuer eine klare Korrektur, und der behaltene Auftrag zog nicht nach.
+		// Dieselbe Gleichbehandlung, die $audience_changed/$goal_changed weiter unten schon haben.
+		$want_copy = self::text_conversion_booster_enabled( self::tc_booster_arg( $args, ( '' !== $topic || '' !== $audience || '' !== $goal ) ) );
 		// #A-live C — incremental improve: a full Sprachmagier rebuild of ALL journey copy
 		// (title, every email, landing pages) is slow (1–2 min) and wrong when the host only
 		// touched one thing (e.g. the CTA). Run it only when the host explicitly asks to rewrite
@@ -17498,6 +17599,24 @@ class WI_Capability_Kernel {
 			}
 			$data = $verify['fresh'];
 			self::record_audit( 'improve_webinar', array( 'id' => $id, 'changed' => $changed ) );
+		}
+		// #brief-nachziehen (Tobias 2026-11-24, Landebedingung 2): nennt der Host hier eine andere
+		// Zielgruppe oder ein anderes Ziel, muss der behaltene Auftrag mitgehen. Sonst hoert eine
+		// frische Sitzung ohne Gespraechsfakten weiter den alten Auftrag, und der Chat fragt nach
+		// dem, was der Host gerade korrigiert hat. Nur die WIRKLICH genannten Felder werden
+		// ersetzt (merge): dieser Pfad kennt weder Kanal noch Stilprobe, und die duerfen nicht
+		// verschwinden, bloss weil ein anderer Fakt korrigiert wurde. Steht ausserhalb des
+		// "nichts geaendert"-Zweigs: eine reine Fakt-Korrektur bei stehenden Texten aendert kein
+		// Kampagnenfeld, ist aber genau der Fall, fuer den der Brief nachziehen muss.
+		$wi_brief_after = array();
+		if ( '' !== $audience ) {
+			$wi_brief_after['target_audience'] = $audience;
+		}
+		if ( '' !== $goal ) {
+			$wi_brief_after['primary_goal'] = $goal;
+		}
+		if ( ! empty( $wi_brief_after ) ) {
+			self::remember_host_brief( $id, $wi_brief_after, true );
 		}
 		$pulse = self::suggest_next_pulse( $data, $id );
 		$lp_url = '';
