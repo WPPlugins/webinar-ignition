@@ -72,7 +72,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'WI_PROMPTER_VERSION', '2.8.195' );
+define( 'WI_PROMPTER_VERSION', '2.8.196' );
 define( 'WI_PROMPTER_PATH', plugin_dir_path( __FILE__ ) );
 
 /**
@@ -275,6 +275,30 @@ function wi_prompter_relay_error_message( $error ) {
 }
 
 /**
+ * Die Beschriftung eines Fakts aus der EINEN Quelle (inc/wi-agent-facts.php).
+ *
+ * Stufe 4 (26.11.2026): Die Prompter-Leiste fuehrte 18 Fakten-Labels ein zweites Mal. Zwei
+ * Kataloge uebersetzten denselben Fakt zweimal, und die Leiste konnte anders heissen als das
+ * Backend. Jetzt kommt die Beschriftung aus wi_agent_fact_registry(); die Uebersetzung liefert
+ * die Domain webinar-ignition. Fehlt der Fakt, steht der Schluessel da statt einer leeren
+ * Zeile. Die zwoelf reinen Prompter-Beschriftungen (Quelle, Ziel, Zusatz "(erkannt aus ...)")
+ * bleiben hier, weil der Kernel sie nicht kennt.
+ *
+ * @param string $key Fakt-Name aus wi_agent_fact_registry().
+ * @return string Nie leer.
+ */
+function wi_prompter_fact_label( $key ) {
+	$key = (string) $key;
+	if ( function_exists( 'wi_agent_fact_registry' ) ) {
+		$registry = wi_agent_fact_registry();
+		if ( isset( $registry[ $key ]['label'] ) && '' !== (string) $registry[ $key ]['label'] ) {
+			return (string) $registry[ $key ]['label'];
+		}
+	}
+	return $key;
+}
+
+/**
  * Alle sichtbaren Texte an einer Stelle, uebersetzbar (Textdomain wi-prompter).
  *
  * @return array<string,string>
@@ -322,6 +346,10 @@ function wi_prompter_strings() {
 		// icon + tiny caret that opens a small dropdown; this is the dropdown's group heading.
 		'mic_menu_head'    => __( 'Dictate with', 'wi-prompter' ),
 		'mic_lang_auto'    => __( 'Auto', 'wi-prompter' ),
+		// E-032 (Tobias 2026-07-31): Auto zeigt, worauf es wirklich hoert. %s ist die erkannte
+		// Sprechsprache in Grossbuchstaben (z. B. DE-DE), eingesetzt in wi-prompter.js.
+		// Bis 26.11.2026 fehlte der Schluessel im Katalog, deshalb stand die Beschriftung englisch.
+		'mic_lang_auto_resolved' => __( 'Auto (%s)', 'wi-prompter' ),
 		'mic_method_webspeech'        => __( 'Web Speech (instant)', 'wi-prompter' ),
 		'mic_method_webspeech_hint'   => __( 'Text appears while you talk. Free.', 'wi-prompter' ),
 		// (Tobias 2026-08-27, "lokal … das andere ist eben extern"): the on-device Whisper fallback —
@@ -358,7 +386,7 @@ function wi_prompter_strings() {
 		'role_customer'    => __( 'For a client', 'wi-prompter' ),
 		'role_both'        => __( 'Both', 'wi-prompter' ),
 		'fact_topic_customer' => __( 'Client\'s topic', 'wi-prompter' ),
-		'fact_client_name' => __( 'Client name', 'wi-prompter' ),
+		'fact_client_name' => wi_prompter_fact_label( 'client_name' ),
 		// BEIRAT-FRAGEN #1 (Tobias 2026-07-30): one question per turn (Krug) — the audience question
 		// used to be bolted onto this same sentence; it now follows a turn later, on its own.
 		'greeting'         => __( 'What should your webinar be about?', 'wi-prompter' ),
@@ -473,22 +501,22 @@ function wi_prompter_strings() {
 		// der alte facts_show_all bleibt definiert (Uebersetzungen verwaisen nicht).
 		'facts_show_all_v2' => __( 'Show all', 'wi-prompter' ),
 		'facts_hide_empty' => __( 'Hide empty fields', 'wi-prompter' ),
-		'fact_topic'       => __( 'Topic', 'wi-prompter' ),
+		'fact_topic'       => wi_prompter_fact_label( 'topic' ),
 		// TITEL (Tobias 2026-09-08): der Titel ist ein eigenes Pflicht-Fakt (facts.title, der
 		// geteilte Basis-Prompt schreibt ihn). Die Leiste zeigte ihn nie — deshalb fragte das
 		// Modell immer wieder nach dem Titel, obwohl er längst stand. Jetzt eigene Zeile.
-		'fact_title'       => __( 'Title', 'wi-prompter' ),
+		'fact_title'       => wi_prompter_fact_label( 'title' ),
 		// BEIRAT-DHH R9 (Tobias 2026-07-30): "Ziel" and "Nutzen" used to read as near-synonyms.
 		// Two plain, self-explanatory lines instead — no glossary needed to tell them apart.
-		'fact_goal'        => __( 'What you want from it', 'wi-prompter' ),
-		'fact_audience'    => __( 'Audience', 'wi-prompter' ),
+		'fact_goal'        => wi_prompter_fact_label( 'goal' ),
+		'fact_audience'    => wi_prompter_fact_label( 'audience' ),
 		'fact_benefit'     => __( 'What your participants get', 'wi-prompter' ),
-		'fact_date'        => __( 'Date', 'wi-prompter' ),
+		'fact_date'        => wi_prompter_fact_label( 'start_date' ),
 		// UHRZEIT getrennt vom DATUM (Tobias 2026-09-08): der geteilte Basis-Prompt schreibt den
 		// Tag nach facts.start_date und die Uhrzeit nach facts.start_time — zwei Felder. Die
 		// Leiste zeigte bislang nur EIN Feld (start_time) unter dem Label 'Date', das Datum selbst
 		// blieb unsichtbar. Jetzt zwei Zeilen: Datum (start_date) und Uhrzeit (start_time).
-		'fact_time'        => __( 'Time', 'wi-prompter' ),
+		'fact_time'        => wi_prompter_fact_label( 'start_time' ),
 		// P1 v4.0 (Tobias 2026-08-04): the time zone decides which date a visitor in another
 		// country reads. It was collected and handed to the text engine, but never shown — so a
 		// wrong one could not be corrected by the person it belonged to. Its own line, right
@@ -500,8 +528,8 @@ function wi_prompter_strings() {
 		// verbietet. Die Beschriftung sagt jetzt, woher der Wert kommt; den Wert selbst zeigt
 		// wipFactDisplayValue() in wi-prompter.js in Klartext ("Berlin"). facts.start_timezone
 		// selbst bleibt unveraendert die echte Kennung — die Texte brauchen sie so.
-		'fact_timezone'    => __( 'Time zone (recognised from your device)', 'wi-prompter' ),
-		'fact_duration'    => __( 'Duration', 'wi-prompter' ),
+		'fact_timezone'    => wi_prompter_fact_label( 'start_timezone' ),
+		'fact_duration'    => wi_prompter_fact_label( 'duration_minutes' ),
 		// SPRACHE SAGT, WOHER SIE KOMMT (Tobias 12.08.2026): "Jedes geratene Feld sagt, woher es
 		// kommt." Die Zeitzone eine Zeile hoeher macht das schon vor — ihr Zusatz steht fest in
 		// der Beschriftung, weil ihre Quelle immer dieselbe ist (das Geraet). Bei der Sprache
@@ -511,17 +539,17 @@ function wi_prompter_strings() {
 		// bewusst keinen dritten Baustein "von dir gewaehlt": kein Zusatz ist die Aussage.
 		'fact_src_device'  => __( '(recognised from your device)', 'wi-prompter' ),
 		'fact_src_text'    => __( '(recognised from your text)', 'wi-prompter' ),
-		'fact_language'    => __( 'Language', 'wi-prompter' ),
+		'fact_language'    => wi_prompter_fact_label( 'language' ),
 		// KULTUR (Tobias 2026-09-11): Sprache sagt, WIE geschrieben wird, Kultur sagt, FUER WEN
 		// (Region/Zielpublikum). Eigene Zeile direkt unter der Sprache — sie steuert Ton,
 		// Beispiele und lokale Bezüge der Texte. Leer, bis das Modell sie aus dem Gespräch setzt
 		// oder der Gastgeber die eine Zeitzone-Sprache-Rückfrage beantwortet.
-		'fact_culture'     => __( 'Culture / region of your audience', 'wi-prompter' ),
-		'fact_host'        => __( 'Host', 'wi-prompter' ),
+		'fact_culture'     => wi_prompter_fact_label( 'culture' ),
+		'fact_host'        => wi_prompter_fact_label( 'host' ),
 		// KANAL-ACHSE (2026-08-25): die Zeile zeigt, wen der Gastgeber auf Knopfdruck
 		// erreichen kann — die Antwort auf "Wen kannst du auf Knopfdruck erreichen?".
-		'fact_channel'     => __( 'Who you can reach at the touch of a button', 'wi-prompter' ),
-		'fact_offer'       => __( 'Offer', 'wi-prompter' ),
+		'fact_channel'     => wi_prompter_fact_label( 'channel' ),
+		'fact_offer'       => wi_prompter_fact_label( 'offer' ),
 		// BEIRAT-DHH R10 (Tobias 2026-07-30): "nur zum Lesen" in parentheses raised the exact
 		// question it tried to prevent ("darf ich da nichts reinschreiben?"). This says what the
 		// field is FOR instead of what it is not.
@@ -533,7 +561,7 @@ function wi_prompter_strings() {
 		'fact_target'      => __( 'Where your webinar will go live', 'wi-prompter' ),
 		// STILPROBE (2026-08-26) — die eigene Textprobe des Gastgebers als Ton-Vorlage. Sie
 		// sagt, was die Zeile ist (ein Ton, den die Texte annehmen), nicht, was sie nicht ist.
-		'fact_style_sample' => __( 'A sample of your writing, as the tone', 'wi-prompter' ),
+		'fact_style_sample' => wi_prompter_fact_label( 'style_sample' ),
 		// ============================================================================
 		// EINLADUNGSTEXTE v4.1 (Tobias 2026-08-05) — die Avatar-Karte in der rechten Leiste.
 		//
@@ -741,9 +769,9 @@ function wi_prompter_strings() {
 		'bonus_trigger'    => __( 'I am ready — please ask me the first of the three bonus questions.', 'wi-prompter' ),
 		// Die drei Zeilen in der Seitenleiste. Gleiche Worte wie im Plugin
 		// (inc/wi-agent-rest.php, Beschriftungs-Karte) — eine Oberflaeche, zwei Orte.
-		'fact_testimonial' => __( 'What a participant tells a friend', 'wi-prompter' ),
-		'fact_hook'        => __( 'Your opening sentence', 'wi-prompter' ),
-		'fact_usp'         => __( 'What only you have', 'wi-prompter' ),
+		'fact_testimonial' => wi_prompter_fact_label( 'testimonial_line' ),
+		'fact_hook'        => wi_prompter_fact_label( 'opening_hook' ),
+		'fact_usp'         => wi_prompter_fact_label( 'usp' ),
 		// P6 v4.0 — wer noch gar kein WordPress hat. Bewusst klein gehalten (Tobias 04.08.:
 		// "gerade kein Fokus"): ein ehrlicher Satz und ein Link, kein gefuehrter Ablauf und
 		// keine Kaufstrecke. Die 48 Euro und "Plugins erlaubt" sind am 04.08. an der
@@ -1084,6 +1112,9 @@ function wi_prompter_strings() {
 		'format_times_q'     => __( 'When should it run? Pick the weekdays and the time — up to three blocks.', 'wi-prompter' ),
 		'format_add_block'   => __( 'Add another time', 'wi-prompter' ),
 		'format_continue'    => __( 'Continue', 'wi-prompter' ),
+		// Der Absende-Knopf einer Rueckfrage-Karte (Frage mit Auswahl). wi-prompter.js liest
+		// i18n.ask_continue seit dem 26.11.2026-Audit, der Schluessel fehlte aber im Katalog.
+		'ask_continue'       => __( 'Continue', 'wi-prompter' ),
 		// Tobias 2026-08-05: Der alte Satz bat den Gastgeber, es "noch einmal zu sagen" — nach
 		// 150 diktierten Woertern, die das Werkzeug gerade weggeworfen hatte. Jetzt steht sein
 		// Text wieder im Feld, also darf die Meldung ihn nicht mehr um Wiederholung bitten,
@@ -2080,6 +2111,24 @@ function wi_prompter_apply_ui_locale( $code ) {
 		// No .mo for this code: nothing loaded, __()/_() simply return the
 		// English msgid untouched — same behaviour WordPress itself has for
 		// any plugin with a partial translation set. Never blank, never broken.
+
+		// GETEILTE DOMAIN (26.11.2026). Die sieben Mikrofon-Saetze (inc/wi-voice-input.php,
+		// geholt unten in wi_prompter_strings()) und die Fakten-Labels (inc/wi-agent-facts.php)
+		// stehen unter der Domain 'webinar-ignition'. __() uebersetzt sie in der Sprache, die
+		// fuer DIESE Domain im Request geladen ist — und das ist die Site-Sprache, nicht die
+		// hier gewaehlte Oberflaechensprache. Gemessen am uistrings-Endpunkt auf
+		// webinarignition.com, 26.11.2026: locale=hi lieferte alle wi-prompter-Texte auf Hindi,
+		// mic_cause_denied aber englisch ("The browser is not allowed to use your microphone."),
+		// obwohl die Hindi-Fassung im Katalog steht. Deshalb hier dieselbe Sprache auch fuer die
+		// geteilte Domain laden. Nur ausserhalb von 'en': der Seitenaufbau rendert bewusst
+		// englisch (siehe oben) und darf hier nichts umstellen. Der Helfer nimmt eine
+		// Host-eigene Datei zuerst, dann das mitgelieferte .mo, dann den Relay, nie das
+		// wp.org-Paket — dieselbe Reihenfolge wie auf jeder Teilnehmerseite.
+		if ( '' !== $wp_locale
+			&& class_exists( 'WebinarignitionManager' )
+			&& method_exists( 'WebinarignitionManager', 'webinarignition_load_participant_textdomain' ) ) {
+			WebinarignitionManager::webinarignition_load_participant_textdomain( $wp_locale, 'webinar-ignition' );
+		}
 	}
 
 	return $code;

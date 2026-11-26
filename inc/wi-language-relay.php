@@ -367,6 +367,38 @@ if ( ! function_exists( 'wi_l10n_maybe_revalidate' ) ) {
 }
 add_action( 'admin_init', 'wi_l10n_maybe_revalidate', 6 );
 
+if ( ! function_exists( 'wi_l10n_maybe_revalidate_public' ) ) {
+	/**
+	 * Frontend-Nachlauf (Gegenpruefung Sonnet 26.11.2026, Punkt 3): `admin_init` erreicht nur
+	 * Hosts, die ins Backend gehen. Ein Host, der nie dort war, bekam eine neue .mo nie. Diese
+	 * Pruefung laeuft deshalb einmal pro Tag und Sprache auch auf einer Teilnehmerseite, fragt
+	 * bedingt nach (If-None-Match, ein 304 kostet fast nichts) und nimmt nur die Sprache dieser
+	 * Anfrage, damit eine Seite nie mehrere Dateien abwartet. Zwei Netzanfragen je Sprache und
+	 * Tag, 2 s Frist, danach bleibt der Cache stehen.
+	 */
+	function wi_l10n_maybe_revalidate_public() {
+		if ( is_admin() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
+			return;
+		}
+		if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'GET' !== strtoupper( (string) $_SERVER['REQUEST_METHOD'] ) ) {
+			return;
+		}
+		$locale = function_exists( 'determine_locale' ) ? determine_locale() : get_locale();
+		if ( '' === (string) $locale ) {
+			return;
+		}
+		foreach ( array( 'webinar-ignition', 'wi-prompter' ) as $domain ) {
+			$key = 'wi_l10n_feday_' . md5( $domain . '|' . $locale );
+			if ( get_transient( $key ) ) {
+				continue;
+			}
+			set_transient( $key, 1, DAY_IN_SECONDS );
+			wi_l10n_revalidate( $domain, $locale );
+		}
+	}
+}
+add_action( 'wp', 'wi_l10n_maybe_revalidate_public', 30 );
+
 if ( ! function_exists( 'wi_l10n_prewarm_current' ) ) {
 	/** Pull the current site/admin locale once per version so the first page is not delayed. */
 	function wi_l10n_prewarm_current() {

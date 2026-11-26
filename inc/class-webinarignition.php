@@ -1262,6 +1262,9 @@ final class WebinarIgnition {
         // Short-lived webinar access cookie (opt-in alternative to wp_insert_user auto-login).
         include_once WEBINARIGNITION_PATH . 'inc/wi-webinar-access-cookie.php';
         include_once WEBINARIGNITION_PATH . 'inc/wi-site-participant-session.php';
+        // #B2 (2026-11-24): participants have no WordPress account, so WordPress needs to be
+        // told where their data lives — exporter, eraser, policy text and the consent answer.
+        include_once WEBINARIGNITION_PATH . 'inc/wi-privacy.php';
         include_once WEBINARIGNITION_PATH . 'inc/Functions/extra_functions.php';
         // Node.js relay helpers (CTA URLs, minimal Q&A tick — no PII).
         include_once WEBINARIGNITION_PATH . 'inc/wi-node-push.php';
@@ -1330,6 +1333,9 @@ final class WebinarIgnition {
         include_once WEBINARIGNITION_PATH . 'inc/page_link.php';
         // Registration hero animation (block pattern + self-hide + editor hint).
         include_once WEBINARIGNITION_PATH . 'inc/wi-reg-hero.php';
+        // Registration animation editor: one stored state per campaign (`lp_animation_json`),
+        // the wp-admin panel and the surgical page writer.
+        include_once WEBINARIGNITION_PATH . 'inc/wi-animation-editor.php';
         // Native language names, offline: a participant page must never ask api.wordpress.org
         // for a language name (measured 2026-11-02: 90 s HTTP 000 on the OpenLiteSpeed VPS).
         include_once WEBINARIGNITION_PATH . 'inc/wi-locale-names.php';

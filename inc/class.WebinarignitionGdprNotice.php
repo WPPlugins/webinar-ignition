@@ -226,13 +226,14 @@ class WebinarignitionGdprNotice {
 	 * @return string Plain text.
 	 */
 	public static function privacy_summary_text() {
-		return __(
-			"WebinarIgnition stores the following data:\n"
-			. "- Registration data you enter (for example name, email address and optional fields) to run the webinar you signed up for and to send its confirmation and reminder emails. The legal basis is the consent you give at registration or the performance of the event you signed up for.\n"
-			. "- A pseudonymous analytics identifier: a SHA-256 hash built from your IP address, your user-agent string and the campaign ID, together with the campaign and page you reached. It is used to count registration-page visits and is not used to identify you.\n"
-			. "- Cookies and storage: wi_utm_<campaign> stores UTM campaign parameters for 30 days; wi_vl_<id> (1 year) and wi_vl (30 days) link a registration to the campaign for delivery and purchase attribution; we-trk-* are first-party registration/visit markers. The registration-page statistics beacon runs in the browser only when consent allows it (or no consent tool is present) and Do Not Track is off.\n"
-			. '- Retention and deletion: the pseudonymous analytics rows are deleted automatically after 400 days (changeable with the wi_funnel_retention_days filter). Uninstalling WebinarIgnition removes its analytics tables and analytics options; you can delete a lead at any time.',
-			'webinar-ignition'
-		);
+		// 2026-11-26: je Satz ein eigener __()-Aufruf mit EINEM Literal. Vorher stand hier eine
+		// Verkettung ueber mehrere Zeilen; Loco hat sie nicht in den Katalog gehoben (gemessen:
+		// der Satz fehlte in .pot und .mo aller 26 Sprachen, waehrend wp i18n ihn fand). Der
+		// sichtbare englische Text bleibt Zeichen fuer Zeichen gleich.
+		return __( 'WebinarIgnition stores the following data:', 'webinar-ignition' ) . "\n"
+			. __( '- Registration data you enter (for example name, email address and optional fields) to run the webinar you signed up for and to send its confirmation and reminder emails. The legal basis is the consent you give at registration or the performance of the event you signed up for.', 'webinar-ignition' ) . "\n"
+			. __( '- A pseudonymous analytics identifier: a SHA-256 hash built from your IP address, your user-agent string and the campaign ID, together with the campaign and page you reached. It is used to count registration-page visits and is not used to identify you.', 'webinar-ignition' ) . "\n"
+			. __( '- Cookies and storage: wi_utm_<campaign> stores UTM campaign parameters for 30 days; wi_vl_<id> (1 year) and wi_vl (30 days) link a registration to the campaign for delivery and purchase attribution; we-trk-* are first-party registration/visit markers. The registration-page statistics beacon runs in the browser only when consent allows it (or no consent tool is present) and Do Not Track is off.', 'webinar-ignition' ) . "\n"
+			. __( '- Retention and deletion: the pseudonymous analytics rows are deleted automatically after 400 days (changeable with the wi_funnel_retention_days filter). Uninstalling WebinarIgnition removes its analytics tables and analytics options; you can delete a lead at any time.', 'webinar-ignition' );
 	}
 }

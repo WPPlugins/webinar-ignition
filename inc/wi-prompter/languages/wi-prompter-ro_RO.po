@@ -1,0 +1,2359 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: WI Prompter 2.7.19\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-07-31 00:00+0000\n"
+"PO-Revision-Date: 2026-11-26 13:00+0000\n"
+"Last-Translator: \n"
+"Language-Team: WebinarIgnition\n"
+"Language: ro_RO\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Domain: wi-prompter\n"
+"X-Generator: Loco https://localise.biz/\n"
+"X-Loco-Version: 2.8.10; wp-7.2-RC3; php-8.4.28\n"
+"X-Loco-Template: languages/wi-prompter.pot\n"
+"X-Loco-Template-Mode: POT"
+
+#: wi-prompter.php:540
+msgid "(recognised from your device)"
+msgstr "(recunoscut de pe dispozitivul tău)"
+
+#: wi-prompter.php:541
+msgid "(recognised from your text)"
+msgstr "(recunoscut din textul tău)"
+
+#: wi-prompter.php:871
+msgid "30 days of everything"
+msgstr "30 de zile cu toate funcțiile"
+
+#: wi-prompter.php:318
+msgid ""
+"<p>The AI chat that walks you through the process until your webinar funnel "
+"hits 100%, helping you build each step along the way. Whether you need to "
+"uncover hidden leads, find the right words, or feel overwhelmed by the "
+"technology, Tobias AI guides you through it all.</p><p>Finish your content "
+"here, send it to WordPress with one click, and start inviting your audience "
+"right away.</p>"
+msgstr ""
+"<p>Chatul AI care te ghidează prin proces până când pâlnia webinarului tău "
+"ajunge la 100%, ajutându-te să construiești fiecare pas pe parcurs. "
+"Indiferent dacă trebuie să descoperi lead-uri ascunse, să găsești cuvintele "
+"potrivite sau te simți copleșit de tehnologie, Tobias AI te conduce prin tot."
+"</p><p>Finalizează-ți conținutul aici, trimite-l către WordPress cu un "
+"singur clic și începe să-ți inviți audiența imediat.</p>"
+
+#: wi-prompter.php:1264
+msgid ""
+"<ul><li>Answer your questions about WebinarIgnition.</li><li>Have topics and "
+"invitation texts written for you.</li><li>Help you with the technical "
+"WordPress setup — together with your website.</li></ul>"
+msgstr ""
+"<ul><li>Răspunde la întrebările tale despre WebinarIgnition.</li><li>Îți "
+"scrie subiecte și texte de invitație.</li><li>Te ajută cu configurarea "
+"tehnică WordPress — împreună cu site-ul tău.</li></ul>"
+
+#: wi-prompter.php:800
+msgid ""
+"A free test WordPress in seconds — no signup, ready right away. Enough to "
+"try WebinarIgnition with your texts."
+msgstr ""
+"Un WordPress de test gratuit în câteva secunde — fără înregistrare, gata "
+"imediat. Suficient pentru a încerca WebinarIgnition cu textele tale."
+
+#: wi-prompter.php:806
+msgid ""
+"A free test WordPress in seconds — no signup, WebinarIgnition already "
+"installed. It runs for a few days, but you can turn it into a permanent site "
+"at any time."
+msgstr ""
+"Un WordPress de test gratuit în câteva secunde — fără înregistrare, "
+"WebinarIgnition deja instalat. Funcționează câteva zile, dar îl poți "
+"transforma oricând într-un site permanent."
+
+#: wi-prompter.php:665
+msgid "A friend"
+msgstr "Un prieten"
+
+#: wi-prompter.php:15068
+msgid ""
+"A key is already set in wp-config.php for this site — it is used instead of "
+"the fields below, which stay disabled."
+msgstr ""
+"O cheie este deja setată în wp-config.php pentru acest site. Este folosită "
+"în locul câmpurilor de mai jos, care rămân dezactivate."
+
+#: wi-prompter.php:788
+msgid ""
+"A managed WordPress site. Create it here, then come back and paste its "
+"address above."
+msgstr ""
+"Un site WordPress administrat. Creează-l aici, apoi revino și lipește adresa "
+"lui mai sus."
+
+#: wi-prompter.php:793
+msgid ""
+"A managed, permanent WordPress site. Create it here, then come back and "
+"paste its address above."
+msgstr ""
+"Un site WordPress administrat, permanent. Creează-l aici, apoi revino și "
+"lipește adresa lui mai sus."
+
+#: wi-prompter.php:556
+msgid "A text of yours, so I can match your tone"
+msgstr "Un text de-al tău, ca să-ți pot prinde tonul"
+
+#. 1: visitor email address, 2: webinar topic
+#: wi-prompter.php:10992
+#, php-format
+msgid ""
+"A visitor of the invitation-text tool agreed to be contacted about "
+"WebinarIgnition.\n"
+"\n"
+"Their email: %1$s\n"
+"Topic: %2$s"
+msgstr ""
+"Un vizitator al instrumentului pentru texte de invitație a fost de acord să "
+"fie contactat despre WebinarIgnition.\n"
+"\n"
+"Emailul său: %1$s\n"
+"Subiect: %2$s"
+
+#: wi-prompter.php:415
+msgid "Add a web address"
+msgstr "Adaugă o adresă web"
+
+#: wi-prompter.php:1113
+msgid "Add another time"
+msgstr "Adaugă o altă oră"
+
+#: wi-prompter.php:1342 wi-prompter.php:1707
+msgid "Afrikaans"
+msgstr "Afrikaans"
+
+#: wi-prompter.php:1310
+#, php-format
+msgid "Agent %s"
+msgstr "Agent %s"
+
+#: wi-prompter.php:685
+msgid "All invitations at once"
+msgstr "Toate invitațiile odată"
+
+#: wi-prompter.php:874
+msgid "Already running WordPress with WebinarIgnition?"
+msgstr "Folosești deja WordPress cu WebinarIgnition?"
+
+#: wi-prompter.php:736
+msgid ""
+"And the best part: you get 30 days of everything in WebinarIgnition — you "
+"have not touched a single technical setting and your webinar is still ready "
+"in one go."
+msgstr ""
+"Și partea cea mai bună: primești 30 de zile cu tot ce oferă WebinarIgnition "
+"— nu ai modificat nici o setare tehnică și webinarul tău este gata dintr-o "
+"singură mișcare."
+
+#: wi-prompter.php:678
+msgid "Another channel"
+msgstr "Alt canal"
+
+#: wi-prompter.php:995
+msgid "Another reason"
+msgstr "Un alt motiv"
+
+#: wi-prompter.php:705
+msgid "Another text (a different sort)"
+msgstr "Un alt text (de alt tip)"
+
+#: wi-prompter.php:704
+msgid "Another text?"
+msgstr "Alt text?"
+
+#: wi-prompter.php:996
+msgid "Anything else you want to tell us (optional)"
+msgstr "Altceva ce vrei să ne spui (opțional)"
+
+#: wi-prompter.php:1708
+msgid "Arabic"
+msgstr "Arabă"
+
+#: wi-prompter.php:907
+msgid "Are your texts showing up over there now?"
+msgstr "Textele tale apar acolo acum?"
+
+#: wi-prompter.php:1003
+msgid "Assistant"
+msgstr "Asistent"
+
+#: wi-prompter.php:445
+msgid "Attach a file"
+msgstr "Atașează un fișier"
+
+#: wi-prompter.php:444
+msgid "Attach a file — your offer, a description, slides or a spreadsheet"
+msgstr "Atașează un fișier: oferta ta, o descriere, slide-uri sau un tabel"
+
+#: wi-prompter.php:436
+msgid "Attach a PDF (e.g. your offer or a description)"
+msgstr "Atașează un PDF (de ex. oferta ta sau o descriere)"
+
+#: wi-prompter.php:437
+msgid "Attach PDF"
+msgstr "Atașează PDF"
+
+#: wi-prompter.php:348
+msgid "Auto"
+msgstr "Automat"
+
+#: wi-prompter.php:352
+#, php-format
+msgid "Auto (%s)"
+msgstr "Automat (%s)"
+
+#: wi-prompter.php:1111
+msgid "Automatically — a recording runs at set times"
+msgstr "Automat — o înregistrare rulează la ore stabilite"
+
+#: wi-prompter.php:1285
+msgid "Barometer:"
+msgstr "Barometru:"
+
+#: wi-prompter.php:1278
+msgid "Barometer: How much do your texts already sound like you?"
+msgstr "Barometru: cât de mult sună deja textele tale ca tine?"
+
+#: wi-prompter.php:1286
+msgid ""
+"Barometer: How much do your texts already sound like you? I estimate this "
+"automatically. If you see it differently, just pick a stage yourself. Then "
+"your judgment counts."
+msgstr ""
+"Barometru: Cât de mult sună deja textele tale ca tine? Estimez asta automat. "
+"Dacă vezi altfel, alege singur o etapă. Atunci judecata ta contează."
+
+#: wi-prompter.php:758
+msgid "Becomes the first line of your webinar script."
+msgstr "Devine prima linie din scriptul webinarului."
+
+#: wi-prompter.php:755
+msgid "Becomes the promise on your registration page."
+msgstr "Devine promisiunea de pe pagina de înregistrare."
+
+#: wi-prompter.php:761
+msgid "Becomes your argument on the page and in the offer."
+msgstr "Devine argumentul tău pe pagină și în ofertă."
+
+#: wi-prompter.php:387
+msgid "Both"
+msgstr "Ambele"
+
+#: wi-prompter.php:1343 wi-prompter.php:1709
+msgid "Bulgarian"
+msgstr "Bulgară"
+
+#: wi-prompter.php:1710
+msgid "Catalan"
+msgstr "Catalană"
+
+#: wi-prompter.php:700
+msgid "Change it"
+msgstr "Schimbă-l"
+
+#: wi-prompter.php:838
+msgid "Check"
+msgstr "Verifică"
+
+#: wi-prompter.php:839
+msgid "Checking your site …"
+msgstr "Se verifică site-ul tău …"
+
+#: wi-prompter.php:1364 wi-prompter.php:1740
+msgid "Chinese"
+msgstr "Chineză"
+
+#: wi-prompter.php:388
+msgid "Client's topic"
+msgstr "Subiectul clientului"
+
+#: wi-prompter.php:986
+msgid "Close this note"
+msgstr "Închide această notă"
+
+#: wi-prompter.php:15063
+msgid ""
+"Cloudflare Turnstile checks each visitor once, invisibly, before their first "
+"message on this page. Without keys the page keeps working exactly as before, "
+"just with a stricter message limit."
+msgstr ""
+"Cloudflare Turnstile verifică fiecare vizitator o dată, invizibil, înainte "
+"de primul mesaj pe această pagină. Fără chei, pagina funcționează la fel ca "
+"înainte, doar cu o limită mai strictă pentru mesaje."
+
+#: wi-prompter.php:491
+msgid "Confirm all"
+msgstr "Confirmă tot"
+
+#: wi-prompter.php:1171
+msgid "Consent given – revoke anytime."
+msgstr "Consimțământ acordat – poți revoca oricând."
+
+#: wi-prompter.php:1114 wi-prompter.php:1117
+msgid "Continue"
+msgstr "Continuă"
+
+#: wi-prompter.php:724
+msgid "Continue to building the webinar"
+msgstr "Continuă la construirea webinarului"
+
+#: wi-prompter.php:1037
+msgid "Copied."
+msgstr "Copiat."
+
+#: wi-prompter.php:1036
+msgid "Copy text"
+msgstr "Copiază textul"
+
+#: wi-prompter.php:851
+msgid "Correct the address"
+msgstr "Corectează adresa"
+
+#: wi-prompter.php:403
+msgid "Create a new webinar"
+msgstr "Creează un webinar nou"
+
+#: wi-prompter.php:794
+msgid "Create your WordPress site"
+msgstr "Creează-ți site-ul WordPress"
+
+#: wi-prompter.php:1350 wi-prompter.php:1721
+msgid "Croatian"
+msgstr "Croată"
+
+#: wi-prompter.php:1711
+msgid "Czech"
+msgstr "Cehă"
+
+#: wi-prompter.php:1712
+msgid "Danish"
+msgstr "Daneză"
+
+#: wi-prompter.php:426
+msgid "Dictate"
+msgstr "Dictează"
+
+#: wi-prompter.php:347
+msgid "Dictate with"
+msgstr "Dictează cu"
+
+#: wi-prompter.php:382
+msgid ""
+"Dictation is not available in this mobile browser. Try Chrome on Android, or "
+"Safari on iPhone."
+msgstr ""
+"Dictarea nu este disponibilă în acest browser mobil. Încearcă Chrome pe "
+"Android sau Safari pe iPhone."
+
+#: wi-prompter.php:344
+msgid "Dictation method and language"
+msgstr "Metoda și limba de dictare"
+
+#: wi-prompter.php:822
+msgid "Do you already have a WordPress site?"
+msgstr "Ai deja un site WordPress?"
+
+#: wi-prompter.php:644
+msgid ""
+"Does not look like a date or time yet. That is fine, just checking with you."
+msgstr "Încă nu arată ca o dată sau o oră. Nicio problemă, e doar un indiciu."
+
+#: wi-prompter.php:645
+msgid ""
+"Does not look like a number of minutes yet. That is fine, just checking with "
+"you."
+msgstr ""
+"Încă nu arată ca un număr de minute. Nicio problemă, e doar un indiciu."
+
+#: wi-prompter.php:698
+msgid "Does this fit?"
+msgstr "Se potrivește?"
+
+#: wi-prompter.php:840
+msgid "Done — check again"
+msgstr "Gata — verifică din nou"
+
+#: wi-prompter.php:490
+msgid "Done — close this task"
+msgstr "Gata — închide această sarcină"
+
+#: wi-prompter.php:825
+msgid "Done — I have WordPress now"
+msgstr "Gata — acum am WordPress"
+
+#: wi-prompter.php:1015
+msgid "Done. Your webinar now stands on content, too."
+msgstr "Gata. Webinarul tău are acum și conținut."
+
+#: wi-prompter.php:812
+msgid "Download / activate WebinarIgnition"
+msgstr "Descarcă / activează WebinarIgnition"
+
+#: wi-prompter.php:1356 wi-prompter.php:1728
+msgid "Dutch"
+msgstr "Neerlandeză"
+
+#: wi-prompter.php:760
+msgid "e.g. 400 real cases from my own practice, no theory"
+msgstr "ex: 400 de cazuri reale din practica mea, fără teorie"
+
+#: wi-prompter.php:757
+msgid "e.g. Everything you were taught about follow-ups is wrong."
+msgstr "ex: Tot ce ai învățat despre follow-up este greșit."
+
+#: wi-prompter.php:754
+msgid "e.g. I finally sleep through the night again"
+msgstr "ex: În sfârșit dorm din nou toată noaptea"
+
+#: wi-prompter.php:395
+msgid "e.g. I want to show people how to finally sleep well again"
+msgstr "ex. Vreau să arăt oamenilor cum să doarmă bine din nou"
+
+#: wi-prompter.php:633
+msgid "Edit"
+msgstr "Editează"
+
+#: wi-prompter.php:1082
+msgid "Email to send your texts to"
+msgstr "Email pentru a primi textele tale"
+
+#: wi-prompter.php:1346 wi-prompter.php:1715
+msgid "English"
+msgstr "Engleză"
+
+#: wi-prompter.php:982
+msgid ""
+"Everything above is safe in this browser for seven days. What you would lose "
+"right now is the momentum: the finished title and your invitation texts are "
+"only minutes away, and without them none of this becomes a webinar that "
+"people can register for."
+msgstr ""
+"Tot ce este mai sus este salvat în acest browser timp de șapte zile. Ce ai "
+"pierde acum este impulsul: titlul finalizat și textele tale de invitație "
+"sunt la doar câteva minute distanță, iar fără ele nimic din toate acestea nu "
+"devine un webinar la care oamenii se pot înscrie."
+
+#: wi-prompter.php:684
+msgid "Everything at once"
+msgstr "Totul deodată"
+
+#: wi-prompter.php:816
+msgid ""
+"Everything is ready. Connect this page to your WordPress and your texts go "
+"straight into the assistant there."
+msgstr ""
+"Totul este gata. Conectează această pagină la WordPress și textele tale vor "
+"ajunge direct în asistent acolo."
+
+#: wi-prompter.php:710
+msgid "Exactly right"
+msgstr "Exact corect"
+
+#: wi-prompter.php:876
+msgid "example.com"
+msgstr "example.com"
+
+#: wi-prompter.php:363
+msgid "External"
+msgstr "Extern"
+
+#: wi-prompter.php:666
+msgid "Facebook"
+msgstr "Facebook"
+
+#: wi-prompter.php:447
+msgid "File read. The content is used for the chat."
+msgstr "Fișier citit. Conținutul este folosit pentru chat."
+
+#: wi-prompter.php:1239
+msgid "Find a topic"
+msgstr "Găsește un subiect"
+
+#: wi-prompter.php:1066
+msgid "Finding good angles…"
+msgstr "Caut unghiuri bune…"
+
+#: wi-prompter.php:1717
+msgid "Finnish"
+msgstr "Finlandeză"
+
+#: wi-prompter.php:1200
+msgid "Focus mode: only the two working columns"
+msgstr "Mod de concentrare: doar cele două coloane de lucru"
+
+#: wi-prompter.php:386
+msgid "For a client"
+msgstr "Pentru un client"
+
+#: wi-prompter.php:1292
+msgid "Foundation"
+msgstr "Bază"
+
+#: wi-prompter.php:868
+msgid "Free access"
+msgstr "Acces gratuit"
+
+#: wi-prompter.php:937
+msgid "Free or Premium"
+msgstr "Gratuit sau Premium"
+
+#: wi-prompter.php:1348 wi-prompter.php:1718
+msgid "French"
+msgstr "Franceză"
+
+#: wi-prompter.php:1344 wi-prompter.php:1713
+msgid "German"
+msgstr "Germană"
+
+#: wi-prompter.php:870
+msgid "Get free access"
+msgstr "Obține acces gratuit"
+
+#: wi-prompter.php:15064
+msgid "Get free keys from Cloudflare"
+msgstr "Obține chei gratuite de la Cloudflare"
+
+#: wi-prompter.php:414
+msgid "Give me a web address I can look at"
+msgstr "Dă-mi o adresă web pe care să o pot vizita"
+
+#: wi-prompter.php:858
+msgid "Golden buzzer"
+msgstr "Buton de aur"
+
+#: wi-prompter.php:10971
+msgid "Good luck with your webinar!"
+msgstr "Mult succes cu webinarul tău!"
+
+#: wi-prompter.php:722
+msgid "Great — the text works."
+msgstr "Perfect. Textul funcționează."
+
+#: wi-prompter.php:1345 wi-prompter.php:1714
+msgid "Greek"
+msgstr "Greacă"
+
+#: wi-prompter.php:927
+msgid ""
+"Has your licence run out? Then the paid version cannot update. Switch it off "
+"over there and activate the free WebinarIgnition instead: it is up to date "
+"and brings the assistant with it. Your paid features rest until the licence "
+"runs again, the assistant and this handover work."
+msgstr ""
+"Licența a expirat? Atunci versiunea plătită nu se poate actualiza. "
+"Dezactiveaz-o de acolo și activează WebinarIgnition gratuit: este actualizat "
+"și include asistentul. Funcțiile plătite rămân inactive până când licența "
+"este reactivată, asistentul și această predare funcționează."
+
+#: wi-prompter.php:1719
+msgid "Hebrew"
+msgstr "Ebraică"
+
+#: wi-prompter.php:1229
+msgid "Helping women become more visible at work"
+msgstr "Ajutând femeile să devină mai vizibile la locul de muncă"
+
+#: wi-prompter.php:1092
+msgid "here are your finished texts for your webinar."
+msgstr "iată textele tale finalizate pentru webinarul tău."
+
+#: wi-prompter.php:418
+#, php-format
+msgid "Here is a page you can look at: %s"
+msgstr "Iată o pagină pe care o poți consulta: %s"
+
+#: wi-prompter.php:719
+msgid "Here is the reworked version. How does it read now?"
+msgstr "Aceasta este versiunea revizuită. Cum ți se pare acum?"
+
+#: wi-prompter.php:708
+msgid ""
+"Here is your invitation text. Reading it: how strongly does it speak to you, "
+"on a scale of 1 to 10?"
+msgstr ""
+"Acesta este textul invitației tale. Citindu-l: cât de mult te convinge, pe o "
+"scară de la 1 la 10?"
+
+#: wi-prompter.php:10868
+msgid "Hi,"
+msgstr "Salut,"
+
+#: wi-prompter.php:503
+msgid "Hide empty fields"
+msgstr "Ascunde câmpurile goale"
+
+#: wi-prompter.php:966
+msgid "Hide the texts"
+msgstr "Ascunde textele"
+
+#: wi-prompter.php:1349 wi-prompter.php:1720
+msgid "Hindi"
+msgstr "Hindi"
+
+#: wi-prompter.php:1109
+msgid "How should your webinar run?"
+msgstr "Cum dorești să se desfășoare webinarul tău?"
+
+#: wi-prompter.php:416
+msgid "https://…"
+msgstr "https://…"
+
+#: wi-prompter.php:1351 wi-prompter.php:1722
+msgid "Hungarian"
+msgstr "Maghiară"
+
+#: wi-prompter.php:1167
+msgid "I agree that my anonymous conversation is used to improve the tool."
+msgstr ""
+"Sunt de acord ca discuția mea anonimă să fie folosită pentru a îmbunătăți "
+"instrumentul."
+
+#: wi-prompter.php:406
+msgid "I already have a webinar and want to make it better."
+msgstr "Am deja un webinar și vreau să îl îmbunătățesc."
+
+#: wi-prompter.php:950
+msgid "I am not sure"
+msgstr "Nu sunt sigur"
+
+#: wi-prompter.php:769
+msgid "I am ready — please ask me the first of the three bonus questions."
+msgstr "Sunt gata — te rog pune-mi prima dintre cele trei întrebări bonus."
+
+#: wi-prompter.php:1226
+msgid "I am writing your texts now…"
+msgstr "Îți scriu textele acum…"
+
+#: wi-prompter.php:1225
+msgid "I am writing your title and your first invitation now…"
+msgstr "Îți scriu acum titlul și prima invitație…"
+
+#: wi-prompter.php:465
+msgid ""
+"I can look at PNG, JPEG, WebP and GIF pictures. Other picture formats do not "
+"work yet — a screenshot of it does."
+msgstr ""
+"Pot vizualiza imagini PNG, JPEG, WebP și GIF. Alte formate de imagine nu "
+"funcționează încă, dar o captură de ecran merge."
+
+#: wi-prompter.php:660
+msgid "I can see the time in \"{value}\", but not the day. Which day is it?"
+msgstr "Văd ora în „{value}”, dar nu și ziua. În ce zi este?"
+
+#: wi-prompter.php:659
+msgid ""
+"I cannot read \"{value}\" as a date. When does it start? A day, a month, a "
+"year and the time."
+msgstr ""
+"Nu pot citi „{value}” ca dată. Când începe? Am nevoie de zi, lună, an și oră."
+
+#: wi-prompter.php:457
+msgid ""
+"I cannot read pictures yet, only text. Please copy the text out of the "
+"picture into the chat — then it is in."
+msgstr ""
+"Nu pot citi încă imagini, doar text. Te rog să copiezi textul din imagine în "
+"chat – astfel va fi preluat."
+
+#: wi-prompter.php:448
+msgid ""
+"I cannot read this kind of file yet. These work: PDF, Word, PowerPoint, "
+"Excel, OpenDocument, CSV, plain text, Markdown, RTF and HTML."
+msgstr ""
+"Nu pot citi acest tip de fișier încă. Acestea funcționează: PDF, Word, "
+"PowerPoint, Excel, OpenDocument, CSV, text simplu, Markdown, RTF și HTML."
+
+#: wi-prompter.php:608
+msgid ""
+"I cannot see your site from here. That is normal for internal sites, and "
+"your link still works."
+msgstr ""
+"Nu pot vedea site-ul tău de aici. Este normal pentru site-urile interne, iar "
+"linkul tău funcționează totuși."
+
+#: wi-prompter.php:606
+msgid ""
+"I could not tell for sure from here that it is WordPress. That happens, for "
+"example, behind a bot or protection screen. If it is WordPress, we just "
+"carry on."
+msgstr ""
+"Nu am putut confirma sigur de aici că este WordPress. Se întâmplă, de "
+"exemplu, în spatele unui bot sau al unui ecran de protecție. Dacă este "
+"WordPress, continuăm pur și simplu."
+
+#: wi-prompter.php:850
+msgid ""
+"I could not tell for sure whether WordPress is behind {url}. That can happen "
+"behind a bot or protection screen. If it is WordPress, we just carry on."
+msgstr ""
+"Nu am putut confirma sigur dacă WordPress este în spatele adresei {url}. Se "
+"poate întâmpla în spatele unui bot sau al unui ecran de protecție. Dacă este "
+"WordPress, continuăm pur și simplu."
+
+#: wi-prompter.php:1289
+msgid ""
+"I estimate this automatically. If you see it differently, just pick a stage "
+"yourself. Then your judgment counts."
+msgstr ""
+"Estimez asta automat. Dacă vezi altfel, alege pur și simplu singur un nivel. "
+"Atunci contează evaluarea ta."
+
+#: wi-prompter.php:411
+msgid ""
+"I have no idea which webinar I should run. Please ask me a few questions."
+msgstr ""
+"Nu știu ce webinar ar trebui să organizez. Pune-mi câteva întrebări, te rog."
+
+#: wi-prompter.php:410
+msgid "I have no idea which webinar to run"
+msgstr "Nu știu ce webinar să organizez"
+
+#: wi-prompter.php:852
+msgid "I need a site first"
+msgstr "Am nevoie mai întâi de un site"
+
+#: wi-prompter.php:9949 wi-prompter.php:12481
+msgid ""
+"I no longer have the earlier text in front of me. Please create it once more."
+msgstr "Nu mai am textul anterior la îndemână. Te rog să îl creezi din nou."
+
+#: wi-prompter.php:956
+msgid "I use the free version"
+msgstr "Folosesc versiunea gratuită"
+
+#: wi-prompter.php:405
+msgid "I want to create a new webinar."
+msgstr "Vreau să creez un webinar nou."
+
+#: wi-prompter.php:1261
+msgid "I want to implement my webinar technically in WordPress."
+msgstr "Vreau să implementez tehnic webinarul meu în WordPress."
+
+#: wi-prompter.php:1256
+msgid "I wrote it below"
+msgstr "L-am scris mai jos"
+
+#: wi-prompter.php:365
+msgid "I'm listening. When you stop, I'll write everything down."
+msgstr "Te ascult. Când te oprești, voi nota totul."
+
+#: wi-prompter.php:921
+msgid ""
+"If something is missing over there or looks unclear, just come back here."
+msgstr "Dacă lipsește ceva acolo sau nu este clar, revino aici."
+
+#: wi-prompter.php:15066
+msgid ""
+"If the check itself cannot be reached, messages still go through — it never "
+"locks out real visitors, it only stops answering bots."
+msgstr ""
+"Dacă verificarea nu poate fi accesată, mesajele tot ajung la destinație. Nu "
+"blochează vizitatorii reali, doar oprește răspunsurile către boți."
+
+#: wi-prompter.php:404
+msgid "Improve one I already have"
+msgstr "Îmbunătățește unul existent"
+
+#: wi-prompter.php:1352 wi-prompter.php:1723
+msgid "Indonesian"
+msgstr "Indoneziană"
+
+#: wi-prompter.php:671
+msgid "Instagram"
+msgstr "Instagram"
+
+#: wi-prompter.php:814
+msgid ""
+"Install and activate it there, then paste the address above again — we take "
+"it from there."
+msgstr ""
+"Instalează și activează-l acolo, apoi lipește din nou adresa de mai sus — "
+"noi preluăm de aici."
+
+#: wi-prompter.php:809
+msgid ""
+"Install the free WebinarIgnition plugin there, activate it, and come back. "
+"Your texts stay here in the meantime."
+msgstr ""
+"Instalează pluginul gratuit WebinarIgnition acolo, activează-l și revino. "
+"Textele tale rămân aici între timp."
+
+#: wi-prompter.php:1051
+msgid "Install WebinarIgnition in your WordPress"
+msgstr "Instalează WebinarIgnition în WordPress"
+
+#: wi-prompter.php:813
+msgid ""
+"Installed it? Paste the address above again — we connect and send your "
+"webinar over."
+msgstr ""
+"L-ai instalat? Lipește din nou adresa de mai sus — ne conectăm și îți "
+"trimitem webinarul."
+
+#: wi-prompter.php:1197
+msgid "Interface language"
+msgstr "Limba interfeței"
+
+#: wi-prompter.php:581
+msgid "Invented"
+msgstr "Inventat"
+
+#: wi-prompter.php:495
+msgid "Invitation texts"
+msgstr "Texte invitație"
+
+#: wi-prompter.php:923
+msgid "Is the address in the field the same WordPress you have open?"
+msgstr "Adresa din câmp este același WordPress pe care îl ai deschis?"
+
+#: wi-prompter.php:943
+msgid "Is WebinarIgnition active there?"
+msgstr "WebinarIgnition este activ acolo?"
+
+#: wi-prompter.php:830
+msgid "Is WebinarIgnition already installed on it?"
+msgstr "WebinarIgnition este deja instalat pe el?"
+
+#: wi-prompter.php:957
+msgid "Is WebinarIgnition there up to date?"
+msgstr "WebinarIgnition de acolo este la zi?"
+
+#: wi-prompter.php:953
+msgid "Is your licence still running?"
+msgstr "Licența ta mai este activă?"
+
+#: wi-prompter.php:993
+msgid "It is not getting anywhere"
+msgstr "Nu duce nicăieri"
+
+#: wi-prompter.php:857
+msgid "It is WordPress — carry on with this site"
+msgstr "Este WordPress — continuă cu acest site"
+
+#: wi-prompter.php:379
+msgid ""
+"It only listens for one language at a time. Automatic uses your browser's "
+"language, or the closest one it understands. This does not change the page "
+"language."
+msgstr ""
+"Ascultă doar pentru o singură limbă odată. Modul automat folosește limba "
+"browserului sau cea mai apropiată limbă pe care o recunoaște. Aceasta nu "
+"schimbă limba paginii."
+
+#: wi-prompter.php:994
+msgid "It takes too long"
+msgstr "Durează prea mult"
+
+#: wi-prompter.php:1353 wi-prompter.php:1724
+msgid "Italian"
+msgstr "Italiană"
+
+#: wi-prompter.php:1354 wi-prompter.php:1725
+msgid "Japanese"
+msgstr "Japoneză"
+
+#: wi-prompter.php:1204
+msgid "Jump to the newest message"
+msgstr "Salt la cel mai nou mesaj"
+
+#: wi-prompter.php:1220
+msgid "Just a few more questions, then I will write your texts."
+msgstr "Mai sunt doar câteva întrebări, apoi îți voi scrie textele."
+
+#: wi-prompter.php:1093
+msgid "Just copy each text into your mail program, your message, or Facebook."
+msgstr ""
+"Doar lipește fiecare text în programul tău de e-mail, în mesajul tău sau pe "
+"Facebook."
+
+#: wi-prompter.php:1009
+msgid "Just one type"
+msgstr "Doar un tip"
+
+#: wi-prompter.php:984
+msgid "Keep going"
+msgstr "Continuă"
+
+#: wi-prompter.php:1726
+msgid "Korean"
+msgstr "Coreeană"
+
+#: wi-prompter.php:319
+msgid "Language of the webinar"
+msgstr "Limba webinarului"
+
+#: wi-prompter.php:985
+msgid "Leave anyway"
+msgstr "Părăsește oricum"
+
+#: wi-prompter.php:1201
+msgid "Leave focus mode"
+msgstr "Ieși din modul de concentrare"
+
+#: wi-prompter.php:1291
+msgid "Let it estimate automatically again"
+msgstr "Lasă-l să estimeze din nou automat"
+
+#: wi-prompter.php:938
+msgid "Licence is running"
+msgstr "Licența este activă"
+
+#: wi-prompter.php:672
+msgid "LinkedIn"
+msgstr "LinkedIn"
+
+#: wi-prompter.php:664
+msgid "List"
+msgstr "Listă"
+
+#: wi-prompter.php:1110
+msgid "Live — I present at a set time"
+msgstr "Live — prezint la o oră stabilită"
+
+#: wi-prompter.php:367
+msgid "Loading speech model (one-time download)…"
+msgstr "Se încarcă modelul de vorbire (descărcare unică)…"
+
+#: wi-prompter.php:362
+msgid "Local"
+msgstr "Local"
+
+#: wi-prompter.php:1044
+msgid ""
+"Log into your own WordPress, go to Plugins, and search for WebinarIgnition. "
+"It is free."
+msgstr ""
+"Autentifică-te în propriul tău WordPress, mergi la Plugin-uri și caută "
+"WebinarIgnition. Este gratuit."
+
+#: wi-prompter.php:782
+msgid "Look at the plans"
+msgstr "Vezi planurile"
+
+#: wi-prompter.php:1258
+msgid "Looking for current topics…"
+msgstr "Caut subiecte actuale…"
+
+#: wi-prompter.php:429
+msgid "Mic off"
+msgstr "Microfon oprit"
+
+#: wi-prompter.php:430
+msgid "Mic on"
+msgstr "Microfon pornit"
+
+#: wi-prompter.php:1230
+msgid "Moving abroad to Panama"
+msgstr "Mutarea în Panama"
+
+#: wi-prompter.php:385
+msgid "My own topic"
+msgstr "Subiectul meu propriu"
+
+#: wi-prompter.php:1096
+msgid "No connection. Please try again in a moment."
+msgstr "Fără conexiune. Încearcă din nou peste puțin timp."
+
+#: wi-prompter.php:1065
+msgid "No particular angle"
+msgstr "Fără un unghi anume"
+
+#: wi-prompter.php:15002
+msgid ""
+"No readable text was found in this file. If it only holds pictures, or is "
+"password protected, please paste the text into the chat instead."
+msgstr ""
+"Nu s-a găsit text lizibil în acest fișier. Dacă are doar imagini sau este "
+"protejat cu parolă, te rog să inserezi textul în chat."
+
+#: wi-prompter.php:15001
+msgid ""
+"No text could be read from this PDF (e.g. because it is a scanned image)."
+msgstr ""
+"Nu s-a putut citi niciun text din acest PDF (de ex. pentru că este o imagine "
+"scanată)."
+
+#: wi-prompter.php:780
+msgid "No WordPress site yet?"
+msgstr "Nu ai încă un site WordPress?"
+
+#: wi-prompter.php:785
+msgid "No WordPress yet — get a site first"
+msgstr "Nu există încă WordPress — obține mai întâi un site"
+
+#: wi-prompter.php:707
+msgid "No — continue to the website"
+msgstr "Nu — continuă către site"
+
+#: wi-prompter.php:706
+msgid "No — send it by email"
+msgstr "Nu — trimite-l prin email"
+
+#: wi-prompter.php:941
+msgid "No, a different one"
+msgstr "Nu, alta"
+
+#: wi-prompter.php:959
+msgid "No, an older version"
+msgstr "Nu, o versiune mai veche"
+
+#: wi-prompter.php:824
+msgid "No, I need one first"
+msgstr "Nu, am nevoie mai întâi de unul"
+
+#: wi-prompter.php:955
+msgid "No, it has run out"
+msgstr "Nu, a expirat"
+
+#: wi-prompter.php:1131
+msgid "No, keep mine"
+msgstr "Nu, păstrez al meu"
+
+#: wi-prompter.php:945
+msgid "No, not (or no longer) active"
+msgstr "Nu, nu este (sau nu mai este) activ"
+
+#: wi-prompter.php:832
+msgid "No, not yet"
+msgstr "Nu, încă nu"
+
+#: wi-prompter.php:909
+msgid "No, nothing arrived"
+msgstr "Nu, nu a sosit nimic"
+
+#: wi-prompter.php:1355 wi-prompter.php:1727
+msgid "Norwegian"
+msgstr "Norvegiană"
+
+#: wi-prompter.php:1136
+msgid "Not now"
+msgstr "Nu acum"
+
+#: wi-prompter.php:370
+msgid "not set up yet"
+msgstr "încă nu este configurat"
+
+#: wi-prompter.php:369
+msgid "Not turned on yet — waiting for spam protection to be finished."
+msgstr "Încă nu este activat, așteaptă finalizarea protecției anti-spam."
+
+#: wi-prompter.php:709
+msgid "Not yet"
+msgstr "Încă nu"
+
+#: wi-prompter.php:762
+msgid "Noted, it is on the right."
+msgstr "Notat, este în dreapta."
+
+#: wi-prompter.php:332
+#, php-format
+msgid "Noted, your webinar will be in %s. Tell me if you want a different one."
+msgstr "Am notat, webinarul tău va fi în %s. Spune-mi dacă vrei altă opțiune."
+
+#: wi-prompter.php:481
+msgid "Noted:"
+msgstr "Notat:"
+
+#: wi-prompter.php:913
+msgid "One moment — I am checking whether your texts have arrived over there."
+msgstr "Un moment — verific dacă textele tale au ajuns acolo."
+
+#: wi-prompter.php:1060
+msgid "One moment …"
+msgstr "O clipă …"
+
+#: wi-prompter.php:1053
+msgid "One moment, preparing your handover …"
+msgstr "Un moment, pregătesc transferul …"
+
+#: wi-prompter.php:979
+msgid "One moment, you are close"
+msgstr "Un moment, ești aproape"
+
+#: wi-prompter.php:716
+msgid "One sentence is enough …"
+msgstr "O propoziție este suficientă …"
+
+#: wi-prompter.php:423
+msgid "One step back"
+msgstr "Un pas înapoi"
+
+#: wi-prompter.php:877
+msgid "Open in my WordPress"
+msgstr "Deschide în WordPress-ul meu"
+
+#: wi-prompter.php:10963
+msgid ""
+"Open that link while logged into your WordPress as an administrator. Your "
+"title, your texts and everything you told us land in the WebinarIgnition "
+"assistant by themselves. The link works for 7 days and you can use it more "
+"than once, so installing WebinarIgnition first is fine."
+msgstr ""
+"Deschide acel link fiind conectat ca administrator în WordPress. Titlul, "
+"textele și tot ce ai introdus ajung automat în asistentul WebinarIgnition. "
+"Linkul este valabil 7 zile și îl poți folosi de mai multe ori, deci poți "
+"instala WebinarIgnition înainte."
+
+#: wi-prompter.php:962
+msgid "Open the link again"
+msgstr "Deschide din nou linkul"
+
+#: wi-prompter.php:928
+msgid "Open the plugin page over there"
+msgstr "Deschide pagina pluginului acolo"
+
+#: wi-prompter.php:946
+msgid ""
+"Open the plugin page there, activate WebinarIgnition, and then open the link "
+"again below."
+msgstr ""
+"Deschide acolo pagina de pluginuri, activează WebinarIgnition și apoi "
+"deschide din nou linkul de mai jos."
+
+#: wi-prompter.php:1043
+msgid "Open WebinarIgnition in your own WordPress"
+msgstr "Deschide WebinarIgnition în propriul tău WordPress"
+
+#: wi-prompter.php:368
+msgid "OpenAI Realtime"
+msgstr "OpenAI Realtime"
+
+#: wi-prompter.php:1064
+msgid "Optional: give your invitation a direction"
+msgstr "Opțional: dă o direcție invitației tale"
+
+#: wi-prompter.php:439
+msgid "PDF read. The content is used for the chat."
+msgstr "PDF citit. Conținutul este folosit pentru conversație."
+
+#: wi-prompter.php:914
+msgid "Perfect. Carry on right there, your texts are waiting."
+msgstr "Perfect. Continuă acolo, textele tale te așteaptă."
+
+#: wi-prompter.php:920
+msgid ""
+"Perfect. Everything important from our conversation is now sitting over "
+"there, and you can carry straight on from that screen."
+msgstr ""
+"Perfect. Tot ce era important din conversația noastră este acum acolo și "
+"poți continua direct de pe acel ecran."
+
+#: wi-prompter.php:751
+msgid ""
+"Perfect. Your title and your invitation are done. Three more answers and "
+"your webinar beats every other one in that inbox. Just answer below — tell "
+"it freely, you can also dictate. Nothing here is required."
+msgstr ""
+"Perfect. Titlul și invitația ta sunt gata. Mai sunt trei răspunsuri și "
+"webinarul tău va fi cel mai bun din acea căsuță. Răspunde mai jos — spune "
+"liber, poți și dicta. Nimic aici nu este obligatoriu."
+
+#: wi-prompter.php:752
+msgid ""
+"Perfect. Your title and your invitation are done. Three more answers and "
+"your webinar beats every other one in that inbox. Leave a field empty if "
+"nothing comes to mind, nothing here is required."
+msgstr ""
+"Perfect. Titlul și invitația ta sunt gata. Mai răspunde la trei întrebări și "
+"webinarul tău va ieși în evidență în orice inbox. Poți lăsa câmpurile "
+"necompletate dacă nu ai idei, nimic nu este obligatoriu."
+
+#: wi-prompter.php:1294
+msgid "Personal"
+msgstr "Personal"
+
+#: wi-prompter.php:462
+msgid ""
+"Picture attached. It goes with your next message — once, not with every one "
+"after."
+msgstr ""
+"Imagine atașată. Va fi trimisă cu următorul mesaj – o singură dată, nu cu "
+"fiecare mesaj ulterior."
+
+#: wi-prompter.php:440
+msgid "Please attach only a PDF file."
+msgstr "Te rog atașează doar un fișier PDF."
+
+#: wi-prompter.php:1172
+msgid "Please check the box above, then we can get started."
+msgstr "Te rog bifează căsuța de mai sus, ca să putem începe."
+
+#: wi-prompter.php:1081
+msgid "Please enter a valid email address to receive your texts."
+msgstr "Te rog introdu o adresă de email validă pentru a primi textele tale."
+
+#: wi-prompter.php:10750
+msgid "Please provide a valid email address."
+msgstr "Te rog furnizează o adresă de email validă."
+
+#: wi-prompter.php:1357 wi-prompter.php:1729
+msgid "Polish"
+msgstr "Poloneză"
+
+#: wi-prompter.php:1358 wi-prompter.php:1730
+msgid "Portuguese"
+msgstr "Portugheză"
+
+#: wi-prompter.php:949
+msgid "Premium"
+msgstr "Premium"
+
+#: wi-prompter.php:887
+msgid "Preparing the handover …"
+msgstr "Se pregătește transferul …"
+
+#: wi-prompter.php:1302
+msgid "Quote"
+msgstr "Citat"
+
+#: wi-prompter.php:446
+msgid "Reading the file …"
+msgstr "Se citește fișierul …"
+
+#: wi-prompter.php:438
+msgid "Reading the PDF …"
+msgstr "Se citește PDF-ul …"
+
+#: wi-prompter.php:1007
+msgid "Ready? Then I will write it now."
+msgstr "Gata? Atunci îl scriu acum."
+
+#: wi-prompter.php:580
+msgid "Real customer"
+msgstr "Client real"
+
+#: wi-prompter.php:359
+msgid "Record, then write it down"
+msgstr "Înregistrează, apoi notează"
+
+#: wi-prompter.php:1145
+msgid "Reload page"
+msgstr "Reîncarcă pagina"
+
+#: wi-prompter.php:471
+msgid "Remove this picture"
+msgstr "Elimină această imagine"
+
+#: wi-prompter.php:717
+msgid "Rework this text"
+msgstr "Rescrie acest text"
+
+#: wi-prompter.php:1359 wi-prompter.php:1731
+msgid "Romanian"
+msgstr "Română"
+
+#: wi-prompter.php:1360 wi-prompter.php:1732
+msgid "Russian"
+msgstr "Rusă"
+
+#: wi-prompter.php:980
+msgid "See what is already yours — your webinar is closer than it looks:"
+msgstr "Vezi ce ai deja — webinarul tău este mai aproape decât pare:"
+
+#: wi-prompter.php:1055
+msgid "Send"
+msgstr "Trimite"
+
+#: wi-prompter.php:998
+msgid "Send feedback"
+msgstr "Trimite feedback"
+
+#: wi-prompter.php:1083
+msgid "Send it all to me"
+msgstr "Trimite-mi totul"
+
+#: wi-prompter.php:999
+msgid "Sending your feedback…"
+msgstr "Se trimite feedback-ul tău…"
+
+#: wi-prompter.php:1241
+msgid "Set it up technically"
+msgstr "Configurează-l tehnic"
+
+#: wi-prompter.php:734
+msgid "Should the rest also sound like you?"
+msgstr "Ar trebui să sune și restul ca tine?"
+
+#: wi-prompter.php:502
+msgid "Show all"
+msgstr "Arată tot"
+
+#: wi-prompter.php:498
+msgid "Show all fields"
+msgstr "Arată toate câmpurile"
+
+#: wi-prompter.php:967
+msgid "Show the texts"
+msgstr "Afișează textele"
+
+#: wi-prompter.php:869
+msgid "Sign up, install WebinarIgnition, and keep going. No payment details."
+msgstr ""
+"Înscrie-te, instalează WebinarIgnition și continuă. Nu sunt necesare detalii "
+"de plată."
+
+#: wi-prompter.php:1733
+msgid "Slovak"
+msgstr "Slovacă"
+
+#: wi-prompter.php:6129 wi-prompter.php:12272
+msgid ""
+"Sorry, that reply did not come through cleanly. Could you say that once more?"
+msgstr "Din păcate asta nu a ajuns clar. Ai putea spune încă o dată?"
+
+#: wi-prompter.php:1295
+msgid "Sounds like you"
+msgstr "Sună ca tine"
+
+#: wi-prompter.php:1347 wi-prompter.php:1716
+msgid "Spanish"
+msgstr "Spaniolă"
+
+#: wi-prompter.php:425
+msgid "Speak. Your text stays as it is. What you say gets added."
+msgstr "Vorbește. Textul tău rămâne așa cum este. Ce spui se adaugă."
+
+#: wi-prompter.php:383
+msgid "Speech input is not available in this browser. Type your words instead."
+msgstr ""
+"Introducerea vocală nu este disponibilă în acest browser. Tastează cuvintele "
+"în schimb."
+
+#: wi-prompter.php:807
+msgid "Start a free test site"
+msgstr "Pornește un site de test gratuit"
+
+#: wi-prompter.php:1210
+msgid "Start over"
+msgstr "Ia-o de la capăt"
+
+#: wi-prompter.php:1209
+msgid "Start over (your current conversation will be cleared)"
+msgstr "Ia-o de la capăt (conversația ta actuală va fi ștearsă)"
+
+#: wi-prompter.php:1211
+msgid "Start over? Your current conversation will be deleted."
+msgstr "Iei totul de la capăt? Conversația ta actuală va fi ștearsă."
+
+#: wi-prompter.php:873
+msgid "Start the 30 day trial"
+msgstr "Începe perioada de probă de 30 de zile"
+
+#: wi-prompter.php:10961
+msgid "Straight into your own WordPress, without typing any of it again:"
+msgstr "Direct în propriul tău WordPress, fără să mai scrii nimic din nou:"
+
+#: wi-prompter.php:1079
+msgid "Sure, just type it below."
+msgstr "Sigur, scrie-l pur și simplu mai jos."
+
+#: wi-prompter.php:1734
+msgid "Swedish"
+msgstr "Suedeză"
+
+#: wi-prompter.php:866
+msgid "Take this into your own WordPress"
+msgstr "Adaugă acest lucru pe propriul tău WordPress"
+
+#: wi-prompter.php:486
+msgid "Tasks"
+msgstr "Sarcini"
+
+#: wi-prompter.php:799
+msgid "TasteWP"
+msgstr "TasteWP"
+
+#: wi-prompter.php:673
+msgid "Telegram"
+msgstr "Telegram"
+
+#: wi-prompter.php:9934 wi-prompter.php:10217 wi-prompter.php:12439
+msgid "Tell me briefly first what it is about."
+msgstr "Spune-mi mai întâi pe scurt despre ce este vorba."
+
+#: wi-prompter.php:718
+msgid "Tell me in one sentence what is missing, then I will rework it."
+msgstr "Spune-mi într-o propoziție ce lipsește, apoi voi reface."
+
+#: wi-prompter.php:317
+msgid "Tell Tobias what you do best. He will help you build your webinar."
+msgstr ""
+"Spune-i lui Tobias ce faci cel mai bine. El te va ajuta să-ți construiești "
+"webinarul."
+
+#: wi-prompter.php:10880 wi-prompter.php:10902
+msgid "Text"
+msgstr "Text"
+
+#: wi-prompter.php:360
+msgid ""
+"Text appears after you stop talking. Runs entirely on your device — nothing "
+"leaves your browser."
+msgstr ""
+"Textul apare după ce te oprești din vorbit. Rulează complet pe dispozitivul "
+"tău — nimic nu părăsește browserul."
+
+#: wi-prompter.php:354
+msgid "Text appears while you talk. Free."
+msgstr "Textul apare în timp ce vorbești. Gratuit."
+
+#: wi-prompter.php:1735
+msgid "Thai"
+msgstr "Thailandeză"
+
+#: wi-prompter.php:1000
+msgid "Thank you. Your feedback is on its way."
+msgstr "Mulțumim. Feedback-ul tău este în drum spre noi."
+
+#: wi-prompter.php:618
+msgid ""
+"That address answers for {other}. We will still open {url}. Please check the "
+"address if that is not what you expected."
+msgstr ""
+"Acea adresă răspunde pentru {other}. Vom deschide în continuare {url}. "
+"Verifică adresa dacă nu te așteptai la acest lucru."
+
+#: wi-prompter.php:341
+msgid "That did not come through clearly. Wrong listening language?"
+msgstr "Nu s-a înțeles clar. Limba de ascultare greșită?"
+
+#: wi-prompter.php:1054 wi-prompter.php:1095
+msgid "That did not work just now. Please try again in a moment."
+msgstr "Nu a funcționat chiar acum. Încearcă din nou peste puțin timp."
+
+#: wi-prompter.php:1001
+msgid "That did not work, please try again."
+msgstr "Nu a funcționat, te rugăm să încerci din nou."
+
+#: wi-prompter.php:1085 wi-prompter.php:11018
+msgid "That did not work, unfortunately."
+msgstr "Din păcate nu a funcționat."
+
+#: wi-prompter.php:419
+msgid "That does not look like a web address yet."
+msgstr "Aceasta nu pare încă o adresă web."
+
+#: wi-prompter.php:609
+msgid ""
+"That does not look like a web address yet. Something like example.com is "
+"what I need."
+msgstr ""
+"Aceasta nu pare încă o adresă web. Am nevoie de ceva de genul example.com."
+
+#: wi-prompter.php:715
+msgid ""
+"That is a good start. Tell me honestly: what exactly does this text still "
+"need to become a 9 or a 10 for you?"
+msgstr ""
+"Este un început bun. Spune-mi sincer: ce anume mai trebuie acestui text ca "
+"să fie un 9 sau un 10 pentru tine?"
+
+#: wi-prompter.php:1297
+msgid "That is enough for me"
+msgstr "Asta îmi este suficient"
+
+#. %d is the largest number of pictures allowed in one message.
+#: wi-prompter.php:467
+msgid "That is enough pictures for one message — at most %d go along."
+msgstr ""
+"Este suficient de multe imagini pentru un mesaj – cel mult %d pot fi atașate."
+
+#: wi-prompter.php:711
+msgid "That is my answer"
+msgstr "Acesta este răspunsul meu"
+
+#: wi-prompter.php:1034
+msgid ""
+"That is what this page writes: the title and the invitation texts. The "
+"webinar itself — the run of show, your offer, the registration page and the "
+"automatic mails — is built in WebinarIgnition, in your own WordPress. Your "
+"texts come along, you type nothing twice."
+msgstr ""
+"Aceasta este pagina care scrie: titlul și textele de invitație. Webinarul "
+"propriu-zis – desfășurarea, oferta, pagina de înregistrare și emailurile "
+"automate – se construiesc în WebinarIgnition, în WordPress-ul tău. Textele "
+"tale sunt preluate, nu trebuie să le scrii de două ori."
+
+#: wi-prompter.php:597
+msgid "That is WordPress with WebinarIgnition. Everything is ready."
+msgstr "Acesta este WordPress cu WebinarIgnition. Totul este pregătit."
+
+#: wi-prompter.php:598
+msgid ""
+"That is WordPress. WebinarIgnition is not on it yet, you install it there in "
+"a moment."
+msgstr ""
+"Acesta este WordPress. WebinarIgnition nu este instalat încă, îl poți "
+"instala imediat."
+
+#: wi-prompter.php:13144
+msgid "That job is not known any more. Start the texts again."
+msgstr "Acea sarcină nu mai este cunoscută. Reia textele."
+
+#: wi-prompter.php:11891 wi-prompter.php:11899
+msgid "That link has expired."
+msgstr "Linkul a expirat."
+
+#: wi-prompter.php:11864
+msgid "That link is not valid."
+msgstr "Linkul nu este valid."
+
+#: wi-prompter.php:1125
+msgid ""
+"That reply did not come through. Your text is still here, just send it again."
+msgstr ""
+"Răspunsul nu a fost trimis. Textul tău este încă aici, trimite-l din nou."
+
+#: wi-prompter.php:263
+msgid ""
+"That took too long (for example because an attached document is very long). "
+"Please shorten it or try again in a moment."
+msgstr ""
+"A durat prea mult (de exemplu pentru că un document atașat este foarte lung)."
+" Scurtează-l sau încearcă din nou peste puțin timp."
+
+#: wi-prompter.php:10140
+msgid "That writing job is no longer known. Start the texts again."
+msgstr "Acea sarcină de scriere nu mai este cunoscută. Reia textele."
+
+#: wi-prompter.php:12131 wi-prompter.php:12667
+msgid "The AI relay is not available on this installation."
+msgstr "Reléul AI nu este disponibil pe această instalare."
+
+#: wi-prompter.php:274
+msgid ""
+"The AI service did not return a result just now. Please try again in a "
+"moment."
+msgstr ""
+"Serviciul AI nu a returnat niciun rezultat chiar acum. Încearcă din nou "
+"peste puțin timp."
+
+#: wi-prompter.php:266
+msgid ""
+"The AI service is not reachable right now. Please try again in a few minutes."
+msgstr ""
+"Serviciul AI nu este disponibil chiar acum. Încearcă din nou peste câteva "
+"minute."
+
+#: wi-prompter.php:269
+msgid "The AI service rejected the request. Please try again in a moment."
+msgstr "Serviciul AI a respins cererea. Încearcă din nou peste puțin timp."
+
+#: wi-prompter.php:10148 wi-prompter.php:13148
+msgid "The background writer could not be started. Please try again."
+msgstr ""
+"Scriitorul de fundal nu a putut fi pornit. Te rugăm să încerci din nou."
+
+#: wi-prompter.php:817
+msgid "The button below connects and transfers your texts."
+msgstr "Butonul de mai jos conectează și transferă textele tale."
+
+#. 1: outage count, 2: human-readable date/time, 3: technical reason
+#: wi-prompter.php:15093
+#, php-format
+msgid ""
+"The check was unreachable %1$d time(s); the last was %2$s (%3$s). Messages "
+"went through anyway."
+msgstr ""
+"Verificarea a fost inaccesibilă de %1$d ori; ultima dată a fost %2$s (%3$s). "
+"Mesajele au fost totuși trimise."
+
+#: wi-prompter.php:662
+msgid "The day is clear now. What time does it start on \"{value}\"?"
+msgstr "Ziua este clară acum. La ce oră începe pe „{value}”?"
+
+#: wi-prompter.php:1084
+msgid ""
+"The email is on its way to you. It contains your texts and your facts to "
+"reuse."
+msgstr ""
+"Emailul este pe drum spre tine. Conține textele tale și datele tale de "
+"reutilizat."
+
+#: wi-prompter.php:14925 wi-prompter.php:14954 wi-prompter.php:14959
+msgid "The file did not arrive. Please try again."
+msgstr "Fișierul nu a ajuns. Te rog încearcă din nou."
+
+#. %d is the largest allowed file size in whole megabytes.
+#: wi-prompter.php:14948
+msgid "The file is too large. It may be at most %d MB."
+msgstr "Fișierul este prea mare. Poate avea cel mult %d MB."
+
+#: wi-prompter.php:811
+msgid ""
+"The free plugin from wordpress.org. One click to install, one to activate."
+msgstr ""
+"Pluginul gratuit de pe wordpress.org. Un clic pentru instalare, unul pentru "
+"activare."
+
+#: wi-prompter.php:948
+msgid "The free version"
+msgstr "Versiunea gratuită"
+
+#: wi-prompter.php:951
+msgid ""
+"The free WebinarIgnition brings the assistant with it. Update it on the "
+"plugin page, then open the link again below."
+msgstr ""
+"WebinarIgnition gratuit include asistentul. Actualizează-l în pagina de "
+"pluginuri și apoi deschide din nou linkul de mai jos."
+
+#: wi-prompter.php:872
+msgid ""
+"The full version for 30 days. Payment details are asked for, and hosts who "
+"enter them get further with the plugin."
+msgstr ""
+"Versiunea completă timp de 30 de zile. Se solicită detalii de plată, iar "
+"gazdele care le introduc pot folosi pluginul mai departe."
+
+#: wi-prompter.php:886 wi-prompter.php:11648 wi-prompter.php:12823
+msgid ""
+"The handover could not be prepared just now. Please try again in a moment."
+msgstr ""
+"Transferul nu a putut fi pregătit acum. Te rugăm să încerci din nou peste "
+"puțin timp."
+
+#: wi-prompter.php:255 wi-prompter.php:1103
+msgid "The monthly AI quota is used up right now. Please try again later."
+msgstr ""
+"Cota lunară de AI este epuizată chiar acum. Te rog încearcă din nou mai "
+"târziu."
+
+#: wi-prompter.php:272
+msgid ""
+"The request was too large (for example a very long document). Please shorten "
+"it."
+msgstr ""
+"Cererea a fost prea mare (de exemplu un document foarte lung). Te rog "
+"scurteaz-o."
+
+#: wi-prompter.php:935
+msgid "The same address as above"
+msgstr "Aceeași adresă ca mai sus"
+
+#: wi-prompter.php:1187
+msgid ""
+"The security check could not be completed in this browser, so nothing can be "
+"sent from here. Please reload the page, or open it in a different browser "
+"window."
+msgstr ""
+"Verificarea de securitate nu a putut fi finalizată în acest browser, deci "
+"nimic nu poate fi trimis de aici. Te rugăm să reîncarci pagina sau să o "
+"deschizi într-o altă fereastră de browser."
+
+#: wi-prompter.php:1174
+msgid ""
+"The security check is not finished yet. Please wait a moment and send again."
+msgstr ""
+"Verificarea de securitate nu s-a terminat încă. Te rog așteaptă puțin și "
+"trimite din nou."
+
+#: wi-prompter.php:1173
+msgid "The security check is still running. Please wait a short moment."
+msgstr "Verificarea de securitate încă rulează. Te rog așteaptă puțin."
+
+#: wi-prompter.php:1073
+msgid "The text is taking unusually long. Please try again in a moment."
+msgstr ""
+"Textul durează neobișnuit de mult. Te rugăm să încerci din nou în scurt timp."
+
+#: wi-prompter.php:5531 wi-prompter.php:9900 wi-prompter.php:10191
+#: wi-prompter.php:10329
+msgid "The WebinarIgnition AI agent is not available on this installation."
+msgstr "Agentul AI al WebinarIgnition nu este disponibil pe această instalare."
+
+#: wi-prompter.php:12738
+msgid ""
+"The writer answered with its own notes instead of the finished texts, twice. "
+"Nothing is lost — say so plainly and offer to try again."
+msgstr ""
+"Scriitorul a răspuns cu notițele sale în loc de textele finale, de două ori. "
+"Nimic nu s-a pierdut — spune asta clar și oferă să încerci din nou."
+
+#: wi-prompter.php:942
+msgid ""
+"Then correct the address above — I check it, and then we open the link again."
+msgstr ""
+"Atunci corectează adresa de mai sus — o verific și apoi deschidem din nou "
+"linkul."
+
+#: wi-prompter.php:961
+msgid ""
+"Then everything looks right from here. Please open the link again below — "
+"sometimes the connection simply needed a moment."
+msgstr ""
+"Atunci totul pare în regulă de aici. Te rugăm să deschizi din nou linkul de "
+"mai jos — uneori conexiunea a avut nevoie doar de o clipă."
+
+#: wi-prompter.php:952
+msgid ""
+"Then update WebinarIgnition once on the plugin page — that fixes it in most "
+"cases — and open the link again below."
+msgstr ""
+"Atunci actualizează WebinarIgnition o dată în pagina de pluginuri — rezolvă "
+"în majoritatea cazurilor — și deschide din nou linkul de mai jos."
+
+#: wi-prompter.php:1102 wi-prompter.php:5517 wi-prompter.php:9896
+#: wi-prompter.php:10131 wi-prompter.php:10188 wi-prompter.php:10326
+#: wi-prompter.php:10434 wi-prompter.php:10603 wi-prompter.php:10745
+#: wi-prompter.php:11040 wi-prompter.php:12092 wi-prompter.php:14921
+msgid ""
+"There are too many requests right now. Please try again in a few minutes."
+msgstr ""
+"Sunt prea multe cereri chiar acum. Încearcă din nou peste câteva minute."
+
+#: wi-prompter.php:260
+msgid "There are too many requests right now. Please try again in a moment."
+msgstr ""
+"Sunt prea multe cereri acum. Te rugăm să încerci din nou în scurt timp."
+
+#: wi-prompter.php:10755
+msgid "There is no text to send yet."
+msgstr "Nu există încă niciun text de trimis."
+
+#: wi-prompter.php:14988
+msgid "This file could not be opened — it looks damaged."
+msgstr "Acest fișier nu a putut fi deschis, pare deteriorat."
+
+#: wi-prompter.php:14997
+msgid ""
+"This file could not be read: it unpacks to far more than a document of this "
+"size should. Please try a different file."
+msgstr ""
+"Acest fișier nu a putut fi citit: se extrage la o dimensiune mult mai mare "
+"decât ar trebui pentru un document de acest tip. Te rugăm să încerci un alt "
+"fișier."
+
+#: wi-prompter.php:884
+msgid ""
+"This link carries your webinar over once and stops working after 15 minutes."
+msgstr ""
+"Acest link transferă webinarul o singură dată și nu mai funcționează după 15 "
+"minute."
+
+#: wi-prompter.php:885
+msgid ""
+"This link carries your webinar over. It works for 7 days and more than once, "
+"so installing WebinarIgnition first is fine. You also get it by email."
+msgstr ""
+"Acest link transferă webinarul tău. Este valabil 7 zile și poate fi folosit "
+"de mai multe ori, deci poți instala WebinarIgnition înainte. Îl vei primi și "
+"pe email."
+
+#: wi-prompter.php:1193
+msgid ""
+"This page was open for a long time, so the connection expired. Please reload "
+"the page. Your notes stay saved in your browser."
+msgstr ""
+"Această pagină a fost deschisă mult timp, așa că sesiunea a expirat. "
+"Reîncarcă pagina. Notițele tale rămân salvate în browser."
+
+#: wi-prompter.php:14996
+msgid ""
+"This PDF could not be read: it unpacks to far more than a document of this "
+"size should. Please try a different file."
+msgstr ""
+"Acest PDF nu a putut fi citit: se extrage mult mai mult decât ar trebui "
+"pentru un document de această dimensiune. Încearcă un alt fișier."
+
+#. %d is the largest allowed picture size in whole megabytes.
+#: wi-prompter.php:464
+msgid "This picture is too large. It may be at most %d MB."
+msgstr "Această imagine este prea mare. Poate avea cel mult %d MB."
+
+#: wi-prompter.php:14985
+msgid "This server cannot open Office documents. A PDF or a text file works."
+msgstr ""
+"Acest server nu poate deschide documente Office. Un fișier PDF sau text "
+"funcționează."
+
+#: wi-prompter.php:10199
+msgid "This text type is not available for instant writing."
+msgstr "Acest tip de text nu este disponibil pentru scriere instantanee."
+
+#: wi-prompter.php:1165
+msgid ""
+"This tool is free. In return, we read along to improve it. We store nothing "
+"about your participants. Your email is only used to send you your texts and "
+"is never stored – unless you explicitly tick the box at the end to let us "
+"contact you."
+msgstr ""
+"Acest instrument este gratuit. În schimb, analizăm datele pentru a-l "
+"îmbunătăți. Nu stocăm nimic despre participanții tăi. Emailul tău este "
+"folosit doar pentru a-ți trimite textele și nu este stocat – decât dacă "
+"bifezi explicit că vrei să fii contactat."
+
+#: wi-prompter.php:1142
+msgid ""
+"This tool was just updated. Please reload the page. Your notes stay saved in "
+"your browser."
+msgstr ""
+"Acest instrument tocmai a fost actualizat. Te rugăm să reîncarci pagina. "
+"Notițele tale rămân salvate în browser."
+
+#: wi-prompter.php:735
+msgid ""
+"Those were your invitation texts. What is still missing is your registration "
+"page, your thank-you page and the reminder emails — should those also sound "
+"like you?"
+msgstr ""
+"Acestea au fost textele tale de invitație. Mai lipsesc pagina ta de "
+"înregistrare, pagina de mulțumire și emailurile de reamintire — ar trebui să "
+"sune și ele ca tine?"
+
+#: wi-prompter.php:743
+msgid "Three small details, and you stand out"
+msgstr "Trei detalii mici și ieși în evidență"
+
+#: wi-prompter.php:1231
+msgid "Time management for the self-employed"
+msgstr "Managementul timpului pentru liber profesioniști"
+
+#: wi-prompter.php:981
+msgid "Title"
+msgstr "Titlu"
+
+#: wi-prompter.php:693
+msgid "Title + first invitation"
+msgstr "Titlu + prima invitație"
+
+#: wi-prompter.php:470
+msgid ""
+"Together these pictures are too large to send. Please remove one first, or "
+"save them smaller."
+msgstr ""
+"Împreună, aceste imagini sunt prea mari pentru a fi trimise. Te rugăm să "
+"elimini una sau să le salvezi la o dimensiune mai mică."
+
+#: wi-prompter.php:2174 wi-prompter.php:2227 wi-prompter.php:2250
+#: wi-prompter.php:11638 wi-prompter.php:11720 wi-prompter.php:11771
+#: wi-prompter.php:11876
+msgid "Too many requests. Please wait a moment."
+msgstr "Prea multe cereri. Te rugăm să aștepți puțin."
+
+#: wi-prompter.php:1022
+msgid ""
+"Topic, goal, audience, outline, offer, invitation texts, and your "
+"confirmation and reminder mail are all there. Nothing is missing — you can "
+"always refine it later."
+msgstr ""
+"Subiect, obiectiv, public, structură, ofertă, texte de invitație, precum și "
+"emailul tău de confirmare și de reamintire sunt toate acolo. Nu lipsește "
+"nimic — poți oricând să-l rafinezi mai târziu."
+
+#: wi-prompter.php:366
+msgid "Transcribing your speech…"
+msgstr "Se transcrie discursul tău…"
+
+#: wi-prompter.php:737
+msgid "Transfer and build the webinar"
+msgstr "Transferă și construiește webinarul"
+
+#: wi-prompter.php:1059
+msgid "Try again"
+msgstr "Încearcă din nou"
+
+#: wi-prompter.php:1361 wi-prompter.php:1736
+msgid "Turkish"
+msgstr "Turcă"
+
+#: wi-prompter.php:15078
+msgid "Turnstile Secret Key"
+msgstr "Cheie secretă Turnstile"
+
+#: wi-prompter.php:15074
+msgid "Turnstile Site Key"
+msgstr "Cheie site Turnstile"
+
+#: wi-prompter.php:878
+msgid "Type the address of your WordPress site first, for example example.com"
+msgstr ""
+"Introdu mai întâi adresa site-ului tău WordPress, de exemplu example.com"
+
+#: wi-prompter.php:1362 wi-prompter.php:1737
+msgid "Ukrainian"
+msgstr "Ucraineană"
+
+#: wi-prompter.php:628
+msgid ""
+"Under that address I get a 404 — is the address right? Even a small typo is "
+"enough."
+msgstr ""
+"La acea adresă primesc un 404 — este corectă adresa? Chiar și o mică "
+"greșeală este suficientă."
+
+#: wi-prompter.php:424
+msgid "Undo the last question. Nothing you typed is lost."
+msgstr "Anulează ultima întrebare. Nimic din ce ai scris nu se pierde."
+
+#: wi-prompter.php:960
+msgid ""
+"Update WebinarIgnition once on the plugin page, then open the link again "
+"below."
+msgstr ""
+"Actualizează WebinarIgnition o dată în pagina de pluginuri și apoi deschide "
+"din nou linkul de mai jos."
+
+#: wi-prompter.php:1363 wi-prompter.php:1738
+msgid "Urdu"
+msgstr "Urdu"
+
+#: wi-prompter.php:1293
+msgid "Usable"
+msgstr "Utilizabil"
+
+#: wi-prompter.php:417
+msgid "Use this page"
+msgstr "Folosește această pagină"
+
+#: wi-prompter.php:939
+msgid "Version is up to date"
+msgstr "Versiunea este la zi"
+
+#: wi-prompter.php:1739
+msgid "Vietnamese"
+msgstr "Vietnameză"
+
+#: wi-prompter.php:10968
+msgid ""
+"Want it in your own WordPress without typing it again? Go back to the page "
+"and enter your WordPress address there. You then get a link that carries "
+"everything over by itself."
+msgstr ""
+"Vrei să fie în propriul tău WordPress fără să rescrii totul? Întoarce-te la "
+"pagină și introdu acolo adresa WordPress. Vei primi un link care transferă "
+"totul automat."
+
+#: wi-prompter.php:613
+msgid "We will open {url}. That is the name your WordPress answers under."
+msgstr ""
+"Vom deschide {url}. Acesta este numele sub care răspunde WordPress-ul tău."
+
+#: wi-prompter.php:353
+msgid "Web Speech (instant)"
+msgstr "Web Speech (instantaneu)"
+
+#: wi-prompter.php:936
+msgid "WebinarIgnition is active"
+msgstr "WebinarIgnition este activ"
+
+#: wi-prompter.php:1052
+msgid ""
+"WebinarIgnition is not on that site yet. Install it there first — it is free."
+" Your texts stay here, and the link in your email brings them over "
+"afterwards."
+msgstr ""
+"WebinarIgnition nu este instalat încă pe acel site. Instalează-l mai întâi, "
+"este gratuit. Textele tale rămân aici, iar linkul din email le va transfera "
+"ulterior."
+
+#: wi-prompter.php:815
+msgid "WebinarIgnition is there — connect"
+msgstr "WebinarIgnition este aici — conectează-te"
+
+#: wi-prompter.php:781
+msgid ""
+"WebinarIgnition runs inside WordPress, so you need a site first. The "
+"Personal plan is enough for that: it costs 48 € a year and lets you install "
+"plugins."
+msgstr ""
+"WebinarIgnition rulează în WordPress, deci ai nevoie mai întâi de un site. "
+"Planul Personal este suficient: costă 48 € pe an și îți permite să instalezi "
+"pluginuri."
+
+#: wi-prompter.php:786
+msgid ""
+"WebinarIgnition runs inside WordPress. So the first step is a WordPress site "
+"— the cheapest paid plan is enough."
+msgstr ""
+"WebinarIgnition rulează în WordPress. Deci primul pas este un site WordPress "
+"— cel mai ieftin plan plătit este suficient."
+
+#: wi-prompter.php:810
+msgid "WebinarIgnition — free"
+msgstr "WebinarIgnition — gratuit"
+
+#: wi-prompter.php:888
+msgid "Welcome aboard. Now open your WordPress and your webinar comes along."
+msgstr "Bine ai venit. Deschide WordPress și webinarul tău este gata."
+
+#: wi-prompter.php:1242
+msgid "What can you do?"
+msgstr "Ce poți face?"
+
+#: wi-prompter.php:1166
+msgid "What exactly happens"
+msgstr "Ce se întâmplă exact"
+
+#: wi-prompter.php:475
+msgid "What I have noted so far"
+msgstr "Ce am notat până acum"
+
+#: wi-prompter.php:837
+msgid ""
+"What is the address of your WordPress site, for example example.com? https:"
+"// and www. do not matter, a subfolder is fine — just not /wp-admin. If your "
+"site is password-protected or in maintenance mode right now, I cannot see it "
+"yet."
+msgstr ""
+"Care este adresa site-ului tău WordPress, de exemplu example.com? https:// "
+"și www. nu contează, un subfolder este în regulă — doar să nu fie /wp-admin. "
+"Dacă site-ul tău este protejat prin parolă sau în modul de întreținere acum, "
+"nu îl pot vedea încă."
+
+#: wi-prompter.php:753
+msgid ""
+"What is the one concrete result your participants name when a friend asks "
+"whether it was worth it? A number, a feeling, a date."
+msgstr ""
+"Care este rezultatul concret pe care participanții tăi îl menționează când "
+"un prieten îi întreabă dacă a meritat? Un număr, un sentiment, o dată."
+
+#: wi-prompter.php:756
+msgid ""
+"What is the one surprising sentence you open your webinar with, so everyone "
+"is hooked straight away?"
+msgstr ""
+"Care este acea propoziție surprinzătoare cu care îți începi webinarul, "
+"astfel încât toți să fie captivați din prima clipă?"
+
+#: wi-prompter.php:585
+msgid "What matters to this person"
+msgstr "Ce contează pentru această persoană"
+
+#: wi-prompter.php:697
+msgid "What should I write for you first?"
+msgstr "Ce ar trebui să scriu pentru tine mai întâi?"
+
+#: wi-prompter.php:392
+msgid "What should your webinar be about?"
+msgstr "Despre ce ar trebui să fie webinarul tău?"
+
+#: wi-prompter.php:663
+msgid ""
+"What you have given me is enough to write the texts. If you go deeper, the "
+"texts become even more effective."
+msgstr ""
+"Atât îmi ajunge ca să-ți scriu textele. Dacă mergi mai adânc, textele devin "
+"și mai eficiente."
+
+#: wi-prompter.php:513
+msgid "What your participants get"
+msgstr "Ce câștigă participanții tăi din asta"
+
+#: wi-prompter.php:667
+msgid "WhatsApp"
+msgstr "WhatsApp"
+
+#: wi-prompter.php:1112
+msgid ""
+"When should it run? Pick the weekdays and the time — up to three blocks."
+msgstr ""
+"Când ar trebui să ruleze? Alege zilele săptămânii și ora — până la trei "
+"intervale."
+
+#: wi-prompter.php:795
+msgid ""
+"When your site is ready, paste its address above — we check it and take it "
+"from there."
+msgstr ""
+"Când site-ul tău este gata, lipește adresa lui mai sus — o verificăm și "
+"continuăm de acolo."
+
+#: wi-prompter.php:561
+msgid "Where your webinar will go live"
+msgstr "Unde va fi transmis webinarul tău"
+
+#: wi-prompter.php:679
+msgid ""
+"Which channel would you like? Tell me its name — and if you like, the link "
+"to the channel page, then I will look at it and write the invitation for it."
+msgstr ""
+"Ce canal vrei? Spune-mi numele — și, dacă vrei, linkul către pagina "
+"canalului; atunci mă uit la ea și scriu invitația pentru el."
+
+#: wi-prompter.php:947
+msgid "Which version is running there — the free one or Premium?"
+msgstr "Ce versiune rulează acolo — cea gratuită sau Premium?"
+
+#: wi-prompter.php:661
+msgid ""
+"Which year is \"{value}\"? Without it I could put your webinar a year off."
+msgstr ""
+"Ce an este „{value}”? Fără această informație, aș putea programa webinarul "
+"cu un an greșit."
+
+#: wi-prompter.php:579
+msgid "Who are you writing for?"
+msgstr "Pentru cine scrii?"
+
+#: wi-prompter.php:384
+msgid "Who is this webinar for?"
+msgstr "Pentru cine este acest webinar?"
+
+#: wi-prompter.php:575
+msgid "Who you are writing for"
+msgstr "Pentru cine scrii"
+
+#: wi-prompter.php:992
+msgid "Why are you leaving?"
+msgstr "De ce pleci?"
+
+#: wi-prompter.php:15023 wi-prompter.php:15024
+msgid "WI Prompter"
+msgstr "WI Prompter"
+
+#. Name of the plugin
+msgid "WI Prompter · Version: 2.8.x · Text Domain: wi-prompter"
+msgstr "WI Prompter · Versiune: 2.8.x · Domeniu text: wi-prompter"
+
+#: wi-prompter.php:15061
+msgid "WI Prompter — bot protection"
+msgstr "WI Prompter - protecție împotriva roboților"
+
+#: wi-prompter.php:10989
+msgid "WI Prompter: a visitor agreed to be contacted"
+msgstr "WI Prompter: un vizitator a fost de acord să fie contactat"
+
+#: wi-prompter.php:808
+msgid "WordPress is there — WebinarIgnition is not yet"
+msgstr "WordPress este acolo — WebinarIgnition încă nu"
+
+#: wi-prompter.php:787
+msgid "WordPress.com"
+msgstr "WordPress.com"
+
+#: wi-prompter.php:699
+msgid "Works for me"
+msgstr "Funcționează pentru mine"
+
+#: wi-prompter.php:1080 wi-prompter.php:5544 wi-prompter.php:12138
+msgid "Write a short message first."
+msgstr "Scrie mai întâi un mesaj scurt."
+
+#: wi-prompter.php:1008
+msgid "Write my texts"
+msgstr "Scrie-mi textele"
+
+#: wi-prompter.php:1240
+msgid "Write the texts"
+msgstr "Scrie textele"
+
+#: wi-prompter.php:1068
+msgid "Writing your text… about {n} seconds left"
+msgstr "Se scrie textul tău… mai sunt {n} secunde"
+
+#: wi-prompter.php:908
+msgid "Yes, everything is there"
+msgstr "Da, totul este acolo"
+
+#: wi-prompter.php:823
+msgid "Yes, I have WordPress"
+msgstr "Da, am WordPress"
+
+#: wi-prompter.php:944
+msgid "Yes, it is active"
+msgstr "Da, este activ"
+
+#: wi-prompter.php:954
+msgid "Yes, it is running"
+msgstr "Da, este activă"
+
+#: wi-prompter.php:1135
+msgid "Yes, rewrite them"
+msgstr "Da, rescrie-le"
+
+#: wi-prompter.php:940
+msgid "Yes, the same one"
+msgstr "Da, aceeași"
+
+#: wi-prompter.php:958
+msgid "Yes, up to date"
+msgstr "Da, la zi"
+
+#: wi-prompter.php:1130
+msgid "Yes, use your wording"
+msgstr "Da, folosește formularea ta"
+
+#: wi-prompter.php:831
+msgid "Yes, WebinarIgnition is installed"
+msgstr "Da, WebinarIgnition este instalat"
+
+#: wi-prompter.php:1267
+msgid "Yes, WebinarIgnition may also reach out to me by email about this."
+msgstr ""
+"Da, WebinarIgnition mă poate contacta și prin email în legătură cu asta."
+
+#: wi-prompter.php:1002
+msgid "You"
+msgstr "Tu"
+
+#: wi-prompter.php:325
+#, php-format
+msgid "You are writing in %s — should the webinar be in %s, too?"
+msgstr "Scrii acum în %s — ar trebui ca webinarul să fie tot în %s?"
+
+#: wi-prompter.php:1094
+msgid "You can finish the rest later on this page:"
+msgstr ""
+"Vrei să termini mai târziu? Deschide din nou instrumentul de texte pentru "
+"invitație:"
+
+#: wi-prompter.php:1134
+#, php-format
+msgid "You changed %1$s. Should I rewrite your finished texts with it?"
+msgstr "Ai schimbat %1$s. Să rescriu textele tale finalizate cu asta?"
+
+#: wi-prompter.php:1290
+msgid "You picked this stage yourself. It will not change on its own anymore."
+msgstr ""
+"Ai ales tu însuți/însăți acest nivel. Acum nu se mai schimbă de la sine."
+
+#: wi-prompter.php:1129
+#, php-format
+msgid ""
+"You wrote the %1$s yourself, so it stays. I would put it like this: %2$s"
+msgstr "Tu ai scris %1$s, deci rămâne așa. Eu aș pune-o astfel: %2$s"
+
+#: wi-prompter.php:1038
+msgid ""
+"Your browser blocked automatic copying. Please select the text below and "
+"copy it manually."
+msgstr ""
+"Browserul tău a blocat copierea automată. Selectează textul de mai jos și "
+"copiază-l manual."
+
+#: wi-prompter.php:723
+msgid ""
+"Your concept is ready, and you can go straight into building the webinar — "
+"further texts are then one button press away."
+msgstr ""
+"Conceptul tău este gata și poți trece direct la crearea webinarului. Textele "
+"suplimentare sunt la un buton distanță."
+
+#: wi-prompter.php:1212
+msgid "Your conversation from before is still here."
+msgstr "Conversația ta de mai devreme este încă aici."
+
+#: wi-prompter.php:983
+msgid ""
+"Your finished invitation texts are safe in this browser for seven days. The "
+"only thing still missing is the step that makes them usable: hand them over "
+"to your own WebinarIgnition, and within a minute they become your "
+"registration page, your confirmation email and your live room."
+msgstr ""
+"Textele tale finale de invitație sunt salvate în acest browser timp de șapte "
+"zile. Singurul pas care lipsește pentru a le face utilizabile este să le "
+"preiei în propriul tău WebinarIgnition, iar în mai puțin de un minut devin "
+"pagina ta de înregistrare, emailul de confirmare și sala ta live."
+
+#: wi-prompter.php:1091
+msgid "Your finished texts"
+msgstr "Textele tale finalizate"
+
+#: wi-prompter.php:1041
+msgid "Your own WordPress address (optional, stays only in your browser)"
+msgstr ""
+"Adresa ta proprie de WordPress (opțional, rămâne doar în browserul tău)"
+
+#: wi-prompter.php:627
+msgid ""
+"Your page is in maintenance or construction mode right now — I cannot see it."
+" Please switch that off for a moment and check again."
+msgstr ""
+"Pagina ta este acum în modul de întreținere sau construcție — nu o pot vedea."
+" Te rog să dezactivezi asta pentru un moment și să verifici din nou."
+
+#: wi-prompter.php:626
+msgid ""
+"Your page is protected (password or login) — I cannot look inside. Please "
+"unlock it for a moment and check again."
+msgstr ""
+"Pagina ta este protejată (parolă sau autentificare) — nu pot să o accesez. "
+"Te rog să o deblochezi pentru un moment și să verifici din nou."
+
+#: wi-prompter.php:759
+msgid ""
+"Your participants have already seen ten other webinars. What do you have "
+"that the others do not?"
+msgstr ""
+"Participanții tăi au văzut deja alte zece webinarii. Ce ai tu diferit față "
+"de ceilalți?"
+
+#: wi-prompter.php:712
+msgid "Your rating out of 10"
+msgstr "Evaluarea ta din 10"
+
+#: wi-prompter.php:1072
+msgid "Your text is being written… it will appear here shortly."
+msgstr "Textul tău este în curs de scriere… va apărea aici în curând."
+
+#: wi-prompter.php:934
+msgid "Your texts arrived"
+msgstr "Textele tale au ajuns"
+
+#: wi-prompter.php:867
+msgid ""
+"Your title and your invitation go straight into the assistant inside "
+"WebinarIgnition, so you do not type any of it a second time."
+msgstr ""
+"Titlul și invitația ta merg direct în asistentul din WebinarIgnition, astfel "
+"încât să nu fie nevoie să le scrii din nou."
+
+#: wi-prompter.php:1033
+msgid "Your title and your invitations are ready."
+msgstr "Titlul și invitațiile tale sunt gata."
+
+#: wi-prompter.php:337
+#, php-format
+msgid ""
+"Your webinar is in %1$s and your time zone is %2$s. Who is it for: the "
+"people where you are, or the people from the %1$s-speaking region? Tell me, "
+"and I aim the examples and the tone at them."
+msgstr ""
+"Webinarul tău este în %1$s iar fusul tău orar este %2$s. Pentru cine este: "
+"pentru oamenii de unde ești tu sau pentru cei din regiunea vorbitoare de "
+"%1$s? Spune-mi și voi adapta exemplele și tonul pentru ei."
+
+#: wi-prompter.php:997
+msgid ""
+"Your whole conversation goes with your feedback, so we can see what went "
+"wrong."
+msgstr ""
+"Întreaga ta conversație merge împreună cu feedback-ul tău, astfel încât să "
+"putem vedea ce a mers prost."
+
+#: wi-prompter.php:875
+msgid "Your WordPress address"
+msgstr "Adresa ta WordPress"
+
+#: wi-prompter.php:1042
+msgid "yourdomain.com"
+msgstr "domeniultau.ro"
+
+#: wi-prompter.php:674
+msgid "YouTube"
+msgstr "YouTube"
+
+#: wi-prompter.php:639
+msgid "{field} changed to: {value}"
+msgstr "{field} schimbat în: {value}"
+
+#: wi-prompter.php:640
+msgid "{field} cleared"
+msgstr "{field} șters"
+
+#: wi-prompter.php:1216
+msgid "{n} more questions, then I will write your texts."
+msgstr "Încă {n} întrebări, apoi îți voi scrie textele."

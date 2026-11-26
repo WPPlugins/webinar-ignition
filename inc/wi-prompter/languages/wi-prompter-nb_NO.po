@@ -1,0 +1,2346 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: WI Prompter 2.7.19\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-07-31 00:00+0000\n"
+"PO-Revision-Date: 2026-11-26 13:00+0000\n"
+"Last-Translator: \n"
+"Language-Team: WebinarIgnition\n"
+"Language: nb_NO\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Domain: wi-prompter\n"
+"X-Generator: Loco https://localise.biz/\n"
+"X-Loco-Version: 2.8.10; wp-7.2-RC3; php-8.4.28\n"
+"X-Loco-Template: languages/wi-prompter.pot\n"
+"X-Loco-Template-Mode: POT"
+
+#: wi-prompter.php:540
+msgid "(recognised from your device)"
+msgstr "(gjenkjent fra enheten din)"
+
+#: wi-prompter.php:541
+msgid "(recognised from your text)"
+msgstr "(gjenkjent fra teksten din)"
+
+#: wi-prompter.php:871
+msgid "30 days of everything"
+msgstr "30 dager med alt"
+
+#: wi-prompter.php:318
+msgid ""
+"<p>The AI chat that walks you through the process until your webinar funnel "
+"hits 100%, helping you build each step along the way. Whether you need to "
+"uncover hidden leads, find the right words, or feel overwhelmed by the "
+"technology, Tobias AI guides you through it all.</p><p>Finish your content "
+"here, send it to WordPress with one click, and start inviting your audience "
+"right away.</p>"
+msgstr ""
+"<p>AI-chatten som veileder deg gjennom prosessen til webinartrakten din er "
+"100 % klar, og hjelper deg med å bygge hvert steg underveis. Enten du "
+"trenger å finne skjulte potensielle kunder, finne de rette ordene, eller "
+"føler deg overveldet av teknologien, guider Tobias AI deg gjennom alt.</p><p>"
+"Fullfør innholdet her, send det til WordPress med ett klikk, og begynn å "
+"invitere publikum med en gang.</p>"
+
+#: wi-prompter.php:1264
+msgid ""
+"<ul><li>Answer your questions about WebinarIgnition.</li><li>Have topics and "
+"invitation texts written for you.</li><li>Help you with the technical "
+"WordPress setup — together with your website.</li></ul>"
+msgstr ""
+"<ul><li>Svar på spørsmål om WebinarIgnition.</li><li>Få skrevet temaer og "
+"invitasjonstekster for deg.</li><li>Hjelp med teknisk WordPress-oppsett — "
+"sammen med nettstedet ditt.</li></ul>"
+
+#: wi-prompter.php:800
+msgid ""
+"A free test WordPress in seconds — no signup, ready right away. Enough to "
+"try WebinarIgnition with your texts."
+msgstr ""
+"En gratis test-WordPress på sekunder — ingen registrering, klar med en gang. "
+"Nok til å prøve WebinarIgnition med dine tekster."
+
+#: wi-prompter.php:806
+msgid ""
+"A free test WordPress in seconds — no signup, WebinarIgnition already "
+"installed. It runs for a few days, but you can turn it into a permanent site "
+"at any time."
+msgstr ""
+"En gratis test-WordPress på sekunder — ingen registrering, WebinarIgnition "
+"er allerede installert. Den kjører i noen dager, men du kan gjøre den "
+"permanent når som helst."
+
+#: wi-prompter.php:665
+msgid "A friend"
+msgstr "En venn"
+
+#: wi-prompter.php:15068
+msgid ""
+"A key is already set in wp-config.php for this site — it is used instead of "
+"the fields below, which stay disabled."
+msgstr ""
+"En nøkkel er allerede satt i wp-config.php for dette nettstedet. Den brukes "
+"i stedet for feltene under, som forblir deaktivert."
+
+#: wi-prompter.php:788
+msgid ""
+"A managed WordPress site. Create it here, then come back and paste its "
+"address above."
+msgstr ""
+"Et administrert WordPress-nettsted. Opprett det her, og kom tilbake for å "
+"lime inn adressen ovenfor."
+
+#: wi-prompter.php:793
+msgid ""
+"A managed, permanent WordPress site. Create it here, then come back and "
+"paste its address above."
+msgstr ""
+"Et administrert, permanent WordPress-nettsted. Opprett det her, og kom "
+"tilbake for å lime inn adressen ovenfor."
+
+#: wi-prompter.php:556
+msgid "A text of yours, so I can match your tone"
+msgstr "En tekst fra deg, så jeg kan fange tonen din"
+
+#. 1: visitor email address, 2: webinar topic
+#: wi-prompter.php:10992
+#, php-format
+msgid ""
+"A visitor of the invitation-text tool agreed to be contacted about "
+"WebinarIgnition.\n"
+"\n"
+"Their email: %1$s\n"
+"Topic: %2$s"
+msgstr ""
+"En besøkende på invitasjonstekst-verktøyet samtykket til å bli kontaktet om "
+"WebinarIgnition.\n"
+"\n"
+"E-posten deres: %1$s\n"
+"Tema: %2$s"
+
+#: wi-prompter.php:415
+msgid "Add a web address"
+msgstr "Legg til en nettadresse"
+
+#: wi-prompter.php:1113
+msgid "Add another time"
+msgstr "Legg til et tidspunkt til"
+
+#: wi-prompter.php:1342 wi-prompter.php:1707
+msgid "Afrikaans"
+msgstr "Afrikaans"
+
+#: wi-prompter.php:1310
+#, php-format
+msgid "Agent %s"
+msgstr "Agent %s"
+
+#: wi-prompter.php:685
+msgid "All invitations at once"
+msgstr "Alle invitasjoner samtidig"
+
+#: wi-prompter.php:874
+msgid "Already running WordPress with WebinarIgnition?"
+msgstr "Allerede i gang med WordPress og WebinarIgnition?"
+
+#: wi-prompter.php:736
+msgid ""
+"And the best part: you get 30 days of everything in WebinarIgnition — you "
+"have not touched a single technical setting and your webinar is still ready "
+"in one go."
+msgstr ""
+"Og det beste: du får 30 dager med alt i WebinarIgnition — du har ikke rørt "
+"en eneste teknisk innstilling, og webinaret ditt er klart med en gang."
+
+#: wi-prompter.php:678
+msgid "Another channel"
+msgstr "En annen kanal"
+
+#: wi-prompter.php:995
+msgid "Another reason"
+msgstr "En annen grunn"
+
+#: wi-prompter.php:705
+msgid "Another text (a different sort)"
+msgstr "En annen tekst (en annen type)"
+
+#: wi-prompter.php:704
+msgid "Another text?"
+msgstr "En annen tekst?"
+
+#: wi-prompter.php:996
+msgid "Anything else you want to tell us (optional)"
+msgstr "Noe mer du vil fortelle oss (valgfritt)"
+
+#: wi-prompter.php:1708
+msgid "Arabic"
+msgstr "Arabisk"
+
+#: wi-prompter.php:907
+msgid "Are your texts showing up over there now?"
+msgstr "Vises tekstene dine der borte nå?"
+
+#: wi-prompter.php:1003
+msgid "Assistant"
+msgstr "Assistent"
+
+#: wi-prompter.php:445
+msgid "Attach a file"
+msgstr "Legg ved en fil"
+
+#: wi-prompter.php:444
+msgid "Attach a file — your offer, a description, slides or a spreadsheet"
+msgstr ""
+"Legg ved en fil – tilbudet ditt, en beskrivelse, lysbilder eller et regneark"
+
+#: wi-prompter.php:436
+msgid "Attach a PDF (e.g. your offer or a description)"
+msgstr "Legg ved en PDF (f.eks. tilbudet ditt eller en beskrivelse)"
+
+#: wi-prompter.php:437
+msgid "Attach PDF"
+msgstr "Legg ved PDF"
+
+#: wi-prompter.php:348
+msgid "Auto"
+msgstr "Auto"
+
+#: wi-prompter.php:352
+#, php-format
+msgid "Auto (%s)"
+msgstr "Auto (%s)"
+
+#: wi-prompter.php:1111
+msgid "Automatically — a recording runs at set times"
+msgstr "Automatisk — en opptakspresentasjon går på faste tider"
+
+#: wi-prompter.php:1285
+msgid "Barometer:"
+msgstr "Barometer:"
+
+#: wi-prompter.php:1278
+msgid "Barometer: How much do your texts already sound like you?"
+msgstr "Barometer: Hvor mye høres tekstene dine allerede ut som deg?"
+
+#: wi-prompter.php:1286
+msgid ""
+"Barometer: How much do your texts already sound like you? I estimate this "
+"automatically. If you see it differently, just pick a stage yourself. Then "
+"your judgment counts."
+msgstr ""
+"Barometer: Hvor mye høres tekstene dine allerede ut som deg? Jeg estimerer "
+"dette automatisk. Hvis du ser det annerledes, velg bare et nivå selv. Da "
+"teller din vurdering."
+
+#: wi-prompter.php:758
+msgid "Becomes the first line of your webinar script."
+msgstr "Blir første linje i webinar-manuset ditt."
+
+#: wi-prompter.php:755
+msgid "Becomes the promise on your registration page."
+msgstr "Blir løftet på registreringssiden din."
+
+#: wi-prompter.php:761
+msgid "Becomes your argument on the page and in the offer."
+msgstr "Blir argumentet ditt på siden og i tilbudet."
+
+#: wi-prompter.php:387
+msgid "Both"
+msgstr "Begge deler"
+
+#: wi-prompter.php:1343 wi-prompter.php:1709
+msgid "Bulgarian"
+msgstr "Bulgarsk"
+
+#: wi-prompter.php:1710
+msgid "Catalan"
+msgstr "Katalansk"
+
+#: wi-prompter.php:700
+msgid "Change it"
+msgstr "Endre det"
+
+#: wi-prompter.php:838
+msgid "Check"
+msgstr "Sjekk"
+
+#: wi-prompter.php:839
+msgid "Checking your site …"
+msgstr "Sjekker nettstedet ditt …"
+
+#: wi-prompter.php:1364 wi-prompter.php:1740
+msgid "Chinese"
+msgstr "Kinesisk"
+
+#: wi-prompter.php:388
+msgid "Client's topic"
+msgstr "Kundens tema"
+
+#: wi-prompter.php:986
+msgid "Close this note"
+msgstr "Lukk denne meldingen"
+
+#: wi-prompter.php:15063
+msgid ""
+"Cloudflare Turnstile checks each visitor once, invisibly, before their first "
+"message on this page. Without keys the page keeps working exactly as before, "
+"just with a stricter message limit."
+msgstr ""
+"Cloudflare Turnstile sjekker hver besøkende én gang, usynlig, før deres "
+"første melding på denne siden. Uten nøkler fungerer siden som før, men med "
+"strengere meldingsbegrensning."
+
+#: wi-prompter.php:491
+msgid "Confirm all"
+msgstr "Bekreft alle"
+
+#: wi-prompter.php:1171
+msgid "Consent given – revoke anytime."
+msgstr "Samtykke gitt, kan trekkes tilbake når som helst."
+
+#: wi-prompter.php:1114 wi-prompter.php:1117
+msgid "Continue"
+msgstr "Fortsett"
+
+#: wi-prompter.php:724
+msgid "Continue to building the webinar"
+msgstr "Fortsett til bygging av webinaret"
+
+#: wi-prompter.php:1037
+msgid "Copied."
+msgstr "Kopiert."
+
+#: wi-prompter.php:1036
+msgid "Copy text"
+msgstr "Kopier tekst"
+
+#: wi-prompter.php:851
+msgid "Correct the address"
+msgstr "Korriger adressen"
+
+#: wi-prompter.php:403
+msgid "Create a new webinar"
+msgstr "Opprett et nytt webinar"
+
+#: wi-prompter.php:794
+msgid "Create your WordPress site"
+msgstr "Opprett ditt WordPress-nettsted"
+
+#: wi-prompter.php:1350 wi-prompter.php:1721
+msgid "Croatian"
+msgstr "Kroatisk"
+
+#: wi-prompter.php:1711
+msgid "Czech"
+msgstr "Tsjekkisk"
+
+#: wi-prompter.php:1712
+msgid "Danish"
+msgstr "Dansk"
+
+#: wi-prompter.php:426
+msgid "Dictate"
+msgstr "Diktere"
+
+#: wi-prompter.php:347
+msgid "Dictate with"
+msgstr "Dikter med"
+
+#: wi-prompter.php:382
+msgid ""
+"Dictation is not available in this mobile browser. Try Chrome on Android, or "
+"Safari on iPhone."
+msgstr ""
+"Diktering er ikke tilgjengelig i denne mobilnettleseren. Prøv Chrome på "
+"Android eller Safari på iPhone."
+
+#: wi-prompter.php:344
+msgid "Dictation method and language"
+msgstr "Dikteringsmetode og språk"
+
+#: wi-prompter.php:822
+msgid "Do you already have a WordPress site?"
+msgstr "Har du allerede et WordPress-nettsted?"
+
+#: wi-prompter.php:644
+msgid ""
+"Does not look like a date or time yet. That is fine, just checking with you."
+msgstr ""
+"Dette ser ikke ut som en dato eller et klokkeslett ennå. Ikke noe problem, "
+"dette er bare en påminnelse."
+
+#: wi-prompter.php:645
+msgid ""
+"Does not look like a number of minutes yet. That is fine, just checking with "
+"you."
+msgstr ""
+"Dette ser ikke ut som et antall minutter ennå. Ikke noe problem, dette er "
+"bare en påminnelse."
+
+#: wi-prompter.php:698
+msgid "Does this fit?"
+msgstr "Passer dette?"
+
+#: wi-prompter.php:840
+msgid "Done — check again"
+msgstr "Ferdig — sjekk igjen"
+
+#: wi-prompter.php:490
+msgid "Done — close this task"
+msgstr "Ferdig — lukk denne oppgaven"
+
+#: wi-prompter.php:825
+msgid "Done — I have WordPress now"
+msgstr "Ferdig — jeg har WordPress nå"
+
+#: wi-prompter.php:1015
+msgid "Done. Your webinar now stands on content, too."
+msgstr "Ferdig. Webinaret ditt har nå også innhold."
+
+#: wi-prompter.php:812
+msgid "Download / activate WebinarIgnition"
+msgstr "Last ned / aktiver WebinarIgnition"
+
+#: wi-prompter.php:1356 wi-prompter.php:1728
+msgid "Dutch"
+msgstr "Nederlandsk"
+
+#: wi-prompter.php:760
+msgid "e.g. 400 real cases from my own practice, no theory"
+msgstr "f.eks. 400 ekte saker fra egen praksis, ingen teori"
+
+#: wi-prompter.php:757
+msgid "e.g. Everything you were taught about follow-ups is wrong."
+msgstr "f.eks. Alt du har lært om oppfølginger er feil."
+
+#: wi-prompter.php:754
+msgid "e.g. I finally sleep through the night again"
+msgstr "f.eks. Nå sover jeg endelig gjennom natten igjen"
+
+#: wi-prompter.php:395
+msgid "e.g. I want to show people how to finally sleep well again"
+msgstr "f.eks. Jeg vil vise folk hvordan de endelig kan sove godt igjen"
+
+#: wi-prompter.php:633
+msgid "Edit"
+msgstr "Rediger"
+
+#: wi-prompter.php:1082
+msgid "Email to send your texts to"
+msgstr "E-post for å sende tekstene dine til"
+
+#: wi-prompter.php:1346 wi-prompter.php:1715
+msgid "English"
+msgstr "Engelsk"
+
+#: wi-prompter.php:982
+msgid ""
+"Everything above is safe in this browser for seven days. What you would lose "
+"right now is the momentum: the finished title and your invitation texts are "
+"only minutes away, and without them none of this becomes a webinar that "
+"people can register for."
+msgstr ""
+"Alt ovenfor er trygt lagret i denne nettleseren i syv dager. Det du ville "
+"mistet nå er drivkraften: den ferdige tittelen og invitasjonstekstene dine "
+"er bare minutter unna, og uten dem blir ingenting av dette et webinar folk "
+"kan melde seg på."
+
+#: wi-prompter.php:684
+msgid "Everything at once"
+msgstr "Alt på én gang"
+
+#: wi-prompter.php:816
+msgid ""
+"Everything is ready. Connect this page to your WordPress and your texts go "
+"straight into the assistant there."
+msgstr ""
+"Alt er klart. Koble denne siden til WordPress, så går tekstene dine rett inn "
+"i assistenten der."
+
+#: wi-prompter.php:710
+msgid "Exactly right"
+msgstr "Helt riktig"
+
+#: wi-prompter.php:876
+msgid "example.com"
+msgstr "example.com"
+
+#: wi-prompter.php:363
+msgid "External"
+msgstr "Ekstern"
+
+#: wi-prompter.php:666
+msgid "Facebook"
+msgstr "Facebook"
+
+#: wi-prompter.php:447
+msgid "File read. The content is used for the chat."
+msgstr "Fil lest. Innholdet brukes i chatten."
+
+#: wi-prompter.php:1239
+msgid "Find a topic"
+msgstr "Finn et tema"
+
+#: wi-prompter.php:1066
+msgid "Finding good angles…"
+msgstr "Leter etter gode vinkler…"
+
+#: wi-prompter.php:1717
+msgid "Finnish"
+msgstr "Finsk"
+
+#: wi-prompter.php:1200
+msgid "Focus mode: only the two working columns"
+msgstr "Fokusmodus: bare de to arbeidskolonnene"
+
+#: wi-prompter.php:386
+msgid "For a client"
+msgstr "For en kunde"
+
+#: wi-prompter.php:1292
+msgid "Foundation"
+msgstr "Grunnlag"
+
+#: wi-prompter.php:868
+msgid "Free access"
+msgstr "Gratis tilgang"
+
+#: wi-prompter.php:937
+msgid "Free or Premium"
+msgstr "Gratis eller Premium"
+
+#: wi-prompter.php:1348 wi-prompter.php:1718
+msgid "French"
+msgstr "Fransk"
+
+#: wi-prompter.php:1344 wi-prompter.php:1713
+msgid "German"
+msgstr "Tysk"
+
+#: wi-prompter.php:870
+msgid "Get free access"
+msgstr "Få gratis tilgang"
+
+#: wi-prompter.php:15064
+msgid "Get free keys from Cloudflare"
+msgstr "Få gratis nøkler fra Cloudflare"
+
+#: wi-prompter.php:414
+msgid "Give me a web address I can look at"
+msgstr "Gi meg en nettadresse jeg kan se på"
+
+#: wi-prompter.php:858
+msgid "Golden buzzer"
+msgstr "Gullknapp"
+
+#: wi-prompter.php:10971
+msgid "Good luck with your webinar!"
+msgstr "Lykke til med webinaret ditt!"
+
+#: wi-prompter.php:722
+msgid "Great — the text works."
+msgstr "Flott. Teksten fungerer."
+
+#: wi-prompter.php:1345 wi-prompter.php:1714
+msgid "Greek"
+msgstr "Gresk"
+
+#: wi-prompter.php:927
+msgid ""
+"Has your licence run out? Then the paid version cannot update. Switch it off "
+"over there and activate the free WebinarIgnition instead: it is up to date "
+"and brings the assistant with it. Your paid features rest until the licence "
+"runs again, the assistant and this handover work."
+msgstr ""
+"Har lisensen din utløpt? Da kan ikke betalingsversjonen oppdateres. Slå den "
+"av der borte og aktiver gratisversjonen av WebinarIgnition i stedet: den er "
+"oppdatert og har assistenten med. Betalte funksjoner venter til lisensen er "
+"aktiv igjen, assistenten og denne overføringen fungerer."
+
+#: wi-prompter.php:1719
+msgid "Hebrew"
+msgstr "Hebraisk"
+
+#: wi-prompter.php:1229
+msgid "Helping women become more visible at work"
+msgstr "Gjøre kvinner mer synlige på jobben"
+
+#: wi-prompter.php:1092
+msgid "here are your finished texts for your webinar."
+msgstr "her er dine ferdige tekster til webinaret ditt."
+
+#: wi-prompter.php:418
+#, php-format
+msgid "Here is a page you can look at: %s"
+msgstr "Her er en side du kan se på: %s"
+
+#: wi-prompter.php:719
+msgid "Here is the reworked version. How does it read now?"
+msgstr "Her er den omarbeidede versjonen. Hvordan oppleves den nå?"
+
+#: wi-prompter.php:708
+msgid ""
+"Here is your invitation text. Reading it: how strongly does it speak to you, "
+"on a scale of 1 to 10?"
+msgstr ""
+"Her er invitasjonsteksten din. Når du leser den: hvor sterkt treffer den deg,"
+" på en skala fra 1 til 10?"
+
+#: wi-prompter.php:10868
+msgid "Hi,"
+msgstr "Hei,"
+
+#: wi-prompter.php:503
+msgid "Hide empty fields"
+msgstr "Skjul tomme felt"
+
+#: wi-prompter.php:966
+msgid "Hide the texts"
+msgstr "Skjul tekstene"
+
+#: wi-prompter.php:1349 wi-prompter.php:1720
+msgid "Hindi"
+msgstr "Hindi"
+
+#: wi-prompter.php:1109
+msgid "How should your webinar run?"
+msgstr "Hvordan skal webinaret ditt gjennomføres?"
+
+#: wi-prompter.php:416
+msgid "https://…"
+msgstr "https://…"
+
+#: wi-prompter.php:1351 wi-prompter.php:1722
+msgid "Hungarian"
+msgstr "Ungarsk"
+
+#: wi-prompter.php:1167
+msgid "I agree that my anonymous conversation is used to improve the tool."
+msgstr ""
+"Jeg samtykker i at min anonyme samtale brukes til å forbedre verktøyet."
+
+#: wi-prompter.php:406
+msgid "I already have a webinar and want to make it better."
+msgstr "Jeg har allerede et webinar og vil forbedre det."
+
+#: wi-prompter.php:950
+msgid "I am not sure"
+msgstr "Jeg er ikke sikker"
+
+#: wi-prompter.php:769
+msgid "I am ready — please ask me the first of the three bonus questions."
+msgstr "Jeg er klar – still meg det første av de tre bonusspørsmålene."
+
+#: wi-prompter.php:1226
+msgid "I am writing your texts now…"
+msgstr "Jeg skriver tekstene dine nå…"
+
+#: wi-prompter.php:1225
+msgid "I am writing your title and your first invitation now…"
+msgstr "Jeg skriver tittelen din og den første invitasjonen nå…"
+
+#: wi-prompter.php:465
+msgid ""
+"I can look at PNG, JPEG, WebP and GIF pictures. Other picture formats do not "
+"work yet — a screenshot of it does."
+msgstr ""
+"Jeg kan se på PNG-, JPEG-, WebP- og GIF-bilder. Andre bildeformater støttes "
+"ikke ennå, men et skjermbilde fungerer."
+
+#: wi-prompter.php:660
+msgid "I can see the time in \"{value}\", but not the day. Which day is it?"
+msgstr ""
+"Jeg kan se tidspunktet i \"{value}\", men ikke dagen. Hvilken dag er det?"
+
+#: wi-prompter.php:659
+msgid ""
+"I cannot read \"{value}\" as a date. When does it start? A day, a month, a "
+"year and the time."
+msgstr ""
+"Jeg kan ikke lese \"{value}\" som en dato. Når starter det? En dag, en måned,"
+" et år og klokkeslett."
+
+#: wi-prompter.php:457
+msgid ""
+"I cannot read pictures yet, only text. Please copy the text out of the "
+"picture into the chat — then it is in."
+msgstr ""
+"Jeg kan ikke lese bilder ennå, bare tekst. Kopier teksten fra bildet inn i "
+"chatten, så er den med."
+
+#: wi-prompter.php:448
+msgid ""
+"I cannot read this kind of file yet. These work: PDF, Word, PowerPoint, "
+"Excel, OpenDocument, CSV, plain text, Markdown, RTF and HTML."
+msgstr ""
+"Jeg kan ikke lese denne filtypen ennå. Disse fungerer: PDF, Word, PowerPoint,"
+" Excel, OpenDocument, CSV, ren tekst, Markdown, RTF og HTML."
+
+#: wi-prompter.php:608
+msgid ""
+"I cannot see your site from here. That is normal for internal sites, and "
+"your link still works."
+msgstr ""
+"Jeg kan ikke se nettstedet ditt herfra. Det er normalt for interne sider, og "
+"lenken din fungerer fortsatt."
+
+#: wi-prompter.php:606
+msgid ""
+"I could not tell for sure from here that it is WordPress. That happens, for "
+"example, behind a bot or protection screen. If it is WordPress, we just "
+"carry on."
+msgstr ""
+"Jeg kunne ikke med sikkerhet si at det er WordPress herfra. Det kan skje bak "
+"en bot eller beskyttelsesskjerm. Hvis det er WordPress, fortsetter vi bare."
+
+#: wi-prompter.php:850
+msgid ""
+"I could not tell for sure whether WordPress is behind {url}. That can happen "
+"behind a bot or protection screen. If it is WordPress, we just carry on."
+msgstr ""
+"Jeg kunne ikke med sikkerhet si om WordPress er bak {url}. Det kan skje bak "
+"en bot eller beskyttelsesskjerm. Hvis det er WordPress, fortsetter vi bare."
+
+#: wi-prompter.php:1289
+msgid ""
+"I estimate this automatically. If you see it differently, just pick a stage "
+"yourself. Then your judgment counts."
+msgstr ""
+"Jeg anslår dette automatisk. Hvis du ser det annerledes, kan du bare velge "
+"et nivå selv. Da gjelder din vurdering."
+
+#: wi-prompter.php:411
+msgid ""
+"I have no idea which webinar I should run. Please ask me a few questions."
+msgstr "Jeg aner ikke hvilket webinar jeg bør holde. Still meg noen spørsmål."
+
+#: wi-prompter.php:410
+msgid "I have no idea which webinar to run"
+msgstr "Jeg aner ikke hvilket webinar jeg skal holde"
+
+#: wi-prompter.php:852
+msgid "I need a site first"
+msgstr "Jeg trenger et nettsted først"
+
+#: wi-prompter.php:9949 wi-prompter.php:12481
+msgid ""
+"I no longer have the earlier text in front of me. Please create it once more."
+msgstr ""
+"Jeg har ikke lenger den forrige teksten foran meg. Vennligst lag den på nytt."
+
+#: wi-prompter.php:956
+msgid "I use the free version"
+msgstr "Jeg bruker den gratis versjonen"
+
+#: wi-prompter.php:405
+msgid "I want to create a new webinar."
+msgstr "Jeg vil lage et nytt webinar."
+
+#: wi-prompter.php:1261
+msgid "I want to implement my webinar technically in WordPress."
+msgstr "Jeg vil teknisk implementere webinaret mitt i WordPress."
+
+#: wi-prompter.php:1256
+msgid "I wrote it below"
+msgstr "Jeg skrev det nedenfor"
+
+#: wi-prompter.php:365
+msgid "I'm listening. When you stop, I'll write everything down."
+msgstr "Jeg lytter. Når du stopper, skriver jeg ned alt."
+
+#: wi-prompter.php:921
+msgid ""
+"If something is missing over there or looks unclear, just come back here."
+msgstr ""
+"Hvis noe mangler der eller virker uklart, kan du bare komme tilbake hit."
+
+#: wi-prompter.php:15066
+msgid ""
+"If the check itself cannot be reached, messages still go through — it never "
+"locks out real visitors, it only stops answering bots."
+msgstr ""
+"Hvis selve sjekken ikke kan nås, går meldinger fortsatt gjennom. Den stenger "
+"aldri ute ekte besøkende, den slutter bare å svare roboter."
+
+#: wi-prompter.php:404
+msgid "Improve one I already have"
+msgstr "Forbedre et jeg allerede har"
+
+#: wi-prompter.php:1352 wi-prompter.php:1723
+msgid "Indonesian"
+msgstr "Indonesisk"
+
+#: wi-prompter.php:671
+msgid "Instagram"
+msgstr "Instagram"
+
+#: wi-prompter.php:814
+msgid ""
+"Install and activate it there, then paste the address above again — we take "
+"it from there."
+msgstr ""
+"Installer og aktiver det der, lim inn adressen ovenfor igjen – så tar vi det "
+"derfra."
+
+#: wi-prompter.php:809
+msgid ""
+"Install the free WebinarIgnition plugin there, activate it, and come back. "
+"Your texts stay here in the meantime."
+msgstr ""
+"Installer den gratis WebinarIgnition-pluginen der, aktiver den, og kom "
+"tilbake. Tekstene dine blir liggende her i mellomtiden."
+
+#: wi-prompter.php:1051
+msgid "Install WebinarIgnition in your WordPress"
+msgstr "Installer WebinarIgnition i WordPress"
+
+#: wi-prompter.php:813
+msgid ""
+"Installed it? Paste the address above again — we connect and send your "
+"webinar over."
+msgstr ""
+"Installert? Lim inn adressen ovenfor igjen – vi kobler til og sender "
+"webinaret ditt."
+
+#: wi-prompter.php:1197
+msgid "Interface language"
+msgstr "Grensesnittspråk"
+
+#: wi-prompter.php:581
+msgid "Invented"
+msgstr "Funnet opp"
+
+#: wi-prompter.php:495
+msgid "Invitation texts"
+msgstr "Invitasjonstekster"
+
+#: wi-prompter.php:923
+msgid "Is the address in the field the same WordPress you have open?"
+msgstr "Er adressen i feltet det samme WordPress-nettstedet du har åpent?"
+
+#: wi-prompter.php:943
+msgid "Is WebinarIgnition active there?"
+msgstr "Er WebinarIgnition aktiv der?"
+
+#: wi-prompter.php:830
+msgid "Is WebinarIgnition already installed on it?"
+msgstr "Er WebinarIgnition allerede installert på den?"
+
+#: wi-prompter.php:957
+msgid "Is WebinarIgnition there up to date?"
+msgstr "Er WebinarIgnition oppdatert der?"
+
+#: wi-prompter.php:953
+msgid "Is your licence still running?"
+msgstr "Er lisensen din fortsatt gyldig?"
+
+#: wi-prompter.php:993
+msgid "It is not getting anywhere"
+msgstr "Det går ingen vei"
+
+#: wi-prompter.php:857
+msgid "It is WordPress — carry on with this site"
+msgstr "Det er WordPress – fortsett med dette nettstedet"
+
+#: wi-prompter.php:379
+msgid ""
+"It only listens for one language at a time. Automatic uses your browser's "
+"language, or the closest one it understands. This does not change the page "
+"language."
+msgstr ""
+"Den lytter bare etter ett språk om gangen. Automatisk bruker nettleserens "
+"språk, eller det nærmeste den forstår. Dette endrer ikke sidens språk."
+
+#: wi-prompter.php:994
+msgid "It takes too long"
+msgstr "Det tar for lang tid"
+
+#: wi-prompter.php:1353 wi-prompter.php:1724
+msgid "Italian"
+msgstr "Italiensk"
+
+#: wi-prompter.php:1354 wi-prompter.php:1725
+msgid "Japanese"
+msgstr "Japansk"
+
+#: wi-prompter.php:1204
+msgid "Jump to the newest message"
+msgstr "Hopp til den nyeste meldingen"
+
+#: wi-prompter.php:1220
+msgid "Just a few more questions, then I will write your texts."
+msgstr "Bare noen få spørsmål til, så skriver jeg tekstene dine."
+
+#: wi-prompter.php:1093
+msgid "Just copy each text into your mail program, your message, or Facebook."
+msgstr ""
+"Lim hver tekst inn i e-postprogrammet ditt, meldingen din eller Facebook."
+
+#: wi-prompter.php:1009
+msgid "Just one type"
+msgstr "Bare én type"
+
+#: wi-prompter.php:984
+msgid "Keep going"
+msgstr "Fortsett"
+
+#: wi-prompter.php:1726
+msgid "Korean"
+msgstr "Koreansk"
+
+#: wi-prompter.php:319
+msgid "Language of the webinar"
+msgstr "Webinarets språk"
+
+#: wi-prompter.php:985
+msgid "Leave anyway"
+msgstr "Forlat likevel"
+
+#: wi-prompter.php:1201
+msgid "Leave focus mode"
+msgstr "Forlat fokusmodus"
+
+#: wi-prompter.php:1291
+msgid "Let it estimate automatically again"
+msgstr "La det anslås automatisk igjen"
+
+#: wi-prompter.php:938
+msgid "Licence is running"
+msgstr "Lisensen er gyldig"
+
+#: wi-prompter.php:672
+msgid "LinkedIn"
+msgstr "LinkedIn"
+
+#: wi-prompter.php:664
+msgid "List"
+msgstr "Liste"
+
+#: wi-prompter.php:1110
+msgid "Live — I present at a set time"
+msgstr "Live – jeg presenterer på et fast tidspunkt"
+
+#: wi-prompter.php:367
+msgid "Loading speech model (one-time download)…"
+msgstr "Laster tale-modell (engangs nedlasting)…"
+
+#: wi-prompter.php:362
+msgid "Local"
+msgstr "Lokal"
+
+#: wi-prompter.php:1044
+msgid ""
+"Log into your own WordPress, go to Plugins, and search for WebinarIgnition. "
+"It is free."
+msgstr ""
+"Logg inn på din egen WordPress, gå til Utvidelser og søk etter "
+"WebinarIgnition. Det er gratis."
+
+#: wi-prompter.php:782
+msgid "Look at the plans"
+msgstr "Se planene"
+
+#: wi-prompter.php:1258
+msgid "Looking for current topics…"
+msgstr "Leter etter aktuelle temaer…"
+
+#: wi-prompter.php:429
+msgid "Mic off"
+msgstr "Mikrofon av"
+
+#: wi-prompter.php:430
+msgid "Mic on"
+msgstr "Mikrofon på"
+
+#: wi-prompter.php:1230
+msgid "Moving abroad to Panama"
+msgstr "Flytte til Panama"
+
+#: wi-prompter.php:385
+msgid "My own topic"
+msgstr "Mitt eget tema"
+
+#: wi-prompter.php:1096
+msgid "No connection. Please try again in a moment."
+msgstr "Ingen forbindelse. Prøv igjen om et øyeblikk."
+
+#: wi-prompter.php:1065
+msgid "No particular angle"
+msgstr "Ingen spesiell vinkling"
+
+#: wi-prompter.php:15002
+msgid ""
+"No readable text was found in this file. If it only holds pictures, or is "
+"password protected, please paste the text into the chat instead."
+msgstr ""
+"Ingen lesbar tekst ble funnet i denne filen. Hvis den bare inneholder bilder "
+"eller er passordbeskyttet, lim inn teksten i chatten i stedet."
+
+#: wi-prompter.php:15001
+msgid ""
+"No text could be read from this PDF (e.g. because it is a scanned image)."
+msgstr ""
+"Ingen tekst kunne leses fra denne PDF-en (f.eks. fordi det er et skannet "
+"bilde)."
+
+#: wi-prompter.php:780
+msgid "No WordPress site yet?"
+msgstr "Ingen WordPress-side ennå?"
+
+#: wi-prompter.php:785
+msgid "No WordPress yet — get a site first"
+msgstr "Ingen WordPress ennå – skaff et nettsted først"
+
+#: wi-prompter.php:707
+msgid "No — continue to the website"
+msgstr "Nei – fortsett til nettstedet"
+
+#: wi-prompter.php:706
+msgid "No — send it by email"
+msgstr "Nei – send det på e-post"
+
+#: wi-prompter.php:941
+msgid "No, a different one"
+msgstr "Nei, en annen"
+
+#: wi-prompter.php:959
+msgid "No, an older version"
+msgstr "Nei, en eldre versjon"
+
+#: wi-prompter.php:824
+msgid "No, I need one first"
+msgstr "Nei, jeg trenger ett først"
+
+#: wi-prompter.php:955
+msgid "No, it has run out"
+msgstr "Nei, den har utløpt"
+
+#: wi-prompter.php:1131
+msgid "No, keep mine"
+msgstr "Nei, behold min"
+
+#: wi-prompter.php:945
+msgid "No, not (or no longer) active"
+msgstr "Nei, ikke (eller ikke lenger) aktiv"
+
+#: wi-prompter.php:832
+msgid "No, not yet"
+msgstr "Nei, ikke ennå"
+
+#: wi-prompter.php:909
+msgid "No, nothing arrived"
+msgstr "Nei, ingenting har kommet frem"
+
+#: wi-prompter.php:1355 wi-prompter.php:1727
+msgid "Norwegian"
+msgstr "Norsk"
+
+#: wi-prompter.php:1136
+msgid "Not now"
+msgstr "Ikke nå"
+
+#: wi-prompter.php:370
+msgid "not set up yet"
+msgstr "ikke satt opp ennå"
+
+#: wi-prompter.php:369
+msgid "Not turned on yet — waiting for spam protection to be finished."
+msgstr "Ikke aktivert ennå, venter på at spam-beskyttelsen skal bli ferdig."
+
+#: wi-prompter.php:709
+msgid "Not yet"
+msgstr "Ikke ennå"
+
+#: wi-prompter.php:762
+msgid "Noted, it is on the right."
+msgstr "Notert, den er til høyre."
+
+#: wi-prompter.php:332
+#, php-format
+msgid "Noted, your webinar will be in %s. Tell me if you want a different one."
+msgstr ""
+"Registrert, webinaret ditt blir på %s. Gi beskjed hvis du ønsker et annet."
+
+#: wi-prompter.php:481
+msgid "Noted:"
+msgstr "Notert:"
+
+#: wi-prompter.php:913
+msgid "One moment — I am checking whether your texts have arrived over there."
+msgstr "Ett øyeblikk – jeg sjekker om tekstene dine har kommet frem dit."
+
+#: wi-prompter.php:1060
+msgid "One moment …"
+msgstr "Et øyeblikk …"
+
+#: wi-prompter.php:1053
+msgid "One moment, preparing your handover …"
+msgstr "Et øyeblikk, forbereder overføringen …"
+
+#: wi-prompter.php:979
+msgid "One moment, you are close"
+msgstr "Et øyeblikk, du er nesten i mål"
+
+#: wi-prompter.php:716
+msgid "One sentence is enough …"
+msgstr "Én setning er nok …"
+
+#: wi-prompter.php:423
+msgid "One step back"
+msgstr "Ett steg tilbake"
+
+#: wi-prompter.php:877
+msgid "Open in my WordPress"
+msgstr "Åpne i min WordPress"
+
+#: wi-prompter.php:10963
+msgid ""
+"Open that link while logged into your WordPress as an administrator. Your "
+"title, your texts and everything you told us land in the WebinarIgnition "
+"assistant by themselves. The link works for 7 days and you can use it more "
+"than once, so installing WebinarIgnition first is fine."
+msgstr ""
+"Åpne lenken mens du er logget inn som administrator i WordPress. Tittel, "
+"tekster og alt du har skrevet havner automatisk i WebinarIgnition-"
+"assistenten. Lenken er gyldig i 7 dager og kan brukes flere ganger, så det "
+"går fint å installere WebinarIgnition først."
+
+#: wi-prompter.php:962
+msgid "Open the link again"
+msgstr "Åpne lenken på nytt"
+
+#: wi-prompter.php:928
+msgid "Open the plugin page over there"
+msgstr "Åpne pluginsiden der borte"
+
+#: wi-prompter.php:946
+msgid ""
+"Open the plugin page there, activate WebinarIgnition, and then open the link "
+"again below."
+msgstr ""
+"Åpne plugin-siden der, aktiver WebinarIgnition, og åpne deretter lenken "
+"nedenfor på nytt."
+
+#: wi-prompter.php:1043
+msgid "Open WebinarIgnition in your own WordPress"
+msgstr "Åpne WebinarIgnition i din egen WordPress"
+
+#: wi-prompter.php:368
+msgid "OpenAI Realtime"
+msgstr "OpenAI Realtime"
+
+#: wi-prompter.php:1064
+msgid "Optional: give your invitation a direction"
+msgstr "Valgfritt: gi invitasjonen din en retning"
+
+#: wi-prompter.php:439
+msgid "PDF read. The content is used for the chat."
+msgstr "PDF lest. Innholdet brukes til samtalen."
+
+#: wi-prompter.php:914
+msgid "Perfect. Carry on right there, your texts are waiting."
+msgstr "Perfekt. Fortsett der, tekstene dine venter."
+
+#: wi-prompter.php:920
+msgid ""
+"Perfect. Everything important from our conversation is now sitting over "
+"there, and you can carry straight on from that screen."
+msgstr ""
+"Perfekt. Alt viktig fra samtalen vår er nå overført dit, og du kan fortsette "
+"rett fra den skjermen."
+
+#: wi-prompter.php:751
+msgid ""
+"Perfect. Your title and your invitation are done. Three more answers and "
+"your webinar beats every other one in that inbox. Just answer below — tell "
+"it freely, you can also dictate. Nothing here is required."
+msgstr ""
+"Perfekt. Tittelen og invitasjonen din er ferdig. Tre svar til, så slår "
+"webinaret ditt alle andre i innboksen. Bare svar nedenfor – fortell fritt, "
+"du kan også diktere. Ingenting her er obligatorisk."
+
+#: wi-prompter.php:752
+msgid ""
+"Perfect. Your title and your invitation are done. Three more answers and "
+"your webinar beats every other one in that inbox. Leave a field empty if "
+"nothing comes to mind, nothing here is required."
+msgstr ""
+"Perfekt. Tittel og invitasjon er klare. Tre svar til, så skiller webinaret "
+"ditt seg ut i innboksen. La felt stå tomt hvis du ikke har noe å fylle inn, "
+"ingenting er påkrevd."
+
+#: wi-prompter.php:1294
+msgid "Personal"
+msgstr "Personlig"
+
+#: wi-prompter.php:462
+msgid ""
+"Picture attached. It goes with your next message — once, not with every one "
+"after."
+msgstr ""
+"Bilde vedlagt. Det følger med neste melding – én gang, ikke med alle etterpå."
+
+#: wi-prompter.php:440
+msgid "Please attach only a PDF file."
+msgstr "Legg bare ved en PDF-fil."
+
+#: wi-prompter.php:1172
+msgid "Please check the box above, then we can get started."
+msgstr "Kryss av i boksen ovenfor, så kan vi begynne."
+
+#: wi-prompter.php:1081
+msgid "Please enter a valid email address to receive your texts."
+msgstr "Skriv inn en gyldig e-postadresse for å motta tekstene dine."
+
+#: wi-prompter.php:10750
+msgid "Please provide a valid email address."
+msgstr "Oppgi en gyldig e-postadresse."
+
+#: wi-prompter.php:1357 wi-prompter.php:1729
+msgid "Polish"
+msgstr "Polsk"
+
+#: wi-prompter.php:1358 wi-prompter.php:1730
+msgid "Portuguese"
+msgstr "Portugisisk"
+
+#: wi-prompter.php:949
+msgid "Premium"
+msgstr "Premium"
+
+#: wi-prompter.php:887
+msgid "Preparing the handover …"
+msgstr "Forbereder overlevering …"
+
+#: wi-prompter.php:1302
+msgid "Quote"
+msgstr "Sitat"
+
+#: wi-prompter.php:446
+msgid "Reading the file …"
+msgstr "Leser filen …"
+
+#: wi-prompter.php:438
+msgid "Reading the PDF …"
+msgstr "Leser PDF-en …"
+
+#: wi-prompter.php:1007
+msgid "Ready? Then I will write it now."
+msgstr "Klar? Da skriver jeg det nå."
+
+#: wi-prompter.php:580
+msgid "Real customer"
+msgstr "Ekte kunde"
+
+#: wi-prompter.php:359
+msgid "Record, then write it down"
+msgstr "Spill inn, så skriv det ned"
+
+#: wi-prompter.php:1145
+msgid "Reload page"
+msgstr "Last siden på nytt"
+
+#: wi-prompter.php:471
+msgid "Remove this picture"
+msgstr "Fjern dette bildet"
+
+#: wi-prompter.php:717
+msgid "Rework this text"
+msgstr "Omarbeid denne teksten"
+
+#: wi-prompter.php:1359 wi-prompter.php:1731
+msgid "Romanian"
+msgstr "Rumensk"
+
+#: wi-prompter.php:1360 wi-prompter.php:1732
+msgid "Russian"
+msgstr "Russisk"
+
+#: wi-prompter.php:980
+msgid "See what is already yours — your webinar is closer than it looks:"
+msgstr ""
+"Se hva som allerede er ditt – webinaret ditt er nærmere enn det ser ut:"
+
+#: wi-prompter.php:1055
+msgid "Send"
+msgstr "Send"
+
+#: wi-prompter.php:998
+msgid "Send feedback"
+msgstr "Send tilbakemelding"
+
+#: wi-prompter.php:1083
+msgid "Send it all to me"
+msgstr "Send alt til meg"
+
+#: wi-prompter.php:999
+msgid "Sending your feedback…"
+msgstr "Sender tilbakemeldingen din…"
+
+#: wi-prompter.php:1241
+msgid "Set it up technically"
+msgstr "Sett det opp teknisk"
+
+#: wi-prompter.php:734
+msgid "Should the rest also sound like you?"
+msgstr "Skal resten også høres ut som deg?"
+
+#: wi-prompter.php:502
+msgid "Show all"
+msgstr "Vis alle"
+
+#: wi-prompter.php:498
+msgid "Show all fields"
+msgstr "Vis alle felt"
+
+#: wi-prompter.php:967
+msgid "Show the texts"
+msgstr "Vis tekstene"
+
+#: wi-prompter.php:869
+msgid "Sign up, install WebinarIgnition, and keep going. No payment details."
+msgstr ""
+"Registrer deg, installer WebinarIgnition og fortsett. Ingen "
+"betalingsinformasjon kreves."
+
+#: wi-prompter.php:1733
+msgid "Slovak"
+msgstr "Slovakisk"
+
+#: wi-prompter.php:6129 wi-prompter.php:12272
+msgid ""
+"Sorry, that reply did not come through cleanly. Could you say that once more?"
+msgstr "Beklager, det kom ikke tydelig frem. Kan du si det en gang til?"
+
+#: wi-prompter.php:1295
+msgid "Sounds like you"
+msgstr "Høres ut som deg"
+
+#: wi-prompter.php:1347 wi-prompter.php:1716
+msgid "Spanish"
+msgstr "Spansk"
+
+#: wi-prompter.php:425
+msgid "Speak. Your text stays as it is. What you say gets added."
+msgstr "Snakk. Teksten din blir stående. Det du sier legges til."
+
+#: wi-prompter.php:383
+msgid "Speech input is not available in this browser. Type your words instead."
+msgstr ""
+"Taleinngang er ikke tilgjengelig i denne nettleseren. Skriv ordene dine i "
+"stedet."
+
+#: wi-prompter.php:807
+msgid "Start a free test site"
+msgstr "Start et gratis testnettsted"
+
+#: wi-prompter.php:1210
+msgid "Start over"
+msgstr "Start på nytt"
+
+#: wi-prompter.php:1209
+msgid "Start over (your current conversation will be cleared)"
+msgstr "Start på nytt (den nåværende samtalen din blir slettet)"
+
+#: wi-prompter.php:1211
+msgid "Start over? Your current conversation will be deleted."
+msgstr "Starte på nytt? Den nåværende samtalen din blir slettet."
+
+#: wi-prompter.php:873
+msgid "Start the 30 day trial"
+msgstr "Start 30 dagers prøveperiode"
+
+#: wi-prompter.php:10961
+msgid "Straight into your own WordPress, without typing any of it again:"
+msgstr "Rett inn i din egen WordPress, uten å skrive noe på nytt:"
+
+#: wi-prompter.php:1079
+msgid "Sure, just type it below."
+msgstr "Klart, bare skriv det inn nedenfor."
+
+#: wi-prompter.php:1734
+msgid "Swedish"
+msgstr "Svensk"
+
+#: wi-prompter.php:866
+msgid "Take this into your own WordPress"
+msgstr "Ta dette inn i din egen WordPress"
+
+#: wi-prompter.php:486
+msgid "Tasks"
+msgstr "Oppgaver"
+
+#: wi-prompter.php:799
+msgid "TasteWP"
+msgstr "TasteWP"
+
+#: wi-prompter.php:673
+msgid "Telegram"
+msgstr "Telegram"
+
+#: wi-prompter.php:9934 wi-prompter.php:10217 wi-prompter.php:12439
+msgid "Tell me briefly first what it is about."
+msgstr "Fortell meg først kort hva det handler om."
+
+#: wi-prompter.php:718
+msgid "Tell me in one sentence what is missing, then I will rework it."
+msgstr "Fortell meg med én setning hva som mangler, så forbedrer jeg det."
+
+#: wi-prompter.php:317
+msgid "Tell Tobias what you do best. He will help you build your webinar."
+msgstr ""
+"Fortell Tobias hva du er best på. Han vil hjelpe deg med å bygge webinaret "
+"ditt."
+
+#: wi-prompter.php:10880 wi-prompter.php:10902
+msgid "Text"
+msgstr "Tekst"
+
+#: wi-prompter.php:360
+msgid ""
+"Text appears after you stop talking. Runs entirely on your device — nothing "
+"leaves your browser."
+msgstr ""
+"Teksten vises etter at du slutter å snakke. Kjører helt på enheten din – "
+"ingenting sendes fra nettleseren din."
+
+#: wi-prompter.php:354
+msgid "Text appears while you talk. Free."
+msgstr "Tekst vises mens du snakker. Gratis."
+
+#: wi-prompter.php:1735
+msgid "Thai"
+msgstr "Thai"
+
+#: wi-prompter.php:1000
+msgid "Thank you. Your feedback is on its way."
+msgstr "Takk. Tilbakemeldingen din er på vei."
+
+#: wi-prompter.php:618
+msgid ""
+"That address answers for {other}. We will still open {url}. Please check the "
+"address if that is not what you expected."
+msgstr ""
+"Den adressen svarer for {other}. Vi åpner fortsatt {url}. Sjekk adressen "
+"hvis dette ikke var forventet."
+
+#: wi-prompter.php:341
+msgid "That did not come through clearly. Wrong listening language?"
+msgstr "Det kom ikke tydelig gjennom. Feil lytte-språk?"
+
+#: wi-prompter.php:1054 wi-prompter.php:1095
+msgid "That did not work just now. Please try again in a moment."
+msgstr "Det fungerte ikke akkurat nå. Prøv igjen om et øyeblikk."
+
+#: wi-prompter.php:1001
+msgid "That did not work, please try again."
+msgstr "Det fungerte ikke, prøv igjen."
+
+#: wi-prompter.php:1085 wi-prompter.php:11018
+msgid "That did not work, unfortunately."
+msgstr "Dessverre fungerte ikke det."
+
+#: wi-prompter.php:419
+msgid "That does not look like a web address yet."
+msgstr "Dette ser ikke ut som en nettadresse ennå."
+
+#: wi-prompter.php:609
+msgid ""
+"That does not look like a web address yet. Something like example.com is "
+"what I need."
+msgstr ""
+"Det ser ikke ut som en nettadresse ennå. Jeg trenger noe som ligner på "
+"example.com."
+
+#: wi-prompter.php:715
+msgid ""
+"That is a good start. Tell me honestly: what exactly does this text still "
+"need to become a 9 or a 10 for you?"
+msgstr ""
+"Dette er en god start. Vær ærlig: Hva mangler denne teksten for å bli en 9 "
+"eller 10 for deg?"
+
+#: wi-prompter.php:1297
+msgid "That is enough for me"
+msgstr "Det er nok for meg"
+
+#. %d is the largest number of pictures allowed in one message.
+#: wi-prompter.php:467
+msgid "That is enough pictures for one message — at most %d go along."
+msgstr "Det er nok bilder for én melding – maks %d kan legges ved."
+
+#: wi-prompter.php:711
+msgid "That is my answer"
+msgstr "Det er mitt svar"
+
+#: wi-prompter.php:1034
+msgid ""
+"That is what this page writes: the title and the invitation texts. The "
+"webinar itself — the run of show, your offer, the registration page and the "
+"automatic mails — is built in WebinarIgnition, in your own WordPress. Your "
+"texts come along, you type nothing twice."
+msgstr ""
+"Det er denne siden skriver: tittel og invitasjonstekster. Selve webinaret – "
+"kjøreplan, tilbud, registreringsside og automatiske e-poster – bygges i "
+"WebinarIgnition i din egen WordPress. Tekstene dine blir med, du slipper å "
+"skrive dem to ganger."
+
+#: wi-prompter.php:597
+msgid "That is WordPress with WebinarIgnition. Everything is ready."
+msgstr "Det er WordPress med WebinarIgnition. Alt er klart."
+
+#: wi-prompter.php:598
+msgid ""
+"That is WordPress. WebinarIgnition is not on it yet, you install it there in "
+"a moment."
+msgstr ""
+"Det er WordPress. WebinarIgnition er ikke installert der ennå, du kan "
+"installere det om et øyeblikk."
+
+#: wi-prompter.php:13144
+msgid "That job is not known any more. Start the texts again."
+msgstr "Den jobben er ikke kjent lenger. Start tekstene på nytt."
+
+#: wi-prompter.php:11891 wi-prompter.php:11899
+msgid "That link has expired."
+msgstr "Denne lenken har utløpt."
+
+#: wi-prompter.php:11864
+msgid "That link is not valid."
+msgstr "Denne lenken er ikke gyldig."
+
+#: wi-prompter.php:1125
+msgid ""
+"That reply did not come through. Your text is still here, just send it again."
+msgstr ""
+"Svaret kom ikke gjennom. Teksten din er fortsatt her, bare send den på nytt."
+
+#: wi-prompter.php:263
+msgid ""
+"That took too long (for example because an attached document is very long). "
+"Please shorten it or try again in a moment."
+msgstr ""
+"Dette tok for lang tid (for eksempel fordi et vedlagt dokument er veldig "
+"langt). Gjør det kortere eller prøv igjen om et øyeblikk."
+
+#: wi-prompter.php:10140
+msgid "That writing job is no longer known. Start the texts again."
+msgstr "Den skrivejobben er ikke kjent lenger. Start tekstene på nytt."
+
+#: wi-prompter.php:12131 wi-prompter.php:12667
+msgid "The AI relay is not available on this installation."
+msgstr "AI-reléet er ikke tilgjengelig på denne installasjonen."
+
+#: wi-prompter.php:274
+msgid ""
+"The AI service did not return a result just now. Please try again in a "
+"moment."
+msgstr ""
+"AI-tjenesten ga ikke noe resultat akkurat nå. Prøv igjen om et øyeblikk."
+
+#: wi-prompter.php:266
+msgid ""
+"The AI service is not reachable right now. Please try again in a few minutes."
+msgstr ""
+"AI-tjenesten er ikke tilgjengelig akkurat nå. Prøv igjen om noen minutter."
+
+#: wi-prompter.php:269
+msgid "The AI service rejected the request. Please try again in a moment."
+msgstr "AI-tjenesten avviste forespørselen. Prøv igjen om et øyeblikk."
+
+#: wi-prompter.php:10148 wi-prompter.php:13148
+msgid "The background writer could not be started. Please try again."
+msgstr "Bakgrunnsskriveren kunne ikke startes. Prøv igjen."
+
+#: wi-prompter.php:817
+msgid "The button below connects and transfers your texts."
+msgstr "Knappen nedenfor kobler til og overfører tekstene dine."
+
+#. 1: outage count, 2: human-readable date/time, 3: technical reason
+#: wi-prompter.php:15093
+#, php-format
+msgid ""
+"The check was unreachable %1$d time(s); the last was %2$s (%3$s). Messages "
+"went through anyway."
+msgstr ""
+"Sjekken var utilgjengelig %1$d gang(er); siste gang var %2$s (%3$s). "
+"Meldinger ble likevel sendt."
+
+#: wi-prompter.php:662
+msgid "The day is clear now. What time does it start on \"{value}\"?"
+msgstr "Dagen er nå klar. Når starter det på «{value}»?"
+
+#: wi-prompter.php:1084
+msgid ""
+"The email is on its way to you. It contains your texts and your facts to "
+"reuse."
+msgstr ""
+"E-posten er på vei til deg. Den inneholder tekstene dine og faktaene dine "
+"til gjenbruk."
+
+#: wi-prompter.php:14925 wi-prompter.php:14954 wi-prompter.php:14959
+msgid "The file did not arrive. Please try again."
+msgstr "Filen kom ikke frem. Prøv igjen."
+
+#. %d is the largest allowed file size in whole megabytes.
+#: wi-prompter.php:14948
+msgid "The file is too large. It may be at most %d MB."
+msgstr "Filen er for stor. Den kan være maksimalt %d MB."
+
+#: wi-prompter.php:811
+msgid ""
+"The free plugin from wordpress.org. One click to install, one to activate."
+msgstr ""
+"Den gratis pluginen fra wordpress.org. Ett klikk for å installere, ett for å "
+"aktivere."
+
+#: wi-prompter.php:948
+msgid "The free version"
+msgstr "Den gratis versjonen"
+
+#: wi-prompter.php:951
+msgid ""
+"The free WebinarIgnition brings the assistant with it. Update it on the "
+"plugin page, then open the link again below."
+msgstr ""
+"Den gratis WebinarIgnition har assistenten med. Oppdater den på plugin-siden,"
+" og åpne deretter lenken nedenfor på nytt."
+
+#: wi-prompter.php:872
+msgid ""
+"The full version for 30 days. Payment details are asked for, and hosts who "
+"enter them get further with the plugin."
+msgstr ""
+"Fullversjonen i 30 dager. Betalingsinformasjon bes om, og verter som oppgir "
+"den kommer lenger med pluginen."
+
+#: wi-prompter.php:886 wi-prompter.php:11648 wi-prompter.php:12823
+msgid ""
+"The handover could not be prepared just now. Please try again in a moment."
+msgstr ""
+"Overføringen kunne ikke forberedes akkurat nå. Prøv igjen om et øyeblikk."
+
+#: wi-prompter.php:255 wi-prompter.php:1103
+msgid "The monthly AI quota is used up right now. Please try again later."
+msgstr "Den månedlige AI-kvoten er brukt opp akkurat nå. Prøv igjen senere."
+
+#: wi-prompter.php:272
+msgid ""
+"The request was too large (for example a very long document). Please shorten "
+"it."
+msgstr ""
+"Forespørselen var for stor (for eksempel et veldig langt dokument). Gjør den "
+"kortere."
+
+#: wi-prompter.php:935
+msgid "The same address as above"
+msgstr "Samme adresse som over"
+
+#: wi-prompter.php:1187
+msgid ""
+"The security check could not be completed in this browser, so nothing can be "
+"sent from here. Please reload the page, or open it in a different browser "
+"window."
+msgstr ""
+"Sikkerhetssjekken kunne ikke fullføres i denne nettleseren, så ingenting kan "
+"sendes herfra. Last siden på nytt, eller åpne den i et annet nettleservindu."
+
+#: wi-prompter.php:1174
+msgid ""
+"The security check is not finished yet. Please wait a moment and send again."
+msgstr ""
+"Sikkerhetssjekken er ikke ferdig ennå. Vent et øyeblikk og send på nytt."
+
+#: wi-prompter.php:1173
+msgid "The security check is still running. Please wait a short moment."
+msgstr "Sikkerhetssjekken pågår fortsatt. Vent et kort øyeblikk."
+
+#: wi-prompter.php:1073
+msgid "The text is taking unusually long. Please try again in a moment."
+msgstr "Teksten tar uvanlig lang tid. Prøv igjen om et øyeblikk."
+
+#: wi-prompter.php:5531 wi-prompter.php:9900 wi-prompter.php:10191
+#: wi-prompter.php:10329
+msgid "The WebinarIgnition AI agent is not available on this installation."
+msgstr ""
+"WebinarIgnitions AI-agent er ikke tilgjengelig på denne installasjonen."
+
+#: wi-prompter.php:12738
+msgid ""
+"The writer answered with its own notes instead of the finished texts, twice. "
+"Nothing is lost — say so plainly and offer to try again."
+msgstr ""
+"Skriveren svarte med egne notater i stedet for ferdige tekster, to ganger. "
+"Ingenting er tapt – si det tydelig og tilby å prøve igjen."
+
+#: wi-prompter.php:942
+msgid ""
+"Then correct the address above — I check it, and then we open the link again."
+msgstr ""
+"Rett da opp adressen over — jeg sjekker den, og så åpner vi lenken på nytt."
+
+#: wi-prompter.php:961
+msgid ""
+"Then everything looks right from here. Please open the link again below — "
+"sometimes the connection simply needed a moment."
+msgstr ""
+"Da ser alt riktig ut herfra. Åpne lenken nedenfor på nytt — noen ganger "
+"trengte bare forbindelsen et øyeblikk."
+
+#: wi-prompter.php:952
+msgid ""
+"Then update WebinarIgnition once on the plugin page — that fixes it in most "
+"cases — and open the link again below."
+msgstr ""
+"Oppdater da WebinarIgnition én gang på plugin-siden — det løser det i de "
+"fleste tilfeller — og åpne lenken nedenfor på nytt."
+
+#: wi-prompter.php:1102 wi-prompter.php:5517 wi-prompter.php:9896
+#: wi-prompter.php:10131 wi-prompter.php:10188 wi-prompter.php:10326
+#: wi-prompter.php:10434 wi-prompter.php:10603 wi-prompter.php:10745
+#: wi-prompter.php:11040 wi-prompter.php:12092 wi-prompter.php:14921
+msgid ""
+"There are too many requests right now. Please try again in a few minutes."
+msgstr "Det er for mange forespørsler akkurat nå. Prøv igjen om noen minutter."
+
+#: wi-prompter.php:260
+msgid "There are too many requests right now. Please try again in a moment."
+msgstr "Det er for mange forespørsler akkurat nå. Prøv igjen om et øyeblikk."
+
+#: wi-prompter.php:10755
+msgid "There is no text to send yet."
+msgstr "Det finnes ennå ingen tekst å sende."
+
+#: wi-prompter.php:14988
+msgid "This file could not be opened — it looks damaged."
+msgstr "Denne filen kunne ikke åpnes. Den ser ut til å være ødelagt."
+
+#: wi-prompter.php:14997
+msgid ""
+"This file could not be read: it unpacks to far more than a document of this "
+"size should. Please try a different file."
+msgstr ""
+"Denne filen kunne ikke leses: den pakkes ut til langt mer enn et dokument av "
+"denne størrelsen burde. Prøv en annen fil."
+
+#: wi-prompter.php:884
+msgid ""
+"This link carries your webinar over once and stops working after 15 minutes."
+msgstr ""
+"Denne lenken overfører webinaret ditt én gang og slutter å virke etter 15 "
+"minutter."
+
+#: wi-prompter.php:885
+msgid ""
+"This link carries your webinar over. It works for 7 days and more than once, "
+"so installing WebinarIgnition first is fine. You also get it by email."
+msgstr ""
+"Denne lenken overfører webinaret ditt. Den virker i 7 dager og kan brukes "
+"flere ganger, så det går fint å installere WebinarIgnition først. Du får den "
+"også på e-post."
+
+#: wi-prompter.php:1193
+msgid ""
+"This page was open for a long time, so the connection expired. Please reload "
+"the page. Your notes stay saved in your browser."
+msgstr ""
+"Denne siden har vært åpen lenge, så tilkoblingen utløp. Last inn siden på "
+"nytt. Notatene dine forblir lagret i nettleseren."
+
+#: wi-prompter.php:14996
+msgid ""
+"This PDF could not be read: it unpacks to far more than a document of this "
+"size should. Please try a different file."
+msgstr ""
+"Denne PDF-filen kunne ikke leses: den pakkes ut til langt mer enn et "
+"dokument av denne størrelsen burde. Prøv en annen fil."
+
+#. %d is the largest allowed picture size in whole megabytes.
+#: wi-prompter.php:464
+msgid "This picture is too large. It may be at most %d MB."
+msgstr "Dette bildet er for stort. Det kan være maksimalt %d MB."
+
+#: wi-prompter.php:14985
+msgid "This server cannot open Office documents. A PDF or a text file works."
+msgstr ""
+"Denne serveren kan ikke åpne Office-dokumenter. En PDF eller tekstfil "
+"fungerer."
+
+#: wi-prompter.php:10199
+msgid "This text type is not available for instant writing."
+msgstr "Denne teksttypen er ikke tilgjengelig for umiddelbar skriving."
+
+#: wi-prompter.php:1165
+msgid ""
+"This tool is free. In return, we read along to improve it. We store nothing "
+"about your participants. Your email is only used to send you your texts and "
+"is never stored – unless you explicitly tick the box at the end to let us "
+"contact you."
+msgstr ""
+"Dette verktøyet er gratis. Til gjengjeld leser vi med for å forbedre det. Vi "
+"lagrer ingenting om deltakerne dine. E-posten din brukes kun til å sende deg "
+"tekstene dine og lagres aldri – med mindre du krysser av i boksen til slutt "
+"for å la oss kontakte deg."
+
+#: wi-prompter.php:1142
+msgid ""
+"This tool was just updated. Please reload the page. Your notes stay saved in "
+"your browser."
+msgstr ""
+"Dette verktøyet ble nettopp oppdatert. Vennligst last inn siden på nytt. "
+"Notatene dine forblir lagret i nettleseren."
+
+#: wi-prompter.php:735
+msgid ""
+"Those were your invitation texts. What is still missing is your registration "
+"page, your thank-you page and the reminder emails — should those also sound "
+"like you?"
+msgstr ""
+"Det var dine invitasjonstekster. Det som fortsatt mangler er "
+"registreringssiden, takk-siden og påminnelses-e-postene – skal også de høres "
+"ut som deg?"
+
+#: wi-prompter.php:743
+msgid "Three small details, and you stand out"
+msgstr "Tre små detaljer, og du skiller deg ut"
+
+#: wi-prompter.php:1231
+msgid "Time management for the self-employed"
+msgstr "Tidsstyring for selvstendig næringsdrivende"
+
+#: wi-prompter.php:981
+msgid "Title"
+msgstr "Tittel"
+
+#: wi-prompter.php:693
+msgid "Title + first invitation"
+msgstr "Tittel + første invitasjon"
+
+#: wi-prompter.php:470
+msgid ""
+"Together these pictures are too large to send. Please remove one first, or "
+"save them smaller."
+msgstr ""
+"Disse bildene er til sammen for store til å sendes. Fjern ett først, eller "
+"lagre dem i mindre format."
+
+#: wi-prompter.php:2174 wi-prompter.php:2227 wi-prompter.php:2250
+#: wi-prompter.php:11638 wi-prompter.php:11720 wi-prompter.php:11771
+#: wi-prompter.php:11876
+msgid "Too many requests. Please wait a moment."
+msgstr "For mange forespørsler. Vent litt."
+
+#: wi-prompter.php:1022
+msgid ""
+"Topic, goal, audience, outline, offer, invitation texts, and your "
+"confirmation and reminder mail are all there. Nothing is missing — you can "
+"always refine it later."
+msgstr ""
+"Tema, mål, målgruppe, opplegg, tilbud, invitasjonstekster samt bekreftelses- "
+"og påminnelsesmailen din er alle klare. Ingenting mangler — du kan alltid "
+"finpusse senere."
+
+#: wi-prompter.php:366
+msgid "Transcribing your speech…"
+msgstr "Transkriberer talen din…"
+
+#: wi-prompter.php:737
+msgid "Transfer and build the webinar"
+msgstr "Overfør og bygg webinaret"
+
+#: wi-prompter.php:1059
+msgid "Try again"
+msgstr "Prøv igjen"
+
+#: wi-prompter.php:1361 wi-prompter.php:1736
+msgid "Turkish"
+msgstr "Tyrkisk"
+
+#: wi-prompter.php:15078
+msgid "Turnstile Secret Key"
+msgstr "Turnstile Secret Key"
+
+#: wi-prompter.php:15074
+msgid "Turnstile Site Key"
+msgstr "Turnstile Site Key"
+
+#: wi-prompter.php:878
+msgid "Type the address of your WordPress site first, for example example.com"
+msgstr ""
+"Skriv inn adressen til WordPress-nettstedet ditt først, for eksempel example."
+"com"
+
+#: wi-prompter.php:1362 wi-prompter.php:1737
+msgid "Ukrainian"
+msgstr "Ukrainsk"
+
+#: wi-prompter.php:628
+msgid ""
+"Under that address I get a 404 — is the address right? Even a small typo is "
+"enough."
+msgstr ""
+"Jeg får 404 på den adressen – er adressen riktig? Selv en liten skrivefeil "
+"kan være nok."
+
+#: wi-prompter.php:424
+msgid "Undo the last question. Nothing you typed is lost."
+msgstr "Angre forrige spørsmål. Ingenting du har skrevet går tapt."
+
+#: wi-prompter.php:960
+msgid ""
+"Update WebinarIgnition once on the plugin page, then open the link again "
+"below."
+msgstr ""
+"Oppdater WebinarIgnition én gang på plugin-siden, og åpne deretter lenken "
+"nedenfor på nytt."
+
+#: wi-prompter.php:1363 wi-prompter.php:1738
+msgid "Urdu"
+msgstr "Urdu"
+
+#: wi-prompter.php:1293
+msgid "Usable"
+msgstr "Brukbart"
+
+#: wi-prompter.php:417
+msgid "Use this page"
+msgstr "Bruk denne siden"
+
+#: wi-prompter.php:939
+msgid "Version is up to date"
+msgstr "Versjonen er oppdatert"
+
+#: wi-prompter.php:1739
+msgid "Vietnamese"
+msgstr "Vietnamesisk"
+
+#: wi-prompter.php:10968
+msgid ""
+"Want it in your own WordPress without typing it again? Go back to the page "
+"and enter your WordPress address there. You then get a link that carries "
+"everything over by itself."
+msgstr ""
+"Vil du ha det i din egen WordPress uten å skrive alt på nytt? Gå tilbake til "
+"siden og skriv inn WordPress-adressen din der. Da får du en lenke som "
+"overfører alt automatisk."
+
+#: wi-prompter.php:613
+msgid "We will open {url}. That is the name your WordPress answers under."
+msgstr "Vi åpner {url}. Det er navnet WordPress svarer under."
+
+#: wi-prompter.php:353
+msgid "Web Speech (instant)"
+msgstr "Web Speech (øyeblikkelig)"
+
+#: wi-prompter.php:936
+msgid "WebinarIgnition is active"
+msgstr "WebinarIgnition er aktiv"
+
+#: wi-prompter.php:1052
+msgid ""
+"WebinarIgnition is not on that site yet. Install it there first — it is free."
+" Your texts stay here, and the link in your email brings them over "
+"afterwards."
+msgstr ""
+"WebinarIgnition er ikke installert på det nettstedet ennå. Installer det der "
+"først, det er gratis. Tekstene dine forblir her, og lenken i e-posten din "
+"overfører dem etterpå."
+
+#: wi-prompter.php:815
+msgid "WebinarIgnition is there — connect"
+msgstr "WebinarIgnition er der – koble til"
+
+#: wi-prompter.php:781
+msgid ""
+"WebinarIgnition runs inside WordPress, so you need a site first. The "
+"Personal plan is enough for that: it costs 48 € a year and lets you install "
+"plugins."
+msgstr ""
+"WebinarIgnition kjører inne i WordPress, så du må ha et nettsted først. "
+"Personal-planen er nok for det: den koster 48 € i året og lar deg installere "
+"utvidelser."
+
+#: wi-prompter.php:786
+msgid ""
+"WebinarIgnition runs inside WordPress. So the first step is a WordPress site "
+"— the cheapest paid plan is enough."
+msgstr ""
+"WebinarIgnition kjører inne i WordPress. Så første steg er et WordPress-"
+"nettsted – den billigste betalte planen er nok."
+
+#: wi-prompter.php:810
+msgid "WebinarIgnition — free"
+msgstr "WebinarIgnition – gratis"
+
+#: wi-prompter.php:888
+msgid "Welcome aboard. Now open your WordPress and your webinar comes along."
+msgstr ""
+"Velkommen om bord. Nå åpner du WordPress, og webinaret ditt følger med."
+
+#: wi-prompter.php:1242
+msgid "What can you do?"
+msgstr "Hva kan du gjøre?"
+
+#: wi-prompter.php:1166
+msgid "What exactly happens"
+msgstr "Hva skjer egentlig"
+
+#: wi-prompter.php:475
+msgid "What I have noted so far"
+msgstr "Det jeg har notert så langt"
+
+#: wi-prompter.php:837
+msgid ""
+"What is the address of your WordPress site, for example example.com? https:"
+"// and www. do not matter, a subfolder is fine — just not /wp-admin. If your "
+"site is password-protected or in maintenance mode right now, I cannot see it "
+"yet."
+msgstr ""
+"Hva er adressen til WordPress-nettstedet ditt, for eksempel example.com? "
+"https:// og www. spiller ingen rolle, en undermappe går fint — bare ikke /wp-"
+"admin. Hvis nettstedet ditt er passordbeskyttet eller i vedlikeholdsmodus nå,"
+" kan jeg ikke se det ennå."
+
+#: wi-prompter.php:753
+msgid ""
+"What is the one concrete result your participants name when a friend asks "
+"whether it was worth it? A number, a feeling, a date."
+msgstr ""
+"Hva er det ene konkrete resultatet deltakerne dine nevner når en venn spør "
+"om det var verdt det? Et tall, en følelse, en dato."
+
+#: wi-prompter.php:756
+msgid ""
+"What is the one surprising sentence you open your webinar with, so everyone "
+"is hooked straight away?"
+msgstr ""
+"Hva er den ene overraskende setningen du åpner webinaret med, slik at alle "
+"blir engasjert med en gang?"
+
+#: wi-prompter.php:585
+msgid "What matters to this person"
+msgstr "Hva som er viktig for denne personen"
+
+#: wi-prompter.php:697
+msgid "What should I write for you first?"
+msgstr "Hva skal jeg skrive for deg først?"
+
+#: wi-prompter.php:392
+msgid "What should your webinar be about?"
+msgstr "Hva bør webinaret ditt handle om?"
+
+#: wi-prompter.php:663
+msgid ""
+"What you have given me is enough to write the texts. If you go deeper, the "
+"texts become even more effective."
+msgstr ""
+"Dette er nok til at jeg kan skrive tekstene dine. Går du dypere, blir "
+"tekstene enda mer virkningsfulle."
+
+#: wi-prompter.php:513
+msgid "What your participants get"
+msgstr "Hva deltakerne dine får ut av det"
+
+#: wi-prompter.php:667
+msgid "WhatsApp"
+msgstr "WhatsApp"
+
+#: wi-prompter.php:1112
+msgid ""
+"When should it run? Pick the weekdays and the time — up to three blocks."
+msgstr ""
+"Når skal det kjøre? Velg ukedager og tidspunkt — opptil tre tidsblokker."
+
+#: wi-prompter.php:795
+msgid ""
+"When your site is ready, paste its address above — we check it and take it "
+"from there."
+msgstr ""
+"Når nettstedet ditt er klart, lim inn adressen over — vi sjekker det og tar "
+"det derfra."
+
+#: wi-prompter.php:561
+msgid "Where your webinar will go live"
+msgstr "Hvor webinaret ditt skal sendes direkte"
+
+#: wi-prompter.php:679
+msgid ""
+"Which channel would you like? Tell me its name — and if you like, the link "
+"to the channel page, then I will look at it and write the invitation for it."
+msgstr ""
+"Hvilken kanal vil du ha? Fortell meg navnet — og hvis du vil, lenken til "
+"kanalsiden, så ser jeg på den og skriver invitasjonen for den."
+
+#: wi-prompter.php:947
+msgid "Which version is running there — the free one or Premium?"
+msgstr "Hvilken versjon kjører der — den gratis eller Premium?"
+
+#: wi-prompter.php:661
+msgid ""
+"Which year is \"{value}\"? Without it I could put your webinar a year off."
+msgstr ""
+"Hvilket år er «{value}»? Uten det kan jeg plassere webinaret ditt et år feil."
+
+#: wi-prompter.php:579
+msgid "Who are you writing for?"
+msgstr "Hvem skriver du for?"
+
+#: wi-prompter.php:384
+msgid "Who is this webinar for?"
+msgstr "Hvem er dette webinaret for?"
+
+#: wi-prompter.php:575
+msgid "Who you are writing for"
+msgstr "Hvem du skriver for"
+
+#: wi-prompter.php:992
+msgid "Why are you leaving?"
+msgstr "Hvorfor forlater du?"
+
+#: wi-prompter.php:15023 wi-prompter.php:15024
+msgid "WI Prompter"
+msgstr "WI Prompter"
+
+#. Name of the plugin
+msgid "WI Prompter · Version: 2.8.x · Text Domain: wi-prompter"
+msgstr "WI Prompter · Versjon: 2.8.x · Tekstdomene: wi-prompter"
+
+#: wi-prompter.php:15061
+msgid "WI Prompter — bot protection"
+msgstr "WI Prompter – botbeskyttelse"
+
+#: wi-prompter.php:10989
+msgid "WI Prompter: a visitor agreed to be contacted"
+msgstr "WI Prompter: en besøkende samtykket til å bli kontaktet"
+
+#: wi-prompter.php:808
+msgid "WordPress is there — WebinarIgnition is not yet"
+msgstr "WordPress er der — WebinarIgnition er ikke der ennå"
+
+#: wi-prompter.php:787
+msgid "WordPress.com"
+msgstr "WordPress.com"
+
+#: wi-prompter.php:699
+msgid "Works for me"
+msgstr "Det fungerer for meg"
+
+#: wi-prompter.php:1080 wi-prompter.php:5544 wi-prompter.php:12138
+msgid "Write a short message first."
+msgstr "Skriv først en kort melding."
+
+#: wi-prompter.php:1008
+msgid "Write my texts"
+msgstr "Skriv tekstene mine"
+
+#: wi-prompter.php:1240
+msgid "Write the texts"
+msgstr "Skriv tekstene"
+
+#: wi-prompter.php:1068
+msgid "Writing your text… about {n} seconds left"
+msgstr "Skriver teksten din… {n} sekunder igjen"
+
+#: wi-prompter.php:908
+msgid "Yes, everything is there"
+msgstr "Ja, alt er der"
+
+#: wi-prompter.php:823
+msgid "Yes, I have WordPress"
+msgstr "Ja, jeg har WordPress"
+
+#: wi-prompter.php:944
+msgid "Yes, it is active"
+msgstr "Ja, den er aktiv"
+
+#: wi-prompter.php:954
+msgid "Yes, it is running"
+msgstr "Ja, den er gyldig"
+
+#: wi-prompter.php:1135
+msgid "Yes, rewrite them"
+msgstr "Ja, skriv dem om"
+
+#: wi-prompter.php:940
+msgid "Yes, the same one"
+msgstr "Ja, den samme"
+
+#: wi-prompter.php:958
+msgid "Yes, up to date"
+msgstr "Ja, oppdatert"
+
+#: wi-prompter.php:1130
+msgid "Yes, use your wording"
+msgstr "Ja, bruk din formulering"
+
+#: wi-prompter.php:831
+msgid "Yes, WebinarIgnition is installed"
+msgstr "Ja, WebinarIgnition er installert"
+
+#: wi-prompter.php:1267
+msgid "Yes, WebinarIgnition may also reach out to me by email about this."
+msgstr "Ja, WebinarIgnition kan også kontakte meg på e-post om dette."
+
+#: wi-prompter.php:1002
+msgid "You"
+msgstr "Du"
+
+#: wi-prompter.php:325
+#, php-format
+msgid "You are writing in %s — should the webinar be in %s, too?"
+msgstr "Du skriver nå på %s — bør webinaret også være på %s?"
+
+#: wi-prompter.php:1094
+msgid "You can finish the rest later on this page:"
+msgstr "Vil du fullføre senere? Åpne verktøyet for invitasjonstekster igjen:"
+
+#: wi-prompter.php:1134
+#, php-format
+msgid "You changed %1$s. Should I rewrite your finished texts with it?"
+msgstr "Du endret %1$s. Skal jeg skrive om de ferdige tekstene dine med det?"
+
+#: wi-prompter.php:1290
+msgid "You picked this stage yourself. It will not change on its own anymore."
+msgstr ""
+"Du har valgt dette nivået selv. Det endrer seg ikke lenger av seg selv."
+
+#: wi-prompter.php:1129
+#, php-format
+msgid ""
+"You wrote the %1$s yourself, so it stays. I would put it like this: %2$s"
+msgstr ""
+"Du skrev %1$s selv, så det beholdes. Jeg ville formulert det slik: %2$s"
+
+#: wi-prompter.php:1038
+msgid ""
+"Your browser blocked automatic copying. Please select the text below and "
+"copy it manually."
+msgstr ""
+"Nettleseren din blokkerte automatisk kopiering. Velg teksten under og kopier "
+"den manuelt."
+
+#: wi-prompter.php:723
+msgid ""
+"Your concept is ready, and you can go straight into building the webinar — "
+"further texts are then one button press away."
+msgstr ""
+"Konseptet ditt er klart, og du kan gå rett til å bygge webinaret. Flere "
+"tekster er da bare ett knappetrykk unna."
+
+#: wi-prompter.php:1212
+msgid "Your conversation from before is still here."
+msgstr "Samtalen din fra tidligere er fortsatt her."
+
+#: wi-prompter.php:983
+msgid ""
+"Your finished invitation texts are safe in this browser for seven days. The "
+"only thing still missing is the step that makes them usable: hand them over "
+"to your own WebinarIgnition, and within a minute they become your "
+"registration page, your confirmation email and your live room."
+msgstr ""
+"Dine ferdige invitasjonstekster er lagret i denne nettleseren i syv dager. "
+"Det eneste som mangler, er steget som gjør dem brukbare: overfør dem til din "
+"egen WebinarIgnition, så blir de innen ett minutt din registreringsside, "
+"bekreftelsesmail og live-rom."
+
+#: wi-prompter.php:1091
+msgid "Your finished texts"
+msgstr "Dine ferdige tekster"
+
+#: wi-prompter.php:1041
+msgid "Your own WordPress address (optional, stays only in your browser)"
+msgstr "Din egen WordPress-adresse (valgfritt, blir bare i nettleseren din)"
+
+#: wi-prompter.php:627
+msgid ""
+"Your page is in maintenance or construction mode right now — I cannot see it."
+" Please switch that off for a moment and check again."
+msgstr ""
+"Siden din er i vedlikeholds- eller bygge-modus nå — jeg kan ikke se den. "
+"Vennligst slå det av et øyeblikk og prøv igjen."
+
+#: wi-prompter.php:626
+msgid ""
+"Your page is protected (password or login) — I cannot look inside. Please "
+"unlock it for a moment and check again."
+msgstr ""
+"Siden din er beskyttet (passord eller innlogging) — jeg kan ikke se inn. "
+"Vennligst lås den opp et øyeblikk og prøv igjen."
+
+#: wi-prompter.php:759
+msgid ""
+"Your participants have already seen ten other webinars. What do you have "
+"that the others do not?"
+msgstr ""
+"Deltakerne dine har allerede sett ti andre webinarer. Hva har du som de "
+"andre ikke har?"
+
+#: wi-prompter.php:712
+msgid "Your rating out of 10"
+msgstr "Din vurdering av 10"
+
+#: wi-prompter.php:1072
+msgid "Your text is being written… it will appear here shortly."
+msgstr "Teksten din blir skrevet… den vises her snart."
+
+#: wi-prompter.php:934
+msgid "Your texts arrived"
+msgstr "Tekstene dine har kommet fram"
+
+#: wi-prompter.php:867
+msgid ""
+"Your title and your invitation go straight into the assistant inside "
+"WebinarIgnition, so you do not type any of it a second time."
+msgstr ""
+"Tittelen og invitasjonen din går rett inn i assistenten i WebinarIgnition, "
+"så du slipper å skrive det inn på nytt."
+
+#: wi-prompter.php:1033
+msgid "Your title and your invitations are ready."
+msgstr "Tittelen og invitasjonene dine er klare."
+
+#: wi-prompter.php:337
+#, php-format
+msgid ""
+"Your webinar is in %1$s and your time zone is %2$s. Who is it for: the "
+"people where you are, or the people from the %1$s-speaking region? Tell me, "
+"and I aim the examples and the tone at them."
+msgstr ""
+"Webinaret ditt er i %1$s og tidssonen din er %2$s. Hvem er det for: folkene "
+"der du er, eller folk fra det %1$s-talende området? Fortell meg, så "
+"tilpasser jeg eksempler og tone til dem."
+
+#: wi-prompter.php:997
+msgid ""
+"Your whole conversation goes with your feedback, so we can see what went "
+"wrong."
+msgstr ""
+"Hele samtalen din følger med tilbakemeldingen, så vi kan se hva som gikk "
+"galt."
+
+#: wi-prompter.php:875
+msgid "Your WordPress address"
+msgstr "WordPress-adressen din"
+
+#: wi-prompter.php:1042
+msgid "yourdomain.com"
+msgstr "dindomene.no"
+
+#: wi-prompter.php:674
+msgid "YouTube"
+msgstr "YouTube"
+
+#: wi-prompter.php:639
+msgid "{field} changed to: {value}"
+msgstr "{field} endret til: {value}"
+
+#: wi-prompter.php:640
+msgid "{field} cleared"
+msgstr "{field} fjernet"
+
+#: wi-prompter.php:1216
+msgid "{n} more questions, then I will write your texts."
+msgstr "Enda {n} spørsmål, så skriver jeg tekstene dine."

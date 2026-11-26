@@ -124,6 +124,27 @@ function wi_turnstile_note_outage( $detail ) {
 	update_option( 'webinarignition_turnstile_outage_count', $count + 1, false );
 }
 
+if ( ! function_exists( 'wi_turnstile_language' ) ) {
+	/**
+	 * Die Sprache der Kachel: die Sprache der Seite, nicht die des Browsers.
+	 *
+	 * Cloudflare Turnstile kennt 37 Sprachen (Doku, 26.11.2026). Von unseren 23 Oberflaechen-
+	 * Sprachen fehlen nur Afrikaans und Urdu; fuer die zwei faellt die Kachel bewusst auf
+	 * Englisch, NICHT auf `auto`. `auto` nimmt die Browsersprache und damit auf einer
+	 * indischen Seite die des Besuchers, also eine dritte Sprache. Gemessen am 26.11.2026 auf
+	 * webinarignition.com: deutscher Browser, Hindi-Seite, Kachel "Bestaetigen Sie, dass Sie
+	 * ein Mensch sind".
+	 *
+	 * @return string Zwei-Buchstaben-Code, den Turnstile kennt.
+	 */
+	function wi_turnstile_language() {
+		$supported = array( 'bg', 'de', 'el', 'en', 'es', 'fr', 'hi', 'hr', 'hu', 'id', 'it', 'ja', 'nb', 'nl', 'pl', 'pt', 'ro', 'ru', 'tr', 'uk', 'zh' );
+		$locale    = function_exists( 'determine_locale' ) ? determine_locale() : get_locale();
+		$code      = substr( str_replace( '_', '-', strtolower( (string) $locale ) ), 0, 2 );
+		return in_array( $code, $supported, true ) ? $code : 'en';
+	}
+}
+
 /**
  * Print the invisible Turnstile widget + the Cloudflare script tag once per page. No-op
  * when not configured, so existing pages render byte-identical to before.
@@ -136,9 +157,10 @@ function wi_turnstile_render_widget( $field_id = 'wi_turnstile_widget' ) {
 	}
 	static $script_printed = false;
 	printf(
-		'<div id="%1$s" class="cf-turnstile wi-turnstile-widget" data-sitekey="%2$s" data-size="invisible" data-callback="wiTurnstileOnToken" data-error-callback="wiTurnstileOnError" style="display:none;"></div>',
+		'<div id="%1$s" class="cf-turnstile wi-turnstile-widget" data-sitekey="%2$s" data-language="%3$s" data-size="invisible" data-callback="wiTurnstileOnToken" data-error-callback="wiTurnstileOnError" style="display:none;"></div>',
 		esc_attr( $field_id ),
-		esc_attr( wi_turnstile_site_key() )
+		esc_attr( wi_turnstile_site_key() ),
+		esc_attr( wi_turnstile_language() )
 	);
 	if ( ! $script_printed ) {
 		$script_printed = true;

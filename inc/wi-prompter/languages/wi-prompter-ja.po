@@ -1,0 +1,2150 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: WI Prompter 2.7.19\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-07-31 00:00+0000\n"
+"PO-Revision-Date: 2026-11-26 13:00+0000\n"
+"Last-Translator: \n"
+"Language-Team: WebinarIgnition\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Domain: wi-prompter\n"
+"X-Generator: Loco https://localise.biz/\n"
+"X-Loco-Version: 2.8.10; wp-7.2-RC3; php-8.4.28\n"
+"X-Loco-Template: languages/wi-prompter.pot\n"
+"X-Loco-Template-Mode: POT"
+
+#: wi-prompter.php:540
+msgid "(recognised from your device)"
+msgstr "（あなたのデバイスから認識されました）"
+
+#: wi-prompter.php:541
+msgid "(recognised from your text)"
+msgstr "（あなたのテキストから認識されました）"
+
+#: wi-prompter.php:871
+msgid "30 days of everything"
+msgstr "すべて30日間利用可能"
+
+#: wi-prompter.php:318
+msgid ""
+"<p>The AI chat that walks you through the process until your webinar funnel "
+"hits 100%, helping you build each step along the way. Whether you need to "
+"uncover hidden leads, find the right words, or feel overwhelmed by the "
+"technology, Tobias AI guides you through it all.</p><p>Finish your content "
+"here, send it to WordPress with one click, and start inviting your audience "
+"right away.</p>"
+msgstr ""
+"<p>"
+"ウェビナーファネルが100％に達するまでのプロセスを案内するAIチャットです。各ステップの構築をサポートします。隠れたリードを見つけたい場合や適切な言葉を探している場合、技術に圧倒されている場合でも、Tobias"
+" AIがすべてをガイドします。</p><p>"
+"ここでコンテンツを完成させ、ワンクリックでWordPressに送信し、すぐにオーディエンスを招待し始めましょう。</p>"
+
+#: wi-prompter.php:1264
+msgid ""
+"<ul><li>Answer your questions about WebinarIgnition.</li><li>Have topics and "
+"invitation texts written for you.</li><li>Help you with the technical "
+"WordPress setup — together with your website.</li></ul>"
+msgstr ""
+"<ul><li>WebinarIgnitionに関する質問に答えます。</li><li>トピックや招待文を作成します。</li><li>"
+"技術的なWordPressのセットアップをウェブサイトと一緒にサポートします。</li></ul>"
+
+#: wi-prompter.php:800
+msgid ""
+"A free test WordPress in seconds — no signup, ready right away. Enough to "
+"try WebinarIgnition with your texts."
+msgstr ""
+"無料のテスト用WordPressを数秒で用意。登録不要で、すぐに使えます。WebinarIgnitionをあなたのテキストで試すのに十分です。"
+
+#: wi-prompter.php:806
+msgid ""
+"A free test WordPress in seconds — no signup, WebinarIgnition already "
+"installed. It runs for a few days, but you can turn it into a permanent site "
+"at any time."
+msgstr ""
+"無料のテスト用WordPressを数秒で用意。登録不要で、WebinarIgnitionがすでにインストールされています。数日間利用可能ですが、いつでも常設サイトに切り替えられます。"
+
+#: wi-prompter.php:665
+msgid "A friend"
+msgstr "友人"
+
+#: wi-prompter.php:15068
+msgid ""
+"A key is already set in wp-config.php for this site — it is used instead of "
+"the fields below, which stay disabled."
+msgstr "このサイトにはすでに wp-config.php にキーが設定されています。そのため、下記のフィールドは無効化され、このキーが使用されます。"
+
+#: wi-prompter.php:788
+msgid ""
+"A managed WordPress site. Create it here, then come back and paste its "
+"address above."
+msgstr "管理されたWordPressサイトです。ここで作成し、戻ってきて上にアドレスを貼り付けてください。"
+
+#: wi-prompter.php:793
+msgid ""
+"A managed, permanent WordPress site. Create it here, then come back and "
+"paste its address above."
+msgstr "管理された常設のWordPressサイトです。ここで作成し、戻ってきて上にアドレスを貼り付けてください。"
+
+#: wi-prompter.php:556
+msgid "A text of yours, so I can match your tone"
+msgstr "あなたのトーンをつかむための、あなた自身の文章"
+
+#. 1: visitor email address, 2: webinar topic
+#: wi-prompter.php:10992
+#, php-format
+msgid ""
+"A visitor of the invitation-text tool agreed to be contacted about "
+"WebinarIgnition.\n"
+"\n"
+"Their email: %1$s\n"
+"Topic: %2$s"
+msgstr ""
+"招待文ツールの訪問者がWebinarIgnitionについて連絡を受けることに同意しました。\n"
+"\n"
+"メール：%1$s\n"
+"テーマ：%2$s"
+
+#: wi-prompter.php:415
+msgid "Add a web address"
+msgstr "ウェブアドレスを追加"
+
+#: wi-prompter.php:1113
+msgid "Add another time"
+msgstr "別の時間を追加"
+
+#: wi-prompter.php:1342 wi-prompter.php:1707
+msgid "Afrikaans"
+msgstr "アフリカーンス語"
+
+#: wi-prompter.php:1310
+#, php-format
+msgid "Agent %s"
+msgstr "エージェント %s"
+
+#: wi-prompter.php:685
+msgid "All invitations at once"
+msgstr "すべての招待を一括送信"
+
+#: wi-prompter.php:874
+msgid "Already running WordPress with WebinarIgnition?"
+msgstr "すでにWordPressでWebinarIgnitionを利用中ですか？"
+
+#: wi-prompter.php:736
+msgid ""
+"And the best part: you get 30 days of everything in WebinarIgnition — you "
+"have not touched a single technical setting and your webinar is still ready "
+"in one go."
+msgstr ""
+"そして何より、WebinarIgnitionのすべてを30日間利用可能です。技術的な設定に一切触れていなくても、ウェビナーはすぐに準備完了です。"
+
+#: wi-prompter.php:678
+msgid "Another channel"
+msgstr "その他のチャンネル"
+
+#: wi-prompter.php:995
+msgid "Another reason"
+msgstr "もう一つの理由"
+
+#: wi-prompter.php:705
+msgid "Another text (a different sort)"
+msgstr "別のテキスト（異なる種類）"
+
+#: wi-prompter.php:704
+msgid "Another text?"
+msgstr "別のテキストですか？"
+
+#: wi-prompter.php:996
+msgid "Anything else you want to tell us (optional)"
+msgstr "他に伝えたいことがあれば（任意）"
+
+#: wi-prompter.php:1708
+msgid "Arabic"
+msgstr "アラビア語"
+
+#: wi-prompter.php:907
+msgid "Are your texts showing up over there now?"
+msgstr "そちらにテキストが表示されていますか？"
+
+#: wi-prompter.php:1003
+msgid "Assistant"
+msgstr "アシスタント"
+
+#: wi-prompter.php:445
+msgid "Attach a file"
+msgstr "ファイルを添付"
+
+#: wi-prompter.php:444
+msgid "Attach a file — your offer, a description, slides or a spreadsheet"
+msgstr "ファイルを添付（オファー、説明、スライド、またはスプレッドシートなど）"
+
+#: wi-prompter.php:436
+msgid "Attach a PDF (e.g. your offer or a description)"
+msgstr "PDFを添付（例：あなたのオファーや説明など）"
+
+#: wi-prompter.php:437
+msgid "Attach PDF"
+msgstr "PDFを添付"
+
+#: wi-prompter.php:348
+msgid "Auto"
+msgstr "自動"
+
+#: wi-prompter.php:352
+#, php-format
+msgid "Auto (%s)"
+msgstr "自動（%s）"
+
+#: wi-prompter.php:1111
+msgid "Automatically — a recording runs at set times"
+msgstr "自動で — 録画が設定された時間に再生されます"
+
+#: wi-prompter.php:1285
+msgid "Barometer:"
+msgstr "バロメーター:"
+
+#: wi-prompter.php:1278
+msgid "Barometer: How much do your texts already sound like you?"
+msgstr "バロメーター：あなたの文章はもうどれくらいあなたらしく聞こえていますか？"
+
+#: wi-prompter.php:1286
+msgid ""
+"Barometer: How much do your texts already sound like you? I estimate this "
+"automatically. If you see it differently, just pick a stage yourself. Then "
+"your judgment counts."
+msgstr ""
+"バロメーター：あなたのテキストはどれくらいあなたらしいですか？これは自動で推定します。異なると思う場合は、自分で段階を選んでください。その判断が優先されます。"
+
+#: wi-prompter.php:758
+msgid "Becomes the first line of your webinar script."
+msgstr "ウェビナースクリプトの最初の行になります。"
+
+#: wi-prompter.php:755
+msgid "Becomes the promise on your registration page."
+msgstr "登録ページの約束文になります。"
+
+#: wi-prompter.php:761
+msgid "Becomes your argument on the page and in the offer."
+msgstr "ページやオファーでの主張になります。"
+
+#: wi-prompter.php:387
+msgid "Both"
+msgstr "両方"
+
+#: wi-prompter.php:1343 wi-prompter.php:1709
+msgid "Bulgarian"
+msgstr "ブルガリア語"
+
+#: wi-prompter.php:1710
+msgid "Catalan"
+msgstr "カタルーニャ語"
+
+#: wi-prompter.php:700
+msgid "Change it"
+msgstr "変更する"
+
+#: wi-prompter.php:838
+msgid "Check"
+msgstr "チェック"
+
+#: wi-prompter.php:839
+msgid "Checking your site …"
+msgstr "サイトを確認中…"
+
+#: wi-prompter.php:1364 wi-prompter.php:1740
+msgid "Chinese"
+msgstr "中国語"
+
+#: wi-prompter.php:388
+msgid "Client's topic"
+msgstr "クライアントのテーマ"
+
+#: wi-prompter.php:986
+msgid "Close this note"
+msgstr "このメモを閉じる"
+
+#: wi-prompter.php:15063
+msgid ""
+"Cloudflare Turnstile checks each visitor once, invisibly, before their first "
+"message on this page. Without keys the page keeps working exactly as before, "
+"just with a stricter message limit."
+msgstr ""
+"Cloudflare "
+"Turnstileは、このページで最初のメッセージ送信前に各訪問者を一度だけ目に見えない形でチェックします。キーがない場合もページはこれまで通り動作しますが、メッセージ制限が厳しくなります。"
+
+#: wi-prompter.php:491
+msgid "Confirm all"
+msgstr "すべて確認する"
+
+#: wi-prompter.php:1171
+msgid "Consent given – revoke anytime."
+msgstr "同意済み。いつでも取り消せます。"
+
+#: wi-prompter.php:1114 wi-prompter.php:1117
+msgid "Continue"
+msgstr "続ける"
+
+#: wi-prompter.php:724
+msgid "Continue to building the webinar"
+msgstr "ウェビナー作成に進む"
+
+#: wi-prompter.php:1037
+msgid "Copied."
+msgstr "コピーしました。"
+
+#: wi-prompter.php:1036
+msgid "Copy text"
+msgstr "テキストをコピー"
+
+#: wi-prompter.php:851
+msgid "Correct the address"
+msgstr "アドレスを修正する"
+
+#: wi-prompter.php:403
+msgid "Create a new webinar"
+msgstr "新しいウェビナーを作成"
+
+#: wi-prompter.php:794
+msgid "Create your WordPress site"
+msgstr "WordPressサイトを作成する"
+
+#: wi-prompter.php:1350 wi-prompter.php:1721
+msgid "Croatian"
+msgstr "クロアチア語"
+
+#: wi-prompter.php:1711
+msgid "Czech"
+msgstr "チェコ語"
+
+#: wi-prompter.php:1712
+msgid "Danish"
+msgstr "デンマーク語"
+
+#: wi-prompter.php:426
+msgid "Dictate"
+msgstr "音声入力"
+
+#: wi-prompter.php:347
+msgid "Dictate with"
+msgstr "で音声入力"
+
+#: wi-prompter.php:382
+msgid ""
+"Dictation is not available in this mobile browser. Try Chrome on Android, or "
+"Safari on iPhone."
+msgstr "このモバイルブラウザでは音声入力は利用できません。AndroidではChrome、iPhoneではSafariをお試しください。"
+
+#: wi-prompter.php:344
+msgid "Dictation method and language"
+msgstr "音声入力方法と言語"
+
+#: wi-prompter.php:822
+msgid "Do you already have a WordPress site?"
+msgstr "すでにWordPressサイトをお持ちですか？"
+
+#: wi-prompter.php:644
+msgid ""
+"Does not look like a date or time yet. That is fine, just checking with you."
+msgstr "まだ日付や時刻には見えません。問題ありません、これはただのヒントです。"
+
+#: wi-prompter.php:645
+msgid ""
+"Does not look like a number of minutes yet. That is fine, just checking with "
+"you."
+msgstr "まだ分数には見えません。問題ありません、これはただのヒントです。"
+
+#: wi-prompter.php:698
+msgid "Does this fit?"
+msgstr "これで合っていますか？"
+
+#: wi-prompter.php:840
+msgid "Done — check again"
+msgstr "完了 — 再度チェックする"
+
+#: wi-prompter.php:490
+msgid "Done — close this task"
+msgstr "完了 — このタスクを閉じる"
+
+#: wi-prompter.php:825
+msgid "Done — I have WordPress now"
+msgstr "完了 — WordPressを用意しました"
+
+#: wi-prompter.php:1015
+msgid "Done. Your webinar now stands on content, too."
+msgstr "完了です。あなたのウェビナーは内容も整いました。"
+
+#: wi-prompter.php:812
+msgid "Download / activate WebinarIgnition"
+msgstr "WebinarIgnitionをダウンロード／有効化する"
+
+#: wi-prompter.php:1356 wi-prompter.php:1728
+msgid "Dutch"
+msgstr "オランダ語"
+
+#: wi-prompter.php:760
+msgid "e.g. 400 real cases from my own practice, no theory"
+msgstr "例：自分の実践からの実例400件、理論なし"
+
+#: wi-prompter.php:757
+msgid "e.g. Everything you were taught about follow-ups is wrong."
+msgstr "例：フォローアップについて教えられてきたことはすべて間違いです。"
+
+#: wi-prompter.php:754
+msgid "e.g. I finally sleep through the night again"
+msgstr "例：やっとまた夜ぐっすり眠れるようになりました"
+
+#: wi-prompter.php:395
+msgid "e.g. I want to show people how to finally sleep well again"
+msgstr "例：人々にやっとよく眠れる方法を教えたい"
+
+#: wi-prompter.php:633
+msgid "Edit"
+msgstr "編集"
+
+#: wi-prompter.php:1082
+msgid "Email to send your texts to"
+msgstr "テキスト送信先のメールアドレス"
+
+#: wi-prompter.php:1346 wi-prompter.php:1715
+msgid "English"
+msgstr "英語"
+
+#: wi-prompter.php:982
+msgid ""
+"Everything above is safe in this browser for seven days. What you would lose "
+"right now is the momentum: the finished title and your invitation texts are "
+"only minutes away, and without them none of this becomes a webinar that "
+"people can register for."
+msgstr ""
+"上記の内容はこのブラウザに7日間安全に保存されます。今失うとしたら勢いです：完成したタイトルと招待文はあと数分でできあがり、それがなければ誰も登録できるウェビナーにはなりません。"
+
+#: wi-prompter.php:684
+msgid "Everything at once"
+msgstr "すべて一度に"
+
+#: wi-prompter.php:816
+msgid ""
+"Everything is ready. Connect this page to your WordPress and your texts go "
+"straight into the assistant there."
+msgstr "すべて準備完了です。このページをWordPressに接続すると、テキストが直接アシスタントに送られます。"
+
+#: wi-prompter.php:710
+msgid "Exactly right"
+msgstr "その通り"
+
+#: wi-prompter.php:876
+msgid "example.com"
+msgstr "example.com"
+
+#: wi-prompter.php:363
+msgid "External"
+msgstr "外部"
+
+#: wi-prompter.php:666
+msgid "Facebook"
+msgstr "Facebook"
+
+#: wi-prompter.php:447
+msgid "File read. The content is used for the chat."
+msgstr "ファイルを読み込みました。内容はチャットで使用されます。"
+
+#: wi-prompter.php:1239
+msgid "Find a topic"
+msgstr "トピックを見つける"
+
+#: wi-prompter.php:1066
+msgid "Finding good angles…"
+msgstr "良い切り口を探しています…"
+
+#: wi-prompter.php:1717
+msgid "Finnish"
+msgstr "フィンランド語"
+
+#: wi-prompter.php:1200
+msgid "Focus mode: only the two working columns"
+msgstr "フォーカスモード：作業中の2つのカラムのみ表示"
+
+#: wi-prompter.php:386
+msgid "For a client"
+msgstr "クライアントのため"
+
+#: wi-prompter.php:1292
+msgid "Foundation"
+msgstr "基礎"
+
+#: wi-prompter.php:868
+msgid "Free access"
+msgstr "無料アクセス"
+
+#: wi-prompter.php:937
+msgid "Free or Premium"
+msgstr "無料版または Premium"
+
+#: wi-prompter.php:1348 wi-prompter.php:1718
+msgid "French"
+msgstr "フランス語"
+
+#: wi-prompter.php:1344 wi-prompter.php:1713
+msgid "German"
+msgstr "ドイツ語"
+
+#: wi-prompter.php:870
+msgid "Get free access"
+msgstr "無料でアクセスする"
+
+#: wi-prompter.php:15064
+msgid "Get free keys from Cloudflare"
+msgstr "Cloudflareから無料キーを取得"
+
+#: wi-prompter.php:414
+msgid "Give me a web address I can look at"
+msgstr "確認できるウェブアドレスを入力してください"
+
+#: wi-prompter.php:858
+msgid "Golden buzzer"
+msgstr "ゴールデンブザー"
+
+#: wi-prompter.php:10971
+msgid "Good luck with your webinar!"
+msgstr "ウェビナーの成功をお祈りしています！"
+
+#: wi-prompter.php:722
+msgid "Great — the text works."
+msgstr "問題ありません。テキストは機能しています。"
+
+#: wi-prompter.php:1345 wi-prompter.php:1714
+msgid "Greek"
+msgstr "ギリシャ語"
+
+#: wi-prompter.php:927
+msgid ""
+"Has your licence run out? Then the paid version cannot update. Switch it off "
+"over there and activate the free WebinarIgnition instead: it is up to date "
+"and brings the assistant with it. Your paid features rest until the licence "
+"runs again, the assistant and this handover work."
+msgstr ""
+"ライセンスが切れていませんか？有料版は更新できません。そちらで無効化し、無料のWebinarIgnitionを有効化してください。最新版でアシスタントも利用できます。有料機能はライセンス再開まで休止しますが、アシスタントとこの引き継ぎは動作します。"
+
+#: wi-prompter.php:1719
+msgid "Hebrew"
+msgstr "ヘブライ語"
+
+#: wi-prompter.php:1229
+msgid "Helping women become more visible at work"
+msgstr "職場で女性がもっと見える存在になる手助け"
+
+#: wi-prompter.php:1092
+msgid "here are your finished texts for your webinar."
+msgstr "あなたのウェビナー用に完成した文章です。"
+
+#: wi-prompter.php:418
+#, php-format
+msgid "Here is a page you can look at: %s"
+msgstr "こちらのページをご覧ください: %s"
+
+#: wi-prompter.php:719
+msgid "Here is the reworked version. How does it read now?"
+msgstr "こちらが修正版です。今の内容はいかがですか？"
+
+#: wi-prompter.php:708
+msgid ""
+"Here is your invitation text. Reading it: how strongly does it speak to you, "
+"on a scale of 1 to 10?"
+msgstr "こちらが招待文です。読んでみて、どのくらい心に響きますか？1から10で評価してください。"
+
+#: wi-prompter.php:10868
+msgid "Hi,"
+msgstr "こんにちは、"
+
+#: wi-prompter.php:503
+msgid "Hide empty fields"
+msgstr "空のフィールドを非表示にする"
+
+#: wi-prompter.php:966
+msgid "Hide the texts"
+msgstr "テキストを非表示"
+
+#: wi-prompter.php:1349 wi-prompter.php:1720
+msgid "Hindi"
+msgstr "ヒンディー語"
+
+#: wi-prompter.php:1109
+msgid "How should your webinar run?"
+msgstr "ウェビナーはどのように進行しますか？"
+
+#: wi-prompter.php:416
+msgid "https://…"
+msgstr "https://…"
+
+#: wi-prompter.php:1351 wi-prompter.php:1722
+msgid "Hungarian"
+msgstr "ハンガリー語"
+
+#: wi-prompter.php:1167
+msgid "I agree that my anonymous conversation is used to improve the tool."
+msgstr "匿名の会話がツールの改善のために使われることに同意します。"
+
+#: wi-prompter.php:406
+msgid "I already have a webinar and want to make it better."
+msgstr "すでにあるウェビナーを改善したい"
+
+#: wi-prompter.php:950
+msgid "I am not sure"
+msgstr "よくわかりません"
+
+#: wi-prompter.php:769
+msgid "I am ready — please ask me the first of the three bonus questions."
+msgstr "準備できました。ボーナス質問の最初をどうぞ。"
+
+#: wi-prompter.php:1226
+msgid "I am writing your texts now…"
+msgstr "テキストを作成しています…"
+
+#: wi-prompter.php:1225
+msgid "I am writing your title and your first invitation now…"
+msgstr "タイトルと最初の招待文を作成しています…"
+
+#: wi-prompter.php:465
+msgid ""
+"I can look at PNG, JPEG, WebP and GIF pictures. Other picture formats do not "
+"work yet — a screenshot of it does."
+msgstr "PNG、JPEG、WebP、GIF画像を確認できます。他の画像形式はまだ対応していませんが、スクリーンショットなら可能です。"
+
+#: wi-prompter.php:660
+msgid "I can see the time in \"{value}\", but not the day. Which day is it?"
+msgstr "「{value}」で時間は分かりますが、日付が分かりません。何日ですか？"
+
+#: wi-prompter.php:659
+msgid ""
+"I cannot read \"{value}\" as a date. When does it start? A day, a month, a "
+"year and the time."
+msgstr "「{value}」を日付として認識できません。開始日時を教えてください。日、月、年、時間が必要です。"
+
+#: wi-prompter.php:457
+msgid ""
+"I cannot read pictures yet, only text. Please copy the text out of the "
+"picture into the chat — then it is in."
+msgstr "画像はまだ読めません。テキストのみ対応しています。画像内のテキストをチャットにコピーしてください。"
+
+#: wi-prompter.php:448
+msgid ""
+"I cannot read this kind of file yet. These work: PDF, Word, PowerPoint, "
+"Excel, OpenDocument, CSV, plain text, Markdown, RTF and HTML."
+msgstr ""
+"この種類のファイルはまだ読めません。対応ファイル：PDF、Word、PowerPoint、Excel、OpenDocument、CSV、プレーンテキスト、Markdown、RTF、HTML。"
+
+#: wi-prompter.php:608
+msgid ""
+"I cannot see your site from here. That is normal for internal sites, and "
+"your link still works."
+msgstr "こちらからサイトを見ることはできません。内部サイトでは通常のことです。リンクは有効です。"
+
+#: wi-prompter.php:606
+msgid ""
+"I could not tell for sure from here that it is WordPress. That happens, for "
+"example, behind a bot or protection screen. If it is WordPress, we just "
+"carry on."
+msgstr ""
+"ここからはWordPressかどうか確実には判断できません。これはボットや保護画面の背後で起こることがあります。WordPressならそのまま続行します。"
+
+#: wi-prompter.php:850
+msgid ""
+"I could not tell for sure whether WordPress is behind {url}. That can happen "
+"behind a bot or protection screen. If it is WordPress, we just carry on."
+msgstr ""
+"{url}"
+"の背後にWordPressがあるか確実には判断できません。これはボットや保護画面の背後で起こることがあります。WordPressならそのまま続行します。"
+
+#: wi-prompter.php:1289
+msgid ""
+"I estimate this automatically. If you see it differently, just pick a stage "
+"yourself. Then your judgment counts."
+msgstr "自動で見積もっています。違うと思う場合は、ご自身でレベルを選んでください。そうすればあなたの判断が有効になります。"
+
+#: wi-prompter.php:411
+msgid ""
+"I have no idea which webinar I should run. Please ask me a few questions."
+msgstr "どのウェビナーを開催すればよいかわかりません。いくつか質問してください。"
+
+#: wi-prompter.php:410
+msgid "I have no idea which webinar to run"
+msgstr "どのウェビナーを開催すればよいかわかりません"
+
+#: wi-prompter.php:852
+msgid "I need a site first"
+msgstr "まずサイトが必要です"
+
+#: wi-prompter.php:9949 wi-prompter.php:12481
+msgid ""
+"I no longer have the earlier text in front of me. Please create it once more."
+msgstr "以前のテキストが手元にありません。もう一度作成してください。"
+
+#: wi-prompter.php:956
+msgid "I use the free version"
+msgstr "無料版を使っています"
+
+#: wi-prompter.php:405
+msgid "I want to create a new webinar."
+msgstr "新しいウェビナーを作成したい"
+
+#: wi-prompter.php:1261
+msgid "I want to implement my webinar technically in WordPress."
+msgstr "ウェビナーを技術的にWordPressで実装したいです。"
+
+#: wi-prompter.php:1256
+msgid "I wrote it below"
+msgstr "下に書きました"
+
+#: wi-prompter.php:365
+msgid "I'm listening. When you stop, I'll write everything down."
+msgstr "聞いています。話が止まったらすべて書き留めます。"
+
+#: wi-prompter.php:921
+msgid ""
+"If something is missing over there or looks unclear, just come back here."
+msgstr "もし向こうで何か足りない、または分かりにくい場合は、こちらに戻ってきてください。"
+
+#: wi-prompter.php:15066
+msgid ""
+"If the check itself cannot be reached, messages still go through — it never "
+"locks out real visitors, it only stops answering bots."
+msgstr "チェック自体にアクセスできなくても、メッセージは送信されます。本物の訪問者をブロックすることはなく、ボットへの応答のみを停止します。"
+
+#: wi-prompter.php:404
+msgid "Improve one I already have"
+msgstr "既存のものを改善する"
+
+#: wi-prompter.php:1352 wi-prompter.php:1723
+msgid "Indonesian"
+msgstr "インドネシア語"
+
+#: wi-prompter.php:671
+msgid "Instagram"
+msgstr "Instagram"
+
+#: wi-prompter.php:814
+msgid ""
+"Install and activate it there, then paste the address above again — we take "
+"it from there."
+msgstr "そこでインストールして有効化し、上のアドレスを再度貼り付けてください。こちらで続けます。"
+
+#: wi-prompter.php:809
+msgid ""
+"Install the free WebinarIgnition plugin there, activate it, and come back. "
+"Your texts stay here in the meantime."
+msgstr "無料のWebinarIgnitionプラグインをインストールして有効化し、戻ってきてください。その間、テキストはここに残ります。"
+
+#: wi-prompter.php:1051
+msgid "Install WebinarIgnition in your WordPress"
+msgstr "WordPressにWebinarIgnitionをインストール"
+
+#: wi-prompter.php:813
+msgid ""
+"Installed it? Paste the address above again — we connect and send your "
+"webinar over."
+msgstr "インストールしましたか？上のアドレスを再度貼り付けてください。接続してウェビナーを送信します。"
+
+#: wi-prompter.php:1197
+msgid "Interface language"
+msgstr "インターフェース言語"
+
+#: wi-prompter.php:581
+msgid "Invented"
+msgstr "作成済み"
+
+#: wi-prompter.php:495
+msgid "Invitation texts"
+msgstr "招待文"
+
+#: wi-prompter.php:923
+msgid "Is the address in the field the same WordPress you have open?"
+msgstr "フィールドのアドレスは、今開いているWordPressと同じですか？"
+
+#: wi-prompter.php:943
+msgid "Is WebinarIgnition active there?"
+msgstr "そこでは WebinarIgnition は有効ですか？"
+
+#: wi-prompter.php:830
+msgid "Is WebinarIgnition already installed on it?"
+msgstr "WebinarIgnition はすでにインストールされていますか？"
+
+#: wi-prompter.php:957
+msgid "Is WebinarIgnition there up to date?"
+msgstr "そこの WebinarIgnition は最新ですか？"
+
+#: wi-prompter.php:953
+msgid "Is your licence still running?"
+msgstr "ライセンスはまだ有効ですか？"
+
+#: wi-prompter.php:993
+msgid "It is not getting anywhere"
+msgstr "進展がありません"
+
+#: wi-prompter.php:857
+msgid "It is WordPress — carry on with this site"
+msgstr "WordPressです。このサイトで続けます。"
+
+#: wi-prompter.php:379
+msgid ""
+"It only listens for one language at a time. Automatic uses your browser's "
+"language, or the closest one it understands. This does not change the page "
+"language."
+msgstr "一度に一つの言語のみ対応します。自動設定ではブラウザの言語、または対応可能な最も近い言語を使用します。ページの言語自体は変更されません。"
+
+#: wi-prompter.php:994
+msgid "It takes too long"
+msgstr "時間がかかりすぎています"
+
+#: wi-prompter.php:1353 wi-prompter.php:1724
+msgid "Italian"
+msgstr "イタリア語"
+
+#: wi-prompter.php:1354 wi-prompter.php:1725
+msgid "Japanese"
+msgstr "日本語"
+
+#: wi-prompter.php:1204
+msgid "Jump to the newest message"
+msgstr "最新のメッセージへジャンプ"
+
+#: wi-prompter.php:1220
+msgid "Just a few more questions, then I will write your texts."
+msgstr "あと少し質問があります。その後テキストを作成します。"
+
+#: wi-prompter.php:1093
+msgid "Just copy each text into your mail program, your message, or Facebook."
+msgstr "それぞれの文章をメールソフトやメッセージ、Facebookに貼り付けるだけです。"
+
+#: wi-prompter.php:1009
+msgid "Just one type"
+msgstr "1種類だけ"
+
+#: wi-prompter.php:984
+msgid "Keep going"
+msgstr "続ける"
+
+#: wi-prompter.php:1726
+msgid "Korean"
+msgstr "韓国語"
+
+#: wi-prompter.php:319
+msgid "Language of the webinar"
+msgstr "ウェビナーの言語"
+
+#: wi-prompter.php:985
+msgid "Leave anyway"
+msgstr "このまま離れる"
+
+#: wi-prompter.php:1201
+msgid "Leave focus mode"
+msgstr "フォーカスモードを終了する"
+
+#: wi-prompter.php:1291
+msgid "Let it estimate automatically again"
+msgstr "もう一度自動で見積もる"
+
+#: wi-prompter.php:938
+msgid "Licence is running"
+msgstr "ライセンスは有効です"
+
+#: wi-prompter.php:672
+msgid "LinkedIn"
+msgstr "LinkedIn"
+
+#: wi-prompter.php:664
+msgid "List"
+msgstr "リスト"
+
+#: wi-prompter.php:1110
+msgid "Live — I present at a set time"
+msgstr "ライブ — 決まった時間に配信します"
+
+#: wi-prompter.php:367
+msgid "Loading speech model (one-time download)…"
+msgstr "音声モデルを読み込み中（一度だけのダウンロード）…"
+
+#: wi-prompter.php:362
+msgid "Local"
+msgstr "ローカル"
+
+#: wi-prompter.php:1044
+msgid ""
+"Log into your own WordPress, go to Plugins, and search for WebinarIgnition. "
+"It is free."
+msgstr "自分のWordPressにログインし、プラグインへ行ってWebinarIgnitionを検索してください。無料です。"
+
+#: wi-prompter.php:782
+msgid "Look at the plans"
+msgstr "プランを見る"
+
+#: wi-prompter.php:1258
+msgid "Looking for current topics…"
+msgstr "現在のトピックを探しています…"
+
+#: wi-prompter.php:429
+msgid "Mic off"
+msgstr "マイクオフ"
+
+#: wi-prompter.php:430
+msgid "Mic on"
+msgstr "マイクオン"
+
+#: wi-prompter.php:1230
+msgid "Moving abroad to Panama"
+msgstr "パナマへの移住"
+
+#: wi-prompter.php:385
+msgid "My own topic"
+msgstr "自分自身のテーマ"
+
+#: wi-prompter.php:1096
+msgid "No connection. Please try again in a moment."
+msgstr "接続がありません。少し待ってからもう一度お試しください。"
+
+#: wi-prompter.php:1065
+msgid "No particular angle"
+msgstr "特に角度はなし"
+
+#: wi-prompter.php:15002
+msgid ""
+"No readable text was found in this file. If it only holds pictures, or is "
+"password protected, please paste the text into the chat instead."
+msgstr "このファイルに読み取れるテキストが見つかりません。画像のみ、またはパスワード保護されている場合は、テキストをチャットに貼り付けてください。"
+
+#: wi-prompter.php:15001
+msgid ""
+"No text could be read from this PDF (e.g. because it is a scanned image)."
+msgstr "このPDFからテキストを読み取れませんでした（例えばスキャンした画像であるためなど）。"
+
+#: wi-prompter.php:780
+msgid "No WordPress site yet?"
+msgstr "まだWordPressサイトがありませんか？"
+
+#: wi-prompter.php:785
+msgid "No WordPress yet — get a site first"
+msgstr "まだWordPressがありません。まずサイトを用意してください。"
+
+#: wi-prompter.php:707
+msgid "No — continue to the website"
+msgstr "いいえ — ウェブサイトに進みます"
+
+#: wi-prompter.php:706
+msgid "No — send it by email"
+msgstr "いいえ — メールで送信します"
+
+#: wi-prompter.php:941
+msgid "No, a different one"
+msgstr "いいえ、別のサイトです"
+
+#: wi-prompter.php:959
+msgid "No, an older version"
+msgstr "いいえ、古いバージョンです"
+
+#: wi-prompter.php:824
+msgid "No, I need one first"
+msgstr "いいえ、まず必要です"
+
+#: wi-prompter.php:955
+msgid "No, it has run out"
+msgstr "いいえ、期限切れです"
+
+#: wi-prompter.php:1131
+msgid "No, keep mine"
+msgstr "いいえ、自分のままで"
+
+#: wi-prompter.php:945
+msgid "No, not (or no longer) active"
+msgstr "いいえ、有効ではありません（または有効ではなくなりました）"
+
+#: wi-prompter.php:832
+msgid "No, not yet"
+msgstr "いいえ、まだです"
+
+#: wi-prompter.php:909
+msgid "No, nothing arrived"
+msgstr "いいえ、何も届いていません"
+
+#: wi-prompter.php:1355 wi-prompter.php:1727
+msgid "Norwegian"
+msgstr "ノルウェー語"
+
+#: wi-prompter.php:1136
+msgid "Not now"
+msgstr "今はいいです"
+
+#: wi-prompter.php:370
+msgid "not set up yet"
+msgstr "まだ設定されていません"
+
+#: wi-prompter.php:369
+msgid "Not turned on yet — waiting for spam protection to be finished."
+msgstr "まだ有効化されていません。スパム対策の完了を待っています。"
+
+#: wi-prompter.php:709
+msgid "Not yet"
+msgstr "まだです"
+
+#: wi-prompter.php:762
+msgid "Noted, it is on the right."
+msgstr "確認しました。右側にあります。"
+
+#: wi-prompter.php:332
+#, php-format
+msgid "Noted, your webinar will be in %s. Tell me if you want a different one."
+msgstr "承知しました。ウェビナーは%sで行います。別の言語をご希望の場合はお知らせください。"
+
+#: wi-prompter.php:481
+msgid "Noted:"
+msgstr "メモ："
+
+#: wi-prompter.php:913
+msgid "One moment — I am checking whether your texts have arrived over there."
+msgstr "少々お待ちください。テキストが届いているか確認しています。"
+
+#: wi-prompter.php:1060
+msgid "One moment …"
+msgstr "少々お待ちください …"
+
+#: wi-prompter.php:1053
+msgid "One moment, preparing your handover …"
+msgstr "少々お待ちください。引き継ぎを準備中です…"
+
+#: wi-prompter.php:979
+msgid "One moment, you are close"
+msgstr "もう少しで完了です"
+
+#: wi-prompter.php:716
+msgid "One sentence is enough …"
+msgstr "一文で十分です…"
+
+#: wi-prompter.php:423
+msgid "One step back"
+msgstr "一つ戻る"
+
+#: wi-prompter.php:877
+msgid "Open in my WordPress"
+msgstr "自分のWordPressで開く"
+
+#: wi-prompter.php:10963
+msgid ""
+"Open that link while logged into your WordPress as an administrator. Your "
+"title, your texts and everything you told us land in the WebinarIgnition "
+"assistant by themselves. The link works for 7 days and you can use it more "
+"than once, so installing WebinarIgnition first is fine."
+msgstr ""
+"WordPressに管理者としてログインした状態でそのリンクを開いてください。タイトルやテキスト、入力内容が自動でWebinarIgnitionアシスタントに反映されます。リンクは7日間有効で、複数回利用できますので、先にWebinarIgnitionをインストールしても問題ありません。"
+
+#: wi-prompter.php:962
+msgid "Open the link again"
+msgstr "リンクをもう一度開く"
+
+#: wi-prompter.php:928
+msgid "Open the plugin page over there"
+msgstr "そちらでプラグインページを開く"
+
+#: wi-prompter.php:946
+msgid ""
+"Open the plugin page there, activate WebinarIgnition, and then open the link "
+"again below."
+msgstr "そちらでプラグインページを開き、WebinarIgnition を有効化してから、下のリンクをもう一度開いてください。"
+
+#: wi-prompter.php:1043
+msgid "Open WebinarIgnition in your own WordPress"
+msgstr "自分のWordPressでWebinarIgnitionを開く"
+
+#: wi-prompter.php:368
+msgid "OpenAI Realtime"
+msgstr "OpenAIリアルタイム"
+
+#: wi-prompter.php:1064
+msgid "Optional: give your invitation a direction"
+msgstr "任意：招待文に方向性を付ける"
+
+#: wi-prompter.php:439
+msgid "PDF read. The content is used for the chat."
+msgstr "PDFを読み込みました。内容はチャットに使われます。"
+
+#: wi-prompter.php:914
+msgid "Perfect. Carry on right there, your texts are waiting."
+msgstr "完了です。続きはそちらで。テキストが用意されています。"
+
+#: wi-prompter.php:920
+msgid ""
+"Perfect. Everything important from our conversation is now sitting over "
+"there, and you can carry straight on from that screen."
+msgstr "完了しました。会話の重要な内容はすべてそちらに移されているので、その画面から続けて作業できます。"
+
+#: wi-prompter.php:751
+msgid ""
+"Perfect. Your title and your invitation are done. Three more answers and "
+"your webinar beats every other one in that inbox. Just answer below — tell "
+"it freely, you can also dictate. Nothing here is required."
+msgstr ""
+"完璧です。タイトルと招待文が完成しました。あと3つ答えれば、あなたのウェビナーは他のどれよりも目立ちます。下に自由に答えてください。口述も可能です。ここは必須ではありません。"
+
+#: wi-prompter.php:752
+msgid ""
+"Perfect. Your title and your invitation are done. Three more answers and "
+"your webinar beats every other one in that inbox. Leave a field empty if "
+"nothing comes to mind, nothing here is required."
+msgstr ""
+"完璧です。タイトルと招待文が完成しました。あと3つ答えれば、あなたのウェビナーは他のどれよりも目立ちます。思いつかない場合は空欄でも構いません。すべて必須ではありません。"
+
+#: wi-prompter.php:1294
+msgid "Personal"
+msgstr "個人的"
+
+#: wi-prompter.php:462
+msgid ""
+"Picture attached. It goes with your next message — once, not with every one "
+"after."
+msgstr "画像を添付しました。次のメッセージに一度だけ送信されます。"
+
+#: wi-prompter.php:440
+msgid "Please attach only a PDF file."
+msgstr "PDFファイルのみ添付してください。"
+
+#: wi-prompter.php:1172
+msgid "Please check the box above, then we can get started."
+msgstr "上のチェックボックスにチェックを入れてください、そうすれば始められます。"
+
+#: wi-prompter.php:1081
+msgid "Please enter a valid email address to receive your texts."
+msgstr "テキスト受信用の有効なメールアドレスを入力してください。"
+
+#: wi-prompter.php:10750
+msgid "Please provide a valid email address."
+msgstr "有効なメールアドレスを指定してください。"
+
+#: wi-prompter.php:1357 wi-prompter.php:1729
+msgid "Polish"
+msgstr "ポーランド語"
+
+#: wi-prompter.php:1358 wi-prompter.php:1730
+msgid "Portuguese"
+msgstr "ポルトガル語"
+
+#: wi-prompter.php:949
+msgid "Premium"
+msgstr "Premium"
+
+#: wi-prompter.php:887
+msgid "Preparing the handover …"
+msgstr "引き継ぎを準備中…"
+
+#: wi-prompter.php:1302
+msgid "Quote"
+msgstr "引用"
+
+#: wi-prompter.php:446
+msgid "Reading the file …"
+msgstr "ファイルを読み込み中…"
+
+#: wi-prompter.php:438
+msgid "Reading the PDF …"
+msgstr "PDFを読み込み中 …"
+
+#: wi-prompter.php:1007
+msgid "Ready? Then I will write it now."
+msgstr "準備はいいですか？では今から書きます。"
+
+#: wi-prompter.php:580
+msgid "Real customer"
+msgstr "実際の顧客"
+
+#: wi-prompter.php:359
+msgid "Record, then write it down"
+msgstr "録音してから書き留める"
+
+#: wi-prompter.php:1145
+msgid "Reload page"
+msgstr "ページを再読み込み"
+
+#: wi-prompter.php:471
+msgid "Remove this picture"
+msgstr "この画像を削除"
+
+#: wi-prompter.php:717
+msgid "Rework this text"
+msgstr "このテキストを修正する"
+
+#: wi-prompter.php:1359 wi-prompter.php:1731
+msgid "Romanian"
+msgstr "ルーマニア語"
+
+#: wi-prompter.php:1360 wi-prompter.php:1732
+msgid "Russian"
+msgstr "ロシア語"
+
+#: wi-prompter.php:980
+msgid "See what is already yours — your webinar is closer than it looks:"
+msgstr "すでにあなたのものを確認しましょう。ウェビナーは思ったより近いです:"
+
+#: wi-prompter.php:1055
+msgid "Send"
+msgstr "送信"
+
+#: wi-prompter.php:998
+msgid "Send feedback"
+msgstr "フィードバックを送信"
+
+#: wi-prompter.php:1083
+msgid "Send it all to me"
+msgstr "すべて送ってください"
+
+#: wi-prompter.php:999
+msgid "Sending your feedback…"
+msgstr "フィードバックを送信中…"
+
+#: wi-prompter.php:1241
+msgid "Set it up technically"
+msgstr "技術的に設定する"
+
+#: wi-prompter.php:734
+msgid "Should the rest also sound like you?"
+msgstr "残りもあなたらしい表現にしますか？"
+
+#: wi-prompter.php:502
+msgid "Show all"
+msgstr "すべて表示"
+
+#: wi-prompter.php:498
+msgid "Show all fields"
+msgstr "すべての項目を表示"
+
+#: wi-prompter.php:967
+msgid "Show the texts"
+msgstr "テキストを表示"
+
+#: wi-prompter.php:869
+msgid "Sign up, install WebinarIgnition, and keep going. No payment details."
+msgstr "サインアップしてWebinarIgnitionをインストールし、続行してください。支払い情報は不要です。"
+
+#: wi-prompter.php:1733
+msgid "Slovak"
+msgstr "スロバキア語"
+
+#: wi-prompter.php:6129 wi-prompter.php:12272
+msgid ""
+"Sorry, that reply did not come through cleanly. Could you say that once more?"
+msgstr "残念ながらうまく伝わりませんでした。もう一度言っていただけますか？"
+
+#: wi-prompter.php:1295
+msgid "Sounds like you"
+msgstr "あなたらしく聞こえる"
+
+#: wi-prompter.php:1347 wi-prompter.php:1716
+msgid "Spanish"
+msgstr "スペイン語"
+
+#: wi-prompter.php:425
+msgid "Speak. Your text stays as it is. What you say gets added."
+msgstr "話してください。文章はそのまま残ります。話した内容が追加されます。"
+
+#: wi-prompter.php:383
+msgid "Speech input is not available in this browser. Type your words instead."
+msgstr "このブラウザでは音声入力が利用できません。代わりに文字を入力してください。"
+
+#: wi-prompter.php:807
+msgid "Start a free test site"
+msgstr "無料のテストサイトを始める"
+
+#: wi-prompter.php:1210
+msgid "Start over"
+msgstr "最初からやり直す"
+
+#: wi-prompter.php:1209
+msgid "Start over (your current conversation will be cleared)"
+msgstr "最初からやり直す（現在の会話は削除されます）"
+
+#: wi-prompter.php:1211
+msgid "Start over? Your current conversation will be deleted."
+msgstr "最初からやり直しますか？現在の会話は削除されます。"
+
+#: wi-prompter.php:873
+msgid "Start the 30 day trial"
+msgstr "30日間の無料トライアルを開始"
+
+#: wi-prompter.php:10961
+msgid "Straight into your own WordPress, without typing any of it again:"
+msgstr "自分のWordPressへ、再入力なしで直接送信："
+
+#: wi-prompter.php:1079
+msgid "Sure, just type it below."
+msgstr "もちろんです、下に入力してください。"
+
+#: wi-prompter.php:1734
+msgid "Swedish"
+msgstr "スウェーデン語"
+
+#: wi-prompter.php:866
+msgid "Take this into your own WordPress"
+msgstr "ご自身のWordPressに導入"
+
+#: wi-prompter.php:486
+msgid "Tasks"
+msgstr "タスク"
+
+#: wi-prompter.php:799
+msgid "TasteWP"
+msgstr "TasteWP"
+
+#: wi-prompter.php:673
+msgid "Telegram"
+msgstr "Telegram"
+
+#: wi-prompter.php:9934 wi-prompter.php:10217 wi-prompter.php:12439
+msgid "Tell me briefly first what it is about."
+msgstr "まず簡単にどんな内容か教えてください。"
+
+#: wi-prompter.php:718
+msgid "Tell me in one sentence what is missing, then I will rework it."
+msgstr "何が足りないかを一文で教えてください。その後、修正します。"
+
+#: wi-prompter.php:317
+msgid "Tell Tobias what you do best. He will help you build your webinar."
+msgstr "あなたの得意なことをトビアスに伝えてください。ウェビナー作成をサポートします。"
+
+#: wi-prompter.php:10880 wi-prompter.php:10902
+msgid "Text"
+msgstr "テキスト"
+
+#: wi-prompter.php:360
+msgid ""
+"Text appears after you stop talking. Runs entirely on your device — nothing "
+"leaves your browser."
+msgstr "話し終わるとテキストが表示されます。すべてあなたの端末内で処理され、ブラウザから情報は送信されません。"
+
+#: wi-prompter.php:354
+msgid "Text appears while you talk. Free."
+msgstr "話している間にテキストが表示されます。無料です。"
+
+#: wi-prompter.php:1735
+msgid "Thai"
+msgstr "タイ語"
+
+#: wi-prompter.php:1000
+msgid "Thank you. Your feedback is on its way."
+msgstr "ありがとうございます。フィードバックは送信されました。"
+
+#: wi-prompter.php:618
+msgid ""
+"That address answers for {other}. We will still open {url}. Please check the "
+"address if that is not what you expected."
+msgstr "このアドレスは{other}に対応しています。{url}は引き続き開きます。予期しない場合はアドレスをご確認ください。"
+
+#: wi-prompter.php:341
+msgid "That did not come through clearly. Wrong listening language?"
+msgstr "うまく認識できませんでした。聞き取り言語が間違っていませんか？"
+
+#: wi-prompter.php:1054 wi-prompter.php:1095
+msgid "That did not work just now. Please try again in a moment."
+msgstr "今回はうまくいきませんでした。少し待ってからもう一度お試しください。"
+
+#: wi-prompter.php:1001
+msgid "That did not work, please try again."
+msgstr "うまくいきませんでした。もう一度お試しください。"
+
+#: wi-prompter.php:1085 wi-prompter.php:11018
+msgid "That did not work, unfortunately."
+msgstr "残念ながらうまくいきませんでした。"
+
+#: wi-prompter.php:419
+msgid "That does not look like a web address yet."
+msgstr "まだウェブアドレスの形式ではありません。"
+
+#: wi-prompter.php:609
+msgid ""
+"That does not look like a web address yet. Something like example.com is "
+"what I need."
+msgstr "まだウェブアドレスの形式ではありません。example.comのような形式が必要です。"
+
+#: wi-prompter.php:715
+msgid ""
+"That is a good start. Tell me honestly: what exactly does this text still "
+"need to become a 9 or a 10 for you?"
+msgstr "良いスタートです。正直に教えてください。このテキストがあなたにとって9や10になるには、具体的に何が必要ですか？"
+
+#: wi-prompter.php:1297
+msgid "That is enough for me"
+msgstr "それで十分です"
+
+#. %d is the largest number of pictures allowed in one message.
+#: wi-prompter.php:467
+msgid "That is enough pictures for one message — at most %d go along."
+msgstr "1回のメッセージで添付できる画像は最大%d枚です。"
+
+#: wi-prompter.php:711
+msgid "That is my answer"
+msgstr "これが私の回答です"
+
+#: wi-prompter.php:1034
+msgid ""
+"That is what this page writes: the title and the invitation texts. The "
+"webinar itself — the run of show, your offer, the registration page and the "
+"automatic mails — is built in WebinarIgnition, in your own WordPress. Your "
+"texts come along, you type nothing twice."
+msgstr ""
+"このページで作成するのはタイトルと招待文です。ウェビナー本体（進行、オファー、登録ページ、自動メール）は、あなたのWordPress内のWebinarIgnitionで構築されます。テキストも引き継がれるので、再入力は不要です。"
+
+#: wi-prompter.php:597
+msgid "That is WordPress with WebinarIgnition. Everything is ready."
+msgstr "WebinarIgnitionが有効なWordPressです。すべて準備完了です。"
+
+#: wi-prompter.php:598
+msgid ""
+"That is WordPress. WebinarIgnition is not on it yet, you install it there in "
+"a moment."
+msgstr "これはWordPressです。WebinarIgnitionはまだインストールされていませんが、すぐにインストールできます。"
+
+#: wi-prompter.php:13144
+msgid "That job is not known any more. Start the texts again."
+msgstr "その作業はもう認識されていません。テキストを最初から始めてください。"
+
+#: wi-prompter.php:11891 wi-prompter.php:11899
+msgid "That link has expired."
+msgstr "このリンクの有効期限が切れています。"
+
+#: wi-prompter.php:11864
+msgid "That link is not valid."
+msgstr "このリンクは無効です。"
+
+#: wi-prompter.php:1125
+msgid ""
+"That reply did not come through. Your text is still here, just send it again."
+msgstr "返信が届きませんでした。入力内容はまだ残っていますので、もう一度送信してください。"
+
+#: wi-prompter.php:263
+msgid ""
+"That took too long (for example because an attached document is very long). "
+"Please shorten it or try again in a moment."
+msgstr "時間がかかりすぎました（例えば添付されたドキュメントがとても長い場合など）。短くするか、少し待ってからもう一度お試しください。"
+
+#: wi-prompter.php:10140
+msgid "That writing job is no longer known. Start the texts again."
+msgstr "その書き込み作業はもう認識されていません。テキストを最初から始めてください。"
+
+#: wi-prompter.php:12131 wi-prompter.php:12667
+msgid "The AI relay is not available on this installation."
+msgstr "このインストールではAIリレーが利用できません。"
+
+#: wi-prompter.php:274
+msgid ""
+"The AI service did not return a result just now. Please try again in a "
+"moment."
+msgstr "AIサービスがちょうど結果を返しませんでした。少し待ってからもう一度お試しください。"
+
+#: wi-prompter.php:266
+msgid ""
+"The AI service is not reachable right now. Please try again in a few minutes."
+msgstr "AIサービスに今つながりません。数分後にもう一度お試しください。"
+
+#: wi-prompter.php:269
+msgid "The AI service rejected the request. Please try again in a moment."
+msgstr "AIサービスがリクエストを拒否しました。少し待ってからもう一度お試しください。"
+
+#: wi-prompter.php:10148 wi-prompter.php:13148
+msgid "The background writer could not be started. Please try again."
+msgstr "バックグラウンドライターを起動できませんでした。もう一度お試しください。"
+
+#: wi-prompter.php:817
+msgid "The button below connects and transfers your texts."
+msgstr "下のボタンで接続し、テキストを転送します。"
+
+#. 1: outage count, 2: human-readable date/time, 3: technical reason
+#: wi-prompter.php:15093
+#, php-format
+msgid ""
+"The check was unreachable %1$d time(s); the last was %2$s (%3$s). Messages "
+"went through anyway."
+msgstr "チェックに%1$d回アクセスできませんでした。最後は%2$s（%3$s）です。それでもメッセージは送信されました。"
+
+#: wi-prompter.php:662
+msgid "The day is clear now. What time does it start on \"{value}\"?"
+msgstr "日付は確定しました。「{value}」の開始時刻は何時ですか？"
+
+#: wi-prompter.php:1084
+msgid ""
+"The email is on its way to you. It contains your texts and your facts to "
+"reuse."
+msgstr "メールがあなたに向かっています。あなたの文章と再利用できる情報が含まれています。"
+
+#: wi-prompter.php:14925 wi-prompter.php:14954 wi-prompter.php:14959
+msgid "The file did not arrive. Please try again."
+msgstr "ファイルが届きませんでした。もう一度お試しください。"
+
+#. %d is the largest allowed file size in whole megabytes.
+#: wi-prompter.php:14948
+msgid "The file is too large. It may be at most %d MB."
+msgstr "ファイルが大きすぎます。最大で%d MBまでです。"
+
+#: wi-prompter.php:811
+msgid ""
+"The free plugin from wordpress.org. One click to install, one to activate."
+msgstr "wordpress.orgの無料プラグイン。インストールも有効化もワンクリックです。"
+
+#: wi-prompter.php:948
+msgid "The free version"
+msgstr "無料版"
+
+#: wi-prompter.php:951
+msgid ""
+"The free WebinarIgnition brings the assistant with it. Update it on the "
+"plugin page, then open the link again below."
+msgstr ""
+"無料版の WebinarIgnition にはアシスタントが含まれています。プラグインページで更新してから、下のリンクをもう一度開いてください。"
+
+#: wi-prompter.php:872
+msgid ""
+"The full version for 30 days. Payment details are asked for, and hosts who "
+"enter them get further with the plugin."
+msgstr "30日間のフルバージョンです。支払い情報の入力が求められ、入力したホストはさらに多くの機能を利用できます。"
+
+#: wi-prompter.php:886 wi-prompter.php:11648 wi-prompter.php:12823
+msgid ""
+"The handover could not be prepared just now. Please try again in a moment."
+msgstr "引き継ぎの準備ができませんでした。しばらくしてから再度お試しください。"
+
+#: wi-prompter.php:255 wi-prompter.php:1103
+msgid "The monthly AI quota is used up right now. Please try again later."
+msgstr "月間のAI利用枠が今ちょうど上限に達しています。しばらくしてからもう一度お試しください。"
+
+#: wi-prompter.php:272
+msgid ""
+"The request was too large (for example a very long document). Please shorten "
+"it."
+msgstr "リクエストが大きすぎました（例えばとても長いドキュメントなど）。短くしてください。"
+
+#: wi-prompter.php:935
+msgid "The same address as above"
+msgstr "上のアドレスと同じ"
+
+#: wi-prompter.php:1187
+msgid ""
+"The security check could not be completed in this browser, so nothing can be "
+"sent from here. Please reload the page, or open it in a different browser "
+"window."
+msgstr ""
+"このブラウザではセキュリティチェックが完了できなかったため、ここから送信できません。ページを再読み込みするか、別のブラウザウィンドウで開いてください。"
+
+#: wi-prompter.php:1174
+msgid ""
+"The security check is not finished yet. Please wait a moment and send again."
+msgstr "セキュリティチェックがまだ終わっていません。少々お待ちいただき、もう一度送信してください。"
+
+#: wi-prompter.php:1173
+msgid "The security check is still running. Please wait a short moment."
+msgstr "セキュリティチェックはまだ実行中です。少々お待ちください。"
+
+#: wi-prompter.php:1073
+msgid "The text is taking unusually long. Please try again in a moment."
+msgstr "テキスト生成に通常より時間がかかっています。少し時間を置いてから再度お試しください。"
+
+#: wi-prompter.php:5531 wi-prompter.php:9900 wi-prompter.php:10191
+#: wi-prompter.php:10329
+msgid "The WebinarIgnition AI agent is not available on this installation."
+msgstr "WebinarIgnitionのAIエージェントはこのインストールでは利用できません。"
+
+#: wi-prompter.php:12738
+msgid ""
+"The writer answered with its own notes instead of the finished texts, twice. "
+"Nothing is lost — say so plainly and offer to try again."
+msgstr "ライターが完成したテキストではなく、自身のメモを2回返答しました。何も失われていません。はっきり伝え、再試行を提案してください。"
+
+#: wi-prompter.php:942
+msgid ""
+"Then correct the address above — I check it, and then we open the link again."
+msgstr "では上のアドレスを修正してください — 確認してから、もう一度リンクを開きます。"
+
+#: wi-prompter.php:961
+msgid ""
+"Then everything looks right from here. Please open the link again below — "
+"sometimes the connection simply needed a moment."
+msgstr "ではこちらからは問題なさそうです。下のリンクをもう一度開いてください — 接続に少し時間がかかっただけかもしれません。"
+
+#: wi-prompter.php:952
+msgid ""
+"Then update WebinarIgnition once on the plugin page — that fixes it in most "
+"cases — and open the link again below."
+msgstr ""
+"ではプラグインページで WebinarIgnition を一度更新してください — ほとんどの場合これで直ります — "
+"その後、下のリンクをもう一度開いてください。"
+
+#: wi-prompter.php:1102 wi-prompter.php:5517 wi-prompter.php:9896
+#: wi-prompter.php:10131 wi-prompter.php:10188 wi-prompter.php:10326
+#: wi-prompter.php:10434 wi-prompter.php:10603 wi-prompter.php:10745
+#: wi-prompter.php:11040 wi-prompter.php:12092 wi-prompter.php:14921
+msgid ""
+"There are too many requests right now. Please try again in a few minutes."
+msgstr "今リクエストが多すぎます。数分後にもう一度お試しください。"
+
+#: wi-prompter.php:260
+msgid "There are too many requests right now. Please try again in a moment."
+msgstr "現在リクエストが多すぎます。少し時間を置いてから再度お試しください。"
+
+#: wi-prompter.php:10755
+msgid "There is no text to send yet."
+msgstr "まだ送信するテキストがありません。"
+
+#: wi-prompter.php:14988
+msgid "This file could not be opened — it looks damaged."
+msgstr "このファイルは開けません。破損しているようです。"
+
+#: wi-prompter.php:14997
+msgid ""
+"This file could not be read: it unpacks to far more than a document of this "
+"size should. Please try a different file."
+msgstr "このファイルは読み込めません。サイズに対して展開後のデータが大きすぎます。別のファイルをお試しください。"
+
+#: wi-prompter.php:884
+msgid ""
+"This link carries your webinar over once and stops working after 15 minutes."
+msgstr "このリンクはウェビナーを一度だけ引き継ぎ、15分後に無効になります。"
+
+#: wi-prompter.php:885
+msgid ""
+"This link carries your webinar over. It works for 7 days and more than once, "
+"so installing WebinarIgnition first is fine. You also get it by email."
+msgstr ""
+"このリンクでウェビナーを引き継げます。7日間有効で複数回利用できるので、先にWebinarIgnitionをインストールしても問題ありません。メールでもお送りします。"
+
+#: wi-prompter.php:1193
+msgid ""
+"This page was open for a long time, so the connection expired. Please reload "
+"the page. Your notes stay saved in your browser."
+msgstr "このページは長時間開かれていたため、接続が切れました。ページを再読み込みしてください。メモはブラウザに保存されています。"
+
+#: wi-prompter.php:14996
+msgid ""
+"This PDF could not be read: it unpacks to far more than a document of this "
+"size should. Please try a different file."
+msgstr "このPDFは読み込めませんでした。ファイルサイズに対して内容が多すぎます。別のファイルをお試しください。"
+
+#. %d is the largest allowed picture size in whole megabytes.
+#: wi-prompter.php:464
+msgid "This picture is too large. It may be at most %d MB."
+msgstr "画像が大きすぎます。最大で%d MBまでです。"
+
+#: wi-prompter.php:14985
+msgid "This server cannot open Office documents. A PDF or a text file works."
+msgstr "このサーバーではOfficeドキュメントを開けません。PDFまたはテキストファイルをご利用ください。"
+
+#: wi-prompter.php:10199
+msgid "This text type is not available for instant writing."
+msgstr "このテキストタイプは即時生成に対応していません。"
+
+#: wi-prompter.php:1165
+msgid ""
+"This tool is free. In return, we read along to improve it. We store nothing "
+"about your participants. Your email is only used to send you your texts and "
+"is never stored – unless you explicitly tick the box at the end to let us "
+"contact you."
+msgstr ""
+"このツールは無料です。その代わり、改善のため内容を確認しています。参加者に関する情報は保存しません。メールアドレスはテキスト送信のみに使用し、保存しません（最後にチェックを入れた場合のみご連絡します）。"
+
+#: wi-prompter.php:1142
+msgid ""
+"This tool was just updated. Please reload the page. Your notes stay saved in "
+"your browser."
+msgstr "このツールは更新されました。ページを再読み込みしてください。メモはブラウザに保存されています。"
+
+#: wi-prompter.php:735
+msgid ""
+"Those were your invitation texts. What is still missing is your registration "
+"page, your thank-you page and the reminder emails — should those also sound "
+"like you?"
+msgstr "これらはあなたの招待文です。まだ登録ページ、サンキューページ、リマインダーメールが残っています。これらもあなたらしい表現にしますか？"
+
+#: wi-prompter.php:743
+msgid "Three small details, and you stand out"
+msgstr "あと3つの小さな工夫で、あなたが際立ちます"
+
+#: wi-prompter.php:1231
+msgid "Time management for the self-employed"
+msgstr "個人事業主のための時間管理"
+
+#: wi-prompter.php:981
+msgid "Title"
+msgstr "タイトル"
+
+#: wi-prompter.php:693
+msgid "Title + first invitation"
+msgstr "タイトル＋最初の招待文"
+
+#: wi-prompter.php:470
+msgid ""
+"Together these pictures are too large to send. Please remove one first, or "
+"save them smaller."
+msgstr "画像の合計サイズが大きすぎて送信できません。1枚削除するか、サイズを小さくしてください。"
+
+#: wi-prompter.php:2174 wi-prompter.php:2227 wi-prompter.php:2250
+#: wi-prompter.php:11638 wi-prompter.php:11720 wi-prompter.php:11771
+#: wi-prompter.php:11876
+msgid "Too many requests. Please wait a moment."
+msgstr "リクエストが多すぎます。しばらくお待ちください。"
+
+#: wi-prompter.php:1022
+msgid ""
+"Topic, goal, audience, outline, offer, invitation texts, and your "
+"confirmation and reminder mail are all there. Nothing is missing — you can "
+"always refine it later."
+msgstr ""
+"テーマ、目標、対象者、流れ、オファー、招待文、そして確認メールとリマインダーメールがすべて揃いました。何も欠けていません — "
+"あとでいつでも仕上げ直せます。"
+
+#: wi-prompter.php:366
+msgid "Transcribing your speech…"
+msgstr "音声を文字起こし中…"
+
+#: wi-prompter.php:737
+msgid "Transfer and build the webinar"
+msgstr "転送してウェビナーを作成する"
+
+#: wi-prompter.php:1059
+msgid "Try again"
+msgstr "再試行"
+
+#: wi-prompter.php:1361 wi-prompter.php:1736
+msgid "Turkish"
+msgstr "トルコ語"
+
+#: wi-prompter.php:15078
+msgid "Turnstile Secret Key"
+msgstr "Turnstileシークレットキー"
+
+#: wi-prompter.php:15074
+msgid "Turnstile Site Key"
+msgstr "Turnstileサイトキー"
+
+#: wi-prompter.php:878
+msgid "Type the address of your WordPress site first, for example example.com"
+msgstr "まずWordPressサイトのアドレスを入力してください。例：example.com"
+
+#: wi-prompter.php:1362 wi-prompter.php:1737
+msgid "Ukrainian"
+msgstr "ウクライナ語"
+
+#: wi-prompter.php:628
+msgid ""
+"Under that address I get a 404 — is the address right? Even a small typo is "
+"enough."
+msgstr "そのアドレスで404が返されました。アドレスは正しいですか？小さなタイプミスでも影響します。"
+
+#: wi-prompter.php:424
+msgid "Undo the last question. Nothing you typed is lost."
+msgstr "最後の質問を取り消します。入力内容は失われません。"
+
+#: wi-prompter.php:960
+msgid ""
+"Update WebinarIgnition once on the plugin page, then open the link again "
+"below."
+msgstr "プラグインページで WebinarIgnition を一度更新してから、下のリンクをもう一度開いてください。"
+
+#: wi-prompter.php:1363 wi-prompter.php:1738
+msgid "Urdu"
+msgstr "ウルドゥー語"
+
+#: wi-prompter.php:1293
+msgid "Usable"
+msgstr "使える"
+
+#: wi-prompter.php:417
+msgid "Use this page"
+msgstr "このページを使用"
+
+#: wi-prompter.php:939
+msgid "Version is up to date"
+msgstr "バージョンは最新です"
+
+#: wi-prompter.php:1739
+msgid "Vietnamese"
+msgstr "ベトナム語"
+
+#: wi-prompter.php:10968
+msgid ""
+"Want it in your own WordPress without typing it again? Go back to the page "
+"and enter your WordPress address there. You then get a link that carries "
+"everything over by itself."
+msgstr ""
+"もう一度入力せずに自分のWordPressに反映したい場合は、ページに戻ってWordPressアドレスを入力してください。すべて自動で引き継ぐリンクが発行されます。"
+
+#: wi-prompter.php:613
+msgid "We will open {url}. That is the name your WordPress answers under."
+msgstr "{url}を開きます。これはWordPressが応答する名前です。"
+
+#: wi-prompter.php:353
+msgid "Web Speech (instant)"
+msgstr "Web Speech（即時）"
+
+#: wi-prompter.php:936
+msgid "WebinarIgnition is active"
+msgstr "WebinarIgnition は有効です"
+
+#: wi-prompter.php:1052
+msgid ""
+"WebinarIgnition is not on that site yet. Install it there first — it is free."
+" Your texts stay here, and the link in your email brings them over "
+"afterwards."
+msgstr ""
+"そのサイトにはまだWebinarIgnitionがインストールされていません。まずインストールしてください（無料です）。テキストはここに残り、メールのリンクで後から引き継げます。"
+
+#: wi-prompter.php:815
+msgid "WebinarIgnition is there — connect"
+msgstr "WebinarIgnitionが見つかりました。接続します。"
+
+#: wi-prompter.php:781
+msgid ""
+"WebinarIgnition runs inside WordPress, so you need a site first. The "
+"Personal plan is enough for that: it costs 48 € a year and lets you install "
+"plugins."
+msgstr ""
+"WebinarIgnitionはWordPress内で動作するため、まずサイトが必要です。Personalプランで十分です。年額48ユーロでプラグインのインストールが可能です。"
+
+#: wi-prompter.php:786
+msgid ""
+"WebinarIgnition runs inside WordPress. So the first step is a WordPress site "
+"— the cheapest paid plan is enough."
+msgstr "WebinarIgnitionはWordPress内で動作します。まずはWordPressサイトが必要です。最も安い有料プランで十分です。"
+
+#: wi-prompter.php:810
+msgid "WebinarIgnition — free"
+msgstr "WebinarIgnition — 無料"
+
+#: wi-prompter.php:888
+msgid "Welcome aboard. Now open your WordPress and your webinar comes along."
+msgstr "ようこそ。WordPressを開くと、ウェビナーも一緒に始まります。"
+
+#: wi-prompter.php:1242
+msgid "What can you do?"
+msgstr "何ができますか？"
+
+#: wi-prompter.php:1166
+msgid "What exactly happens"
+msgstr "具体的な流れ"
+
+#: wi-prompter.php:475
+msgid "What I have noted so far"
+msgstr "これまでにメモした内容"
+
+#: wi-prompter.php:837
+msgid ""
+"What is the address of your WordPress site, for example example.com? https:"
+"// and www. do not matter, a subfolder is fine — just not /wp-admin. If your "
+"site is password-protected or in maintenance mode right now, I cannot see it "
+"yet."
+msgstr ""
+"あなたのWordPressサイトのアドレスは何ですか？例：example.com。https://やwww."
+"は気にしません。サブフォルダも問題ありませんが、/wp-"
+"adminは除きます。サイトが現在パスワード保護されているかメンテナンスモードの場合、まだ確認できません。"
+
+#: wi-prompter.php:753
+msgid ""
+"What is the one concrete result your participants name when a friend asks "
+"whether it was worth it? A number, a feeling, a date."
+msgstr "参加者が「参加してよかった」と友人に聞かれたときに挙げる、具体的な成果は何ですか？数字、感情、日付など。"
+
+#: wi-prompter.php:756
+msgid ""
+"What is the one surprising sentence you open your webinar with, so everyone "
+"is hooked straight away?"
+msgstr "ウェビナーの冒頭で参加者を一気に引き込む、意外性のある一言は何ですか？"
+
+#: wi-prompter.php:585
+msgid "What matters to this person"
+msgstr "この人にとって重要なこと"
+
+#: wi-prompter.php:697
+msgid "What should I write for you first?"
+msgstr "最初に何を書きましょうか？"
+
+#: wi-prompter.php:392
+msgid "What should your webinar be about?"
+msgstr "ウェビナーのテーマは何にしますか？"
+
+#: wi-prompter.php:663
+msgid ""
+"What you have given me is enough to write the texts. If you go deeper, the "
+"texts become even more effective."
+msgstr "これだけであなたのテキストを書けます。もっと深く話していただければ、テキストはさらに響きます。"
+
+#: wi-prompter.php:513
+msgid "What your participants get"
+msgstr "参加者が得られること"
+
+#: wi-prompter.php:667
+msgid "WhatsApp"
+msgstr "WhatsApp"
+
+#: wi-prompter.php:1112
+msgid ""
+"When should it run? Pick the weekdays and the time — up to three blocks."
+msgstr "いつ実行しますか？曜日と時間を選んでください。最大3つまで設定可能です。"
+
+#: wi-prompter.php:795
+msgid ""
+"When your site is ready, paste its address above — we check it and take it "
+"from there."
+msgstr "サイトの準備ができたら、上にアドレスを貼り付けてください。確認して次に進みます。"
+
+#: wi-prompter.php:561
+msgid "Where your webinar will go live"
+msgstr "ウェビナーの配信先"
+
+#: wi-prompter.php:679
+msgid ""
+"Which channel would you like? Tell me its name — and if you like, the link "
+"to the channel page, then I will look at it and write the invitation for it."
+msgstr ""
+"どのチャンネルにしますか？名前を教えてください。よろしければチャンネルページのリンクも。そうすれば私が見て、そのチャンネル向けの招待文を書きます。"
+
+#: wi-prompter.php:947
+msgid "Which version is running there — the free one or Premium?"
+msgstr "そこではどのバージョンが動いていますか — 無料版ですか、Premium ですか？"
+
+#: wi-prompter.php:661
+msgid ""
+"Which year is \"{value}\"? Without it I could put your webinar a year off."
+msgstr "「{value}」は何年ですか？年が分からないとウェビナーの日付が1年ずれる可能性があります。"
+
+#: wi-prompter.php:579
+msgid "Who are you writing for?"
+msgstr "誰のために書いていますか？"
+
+#: wi-prompter.php:384
+msgid "Who is this webinar for?"
+msgstr "このウェビナーは誰のためのものですか？"
+
+#: wi-prompter.php:575
+msgid "Who you are writing for"
+msgstr "誰のために書いているか"
+
+#: wi-prompter.php:992
+msgid "Why are you leaving?"
+msgstr "なぜ離れますか？"
+
+#: wi-prompter.php:15023 wi-prompter.php:15024
+msgid "WI Prompter"
+msgstr "WIプロンプター"
+
+#. Name of the plugin
+msgid "WI Prompter · Version: 2.8.x · Text Domain: wi-prompter"
+msgstr "WI Prompter · バージョン: 2.8.x · テキストドメイン: wi-prompter"
+
+#: wi-prompter.php:15061
+msgid "WI Prompter — bot protection"
+msgstr "WIプロンプター　ボット対策"
+
+#: wi-prompter.php:10989
+msgid "WI Prompter: a visitor agreed to be contacted"
+msgstr "WI Prompter：訪問者が連絡を承諾しました"
+
+#: wi-prompter.php:808
+msgid "WordPress is there — WebinarIgnition is not yet"
+msgstr "WordPressはありますが、WebinarIgnitionはまだです"
+
+#: wi-prompter.php:787
+msgid "WordPress.com"
+msgstr "WordPress.com"
+
+#: wi-prompter.php:699
+msgid "Works for me"
+msgstr "これでいいです"
+
+#: wi-prompter.php:1080 wi-prompter.php:5544 wi-prompter.php:12138
+msgid "Write a short message first."
+msgstr "まず短いメッセージを書いてください。"
+
+#: wi-prompter.php:1008
+msgid "Write my texts"
+msgstr "文章を書いてもらう"
+
+#: wi-prompter.php:1240
+msgid "Write the texts"
+msgstr "テキストを書く"
+
+#: wi-prompter.php:1068
+msgid "Writing your text… about {n} seconds left"
+msgstr "テキストを作成中…残り約{n}秒"
+
+#: wi-prompter.php:908
+msgid "Yes, everything is there"
+msgstr "すべて揃っています"
+
+#: wi-prompter.php:823
+msgid "Yes, I have WordPress"
+msgstr "はい、WordPressを持っています"
+
+#: wi-prompter.php:944
+msgid "Yes, it is active"
+msgstr "はい、有効です"
+
+#: wi-prompter.php:954
+msgid "Yes, it is running"
+msgstr "はい、有効です"
+
+#: wi-prompter.php:1135
+msgid "Yes, rewrite them"
+msgstr "はい、書き直してください"
+
+#: wi-prompter.php:940
+msgid "Yes, the same one"
+msgstr "はい、同じです"
+
+#: wi-prompter.php:958
+msgid "Yes, up to date"
+msgstr "はい、最新です"
+
+#: wi-prompter.php:1130
+msgid "Yes, use your wording"
+msgstr "はい、あなたの表現を使ってください"
+
+#: wi-prompter.php:831
+msgid "Yes, WebinarIgnition is installed"
+msgstr "はい、WebinarIgnition はインストールされています"
+
+#: wi-prompter.php:1267
+msgid "Yes, WebinarIgnition may also reach out to me by email about this."
+msgstr "はい、WebinarIgnitionはこの件でメールで連絡してもかまいません。"
+
+#: wi-prompter.php:1002
+msgid "You"
+msgstr "あなた"
+
+#: wi-prompter.php:325
+#, php-format
+msgid "You are writing in %s — should the webinar be in %s, too?"
+msgstr "今は%sで書いていますね — ウェビナーも%sにしますか？"
+
+#: wi-prompter.php:1094
+msgid "You can finish the rest later on this page:"
+msgstr "後で続けたい場合は、招待文ツールをもう一度開いてください："
+
+#: wi-prompter.php:1134
+#, php-format
+msgid "You changed %1$s. Should I rewrite your finished texts with it?"
+msgstr "%1$sを変更しました。完成したテキストも書き直しましょうか？"
+
+#: wi-prompter.php:1290
+msgid "You picked this stage yourself. It will not change on its own anymore."
+msgstr "このレベルはご自身で選びました。もう自動では変わりません。"
+
+#: wi-prompter.php:1129
+#, php-format
+msgid ""
+"You wrote the %1$s yourself, so it stays. I would put it like this: %2$s"
+msgstr "%1$sはご自身で書いたのでそのままにします。私はこうします：%2$s"
+
+#: wi-prompter.php:1038
+msgid ""
+"Your browser blocked automatic copying. Please select the text below and "
+"copy it manually."
+msgstr "ブラウザが自動コピーをブロックしました。下のテキストを選択して手動でコピーしてください。"
+
+#: wi-prompter.php:723
+msgid ""
+"Your concept is ready, and you can go straight into building the webinar — "
+"further texts are then one button press away."
+msgstr "コンセプトが完成しました。すぐにウェビナー作成に進めます。追加のテキストもワンクリックで作成できます。"
+
+#: wi-prompter.php:1212
+msgid "Your conversation from before is still here."
+msgstr "以前の会話はまだここにあります。"
+
+#: wi-prompter.php:983
+msgid ""
+"Your finished invitation texts are safe in this browser for seven days. The "
+"only thing still missing is the step that makes them usable: hand them over "
+"to your own WebinarIgnition, and within a minute they become your "
+"registration page, your confirmation email and your live room."
+msgstr ""
+"完成した招待テキストはこのブラウザに7日間保存されます。あとは使えるようにするステップだけです。WebinarIgnitionに渡せば、1分以内に登録ページ、確認メール、ライブルームになります。"
+
+#: wi-prompter.php:1091
+msgid "Your finished texts"
+msgstr "完成した文章"
+
+#: wi-prompter.php:1041
+msgid "Your own WordPress address (optional, stays only in your browser)"
+msgstr "あなた自身のWordPressアドレス（任意、あなたのブラウザにのみ保存されます）"
+
+#: wi-prompter.php:627
+msgid ""
+"Your page is in maintenance or construction mode right now — I cannot see it."
+" Please switch that off for a moment and check again."
+msgstr "ページは現在メンテナンスまたは工事中モードです。確認できません。モードを一時解除して再度確認してください。"
+
+#: wi-prompter.php:626
+msgid ""
+"Your page is protected (password or login) — I cannot look inside. Please "
+"unlock it for a moment and check again."
+msgstr "ページは保護されています（パスワードまたはログイン）。中を確認できません。一時的に解除して再度確認してください。"
+
+#: wi-prompter.php:759
+msgid ""
+"Your participants have already seen ten other webinars. What do you have "
+"that the others do not?"
+msgstr "参加者はすでに他のウェビナーを10回見ています。あなたにしかないものは何ですか？"
+
+#: wi-prompter.php:712
+msgid "Your rating out of 10"
+msgstr "10点満点での評価"
+
+#: wi-prompter.php:1072
+msgid "Your text is being written… it will appear here shortly."
+msgstr "テキストを作成中です…まもなくここに表示されます。"
+
+#: wi-prompter.php:934
+msgid "Your texts arrived"
+msgstr "テキストは届いています"
+
+#: wi-prompter.php:867
+msgid ""
+"Your title and your invitation go straight into the assistant inside "
+"WebinarIgnition, so you do not type any of it a second time."
+msgstr "タイトルと招待文はそのままWebinarIgnitionのアシスタントに反映され、再入力の手間がありません。"
+
+#: wi-prompter.php:1033
+msgid "Your title and your invitations are ready."
+msgstr "タイトルと招待文が完成しました。"
+
+#: wi-prompter.php:337
+#, php-format
+msgid ""
+"Your webinar is in %1$s and your time zone is %2$s. Who is it for: the "
+"people where you are, or the people from the %1$s-speaking region? Tell me, "
+"and I aim the examples and the tone at them."
+msgstr ""
+"ウェビナーは%1$sにあり、タイムゾーンは%2$sです。対象はあなたのいる地域の人ですか、それとも%1$s語圏の人ですか？教えてください。例やトーンを合わせます。"
+
+#: wi-prompter.php:997
+msgid ""
+"Your whole conversation goes with your feedback, so we can see what went "
+"wrong."
+msgstr "会話全体がフィードバックと共に送信されるので、問題の原因を確認できます。"
+
+#: wi-prompter.php:875
+msgid "Your WordPress address"
+msgstr "WordPressアドレス"
+
+#: wi-prompter.php:1042
+msgid "yourdomain.com"
+msgstr "yourdomain.com"
+
+#: wi-prompter.php:674
+msgid "YouTube"
+msgstr "YouTube"
+
+#: wi-prompter.php:639
+msgid "{field} changed to: {value}"
+msgstr "{field}を次に変更：{value}"
+
+#: wi-prompter.php:640
+msgid "{field} cleared"
+msgstr "{field}を削除"
+
+#: wi-prompter.php:1216
+msgid "{n} more questions, then I will write your texts."
+msgstr "あと{n}問で、あなたの文章を書きます。"

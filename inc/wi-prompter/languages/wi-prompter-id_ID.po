@@ -1,0 +1,2366 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: WI Prompter 2.7.19\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-07-31 00:00+0000\n"
+"PO-Revision-Date: 2026-11-26 13:00+0000\n"
+"Last-Translator: \n"
+"Language-Team: WebinarIgnition\n"
+"Language: id_ID\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Domain: wi-prompter\n"
+"X-Generator: Loco https://localise.biz/\n"
+"X-Loco-Version: 2.8.10; wp-7.2-RC3; php-8.4.28\n"
+"X-Loco-Template: languages/wi-prompter.pot\n"
+"X-Loco-Template-Mode: POT"
+
+#: wi-prompter.php:540
+msgid "(recognised from your device)"
+msgstr "(terdeteksi dari perangkat Anda)"
+
+#: wi-prompter.php:541
+msgid "(recognised from your text)"
+msgstr "(terdeteksi dari teks Anda)"
+
+#: wi-prompter.php:871
+msgid "30 days of everything"
+msgstr "30 hari akses penuh"
+
+#: wi-prompter.php:318
+msgid ""
+"<p>The AI chat that walks you through the process until your webinar funnel "
+"hits 100%, helping you build each step along the way. Whether you need to "
+"uncover hidden leads, find the right words, or feel overwhelmed by the "
+"technology, Tobias AI guides you through it all.</p><p>Finish your content "
+"here, send it to WordPress with one click, and start inviting your audience "
+"right away.</p>"
+msgstr ""
+"<p>Chat AI yang membimbing Anda melalui proses hingga funnel webinar Anda "
+"mencapai 100%, membantu membangun setiap langkah sepanjang jalan. Apakah "
+"Anda perlu menemukan prospek tersembunyi, mencari kata yang tepat, atau "
+"merasa kewalahan dengan teknologi, Tobias AI akan membimbing Anda melalui "
+"semuanya.</p><p>Selesaikan konten Anda di sini, kirim ke WordPress dengan "
+"satu klik, dan mulai undang audiens Anda segera.</p>"
+
+#: wi-prompter.php:1264
+msgid ""
+"<ul><li>Answer your questions about WebinarIgnition.</li><li>Have topics and "
+"invitation texts written for you.</li><li>Help you with the technical "
+"WordPress setup — together with your website.</li></ul>"
+msgstr ""
+"<ul><li>Menjawab pertanyaan Anda tentang WebinarIgnition.</li><li>Membuat "
+"topik dan teks undangan untuk Anda.</li><li>Membantu Anda dengan pengaturan "
+"teknis WordPress — bersama dengan situs web Anda.</li></ul>"
+
+#: wi-prompter.php:800
+msgid ""
+"A free test WordPress in seconds — no signup, ready right away. Enough to "
+"try WebinarIgnition with your texts."
+msgstr ""
+"WordPress uji coba gratis dalam hitungan detik — tanpa pendaftaran, langsung "
+"siap. Cukup untuk mencoba WebinarIgnition dengan teks Anda."
+
+#: wi-prompter.php:806
+msgid ""
+"A free test WordPress in seconds — no signup, WebinarIgnition already "
+"installed. It runs for a few days, but you can turn it into a permanent site "
+"at any time."
+msgstr ""
+"WordPress uji coba gratis dalam hitungan detik — tanpa pendaftaran, "
+"WebinarIgnition sudah terpasang. Berjalan selama beberapa hari, tapi Anda "
+"bisa mengubahnya menjadi situs permanen kapan saja."
+
+#: wi-prompter.php:665
+msgid "A friend"
+msgstr "Seorang teman"
+
+#: wi-prompter.php:15068
+msgid ""
+"A key is already set in wp-config.php for this site — it is used instead of "
+"the fields below, which stay disabled."
+msgstr ""
+"Kunci sudah diatur di wp-config.php untuk situs ini. Kunci tersebut "
+"digunakan sebagai pengganti kolom di bawah, yang tetap dinonaktifkan."
+
+#: wi-prompter.php:788
+msgid ""
+"A managed WordPress site. Create it here, then come back and paste its "
+"address above."
+msgstr ""
+"Situs WordPress yang dikelola. Buat di sini, lalu kembali dan tempelkan "
+"alamatnya di atas."
+
+#: wi-prompter.php:793
+msgid ""
+"A managed, permanent WordPress site. Create it here, then come back and "
+"paste its address above."
+msgstr ""
+"Situs WordPress permanen yang dikelola. Buat di sini, lalu kembali dan "
+"tempelkan alamatnya di atas."
+
+#: wi-prompter.php:556
+msgid "A text of yours, so I can match your tone"
+msgstr "Sebuah teks darimu, agar saya bisa menangkap gaya bahasamu"
+
+#. 1: visitor email address, 2: webinar topic
+#: wi-prompter.php:10992
+#, php-format
+msgid ""
+"A visitor of the invitation-text tool agreed to be contacted about "
+"WebinarIgnition.\n"
+"\n"
+"Their email: %1$s\n"
+"Topic: %2$s"
+msgstr ""
+"Seorang pengunjung alat teks undangan setuju untuk dihubungi mengenai "
+"WebinarIgnition.\n"
+"\n"
+"Emailnya: %1$s\n"
+"Topik: %2$s"
+
+#: wi-prompter.php:415
+msgid "Add a web address"
+msgstr "Tambahkan alamat web"
+
+#: wi-prompter.php:1113
+msgid "Add another time"
+msgstr "Tambahkan waktu lain"
+
+#: wi-prompter.php:1342 wi-prompter.php:1707
+msgid "Afrikaans"
+msgstr "Afrikaans"
+
+#: wi-prompter.php:1310
+#, php-format
+msgid "Agent %s"
+msgstr "Agen %s"
+
+#: wi-prompter.php:685
+msgid "All invitations at once"
+msgstr "Semua undangan sekaligus"
+
+#: wi-prompter.php:874
+msgid "Already running WordPress with WebinarIgnition?"
+msgstr "Sudah menjalankan WordPress dengan WebinarIgnition?"
+
+#: wi-prompter.php:736
+msgid ""
+"And the best part: you get 30 days of everything in WebinarIgnition — you "
+"have not touched a single technical setting and your webinar is still ready "
+"in one go."
+msgstr ""
+"Dan bagian terbaiknya: Anda mendapatkan 30 hari penuh fitur WebinarIgnition "
+"— Anda belum menyentuh satu pengaturan teknis pun dan webinar Anda sudah "
+"siap sekaligus."
+
+#: wi-prompter.php:678
+msgid "Another channel"
+msgstr "Kanal lain"
+
+#: wi-prompter.php:995
+msgid "Another reason"
+msgstr "Alasan lain"
+
+#: wi-prompter.php:705
+msgid "Another text (a different sort)"
+msgstr "Teks lain (jenis berbeda)"
+
+#: wi-prompter.php:704
+msgid "Another text?"
+msgstr "Teks lain?"
+
+#: wi-prompter.php:996
+msgid "Anything else you want to tell us (optional)"
+msgstr "Ada hal lain yang ingin Anda sampaikan (opsional)"
+
+#: wi-prompter.php:1708
+msgid "Arabic"
+msgstr "Arab"
+
+#: wi-prompter.php:907
+msgid "Are your texts showing up over there now?"
+msgstr "Apakah teks Anda sudah muncul di sana sekarang?"
+
+#: wi-prompter.php:1003
+msgid "Assistant"
+msgstr "Asisten"
+
+#: wi-prompter.php:445
+msgid "Attach a file"
+msgstr "Lampirkan file"
+
+#: wi-prompter.php:444
+msgid "Attach a file — your offer, a description, slides or a spreadsheet"
+msgstr "Lampirkan file: penawaran Anda, deskripsi, slide, atau spreadsheet"
+
+#: wi-prompter.php:436
+msgid "Attach a PDF (e.g. your offer or a description)"
+msgstr "Lampirkan PDF (misalnya penawaranmu atau sebuah deskripsi)"
+
+#: wi-prompter.php:437
+msgid "Attach PDF"
+msgstr "Lampirkan PDF"
+
+#: wi-prompter.php:348
+msgid "Auto"
+msgstr "Otomatis"
+
+#: wi-prompter.php:352
+#, php-format
+msgid "Auto (%s)"
+msgstr "Otomatis (%s)"
+
+#: wi-prompter.php:1111
+msgid "Automatically — a recording runs at set times"
+msgstr "Otomatis — rekaman berjalan pada waktu yang ditentukan"
+
+#: wi-prompter.php:1285
+msgid "Barometer:"
+msgstr "Barometer:"
+
+#: wi-prompter.php:1278
+msgid "Barometer: How much do your texts already sound like you?"
+msgstr "Barometer: seberapa mirip suara teks-teksmu dengan gaya bicaramu?"
+
+#: wi-prompter.php:1286
+msgid ""
+"Barometer: How much do your texts already sound like you? I estimate this "
+"automatically. If you see it differently, just pick a stage yourself. Then "
+"your judgment counts."
+msgstr ""
+"Barometer: Seberapa mirip teks Anda dengan gaya Anda? Saya memperkirakannya "
+"secara otomatis. Jika Anda melihatnya berbeda, pilih tahap sendiri. Maka "
+"penilaian Anda yang dihitung."
+
+#: wi-prompter.php:758
+msgid "Becomes the first line of your webinar script."
+msgstr "Menjadi baris pertama skrip webinar Anda."
+
+#: wi-prompter.php:755
+msgid "Becomes the promise on your registration page."
+msgstr "Menjadi janji di halaman pendaftaran Anda."
+
+#: wi-prompter.php:761
+msgid "Becomes your argument on the page and in the offer."
+msgstr "Menjadi argumen Anda di halaman dan dalam penawaran."
+
+#: wi-prompter.php:387
+msgid "Both"
+msgstr "Keduanya"
+
+#: wi-prompter.php:1343 wi-prompter.php:1709
+msgid "Bulgarian"
+msgstr "Bulgaria"
+
+#: wi-prompter.php:1710
+msgid "Catalan"
+msgstr "Katalan"
+
+#: wi-prompter.php:700
+msgid "Change it"
+msgstr "Ubah"
+
+#: wi-prompter.php:838
+msgid "Check"
+msgstr "Periksa"
+
+#: wi-prompter.php:839
+msgid "Checking your site …"
+msgstr "Memeriksa situs Anda …"
+
+#: wi-prompter.php:1364 wi-prompter.php:1740
+msgid "Chinese"
+msgstr "Cina"
+
+#: wi-prompter.php:388
+msgid "Client's topic"
+msgstr "Topik klien"
+
+#: wi-prompter.php:986
+msgid "Close this note"
+msgstr "Tutup catatan ini"
+
+#: wi-prompter.php:15063
+msgid ""
+"Cloudflare Turnstile checks each visitor once, invisibly, before their first "
+"message on this page. Without keys the page keeps working exactly as before, "
+"just with a stricter message limit."
+msgstr ""
+"Cloudflare Turnstile memeriksa setiap pengunjung sekali, secara tak terlihat,"
+" sebelum pesan pertama mereka di halaman ini. Tanpa kunci, halaman tetap "
+"berjalan seperti biasa, hanya dengan batas pesan yang lebih ketat."
+
+#: wi-prompter.php:491
+msgid "Confirm all"
+msgstr "Konfirmasi semua"
+
+#: wi-prompter.php:1171
+msgid "Consent given – revoke anytime."
+msgstr "Persetujuan diberikan, bisa dicabut kapan saja."
+
+#: wi-prompter.php:1114 wi-prompter.php:1117
+msgid "Continue"
+msgstr "Lanjutkan"
+
+#: wi-prompter.php:724
+msgid "Continue to building the webinar"
+msgstr "Lanjutkan ke pembuatan webinar"
+
+#: wi-prompter.php:1037
+msgid "Copied."
+msgstr "Tersalin."
+
+#: wi-prompter.php:1036
+msgid "Copy text"
+msgstr "Salin teks"
+
+#: wi-prompter.php:851
+msgid "Correct the address"
+msgstr "Perbaiki alamat"
+
+#: wi-prompter.php:403
+msgid "Create a new webinar"
+msgstr "Buat webinar baru"
+
+#: wi-prompter.php:794
+msgid "Create your WordPress site"
+msgstr "Buat situs WordPress Anda"
+
+#: wi-prompter.php:1350 wi-prompter.php:1721
+msgid "Croatian"
+msgstr "Kroasia"
+
+#: wi-prompter.php:1711
+msgid "Czech"
+msgstr "Ceko"
+
+#: wi-prompter.php:1712
+msgid "Danish"
+msgstr "Denmark"
+
+#: wi-prompter.php:426
+msgid "Dictate"
+msgstr "Dikte"
+
+#: wi-prompter.php:347
+msgid "Dictate with"
+msgstr "Dikte dengan"
+
+#: wi-prompter.php:382
+msgid ""
+"Dictation is not available in this mobile browser. Try Chrome on Android, or "
+"Safari on iPhone."
+msgstr ""
+"Dikte tidak tersedia di browser seluler ini. Coba Chrome di Android, atau "
+"Safari di iPhone."
+
+#: wi-prompter.php:344
+msgid "Dictation method and language"
+msgstr "Metode dan bahasa dikte"
+
+#: wi-prompter.php:822
+msgid "Do you already have a WordPress site?"
+msgstr "Apakah Anda sudah memiliki situs WordPress?"
+
+#: wi-prompter.php:644
+msgid ""
+"Does not look like a date or time yet. That is fine, just checking with you."
+msgstr ""
+"Belum terlihat seperti tanggal atau waktu. Tidak apa-apa, ini hanya "
+"pemberitahuan."
+
+#: wi-prompter.php:645
+msgid ""
+"Does not look like a number of minutes yet. That is fine, just checking with "
+"you."
+msgstr ""
+"Belum terlihat seperti jumlah menit. Tidak apa-apa, ini hanya pemberitahuan."
+
+#: wi-prompter.php:698
+msgid "Does this fit?"
+msgstr "Apakah ini cocok?"
+
+#: wi-prompter.php:840
+msgid "Done — check again"
+msgstr "Selesai — periksa lagi"
+
+#: wi-prompter.php:490
+msgid "Done — close this task"
+msgstr "Selesai — tutup tugas ini"
+
+#: wi-prompter.php:825
+msgid "Done — I have WordPress now"
+msgstr "Selesai — saya sudah punya WordPress sekarang"
+
+#: wi-prompter.php:1015
+msgid "Done. Your webinar now stands on content, too."
+msgstr "Selesai. Webinarmu sekarang juga sudah punya isi."
+
+#: wi-prompter.php:812
+msgid "Download / activate WebinarIgnition"
+msgstr "Unduh / aktifkan WebinarIgnition"
+
+#: wi-prompter.php:1356 wi-prompter.php:1728
+msgid "Dutch"
+msgstr "Belanda"
+
+#: wi-prompter.php:760
+msgid "e.g. 400 real cases from my own practice, no theory"
+msgstr "misal: 400 kasus nyata dari praktik saya sendiri, tanpa teori"
+
+#: wi-prompter.php:757
+msgid "e.g. Everything you were taught about follow-ups is wrong."
+msgstr "misal: Semua yang diajarkan tentang follow-up itu salah."
+
+#: wi-prompter.php:754
+msgid "e.g. I finally sleep through the night again"
+msgstr "misal: Saya akhirnya bisa tidur nyenyak lagi"
+
+#: wi-prompter.php:395
+msgid "e.g. I want to show people how to finally sleep well again"
+msgstr ""
+"misalnya Saya ingin menunjukkan cara agar orang bisa tidur nyenyak lagi"
+
+#: wi-prompter.php:633
+msgid "Edit"
+msgstr "Ubah"
+
+#: wi-prompter.php:1082
+msgid "Email to send your texts to"
+msgstr "Email untuk mengirimkan teks Anda"
+
+#: wi-prompter.php:1346 wi-prompter.php:1715
+msgid "English"
+msgstr "Inggris"
+
+#: wi-prompter.php:982
+msgid ""
+"Everything above is safe in this browser for seven days. What you would lose "
+"right now is the momentum: the finished title and your invitation texts are "
+"only minutes away, and without them none of this becomes a webinar that "
+"people can register for."
+msgstr ""
+"Semua di atas tersimpan aman di browser ini selama tujuh hari. Yang akan "
+"hilang sekarang adalah momentum: judul selesai dan teks undangan Anda hanya "
+"beberapa menit lagi, dan tanpa itu tidak akan menjadi webinar yang bisa "
+"didaftarkan orang."
+
+#: wi-prompter.php:684
+msgid "Everything at once"
+msgstr "Semuanya sekaligus"
+
+#: wi-prompter.php:816
+msgid ""
+"Everything is ready. Connect this page to your WordPress and your texts go "
+"straight into the assistant there."
+msgstr ""
+"Semua sudah siap. Hubungkan halaman ini ke WordPress Anda dan teks Anda "
+"langsung masuk ke asisten di sana."
+
+#: wi-prompter.php:710
+msgid "Exactly right"
+msgstr "Tepat sekali"
+
+#: wi-prompter.php:876
+msgid "example.com"
+msgstr "example.com"
+
+#: wi-prompter.php:363
+msgid "External"
+msgstr "Eksternal"
+
+#: wi-prompter.php:666
+msgid "Facebook"
+msgstr "Facebook"
+
+#: wi-prompter.php:447
+msgid "File read. The content is used for the chat."
+msgstr "File dibaca. Kontennya digunakan untuk chat."
+
+#: wi-prompter.php:1239
+msgid "Find a topic"
+msgstr "Temukan topik"
+
+#: wi-prompter.php:1066
+msgid "Finding good angles…"
+msgstr "Mencari sudut yang bagus…"
+
+#: wi-prompter.php:1717
+msgid "Finnish"
+msgstr "Finlandia"
+
+#: wi-prompter.php:1200
+msgid "Focus mode: only the two working columns"
+msgstr "Mode fokus: hanya dua kolom kerja"
+
+#: wi-prompter.php:386
+msgid "For a client"
+msgstr "Untuk klien"
+
+#: wi-prompter.php:1292
+msgid "Foundation"
+msgstr "Dasar"
+
+#: wi-prompter.php:868
+msgid "Free access"
+msgstr "Akses gratis"
+
+#: wi-prompter.php:937
+msgid "Free or Premium"
+msgstr "Gratis atau Premium"
+
+#: wi-prompter.php:1348 wi-prompter.php:1718
+msgid "French"
+msgstr "Prancis"
+
+#: wi-prompter.php:1344 wi-prompter.php:1713
+msgid "German"
+msgstr "Jerman"
+
+#: wi-prompter.php:870
+msgid "Get free access"
+msgstr "Dapatkan akses gratis"
+
+#: wi-prompter.php:15064
+msgid "Get free keys from Cloudflare"
+msgstr "Dapatkan kunci gratis dari Cloudflare"
+
+#: wi-prompter.php:414
+msgid "Give me a web address I can look at"
+msgstr "Berikan saya alamat web yang bisa saya lihat"
+
+#: wi-prompter.php:858
+msgid "Golden buzzer"
+msgstr "Golden buzzer"
+
+#: wi-prompter.php:10971
+msgid "Good luck with your webinar!"
+msgstr "Semoga sukses dengan webinarmu!"
+
+#: wi-prompter.php:722
+msgid "Great — the text works."
+msgstr "Bagus. Teksnya sudah sesuai."
+
+#: wi-prompter.php:1345 wi-prompter.php:1714
+msgid "Greek"
+msgstr "Yunani"
+
+#: wi-prompter.php:927
+msgid ""
+"Has your licence run out? Then the paid version cannot update. Switch it off "
+"over there and activate the free WebinarIgnition instead: it is up to date "
+"and brings the assistant with it. Your paid features rest until the licence "
+"runs again, the assistant and this handover work."
+msgstr ""
+"Lisensi Anda sudah habis? Maka versi berbayar tidak bisa diperbarui. "
+"Nonaktifkan di sana dan aktifkan WebinarIgnition gratis sebagai gantinya: "
+"sudah terbaru dan sudah termasuk asisten. Fitur berbayar Anda akan berhenti "
+"sementara hingga lisensi aktif kembali, asisten dan proses ini tetap "
+"berjalan."
+
+#: wi-prompter.php:1719
+msgid "Hebrew"
+msgstr "Ibrani"
+
+#: wi-prompter.php:1229
+msgid "Helping women become more visible at work"
+msgstr "Membantu perempuan menjadi lebih terlihat di tempat kerja"
+
+#: wi-prompter.php:1092
+msgid "here are your finished texts for your webinar."
+msgstr "ini teks jadimu untuk webinarmu."
+
+#: wi-prompter.php:418
+#, php-format
+msgid "Here is a page you can look at: %s"
+msgstr "Berikut halaman yang bisa Anda lihat: %s"
+
+#: wi-prompter.php:719
+msgid "Here is the reworked version. How does it read now?"
+msgstr "Berikut versi yang telah diperbarui. Bagaimana menurut Anda sekarang?"
+
+#: wi-prompter.php:708
+msgid ""
+"Here is your invitation text. Reading it: how strongly does it speak to you, "
+"on a scale of 1 to 10?"
+msgstr ""
+"Berikut teks undangan Anda. Setelah membaca: seberapa kuat teks ini "
+"berbicara kepada Anda, dalam skala 1 sampai 10?"
+
+#: wi-prompter.php:10868
+msgid "Hi,"
+msgstr "Hai,"
+
+#: wi-prompter.php:503
+msgid "Hide empty fields"
+msgstr "Sembunyikan kolom kosong"
+
+#: wi-prompter.php:966
+msgid "Hide the texts"
+msgstr "Sembunyikan teks"
+
+#: wi-prompter.php:1349 wi-prompter.php:1720
+msgid "Hindi"
+msgstr "Hindi"
+
+#: wi-prompter.php:1109
+msgid "How should your webinar run?"
+msgstr "Bagaimana webinar Anda akan dijalankan?"
+
+#: wi-prompter.php:416
+msgid "https://…"
+msgstr "https://…"
+
+#: wi-prompter.php:1351 wi-prompter.php:1722
+msgid "Hungarian"
+msgstr "Hungaria"
+
+#: wi-prompter.php:1167
+msgid "I agree that my anonymous conversation is used to improve the tool."
+msgstr ""
+"Saya setuju percakapan anonim saya digunakan untuk menyempurnakan alat ini."
+
+#: wi-prompter.php:406
+msgid "I already have a webinar and want to make it better."
+msgstr "Saya sudah punya webinar dan ingin meningkatkannya."
+
+#: wi-prompter.php:950
+msgid "I am not sure"
+msgstr "Saya tidak yakin"
+
+#: wi-prompter.php:769
+msgid "I am ready — please ask me the first of the three bonus questions."
+msgstr ""
+"Saya siap — silakan tanyakan pertanyaan bonus pertama dari tiga pertanyaan."
+
+#: wi-prompter.php:1226
+msgid "I am writing your texts now…"
+msgstr "Saya sedang menulis teks Anda…"
+
+#: wi-prompter.php:1225
+msgid "I am writing your title and your first invitation now…"
+msgstr "Saya sedang menulis judul dan undangan pertama Anda…"
+
+#: wi-prompter.php:465
+msgid ""
+"I can look at PNG, JPEG, WebP and GIF pictures. Other picture formats do not "
+"work yet — a screenshot of it does."
+msgstr ""
+"Saya bisa melihat gambar PNG, JPEG, WebP, dan GIF. Format gambar lain belum "
+"didukung, tapi screenshot-nya bisa."
+
+#: wi-prompter.php:660
+msgid "I can see the time in \"{value}\", but not the day. Which day is it?"
+msgstr ""
+"Saya bisa melihat waktu di \"{value}\", tapi tidak harinya. Hari apa itu?"
+
+#: wi-prompter.php:659
+msgid ""
+"I cannot read \"{value}\" as a date. When does it start? A day, a month, a "
+"year and the time."
+msgstr ""
+"Saya tidak bisa membaca \"{value}\" sebagai tanggal. Kapan mulai? Mohon "
+"sebutkan hari, bulan, tahun, dan jamnya."
+
+#: wi-prompter.php:457
+msgid ""
+"I cannot read pictures yet, only text. Please copy the text out of the "
+"picture into the chat — then it is in."
+msgstr ""
+"Saya belum bisa membaca gambar, hanya teks. Silakan salin teks dari gambar "
+"ke chat — maka akan terbaca."
+
+#: wi-prompter.php:448
+msgid ""
+"I cannot read this kind of file yet. These work: PDF, Word, PowerPoint, "
+"Excel, OpenDocument, CSV, plain text, Markdown, RTF and HTML."
+msgstr ""
+"Saya belum bisa membaca jenis file ini. File yang didukung: PDF, Word, "
+"PowerPoint, Excel, OpenDocument, CSV, teks biasa, Markdown, RTF, dan HTML."
+
+#: wi-prompter.php:608
+msgid ""
+"I cannot see your site from here. That is normal for internal sites, and "
+"your link still works."
+msgstr ""
+"Saya tidak bisa melihat situs Anda dari sini. Itu normal untuk situs "
+"internal, dan tautan Anda tetap berfungsi."
+
+#: wi-prompter.php:606
+msgid ""
+"I could not tell for sure from here that it is WordPress. That happens, for "
+"example, behind a bot or protection screen. If it is WordPress, we just "
+"carry on."
+msgstr ""
+"Saya tidak bisa memastikan dari sini apakah itu WordPress. Hal ini bisa "
+"terjadi, misalnya, di balik layar bot atau perlindungan. Jika itu WordPress, "
+"kami akan melanjutkan."
+
+#: wi-prompter.php:850
+msgid ""
+"I could not tell for sure whether WordPress is behind {url}. That can happen "
+"behind a bot or protection screen. If it is WordPress, we just carry on."
+msgstr ""
+"Saya tidak bisa memastikan apakah WordPress ada di balik {url}. Hal ini bisa "
+"terjadi di balik layar bot atau perlindungan. Jika itu WordPress, kami akan "
+"melanjutkan."
+
+#: wi-prompter.php:1289
+msgid ""
+"I estimate this automatically. If you see it differently, just pick a stage "
+"yourself. Then your judgment counts."
+msgstr ""
+"Saya perkirakan ini secara otomatis. Kalau kamu berpendapat lain, tinggal "
+"pilih sendiri tingkatannya. Maka penilaianmu yang berlaku."
+
+#: wi-prompter.php:411
+msgid ""
+"I have no idea which webinar I should run. Please ask me a few questions."
+msgstr ""
+"Saya tidak tahu webinar mana yang sebaiknya dijalankan. Mohon ajukan "
+"beberapa pertanyaan."
+
+#: wi-prompter.php:410
+msgid "I have no idea which webinar to run"
+msgstr "Saya tidak tahu webinar mana yang harus dijalankan"
+
+#: wi-prompter.php:852
+msgid "I need a site first"
+msgstr "Saya perlu situs terlebih dahulu"
+
+#: wi-prompter.php:9949 wi-prompter.php:12481
+msgid ""
+"I no longer have the earlier text in front of me. Please create it once more."
+msgstr "Saya tidak lagi memiliki teks sebelumnya. Mohon buatkan lagi."
+
+#: wi-prompter.php:956
+msgid "I use the free version"
+msgstr "Saya memakai versi gratis"
+
+#: wi-prompter.php:405
+msgid "I want to create a new webinar."
+msgstr "Saya ingin membuat webinar baru."
+
+#: wi-prompter.php:1261
+msgid "I want to implement my webinar technically in WordPress."
+msgstr ""
+"Saya ingin mengimplementasikan webinar saya secara teknis di WordPress."
+
+#: wi-prompter.php:1256
+msgid "I wrote it below"
+msgstr "Saya sudah menulisnya di bawah"
+
+#: wi-prompter.php:365
+msgid "I'm listening. When you stop, I'll write everything down."
+msgstr "Saya mendengarkan. Saat Anda berhenti, saya akan menuliskan semuanya."
+
+#: wi-prompter.php:921
+msgid ""
+"If something is missing over there or looks unclear, just come back here."
+msgstr ""
+"Jika ada yang kurang atau terlihat tidak jelas di sana, silakan kembali ke "
+"sini."
+
+#: wi-prompter.php:15066
+msgid ""
+"If the check itself cannot be reached, messages still go through — it never "
+"locks out real visitors, it only stops answering bots."
+msgstr ""
+"Jika pemeriksaan tidak dapat dijangkau, pesan tetap terkirim. Tidak akan "
+"memblokir pengunjung asli, hanya menghentikan bot."
+
+#: wi-prompter.php:404
+msgid "Improve one I already have"
+msgstr "Tingkatkan yang sudah ada"
+
+#: wi-prompter.php:1352 wi-prompter.php:1723
+msgid "Indonesian"
+msgstr "Indonesia"
+
+#: wi-prompter.php:671
+msgid "Instagram"
+msgstr "Instagram"
+
+#: wi-prompter.php:814
+msgid ""
+"Install and activate it there, then paste the address above again — we take "
+"it from there."
+msgstr ""
+"Pasang dan aktifkan di sana, lalu tempelkan alamat di atas lagi — kami akan "
+"melanjutkan dari situ."
+
+#: wi-prompter.php:809
+msgid ""
+"Install the free WebinarIgnition plugin there, activate it, and come back. "
+"Your texts stay here in the meantime."
+msgstr ""
+"Pasang plugin WebinarIgnition gratis di sana, aktifkan, lalu kembali ke sini."
+" Teks Anda akan tetap ada di sini sementara waktu."
+
+#: wi-prompter.php:1051
+msgid "Install WebinarIgnition in your WordPress"
+msgstr "Pasang WebinarIgnition di WordPress Anda"
+
+#: wi-prompter.php:813
+msgid ""
+"Installed it? Paste the address above again — we connect and send your "
+"webinar over."
+msgstr ""
+"Sudah dipasang? Tempelkan alamat di atas lagi — kami akan menghubungkan dan "
+"mengirim webinar Anda."
+
+#: wi-prompter.php:1197
+msgid "Interface language"
+msgstr "Bahasa antarmuka"
+
+#: wi-prompter.php:581
+msgid "Invented"
+msgstr "Ditemukan"
+
+#: wi-prompter.php:495
+msgid "Invitation texts"
+msgstr "Teks undangan"
+
+#: wi-prompter.php:923
+msgid "Is the address in the field the same WordPress you have open?"
+msgstr "Apakah alamat di kolom sama dengan WordPress yang sedang Anda buka?"
+
+#: wi-prompter.php:943
+msgid "Is WebinarIgnition active there?"
+msgstr "Apakah WebinarIgnition aktif di sana?"
+
+#: wi-prompter.php:830
+msgid "Is WebinarIgnition already installed on it?"
+msgstr "Apakah WebinarIgnition sudah terpasang di dalamnya?"
+
+#: wi-prompter.php:957
+msgid "Is WebinarIgnition there up to date?"
+msgstr "Apakah WebinarIgnition di sana sudah terbaru?"
+
+#: wi-prompter.php:953
+msgid "Is your licence still running?"
+msgstr "Apakah lisensi Anda masih berlaku?"
+
+#: wi-prompter.php:993
+msgid "It is not getting anywhere"
+msgstr "Tidak ada kemajuan"
+
+#: wi-prompter.php:857
+msgid "It is WordPress — carry on with this site"
+msgstr "Ini WordPress — lanjutkan dengan situs ini"
+
+#: wi-prompter.php:379
+msgid ""
+"It only listens for one language at a time. Automatic uses your browser's "
+"language, or the closest one it understands. This does not change the page "
+"language."
+msgstr ""
+"Hanya mendeteksi satu bahasa dalam satu waktu. Otomatis menggunakan bahasa "
+"browser Anda, atau yang paling mendekati. Ini tidak mengubah bahasa halaman."
+
+#: wi-prompter.php:994
+msgid "It takes too long"
+msgstr "Butuh waktu terlalu lama"
+
+#: wi-prompter.php:1353 wi-prompter.php:1724
+msgid "Italian"
+msgstr "Italia"
+
+#: wi-prompter.php:1354 wi-prompter.php:1725
+msgid "Japanese"
+msgstr "Jepang"
+
+#: wi-prompter.php:1204
+msgid "Jump to the newest message"
+msgstr "Lompat ke pesan terbaru"
+
+#: wi-prompter.php:1220
+msgid "Just a few more questions, then I will write your texts."
+msgstr "Hanya beberapa pertanyaan lagi, lalu saya akan menulis teks Anda."
+
+#: wi-prompter.php:1093
+msgid "Just copy each text into your mail program, your message, or Facebook."
+msgstr "Tinggal salin setiap teks ke program emailmu, pesanmu, atau Facebook."
+
+#: wi-prompter.php:1009
+msgid "Just one type"
+msgstr "Hanya satu jenis"
+
+#: wi-prompter.php:984
+msgid "Keep going"
+msgstr "Lanjutkan"
+
+#: wi-prompter.php:1726
+msgid "Korean"
+msgstr "Korea"
+
+#: wi-prompter.php:319
+msgid "Language of the webinar"
+msgstr "Bahasa webinar"
+
+#: wi-prompter.php:985
+msgid "Leave anyway"
+msgstr "Tinggalkan saja"
+
+#: wi-prompter.php:1201
+msgid "Leave focus mode"
+msgstr "Keluar dari mode fokus"
+
+#: wi-prompter.php:1291
+msgid "Let it estimate automatically again"
+msgstr "Biarkan diperkirakan otomatis lagi"
+
+#: wi-prompter.php:938
+msgid "Licence is running"
+msgstr "Lisensi masih berlaku"
+
+#: wi-prompter.php:672
+msgid "LinkedIn"
+msgstr "LinkedIn"
+
+#: wi-prompter.php:664
+msgid "List"
+msgstr "Daftar"
+
+#: wi-prompter.php:1110
+msgid "Live — I present at a set time"
+msgstr "Langsung — saya presentasi pada waktu yang ditentukan"
+
+#: wi-prompter.php:367
+msgid "Loading speech model (one-time download)…"
+msgstr "Memuat model suara (unduhan sekali saja)…"
+
+#: wi-prompter.php:362
+msgid "Local"
+msgstr "Lokal"
+
+#: wi-prompter.php:1044
+msgid ""
+"Log into your own WordPress, go to Plugins, and search for WebinarIgnition. "
+"It is free."
+msgstr ""
+"Masuk ke WordPress-mu sendiri, buka Plugin, dan cari WebinarIgnition. Gratis."
+
+#: wi-prompter.php:782
+msgid "Look at the plans"
+msgstr "Lihat paket"
+
+#: wi-prompter.php:1258
+msgid "Looking for current topics…"
+msgstr "Mencari topik terkini…"
+
+#: wi-prompter.php:429
+msgid "Mic off"
+msgstr "Mic mati"
+
+#: wi-prompter.php:430
+msgid "Mic on"
+msgstr "Mic hidup"
+
+#: wi-prompter.php:1230
+msgid "Moving abroad to Panama"
+msgstr "Pindah ke Panama"
+
+#: wi-prompter.php:385
+msgid "My own topic"
+msgstr "Topik saya sendiri"
+
+#: wi-prompter.php:1096
+msgid "No connection. Please try again in a moment."
+msgstr "Tidak ada koneksi. Coba lagi sebentar lagi."
+
+#: wi-prompter.php:1065
+msgid "No particular angle"
+msgstr "Tidak ada sudut pandang khusus"
+
+#: wi-prompter.php:15002
+msgid ""
+"No readable text was found in this file. If it only holds pictures, or is "
+"password protected, please paste the text into the chat instead."
+msgstr ""
+"Tidak ditemukan teks yang bisa dibaca di file ini. Jika hanya berisi gambar "
+"atau dilindungi sandi, silakan tempelkan teksnya ke chat."
+
+#: wi-prompter.php:15001
+msgid ""
+"No text could be read from this PDF (e.g. because it is a scanned image)."
+msgstr ""
+"Tidak ada teks yang bisa dibaca dari PDF ini (misalnya karena ini gambar "
+"hasil pindaian)."
+
+#: wi-prompter.php:780
+msgid "No WordPress site yet?"
+msgstr "Belum punya situs WordPress?"
+
+#: wi-prompter.php:785
+msgid "No WordPress yet — get a site first"
+msgstr "Belum ada WordPress — buat situs dulu"
+
+#: wi-prompter.php:707
+msgid "No — continue to the website"
+msgstr "Tidak — lanjut ke situs web"
+
+#: wi-prompter.php:706
+msgid "No — send it by email"
+msgstr "Tidak — kirim lewat email"
+
+#: wi-prompter.php:941
+msgid "No, a different one"
+msgstr "Bukan, yang lain"
+
+#: wi-prompter.php:959
+msgid "No, an older version"
+msgstr "Tidak, versi lama"
+
+#: wi-prompter.php:824
+msgid "No, I need one first"
+msgstr "Tidak, saya perlu satu dulu"
+
+#: wi-prompter.php:955
+msgid "No, it has run out"
+msgstr "Tidak, sudah kedaluwarsa"
+
+#: wi-prompter.php:1131
+msgid "No, keep mine"
+msgstr "Tidak, pertahankan milik saya"
+
+#: wi-prompter.php:945
+msgid "No, not (or no longer) active"
+msgstr "Tidak, tidak (atau tidak lagi) aktif"
+
+#: wi-prompter.php:832
+msgid "No, not yet"
+msgstr "Belum"
+
+#: wi-prompter.php:909
+msgid "No, nothing arrived"
+msgstr "Tidak, belum ada yang masuk"
+
+#: wi-prompter.php:1355 wi-prompter.php:1727
+msgid "Norwegian"
+msgstr "Norwegia"
+
+#: wi-prompter.php:1136
+msgid "Not now"
+msgstr "Tidak sekarang"
+
+#: wi-prompter.php:370
+msgid "not set up yet"
+msgstr "belum diatur"
+
+#: wi-prompter.php:369
+msgid "Not turned on yet — waiting for spam protection to be finished."
+msgstr "Belum diaktifkan. Menunggu perlindungan spam selesai."
+
+#: wi-prompter.php:709
+msgid "Not yet"
+msgstr "Belum"
+
+#: wi-prompter.php:762
+msgid "Noted, it is on the right."
+msgstr "Dicatat, ada di sebelah kanan."
+
+#: wi-prompter.php:332
+#, php-format
+msgid "Noted, your webinar will be in %s. Tell me if you want a different one."
+msgstr ""
+"Catatan, webinar Anda akan menggunakan %s. Beri tahu jika ingin yang lain."
+
+#: wi-prompter.php:481
+msgid "Noted:"
+msgstr "Dicatat:"
+
+#: wi-prompter.php:913
+msgid "One moment — I am checking whether your texts have arrived over there."
+msgstr ""
+"Sebentar — saya sedang memeriksa apakah teks Anda sudah sampai di sana."
+
+#: wi-prompter.php:1060
+msgid "One moment …"
+msgstr "Sebentar …"
+
+#: wi-prompter.php:1053
+msgid "One moment, preparing your handover …"
+msgstr "Sebentar, menyiapkan proses penyerahan Anda …"
+
+#: wi-prompter.php:979
+msgid "One moment, you are close"
+msgstr "Sebentar, Anda hampir selesai"
+
+#: wi-prompter.php:716
+msgid "One sentence is enough …"
+msgstr "Satu kalimat saja sudah cukup …"
+
+#: wi-prompter.php:423
+msgid "One step back"
+msgstr "Satu langkah mundur"
+
+#: wi-prompter.php:877
+msgid "Open in my WordPress"
+msgstr "Buka di WordPress saya"
+
+#: wi-prompter.php:10963
+msgid ""
+"Open that link while logged into your WordPress as an administrator. Your "
+"title, your texts and everything you told us land in the WebinarIgnition "
+"assistant by themselves. The link works for 7 days and you can use it more "
+"than once, so installing WebinarIgnition first is fine."
+msgstr ""
+"Buka tautan itu saat Anda sudah login sebagai administrator di WordPress "
+"Anda. Judul, teks, dan semua yang Anda masukkan akan otomatis masuk ke "
+"asisten WebinarIgnition. Tautan berlaku selama 7 hari dan bisa digunakan "
+"lebih dari sekali, jadi memasang WebinarIgnition terlebih dahulu tidak "
+"masalah."
+
+#: wi-prompter.php:962
+msgid "Open the link again"
+msgstr "Buka lagi tautannya"
+
+#: wi-prompter.php:928
+msgid "Open the plugin page over there"
+msgstr "Buka halaman plugin di sana"
+
+#: wi-prompter.php:946
+msgid ""
+"Open the plugin page there, activate WebinarIgnition, and then open the link "
+"again below."
+msgstr ""
+"Buka halaman plugin di sana, aktifkan WebinarIgnition, lalu buka lagi tautan "
+"di bawah."
+
+#: wi-prompter.php:1043
+msgid "Open WebinarIgnition in your own WordPress"
+msgstr "Buka WebinarIgnition di WordPress-mu sendiri"
+
+#: wi-prompter.php:368
+msgid "OpenAI Realtime"
+msgstr "OpenAI Realtime"
+
+#: wi-prompter.php:1064
+msgid "Optional: give your invitation a direction"
+msgstr "Opsional: beri arah pada undangan Anda"
+
+#: wi-prompter.php:439
+msgid "PDF read. The content is used for the chat."
+msgstr "PDF terbaca. Isinya digunakan untuk percakapan."
+
+#: wi-prompter.php:914
+msgid "Perfect. Carry on right there, your texts are waiting."
+msgstr "Sempurna. Lanjutkan di sana, teks Anda sudah siap."
+
+#: wi-prompter.php:920
+msgid ""
+"Perfect. Everything important from our conversation is now sitting over "
+"there, and you can carry straight on from that screen."
+msgstr ""
+"Sempurna. Semua hal penting dari percakapan kita sekarang sudah ada di sana, "
+"dan Anda bisa langsung melanjutkan dari layar tersebut."
+
+#: wi-prompter.php:751
+msgid ""
+"Perfect. Your title and your invitation are done. Three more answers and "
+"your webinar beats every other one in that inbox. Just answer below — tell "
+"it freely, you can also dictate. Nothing here is required."
+msgstr ""
+"Sempurna. Judul dan undangan Anda sudah selesai. Tiga jawaban lagi dan "
+"webinar Anda akan mengalahkan semua yang lain di kotak masuk itu. Cukup "
+"jawab di bawah — ceritakan dengan bebas, Anda juga bisa mendikte. Tidak ada "
+"yang wajib di sini."
+
+#: wi-prompter.php:752
+msgid ""
+"Perfect. Your title and your invitation are done. Three more answers and "
+"your webinar beats every other one in that inbox. Leave a field empty if "
+"nothing comes to mind, nothing here is required."
+msgstr ""
+"Sempurna. Judul dan undangan Anda sudah selesai. Tiga jawaban lagi dan "
+"webinar Anda akan lebih unggul dari yang lain di kotak masuk itu. Kosongkan "
+"saja jika tidak ada ide, tidak ada yang wajib di sini."
+
+#: wi-prompter.php:1294
+msgid "Personal"
+msgstr "Personal"
+
+#: wi-prompter.php:462
+msgid ""
+"Picture attached. It goes with your next message — once, not with every one "
+"after."
+msgstr ""
+"Gambar terlampir. Akan dikirim bersama pesan Anda berikutnya — hanya sekali, "
+"tidak untuk pesan berikutnya."
+
+#: wi-prompter.php:440
+msgid "Please attach only a PDF file."
+msgstr "Tolong hanya lampirkan file PDF."
+
+#: wi-prompter.php:1172
+msgid "Please check the box above, then we can get started."
+msgstr "Tolong centang kotak di atas, lalu kita bisa mulai."
+
+#: wi-prompter.php:1081
+msgid "Please enter a valid email address to receive your texts."
+msgstr "Masukkan alamat email yang valid untuk menerima teks Anda."
+
+#: wi-prompter.php:10750
+msgid "Please provide a valid email address."
+msgstr "Tolong berikan alamat email yang valid."
+
+#: wi-prompter.php:1357 wi-prompter.php:1729
+msgid "Polish"
+msgstr "Polandia"
+
+#: wi-prompter.php:1358 wi-prompter.php:1730
+msgid "Portuguese"
+msgstr "Portugis"
+
+#: wi-prompter.php:949
+msgid "Premium"
+msgstr "Premium"
+
+#: wi-prompter.php:887
+msgid "Preparing the handover …"
+msgstr "Menyiapkan penyerahan …"
+
+#: wi-prompter.php:1302
+msgid "Quote"
+msgstr "Kutipan"
+
+#: wi-prompter.php:446
+msgid "Reading the file …"
+msgstr "Membaca file …"
+
+#: wi-prompter.php:438
+msgid "Reading the PDF …"
+msgstr "Membaca PDF …"
+
+#: wi-prompter.php:1007
+msgid "Ready? Then I will write it now."
+msgstr "Sudah siap? Kalau begitu saya tulis sekarang."
+
+#: wi-prompter.php:580
+msgid "Real customer"
+msgstr "Pelanggan asli"
+
+#: wi-prompter.php:359
+msgid "Record, then write it down"
+msgstr "Rekam, lalu tulis"
+
+#: wi-prompter.php:1145
+msgid "Reload page"
+msgstr "Muat ulang halaman"
+
+#: wi-prompter.php:471
+msgid "Remove this picture"
+msgstr "Hapus gambar ini"
+
+#: wi-prompter.php:717
+msgid "Rework this text"
+msgstr "Perbarui teks ini"
+
+#: wi-prompter.php:1359 wi-prompter.php:1731
+msgid "Romanian"
+msgstr "Rumania"
+
+#: wi-prompter.php:1360 wi-prompter.php:1732
+msgid "Russian"
+msgstr "Rusia"
+
+#: wi-prompter.php:980
+msgid "See what is already yours — your webinar is closer than it looks:"
+msgstr ""
+"Lihat apa yang sudah menjadi milik Anda — webinar Anda lebih dekat dari yang "
+"terlihat:"
+
+#: wi-prompter.php:1055
+msgid "Send"
+msgstr "Kirim"
+
+#: wi-prompter.php:998
+msgid "Send feedback"
+msgstr "Kirim umpan balik"
+
+#: wi-prompter.php:1083
+msgid "Send it all to me"
+msgstr "Kirimkan semuanya ke saya"
+
+#: wi-prompter.php:999
+msgid "Sending your feedback…"
+msgstr "Mengirim umpan balik Anda…"
+
+#: wi-prompter.php:1241
+msgid "Set it up technically"
+msgstr "Atur secara teknis"
+
+#: wi-prompter.php:734
+msgid "Should the rest also sound like you?"
+msgstr "Haruskah sisanya juga terdengar seperti Anda?"
+
+#: wi-prompter.php:502
+msgid "Show all"
+msgstr "Tampilkan semua"
+
+#: wi-prompter.php:498
+msgid "Show all fields"
+msgstr "Tampilkan semua bidang"
+
+#: wi-prompter.php:967
+msgid "Show the texts"
+msgstr "Tampilkan teks"
+
+#: wi-prompter.php:869
+msgid "Sign up, install WebinarIgnition, and keep going. No payment details."
+msgstr ""
+"Daftar, instal WebinarIgnition, lalu lanjutkan. Tidak perlu detail "
+"pembayaran."
+
+#: wi-prompter.php:1733
+msgid "Slovak"
+msgstr "Slovakia"
+
+#: wi-prompter.php:6129 wi-prompter.php:12272
+msgid ""
+"Sorry, that reply did not come through cleanly. Could you say that once more?"
+msgstr ""
+"Sayangnya itu tidak sampai dengan jelas. Bisakah kamu mengatakannya sekali "
+"lagi?"
+
+#: wi-prompter.php:1295
+msgid "Sounds like you"
+msgstr "Terdengar sepertimu"
+
+#: wi-prompter.php:1347 wi-prompter.php:1716
+msgid "Spanish"
+msgstr "Spanyol"
+
+#: wi-prompter.php:425
+msgid "Speak. Your text stays as it is. What you say gets added."
+msgstr ""
+"Bicaralah. Teksmu tetap seperti apa adanya. Apa yang kamu katakan akan "
+"ditambahkan."
+
+#: wi-prompter.php:383
+msgid "Speech input is not available in this browser. Type your words instead."
+msgstr ""
+"Input suara tidak tersedia di browser ini. Ketik kata-kata Anda sebagai "
+"gantinya."
+
+#: wi-prompter.php:807
+msgid "Start a free test site"
+msgstr "Mulai situs uji coba gratis"
+
+#: wi-prompter.php:1210
+msgid "Start over"
+msgstr "Mulai dari awal"
+
+#: wi-prompter.php:1209
+msgid "Start over (your current conversation will be cleared)"
+msgstr "Mulai dari awal (percakapanmu saat ini akan dihapus)"
+
+#: wi-prompter.php:1211
+msgid "Start over? Your current conversation will be deleted."
+msgstr "Mulai dari awal? Percakapanmu saat ini akan dihapus."
+
+#: wi-prompter.php:873
+msgid "Start the 30 day trial"
+msgstr "Mulai uji coba 30 hari"
+
+#: wi-prompter.php:10961
+msgid "Straight into your own WordPress, without typing any of it again:"
+msgstr "Langsung ke WordPress Anda sendiri, tanpa perlu mengetik ulang:"
+
+#: wi-prompter.php:1079
+msgid "Sure, just type it below."
+msgstr "Tentu, tinggal ketik saja di bawah ini."
+
+#: wi-prompter.php:1734
+msgid "Swedish"
+msgstr "Swedia"
+
+#: wi-prompter.php:866
+msgid "Take this into your own WordPress"
+msgstr "Gunakan ini di WordPress Anda sendiri"
+
+#: wi-prompter.php:486
+msgid "Tasks"
+msgstr "Tugas"
+
+#: wi-prompter.php:799
+msgid "TasteWP"
+msgstr "TasteWP"
+
+#: wi-prompter.php:673
+msgid "Telegram"
+msgstr "Telegram"
+
+#: wi-prompter.php:9934 wi-prompter.php:10217 wi-prompter.php:12439
+msgid "Tell me briefly first what it is about."
+msgstr "Ceritakan dulu secara singkat tentang apa ini."
+
+#: wi-prompter.php:718
+msgid "Tell me in one sentence what is missing, then I will rework it."
+msgstr ""
+"Jelaskan dalam satu kalimat apa yang kurang, lalu saya akan memperbaikinya."
+
+#: wi-prompter.php:317
+msgid "Tell Tobias what you do best. He will help you build your webinar."
+msgstr ""
+"Beritahu Tobias apa yang Anda kuasai. Dia akan membantu Anda membangun "
+"webinar Anda."
+
+#: wi-prompter.php:10880 wi-prompter.php:10902
+msgid "Text"
+msgstr "Teks"
+
+#: wi-prompter.php:360
+msgid ""
+"Text appears after you stop talking. Runs entirely on your device — nothing "
+"leaves your browser."
+msgstr ""
+"Teks muncul setelah Anda berhenti berbicara. Berjalan sepenuhnya di "
+"perangkat Anda — tidak ada yang keluar dari browser Anda."
+
+#: wi-prompter.php:354
+msgid "Text appears while you talk. Free."
+msgstr "Teks muncul saat Anda berbicara. Gratis."
+
+#: wi-prompter.php:1735
+msgid "Thai"
+msgstr "Thailand"
+
+#: wi-prompter.php:1000
+msgid "Thank you. Your feedback is on its way."
+msgstr "Terima kasih. Umpan balik Anda sedang dikirim."
+
+#: wi-prompter.php:618
+msgid ""
+"That address answers for {other}. We will still open {url}. Please check the "
+"address if that is not what you expected."
+msgstr ""
+"Alamat tersebut menjawab untuk {other}. Kami tetap akan membuka {url}. "
+"Silakan periksa alamatnya jika itu bukan yang Anda harapkan."
+
+#: wi-prompter.php:341
+msgid "That did not come through clearly. Wrong listening language?"
+msgstr "Itu tidak terdengar jelas. Bahasa pendengaran salah?"
+
+#: wi-prompter.php:1054 wi-prompter.php:1095
+msgid "That did not work just now. Please try again in a moment."
+msgstr "Itu barusan tidak berhasil. Coba lagi sebentar lagi."
+
+#: wi-prompter.php:1001
+msgid "That did not work, please try again."
+msgstr "Itu tidak berhasil, silakan coba lagi."
+
+#: wi-prompter.php:1085 wi-prompter.php:11018
+msgid "That did not work, unfortunately."
+msgstr "Sayangnya itu tidak berhasil."
+
+#: wi-prompter.php:419
+msgid "That does not look like a web address yet."
+msgstr "Itu belum terlihat seperti alamat web."
+
+#: wi-prompter.php:609
+msgid ""
+"That does not look like a web address yet. Something like example.com is "
+"what I need."
+msgstr ""
+"Itu belum terlihat seperti alamat web. Saya butuh yang seperti example.com."
+
+#: wi-prompter.php:715
+msgid ""
+"That is a good start. Tell me honestly: what exactly does this text still "
+"need to become a 9 or a 10 for you?"
+msgstr ""
+"Itu awal yang baik. Jujur saja: apa yang masih kurang dari teks ini agar "
+"menjadi nilai 9 atau 10 bagi Anda?"
+
+#: wi-prompter.php:1297
+msgid "That is enough for me"
+msgstr "Ini sudah cukup bagi saya"
+
+#. %d is the largest number of pictures allowed in one message.
+#: wi-prompter.php:467
+msgid "That is enough pictures for one message — at most %d go along."
+msgstr ""
+"Itu sudah cukup gambar untuk satu pesan — maksimal %d yang bisa dikirim."
+
+#: wi-prompter.php:711
+msgid "That is my answer"
+msgstr "Itu jawaban saya"
+
+#: wi-prompter.php:1034
+msgid ""
+"That is what this page writes: the title and the invitation texts. The "
+"webinar itself — the run of show, your offer, the registration page and the "
+"automatic mails — is built in WebinarIgnition, in your own WordPress. Your "
+"texts come along, you type nothing twice."
+msgstr ""
+"Halaman ini menulis: judul dan teks undangan. Webinarnya sendiri — alur "
+"acara, penawaran, halaman pendaftaran, dan email otomatis — dibuat di "
+"WebinarIgnition, di WordPress Anda sendiri. Teks Anda ikut serta, Anda tidak "
+"perlu mengetik dua kali."
+
+#: wi-prompter.php:597
+msgid "That is WordPress with WebinarIgnition. Everything is ready."
+msgstr "Itu adalah WordPress dengan WebinarIgnition. Semuanya sudah siap."
+
+#: wi-prompter.php:598
+msgid ""
+"That is WordPress. WebinarIgnition is not on it yet, you install it there in "
+"a moment."
+msgstr ""
+"Itu adalah WordPress. WebinarIgnition belum terpasang di sana, Anda bisa "
+"menginstalnya sebentar lagi."
+
+#: wi-prompter.php:13144
+msgid "That job is not known any more. Start the texts again."
+msgstr "Tugas itu tidak dikenal lagi. Mulai ulang teks."
+
+#: wi-prompter.php:11891 wi-prompter.php:11899
+msgid "That link has expired."
+msgstr "Tautan tersebut sudah kedaluwarsa."
+
+#: wi-prompter.php:11864
+msgid "That link is not valid."
+msgstr "Tautan tersebut tidak valid."
+
+#: wi-prompter.php:1125
+msgid ""
+"That reply did not come through. Your text is still here, just send it again."
+msgstr ""
+"Balasan tersebut tidak terkirim. Teks Anda masih ada di sini, silakan kirim "
+"ulang."
+
+#: wi-prompter.php:263
+msgid ""
+"That took too long (for example because an attached document is very long). "
+"Please shorten it or try again in a moment."
+msgstr ""
+"Ini terlalu lama (misalnya karena dokumen yang dilampirkan sangat panjang). "
+"Persingkat atau coba lagi sebentar lagi."
+
+#: wi-prompter.php:10140
+msgid "That writing job is no longer known. Start the texts again."
+msgstr "Tugas penulisan itu tidak dikenal lagi. Mulai ulang teks."
+
+#: wi-prompter.php:12131 wi-prompter.php:12667
+msgid "The AI relay is not available on this installation."
+msgstr "Relay AI tidak tersedia pada instalasi ini."
+
+#: wi-prompter.php:274
+msgid ""
+"The AI service did not return a result just now. Please try again in a "
+"moment."
+msgstr "Layanan AI belum memberikan hasil saat ini. Coba lagi sebentar lagi."
+
+#: wi-prompter.php:266
+msgid ""
+"The AI service is not reachable right now. Please try again in a few minutes."
+msgstr ""
+"Layanan AI sedang tidak dapat dijangkau. Coba lagi dalam beberapa menit."
+
+#: wi-prompter.php:269
+msgid "The AI service rejected the request. Please try again in a moment."
+msgstr "Layanan AI menolak permintaan ini. Coba lagi sebentar lagi."
+
+#: wi-prompter.php:10148 wi-prompter.php:13148
+msgid "The background writer could not be started. Please try again."
+msgstr "Penulis latar tidak dapat dimulai. Silakan coba lagi."
+
+#: wi-prompter.php:817
+msgid "The button below connects and transfers your texts."
+msgstr "Tombol di bawah menghubungkan dan mentransfer teks Anda."
+
+#. 1: outage count, 2: human-readable date/time, 3: technical reason
+#: wi-prompter.php:15093
+#, php-format
+msgid ""
+"The check was unreachable %1$d time(s); the last was %2$s (%3$s). Messages "
+"went through anyway."
+msgstr ""
+"Pemeriksaan tidak dapat dijangkau sebanyak %1$d kali; terakhir pada %2$s "
+"(%3$s). Pesan tetap terkirim."
+
+#: wi-prompter.php:662
+msgid "The day is clear now. What time does it start on \"{value}\"?"
+msgstr "Tanggalnya sudah jelas sekarang. Jam berapa mulai pada \"{value}\"?"
+
+#: wi-prompter.php:1084
+msgid ""
+"The email is on its way to you. It contains your texts and your facts to "
+"reuse."
+msgstr ""
+"Emailnya sedang menuju ke kamu. Isinya teks-teksmu dan fakta-faktamu untuk "
+"digunakan lagi."
+
+#: wi-prompter.php:14925 wi-prompter.php:14954 wi-prompter.php:14959
+msgid "The file did not arrive. Please try again."
+msgstr "Filenya tidak sampai. Tolong coba lagi."
+
+#. %d is the largest allowed file size in whole megabytes.
+#: wi-prompter.php:14948
+msgid "The file is too large. It may be at most %d MB."
+msgstr "File terlalu besar. Ukuran maksimal adalah %d MB."
+
+#: wi-prompter.php:811
+msgid ""
+"The free plugin from wordpress.org. One click to install, one to activate."
+msgstr ""
+"Plugin gratis dari wordpress.org. Satu klik untuk memasang, satu klik untuk "
+"mengaktifkan."
+
+#: wi-prompter.php:948
+msgid "The free version"
+msgstr "Versi gratis"
+
+#: wi-prompter.php:951
+msgid ""
+"The free WebinarIgnition brings the assistant with it. Update it on the "
+"plugin page, then open the link again below."
+msgstr ""
+"WebinarIgnition gratis sudah membawa asistennya. Perbarui di halaman plugin, "
+"lalu buka lagi tautan di bawah."
+
+#: wi-prompter.php:872
+msgid ""
+"The full version for 30 days. Payment details are asked for, and hosts who "
+"enter them get further with the plugin."
+msgstr ""
+"Versi lengkap selama 30 hari. Detail pembayaran diminta, dan host yang "
+"mengisinya bisa melangkah lebih jauh dengan plugin ini."
+
+#: wi-prompter.php:886 wi-prompter.php:11648 wi-prompter.php:12823
+msgid ""
+"The handover could not be prepared just now. Please try again in a moment."
+msgstr ""
+"Penyerahan tidak dapat dipersiapkan saat ini. Silakan coba lagi sebentar "
+"lagi."
+
+#: wi-prompter.php:255 wi-prompter.php:1103
+msgid "The monthly AI quota is used up right now. Please try again later."
+msgstr "Kuota AI bulanan sedang habis saat ini. Coba lagi nanti ya."
+
+#: wi-prompter.php:272
+msgid ""
+"The request was too large (for example a very long document). Please shorten "
+"it."
+msgstr ""
+"Permintaannya terlalu besar (misalnya dokumen yang sangat panjang). Tolong "
+"persingkat."
+
+#: wi-prompter.php:935
+msgid "The same address as above"
+msgstr "Alamat yang sama seperti di atas"
+
+#: wi-prompter.php:1187
+msgid ""
+"The security check could not be completed in this browser, so nothing can be "
+"sent from here. Please reload the page, or open it in a different browser "
+"window."
+msgstr ""
+"Pemeriksaan keamanan tidak dapat diselesaikan di browser ini, jadi tidak ada "
+"yang bisa dikirim dari sini. Silakan muat ulang halaman, atau buka di "
+"jendela browser lain."
+
+#: wi-prompter.php:1174
+msgid ""
+"The security check is not finished yet. Please wait a moment and send again."
+msgstr ""
+"Pemeriksaan keamanan belum selesai. Tolong tunggu sebentar dan kirim lagi."
+
+#: wi-prompter.php:1173
+msgid "The security check is still running. Please wait a short moment."
+msgstr "Pemeriksaan keamanan masih berjalan. Tolong tunggu sebentar."
+
+#: wi-prompter.php:1073
+msgid "The text is taking unusually long. Please try again in a moment."
+msgstr ""
+"Teks memakan waktu lebih lama dari biasanya. Silakan coba lagi sebentar lagi."
+
+#: wi-prompter.php:5531 wi-prompter.php:9900 wi-prompter.php:10191
+#: wi-prompter.php:10329
+msgid "The WebinarIgnition AI agent is not available on this installation."
+msgstr "Agen AI WebinarIgnition tidak tersedia pada instalasi ini."
+
+#: wi-prompter.php:12738
+msgid ""
+"The writer answered with its own notes instead of the finished texts, twice. "
+"Nothing is lost — say so plainly and offer to try again."
+msgstr ""
+"Penulis menjawab dengan catatan sendiri bukan teks selesai, dua kali. Tidak "
+"ada yang hilang — katakan dengan jelas dan tawarkan untuk mencoba lagi."
+
+#: wi-prompter.php:942
+msgid ""
+"Then correct the address above — I check it, and then we open the link again."
+msgstr ""
+"Kalau begitu perbaiki alamat di atas — saya periksa, lalu kita buka lagi "
+"tautannya."
+
+#: wi-prompter.php:961
+msgid ""
+"Then everything looks right from here. Please open the link again below — "
+"sometimes the connection simply needed a moment."
+msgstr ""
+"Kalau begitu semuanya tampak benar dari sini. Silakan buka lagi tautan di "
+"bawah — kadang koneksi hanya butuh sesaat."
+
+#: wi-prompter.php:952
+msgid ""
+"Then update WebinarIgnition once on the plugin page — that fixes it in most "
+"cases — and open the link again below."
+msgstr ""
+"Kalau begitu perbarui WebinarIgnition sekali di halaman plugin — itu "
+"memperbaikinya di sebagian besar kasus — lalu buka lagi tautan di bawah."
+
+#: wi-prompter.php:1102 wi-prompter.php:5517 wi-prompter.php:9896
+#: wi-prompter.php:10131 wi-prompter.php:10188 wi-prompter.php:10326
+#: wi-prompter.php:10434 wi-prompter.php:10603 wi-prompter.php:10745
+#: wi-prompter.php:11040 wi-prompter.php:12092 wi-prompter.php:14921
+msgid ""
+"There are too many requests right now. Please try again in a few minutes."
+msgstr "Terlalu banyak permintaan saat ini. Coba lagi dalam beberapa menit."
+
+#: wi-prompter.php:260
+msgid "There are too many requests right now. Please try again in a moment."
+msgstr "Terlalu banyak permintaan saat ini. Silakan coba lagi sebentar lagi."
+
+#: wi-prompter.php:10755
+msgid "There is no text to send yet."
+msgstr "Belum ada teks untuk dikirim."
+
+#: wi-prompter.php:14988
+msgid "This file could not be opened — it looks damaged."
+msgstr "File ini tidak dapat dibuka, tampaknya rusak."
+
+#: wi-prompter.php:14997
+msgid ""
+"This file could not be read: it unpacks to far more than a document of this "
+"size should. Please try a different file."
+msgstr ""
+"File ini tidak dapat dibaca: file ini mengekstrak jauh lebih besar dari "
+"ukuran dokumen seharusnya. Silakan coba file lain."
+
+#: wi-prompter.php:884
+msgid ""
+"This link carries your webinar over once and stops working after 15 minutes."
+msgstr ""
+"Tautan ini memindahkan webinar Anda sekali dan berhenti bekerja setelah 15 "
+"menit."
+
+#: wi-prompter.php:885
+msgid ""
+"This link carries your webinar over. It works for 7 days and more than once, "
+"so installing WebinarIgnition first is fine. You also get it by email."
+msgstr ""
+"Tautan ini memindahkan webinar Anda. Berlaku selama 7 hari dan bisa "
+"digunakan lebih dari sekali, jadi menginstal WebinarIgnition terlebih dahulu "
+"tidak masalah. Anda juga akan menerimanya lewat email."
+
+#: wi-prompter.php:1193
+msgid ""
+"This page was open for a long time, so the connection expired. Please reload "
+"the page. Your notes stay saved in your browser."
+msgstr ""
+"Halaman ini sudah terbuka terlalu lama, sehingga koneksi kedaluwarsa. "
+"Silakan muat ulang halaman. Catatan Anda tetap tersimpan di browser."
+
+#: wi-prompter.php:14996
+msgid ""
+"This PDF could not be read: it unpacks to far more than a document of this "
+"size should. Please try a different file."
+msgstr ""
+"PDF ini tidak dapat dibaca: ukurannya jauh lebih besar dari dokumen "
+"seharusnya. Silakan coba file lain."
+
+#. %d is the largest allowed picture size in whole megabytes.
+#: wi-prompter.php:464
+msgid "This picture is too large. It may be at most %d MB."
+msgstr "Gambar ini terlalu besar. Ukuran maksimal adalah %d MB."
+
+#: wi-prompter.php:14985
+msgid "This server cannot open Office documents. A PDF or a text file works."
+msgstr ""
+"Server ini tidak dapat membuka dokumen Office. Gunakan PDF atau file teks."
+
+#: wi-prompter.php:10199
+msgid "This text type is not available for instant writing."
+msgstr "Jenis teks ini tidak tersedia untuk penulisan instan."
+
+#: wi-prompter.php:1165
+msgid ""
+"This tool is free. In return, we read along to improve it. We store nothing "
+"about your participants. Your email is only used to send you your texts and "
+"is never stored – unless you explicitly tick the box at the end to let us "
+"contact you."
+msgstr ""
+"Alat ini gratis. Sebagai gantinya, kami membaca prosesnya untuk memperbaiki "
+"alat ini. Kami tidak menyimpan data peserta Anda. Email Anda hanya digunakan "
+"untuk mengirimkan teks Anda dan tidak pernah disimpan, kecuali Anda "
+"mencentang kotak di akhir untuk mengizinkan kami menghubungi Anda."
+
+#: wi-prompter.php:1142
+msgid ""
+"This tool was just updated. Please reload the page. Your notes stay saved in "
+"your browser."
+msgstr ""
+"Alat ini baru saja diperbarui. Silakan muat ulang halaman. Catatan Anda "
+"tetap tersimpan di browser."
+
+#: wi-prompter.php:735
+msgid ""
+"Those were your invitation texts. What is still missing is your registration "
+"page, your thank-you page and the reminder emails — should those also sound "
+"like you?"
+msgstr ""
+"Itu adalah teks undangan Anda. Yang masih kurang adalah halaman pendaftaran "
+"Anda, halaman terima kasih, dan email pengingat — haruskah semuanya juga "
+"terdengar seperti Anda?"
+
+#: wi-prompter.php:743
+msgid "Three small details, and you stand out"
+msgstr "Tiga detail kecil, dan Anda akan menonjol"
+
+#: wi-prompter.php:1231
+msgid "Time management for the self-employed"
+msgstr "Manajemen waktu untuk pekerja mandiri"
+
+#: wi-prompter.php:981
+msgid "Title"
+msgstr "Judul"
+
+#: wi-prompter.php:693
+msgid "Title + first invitation"
+msgstr "Judul + undangan pertama"
+
+#: wi-prompter.php:470
+msgid ""
+"Together these pictures are too large to send. Please remove one first, or "
+"save them smaller."
+msgstr ""
+"Ukuran total gambar ini terlalu besar untuk dikirim. Silakan hapus salah "
+"satu gambar, atau simpan dengan ukuran lebih kecil."
+
+#: wi-prompter.php:2174 wi-prompter.php:2227 wi-prompter.php:2250
+#: wi-prompter.php:11638 wi-prompter.php:11720 wi-prompter.php:11771
+#: wi-prompter.php:11876
+msgid "Too many requests. Please wait a moment."
+msgstr "Terlalu banyak permintaan. Silakan tunggu sebentar."
+
+#: wi-prompter.php:1022
+msgid ""
+"Topic, goal, audience, outline, offer, invitation texts, and your "
+"confirmation and reminder mail are all there. Nothing is missing — you can "
+"always refine it later."
+msgstr ""
+"Topik, tujuan, audiens, alur, penawaran, teks undangan, serta email "
+"konfirmasi dan pengingatmu semuanya sudah ada. Tidak ada yang kurang — kamu "
+"selalu bisa menyempurnakannya nanti."
+
+#: wi-prompter.php:366
+msgid "Transcribing your speech…"
+msgstr "Mentranskripsikan ucapan Anda…"
+
+#: wi-prompter.php:737
+msgid "Transfer and build the webinar"
+msgstr "Transfer dan bangun webinar"
+
+#: wi-prompter.php:1059
+msgid "Try again"
+msgstr "Coba lagi"
+
+#: wi-prompter.php:1361 wi-prompter.php:1736
+msgid "Turkish"
+msgstr "Turki"
+
+#: wi-prompter.php:15078
+msgid "Turnstile Secret Key"
+msgstr "Turnstile Secret Key"
+
+#: wi-prompter.php:15074
+msgid "Turnstile Site Key"
+msgstr "Turnstile Site Key"
+
+#: wi-prompter.php:878
+msgid "Type the address of your WordPress site first, for example example.com"
+msgstr ""
+"Ketik alamat situs WordPress Anda terlebih dahulu, misalnya example.com"
+
+#: wi-prompter.php:1362 wi-prompter.php:1737
+msgid "Ukrainian"
+msgstr "Ukraina"
+
+#: wi-prompter.php:628
+msgid ""
+"Under that address I get a 404 — is the address right? Even a small typo is "
+"enough."
+msgstr ""
+"Di alamat itu saya mendapat 404 — apakah alamatnya benar? Bahkan kesalahan "
+"ketik kecil pun cukup."
+
+#: wi-prompter.php:424
+msgid "Undo the last question. Nothing you typed is lost."
+msgstr "Batalkan pertanyaan terakhir. Semua yang Anda ketik tetap aman."
+
+#: wi-prompter.php:960
+msgid ""
+"Update WebinarIgnition once on the plugin page, then open the link again "
+"below."
+msgstr ""
+"Perbarui WebinarIgnition sekali di halaman plugin, lalu buka lagi tautan di "
+"bawah."
+
+#: wi-prompter.php:1363 wi-prompter.php:1738
+msgid "Urdu"
+msgstr "Urdu"
+
+#: wi-prompter.php:1293
+msgid "Usable"
+msgstr "Bisa digunakan"
+
+#: wi-prompter.php:417
+msgid "Use this page"
+msgstr "Gunakan halaman ini"
+
+#: wi-prompter.php:939
+msgid "Version is up to date"
+msgstr "Versi sudah terbaru"
+
+#: wi-prompter.php:1739
+msgid "Vietnamese"
+msgstr "Vietnam"
+
+#: wi-prompter.php:10968
+msgid ""
+"Want it in your own WordPress without typing it again? Go back to the page "
+"and enter your WordPress address there. You then get a link that carries "
+"everything over by itself."
+msgstr ""
+"Ingin langsung ke WordPress Anda tanpa mengetik ulang? Kembali ke halaman "
+"dan masukkan alamat WordPress Anda di sana. Anda akan mendapatkan tautan "
+"yang memindahkan semuanya secara otomatis."
+
+#: wi-prompter.php:613
+msgid "We will open {url}. That is the name your WordPress answers under."
+msgstr ""
+"Kami akan membuka {url}. Itu adalah nama yang digunakan WordPress Anda."
+
+#: wi-prompter.php:353
+msgid "Web Speech (instant)"
+msgstr "Web Speech (instan)"
+
+#: wi-prompter.php:936
+msgid "WebinarIgnition is active"
+msgstr "WebinarIgnition aktif"
+
+#: wi-prompter.php:1052
+msgid ""
+"WebinarIgnition is not on that site yet. Install it there first — it is free."
+" Your texts stay here, and the link in your email brings them over "
+"afterwards."
+msgstr ""
+"WebinarIgnition belum terpasang di situs itu. Silakan instal terlebih dahulu,"
+" gratis. Teks Anda tetap di sini, dan tautan di email akan memindahkannya "
+"nanti."
+
+#: wi-prompter.php:815
+msgid "WebinarIgnition is there — connect"
+msgstr "WebinarIgnition ada di sana — hubungkan"
+
+#: wi-prompter.php:781
+msgid ""
+"WebinarIgnition runs inside WordPress, so you need a site first. The "
+"Personal plan is enough for that: it costs 48 € a year and lets you install "
+"plugins."
+msgstr ""
+"WebinarIgnition berjalan di dalam WordPress, jadi Anda perlu situs terlebih "
+"dahulu. Paket Personal sudah cukup: biayanya 48 € per tahun dan memungkinkan "
+"Anda menginstal plugin."
+
+#: wi-prompter.php:786
+msgid ""
+"WebinarIgnition runs inside WordPress. So the first step is a WordPress site "
+"— the cheapest paid plan is enough."
+msgstr ""
+"WebinarIgnition berjalan di dalam WordPress. Jadi langkah pertama adalah "
+"situs WordPress — paket berbayar termurah sudah cukup."
+
+#: wi-prompter.php:810
+msgid "WebinarIgnition — free"
+msgstr "WebinarIgnition — gratis"
+
+#: wi-prompter.php:888
+msgid "Welcome aboard. Now open your WordPress and your webinar comes along."
+msgstr ""
+"Selamat datang. Sekarang buka WordPress Anda dan webinar Anda ikut terbuka."
+
+#: wi-prompter.php:1242
+msgid "What can you do?"
+msgstr "Apa yang bisa Anda lakukan?"
+
+#: wi-prompter.php:1166
+msgid "What exactly happens"
+msgstr "Apa yang sebenarnya terjadi"
+
+#: wi-prompter.php:475
+msgid "What I have noted so far"
+msgstr "Yang sudah saya catat sejauh ini"
+
+#: wi-prompter.php:837
+msgid ""
+"What is the address of your WordPress site, for example example.com? https:"
+"// and www. do not matter, a subfolder is fine — just not /wp-admin. If your "
+"site is password-protected or in maintenance mode right now, I cannot see it "
+"yet."
+msgstr ""
+"Apa alamat situs WordPress Anda, misalnya example.com? https:// dan www. "
+"tidak masalah, subfolder juga boleh — asal bukan /wp-admin. Jika situs Anda "
+"sedang dilindungi kata sandi atau dalam mode pemeliharaan sekarang, saya "
+"belum bisa melihatnya."
+
+#: wi-prompter.php:753
+msgid ""
+"What is the one concrete result your participants name when a friend asks "
+"whether it was worth it? A number, a feeling, a date."
+msgstr ""
+"Apa satu hasil konkret yang disebutkan peserta Anda saat temannya bertanya "
+"apakah webinar ini layak diikuti? Bisa berupa angka, perasaan, atau tanggal."
+
+#: wi-prompter.php:756
+msgid ""
+"What is the one surprising sentence you open your webinar with, so everyone "
+"is hooked straight away?"
+msgstr ""
+"Kalimat mengejutkan apa yang Anda gunakan untuk membuka webinar agar semua "
+"langsung tertarik?"
+
+#: wi-prompter.php:585
+msgid "What matters to this person"
+msgstr "Apa yang penting bagi orang ini"
+
+#: wi-prompter.php:697
+msgid "What should I write for you first?"
+msgstr "Apa yang harus saya tulis untuk Anda terlebih dahulu?"
+
+#: wi-prompter.php:392
+msgid "What should your webinar be about?"
+msgstr "Webinarmu sebaiknya tentang apa?"
+
+#: wi-prompter.php:663
+msgid ""
+"What you have given me is enough to write the texts. If you go deeper, the "
+"texts become even more effective."
+msgstr ""
+"Ini sudah cukup untuk menulis teks Anda. Jika Anda lebih mendalam, teksnya "
+"jadi lebih ampuh."
+
+#: wi-prompter.php:513
+msgid "What your participants get"
+msgstr "Apa yang didapat pesertamu"
+
+#: wi-prompter.php:667
+msgid "WhatsApp"
+msgstr "WhatsApp"
+
+#: wi-prompter.php:1112
+msgid ""
+"When should it run? Pick the weekdays and the time — up to three blocks."
+msgstr "Kapan harus dijalankan? Pilih hari kerja dan waktu — hingga tiga blok."
+
+#: wi-prompter.php:795
+msgid ""
+"When your site is ready, paste its address above — we check it and take it "
+"from there."
+msgstr ""
+"Saat situs Anda siap, tempelkan alamatnya di atas — kami akan memeriksanya "
+"dan melanjutkan dari sana."
+
+#: wi-prompter.php:561
+msgid "Where your webinar will go live"
+msgstr "Tempat webinar Anda akan berlangsung"
+
+#: wi-prompter.php:679
+msgid ""
+"Which channel would you like? Tell me its name — and if you like, the link "
+"to the channel page, then I will look at it and write the invitation for it."
+msgstr ""
+"Kanal mana yang kamu inginkan? Sebutkan namanya — dan kalau mau, tautan ke "
+"halaman kanalnya, nanti aku lihat dan tulis undangannya."
+
+#: wi-prompter.php:947
+msgid "Which version is running there — the free one or Premium?"
+msgstr "Versi mana yang berjalan di sana — yang gratis atau Premium?"
+
+#: wi-prompter.php:661
+msgid ""
+"Which year is \"{value}\"? Without it I could put your webinar a year off."
+msgstr ""
+"Tahun berapa \"{value}\"? Tanpa ini, webinar Anda bisa dijadwalkan setahun "
+"meleset."
+
+#: wi-prompter.php:579
+msgid "Who are you writing for?"
+msgstr "Untuk siapa Anda menulis?"
+
+#: wi-prompter.php:384
+msgid "Who is this webinar for?"
+msgstr "Untuk siapa webinar ini?"
+
+#: wi-prompter.php:575
+msgid "Who you are writing for"
+msgstr "Untuk siapa Anda menulis"
+
+#: wi-prompter.php:992
+msgid "Why are you leaving?"
+msgstr "Mengapa Anda pergi?"
+
+#: wi-prompter.php:15023 wi-prompter.php:15024
+msgid "WI Prompter"
+msgstr "WI Prompter"
+
+#. Name of the plugin
+msgid "WI Prompter · Version: 2.8.x · Text Domain: wi-prompter"
+msgstr "WI Prompter · Versi: 2.8.x · Domain Teks: wi-prompter"
+
+#: wi-prompter.php:15061
+msgid "WI Prompter — bot protection"
+msgstr "WI Prompter - perlindungan bot"
+
+#: wi-prompter.php:10989
+msgid "WI Prompter: a visitor agreed to be contacted"
+msgstr "WI Prompter: pengunjung setuju untuk dihubungi"
+
+#: wi-prompter.php:808
+msgid "WordPress is there — WebinarIgnition is not yet"
+msgstr "WordPress ada — WebinarIgnition belum"
+
+#: wi-prompter.php:787
+msgid "WordPress.com"
+msgstr "WordPress.com"
+
+#: wi-prompter.php:699
+msgid "Works for me"
+msgstr "Cocok untuk saya"
+
+#: wi-prompter.php:1080 wi-prompter.php:5544 wi-prompter.php:12138
+msgid "Write a short message first."
+msgstr "Tulis dulu pesan singkat."
+
+#: wi-prompter.php:1008
+msgid "Write my texts"
+msgstr "Tulis teks-teks saya"
+
+#: wi-prompter.php:1240
+msgid "Write the texts"
+msgstr "Tulis teksnya"
+
+#: wi-prompter.php:1068
+msgid "Writing your text… about {n} seconds left"
+msgstr "Menulis teks Anda… tersisa sekitar {n} detik"
+
+#: wi-prompter.php:908
+msgid "Yes, everything is there"
+msgstr "Ya, semuanya sudah lengkap"
+
+#: wi-prompter.php:823
+msgid "Yes, I have WordPress"
+msgstr "Ya, saya punya WordPress"
+
+#: wi-prompter.php:944
+msgid "Yes, it is active"
+msgstr "Ya, aktif"
+
+#: wi-prompter.php:954
+msgid "Yes, it is running"
+msgstr "Ya, masih berlaku"
+
+#: wi-prompter.php:1135
+msgid "Yes, rewrite them"
+msgstr "Ya, tulis ulang"
+
+#: wi-prompter.php:940
+msgid "Yes, the same one"
+msgstr "Ya, yang sama"
+
+#: wi-prompter.php:958
+msgid "Yes, up to date"
+msgstr "Ya, sudah terbaru"
+
+#: wi-prompter.php:1130
+msgid "Yes, use your wording"
+msgstr "Ya, gunakan kata-kata Anda"
+
+#: wi-prompter.php:831
+msgid "Yes, WebinarIgnition is installed"
+msgstr "Ya, WebinarIgnition sudah terpasang"
+
+#: wi-prompter.php:1267
+msgid "Yes, WebinarIgnition may also reach out to me by email about this."
+msgstr "Ya, WebinarIgnition boleh menghubungi saya lewat email juga soal ini."
+
+#: wi-prompter.php:1002
+msgid "You"
+msgstr "Anda"
+
+#: wi-prompter.php:325
+#, php-format
+msgid "You are writing in %s — should the webinar be in %s, too?"
+msgstr "Kamu sedang menulis dalam %s — apakah webinarnya juga harus dalam %s?"
+
+#: wi-prompter.php:1094
+msgid "You can finish the rest later on this page:"
+msgstr "Mau menyelesaikannya nanti? Buka lagi alat teks undangannya:"
+
+#: wi-prompter.php:1134
+#, php-format
+msgid "You changed %1$s. Should I rewrite your finished texts with it?"
+msgstr ""
+"Anda mengubah %1$s. Haruskah saya tulis ulang teks selesai Anda dengan itu?"
+
+#: wi-prompter.php:1290
+msgid "You picked this stage yourself. It will not change on its own anymore."
+msgstr ""
+"Kamu sudah memilih tingkatan ini sendiri. Sekarang tidak akan berubah lagi "
+"dengan sendirinya."
+
+#: wi-prompter.php:1129
+#, php-format
+msgid ""
+"You wrote the %1$s yourself, so it stays. I would put it like this: %2$s"
+msgstr ""
+"Anda menulis %1$s sendiri, jadi tetap seperti itu. Saya akan menulisnya "
+"seperti ini: %2$s"
+
+#: wi-prompter.php:1038
+msgid ""
+"Your browser blocked automatic copying. Please select the text below and "
+"copy it manually."
+msgstr ""
+"Browser Anda memblokir penyalinan otomatis. Silakan pilih teks di bawah ini "
+"dan salin secara manual."
+
+#: wi-prompter.php:723
+msgid ""
+"Your concept is ready, and you can go straight into building the webinar — "
+"further texts are then one button press away."
+msgstr ""
+"Konsep Anda sudah siap, dan Anda bisa langsung mulai membangun webinar — "
+"teks selanjutnya hanya satu kali tekan tombol."
+
+#: wi-prompter.php:1212
+msgid "Your conversation from before is still here."
+msgstr "Percakapanmu sebelumnya masih ada di sini."
+
+#: wi-prompter.php:983
+msgid ""
+"Your finished invitation texts are safe in this browser for seven days. The "
+"only thing still missing is the step that makes them usable: hand them over "
+"to your own WebinarIgnition, and within a minute they become your "
+"registration page, your confirmation email and your live room."
+msgstr ""
+"Teks undangan selesai Anda tersimpan aman di browser ini selama tujuh hari. "
+"Yang masih kurang adalah langkah yang membuatnya bisa digunakan: serahkan ke "
+"WebinarIgnition Anda sendiri, dan dalam satu menit mereka menjadi halaman "
+"pendaftaran, email konfirmasi, dan ruang langsung Anda."
+
+#: wi-prompter.php:1091
+msgid "Your finished texts"
+msgstr "Teks jadimu"
+
+#: wi-prompter.php:1041
+msgid "Your own WordPress address (optional, stays only in your browser)"
+msgstr "Alamat WordPress-mu sendiri (opsional, hanya tersimpan di browsermu)"
+
+#: wi-prompter.php:627
+msgid ""
+"Your page is in maintenance or construction mode right now — I cannot see it."
+" Please switch that off for a moment and check again."
+msgstr ""
+"Halaman Anda sedang dalam mode pemeliharaan atau pembangunan sekarang — saya "
+"tidak bisa melihatnya. Silakan matikan sebentar dan periksa lagi."
+
+#: wi-prompter.php:626
+msgid ""
+"Your page is protected (password or login) — I cannot look inside. Please "
+"unlock it for a moment and check again."
+msgstr ""
+"Halaman Anda dilindungi (kata sandi atau login) — saya tidak bisa melihat "
+"isinya. Silakan buka kunci sebentar dan periksa lagi."
+
+#: wi-prompter.php:759
+msgid ""
+"Your participants have already seen ten other webinars. What do you have "
+"that the others do not?"
+msgstr ""
+"Peserta Anda sudah melihat sepuluh webinar lain. Apa yang Anda miliki dan "
+"tidak dimiliki yang lain?"
+
+#: wi-prompter.php:712
+msgid "Your rating out of 10"
+msgstr "Penilaian Anda dari 10"
+
+#: wi-prompter.php:1072
+msgid "Your text is being written… it will appear here shortly."
+msgstr "Teks Anda sedang ditulis… akan segera muncul di sini."
+
+#: wi-prompter.php:934
+msgid "Your texts arrived"
+msgstr "Teks Anda sudah sampai"
+
+#: wi-prompter.php:867
+msgid ""
+"Your title and your invitation go straight into the assistant inside "
+"WebinarIgnition, so you do not type any of it a second time."
+msgstr ""
+"Judul dan undangan Anda langsung masuk ke asisten di dalam WebinarIgnition, "
+"jadi Anda tidak perlu mengetiknya dua kali."
+
+#: wi-prompter.php:1033
+msgid "Your title and your invitations are ready."
+msgstr "Judul dan undangan Anda sudah siap."
+
+#: wi-prompter.php:337
+#, php-format
+msgid ""
+"Your webinar is in %1$s and your time zone is %2$s. Who is it for: the "
+"people where you are, or the people from the %1$s-speaking region? Tell me, "
+"and I aim the examples and the tone at them."
+msgstr ""
+"Webinar Anda di %1$s dan zona waktu Anda adalah %2$s. Untuk siapa ini: orang-"
+"orang di tempat Anda, atau orang-orang dari wilayah berbahasa %1$s? Beri "
+"tahu saya, dan saya akan menyesuaikan contoh dan nada bicara untuk mereka."
+
+#: wi-prompter.php:997
+msgid ""
+"Your whole conversation goes with your feedback, so we can see what went "
+"wrong."
+msgstr ""
+"Seluruh percakapan Anda ikut terkirim bersama umpan balik, sehingga kami "
+"bisa melihat apa yang salah."
+
+#: wi-prompter.php:875
+msgid "Your WordPress address"
+msgstr "Alamat WordPress Anda"
+
+#: wi-prompter.php:1042
+msgid "yourdomain.com"
+msgstr "domainmu.com"
+
+#: wi-prompter.php:674
+msgid "YouTube"
+msgstr "YouTube"
+
+#: wi-prompter.php:639
+msgid "{field} changed to: {value}"
+msgstr "{field} diubah menjadi: {value}"
+
+#: wi-prompter.php:640
+msgid "{field} cleared"
+msgstr "{field} dihapus"
+
+#: wi-prompter.php:1216
+msgid "{n} more questions, then I will write your texts."
+msgstr "Masih {n} pertanyaan lagi, lalu saya akan menulis teks-teksmu."

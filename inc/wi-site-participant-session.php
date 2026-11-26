@@ -616,6 +616,10 @@ if ( ! function_exists( 'wi_site_participant_set' ) ) {
 		if ( ! wi_site_participant_session_enabled() ) {
 			return false;
 		}
+		// B2: with a consent banner (WP Consent API) the functional cookie needs a yes.
+		if ( function_exists( 'wi_site_participant_consent_allows' ) && ! wi_site_participant_consent_allows() ) {
+			return false;
+		}
 		$email = sanitize_email( (string) $email );
 		if ( '' === $email || ! is_email( $email ) ) {
 			return false;
@@ -689,6 +693,12 @@ if ( ! function_exists( 'wi_site_participant_get' ) ) {
 		}
 		$data = wi_site_participant_unpack( $raw );
 		if ( ! is_array( $data ) ) {
+			return null;
+		}
+		// B2: an erased participant is gone. The signature still matches, the stored data does
+		// not, so the cookie is dropped here instead of being read once more.
+		if ( isset( $data['email'] ) && function_exists( 'wi_privacy_email_is_erased' ) && wi_privacy_email_is_erased( $data['email'] ) ) {
+			wi_site_participant_clear();
 			return null;
 		}
 		unset( $data['exp'] );
@@ -897,6 +907,11 @@ if ( ! function_exists( 'wi_participant_session_issue_from_lead' ) ) {
 	 * @return string Tab handle in 'tab'/'auto'-tab mode, '' otherwise.
 	 */
 	function wi_participant_session_issue_from_lead( $webinar_id, $lead_id, $email, $name, $mode = 'auto' ) {
+		// B2: the filter `webinarignition_site_participant_session` is the off switch. When it is
+		// false the session is neither stored nor handed out, not even as a tab handle.
+		if ( ! wi_site_participant_session_enabled() ) {
+			return '';
+		}
 		// Stufe A: a CSV/console import is host work, not a visit — it must never set a cookie.
 		global $wi_csv_bulk_import_active;
 		if ( ! empty( $wi_csv_bulk_import_active ) ) {

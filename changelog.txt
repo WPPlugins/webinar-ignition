@@ -1,69 +1,96 @@
+= 4.29.4 =
+
+* **Your microphone note now speaks your visitor's language.** It stayed in the site language while the assistant's other lines switched.
+* **No WordPress account is needed to join.** A name and an email are enough, and no account is created.
+* **The WordPress privacy tools find your registrations.** Export and erase by email; erasing clears the participant cookie on the next visit.
+* **You edit the animation yourself, three slides per campaign.** The action slide now has more contrast.
+
 = 4.28.17 =
 
-* Sicherheit: Ein alter Teilnehmerlink lässt sich nicht mehr aus einer E-Mail-Adresse herleiten. Wer den Link nicht hat, kommt auch über die Adresse nicht an den Zugang.
-* Sicherheit: Der Kauf-Link einer Kampagne trägt jetzt eine Signatur. Nur ein signierter Aufruf ordnet den Kauf einer Anmeldung zu.
-* "Teilgenommen" und der Status einer Anmeldung zeigen jetzt immer dasselbe.
+* **An old participant link cannot be built from an email address.** Whoever does not hold the link does not get in through the address either.
+* **A campaign's purchase link carries a signature.** Only a signed call ties a purchase to a registration.
+* **"Attended" and a registration's status always show the same.**
+
 
 = 4.28.13 =
 
-* Sicherheit: Ein alter Teilnehmerlink ändert eine Anmeldung nur noch im eigenen Browser. Ohne diesen Browser entsteht eine zweite Anmeldung.
-* Sicherheit: Ein Zugangslink geht nie mehr allein über eine E-Mail-Adresse heraus. Auch Telefon, Kauf-Tracking, Replay und Status folgen derselben Regel.
+**Security**
+
+* **An old participant link changes a registration only in the browser it was opened in.** Without that browser a second registration is created.
+* **An access link never goes out through an email address alone.** Phone, purchase tracking, replay and status follow the same rule.
+
 
 = 4.28.12 =
 
-* Sicherheit: Der persönliche Teilnehmerlink ist jetzt eine Zufallszahl. Aus Kampagne, E-Mail und Lead-Nummer lässt er sich nicht mehr errechnen.
-* Alte Links öffnen weiter den Raum und bestätigen die Anmeldung. Wer darüber etwas ändern will, braucht den eigenen Browser, sonst entsteht eine zweite Anmeldung.
+* **The personal participant link is now a random number.** Campaign, email and lead number no longer compute it.
+* **Old links still open the room and confirm the registration.** Changing anything through them needs your own browser, otherwise a second registration is created.
+
 
 = 4.28.11 =
 
-* Sicherheit: Ein Beitragsautor konnte Webinare und einzelne Anmeldungen löschen. Beides darf jetzt nur noch ein Administrator der Seite.
+* **Only an administrator deletes webinars and single registrations.** A post author could do both before.
+
 
 = 4.28.10 =
 
-* Bisher genügte die getippte E-Mail-Adresse, um eine fremde Anmeldung zu ändern oder zu löschen. Jetzt braucht es dafür den persönlichen Zugangslink oder den eigenen Browser. Ohne diesen Nachweis bleibt die alte Anmeldung unangetastet, und es entsteht eine zweite, eigene Anmeldung.
+**Security**
+
+* **Your email address no longer changes someone else's registration.** The link in your email or the browser you used is required.
+* **Without that proof your own registration stays as it is, and a separate one is created.**
+
 
 = 4.28.8 =
 
-* Moderatoren und Helfer kommen nicht mehr über einen offenen Link ins Webinar. Der Administrator lädt sie im Backend ein. Sie bekommen eine Einladungsmail mit ihren Zugangsdaten.
-* Die Rolle "WebinarIgnition Host" hat keine Schreibrechte auf Beiträge und Seiten mehr. Wer moderiert, schreibt keine Beiträge und bearbeitet keine fremden Seiten. Die Konsole läuft wie gewohnt weiter.
-* Nur ein Administrator speichert die Einstellungen einer Kampagne. Ein angemeldeter Autor kann fremde Kampagnen nicht mehr überschreiben.
-* Die Adresse des Autoresponders muss eine öffentliche Webadresse sein. Lokale und interne Adressen werden abgelehnt, damit keine Leads an einen unbekannten Ort gehen. Der Satz dazu steht am Feld, und das Feld zeigt wieder die gespeicherte Adresse.
-* Wer nicht angemeldet ist, kann die Anzeige eines Call-to-Action nicht mehr für alle Teilnehmer neu laden lassen.
+**Security**
+
+* **Moderators come by invitation, not by an open link.** You invite them, and the access details arrive by email.
+* **The moderator role loses its writing rights on posts and pages.** The console keeps working as before.
+* **Only an administrator saves campaign settings.** A moderator cannot overwrite someone else's campaign.
+* **The autoresponder address must be a public web address.** Local and internal addresses are refused.
+* **A visitor can no longer trigger your call to action again.** Changing it now needs a logged-in user.
+
 
 = 4.28.7 =
 
-* Datum: Referenzuhr ist die Kampagnen-Zeitzone (User-Zeitzone, wenn vorhanden)
+* **The date follows the timezone of the campaign.** Your own timezone wins where it is set.
+
 
 = 4.28.6 =
 
-* Datum exakt (naechster Dienstag, in zwei Stunden) und Rueckgaengig fuer jede Aenderung
+* **Dates like "next Tuesday" or "in two hours" are understood exactly.** Every change can be undone.
+
 
 = 4.28.5 =
 
-**Der Chat öffnet den Bildschirm, den du nennst**
+**The chat opens the screen you name**
 
-* Nennt der Chat eine Adresse, tippst du sie an. Sie öffnet sich in einem neuen Tab, und das Chat-Panel bleibt offen.
-* Fragst du nach dem Preis, antwortet der Chat mit den echten Plänen und Preisen aus Freemius und dem Link daneben. Ist der Preis gerade nicht abrufbar, nennt er keine Zahl, sondern nur den Link.
-* Ein Knopf nimmt die letzte Antwort und die wichtigsten Fakten mit ins Studio. Dort machst du weiter, ohne etwas neu zu tippen.
-* Sagst du, wohin du willst, öffnet sich der passende Bildschirm: Kampagne, Registrierung, Danke-Seite, Raum, E-Mails oder Einstellungen. Bei einem Webhook ist es genau das Formular dieser Zeile.
-* Adressen, die der Chat selbst formuliert, werden nur dann zum Link, wenn sie zu einer erlaubten Adresse gehören. Fremde Ziele bleiben Text.
+* **Name an address and the chat makes it a link.** It opens in a new tab and the chat panel stays open.
+* **Ask for the price and the chat answers with the real plans and prices from Freemius**, with the link beside them. If the price cannot be read right now, it names no number, only the link.
+* **One button carries the last answer and the key facts into the studio.** You continue there without typing anything again.
+* **Say where you want to go and the matching screen opens:** campaign, registration, thank-you page, room, emails or settings. For a webhook it is the form of that very row.
+
 
 = 4.28.4 =
 
-* Spracheingabe S6: Telemetrie nennt Browser, Kontext, Faehigkeit, Methode
+* **The plugin notes which browser and which voice path a recording used.** That is how a failing voice input gets a cause instead of a guess.
+
 
 = 4.28.3 =
 
-* Spracheingabe S3 bis S5 und S7: eine Faehigkeit statt fuenf, Saetze je Ursache, Browser-Hinweis am Modul, Matrix 27/27 in Chrome, Firefox, WebKit
+* **Voice input checks one capability instead of five.** The message names the cause, and the module shows a hint for your browser.
+* **27 voice cases pass in Chrome, Firefox and Safari.**
+
 
 = 4.28.2 =
 
 * **The built-in agent chat works again.** It no longer gets stuck at the fourth question.
 * **Opt-in improved.** The dead end is gone.
 
+
 = 4.28.1 =
 
 * **Three answers are free.** Ask the assistant before you connect anything.
+
 
 = 4.27.136 =
 
@@ -72,6 +99,7 @@
 * **White text stays readable on every filled surface.** Console tiles, status lines and tabs were unreadable in the active state.
 * **The page builder view speaks your language.** 46 of its texts are translated into 26 languages.
 * **A call to action that did not reach the room now shows up for the host.** Before, the change vanished without a word.
+
 
 = 4.27.125 =
 
@@ -86,9 +114,11 @@
 * **Short links carry their channel.** A short link sends the source you chose as UTM, can be tested before it is created, and changes its destination without breaking the link.
 * **One-click downgrade in the plugin list**, for hosts who step back from premium to free without losing their data.
 
+
 = 4.26.2 =
 
 * **Who is in the room and how an evergreen series is spread are kept.** The assistant could lose both between two messages. It remembers them now.
+
 
 = 4.26.1 =
 
@@ -97,16 +127,19 @@
 * **A second run creates no second page.** A build whose pages were lost runs again instead of reporting itself finished.
 * **The site keeps the channel you really came through.** Only a real channel name is written, and only the first one.
 
+
 = 4.25.1 =
 
 * **The ChatGPT button opens the entry, not an empty directory.** It points at the WebinarIgnition entry, and a host without the app gets a short first-contact screen.
 * **The assistant keeps who is in the room and how an evergreen series is spread.** Both used to be lost between two messages.
+
 
 = 4.24.1 =
 
 * **The card field on a paid webinar is readable again.** On a dark page it was 17 pixels tall with pale text, and the "Powered by Stripe" strip was a white block. It now sits in its own card with the amount, and a declined card says so where you can see it.
 * **The privacy checkbox is visible** on a dark registration page, lined up with the fields.
 * **"Quote" works on a phone.** The button appears while you mark text, sits above the input field, and names the agent reply the quote came from.
+
 
 = 4.24.0 =
 
@@ -118,14 +151,17 @@
 * **Every change can be taken back**, several steps, with time, author and the changed text.
 * **Text inside a line can be changed, not only a whole block.** Only the marked part changes, and the rest of the line is verified to stand unchanged.
 
+
 = 4.20.01 =
 
 * **Activating or updating the plugin no longer starts a repeated page scan.** The scan runs once, in the background. No settings to change.
+
 
 = 4.20.00 =
 
 * **The assistant writes your thank-you and closed-replay copy.** It does it from your webinar's own facts, so the text matches the room it belongs to.
 * **Your colours follow you onto the site and into the mail**, and every page stays readable.
+
 
 = 4.13.68 =
 

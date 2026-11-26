@@ -1712,6 +1712,12 @@ jQuery(document).ready(function ($) {
 							cbf(data);
 							wiSaveDone();
 							wiSetSaveButtonsState("saved", $sourceButton);
+							// The animation editor's exception from the host-photo re-render lasts for
+							// exactly ONE save — the one that just wrote the animation. Without this
+							// reset the flag stayed 1, so every later save in the same form skipped
+							// the photo sync and a changed host photo never reached the registration
+							// (Prüfer 2026-11-26).
+							$("#wi_animation_edited").val("0");
 						} else {
 							window.onbeforeunload = null;
 							$(window).off("beforeunload");
@@ -1754,6 +1760,10 @@ jQuery(document).ready(function ($) {
 								}
 								wiSaveDone();
 								wiSetSaveButtonsState("saved", $sourceButton);
+								// The animation editor's exception from the host-photo re-render lasts
+								// for exactly ONE save. Without this reset the flag stayed 1 and every
+								// later save in this form skipped the photo sync (Prüfer 2026-11-26).
+								$("#wi_animation_edited").val("0");
 							} else {
 								wiSaveDone();
 								wiSetSaveButtonsState("idle", $sourceButton);

@@ -3238,6 +3238,18 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         if ( $cta_fill_hex !== '' && $cta_text_hex !== '' && self::contrast_ratio( $cta_fill_hex, $cta_text_hex ) < 3.0 ) {
             $cta_text_hex = self::hex_to_luminance( $cta_fill_hex ) > 0.55 ? '#1a1a1a' : '#ffffff';
         }
+        // 2026-11-26 (Kontrast Action-Folie, Seite 16844): die Tinte des CTA wird aus der ECHTEN
+        // Fuellfarbe abgeleitet, nicht aus einer zweiten Theme-Variable. Liegt das Paar unter AA
+        // (4.5), gewinnt Schwarz/Weiss nach der Helligkeit der Fuelle. Der Wert geht als
+        // --wi-fse-cta-ink raus; wi-reg-hero.css liest nur noch ihn, damit Anzeige und Sperre
+        // denselben Wert nehmen.
+        $cta_ink_hex = $cta_text_hex;
+        if ( $cta_fill_hex !== '' && $cta_text_hex !== ''
+            && preg_match( '/^#[0-9a-f]{3,8}$/i', (string) $cta_fill_hex )
+            && preg_match( '/^#[0-9a-f]{3,8}$/i', (string) $cta_text_hex )
+            && self::contrast_ratio( $cta_fill_hex, $cta_text_hex ) < 4.5 ) {
+            $cta_ink_hex = self::hex_to_luminance( $cta_fill_hex ) > 0.55 ? '#111111' : '#ffffff';
+        }
 
         // 2026-09-24 (FSE-Farbguard): the hero animation paints its numbered badge + host monogram
         // ON the theme's decorative accent (accent-2/accent), which the colour pack never rewrites.
@@ -3271,6 +3283,7 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         $css .= "\t--wi-fse-accent-bg: {$surface_hex};\n";
         $css .= "\t--wi-fse-cta-fill: {$cta_fill_hex};\n";
         $css .= "\t--wi-fse-cta-text: {$cta_text_hex};\n";
+        $css .= "\t--wi-fse-cta-ink: {$cta_ink_hex};\n";
         $css .= "\t--wi-surface-bg: {$surface_hex};\n";
         $css .= "\t--wi-text-color: {$neutral_hex};\n";
         $css .= "\t--wi-heading-color: {$heading_out};\n";
@@ -3312,6 +3325,7 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         $css .= "\t--wi-cta-color: {$cta_text_hex};\n";
         $css .= "\t--wi-fse-cta-fill: {$cta_fill_hex};\n";
         $css .= "\t--wi-fse-cta-text: {$cta_text_hex};\n";
+        $css .= "\t--wi-fse-cta-ink: {$cta_ink_hex};\n";
         $css .= "\t--wi-brand-color: {$cta_fill_hex};\n";
         $css .= "\t--wi-brand-contrast-color: {$cta_text_hex};\n";
         $css .= "}\n";
@@ -3622,6 +3636,17 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
 
         $cta_fill   = esc_attr( $cta_fill_raw );
         $cta_text   = esc_attr( $cta_text_raw );
+        // 2026-11-26 (Kontrast Action-Folie): dieselbe Ableitung wie im vollen Pfad, hier ohne
+        // Palette. Die Tinte kommt aus der Fuellfarbe und wird gegen sie gemessen (AA 4.5).
+        $cta_ink_raw = $cta_text_raw;
+        if ( $cta_fill_raw !== '' && $cta_text_raw !== ''
+             && preg_match( '/^#[0-9a-f]{3,8}$/i', $cta_fill_raw )
+             && preg_match( '/^#[0-9a-f]{3,8}$/i', $cta_text_raw )
+             && self::contrast_ratio( $cta_fill_raw, $cta_text_raw ) < 4.5
+        ) {
+            $cta_ink_raw = self::hex_to_luminance( $cta_fill_raw ) > 0.55 ? '#111111' : '#ffffff';
+        }
+        $cta_ink    = esc_attr( $cta_ink_raw );
 
         /* P94 neutral (body-text) contrast floor — parity with compose_wi_scoped_color_bridge_css():
          * explicit Site Editor "Text" is honoured down to AA-large (3.0), derived/empty repairs at AA (4.5).
@@ -3670,6 +3695,7 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
         return "{$scope}{"
             . "--wi-fse-cta-fill:{$cta_fill};"
             . "--wi-fse-cta-text:{$cta_text};"
+            . "--wi-fse-cta-ink:{$cta_ink};"
             . "--wi-fse-neutral-text:{$neutral};"
             . "--wi-fse-body-text:{$neutral};"
             . "--wi-fse-heading-text:{$heading};"
@@ -3700,6 +3726,7 @@ body.wp-theme-oxygen-zero img,body.wp-theme-oxygen-zero iframe,body.wp-theme-oxy
             . "--wi-cta-color:{$cta_text};"
             . "--wi-fse-cta-fill:{$cta_fill};"
             . "--wi-fse-cta-text:{$cta_text};"
+            . "--wi-fse-cta-ink:{$cta_ink};"
             . "--wi-brand-color:{$cta_fill};"
             . "--wi-brand-contrast-color:{$cta_text};"
             . "}"

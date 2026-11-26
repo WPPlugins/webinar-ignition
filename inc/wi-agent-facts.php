@@ -428,3 +428,33 @@ function wi_agent_facts_display_map( $facts ) {
 	}
 	return $out;
 }
+
+/**
+ * Die zehn Schritt-Namen des Funnel-Gespraechs als Uebersetzungsquelle (26.11.2026).
+ *
+ * Heimat von Reihenfolge und Wortlaut bleibt das Relay (src/prompt/flow-route.json).
+ * Uebersetzt wird aber aus dem EINEN Plugin-Katalog der Domain webinar-ignition. Ohne
+ * diese Funktion sind die zehn englischen Namen keine msgids, und das Relay-Register
+ * kann sie nicht ableiten (gemessen 26.11.2026: 5 von 10 gefuellt, Sprachen gemischt).
+ * scripts/wi-relay-register-build.mjs liest diese Funktion und fuellt flow-route.json.
+ *
+ * Der Kontext webinar_flow_step trennt die Bedeutung von gleichlautenden Texten:
+ * 'Date' ist hier der Termin, nicht das Kalenderdatum; 'Topic' der Schritt, nicht das
+ * Feld. Schluessel = Schritt-Slug aus flow-route.json.
+ *
+ * @return array<string,string>
+ */
+function wi_agent_flow_step_labels() {
+	return array(
+		'quelle'      => _x( 'Read your page', 'webinar_flow_step', 'webinar-ignition' ),
+		'thema'       => _x( 'Topic', 'webinar_flow_step', 'webinar-ignition' ),
+		'zielgruppe'  => _x( 'Audience', 'webinar_flow_step', 'webinar-ignition' ),
+		'kanal'       => _x( 'Channel', 'webinar_flow_step', 'webinar-ignition' ),
+		'termin'      => _x( 'Date', 'webinar_flow_step', 'webinar-ignition' ),
+		'texte'       => _x( 'Texts', 'webinar_flow_step', 'webinar-ignition' ),
+		'bonus'       => _x( 'Bonus', 'webinar_flow_step', 'webinar-ignition' ),
+		'uebertragen' => _x( 'Transfer', 'webinar_flow_step', 'webinar-ignition' ),
+		'verbinden'   => _x( 'Connect', 'webinar_flow_step', 'webinar-ignition' ),
+		'fertig'      => _x( 'Done', 'webinar_flow_step', 'webinar-ignition' ),
+	);
+}

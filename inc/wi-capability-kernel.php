@@ -1128,6 +1128,37 @@ class WI_Capability_Kernel {
 			)
 		);
 
+		// #Animationstexte (Tobias 2026-11-26): the animation is ONE state per campaign, editable
+		// in wp-admin AND here. These two tools are the same read/write pair the panel uses, so
+		// the Mini-Agent, the Studio and every MCP agent see exactly what the host sees.
+		self::register(
+			'wi_get_animation',
+			array(
+				'scope'       => 'read',
+				'description' => 'Read the registration animation of a campaign: the three slides (benefit, host, action) with their fields, the state the page actually shows, and whether the two still match. Read-only, opening it never writes anything. Use it before wi_update_animation so you change only what the host really has.',
+				'args'        => array(
+					'id' => 'int, campaign id (required)',
+				),
+				'callback'    => array( __CLASS__, 'tool_get_animation' ),
+			)
+		);
+
+		self::register(
+			'wi_update_animation',
+			array(
+				'scope'       => 'content',
+				'description' => 'Write the registration animation of a campaign. Only the fields you pass change; everything else keeps its stored text. Slides: benefit {kicker, headline, sub, benefits[up to 3]}, host {kicker, name, role, line, stats[up to 2 as {num,label}]}, action {headline, sub, recap[up to 4], label}. The state is stored once per campaign (lp_animation_json) and written onto the campaign page(s); blocks the plugin does not know inside the animation are left untouched. It writes EVERY target page of the campaign in the same run and never asks which page: there is no page_id, no apply_to_all and no needs_scope here (those belong to the old wi_reg_use_animation route). A page the host edited by hand is skipped and listed under pages_skipped. It never changes lp_cta_type or the video fields. Reads the result back and reports match:true when the page shows the stored state.',
+				'args'        => array(
+					'id'      => 'int, campaign id (required)',
+					'benefit' => 'object, {kicker, headline, sub, benefits:[strings]} (optional; only passed keys change)',
+					'host'    => 'object, {kicker, name, role, line, stats:[{num,label}]} (optional; only passed keys change)',
+					'action'  => 'object, {headline, sub, recap:[strings], label} (optional; only passed keys change)',
+					'confirm' => 'bool, the host confirmed overwriting unsaved wp-admin changes on this campaign (only needed after code admin_editing).',
+				),
+				'callback'    => array( __CLASS__, 'tool_update_animation' ),
+			)
+		);
+
 		// #Hostfoto (Tobias 2026-09-25): the host says the animation/registration/room shows
 		// NO photo, only initials. The fix is to point the campaign at the WordPress user who
 		// IS the host (webinar_host_wp_user_id) so that user's own Gravatar appears, or to set
@@ -2363,6 +2394,11 @@ class WI_Capability_Kernel {
 			'wi_check_thankyou_date'      => array( 'surface' => 'webinar' ),
 			'wi_sync_thankyou_date'       => array( 'surface' => 'content', 'annotations' => array( 'readonly' => false, 'destructive' => false, 'idempotent' => true ) ),
 			'wi_reg_use_animation'        => array( 'surface' => 'gutenberg', 'annotations' => array( 'readonly' => false, 'destructive' => false, 'idempotent' => true ) ),
+			// #Animationstexte (Tobias 2026-11-26): reading the animation state is a read; writing
+			// it rewrites the campaign's own page copy (never a delete). Both live on the content
+			// surface, like wi_replace_text, so a client sees the same promise on every door.
+			'wi_get_animation'            => array( 'surface' => 'content', 'annotations' => array( 'readonly' => true, 'destructive' => false, 'idempotent' => true ) ),
+			'wi_update_animation'         => array( 'surface' => 'content', 'annotations' => array( 'readonly' => false, 'destructive' => false, 'idempotent' => true ) ),
 			// #Geltungsbereich (Tobias 2026-09-27): apply_to_all/overwrite_edited sind ZWEI
 			// getrennte Zusagen des Aufrufers (alle Seiten? / die vom Host geaenderte Seite auch?),
 			// keine neue Schreibfaehigkeit. Der Lauf bleibt idempotent und nicht-destruktiv: ohne
@@ -15133,6 +15169,104 @@ class WI_Capability_Kernel {
 				),
 				'video_kept'      => (string) ( isset( $data->lp_cta_video_url ) ? $data->lp_cta_video_url : '' ),
 				'failures'        => $failures,
+			)
+		);
+	}
+
+	/**
+	 * Read the registration animation state of one campaign (#Animationstexte, 2026-11-26).
+	 *
+	 * @param array $args Tool args (id).
+	 * @return array
+	 */
+	public static function tool_get_animation( $args ) {
+		$id = isset( $args['id'] ) ? absint( $args['id'] ) : 0;
+		if ( $id < 1 ) {
+			return self::error( 'A campaign id is required.' );
+		}
+		if ( ! function_exists( 'wi_animation_read' ) ) {
+			return self::error( 'The registration animation editor is not available on this install.' );
+		}
+		$data = class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_get_webinar_data( $id ) : null;
+		if ( ! is_object( $data ) ) {
+			return self::error( sprintf( 'Webinar %d not found.', $id ) );
+		}
+		$read = wi_animation_read( $id );
+		return self::ok(
+			array(
+				'id'          => $id,
+				'slides'      => $read['slides'],
+				'has_stored'  => (bool) $read['has_stored'],
+				'page_id'     => (int) $read['page_id'],
+				'page_found'  => (bool) $read['page_found'],
+				'match'       => (bool) $read['match'],
+				'page_slides' => $read['page'],
+				'source'      => $read['source'],
+				'note'        => $read['has_stored']
+					? ( $read['match'] ? 'Stored state and page match.' : 'The page shows different texts than the stored state, nothing is overwritten. Read page_slides if the page is the newer version.' )
+					: 'No state stored yet; the fields above were read from the page. Saving with wi_update_animation stores them.',
+			)
+		);
+	}
+
+	/**
+	 * Write the registration animation state (only passed fields) and read it back.
+	 *
+	 * @param array $args Tool args (id, benefit, host, action, confirm).
+	 * @return array
+	 */
+	public static function tool_update_animation( $args ) {
+		$id = isset( $args['id'] ) ? absint( $args['id'] ) : 0;
+		if ( $id < 1 ) {
+			return self::error( 'A campaign id is required.' );
+		}
+		if ( ! function_exists( 'wi_animation_save' ) || ! function_exists( 'wi_animation_read' ) ) {
+			return self::error( 'The registration animation editor is not available on this install.' );
+		}
+		$data = class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_get_webinar_data( $id ) : null;
+		if ( ! is_object( $data ) ) {
+			return self::error( sprintf( 'Webinar %d not found.', $id ) );
+		}
+		$dirty_guard = self::guard_admin_dirty( $id, ! empty( $args['confirm'] ) );
+		if ( null !== $dirty_guard ) {
+			return $dirty_guard;
+		}
+		$patch = array();
+		foreach ( array( 'benefit', 'host', 'action' ) as $slide ) {
+			if ( isset( $args[ $slide ] ) && is_array( $args[ $slide ] ) && ! empty( $args[ $slide ] ) ) {
+				$patch[ $slide ] = $args[ $slide ];
+			}
+		}
+		if ( empty( $patch ) ) {
+			return self::error( 'Nothing to write: pass at least one of benefit, host or action.', 'invalid_value' );
+		}
+		$type  = isset( $data->lp_cta_type ) ? (string) $data->lp_cta_type : '';
+		$photo = ! empty( $data->lp_host_image ) ? (string) $data->lp_host_image : '';
+		$res   = wi_animation_save(
+			$id,
+			array( 'slides' => $patch ),
+			true,
+			array(
+				'photo'      => $photo,
+				'keep_video' => function_exists( 'wi_cta_type_is_video_and_animation' ) && wi_cta_type_is_video_and_animation( $type ),
+			)
+		);
+		if ( empty( $res['ok'] ) ) {
+			return self::error( 'The animation state could not be stored. Nothing is reported as done.', 'persist_mismatch' );
+		}
+		$read = wi_animation_read( $id );
+		return self::ok(
+			array(
+				'id'            => $id,
+				'slides'        => $read['slides'],
+				'match'         => (bool) $read['match'],
+				'page_id'       => (int) $read['page_id'],
+				'pages_changed' => isset( $res['pages'] ) ? $res['pages'] : array(),
+				'pages_skipped' => isset( $res['skipped'] ) ? $res['skipped'] : array(),
+				'page_slides'   => $read['page'],
+				'note'          => $read['match']
+					? 'Stored and page show the same state.'
+					: 'Stored. The page does not show the same state yet, check pages_skipped (a page changed by hand is listed, never overwritten) and page_slides.',
 			)
 		);
 	}

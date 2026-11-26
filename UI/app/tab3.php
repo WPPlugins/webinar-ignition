@@ -780,12 +780,12 @@ webinarignition_display_option(
     $webinar_data->lp_cta_type,
     esc_html__( 'CTA Type:', 'webinar-ignition' ),
     'lp_cta_type',
-    esc_html__( 'Choose what the registration CTA area shows: a video (best results), an image, the built-in registration animation, or video AND animation together (video on top, animation below). "Show Animation" is what the AI builder sets when no real host video exists — the animated slide block is then the CTA, no video needed.', 'webinar-ignition' ),
+    esc_html__( 'Choose what the registration CTA area shows: a video (best results), an image, the built-in registration animation, or video AND animation together (video on top, animation below). "HTML Animation" is what the AI builder sets when no real host video exists, the animated slide block is then the CTA, no video needed.', 'webinar-ignition' ),
     // The four values are the four stored lp_cta_type values. 'video_and_animation' (Tobias
     // 2026-09-30) is the third state; its ONE home is wi_cta_type_is_video_and_animation() in
     // inc/wi-reg-hero.php, and this literal is pinned to it by
     // tests/wi-cta-video-and-animation-check.php.
-    esc_html__( 'Show Video', 'webinar-ignition' ) . ' [video],' . esc_html__( 'Show Image', 'webinar-ignition' ) . ' [image],' . esc_html__( 'Show Animation', 'webinar-ignition' ) . ' [hero_animation],' . esc_html__( 'Show Video + Animation', 'webinar-ignition' ) . ' [video_and_animation]'
+    esc_html__( 'Video', 'webinar-ignition' ) . ' [video],' . esc_html__( 'Image', 'webinar-ignition' ) . ' [image],' . esc_html__( 'HTML Animation', 'webinar-ignition' ) . ' [hero_animation],' . esc_html__( 'Video and Animation', 'webinar-ignition' ) . ' [video_and_animation]'
 );
 ?>
 		<div class="lp_cta_type" id="lp_cta_type_video">
@@ -833,22 +833,24 @@ webinarignition_display_textarea(
 webinarignition_display_info( esc_html__( 'Note: Video Size', 'webinar-ignition' ), esc_html__( 'The video will auto-resized, but its best you have a video with the same aspect ratio of 500x281...', 'webinar-ignition' ) );
 ?>
 			</div>
-		</div>
-
-		<?php 
-/*
- * #Erklaervideo (Tobias 2026-11-06, #FUND-2 Prüfer): the clip panel stands OUTSIDE the CTA
- * type blocks on purpose. Those blocks are hidden by the dashboard script until the stored
- * type matches, and a host whose type is still "hero_animation" (the AI builder's default)
- * would never see the one control that gives him a video at all. The field above stays where
- * it is; this panel is the way to fill it.
- */
+			<?php 
+// #Clip (Tobias 2026-11-26): the short AI clip is one section for BOTH CTA states that
+// play a video — "Video" and "Video and Animation". It lives inside the video panel and
+// that panel is shown for both states (assets/wi-animation-editor.js), so the control
+// exists exactly where a video is possible, and never twice in the same form.
 if ( function_exists( 'wi_explainer_video_panel_html' ) ) {
     wi_explainer_video_panel_html( absint( $input_get['id'] ), array(
         'target_field' => 'lp_cta_video_url',
     ) );
 }
 ?>
+		</div>
+
+		<div class="lp_cta_type" id="lp_cta_type_video_and_animation" style="display: none;">
+			<?php 
+webinarignition_display_info( esc_html__( 'Video and animation', 'webinar-ignition' ), __( 'Video on top, animation below, both on the registration page. The video comes from the fields above (a registration video is required; without one nothing plays on top). The animation fields are shown below and are shared with "HTML Animation".', 'webinar-ignition' ) );
+?>
+		</div>
 
 		<div class="lp_cta_type" id="lp_cta_type_image" style="display: none;">
 			<?php 
@@ -870,13 +872,17 @@ webinarignition_display_info( esc_html__( 'Note: CTA Image', 'webinar-ignition' 
 
 		<div class="lp_cta_type" id="lp_cta_type_hero_animation" style="display: none;">
 			<?php 
-webinarignition_display_info( esc_html__( 'Registration animation', 'webinar-ignition' ), esc_html__( 'No video and no image: the animated slide block on the registration page is the CTA. The AI builder inserts it automatically and sets this type when no real host video exists. A host video or a CTA image always wins over the animation.', 'webinar-ignition' ) );
-?>
-		</div>
-
-		<div class="lp_cta_type" id="lp_cta_type_video_and_animation" style="display: none;">
-			<?php 
-webinarignition_display_info( esc_html__( 'Video + animation', 'webinar-ignition' ), esc_html__( 'Video on top, animation below — both on the registration page. The video comes from the fields under "Show Video" (a registration video is required; without one nothing plays on top). The animated slide block is placed on the registration page by the AI assistant.', 'webinar-ignition' ) );
+// One editor, three tabs, fields left, the same slide right (Tobias 2026-11-26).
+// The state is stored once per campaign (`lp_animation_json`); the panel only reads
+// the page until the host saves. Shown for "HTML Animation" AND for
+// "Video and Animation" (assets/wi-animation-editor.js) — one instance, one field,
+// so no second stale copy can travel in the form.
+if ( function_exists( 'wi_animation_panel_html' ) ) {
+    echo wi_animation_panel_html( absint( $input_get['id'] ), $webinar_data );
+    // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_* inside.
+} else {
+    webinarignition_display_info( esc_html__( 'Registration animation', 'webinar-ignition' ), esc_html__( 'The animation editor is not available on this install.', 'webinar-ignition' ) );
+}
 ?>
 		</div>
 

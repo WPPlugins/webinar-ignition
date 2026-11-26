@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<bundle name="WebinarIgnition">
+    <domain name="webinar-ignition">
+        <project name="WebinarIgnition" slug="webinar-ignition">
+            <source>
+                <directory>.</directory>
+                <exclude>
+                    <directory>freemius</directory>
+                </exclude>
+            </source>
+            <target>
+                <directory>languages</directory>
+            </target>
+            <template>
+                <file>languages/webinar-ignition.pot</file>
+            </template>
+        </project>
+    </domain>
+    <!-- Zweites Projekt (26.11.2026): der Prompter ist ein eigenes Textdomain im selben
+         Plugin. Ohne diesen Eintrag sieht Loco Translate beim Kunden nur languages/; die
+         .po unter inc/wi-prompter/languages waeren unsichtbar und der Kunde koennte dort
+         nicht uebersetzen. Der Kunde bearbeitet seine Kopie; Loco legt sie unter
+         wp-content/languages/loco ab, damit ein Plugin-Update sie nicht ueberschreibt. -->
+    <domain name="wi-prompter">
+        <project name="AI Webinar Writer" slug="wi-prompter">
+            <source>
+                <directory>inc/wi-prompter</directory>
+            </source>
+            <target>
+                <directory>inc/wi-prompter/languages</directory>
+            </target>
+            <template>
+                <file>inc/wi-prompter/languages/wi-prompter.pot</file>
+            </template>
+        </project>
+    </domain>
+</bundle>

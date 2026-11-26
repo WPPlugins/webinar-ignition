@@ -636,7 +636,11 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 						?>
 					>
 						<?php // webinarignition_display( $webinar_data->lp_optin_salutation, 'Salutation'); ?>
-						<?php esc_html_e( 'Title', 'webinar-ignition' ); ?>
+						<?php // Stufe 5 (26.11.2026): Feld optSalutation ist die Anrede (Herr/Frau, autocomplete
+						// honorific-prefix), kein Titel. Vorher stand hier 'Title' wie bei der Webinar-
+						// Ueberschrift; eine Uebersetzung konnte nur eine der beiden Stellen treffen.
+						// Eigener msgid, damit kein Katalog zwei Bedeutungen auf eine Zeile legt. ?>
+						<?php esc_html_e( 'Salutation', 'webinar-ignition' ); ?>
 						<?php if ( $required ) : ?>
 							<span aria-hidden="true">*</span>
 						<?php endif; ?>
@@ -649,7 +653,7 @@ if ( ! empty( $webinar_data->ar_fields_order ) && is_array( $webinar_data->ar_fi
 						class="radius fieldRadius wiRegForm wiFormControl <?php echo $required ? 'required' : ''; ?>" 
 						id="optSalutation"
 						name="optSalutation"
-						aria-label="<?php esc_attr_e( 'Title', 'webinar-ignition' ); ?>"
+						aria-label="<?php esc_attr_e( 'Salutation', 'webinar-ignition' ); ?>"
 						placeholder="<?php
 							webinarignition_display( $webinar_data->lp_optin_salutation, 'Salutation');
 							

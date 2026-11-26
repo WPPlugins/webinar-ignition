@@ -1009,7 +1009,7 @@ echo esc_html__( 'Import from another site', 'webinar-ignition' );
 ?></option>
 							</optgroup>
 							<optgroup label="<?php 
-echo esc_attr__( 'copy', 'webinar-ignition' );
+echo esc_attr__( 'Copy an existing webinar', 'webinar-ignition' );
 ?>">
 								<?php 
 global $wpdb;

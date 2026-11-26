@@ -4,7 +4,7 @@ Tags: live webinar, meeting, webinar, webinar registration, video conference, ev
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.28.17
+Stable tag: 4.29.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -62,15 +62,15 @@ We like that idea so much that we bundle it. **Plus VIP includes Groundhogg Pro 
 
 For: test and run real webinars before you pay.
 
-* Unlimited live, automated, and evergreen webinars
-* Unlimited attendees — dashboard shows total sign-up count
-* AI assistant — writes your invitation texts, registration pages and reminder emails (26 languages)
-* One in-webinar action per event — polls, booking, or any WordPress shortcode
-* Registration forms anywhere — footer, sidebar, popup (shortcodes)
-* Automated reminder emails — fully customizable
-* Per-webinar language, timezone, and date format
-* WooCommerce button CTA — link to your shop (checkout opens in a new tab)
-* 30-day Plus trial available inside the plugin
+* **Unlimited live, automated, and evergreen webinars**
+* **Unlimited attendees — dashboard shows total sign-up count**
+* **AI assistant — writes your invitation texts, registration pages and reminder emails (26 languages)**
+* **One in-webinar action per event — polls, booking, or any WordPress shortcode**
+* **Registration forms anywhere — footer, sidebar, popup (shortcodes)**
+* **Automated reminder emails — fully customizable**
+* **Per-webinar language, timezone, and date format**
+* **WooCommerce button CTA — link to your shop (checkout opens in a new tab)**
+* **30-day Plus trial available inside the plugin**
 
 = Unlimited plan =
 
@@ -78,32 +78,32 @@ For: solo creators who never want to hit limits.
 
 Unlimited webinars, attendees, webinar time and in-webinar interactions. Extend with any WordPress plugin (polls, forms, booking, …).
 
-* Everything in Free, plus unlimited in-webinar interactions per event
-* Individual lead details — name, email, attendance, custom fields
-* Send registration and attendance data to your CRM (ActiveCampaign, Mailchimp, KlickTipp, FluentCRM, and more)
-* Paid webinars — charge for access (WooCommerce, Stripe, PayPal, Digistore24)
-* Bulk lead import and export (CSV)
-* 1:1 consultant tech support
+* **Everything in Free, plus unlimited in-webinar interactions per event**
+* **Individual lead details — name, email, attendance, custom fields**
+* **Send registration and attendance data to your CRM (ActiveCampaign, Mailchimp, KlickTipp, FluentCRM, and more)**
+* **Paid webinars — charge for access (WooCommerce, Stripe, PayPal, Digistore24)**
+* **Bulk lead import and export (CSV)**
+* **1:1 consultant tech support**
 
 = Plus plan =
 
 For: growing teams who want more sales from every webinar.
 
-* Everything in Unlimited, plus:
-* Webinar grid — visitors find live and evergreen offers fast
-* Built-in live video — 100ms or Daily.co, meet and stream in a focused room (100ms up to 20,000 participants, Daily.co up to 1,000)
-* External page CTAs inside the webinar — checkout or booking pages as live offers
-* WooCommerce checkout inside the webinar room — no redirect, sell while trust is warm
-* 1:1 technical done-for-you setup
+* **Everything in Unlimited, plus:**
+* **Webinar grid — visitors find live and evergreen offers fast**
+* **Built-in live video — 100ms or Daily.co, meet and stream in a focused room (100ms up to 20,000 participants, Daily.co up to 1,000)**
+* **External page CTAs inside the webinar — checkout or booking pages as live offers**
+* **WooCommerce checkout inside the webinar room — no redirect, sell while trust is warm**
+* **1:1 technical done-for-you setup**
 
 = Plus VIP plan =
 
 For: hands-on VIP support and email automation bundled.
 
-* Everything in Plus, plus:
-* 1:1 VIP technical support — direct line to an expert
-* VIP meetings — plan funnels and launches together
-* Groundhogg Pro (1 site) included — email automation on your server
+* **Everything in Plus, plus:**
+* **1:1 VIP technical support — direct line to an expert**
+* **VIP meetings — plan funnels and launches together**
+* **Groundhogg Pro (1 site) included — email automation on your server**
 
 See all plans: [webinarignition.com/#pricing](https://webinarignition.com/?utm_source=wordpress.org&utm_medium=plugin_readme&utm_campaign=site&src=wporg#pricing)
 
@@ -352,67 +352,9 @@ Emails from WebinarIgnition come in three kinds. Transactional emails (confirmat
 
 == CHANGELOG ==
 
-= 4.28.17, 24. November 2026 =
+= 4.29.4, 26 November 2026 =
 
-* **An old participant link cannot be built from an email address.** Whoever does not hold the link does not get in through the address either.
-* **A campaign's purchase link carries a signature.** Only a signed call ties a purchase to a registration.
-* **"Attended" and a registration's status always show the same.**
-
-= 4.28.13, 24. November 2026 =
-
-**Security**
-
-* **An old participant link changes a registration only in the browser it was opened in.** Without that browser a second registration is created.
-* **An access link never goes out through an email address alone.** Phone, purchase tracking, replay and status follow the same rule.
-
-= 4.28.12, 24. November 2026 =
-
-* **The personal participant link is now a random number.** Campaign, email and lead number no longer compute it.
-* **Old links still open the room and confirm the registration.** Changing anything through them needs your own browser, otherwise a second registration is created.
-
-= 4.28.11, 24. November 2026 =
-
-* **Only an administrator deletes webinars and single registrations.** A post author could do both before.
-
-= 4.28.10, 24. November 2026 =
-
-**Security**
-
-* **Your email address no longer changes someone else's registration.** The link in your email or the browser you used is required.
-* **Without that proof your own registration stays as it is, and a separate one is created.**
-
-= 4.28.8, 23. November 2026 =
-
-**Security**
-
-* **Moderators come by invitation, not by an open link.** You invite them, and the access details arrive by email.
-* **The moderator role loses its writing rights on posts and pages.** The console keeps working as before.
-* **Only an administrator saves campaign settings.** A moderator cannot overwrite someone else's campaign.
-* **The autoresponder address must be a public web address.** Local and internal addresses are refused.
-* **A visitor can no longer trigger your call to action again.** Changing it now needs a logged-in user.
-
-= 4.28.7, 22. November 2026 =
-
-* **The date follows the timezone of the campaign.** Your own timezone wins where it is set.
-
-= 4.28.6, 22. November 2026 =
-
-* **Dates like "next Tuesday" or "in two hours" are understood exactly.** Every change can be undone.
-
-= 4.28.5, 22. November 2026 =
-
-**The chat opens the screen you name**
-
-* **Name an address and the chat makes it a link.** It opens in a new tab and the chat panel stays open.
-* **Ask for the price and the chat answers with the real plans and prices from Freemius**, with the link beside them. If the price cannot be read right now, it names no number, only the link.
-* **One button carries the last answer and the key facts into the studio.** You continue there without typing anything again.
-* **Say where you want to go and the matching screen opens:** campaign, registration, thank-you page, room, emails or settings. For a webhook it is the form of that very row.
-
-= 4.28.4, 21. November 2026 =
-
-* **The plugin notes which browser and which voice path a recording used.** That is how a failing voice input gets a cause instead of a guess.
-
-= 4.28.3, 21. November 2026 =
-
-* **Voice input checks one capability instead of five.** The message names the cause, and the module shows a hint for your browser.
-* **27 voice cases pass in Chrome, Firefox and Safari.**
+* **Your microphone note now speaks your visitor's language.** It stayed in the site language while the assistant's other lines switched.
+* **No WordPress account is needed to join.** A name and an email are enough, and no account is created.
+* **The WordPress privacy tools find your registrations.** Export and erase by email; erasing clears the participant cookie on the next visit.
+* **You edit the animation yourself, three slides per campaign.** The action slide now has more contrast.

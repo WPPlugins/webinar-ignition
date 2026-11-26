@@ -412,11 +412,67 @@
 	// rest of the session, this flag is how later, weaker signals check that.
 	var uiLangExplicit = false;
 
+	// TURNSTILE-SPRACHE (Tobias 26.11.2026, auf webinarignition.com gemessen): die
+	// Bestaetigungskachel folgte der BROWSERSPRACHE, nicht der Oberflaeche. Ein deutscher
+	// Browser sah auf einer Hindi-Seite "Bestaetigen Sie, dass Sie ein Mensch sind" und
+	// daneben "Privatsphaere / Hilfe". Cloudflare kennt 37 Sprachen (Doku, 26.11.2026);
+	// von unseren 23 Oberflaechen-Sprachen fehlen nur Afrikaans und Urdu. Fuer die zwei
+	// faellt die Kachel bewusst auf Englisch, NICHT auf 'auto': 'auto' nimmt wieder die
+	// Browsersprache und damit eine dritte Sprache, die niemand auf der Seite spricht.
+	var TURNSTILE_LANGUAGES = {
+		bg: 1, de: 1, el: 1, en: 1, es: 1, fr: 1, hi: 1, hr: 1, hu: 1, id: 1, it: 1, ja: 1,
+		nb: 1, nl: 1, pl: 1, pt: 1, ro: 1, ru: 1, tr: 1, uk: 1, zh: 1
+	};
+
+	function turnstileLanguage( locale ) {
+		var code = String( locale || 'en' ).toLowerCase().replace( '_', '-' ).split( '-' )[ 0 ];
+		return TURNSTILE_LANGUAGES[ code ] ? code : 'en';
+	}
+
+	// JEDE SPRACHE IN IHRER EIGENEN SPRACHE (Tobias 26.11.2026, auf der Live-Seite gesehen):
+	// das Auswahlfeld zeigte die Namen in der GERADE gewaehlten Sprache. Auf einer griechischen
+	// Seite stand "Γερμανικά" fuer Deutsch, und wer kein Griechisch liest, findet seine eigene
+	// Sprache nicht mehr. Die Liste ist genau der Ort, an dem man sich selbst finden muss.
+	// Deshalb stehen hier Endonyme, also der Name in der Sprache selbst, und sie werden NIE
+	// uebersetzt. Das gilt fuer BEIDE Felder: Oberflaechensprache und Webinar-Sprache.
+	var LANGUAGE_ENDONYMS = {
+		af: 'Afrikaans', bg: 'Български', de: 'Deutsch', el: 'Ελληνικά', en: 'English',
+		es: 'Español', fr: 'Français', hi: 'हिन्दी', hr: 'Hrvatski', hu: 'Magyar',
+		id: 'Bahasa Indonesia', it: 'Italiano', ja: '日本語', nb: 'Norsk bokmål',
+		nl: 'Nederlands', pl: 'Polski', pt: 'Português', ro: 'Română', ru: 'Русский',
+		tr: 'Türkçe', uk: 'Українська', ur: 'اردو', zh: '中文'
+	};
+
+	function languageEndonym( code ) {
+		return Object.prototype.hasOwnProperty.call( LANGUAGE_ENDONYMS, code ) ? LANGUAGE_ENDONYMS[ code ] : '';
+	}
+
+	/**
+	 * Schreibt die Endonyme in beide Auswahlfelder. Der WERT bleibt unangetastet, nur die
+	 * sichtbare Beschriftung; die Felder beantworten verschiedene Fragen (Oberflaeche gegen
+	 * Webinar-Sprache), ihre Auswahl darf sich nicht gegenseitig verschieben.
+	 */
+	function applyLanguageOptionLabels() {
+		[ uiLangSelect, langSelect ].forEach( function ( select ) {
+			if ( ! select ) { return; }
+			Array.prototype.forEach.call( select.options, function ( opt ) {
+				var own = languageEndonym( opt.value );
+				if ( own ) { opt.textContent = own; }
+			} );
+		} );
+	}
+
 	function applyUiStrings( data ) {
 		if ( ! data ) { return; }
 		if ( data.i18n ) { i18n = data.i18n; }
 		if ( data.langLabels ) { langLabels = data.langLabels; }
 		if ( data.locale ) { uiLocale = data.locale; }
+
+		// Die Kachel muss mitwandern: sie ist einmal gerendert und behaelt sonst die Sprache
+		// vom ersten Aufbau. Der Wechsel laeuft hier durch, weil applyUiStrings die EINE
+		// Stelle ist, an der die Oberflaeche wirklich umgestellt wird (Auswahlfeld und
+		// automatische Erkennung landen beide hier).
+		refreshTurnstileLanguage();
 
 		// DAS REGISTER GEWINNT GEGEN GETTEXT (Pruefer-Fund 1, 2026-10-06): diese Funktion
 		// uebersetzt aus `i18n` (WordPress-Sprachdatei, eigene Zeitachse). Sie schrieb bisher
@@ -474,14 +530,9 @@
 		// Two dropdowns share the same language-name list (langLabels) — refresh both option
 		// texts, keep each dropdown's own selected VALUE untouched (they answer different
 		// questions: interface language vs. webinar language).
-		[ uiLangSelect, langSelect ].forEach( function ( select ) {
-			if ( ! select ) { return; }
-			Array.prototype.forEach.call( select.options, function ( opt ) {
-				if ( Object.prototype.hasOwnProperty.call( langLabels, opt.value ) ) {
-					opt.textContent = langLabels[ opt.value ];
-				}
-			} );
-		} );
+		// Seit 26.11.2026 stehen dort Endonyme, damit jede Sprache in ihrer eigenen Sprache
+		// zu finden ist (siehe LANGUAGE_ENDONYMS oben).
+		applyLanguageOptionLabels();
 		// The mic's "Speak in" list is a SEPARATE, larger set of language names (server:
 		// wi_prompter_mic_lang_choices()) — the language buttons in the mic dropdown carry
 		// data-lang (not "lang:xx" option values), so the loop above never touched them and 34
@@ -680,6 +731,10 @@
 			fetchUiStrings( picked, null );
 		} );
 	}
+	// Erster Aufbau: die Endonyme stehen sofort in der Liste, auch ohne Sprachwechsel.
+	// Sonst zeigte eine gecachte englische Seite neben "English" ein "German" statt "Deutsch",
+	// und der Besucher sucht seine Sprache in einer Liste, die er nicht liest.
+	applyLanguageOptionLabels();
 
 	// ZUFALLSSPRACHE-FIX (Tobias 2026-08-04, gemessen): the language decision used to happen on
 	// the server, during a render that the edge cache stores under the URL alone. Whoever filled
@@ -1056,6 +1111,9 @@
 	var turnstileToken = '';
 	var turnstileWidgetId = null;
 	var turnstileFirstCallDone = false;
+	// Die Sprache, mit der die Kachel GERADE gerendert ist (null = noch nicht gerendert).
+	// refreshTurnstileLanguage() vergleicht damit und rendert nur bei echter Aenderung neu.
+	var turnstileLanguageRendered = null;
 	// One early proof per page load (see verifyVisit below). A retry is allowed after a
 	// network failure, never after an answer, so the endpoint is not hammered.
 	var verifyVisitSent = false;
@@ -1179,13 +1237,37 @@
 		} );
 	}
 
+	/**
+	 * Die Bestaetigungskachel in der Sprache der Oberflaeche neu aufbauen.
+	 *
+	 * turnstile.render() backt `language` beim Rendern ein; ein spaeterer Wechsel braucht
+	 * deshalb remove() und ein neues render(). Ohne diesen Nachlauf blieb die Kachel nach
+	 * einem Sprachwechsel in der alten Sprache stehen, waehrend die Seite schon umgestellt war.
+	 */
+	function refreshTurnstileLanguage() {
+		if ( ! turnstileSiteKey || ! window.turnstile ) { return; }
+		if ( null == turnstileWidgetId ) { return; }
+		var wanted = turnstileLanguage( uiLocale );
+		if ( wanted === turnstileLanguageRendered ) { return; }
+		try { window.turnstile.remove( turnstileWidgetId ); } catch ( eTsRefresh ) { /* ignore */ }
+		turnstileWidgetId = null;
+		turnstileToken = '';
+		turnstileReady = false;
+		updateComposerLock();
+		initTurnstile();
+	}
+
 	function initTurnstile() {
 		var mount = document.getElementById( 'wip_turnstile' );
 		if ( ! turnstileSiteKey || ! mount || ! window.turnstile || null !== turnstileWidgetId ) {
 			return;
 		}
+		turnstileLanguageRendered = turnstileLanguage( uiLocale );
 		turnstileWidgetId = window.turnstile.render( mount, {
 			sitekey: turnstileSiteKey,
+			// Die Sprache der Kachel, aus der Oberflaeche und nicht aus dem Browser.
+			// Siehe TURNSTILE_LANGUAGES oben und refreshTurnstileLanguage().
+			language: turnstileLanguageRendered,
 			// NICHT size: 'invisible' — das ist kein gueltiger Wert (gueltig sind nur 'normal',
 			// 'flexible', 'compact'). render() warf daran, der Rueckruf feuerte nie, der Token
 			// blieb leer, und JEDER Besucher bekam auf seine ERSTE Nachricht eine Absage.

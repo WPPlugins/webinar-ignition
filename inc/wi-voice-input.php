@@ -7,8 +7,11 @@
  * nur die sieben Saetze und ihre Handgriffe aus §0, englisch als Quelle, als uebersetzbare
  * Texte an EINER Stelle. Kein deutscher Satz im Code.
  *
- * Der Teleprompter fuehrt seine eigene Textdomain 'wi-prompter' und haelt darum dieselben
- * sieben Paare in wi_prompter_strings(); ein Umzug der Domain ist ein eigener Schritt.
+ * Der Teleprompter fuehrt seine eigene Textdomain 'wi-prompter' und holt diese sieben Paare
+ * in wi_prompter_strings() herueber. Weil sie hier unter 'webinar-ignition' stehen, laedt
+ * wi_prompter_apply_ui_locale() diese Domain in der gewaehlten Oberflaechensprache mit; ohne
+ * das kaeme der Satz in der Site-Sprache an (gemessen 26.11.2026). Ein Umzug der Domain ist
+ * ein eigener Schritt.
  *
  * @package WebinarIgnition
  */

@@ -1,0 +1,2128 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: WI Prompter 2.7.19\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-07-31 00:00+0000\n"
+"PO-Revision-Date: 2026-11-26 13:00+0000\n"
+"Last-Translator: \n"
+"Language-Team: WebinarIgnition\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Domain: wi-prompter\n"
+"X-Generator: Loco https://localise.biz/\n"
+"X-Loco-Version: 2.8.10; wp-7.2-RC3; php-8.4.28\n"
+"X-Loco-Template: languages/wi-prompter.pot\n"
+"X-Loco-Template-Mode: POT"
+
+#: wi-prompter.php:540
+msgid "(recognised from your device)"
+msgstr "（已从您的设备识别）"
+
+#: wi-prompter.php:541
+msgid "(recognised from your text)"
+msgstr "（已从您的文本识别）"
+
+#: wi-prompter.php:871
+msgid "30 days of everything"
+msgstr "30天全部功能体验"
+
+#: wi-prompter.php:318
+msgid ""
+"<p>The AI chat that walks you through the process until your webinar funnel "
+"hits 100%, helping you build each step along the way. Whether you need to "
+"uncover hidden leads, find the right words, or feel overwhelmed by the "
+"technology, Tobias AI guides you through it all.</p><p>Finish your content "
+"here, send it to WordPress with one click, and start inviting your audience "
+"right away.</p>"
+msgstr ""
+"<p>AI 聊天助手引导您完成整个流程，直到您的网络研讨会漏斗达到 "
+"100%，帮助您逐步构建每个环节。无论您是需要挖掘潜在客户、寻找合适的措辞，还是对技术感到困惑，Tobias AI 都会全程指导您。</p><p>"
+"在这里完成您的内容，一键发送到 WordPress，立即开始邀请您的观众。</p>"
+
+#: wi-prompter.php:1264
+msgid ""
+"<ul><li>Answer your questions about WebinarIgnition.</li><li>Have topics and "
+"invitation texts written for you.</li><li>Help you with the technical "
+"WordPress setup — together with your website.</li></ul>"
+msgstr ""
+"<ul><li>解答您关于 WebinarIgnition 的问题。</li><li>为您撰写主题和邀请文案。</li><li>协助您完成 "
+"WordPress 技术设置——与您的网站一起。</li></ul>"
+
+#: wi-prompter.php:800
+msgid ""
+"A free test WordPress in seconds — no signup, ready right away. Enough to "
+"try WebinarIgnition with your texts."
+msgstr "几秒钟内获得免费测试 WordPress——无需注册，立即可用。足够让您用自己的文本试用 WebinarIgnition。"
+
+#: wi-prompter.php:806
+msgid ""
+"A free test WordPress in seconds — no signup, WebinarIgnition already "
+"installed. It runs for a few days, but you can turn it into a permanent site "
+"at any time."
+msgstr "几秒钟内获得免费测试 WordPress——无需注册，已安装 WebinarIgnition。可运行几天，您也可以随时将其转为永久站点。"
+
+#: wi-prompter.php:665
+msgid "A friend"
+msgstr "一位朋友"
+
+#: wi-prompter.php:15068
+msgid ""
+"A key is already set in wp-config.php for this site — it is used instead of "
+"the fields below, which stay disabled."
+msgstr "此站点的 wp-config.php 已设置密钥，将使用该密钥，以下字段保持禁用。"
+
+#: wi-prompter.php:788
+msgid ""
+"A managed WordPress site. Create it here, then come back and paste its "
+"address above."
+msgstr "一个托管的 WordPress 站点。在这里创建，然后返回并将其地址粘贴到上方。"
+
+#: wi-prompter.php:793
+msgid ""
+"A managed, permanent WordPress site. Create it here, then come back and "
+"paste its address above."
+msgstr "一个托管的永久 WordPress 站点。在这里创建，然后返回并将其地址粘贴到上方。"
+
+#: wi-prompter.php:556
+msgid "A text of yours, so I can match your tone"
+msgstr "给我一段你自己的文字，好让我把握你的语气"
+
+#. 1: visitor email address, 2: webinar topic
+#: wi-prompter.php:10992
+#, php-format
+msgid ""
+"A visitor of the invitation-text tool agreed to be contacted about "
+"WebinarIgnition.\n"
+"\n"
+"Their email: %1$s\n"
+"Topic: %2$s"
+msgstr ""
+"邀请文案工具的一位访客同意就WebinarIgnition与其取得联系。\n"
+"\n"
+"他的邮箱：%1$s\n"
+"主题：%2$s"
+
+#: wi-prompter.php:415
+msgid "Add a web address"
+msgstr "添加网址"
+
+#: wi-prompter.php:1113
+msgid "Add another time"
+msgstr "添加另一个时间"
+
+#: wi-prompter.php:1342 wi-prompter.php:1707
+msgid "Afrikaans"
+msgstr "南非荷兰语"
+
+#: wi-prompter.php:1310
+#, php-format
+msgid "Agent %s"
+msgstr "代理 %s"
+
+#: wi-prompter.php:685
+msgid "All invitations at once"
+msgstr "全部邀请一次发送"
+
+#: wi-prompter.php:874
+msgid "Already running WordPress with WebinarIgnition?"
+msgstr "已经在 WordPress 上运行 WebinarIgnition？"
+
+#: wi-prompter.php:736
+msgid ""
+"And the best part: you get 30 days of everything in WebinarIgnition — you "
+"have not touched a single technical setting and your webinar is still ready "
+"in one go."
+msgstr "最棒的是：您可以享受 WebinarIgnition 的全部功能 30 天——您无需触及任何技术设置，网络研讨会即可一次性准备就绪。"
+
+#: wi-prompter.php:678
+msgid "Another channel"
+msgstr "其他渠道"
+
+#: wi-prompter.php:995
+msgid "Another reason"
+msgstr "另一个原因"
+
+#: wi-prompter.php:705
+msgid "Another text (a different sort)"
+msgstr "另一种文本（不同类型）"
+
+#: wi-prompter.php:704
+msgid "Another text?"
+msgstr "另一段文本？"
+
+#: wi-prompter.php:996
+msgid "Anything else you want to tell us (optional)"
+msgstr "还有什么想告诉我们的吗（可选）"
+
+#: wi-prompter.php:1708
+msgid "Arabic"
+msgstr "阿拉伯语"
+
+#: wi-prompter.php:907
+msgid "Are your texts showing up over there now?"
+msgstr "你的文本现在显示在那里了吗？"
+
+#: wi-prompter.php:1003
+msgid "Assistant"
+msgstr "助手"
+
+#: wi-prompter.php:445
+msgid "Attach a file"
+msgstr "附加文件"
+
+#: wi-prompter.php:444
+msgid "Attach a file — your offer, a description, slides or a spreadsheet"
+msgstr "附加文件：你的报价、描述、幻灯片或表格"
+
+#: wi-prompter.php:436
+msgid "Attach a PDF (e.g. your offer or a description)"
+msgstr "添加一个PDF（比如你的报价或说明）"
+
+#: wi-prompter.php:437
+msgid "Attach PDF"
+msgstr "添加PDF"
+
+#: wi-prompter.php:348
+msgid "Auto"
+msgstr "自动"
+
+#: wi-prompter.php:352
+#, php-format
+msgid "Auto (%s)"
+msgstr "自动（%s）"
+
+#: wi-prompter.php:1111
+msgid "Automatically — a recording runs at set times"
+msgstr "自动播放——录制在设定时间运行"
+
+#: wi-prompter.php:1285
+msgid "Barometer:"
+msgstr "晴雨表："
+
+#: wi-prompter.php:1278
+msgid "Barometer: How much do your texts already sound like you?"
+msgstr "晴雨表：你的文案现在听起来有多像你自己？"
+
+#: wi-prompter.php:1286
+msgid ""
+"Barometer: How much do your texts already sound like you? I estimate this "
+"automatically. If you see it differently, just pick a stage yourself. Then "
+"your judgment counts."
+msgstr "晴雨表：您的文本听起来有多像您本人？我会自动评估。如果您有不同看法，可以自行选择阶段。这样您的判断才算数。"
+
+#: wi-prompter.php:758
+msgid "Becomes the first line of your webinar script."
+msgstr "将成为您的网络研讨会脚本的第一行。"
+
+#: wi-prompter.php:755
+msgid "Becomes the promise on your registration page."
+msgstr "将成为您注册页面上的承诺。"
+
+#: wi-prompter.php:761
+msgid "Becomes your argument on the page and in the offer."
+msgstr "将成为页面和优惠中的论点。"
+
+#: wi-prompter.php:387
+msgid "Both"
+msgstr "两者都是"
+
+#: wi-prompter.php:1343 wi-prompter.php:1709
+msgid "Bulgarian"
+msgstr "保加利亚语"
+
+#: wi-prompter.php:1710
+msgid "Catalan"
+msgstr "加泰罗尼亚语"
+
+#: wi-prompter.php:700
+msgid "Change it"
+msgstr "更改它"
+
+#: wi-prompter.php:838
+msgid "Check"
+msgstr "检查"
+
+#: wi-prompter.php:839
+msgid "Checking your site …"
+msgstr "正在检查您的站点……"
+
+#: wi-prompter.php:1364 wi-prompter.php:1740
+msgid "Chinese"
+msgstr "中文"
+
+#: wi-prompter.php:388
+msgid "Client's topic"
+msgstr "客户的主题"
+
+#: wi-prompter.php:986
+msgid "Close this note"
+msgstr "关闭此提示"
+
+#: wi-prompter.php:15063
+msgid ""
+"Cloudflare Turnstile checks each visitor once, invisibly, before their first "
+"message on this page. Without keys the page keeps working exactly as before, "
+"just with a stricter message limit."
+msgstr "Cloudflare Turnstile 会在每位访客首次留言前进行一次隐形检查。没有密钥时，页面仍可正常使用，但消息限制更严格。"
+
+#: wi-prompter.php:491
+msgid "Confirm all"
+msgstr "全部确认"
+
+#: wi-prompter.php:1171
+msgid "Consent given – revoke anytime."
+msgstr "已同意，可随时撤销。"
+
+#: wi-prompter.php:1114 wi-prompter.php:1117
+msgid "Continue"
+msgstr "继续"
+
+#: wi-prompter.php:724
+msgid "Continue to building the webinar"
+msgstr "继续创建网络研讨会"
+
+#: wi-prompter.php:1037
+msgid "Copied."
+msgstr "已复制。"
+
+#: wi-prompter.php:1036
+msgid "Copy text"
+msgstr "复制文本"
+
+#: wi-prompter.php:851
+msgid "Correct the address"
+msgstr "更正地址"
+
+#: wi-prompter.php:403
+msgid "Create a new webinar"
+msgstr "创建新网络研讨会"
+
+#: wi-prompter.php:794
+msgid "Create your WordPress site"
+msgstr "创建您的 WordPress 站点"
+
+#: wi-prompter.php:1350 wi-prompter.php:1721
+msgid "Croatian"
+msgstr "克罗地亚语"
+
+#: wi-prompter.php:1711
+msgid "Czech"
+msgstr "捷克语"
+
+#: wi-prompter.php:1712
+msgid "Danish"
+msgstr "丹麦语"
+
+#: wi-prompter.php:426
+msgid "Dictate"
+msgstr "口述输入"
+
+#: wi-prompter.php:347
+msgid "Dictate with"
+msgstr "使用以下方式输入语音"
+
+#: wi-prompter.php:382
+msgid ""
+"Dictation is not available in this mobile browser. Try Chrome on Android, or "
+"Safari on iPhone."
+msgstr "此移动浏览器不支持语音输入。请在 Android 上使用 Chrome，或在 iPhone 上使用 Safari。"
+
+#: wi-prompter.php:344
+msgid "Dictation method and language"
+msgstr "语音输入方式和语言"
+
+#: wi-prompter.php:822
+msgid "Do you already have a WordPress site?"
+msgstr "您已有 WordPress 站点吗？"
+
+#: wi-prompter.php:644
+msgid ""
+"Does not look like a date or time yet. That is fine, just checking with you."
+msgstr "这看起来还不像日期或时间。没关系，这只是个提示。"
+
+#: wi-prompter.php:645
+msgid ""
+"Does not look like a number of minutes yet. That is fine, just checking with "
+"you."
+msgstr "这看起来还不像分钟数。没关系，这只是个提示。"
+
+#: wi-prompter.php:698
+msgid "Does this fit?"
+msgstr "合适吗？"
+
+#: wi-prompter.php:840
+msgid "Done — check again"
+msgstr "完成——再次检查"
+
+#: wi-prompter.php:490
+msgid "Done — close this task"
+msgstr "完成——关闭此任务"
+
+#: wi-prompter.php:825
+msgid "Done — I have WordPress now"
+msgstr "完成——我已有 WordPress"
+
+#: wi-prompter.php:1015
+msgid "Done. Your webinar now stands on content, too."
+msgstr "完成了。你的网络研讨会现在内容也齐全了。"
+
+#: wi-prompter.php:812
+msgid "Download / activate WebinarIgnition"
+msgstr "下载/激活 WebinarIgnition"
+
+#: wi-prompter.php:1356 wi-prompter.php:1728
+msgid "Dutch"
+msgstr "荷兰语"
+
+#: wi-prompter.php:760
+msgid "e.g. 400 real cases from my own practice, no theory"
+msgstr "例如：我自己实践中的400个真实案例，无理论"
+
+#: wi-prompter.php:757
+msgid "e.g. Everything you were taught about follow-ups is wrong."
+msgstr "例如：你学到的所有跟进方法都是错的。"
+
+#: wi-prompter.php:754
+msgid "e.g. I finally sleep through the night again"
+msgstr "例如：我终于又能一觉睡到天亮了"
+
+#: wi-prompter.php:395
+msgid "e.g. I want to show people how to finally sleep well again"
+msgstr "例如，我想向人们展示如何重新获得良好睡眠"
+
+#: wi-prompter.php:633
+msgid "Edit"
+msgstr "编辑"
+
+#: wi-prompter.php:1082
+msgid "Email to send your texts to"
+msgstr "用于接收文本的邮箱"
+
+#: wi-prompter.php:1346 wi-prompter.php:1715
+msgid "English"
+msgstr "英语"
+
+#: wi-prompter.php:982
+msgid ""
+"Everything above is safe in this browser for seven days. What you would lose "
+"right now is the momentum: the finished title and your invitation texts are "
+"only minutes away, and without them none of this becomes a webinar that "
+"people can register for."
+msgstr "以上内容在此浏览器中保存七天。您现在会失去的是进度：完成的标题和邀请文案只需几分钟，没有它们，这些内容无法成为可供注册的网络研讨会。"
+
+#: wi-prompter.php:684
+msgid "Everything at once"
+msgstr "一次性全部"
+
+#: wi-prompter.php:816
+msgid ""
+"Everything is ready. Connect this page to your WordPress and your texts go "
+"straight into the assistant there."
+msgstr "一切准备就绪。将此页面连接到您的 WordPress，您的文本将直接进入助手。"
+
+#: wi-prompter.php:710
+msgid "Exactly right"
+msgstr "完全正确"
+
+#: wi-prompter.php:876
+msgid "example.com"
+msgstr "example.com"
+
+#: wi-prompter.php:363
+msgid "External"
+msgstr "外部"
+
+#: wi-prompter.php:666
+msgid "Facebook"
+msgstr "Facebook"
+
+#: wi-prompter.php:447
+msgid "File read. The content is used for the chat."
+msgstr "文件已读取。内容用于聊天。"
+
+#: wi-prompter.php:1239
+msgid "Find a topic"
+msgstr "寻找主题"
+
+#: wi-prompter.php:1066
+msgid "Finding good angles…"
+msgstr "正在寻找好的角度……"
+
+#: wi-prompter.php:1717
+msgid "Finnish"
+msgstr "芬兰语"
+
+#: wi-prompter.php:1200
+msgid "Focus mode: only the two working columns"
+msgstr "专注模式：仅显示两个工作列"
+
+#: wi-prompter.php:386
+msgid "For a client"
+msgstr "为客户办的"
+
+#: wi-prompter.php:1292
+msgid "Foundation"
+msgstr "基础"
+
+#: wi-prompter.php:868
+msgid "Free access"
+msgstr "免费访问"
+
+#: wi-prompter.php:937
+msgid "Free or Premium"
+msgstr "免费版或 Premium"
+
+#: wi-prompter.php:1348 wi-prompter.php:1718
+msgid "French"
+msgstr "法语"
+
+#: wi-prompter.php:1344 wi-prompter.php:1713
+msgid "German"
+msgstr "德语"
+
+#: wi-prompter.php:870
+msgid "Get free access"
+msgstr "获取免费访问权限"
+
+#: wi-prompter.php:15064
+msgid "Get free keys from Cloudflare"
+msgstr "从 Cloudflare 获取免费密钥"
+
+#: wi-prompter.php:414
+msgid "Give me a web address I can look at"
+msgstr "请提供一个我可以访问的网址"
+
+#: wi-prompter.php:858
+msgid "Golden buzzer"
+msgstr "黄金按钮"
+
+#: wi-prompter.php:10971
+msgid "Good luck with your webinar!"
+msgstr "祝你的网络研讨会顺利成功！"
+
+#: wi-prompter.php:722
+msgid "Great — the text works."
+msgstr "很好，文本有效。"
+
+#: wi-prompter.php:1345 wi-prompter.php:1714
+msgid "Greek"
+msgstr "希腊语"
+
+#: wi-prompter.php:927
+msgid ""
+"Has your licence run out? Then the paid version cannot update. Switch it off "
+"over there and activate the free WebinarIgnition instead: it is up to date "
+"and brings the assistant with it. Your paid features rest until the licence "
+"runs again, the assistant and this handover work."
+msgstr ""
+"你的许可证已过期？那么付费版无法更新。请在那边关闭它，并激活免费的 "
+"WebinarIgnition：它是最新的，并带有助手。你的付费功能会暂停，直到许可证恢复，助手和此交接功能仍可用。"
+
+#: wi-prompter.php:1719
+msgid "Hebrew"
+msgstr "希伯来语"
+
+#: wi-prompter.php:1229
+msgid "Helping women become more visible at work"
+msgstr "帮助女性在职场上变得更受关注"
+
+#: wi-prompter.php:1092
+msgid "here are your finished texts for your webinar."
+msgstr "这是你为网络研讨会完成的文案。"
+
+#: wi-prompter.php:418
+#, php-format
+msgid "Here is a page you can look at: %s"
+msgstr "您可以查看此页面：%s"
+
+#: wi-prompter.php:719
+msgid "Here is the reworked version. How does it read now?"
+msgstr "这是重新修改后的版本。现在读起来怎么样？"
+
+#: wi-prompter.php:708
+msgid ""
+"Here is your invitation text. Reading it: how strongly does it speak to you, "
+"on a scale of 1 to 10?"
+msgstr "这是您的邀请文本。读一读：在 1 到 10 分的范围内，它对您的吸引力有多强？"
+
+#: wi-prompter.php:10868
+msgid "Hi,"
+msgstr "你好，"
+
+#: wi-prompter.php:503
+msgid "Hide empty fields"
+msgstr "隐藏空字段"
+
+#: wi-prompter.php:966
+msgid "Hide the texts"
+msgstr "隐藏文本"
+
+#: wi-prompter.php:1349 wi-prompter.php:1720
+msgid "Hindi"
+msgstr "印地语"
+
+#: wi-prompter.php:1109
+msgid "How should your webinar run?"
+msgstr "您的网络研讨会应如何进行？"
+
+#: wi-prompter.php:416
+msgid "https://…"
+msgstr "https://…"
+
+#: wi-prompter.php:1351 wi-prompter.php:1722
+msgid "Hungarian"
+msgstr "匈牙利语"
+
+#: wi-prompter.php:1167
+msgid "I agree that my anonymous conversation is used to improve the tool."
+msgstr "我同意我的匿名对话被用于改进这个工具。"
+
+#: wi-prompter.php:406
+msgid "I already have a webinar and want to make it better."
+msgstr "我已经有一个网络研讨会，想让它更好。"
+
+#: wi-prompter.php:950
+msgid "I am not sure"
+msgstr "我不确定"
+
+#: wi-prompter.php:769
+msgid "I am ready — please ask me the first of the three bonus questions."
+msgstr "我准备好了——请问我三个额外问题中的第一个。"
+
+#: wi-prompter.php:1226
+msgid "I am writing your texts now…"
+msgstr "我正在为您撰写文本……"
+
+#: wi-prompter.php:1225
+msgid "I am writing your title and your first invitation now…"
+msgstr "我正在为您撰写标题和第一封邀请函……"
+
+#: wi-prompter.php:465
+msgid ""
+"I can look at PNG, JPEG, WebP and GIF pictures. Other picture formats do not "
+"work yet — a screenshot of it does."
+msgstr "我可以查看 PNG、JPEG、WebP 和 GIF 图片。其他图片格式暂不支持，截图可以。"
+
+#: wi-prompter.php:660
+msgid "I can see the time in \"{value}\", but not the day. Which day is it?"
+msgstr "我能看到时间“{value}”，但没有日期。是哪一天？"
+
+#: wi-prompter.php:659
+msgid ""
+"I cannot read \"{value}\" as a date. When does it start? A day, a month, a "
+"year and the time."
+msgstr "我无法将“{value}”识别为日期。请问具体开始时间？需要日期、月份、年份和时间。"
+
+#: wi-prompter.php:457
+msgid ""
+"I cannot read pictures yet, only text. Please copy the text out of the "
+"picture into the chat — then it is in."
+msgstr "我还无法读取图片，只能识别文本。请将图片中的文字复制到聊天中，这样就可以了。"
+
+#: wi-prompter.php:448
+msgid ""
+"I cannot read this kind of file yet. These work: PDF, Word, PowerPoint, "
+"Excel, OpenDocument, CSV, plain text, Markdown, RTF and HTML."
+msgstr ""
+"我还无法读取这种类型的文件。支持的格式有：PDF、Word、PowerPoint、Excel、OpenDocument、CSV、纯文本、Markdown、RTF"
+" 和 HTML。"
+
+#: wi-prompter.php:608
+msgid ""
+"I cannot see your site from here. That is normal for internal sites, and "
+"your link still works."
+msgstr "我无法从这里访问你的网站。对于内部网站来说这是正常的，你的链接依然有效。"
+
+#: wi-prompter.php:606
+msgid ""
+"I could not tell for sure from here that it is WordPress. That happens, for "
+"example, behind a bot or protection screen. If it is WordPress, we just "
+"carry on."
+msgstr "我无法确定这是不是WordPress。这种情况可能发生在机器人或保护屏幕后。如果是WordPress，我们将继续操作。"
+
+#: wi-prompter.php:850
+msgid ""
+"I could not tell for sure whether WordPress is behind {url}. That can happen "
+"behind a bot or protection screen. If it is WordPress, we just carry on."
+msgstr "我无法确定{url}背后是否是WordPress。这种情况可能发生在机器人或保护屏幕后。如果是WordPress，我们将继续操作。"
+
+#: wi-prompter.php:1289
+msgid ""
+"I estimate this automatically. If you see it differently, just pick a stage "
+"yourself. Then your judgment counts."
+msgstr "我会自动进行评估。如果你有不同看法，直接自己选择一个等级就行。这样你的判断就算数。"
+
+#: wi-prompter.php:411
+msgid ""
+"I have no idea which webinar I should run. Please ask me a few questions."
+msgstr "我不知道该举办哪个网络研讨会。请问我几个问题。"
+
+#: wi-prompter.php:410
+msgid "I have no idea which webinar to run"
+msgstr "我不知道该举办哪个网络研讨会"
+
+#: wi-prompter.php:852
+msgid "I need a site first"
+msgstr "我需要先有一个网站"
+
+#: wi-prompter.php:9949 wi-prompter.php:12481
+msgid ""
+"I no longer have the earlier text in front of me. Please create it once more."
+msgstr "我手头没有之前的文本了。请再创建一次。"
+
+#: wi-prompter.php:956
+msgid "I use the free version"
+msgstr "我用的是免费版"
+
+#: wi-prompter.php:405
+msgid "I want to create a new webinar."
+msgstr "我想创建一个新的网络研讨会。"
+
+#: wi-prompter.php:1261
+msgid "I want to implement my webinar technically in WordPress."
+msgstr "我想在WordPress中实现我的网络研讨会技术方案。"
+
+#: wi-prompter.php:1256
+msgid "I wrote it below"
+msgstr "我已经写在下面了"
+
+#: wi-prompter.php:365
+msgid "I'm listening. When you stop, I'll write everything down."
+msgstr "我在听。您停下来时，我会把所有内容写下来。"
+
+#: wi-prompter.php:921
+msgid ""
+"If something is missing over there or looks unclear, just come back here."
+msgstr "如果那边有内容缺失或显示不清楚，可以随时返回这里。"
+
+#: wi-prompter.php:15066
+msgid ""
+"If the check itself cannot be reached, messages still go through — it never "
+"locks out real visitors, it only stops answering bots."
+msgstr "如果检测本身无法访问，消息仍然会通过。它不会锁定真实访客，只会阻止机器人。"
+
+#: wi-prompter.php:404
+msgid "Improve one I already have"
+msgstr "改进已有的"
+
+#: wi-prompter.php:1352 wi-prompter.php:1723
+msgid "Indonesian"
+msgstr "印尼语"
+
+#: wi-prompter.php:671
+msgid "Instagram"
+msgstr "Instagram"
+
+#: wi-prompter.php:814
+msgid ""
+"Install and activate it there, then paste the address above again — we take "
+"it from there."
+msgstr "请在那里安装并激活插件，然后再次粘贴上方地址——我们会接着处理。"
+
+#: wi-prompter.php:809
+msgid ""
+"Install the free WebinarIgnition plugin there, activate it, and come back. "
+"Your texts stay here in the meantime."
+msgstr "请在那里安装免费的WebinarIgnition插件，激活后返回。您的文本会暂时保留在这里。"
+
+#: wi-prompter.php:1051
+msgid "Install WebinarIgnition in your WordPress"
+msgstr "在你的 WordPress 中安装 WebinarIgnition"
+
+#: wi-prompter.php:813
+msgid ""
+"Installed it? Paste the address above again — we connect and send your "
+"webinar over."
+msgstr "安装好了吗？请再次粘贴上方地址——我们将连接并传输您的网络研讨会。"
+
+#: wi-prompter.php:1197
+msgid "Interface language"
+msgstr "界面语言"
+
+#: wi-prompter.php:581
+msgid "Invented"
+msgstr "已创建"
+
+#: wi-prompter.php:495
+msgid "Invitation texts"
+msgstr "邀请文本"
+
+#: wi-prompter.php:923
+msgid "Is the address in the field the same WordPress you have open?"
+msgstr "字段中的地址和你当前打开的 WordPress 是否一致？"
+
+#: wi-prompter.php:943
+msgid "Is WebinarIgnition active there?"
+msgstr "那里的 WebinarIgnition 启用了吗？"
+
+#: wi-prompter.php:830
+msgid "Is WebinarIgnition already installed on it?"
+msgstr "上面已经安装了 WebinarIgnition 吗？"
+
+#: wi-prompter.php:957
+msgid "Is WebinarIgnition there up to date?"
+msgstr "那里的 WebinarIgnition 是最新的吗？"
+
+#: wi-prompter.php:953
+msgid "Is your licence still running?"
+msgstr "你的许可证还有效吗？"
+
+#: wi-prompter.php:993
+msgid "It is not getting anywhere"
+msgstr "没有进展"
+
+#: wi-prompter.php:857
+msgid "It is WordPress — carry on with this site"
+msgstr "确认是WordPress——继续使用此网站"
+
+#: wi-prompter.php:379
+msgid ""
+"It only listens for one language at a time. Automatic uses your browser's "
+"language, or the closest one it understands. This does not change the page "
+"language."
+msgstr "一次只监听一种语言。自动模式会使用您的浏览器语言，或最接近的可识别语言。这不会改变页面语言。"
+
+#: wi-prompter.php:994
+msgid "It takes too long"
+msgstr "耗时太长"
+
+#: wi-prompter.php:1353 wi-prompter.php:1724
+msgid "Italian"
+msgstr "意大利语"
+
+#: wi-prompter.php:1354 wi-prompter.php:1725
+msgid "Japanese"
+msgstr "日语"
+
+#: wi-prompter.php:1204
+msgid "Jump to the newest message"
+msgstr "跳转到最新消息"
+
+#: wi-prompter.php:1220
+msgid "Just a few more questions, then I will write your texts."
+msgstr "还有几个问题，然后我会为您撰写文本。"
+
+#: wi-prompter.php:1093
+msgid "Just copy each text into your mail program, your message, or Facebook."
+msgstr "把每段文案直接粘贴到你的邮件程序、消息或Facebook里就行。"
+
+#: wi-prompter.php:1009
+msgid "Just one type"
+msgstr "只要一种"
+
+#: wi-prompter.php:984
+msgid "Keep going"
+msgstr "继续"
+
+#: wi-prompter.php:1726
+msgid "Korean"
+msgstr "韩语"
+
+#: wi-prompter.php:319
+msgid "Language of the webinar"
+msgstr "网络研讨会的语言"
+
+#: wi-prompter.php:985
+msgid "Leave anyway"
+msgstr "仍然离开"
+
+#: wi-prompter.php:1201
+msgid "Leave focus mode"
+msgstr "退出专注模式"
+
+#: wi-prompter.php:1291
+msgid "Let it estimate automatically again"
+msgstr "再次让系统自动评估"
+
+#: wi-prompter.php:938
+msgid "Licence is running"
+msgstr "许可证仍然有效"
+
+#: wi-prompter.php:672
+msgid "LinkedIn"
+msgstr "LinkedIn"
+
+#: wi-prompter.php:664
+msgid "List"
+msgstr "列表"
+
+#: wi-prompter.php:1110
+msgid "Live — I present at a set time"
+msgstr "直播——我会在固定时间进行演示"
+
+#: wi-prompter.php:367
+msgid "Loading speech model (one-time download)…"
+msgstr "正在加载语音模型（一次性下载）……"
+
+#: wi-prompter.php:362
+msgid "Local"
+msgstr "本地"
+
+#: wi-prompter.php:1044
+msgid ""
+"Log into your own WordPress, go to Plugins, and search for WebinarIgnition. "
+"It is free."
+msgstr "登录你自己的WordPress，进入插件页面，搜索WebinarIgnition。它是免费的。"
+
+#: wi-prompter.php:782
+msgid "Look at the plans"
+msgstr "查看方案"
+
+#: wi-prompter.php:1258
+msgid "Looking for current topics…"
+msgstr "正在寻找当前话题……"
+
+#: wi-prompter.php:429
+msgid "Mic off"
+msgstr "麦克风关闭"
+
+#: wi-prompter.php:430
+msgid "Mic on"
+msgstr "麦克风开启"
+
+#: wi-prompter.php:1230
+msgid "Moving abroad to Panama"
+msgstr "移居巴拿马"
+
+#: wi-prompter.php:385
+msgid "My own topic"
+msgstr "我自己的主题"
+
+#: wi-prompter.php:1096
+msgid "No connection. Please try again in a moment."
+msgstr "没有连接。请稍后再试。"
+
+#: wi-prompter.php:1065
+msgid "No particular angle"
+msgstr "无特定角度"
+
+#: wi-prompter.php:15002
+msgid ""
+"No readable text was found in this file. If it only holds pictures, or is "
+"password protected, please paste the text into the chat instead."
+msgstr "此文件中未找到可读取的文本。如果文件只包含图片或已加密，请将文本粘贴到聊天中。"
+
+#: wi-prompter.php:15001
+msgid ""
+"No text could be read from this PDF (e.g. because it is a scanned image)."
+msgstr "无法从这个PDF中读取任何文本（比如因为它是扫描图像）。"
+
+#: wi-prompter.php:780
+msgid "No WordPress site yet?"
+msgstr "还没有 WordPress 站点？"
+
+#: wi-prompter.php:785
+msgid "No WordPress yet — get a site first"
+msgstr "尚无WordPress——请先获取一个网站"
+
+#: wi-prompter.php:707
+msgid "No — continue to the website"
+msgstr "不——继续访问网站"
+
+#: wi-prompter.php:706
+msgid "No — send it by email"
+msgstr "不——通过电子邮件发送"
+
+#: wi-prompter.php:941
+msgid "No, a different one"
+msgstr "不，是另一个"
+
+#: wi-prompter.php:959
+msgid "No, an older version"
+msgstr "不，是较旧的版本"
+
+#: wi-prompter.php:824
+msgid "No, I need one first"
+msgstr "不，我需要先有一个"
+
+#: wi-prompter.php:955
+msgid "No, it has run out"
+msgstr "不，已经过期"
+
+#: wi-prompter.php:1131
+msgid "No, keep mine"
+msgstr "不，保留我的文本"
+
+#: wi-prompter.php:945
+msgid "No, not (or no longer) active"
+msgstr "没有，未启用（或已停用）"
+
+#: wi-prompter.php:832
+msgid "No, not yet"
+msgstr "还没有"
+
+#: wi-prompter.php:909
+msgid "No, nothing arrived"
+msgstr "没有收到任何内容"
+
+#: wi-prompter.php:1355 wi-prompter.php:1727
+msgid "Norwegian"
+msgstr "挪威语"
+
+#: wi-prompter.php:1136
+msgid "Not now"
+msgstr "暂不"
+
+#: wi-prompter.php:370
+msgid "not set up yet"
+msgstr "尚未设置"
+
+#: wi-prompter.php:369
+msgid "Not turned on yet — waiting for spam protection to be finished."
+msgstr "尚未开启，等待完成垃圾信息防护。"
+
+#: wi-prompter.php:709
+msgid "Not yet"
+msgstr "还没有"
+
+#: wi-prompter.php:762
+msgid "Noted, it is on the right."
+msgstr "已记录，在右侧。"
+
+#: wi-prompter.php:332
+#, php-format
+msgid "Noted, your webinar will be in %s. Tell me if you want a different one."
+msgstr "已记录，您的网络研讨会将使用 %s。如需更改，请告知。"
+
+#: wi-prompter.php:481
+msgid "Noted:"
+msgstr "已记录："
+
+#: wi-prompter.php:913
+msgid "One moment — I am checking whether your texts have arrived over there."
+msgstr "稍等——我正在检查您的文本是否已传送过去。"
+
+#: wi-prompter.php:1060
+msgid "One moment …"
+msgstr "请稍等 …"
+
+#: wi-prompter.php:1053
+msgid "One moment, preparing your handover …"
+msgstr "请稍等，正在准备交接…"
+
+#: wi-prompter.php:979
+msgid "One moment, you are close"
+msgstr "请稍等，您快完成了"
+
+#: wi-prompter.php:716
+msgid "One sentence is enough …"
+msgstr "一句话就够了…"
+
+#: wi-prompter.php:423
+msgid "One step back"
+msgstr "后退一步"
+
+#: wi-prompter.php:877
+msgid "Open in my WordPress"
+msgstr "在我的 WordPress 中打开"
+
+#: wi-prompter.php:10963
+msgid ""
+"Open that link while logged into your WordPress as an administrator. Your "
+"title, your texts and everything you told us land in the WebinarIgnition "
+"assistant by themselves. The link works for 7 days and you can use it more "
+"than once, so installing WebinarIgnition first is fine."
+msgstr ""
+"以管理员身份登录你的 WordPress 后，打开该链接。你的标题、文本和所有输入内容会自动进入 WebinarIgnition 助手。该链接有效期为 "
+"7 天，可多次使用，所以先安装 WebinarIgnition 也没问题。"
+
+#: wi-prompter.php:962
+msgid "Open the link again"
+msgstr "再次打开链接"
+
+#: wi-prompter.php:928
+msgid "Open the plugin page over there"
+msgstr "在那里打开插件页面"
+
+#: wi-prompter.php:946
+msgid ""
+"Open the plugin page there, activate WebinarIgnition, and then open the link "
+"again below."
+msgstr "在那里打开插件页面，启用 WebinarIgnition，然后再次打开下面的链接。"
+
+#: wi-prompter.php:1043
+msgid "Open WebinarIgnition in your own WordPress"
+msgstr "在你自己的WordPress中打开WebinarIgnition"
+
+#: wi-prompter.php:368
+msgid "OpenAI Realtime"
+msgstr "OpenAI 实时"
+
+#: wi-prompter.php:1064
+msgid "Optional: give your invitation a direction"
+msgstr "可选：为您的邀请设定方向"
+
+#: wi-prompter.php:439
+msgid "PDF read. The content is used for the chat."
+msgstr "PDF已读取。内容将用于对话。"
+
+#: wi-prompter.php:914
+msgid "Perfect. Carry on right there, your texts are waiting."
+msgstr "很好。请在那边继续，你的文本已准备好。"
+
+#: wi-prompter.php:920
+msgid ""
+"Perfect. Everything important from our conversation is now sitting over "
+"there, and you can carry straight on from that screen."
+msgstr "很好。我们对话中的所有重要信息现在都已传送过去，你可以直接在那个页面继续操作。"
+
+#: wi-prompter.php:751
+msgid ""
+"Perfect. Your title and your invitation are done. Three more answers and "
+"your webinar beats every other one in that inbox. Just answer below — tell "
+"it freely, you can also dictate. Nothing here is required."
+msgstr "完美。您的标题和邀请函已完成。再回答三个问题，您的网络研讨会将在收件箱中胜过所有其他。请在下面自由回答，也可以口述。这里没有必填项。"
+
+#: wi-prompter.php:752
+msgid ""
+"Perfect. Your title and your invitation are done. Three more answers and "
+"your webinar beats every other one in that inbox. Leave a field empty if "
+"nothing comes to mind, nothing here is required."
+msgstr "完美。您的标题和邀请已完成。再回答三个问题，您的网络研讨会就能脱颖而出。如果没有想法可以留空，这里都不是必填项。"
+
+#: wi-prompter.php:1294
+msgid "Personal"
+msgstr "个人化"
+
+#: wi-prompter.php:462
+msgid ""
+"Picture attached. It goes with your next message — once, not with every one "
+"after."
+msgstr "图片已附加。它会随你的下一条消息发送，仅限一次，不会随后的每条消息都发送。"
+
+#: wi-prompter.php:440
+msgid "Please attach only a PDF file."
+msgstr "请只添加PDF文件。"
+
+#: wi-prompter.php:1172
+msgid "Please check the box above, then we can get started."
+msgstr "请勾选上面的方框，然后我们就可以开始了。"
+
+#: wi-prompter.php:1081
+msgid "Please enter a valid email address to receive your texts."
+msgstr "请输入有效的邮箱地址以接收你的文本。"
+
+#: wi-prompter.php:10750
+msgid "Please provide a valid email address."
+msgstr "请提供一个有效的电子邮件地址。"
+
+#: wi-prompter.php:1357 wi-prompter.php:1729
+msgid "Polish"
+msgstr "波兰语"
+
+#: wi-prompter.php:1358 wi-prompter.php:1730
+msgid "Portuguese"
+msgstr "葡萄牙语"
+
+#: wi-prompter.php:949
+msgid "Premium"
+msgstr "Premium"
+
+#: wi-prompter.php:887
+msgid "Preparing the handover …"
+msgstr "正在准备交接…"
+
+#: wi-prompter.php:1302
+msgid "Quote"
+msgstr "引用"
+
+#: wi-prompter.php:446
+msgid "Reading the file …"
+msgstr "正在读取文件…"
+
+#: wi-prompter.php:438
+msgid "Reading the PDF …"
+msgstr "正在读取PDF …"
+
+#: wi-prompter.php:1007
+msgid "Ready? Then I will write it now."
+msgstr "准备好了吗？那我现在就来写。"
+
+#: wi-prompter.php:580
+msgid "Real customer"
+msgstr "真实客户"
+
+#: wi-prompter.php:359
+msgid "Record, then write it down"
+msgstr "先录音，再写下来"
+
+#: wi-prompter.php:1145
+msgid "Reload page"
+msgstr "重新加载页面"
+
+#: wi-prompter.php:471
+msgid "Remove this picture"
+msgstr "移除此图片"
+
+#: wi-prompter.php:717
+msgid "Rework this text"
+msgstr "重写此文本"
+
+#: wi-prompter.php:1359 wi-prompter.php:1731
+msgid "Romanian"
+msgstr "罗马尼亚语"
+
+#: wi-prompter.php:1360 wi-prompter.php:1732
+msgid "Russian"
+msgstr "俄语"
+
+#: wi-prompter.php:980
+msgid "See what is already yours — your webinar is closer than it looks:"
+msgstr "查看你已有的内容——你的网络研讨会比想象的更近："
+
+#: wi-prompter.php:1055
+msgid "Send"
+msgstr "发送"
+
+#: wi-prompter.php:998
+msgid "Send feedback"
+msgstr "发送反馈"
+
+#: wi-prompter.php:1083
+msgid "Send it all to me"
+msgstr "把全部内容发给我"
+
+#: wi-prompter.php:999
+msgid "Sending your feedback…"
+msgstr "正在发送你的反馈……"
+
+#: wi-prompter.php:1241
+msgid "Set it up technically"
+msgstr "进行技术设置"
+
+#: wi-prompter.php:734
+msgid "Should the rest also sound like you?"
+msgstr "其他内容也要保持你的风格吗？"
+
+#: wi-prompter.php:502
+msgid "Show all"
+msgstr "显示全部"
+
+#: wi-prompter.php:498
+msgid "Show all fields"
+msgstr "显示所有字段"
+
+#: wi-prompter.php:967
+msgid "Show the texts"
+msgstr "显示文本"
+
+#: wi-prompter.php:869
+msgid "Sign up, install WebinarIgnition, and keep going. No payment details."
+msgstr "注册、安装 WebinarIgnition，然后继续操作。无需支付信息。"
+
+#: wi-prompter.php:1733
+msgid "Slovak"
+msgstr "斯洛伐克语"
+
+#: wi-prompter.php:6129 wi-prompter.php:12272
+msgid ""
+"Sorry, that reply did not come through cleanly. Could you say that once more?"
+msgstr "很遗憾，这条消息没有清楚地传达过来。你能再说一遍吗？"
+
+#: wi-prompter.php:1295
+msgid "Sounds like you"
+msgstr "听起来像你"
+
+#: wi-prompter.php:1347 wi-prompter.php:1716
+msgid "Spanish"
+msgstr "西班牙语"
+
+#: wi-prompter.php:425
+msgid "Speak. Your text stays as it is. What you say gets added."
+msgstr "说吧。你的文字会保持原样，你说的内容会被添加进去。"
+
+#: wi-prompter.php:383
+msgid "Speech input is not available in this browser. Type your words instead."
+msgstr "此浏览器不支持语音输入，请改为键入文字。"
+
+#: wi-prompter.php:807
+msgid "Start a free test site"
+msgstr "启动免费测试站点"
+
+#: wi-prompter.php:1210
+msgid "Start over"
+msgstr "重新开始"
+
+#: wi-prompter.php:1209
+msgid "Start over (your current conversation will be cleared)"
+msgstr "重新开始（你当前的对话将被清除）"
+
+#: wi-prompter.php:1211
+msgid "Start over? Your current conversation will be deleted."
+msgstr "重新开始吗？你当前的对话将被清除。"
+
+#: wi-prompter.php:873
+msgid "Start the 30 day trial"
+msgstr "开始30天试用"
+
+#: wi-prompter.php:10961
+msgid "Straight into your own WordPress, without typing any of it again:"
+msgstr "直接导入你自己的 WordPress，无需重复输入："
+
+#: wi-prompter.php:1079
+msgid "Sure, just type it below."
+msgstr "当然可以，直接在下面输入就行。"
+
+#: wi-prompter.php:1734
+msgid "Swedish"
+msgstr "瑞典语"
+
+#: wi-prompter.php:866
+msgid "Take this into your own WordPress"
+msgstr "将此添加到你的 WordPress"
+
+#: wi-prompter.php:486
+msgid "Tasks"
+msgstr "任务"
+
+#: wi-prompter.php:799
+msgid "TasteWP"
+msgstr "TasteWP"
+
+#: wi-prompter.php:673
+msgid "Telegram"
+msgstr "Telegram"
+
+#: wi-prompter.php:9934 wi-prompter.php:10217 wi-prompter.php:12439
+msgid "Tell me briefly first what it is about."
+msgstr "先简单告诉我这是关于什么的。"
+
+#: wi-prompter.php:718
+msgid "Tell me in one sentence what is missing, then I will rework it."
+msgstr "请用一句话告诉我缺少了什么，我会重新修改。"
+
+#: wi-prompter.php:317
+msgid "Tell Tobias what you do best. He will help you build your webinar."
+msgstr "告诉Tobias你的专长，他将帮助你搭建网络研讨会。"
+
+#: wi-prompter.php:10880 wi-prompter.php:10902
+msgid "Text"
+msgstr "文本"
+
+#: wi-prompter.php:360
+msgid ""
+"Text appears after you stop talking. Runs entirely on your device — nothing "
+"leaves your browser."
+msgstr "你停止说话后文字才会出现。全部在你的设备上运行——不会发送任何数据。"
+
+#: wi-prompter.php:354
+msgid "Text appears while you talk. Free."
+msgstr "你说话时会显示文本。免费。"
+
+#: wi-prompter.php:1735
+msgid "Thai"
+msgstr "泰语"
+
+#: wi-prompter.php:1000
+msgid "Thank you. Your feedback is on its way."
+msgstr "谢谢。你的反馈已发送。"
+
+#: wi-prompter.php:618
+msgid ""
+"That address answers for {other}. We will still open {url}. Please check the "
+"address if that is not what you expected."
+msgstr "该地址对应 {other}。我们仍将打开 {url}。如果这不是您预期的地址，请检查地址。"
+
+#: wi-prompter.php:341
+msgid "That did not come through clearly. Wrong listening language?"
+msgstr "没有听清楚。是否选择了错误的听写语言？"
+
+#: wi-prompter.php:1054 wi-prompter.php:1095
+msgid "That did not work just now. Please try again in a moment."
+msgstr "这次没有成功。请稍后再试。"
+
+#: wi-prompter.php:1001
+msgid "That did not work, please try again."
+msgstr "操作失败，请重试。"
+
+#: wi-prompter.php:1085 wi-prompter.php:11018
+msgid "That did not work, unfortunately."
+msgstr "很遗憾，这没有成功。"
+
+#: wi-prompter.php:419
+msgid "That does not look like a web address yet."
+msgstr "这还不像是一个网址。"
+
+#: wi-prompter.php:609
+msgid ""
+"That does not look like a web address yet. Something like example.com is "
+"what I need."
+msgstr "这还不像一个网址。我需要类似 example.com 这样的格式。"
+
+#: wi-prompter.php:715
+msgid ""
+"That is a good start. Tell me honestly: what exactly does this text still "
+"need to become a 9 or a 10 for you?"
+msgstr "这是一个好的开始。请坦率告诉我：这段文字还需要什么才能让你打9分或10分？"
+
+#: wi-prompter.php:1297
+msgid "That is enough for me"
+msgstr "这对我来说已经够了"
+
+#. %d is the largest number of pictures allowed in one message.
+#: wi-prompter.php:467
+msgid "That is enough pictures for one message — at most %d go along."
+msgstr "一条消息最多只能附加 %d 张图片。"
+
+#: wi-prompter.php:711
+msgid "That is my answer"
+msgstr "这是我的回答"
+
+#: wi-prompter.php:1034
+msgid ""
+"That is what this page writes: the title and the invitation texts. The "
+"webinar itself — the run of show, your offer, the registration page and the "
+"automatic mails — is built in WebinarIgnition, in your own WordPress. Your "
+"texts come along, you type nothing twice."
+msgstr ""
+"本页面填写的是标题和邀请文本。网络研讨会本身——流程、你的报价、注册页面和自动邮件——都在你自己的 WordPress 里的 "
+"WebinarIgnition 中创建。你的文本会同步，无需重复输入。"
+
+#: wi-prompter.php:597
+msgid "That is WordPress with WebinarIgnition. Everything is ready."
+msgstr "这是带有 WebinarIgnition 的 WordPress。一切就绪。"
+
+#: wi-prompter.php:598
+msgid ""
+"That is WordPress. WebinarIgnition is not on it yet, you install it there in "
+"a moment."
+msgstr "这是 WordPress。WebinarIgnition 还未安装，您可以稍后在此安装。"
+
+#: wi-prompter.php:13144
+msgid "That job is not known any more. Start the texts again."
+msgstr "该任务已不存在，请重新开始写作。"
+
+#: wi-prompter.php:11891 wi-prompter.php:11899
+msgid "That link has expired."
+msgstr "该链接已过期。"
+
+#: wi-prompter.php:11864
+msgid "That link is not valid."
+msgstr "该链接无效。"
+
+#: wi-prompter.php:1125
+msgid ""
+"That reply did not come through. Your text is still here, just send it again."
+msgstr "回复未收到。您的内容还在，请重新发送。"
+
+#: wi-prompter.php:263
+msgid ""
+"That took too long (for example because an attached document is very long). "
+"Please shorten it or try again in a moment."
+msgstr "这花的时间太长了（比如因为附加的文档太长）。请缩短一些，或者稍后再试。"
+
+#: wi-prompter.php:10140
+msgid "That writing job is no longer known. Start the texts again."
+msgstr "该写作任务已不存在，请重新开始写作。"
+
+#: wi-prompter.php:12131 wi-prompter.php:12667
+msgid "The AI relay is not available on this installation."
+msgstr "此安装环境不支持AI中继。"
+
+#: wi-prompter.php:274
+msgid ""
+"The AI service did not return a result just now. Please try again in a "
+"moment."
+msgstr "AI服务刚才没有返回结果。请稍后再试。"
+
+#: wi-prompter.php:266
+msgid ""
+"The AI service is not reachable right now. Please try again in a few minutes."
+msgstr "AI服务现在无法访问。请几分钟后再试。"
+
+#: wi-prompter.php:269
+msgid "The AI service rejected the request. Please try again in a moment."
+msgstr "AI服务拒绝了这个请求。请稍后再试。"
+
+#: wi-prompter.php:10148 wi-prompter.php:13148
+msgid "The background writer could not be started. Please try again."
+msgstr "后台写作程序启动失败，请重试。"
+
+#: wi-prompter.php:817
+msgid "The button below connects and transfers your texts."
+msgstr "下面的按钮用于连接并传输你的文本。"
+
+#. 1: outage count, 2: human-readable date/time, 3: technical reason
+#: wi-prompter.php:15093
+#, php-format
+msgid ""
+"The check was unreachable %1$d time(s); the last was %2$s (%3$s). Messages "
+"went through anyway."
+msgstr "检查未能连接 %1$d 次；上一次是 %2$s（%3$s）。消息仍已发送。"
+
+#: wi-prompter.php:662
+msgid "The day is clear now. What time does it start on \"{value}\"?"
+msgstr "日期已确定。\"{value}\" 这天几点开始？"
+
+#: wi-prompter.php:1084
+msgid ""
+"The email is on its way to you. It contains your texts and your facts to "
+"reuse."
+msgstr "邮件正在发往你的邮箱。里面包含你的文案和可供再次使用的资料。"
+
+#: wi-prompter.php:14925 wi-prompter.php:14954 wi-prompter.php:14959
+msgid "The file did not arrive. Please try again."
+msgstr "文件没有传输成功。请重试。"
+
+#. %d is the largest allowed file size in whole megabytes.
+#: wi-prompter.php:14948
+msgid "The file is too large. It may be at most %d MB."
+msgstr "文件过大。最大允许 %d MB。"
+
+#: wi-prompter.php:811
+msgid ""
+"The free plugin from wordpress.org. One click to install, one to activate."
+msgstr "来自wordpress.org的免费插件，一键安装，一键激活。"
+
+#: wi-prompter.php:948
+msgid "The free version"
+msgstr "免费版"
+
+#: wi-prompter.php:951
+msgid ""
+"The free WebinarIgnition brings the assistant with it. Update it on the "
+"plugin page, then open the link again below."
+msgstr "免费版 WebinarIgnition 自带这个助手。请在插件页面更新它，然后再次打开下面的链接。"
+
+#: wi-prompter.php:872
+msgid ""
+"The full version for 30 days. Payment details are asked for, and hosts who "
+"enter them get further with the plugin."
+msgstr "完整版可用30天。需要填写支付信息，填写后可进一步使用插件。"
+
+#: wi-prompter.php:886 wi-prompter.php:11648 wi-prompter.php:12823
+msgid ""
+"The handover could not be prepared just now. Please try again in a moment."
+msgstr "暂时无法准备交接。请稍后再试。"
+
+#: wi-prompter.php:255 wi-prompter.php:1103
+msgid "The monthly AI quota is used up right now. Please try again later."
+msgstr "每月的AI额度现在已经用完了。请稍后再试。"
+
+#: wi-prompter.php:272
+msgid ""
+"The request was too large (for example a very long document). Please shorten "
+"it."
+msgstr "请求太大了（比如一个很长的文档）。请缩短一些。"
+
+#: wi-prompter.php:935
+msgid "The same address as above"
+msgstr "与上方相同的地址"
+
+#: wi-prompter.php:1187
+msgid ""
+"The security check could not be completed in this browser, so nothing can be "
+"sent from here. Please reload the page, or open it in a different browser "
+"window."
+msgstr "此浏览器无法完成安全检查，无法发送任何内容。请重新加载页面或换个浏览器窗口打开。"
+
+#: wi-prompter.php:1174
+msgid ""
+"The security check is not finished yet. Please wait a moment and send again."
+msgstr "安全检查还没有完成。请稍等片刻，然后重新发送。"
+
+#: wi-prompter.php:1173
+msgid "The security check is still running. Please wait a short moment."
+msgstr "安全检查仍在进行中。请稍等片刻。"
+
+#: wi-prompter.php:1073
+msgid "The text is taking unusually long. Please try again in a moment."
+msgstr "文本生成时间异常，请稍后再试。"
+
+#: wi-prompter.php:5531 wi-prompter.php:9900 wi-prompter.php:10191
+#: wi-prompter.php:10329
+msgid "The WebinarIgnition AI agent is not available on this installation."
+msgstr "WebinarIgnition的AI代理在此安装环境中不可用。"
+
+#: wi-prompter.php:12738
+msgid ""
+"The writer answered with its own notes instead of the finished texts, twice. "
+"Nothing is lost — say so plainly and offer to try again."
+msgstr "写作程序两次返回了自己的笔记而非完成文本。无内容丢失——请明确说明并提供重试选项。"
+
+#: wi-prompter.php:942
+msgid ""
+"Then correct the address above — I check it, and then we open the link again."
+msgstr "那就修正上面的地址——我来检查，然后我们再打开一次链接。"
+
+#: wi-prompter.php:961
+msgid ""
+"Then everything looks right from here. Please open the link again below — "
+"sometimes the connection simply needed a moment."
+msgstr "那从这里看一切正常。请再次打开下面的链接——有时连接只是需要一点时间。"
+
+#: wi-prompter.php:952
+msgid ""
+"Then update WebinarIgnition once on the plugin page — that fixes it in most "
+"cases — and open the link again below."
+msgstr "那就在插件页面把 WebinarIgnition 更新一次——大多数情况下这样就能解决——然后再次打开下面的链接。"
+
+#: wi-prompter.php:1102 wi-prompter.php:5517 wi-prompter.php:9896
+#: wi-prompter.php:10131 wi-prompter.php:10188 wi-prompter.php:10326
+#: wi-prompter.php:10434 wi-prompter.php:10603 wi-prompter.php:10745
+#: wi-prompter.php:11040 wi-prompter.php:12092 wi-prompter.php:14921
+msgid ""
+"There are too many requests right now. Please try again in a few minutes."
+msgstr "现在的请求太多了。请几分钟后再试。"
+
+#: wi-prompter.php:260
+msgid "There are too many requests right now. Please try again in a moment."
+msgstr "请求过多，请稍后再试。"
+
+#: wi-prompter.php:10755
+msgid "There is no text to send yet."
+msgstr "目前还没有可发送的文案。"
+
+#: wi-prompter.php:14988
+msgid "This file could not be opened — it looks damaged."
+msgstr "无法打开此文件，文件可能已损坏。"
+
+#: wi-prompter.php:14997
+msgid ""
+"This file could not be read: it unpacks to far more than a document of this "
+"size should. Please try a different file."
+msgstr "无法读取此文件：解压后大小远超正常文档。请尝试其他文件。"
+
+#: wi-prompter.php:884
+msgid ""
+"This link carries your webinar over once and stops working after 15 minutes."
+msgstr "此链接可将你的网络研讨会转移一次，并在15分钟后失效。"
+
+#: wi-prompter.php:885
+msgid ""
+"This link carries your webinar over. It works for 7 days and more than once, "
+"so installing WebinarIgnition first is fine. You also get it by email."
+msgstr "此链接可转移您的网络研讨会。7 天内有效且可多次使用，先安装 WebinarIgnition 也没问题。您也会收到邮件。"
+
+#: wi-prompter.php:1193
+msgid ""
+"This page was open for a long time, so the connection expired. Please reload "
+"the page. Your notes stay saved in your browser."
+msgstr "此页面已长时间未操作，连接已过期。请重新加载页面。您的笔记会保存在浏览器中。"
+
+#: wi-prompter.php:14996
+msgid ""
+"This PDF could not be read: it unpacks to far more than a document of this "
+"size should. Please try a different file."
+msgstr "无法读取此 PDF：解压后文件大小远超正常文档。请尝试其他文件。"
+
+#. %d is the largest allowed picture size in whole megabytes.
+#: wi-prompter.php:464
+msgid "This picture is too large. It may be at most %d MB."
+msgstr "图片过大。最大允许 %d MB。"
+
+#: wi-prompter.php:14985
+msgid "This server cannot open Office documents. A PDF or a text file works."
+msgstr "此服务器无法打开 Office 文档。请使用 PDF 或文本文件。"
+
+#: wi-prompter.php:10199
+msgid "This text type is not available for instant writing."
+msgstr "此文本类型不支持即时写作。"
+
+#: wi-prompter.php:1165
+msgid ""
+"This tool is free. In return, we read along to improve it. We store nothing "
+"about your participants. Your email is only used to send you your texts and "
+"is never stored – unless you explicitly tick the box at the end to let us "
+"contact you."
+msgstr "此工具免费。为改进产品，我们会读取内容，但不会存储参与者信息。您的邮箱仅用于发送文本，不会被保存，除非您在最后勾选允许我们联系您。"
+
+#: wi-prompter.php:1142
+msgid ""
+"This tool was just updated. Please reload the page. Your notes stay saved in "
+"your browser."
+msgstr "工具已更新。请刷新页面。您的笔记会保存在浏览器中。"
+
+#: wi-prompter.php:735
+msgid ""
+"Those were your invitation texts. What is still missing is your registration "
+"page, your thank-you page and the reminder emails — should those also sound "
+"like you?"
+msgstr "这些是你的邀请文本。还缺注册页、感谢页和提醒邮件——这些也要保持你的风格吗？"
+
+#: wi-prompter.php:743
+msgid "Three small details, and you stand out"
+msgstr "只需三处小细节，你就能脱颖而出"
+
+#: wi-prompter.php:1231
+msgid "Time management for the self-employed"
+msgstr "自由职业者的时间管理"
+
+#: wi-prompter.php:981
+msgid "Title"
+msgstr "标题"
+
+#: wi-prompter.php:693
+msgid "Title + first invitation"
+msgstr "标题 + 首次邀请"
+
+#: wi-prompter.php:470
+msgid ""
+"Together these pictures are too large to send. Please remove one first, or "
+"save them smaller."
+msgstr "这些图片总大小过大，无法发送。请先删除一张或压缩图片。"
+
+#: wi-prompter.php:2174 wi-prompter.php:2227 wi-prompter.php:2250
+#: wi-prompter.php:11638 wi-prompter.php:11720 wi-prompter.php:11771
+#: wi-prompter.php:11876
+msgid "Too many requests. Please wait a moment."
+msgstr "请求过多。请稍候。"
+
+#: wi-prompter.php:1022
+msgid ""
+"Topic, goal, audience, outline, offer, invitation texts, and your "
+"confirmation and reminder mail are all there. Nothing is missing — you can "
+"always refine it later."
+msgstr "主题、目标、目标受众、大纲、优惠、邀请文案，以及你的确认邮件和提醒邮件都已齐全。什么都没落下 — 以后随时都可以再打磨。"
+
+#: wi-prompter.php:366
+msgid "Transcribing your speech…"
+msgstr "正在转录你的语音……"
+
+#: wi-prompter.php:737
+msgid "Transfer and build the webinar"
+msgstr "传输并构建网络研讨会"
+
+#: wi-prompter.php:1059
+msgid "Try again"
+msgstr "重试"
+
+#: wi-prompter.php:1361 wi-prompter.php:1736
+msgid "Turkish"
+msgstr "土耳其语"
+
+#: wi-prompter.php:15078
+msgid "Turnstile Secret Key"
+msgstr "Turnstile 密钥"
+
+#: wi-prompter.php:15074
+msgid "Turnstile Site Key"
+msgstr "Turnstile 站点密钥"
+
+#: wi-prompter.php:878
+msgid "Type the address of your WordPress site first, for example example.com"
+msgstr "请先输入你的 WordPress 站点地址，例如 example.com"
+
+#: wi-prompter.php:1362 wi-prompter.php:1737
+msgid "Ukrainian"
+msgstr "乌克兰语"
+
+#: wi-prompter.php:628
+msgid ""
+"Under that address I get a 404 — is the address right? Even a small typo is "
+"enough."
+msgstr "该地址返回404——地址正确吗？即使是小错别字也会导致错误。"
+
+#: wi-prompter.php:424
+msgid "Undo the last question. Nothing you typed is lost."
+msgstr "撤销上一个问题。你输入的内容不会丢失。"
+
+#: wi-prompter.php:960
+msgid ""
+"Update WebinarIgnition once on the plugin page, then open the link again "
+"below."
+msgstr "请在插件页面把 WebinarIgnition 更新一次，然后再次打开下面的链接。"
+
+#: wi-prompter.php:1363 wi-prompter.php:1738
+msgid "Urdu"
+msgstr "乌尔都语"
+
+#: wi-prompter.php:1293
+msgid "Usable"
+msgstr "可用"
+
+#: wi-prompter.php:417
+msgid "Use this page"
+msgstr "使用此页面"
+
+#: wi-prompter.php:939
+msgid "Version is up to date"
+msgstr "版本已是最新"
+
+#: wi-prompter.php:1739
+msgid "Vietnamese"
+msgstr "越南语"
+
+#: wi-prompter.php:10968
+msgid ""
+"Want it in your own WordPress without typing it again? Go back to the page "
+"and enter your WordPress address there. You then get a link that carries "
+"everything over by itself."
+msgstr "想直接导入到您的 WordPress？返回页面并输入您的 WordPress 地址，即可获得自动迁移所有内容的链接。"
+
+#: wi-prompter.php:613
+msgid "We will open {url}. That is the name your WordPress answers under."
+msgstr "我们将打开 {url}。这是您的 WordPress 所使用的名称。"
+
+#: wi-prompter.php:353
+msgid "Web Speech (instant)"
+msgstr "Web Speech（即时）"
+
+#: wi-prompter.php:936
+msgid "WebinarIgnition is active"
+msgstr "WebinarIgnition 已启用"
+
+#: wi-prompter.php:1052
+msgid ""
+"WebinarIgnition is not on that site yet. Install it there first — it is free."
+" Your texts stay here, and the link in your email brings them over "
+"afterwards."
+msgstr "该站点尚未安装 WebinarIgnition。请先安装（免费）。您的内容会保留在这里，邮件中的链接可稍后导入。"
+
+#: wi-prompter.php:815
+msgid "WebinarIgnition is there — connect"
+msgstr "WebinarIgnition已连接——开始连接"
+
+#: wi-prompter.php:781
+msgid ""
+"WebinarIgnition runs inside WordPress, so you need a site first. The "
+"Personal plan is enough for that: it costs 48 € a year and lets you install "
+"plugins."
+msgstr "WebinarIgnition 运行在 WordPress 内，因此你需要先有一个网站。个人版即可满足需求：每年48欧元，可安装插件。"
+
+#: wi-prompter.php:786
+msgid ""
+"WebinarIgnition runs inside WordPress. So the first step is a WordPress site "
+"— the cheapest paid plan is enough."
+msgstr "WebinarIgnition运行于WordPress内。第一步是拥有一个WordPress站点——最便宜的付费方案即可。"
+
+#: wi-prompter.php:810
+msgid "WebinarIgnition — free"
+msgstr "WebinarIgnition——免费"
+
+#: wi-prompter.php:888
+msgid "Welcome aboard. Now open your WordPress and your webinar comes along."
+msgstr "欢迎加入。现在打开你的 WordPress，你的网络研讨会也随之开启。"
+
+#: wi-prompter.php:1242
+msgid "What can you do?"
+msgstr "你能做什么？"
+
+#: wi-prompter.php:1166
+msgid "What exactly happens"
+msgstr "具体流程"
+
+#: wi-prompter.php:475
+msgid "What I have noted so far"
+msgstr "到目前为止我记下的内容"
+
+#: wi-prompter.php:837
+msgid ""
+"What is the address of your WordPress site, for example example.com? https:"
+"// and www. do not matter, a subfolder is fine — just not /wp-admin. If your "
+"site is password-protected or in maintenance mode right now, I cannot see it "
+"yet."
+msgstr ""
+"您的 WordPress 网站地址是什么，例如 example.com？https:// 和 www. 无关紧要，子文件夹也可以——但不能是 /wp-"
+"admin。如果您的网站当前受密码保护或处于维护模式，我暂时无法访问。"
+
+#: wi-prompter.php:753
+msgid ""
+"What is the one concrete result your participants name when a friend asks "
+"whether it was worth it? A number, a feeling, a date."
+msgstr "当朋友问值不值得时，你的参与者会说出什么具体结果？一个数字、一种感受或一个日期。"
+
+#: wi-prompter.php:756
+msgid ""
+"What is the one surprising sentence you open your webinar with, so everyone "
+"is hooked straight away?"
+msgstr "你用哪一句令人惊喜的话开场，让所有人立刻被吸引？"
+
+#: wi-prompter.php:585
+msgid "What matters to this person"
+msgstr "此人关心的内容"
+
+#: wi-prompter.php:697
+msgid "What should I write for you first?"
+msgstr "我应该先帮您写什么？"
+
+#: wi-prompter.php:392
+msgid "What should your webinar be about?"
+msgstr "你的网络研讨会应该讲什么？"
+
+#: wi-prompter.php:663
+msgid ""
+"What you have given me is enough to write the texts. If you go deeper, the "
+"texts become even more effective."
+msgstr "这些足够我写你的文案了。如果你说得更深，文案会更有力量。"
+
+#: wi-prompter.php:513
+msgid "What your participants get"
+msgstr "你的参与者能获得什么"
+
+#: wi-prompter.php:667
+msgid "WhatsApp"
+msgstr "WhatsApp"
+
+#: wi-prompter.php:1112
+msgid ""
+"When should it run? Pick the weekdays and the time — up to three blocks."
+msgstr "什么时候运行？请选择工作日和时间——最多三个时间段。"
+
+#: wi-prompter.php:795
+msgid ""
+"When your site is ready, paste its address above — we check it and take it "
+"from there."
+msgstr "当您的网站准备好后，请将地址粘贴到上方——我们会检查并继续下一步。"
+
+#: wi-prompter.php:561
+msgid "Where your webinar will go live"
+msgstr "您的网络研讨会将在哪上线"
+
+#: wi-prompter.php:679
+msgid ""
+"Which channel would you like? Tell me its name — and if you like, the link "
+"to the channel page, then I will look at it and write the invitation for it."
+msgstr "你想用哪个渠道？告诉我它的名字——如果方便，也发我渠道页面的链接，然后我会看一下并为你写邀请文案。"
+
+#: wi-prompter.php:947
+msgid "Which version is running there — the free one or Premium?"
+msgstr "那里运行的是哪个版本——免费版还是 Premium？"
+
+#: wi-prompter.php:661
+msgid ""
+"Which year is \"{value}\"? Without it I could put your webinar a year off."
+msgstr "\"{value}\" 是哪一年？没有年份可能导致研讨会时间错误。"
+
+#: wi-prompter.php:579
+msgid "Who are you writing for?"
+msgstr "您为谁写作？"
+
+#: wi-prompter.php:384
+msgid "Who is this webinar for?"
+msgstr "这场网络研讨会是给谁办的？"
+
+#: wi-prompter.php:575
+msgid "Who you are writing for"
+msgstr "您的目标受众"
+
+#: wi-prompter.php:992
+msgid "Why are you leaving?"
+msgstr "您为什么要离开？"
+
+#: wi-prompter.php:15023 wi-prompter.php:15024
+msgid "WI Prompter"
+msgstr "WI 提词器"
+
+#. Name of the plugin
+msgid "WI Prompter · Version: 2.8.x · Text Domain: wi-prompter"
+msgstr "WI Prompter · 版本：2.8.x · 文本域：wi-prompter"
+
+#: wi-prompter.php:15061
+msgid "WI Prompter — bot protection"
+msgstr "WI 提词器 - 机器人防护"
+
+#: wi-prompter.php:10989
+msgid "WI Prompter: a visitor agreed to be contacted"
+msgstr "WI Prompter：一位访客同意被联系"
+
+#: wi-prompter.php:808
+msgid "WordPress is there — WebinarIgnition is not yet"
+msgstr "WordPress 已就绪——WebinarIgnition 尚未安装"
+
+#: wi-prompter.php:787
+msgid "WordPress.com"
+msgstr "WordPress.com"
+
+#: wi-prompter.php:699
+msgid "Works for me"
+msgstr "对我来说可行"
+
+#: wi-prompter.php:1080 wi-prompter.php:5544 wi-prompter.php:12138
+msgid "Write a short message first."
+msgstr "先写一条简短的消息。"
+
+#: wi-prompter.php:1008
+msgid "Write my texts"
+msgstr "帮我写文案"
+
+#: wi-prompter.php:1240
+msgid "Write the texts"
+msgstr "撰写文本"
+
+#: wi-prompter.php:1068
+msgid "Writing your text… about {n} seconds left"
+msgstr "正在撰写您的文本……剩余约 {n} 秒"
+
+#: wi-prompter.php:908
+msgid "Yes, everything is there"
+msgstr "是的，所有内容都已准备好"
+
+#: wi-prompter.php:823
+msgid "Yes, I have WordPress"
+msgstr "是的，我有 WordPress"
+
+#: wi-prompter.php:944
+msgid "Yes, it is active"
+msgstr "是的，已启用"
+
+#: wi-prompter.php:954
+msgid "Yes, it is running"
+msgstr "是的，仍然有效"
+
+#: wi-prompter.php:1135
+msgid "Yes, rewrite them"
+msgstr "是的，重写它们"
+
+#: wi-prompter.php:940
+msgid "Yes, the same one"
+msgstr "对，就是同一个"
+
+#: wi-prompter.php:958
+msgid "Yes, up to date"
+msgstr "是的，是最新的"
+
+#: wi-prompter.php:1130
+msgid "Yes, use your wording"
+msgstr "是的，使用您的措辞"
+
+#: wi-prompter.php:831
+msgid "Yes, WebinarIgnition is installed"
+msgstr "是的，WebinarIgnition 已安装"
+
+#: wi-prompter.php:1267
+msgid "Yes, WebinarIgnition may also reach out to me by email about this."
+msgstr "是的，WebinarIgnition也可以就此通过电子邮件与我联系。"
+
+#: wi-prompter.php:1002
+msgid "You"
+msgstr "您"
+
+#: wi-prompter.php:325
+#, php-format
+msgid "You are writing in %s — should the webinar be in %s, too?"
+msgstr "你现在正在用%s写 — 网络研讨会也要用%s吗？"
+
+#: wi-prompter.php:1094
+msgid "You can finish the rest later on this page:"
+msgstr "想稍后继续？再次打开邀请文案工具："
+
+#: wi-prompter.php:1134
+#, php-format
+msgid "You changed %1$s. Should I rewrite your finished texts with it?"
+msgstr "您更改了 %1$s。是否用它重写您完成的文本？"
+
+#: wi-prompter.php:1290
+msgid "You picked this stage yourself. It will not change on its own anymore."
+msgstr "你自己选择了这个等级。它现在不会再自动改变了。"
+
+#: wi-prompter.php:1129
+#, php-format
+msgid ""
+"You wrote the %1$s yourself, so it stays. I would put it like this: %2$s"
+msgstr "您自己写了 %1$s，所以保持不变。我会这样写：%2$s"
+
+#: wi-prompter.php:1038
+msgid ""
+"Your browser blocked automatic copying. Please select the text below and "
+"copy it manually."
+msgstr "浏览器阻止了自动复制。请手动选择下方文本并复制。"
+
+#: wi-prompter.php:723
+msgid ""
+"Your concept is ready, and you can go straight into building the webinar — "
+"further texts are then one button press away."
+msgstr "你的方案已准备好，可以直接进入网络研讨会搭建，后续文本只需一键生成。"
+
+#: wi-prompter.php:1212
+msgid "Your conversation from before is still here."
+msgstr "你之前的对话还在这里。"
+
+#: wi-prompter.php:983
+msgid ""
+"Your finished invitation texts are safe in this browser for seven days. The "
+"only thing still missing is the step that makes them usable: hand them over "
+"to your own WebinarIgnition, and within a minute they become your "
+"registration page, your confirmation email and your live room."
+msgstr ""
+"您完成的邀请文本将在此浏览器中保存七天。唯一缺少的步骤是让它们可用：将它们交给您自己的 "
+"WebinarIgnition，几分钟内它们将成为您的注册页面、确认邮件和直播间。"
+
+#: wi-prompter.php:1091
+msgid "Your finished texts"
+msgstr "你完成的文案"
+
+#: wi-prompter.php:1041
+msgid "Your own WordPress address (optional, stays only in your browser)"
+msgstr "你自己的WordPress地址（可选，只会保存在你的浏览器中）"
+
+#: wi-prompter.php:627
+msgid ""
+"Your page is in maintenance or construction mode right now — I cannot see it."
+" Please switch that off for a moment and check again."
+msgstr "您的页面当前处于维护或建设模式——我无法访问。请暂时关闭该模式并重新检查。"
+
+#: wi-prompter.php:626
+msgid ""
+"Your page is protected (password or login) — I cannot look inside. Please "
+"unlock it for a moment and check again."
+msgstr "您的页面受保护（密码或登录）——我无法查看。请暂时解锁并重新检查。"
+
+#: wi-prompter.php:759
+msgid ""
+"Your participants have already seen ten other webinars. What do you have "
+"that the others do not?"
+msgstr "你的参与者已经看过十场其他网络研讨会。你有什么是别人没有的？"
+
+#: wi-prompter.php:712
+msgid "Your rating out of 10"
+msgstr "你的评分（满分 10 分）"
+
+#: wi-prompter.php:1072
+msgid "Your text is being written… it will appear here shortly."
+msgstr "您的文本正在生成……很快会显示在这里。"
+
+#: wi-prompter.php:934
+msgid "Your texts arrived"
+msgstr "你的文案已经送达"
+
+#: wi-prompter.php:867
+msgid ""
+"Your title and your invitation go straight into the assistant inside "
+"WebinarIgnition, so you do not type any of it a second time."
+msgstr "你的标题和邀请会直接进入 WebinarIgnition 内的助手，无需重复输入。"
+
+#: wi-prompter.php:1033
+msgid "Your title and your invitations are ready."
+msgstr "您的标题和邀请已准备好。"
+
+#: wi-prompter.php:337
+#, php-format
+msgid ""
+"Your webinar is in %1$s and your time zone is %2$s. Who is it for: the "
+"people where you are, or the people from the %1$s-speaking region? Tell me, "
+"and I aim the examples and the tone at them."
+msgstr "您的网络研讨会在 %1$s，您的时区是 %2$s。对象是您所在地区的人，还是 %1$s 语区的人？告诉我，我会针对他们调整示例和语气。"
+
+#: wi-prompter.php:997
+msgid ""
+"Your whole conversation goes with your feedback, so we can see what went "
+"wrong."
+msgstr "您的整个对话会随反馈一起发送，这样我们才能了解问题所在。"
+
+#: wi-prompter.php:875
+msgid "Your WordPress address"
+msgstr "你的 WordPress 地址"
+
+#: wi-prompter.php:1042
+msgid "yourdomain.com"
+msgstr "yourdomain.com"
+
+#: wi-prompter.php:674
+msgid "YouTube"
+msgstr "YouTube"
+
+#: wi-prompter.php:639
+msgid "{field} changed to: {value}"
+msgstr "{field}已更改为：{value}"
+
+#: wi-prompter.php:640
+msgid "{field} cleared"
+msgstr "{field}已清除"
+
+#: wi-prompter.php:1216
+msgid "{n} more questions, then I will write your texts."
+msgstr "还有{n}个问题，之后我就为你撰写文案。"

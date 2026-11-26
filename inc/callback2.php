@@ -4794,12 +4794,17 @@ function webinarignition_edit_callback() {
     // up on their next save.
     // `wi_form_fields`, `wi_form_checkboxes` and `wi_allow_clear` join that envelope: they tell
     // this save what the form had on screen (see the merge below) and are not campaign data.
+    // `lp_animation_json` joins them too (Tobias 2026-11-26): the animation editor posts
+    // its whole state as ONE hidden field. Without this the merge below would store that raw
+    // string as a campaign field and every save from that tab invented a stored state.
     foreach ( array(
         'security',
         'action',
         'wi_form_fields',
         'wi_form_checkboxes',
-        'wi_allow_clear'
+        'wi_allow_clear',
+        'wi_animation_edited',
+        'lp_animation_json'
     ) as $wi_envelope_key ) {
         unset($data[$wi_envelope_key]);
     }
@@ -5501,6 +5506,12 @@ function webinarignition_edit_callback() {
     }
     // Update Option Field:
     update_option( 'webinarignition_campaign_' . $id, $object );
+    // Registration animation editor (Tobias 2026-11-26): the panel posts ONE hidden JSON field.
+    // When it is absent nothing is invented and no page is rewritten. When it is present the
+    // state is normalized, stored as `lp_animation_json` and written onto the campaign's page(s).
+    if ( function_exists( 'wi_animation_maybe_save_from_request' ) ) {
+        wi_animation_maybe_save_from_request( (int) $id, $object );
+    }
     if ( !empty( $wi_replay_requeue_slots ) ) {
         foreach ( $wi_replay_requeue_slots as $wi_rq_num ) {
             if ( function_exists( 'wi_mail_notif_requeue_for_resend' ) ) {
@@ -5544,7 +5555,11 @@ function webinarignition_edit_callback() {
     // #E-147: the host photo is baked into the registration markup, never read at render time.
     // A photo stored after those pages were built therefore has to be written into them here,
     // or the visitor keeps seeing the Gravatar. Idempotent; does nothing without a stored photo.
-    if ( function_exists( 'wi_sync_host_photo_into_registration_pages' ) && is_object( $object ) ) {
+    // An animation-editor save has already written its own page markup. The photo sync would
+    // re-render the WHOLE animation from the campaign fields and drop every block the editor
+    // does not know, so it is skipped for exactly that one save.
+    $wi_animation_editor_save = function_exists( 'wi_animation_editor_did_save' ) && wi_animation_editor_did_save();
+    if ( function_exists( 'wi_sync_host_photo_into_registration_pages' ) && is_object( $object ) && !$wi_animation_editor_save ) {
         wi_sync_host_photo_into_registration_pages( (int) $id, $object );
     }
     // Resave & Redo URL
