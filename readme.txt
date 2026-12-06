@@ -4,7 +4,7 @@ Tags: live webinar, meeting, webinar, webinar registration, video conference, ev
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.29.12
+Stable tag: 4.29.13
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -351,6 +351,12 @@ WebinarIgnition may connect to: freemius.com and checkout.freemius.com (required
 Emails from WebinarIgnition come in three kinds. Transactional emails (confirmation, reminders, error reports, 'we fixed this') belong to the service. Product updates and help emails about WebinarIgnition, including when a step is stuck, also belong to the service, because they help you use the plugin. Offers from other providers are marketing and need your own consent. Every non-transactional email carries a one-click unsubscribe link, and you choose there whether you want product updates only or offers too.
 
 == CHANGELOG ==
+
+= 4.29.13, 6 December 2026 =
+
+* **The setup assistant asked for the same field twice.** The mini chat, the Studio and MCP ran as three separate helpers. They now share one place, so the assistant knows the open step. The chips are the answer buttons, and what it just learned comes along to the next turn.
+* **After a reload, the Studio chat lost the open step.** Nothing stood there, and the answer came from the page editor. It now reads the open step, and a chip click moves the flow on. The answer is written down as a fact.
+* **The mini chat reports its step in every turn while the flow runs.** Once the flow is done, it stays quiet. Text, mail and page are edited as before.
 
 = 4.29.12, 6 December 2026 =
 

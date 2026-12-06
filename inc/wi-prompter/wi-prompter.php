@@ -11972,6 +11972,32 @@ function wi_prompter_mcp_handle_chat( $request ) {
 			$mcp_flow_args['flow_session'] = substr( (string) $mcp_sid, 0, 32 );
 		}
 	}
+	// DER FLUSS IN DER MCP-TUER (Planer 06.12.2026, Befund 3). Dieselbe Stelle wie Studio und
+	// Mini: bei aktivem Fluss antwortet der Berater aus dem Register, statt dass das Modell
+	// den Schritt errät. `wi_agent_chat_flow_turn_out()` haengt die Register-Frage an `say`
+	// und macht die Chips des offenen Feldes zu den Antwort-Knoepfen. Faellt der Fluss aus
+	// (Relay aus, 404, Netzfehler), laeuft der alte Weg unten unveraendert weiter.
+	if ( function_exists( 'wi_agent_chat_flow_turn_out' )
+		&& function_exists( 'wi_flow_enabled' )
+		&& wi_flow_enabled() ) {
+		$mcp_ft_out = wi_agent_chat_flow_turn_out(
+			'mcp',
+			$facts_clean,
+			$history,
+			array(
+				'flow_locale'  => $language,
+				'flow_step'    => isset( $mcp_flow_args['flow_step'] ) ? (string) $mcp_flow_args['flow_step'] : '',
+				'flow_choice'  => isset( $mcp_flow_args['flow_choice'] ) ? (string) $mcp_flow_args['flow_choice'] : '',
+				'flow_session' => isset( $mcp_flow_args['flow_session'] ) ? (string) $mcp_flow_args['flow_session'] : '',
+			),
+			$message,
+			isset( $mcp_signals ) ? $mcp_signals : array()
+		);
+		if ( is_array( $mcp_ft_out ) ) {
+			$mcp_ft_out['version'] = WI_PROMPTER_VERSION;
+			return rest_ensure_response( $mcp_ft_out );
+		}
+	}
 	$r = wi_ai_node_chat_request( $messages, array_merge( array( 'task' => 'agent_chat', 'max_tokens' => 1400, 'timeout' => 45, 'units_estimate' => 60, 'thinking' => 'disabled' ), $mcp_flow_args ) );
 	$turn_duration_ms = (int) round( ( microtime( true ) - $turn_started_at ) * 1000 );
 

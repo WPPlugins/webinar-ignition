@@ -8256,9 +8256,18 @@
 	// erzeugt und in localStorage gemerkt. Der Schlüssel ist je Tuer eigener (der Relay
 	// erinnert die Position unter EINER Kennung). Ohne localStorage: keine Kennung — der
 	// Relay faellt dann auf die reine Ableitung aus den Fakten zurueck.
+	// EINE SITZUNG FUER CHAT UND FLUSS (A1, 06.12.2026): Chat und gemeinsamer Fluss-Client
+	// trugen zwei Kennungen (`wiStudioFlowSid_v1` und `wipFlowSid_v1`). Der Chat speicherte
+	// die Position unter der einen, `WIFlow.resume()` fragte unter der anderen — die
+	// Wiederaufnahme kam leer zurueck (gemessen auf der Zielseite). Jetzt gilt die Kennung
+	// des Fluss-Clients, und nur wenn er fehlt, die eigene.
 	function wiChatFlowSessionId() {
 		try {
-			var k = 'wiStudioFlowSid_v1';
+			if ( window.WIFlow && window.WIFlow.sessionId ) {
+				var gemeinsam = String( window.WIFlow.sessionId() || '' );
+				if ( /^[a-f0-9]{8,32}$/i.test( gemeinsam ) ) { return gemeinsam; }
+			}
+			var k = 'wipFlowSid_v1';
 			var v = localStorage.getItem( k );
 			if ( v && /^[a-f0-9]{8,32}$/i.test( v ) ) { return v; }
 			var neu = '';

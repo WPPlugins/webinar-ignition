@@ -673,9 +673,35 @@
 	// meldet ihn zusammen mit dem Chip als flow_step/flow_choice — dann rechnet der Relay
 	// exakt, statt den Weg aus dem Chip-Text zu erraten.
 	var feaFlowStep = '';
+	// Ist diese Tuer IM Fluss (nicht nur abgeleitet)? Nur dann meldet sie ihren Schritt in
+	// jedem Zug und der Server antwortet aus dem Register (06.12.2026).
+	var feaFlowAktiv = false;
+	// DIE FLUSS-FAKTEN (06.12.2026): der Mini traegt die Fakten nicht selbst, anders als
+	// Studio und Prompter. Was der Fluss in diesem Browser geschrieben hat, reist im naechsten
+	// Zug wieder mit; sonst fragt der Fluss dasselbe Feld erneut. Je Kampagne gemerkt, wie die
+	// Fakten des Studios.
+	var feaFlowFacts = feaFlowFactsLoad();
+	function feaFlowFactsKey() {
+		return 'wiMiniFlowFacts_v1_' + String( cfg.webinarId || 0 );
+	}
+	function feaFlowFactsLoad() {
+		try {
+			var raw = window.localStorage.getItem( 'wiMiniFlowFacts_v1_' + String( cfg.webinarId || 0 ) );
+			var o = raw ? JSON.parse( raw ) : null;
+			return ( o && typeof o === 'object' && Object.prototype.toString.call( o ) !== '[object Array]' ) ? o : {};
+		} catch ( e ) { return {}; }
+	}
+	function feaFlowFactsSave() {
+		try { window.localStorage.setItem( feaFlowFactsKey(), JSON.stringify( feaFlowFacts || {} ) ); } catch ( e ) { /* kein Speicher, kein Blocker */ }
+	}
 	// WIEDERAUFNAHME (Tobias 2026-11-28): derselbe Client wie im Prompter und im Backend.
+	// NUR EINE GESPEICHERTE POSITION MACHT DIE MINI-TUER ZUR FLUSS-TUER (06.12.2026): der
+	// Relay leitet `jetzt` auch aus den Fakten ab. Eine fertige Kampagne ohne Bonus-Fakt
+	// stuende dann auf `bonus`, und der Mini fragte statt zu editieren. Gespeichert ist die
+	// Position nur, wenn der Host den Fluss wirklich gegangen ist.
 	if ( window.WIFlow && window.WIFlow.resume ) {
-		window.WIFlow.resume().then( function () {
+		window.WIFlow.resume().then( function ( r ) {
+			feaFlowAktiv = ! ! ( r && r.position );
 			// Der Client haelt den Schritt; diese Tuer liest ihn nur noch dort (Schritt 3).
 			var s = window.WIFlow.step();
 			if ( ! s.jetzt ) { return; }
@@ -695,6 +721,15 @@
 	// Position unter EINER Kennung). Ohne localStorage: keine Kennung.
 	function feaFlowSessionId() {
 		try {
+			// EINE SITZUNG FUER CHAT UND FLUSS (Befund 3, Mini 06.12.2026): Chat und
+			// gemeinsamer Fluss-Client trugen zwei Kennungen (`wiMiniFlowSid_v1` und die des
+			// Clients). Der Chat schrieb die Position unter der einen, `WIFlow.resume()` fragte
+			// unter der anderen — dieselbe Stelle wie im Studio (A1). Jetzt gilt die Kennung
+			// des Fluss-Clients, und nur wenn er fehlt, die eigene.
+			if ( window.WIFlow && window.WIFlow.sessionId ) {
+				var gemeinsam = String( window.WIFlow.sessionId() || '' );
+				if ( /^[a-f0-9]{8,32}$/i.test( gemeinsam ) ) { return gemeinsam; }
+			}
 			var k = 'wiMiniFlowSid_v1';
 			var v = window.localStorage.getItem( k );
 			if ( v && /^[a-f0-9]{8,32}$/i.test( v ) ) { return v; }
@@ -1641,9 +1676,17 @@
 		// Schritt und Strecke der gemeinsame Client (WIFlow.adopt); diese Tuer liest nur
 		// noch dort (Schritt 3). KEIN flow => alter Stand wird geleert (Pruefer-Fund 6).
 		if ( window.WIFlow && window.WIFlow.adopt ) { window.WIFlow.adopt( res ); }
+		// Die vom Fluss geschriebenen Fakten merken (06.12.2026): sie reisen im naechsten Zug
+		// wieder mit, sonst fragt der Fluss dasselbe Feld erneut.
+		if ( res && res.flow && res.flow.setzt && typeof res.flow.setzt === 'object' ) {
+			Object.keys( res.flow.setzt ).forEach( function ( k ) { feaFlowFacts[ k ] = res.flow.setzt[ k ]; } );
+			feaFlowFactsSave();
+		}
 		var feaStepNow = ( window.WIFlow && window.WIFlow.step ) ? window.WIFlow.step() : { jetzt: '', strecke: '' };
 		feaFlowStep = feaStepNow.jetzt;
 		feaFlowStrecke = feaStepNow.strecke;
+		// Der Fluss ist zu Ende: die Tuer schweigt wieder und editiert (06.12.2026).
+		if ( feaFlowStep === 'fertig' ) { feaFlowAktiv = false; }
 		if ( res && res.ask && Object.prototype.toString.call( res.ask.groups ) === '[object Array]' && res.ask.groups.length ) {
 			feaRenderAsk( res.ask );
 			// S9 (Tobias 2026-10-08): die Positions-Zeile aus DIESER Antwort — unter der
@@ -1774,10 +1817,11 @@
 		return '';
 	}
 	function feaTurnFacts() {
-		var f = {
-			existing_webinar_id: String( cfg.webinarId || '' ),
-			page_url: cfg.pageUrl || ''
-		};
+		// Die vom Fluss geschriebenen Fakten zuerst; Kennung und Seite gewinnen danach.
+		var f = {};
+		Object.keys( feaFlowFacts || {} ).forEach( function ( k ) { f[ k ] = feaFlowFacts[ k ]; } );
+		f.existing_webinar_id = String( cfg.webinarId || '' );
+		f.page_url = cfg.pageUrl || '';
 		var surf = feaIsEditor() ? feaActivePageSurface() : ( cfg.surface || 'registration' );
 		if ( surf ) {
 			f.surface = surf;
@@ -2291,13 +2335,22 @@
 		}
 
 		var feaUiPage = feaIsEditor() ? feaActivePageSurface() : ( cfg.surface || '' );
+		// Ein Klick auf einen Fluss-Chip ist der Eintritt in den Fluss (06.12.2026): ab hier
+		// meldet die Tuer ihren Schritt in jedem Zug, bis der Fluss `fertig` meldet.
+		if ( opts && opts.flowChoice ) { feaFlowAktiv = true; }
 		var chatBody = {
 			message: message,
 			facts: feaTurnFacts(),
 			// DER FLUSS-RUECKWEG (Tobias 2026-10-06): ein Chip-Klick meldet den offenen
 			// Schritt und den gedrueckten Chip. Getippter Text bleibt unveraendert (der
 			// Relay liest ihn ohnehin selbst).
-			...( opts && opts.flowChoice && feaFlowStep ? { flow_step: feaFlowStep, flow_choice: String( opts.flowChoice ) } : {} ),
+			// DER SCHRITT IN JEDEM ZUG (Mini-Tuer, 06.12.2026): solange der Fluss laeuft
+			// (Schritt bekannt und nicht `fertig`), meldet die Tuer ihren Schritt auch beim
+			// getippten Text. Der Server nimmt das als Zeichen, dass dieser Zug zum Fluss
+			// gehoert, und antwortet aus dem Register statt aus dem Seiten-Editor. Bei
+			// `fertig` schweigt sie, dann editiert der Mini wie bisher.
+			...( feaFlowAktiv && feaFlowStep && feaFlowStep !== 'fertig' ? { flow_step: feaFlowStep } : {} ),
+			...( opts && opts.flowChoice && feaFlowStep ? { flow_choice: String( opts.flowChoice ) } : {} ),
 			// DIE STRECKE + SITZUNG (Tobias 2026-10-08): wie flow_step/flow_choice, aber auf
 			// JEDEM Zug — die Strecke aus der letzten Antwort, die Sitzung stabil je Browser.
 			// Leere Werte ignoriert der Server (additiv).

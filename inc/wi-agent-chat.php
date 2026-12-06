@@ -16271,6 +16271,152 @@ function wi_agent_chat_frontend_text_draft_retry( $payload, $facts, $protected, 
 }
 
 /**
+ * Die drei Signale, die nicht in den Fakten stehen (Planer 06.12.2026, A1).
+ *
+ * Der Studio-Fluss rechnet seine Position aus den Fakten. `texts_ready`, `handoff_shown` und
+ * `connected` stehen dort nicht. Ohne sie fragt `flow_turn` die Texte erneut und `uebertragen`
+ * bleibt offen. Sie werden aus dem Handoff-Stand abgeleitet, nicht neu erfragt: wer die
+ * Einladung abgesegnet hat (`accepted_invitation` oder `invite_texts`), hat die Texte; wer den
+ * Handoff geoeffnet hat, hat die Uebergabe gezeigt.
+ *
+ * @param array $facts Fakten der Sitzung.
+ * @return array {texts_ready, handoff_shown, connected}
+ */
+function wi_agent_flow_signals_from_facts( $facts ) {
+	$facts = is_array( $facts ) ? $facts : array();
+	$texts = ! empty( $facts['accepted_invitation'] ) || ! empty( $facts['invite_texts'] );
+	$shown = $texts
+		|| ! empty( $facts['target_url'] )
+		|| ( isset( $facts['delivery'] ) && 'manual' === (string) $facts['delivery'] );
+	return array(
+		'texts_ready'   => (bool) $texts,
+		'handoff_shown' => (bool) $shown,
+		'connected'     => ! empty( $facts['connected'] ),
+	);
+}
+
+/**
+ * DER FLUSS IN EINER CHAT-TUER (Planer 06.12.2026, A2; Mini 06.12.2026).
+ *
+ * Studio und Mini riefen bisher nur `agent_chat` und kannten den roten Faden nicht: sie
+ * bestaetigten, ohne den offenen Schritt zu schreiben (gemessen auf der Zielseite,
+ * 06.12.2026: `flow/resume` -> null, Antwort aus `/agent/chat`). Bei aktivem Fluss geht der
+ * Chat ueber `flow_turn`; Bau und Werkzeuge bleiben bei `/agent/invoke`. Faellt der Fluss aus
+ * (Relay aus, 404, Netzfehler), gibt die Funktion null zurueck und `agent_chat` laeuft
+ * unveraendert weiter.
+ *
+ * EINE STELLE FUER BEIDE TUEREN (Mini, 06.12.2026): der Zweig stand erst nur im Studio. Die
+ * Mini-Tuer braucht denselben Rumpf, nur mit `door: mini`; zwei Kopien waeren zwei Wahrheiten.
+ *
+ * @param string $door      'studio'|'mini'|'mcp' (die Tuer im Relay).
+ * @param array  $facts     Fakten der Sitzung.
+ * @param array  $recent    Letzte Chat-Zuege (Verlauf).
+ * @param array  $flow_args Ergebnis von wi_agent_chat_flow_request_args().
+ * @param string $message   Die Host-Nachricht.
+ * @param array  $signals   {texts_ready,handoff_shown,connected}.
+ * @return array|null Ergebnis des Zugs, oder null (dann laeuft agent_chat weiter).
+ */
+function wi_agent_chat_flow_turn_out( $door, $facts, $recent, $flow_args, $message, $signals = array() ) {
+	if ( ! function_exists( 'wi_ai_node_flow_turn' ) ) {
+		return null;
+	}
+	$door          = in_array( (string) $door, array( 'studio', 'mini', 'mcp' ), true ) ? (string) $door : 'studio';
+	$flow_args     = is_array( $flow_args ) ? $flow_args : array();
+	$wi_ft_verlauf = array();
+	$wi_ft_zug     = 0;
+	foreach ( (array) $recent as $wi_ft_m ) {
+		if ( ! is_array( $wi_ft_m ) ) {
+			continue;
+		}
+		$wi_ft_rolle  = isset( $wi_ft_m['role'] ) ? (string) $wi_ft_m['role'] : '';
+		$wi_ft_inhalt = isset( $wi_ft_m['content'] ) ? $wi_ft_m['content'] : '';
+		if ( is_array( $wi_ft_inhalt ) ) {
+			$wi_ft_teile = array();
+			foreach ( $wi_ft_inhalt as $wi_ft_block ) {
+				if ( is_array( $wi_ft_block ) && isset( $wi_ft_block['text'] ) ) {
+					$wi_ft_teile[] = (string) $wi_ft_block['text'];
+				}
+			}
+			$wi_ft_inhalt = implode( "\n", $wi_ft_teile );
+		}
+		$wi_ft_text = trim( (string) $wi_ft_inhalt );
+		if ( '' === $wi_ft_text ) {
+			continue;
+		}
+		$wi_ft_zug++;
+		$wi_ft_verlauf[] = array(
+			'zug'   => $wi_ft_zug,
+			'rolle' => ( 'assistant' === $wi_ft_rolle ) ? 'berater' : 'host',
+			'text'  => $wi_ft_text,
+		);
+	}
+	$wi_ft_choice = isset( $flow_args['flow_choice'] ) ? (string) $flow_args['flow_choice'] : '';
+	if ( '' !== $wi_ft_choice ) {
+		$wi_ft_ereignis = array(
+			'art'    => 'chip',
+			'step'   => isset( $flow_args['flow_step'] ) ? (string) $flow_args['flow_step'] : '',
+			'choice' => $wi_ft_choice,
+		);
+	} elseif ( '' !== trim( (string) $message ) ) {
+		$wi_ft_ereignis = array( 'art' => 'text', 'text' => (string) $message );
+	} else {
+		$wi_ft_ereignis = array( 'art' => 'laden' );
+	}
+	$wi_ft = wi_ai_node_flow_turn(
+		array(
+			'door'       => $door,
+			'locale'     => isset( $flow_args['flow_locale'] ) ? (string) $flow_args['flow_locale'] : 'de',
+			'facts'      => $facts,
+			'signals'    => is_array( $signals ) ? $signals : array(),
+			'spaeter'    => array(),
+			'verlauf'    => $wi_ft_verlauf,
+			'ereignis'   => $wi_ft_ereignis,
+			'session_id' => isset( $flow_args['flow_session'] ) ? (string) $flow_args['flow_session'] : '',
+			'timeout'    => 90,
+		)
+	);
+	if ( ! is_array( $wi_ft ) || empty( $wi_ft['ok'] ) ) {
+		return null;
+	}
+	$wi_ft_setzt = ( isset( $wi_ft['flow']['setzt'] ) && is_array( $wi_ft['flow']['setzt'] ) ) ? $wi_ft['flow']['setzt'] : array();
+	$wi_ft_facts = array_merge( is_array( $facts ) ? $facts : array(), $wi_ft_setzt );
+	$wi_ft_say   = isset( $wi_ft['say'] ) ? (string) $wi_ft['say'] : '';
+	// DIE FRAGE STEHT IM REGISTER (1.3): `say` endet nie mit einer Frage, die Seite
+	// zeichnet sie aus `offen[0].satz`. Die Chat-Oberflaechen zeichnen (noch) keine
+	// Register-Frage; darum haengt sie hier an der Antwort, wenn sie fehlt.
+	$wi_ft_frage = ( isset( $wi_ft['flow']['offen'][0]['satz'] ) ) ? trim( (string) $wi_ft['flow']['offen'][0]['satz'] ) : '';
+	if ( '' !== $wi_ft_frage && false === strpos( $wi_ft_say, $wi_ft_frage ) ) {
+		$wi_ft_say = trim( $wi_ft_say . ( '' !== $wi_ft_say ? "\n\n" : '' ) . $wi_ft_frage );
+	}
+	// DIE CHIPS DES SCHRITTS als Antwort-Knoepfe: die Wert-Chips des offenen Feldes
+	// zuerst, dann die Handlungs-Chips des Schritts. Der Klick schickt das Label als
+	// `flow_choice`; der Relay schreibt den Wert.
+	$wi_ft_options = array();
+	$wi_ft_chips   = ( isset( $wi_ft['flow']['offen'][0]['chips'] ) && is_array( $wi_ft['flow']['offen'][0]['chips'] ) )
+		? $wi_ft['flow']['offen'][0]['chips']
+		: ( ( isset( $wi_ft['flow']['chips'] ) && is_array( $wi_ft['flow']['chips'] ) ) ? $wi_ft['flow']['chips'] : array() );
+	foreach ( $wi_ft_chips as $wi_ft_c ) {
+		if ( is_array( $wi_ft_c ) && ! empty( $wi_ft_c['label'] ) ) {
+			$wi_ft_options[] = (string) $wi_ft_c['label'];
+		}
+	}
+	return array(
+		'ok'          => true,
+		'say'         => $wi_ft_say,
+		'facts'       => $wi_ft_facts,
+		'ready'       => false,
+		'options'     => $wi_ft_options,
+		'ask'         => null,
+		'build'       => null,
+		'model'       => '',
+		'note'        => 'flow_turn',
+		'flow'        => ( isset( $wi_ft['flow'] ) && is_array( $wi_ft['flow'] ) ) ? $wi_ft['flow'] : array(),
+		'sprache'     => ( isset( $wi_ft['sprache'] ) && is_array( $wi_ft['sprache'] ) ) ? $wi_ft['sprache'] : array(),
+		'oberflaeche' => ( isset( $wi_ft['oberflaeche'] ) && is_array( $wi_ft['oberflaeche'] ) ) ? $wi_ft['oberflaeche'] : array(),
+	);
+}
+
+/**
  * DER FLUSS — Phase 2c (Tobias 2026-10-06): die Flow-Felder fuer den Relay-Aufruf.
  *
  * Die Mini-Tuer soll `flow` nicht selbst raten, sondern den Serverstand nutzen. Der Relay
@@ -17382,6 +17528,36 @@ function wi_agent_chat_turn_core( $facts, $recent, $message, $ui_target = null, 
 	$wi_flow_host_lang    = $wi_flow_locale;
 	$wi_flow_webinar_lang = function_exists( 'wi_agent_chat_webinar_language_signal' ) ? (string) wi_agent_chat_webinar_language_signal( $target_id, $target_camp ) : '';
 	$wi_flow_args   = wi_agent_chat_flow_request_args( $facts, $message, $wi_flow_locale, $flow_step, $flow_choice, $flow_strecke, $flow_session, $flow_signals, $wi_flow_host_lang, $wi_flow_webinar_lang );
+
+	// DER FLUSS IN DER STUDIO-TUER (Planer 06.12.2026, A2). Die Studio-Tuer rief bisher nur
+	// `agent_chat` und kannte den roten Faden nicht: sie bestaetigte, ohne den offenen Schritt
+	// zu schreiben (gemessen auf der Zielseite, 06.12.2026: `flow/resume` -> null, Antwort aus
+	// `/agent/chat`). Bei aktivem Fluss geht der Chat jetzt ueber `flow_turn`; Bau und Werkzeuge
+	// bleiben bei `/agent/invoke`. Faellt der Fluss aus (Relay aus, 404, Netzfehler), laeuft
+	// `agent_chat` unveraendert weiter.
+	if ( ! $is_frontend
+		&& function_exists( 'wi_flow_enabled' )
+		&& wi_flow_enabled() ) {
+		$wi_ft_out = wi_agent_chat_flow_turn_out( 'studio', $facts, $recent, $wi_flow_args, $message, wi_agent_flow_signals_from_facts( $facts ) );
+		if ( is_array( $wi_ft_out ) ) {
+			return $wi_ft_out;
+		}
+	}
+
+	// DER FLUSS IN DER MINI-TUER (06.12.2026). Dieselbe Stelle wie im Studio, nur mit
+	// `door: mini`. Die Mini-Tuer ist der Seiten-Editor: sie soll weiter editieren koennen.
+	// Darum gilt der Fluss-Zweig NUR, wenn die Tuer ihren Schritt mitschickt (der Client
+	// meldet ihn in jedem Zug, solange der Fluss laeuft, und schweigt bei `fertig`). Ohne
+	// Schritt bleibt alles beim alten Weg: text_draft, Mail-Entwurf, Seiten-Aenderung.
+	if ( $is_frontend
+		&& '' !== (string) $flow_step
+		&& function_exists( 'wi_flow_enabled' )
+		&& wi_flow_enabled() ) {
+		$wi_ft_out = wi_agent_chat_flow_turn_out( 'mini', $facts, $recent, $wi_flow_args, $message, wi_agent_flow_signals_from_facts( $facts ) );
+		if ( is_array( $wi_ft_out ) ) {
+			return $wi_ft_out;
+		}
+	}
 
 	// #code-facts (Tobias 2026-11-10): a question about the plugin's own code is answered from the
 	// code, in the SAME turn. Measured before this: the agent named ok-sounding fields for code

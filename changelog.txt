@@ -1,3 +1,9 @@
+= 4.29.13 =
+
+* **The setup assistant asked for the same field twice.** The mini chat, the Studio and MCP ran as three separate helpers. They now share one place, so the assistant knows the open step. The chips are the answer buttons, and what it just learned comes along to the next turn.
+* **After a reload, the Studio chat lost the open step.** Nothing stood there, and the answer came from the page editor. It now reads the open step, and a chip click moves the flow on. The answer is written down as a fact.
+* **The mini chat reports its step in every turn while the flow runs.** Once the flow is done, it stays quiet. Text, mail and page are edited as before.
+
 = 4.29.12 =
 
 * **The hint in the email field of the setup assistant was too pale.** It measured 2.43:1 and needs 4.5:1. It now measures 5.21:1 on the white field.
