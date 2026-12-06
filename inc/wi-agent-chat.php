@@ -7516,6 +7516,12 @@ function wi_agent_chat_context_signals() {
 		'site'     => $site,
 		'user'     => $user,
 		'language' => wi_agent_chat_host_language_signal(),
+		// DIESELBE SPRACHE UNTER DEM NAMEN, DEN DER RELAY LIEST (06.12.2026). Der Relay nimmt
+		// `host_language` (src/server.js:2311/2633), nicht `language`. Gemessen am laufenden
+		// Relay: `{facts:{language:"tr_TR"}}` ergibt host=en, webinar=tr — ein tuerkischer Host
+		// bekam also englische Chat-Saetze. Beide Namen bleiben, damit aeltere Relais-Staende
+		// weiter funktionieren.
+		'host_language' => wi_agent_chat_host_language_signal(),
 	);
 }
 

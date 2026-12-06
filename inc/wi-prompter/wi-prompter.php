@@ -2936,6 +2936,13 @@ function wi_prompter_shortcode( $atts ) {
 			.wip-composer textarea{width:100%;border:0;box-shadow:none;resize:none;overflow-x:hidden;overflow-y:auto;min-height:26px;max-height:140px;background:transparent;color:#1d2327;font-size:15px;line-height:1.45;padding:4px 2px 8px;box-sizing:border-box;font-family:inherit;white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word;}
 			.wip-composer textarea:focus{outline:none;box-shadow:none;}
 			.wip-composer textarea::placeholder{color:#686d74;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+			/* PLACEHOLDER IM E-MAIL-FELD (Waechter-Befund 06.12.2026, Abnahme b7d782d):
+			   gemessen 2,43:1 gegen 4,5:1 Pflicht. Das Feld hatte keine eigene Regel, der
+			   Browser nahm seinen grauen Standard, und Firefox senkt zusaetzlich die Deckkraft.
+			   #686d74 ist derselbe Ton wie im Composer (dort gemessen gruen), opacity:1 nimmt
+			   den Browser-Deckel weg. Gilt nur fuer den Platzhalter, der getippte Wert bleibt
+			   #1d2327. */
+			#wip_email::placeholder{color:#686d74;opacity:1;}
 			/* PRUEFER-BEFUND 4 (04.08., auch live in 2.7.26 gemessen): auf JEDEM iPhone im
 			   Hochformat standen Senden und Mikrofon ausserhalb des Bildschirms — bei 375px
 			   lag der Senden-Knopf bei x = -67, bei 390px bei -52, live sogar bei -73.

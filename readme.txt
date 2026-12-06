@@ -4,7 +4,7 @@ Tags: live webinar, meeting, webinar, webinar registration, video conference, ev
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.29.9
+Stable tag: 4.29.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -351,6 +351,12 @@ WebinarIgnition may connect to: freemius.com and checkout.freemius.com (required
 Emails from WebinarIgnition come in three kinds. Transactional emails (confirmation, reminders, error reports, 'we fixed this') belong to the service. Product updates and help emails about WebinarIgnition, including when a step is stuck, also belong to the service, because they help you use the plugin. Offers from other providers are marketing and need your own consent. Every non-transactional email carries a one-click unsubscribe link, and you choose there whether you want product updates only or offers too.
 
 == CHANGELOG ==
+
+= 4.29.12, 6 December 2026 =
+
+* **The hint in the email field of the setup assistant was too pale.** It measured 2.43:1 and needs 4.5:1. It now measures 5.21:1 on the white field.
+* **A Turkish host now gets answers in Turkish.** The mini chat sends the language as host_language, which the relay reads. Before, the relay read a field called language and answered in English.
+* **The progress bar no longer runs out before the texts are done.** It had 30 seconds and now has 80 seconds. Measured 6 December 2026, the texts need 72 seconds in German and 49 in English.
 
 = 4.29.9, 5 December 2026 =
 

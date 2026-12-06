@@ -1,3 +1,9 @@
+= 4.29.12 =
+
+* **The hint in the email field of the setup assistant was too pale.** It measured 2.43:1 and needs 4.5:1. It now measures 5.21:1 on the white field.
+* **A Turkish host now gets answers in Turkish.** The mini chat sends the language as host_language, which the relay reads. Before, the relay read a field called language and answered in English.
+* **The progress bar no longer runs out before the texts are done.** It had 30 seconds and now has 80 seconds. Measured 6 December 2026, the texts need 72 seconds in German and 49 in English.
+
 = 4.29.9 =
 
 * **A cached grid page catches up on the first view, with no cache purge and no manual refresh.** It adds a webinar that was created after the page was cached and removes a card whose webinar was deleted. The card list is written on save and compared in the browser. The markup is only downloaded when the list really differs.

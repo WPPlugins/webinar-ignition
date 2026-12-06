@@ -9540,7 +9540,15 @@
 		return true;
 	}
 
-	/** Der Countdown der Textrunde: Maximum 30 s, gemessen 6 bis 18 s, typisch 12. */
+	/** Der Countdown der Textrunde. Budget 80 s, nicht 30 (Messung 06.12.2026).
+	 *
+	 * Vorher stand hier "Maximum 30 s, gemessen 6 bis 18 s, typisch 12" — das galt fuer EINEN
+	 * Text. Mit Denken max schreibt der Relay eine Serie von sieben Mails gemessen in 72 s
+	 * (deutsch) und 49 s (englisch), ohne Denken in 14 s und 10 s. Bei 30 s stand der Zaehler
+	 * auf null, waehrend die Texte noch kamen. 12 s je Mail als Puffer, sieben Mails, also
+	 * 84 s; gedeckelt auf 80 s, damit der Zaehler nicht ueber eine Minute hinaus laeuft.
+	 */
+	var WIP_ACTION_TEXT_BUDGET = 80;
 	function wipActionTextTick() {
 		var el = document.getElementById( 'wip_action_sekunde' );
 		if ( ! el ) {
@@ -9550,14 +9558,14 @@
 		var rest = Math.max( 0, Math.ceil( ( wipActionTextDeadline - Date.now() ) / 1000 ) );
 		el.textContent = String( el.getAttribute( 'data-vorlage' ) || '' ).replace( '{n}', String( rest ) );
 		var bar = document.getElementById( 'wip_action_bar' );
-		if ( bar ) { bar.style.width = String( Math.round( ( ( 30 - rest ) / 30 ) * 100 ) ) + '%'; }
+		if ( bar ) { bar.style.width = String( Math.round( ( ( WIP_ACTION_TEXT_BUDGET - rest ) / WIP_ACTION_TEXT_BUDGET ) * 100 ) ) + '%'; }
 	}
 	function wipActionTextStart() {
 		if ( wipGenerating || ! typeInput ) { return; }
 		wipTextAutoTried = true;
 		wipActionTextStarted = true;
 		wipActionTextRun = true;
-		wipActionTextDeadline = Date.now() + 30000;
+		wipActionTextDeadline = Date.now() + ( WIP_ACTION_TEXT_BUDGET * 1000 );
 		typeInput.value = 'invites';
 		if ( inviteTypeInput ) { inviteTypeInput.value = 'invites'; }
 		wipStartGenerate();
@@ -9645,7 +9653,7 @@
 			window.setTimeout( wipActionTextStart, 0 );
 		}
 		if ( wipGenerating ) {
-			if ( ! wipActionTextDeadline ) { wipActionTextDeadline = Date.now() + 30000; }
+			if ( ! wipActionTextDeadline ) { wipActionTextDeadline = Date.now() + ( WIP_ACTION_TEXT_BUDGET * 1000 ); }
 			var rest = document.createElement( 'p' );
 			rest.className = 'wip-action-rest';
 			var sek = document.createElement( 'span' );
@@ -9659,7 +9667,7 @@
 			bar.className = 'wip-action-bar';
 			var fuell = document.createElement( 'i' );
 			fuell.id = 'wip_action_bar';
-			fuell.style.width = String( Math.round( ( ( 30 - restSek ) / 30 ) * 100 ) ) + '%';
+			fuell.style.width = String( Math.round( ( ( WIP_ACTION_TEXT_BUDGET - restSek ) / WIP_ACTION_TEXT_BUDGET ) * 100 ) ) + '%';
 			bar.appendChild( fuell );
 			box.appendChild( bar );
 			if ( ! wipActionTextTimer ) { wipActionTextTimer = window.setInterval( wipActionTextTick, 1000 ); }

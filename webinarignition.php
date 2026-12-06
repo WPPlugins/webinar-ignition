@@ -3,7 +3,7 @@
 /**
  * Plugin Name: WebinarIgnition
  * Description: WebinarIgnition is a premium webinar solution that allows you to create, run and manage webinars. Build and fully customize, professional webinar registration, confirmation, live webinar and replay pages with ease.
- * Version: 4.29.9
+ * Version: 4.29.12
  * Requires at least: 6.1
  * Tested up to: 7.1
  * Requires PHP: 7.4
@@ -196,7 +196,7 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         define( 'WEBINARIGNITION_PREVIOUS_VERSION', '2.15.2' );
     }
     if ( !defined( 'WEBINARIGNITION_VERSION' ) ) {
-        define( 'WEBINARIGNITION_VERSION', '4.29.9' );
+        define( 'WEBINARIGNITION_VERSION', '4.29.12' );
     }
     if ( !defined( 'WI_LEGACY_ROOM_QUERY_UNTIL' ) ) {
         // Readers still accept legacy live/webinar/watch_type until this date (mail/ICS inbox lifespan).
