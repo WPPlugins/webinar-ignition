@@ -415,6 +415,7 @@ function wi_agent_learn_send_trouble_bundle( $category, $signal_row, $messages )
 	// ab. Fuer den Lernspeicher sind beide Felder neutral (er kennt nur seine Positivliste).
 	if ( '' !== $site_key ) {
 		$payload['site_key'] = $site_key;
+		$payload['quota_key'] = function_exists( 'wi_prompter_session_key' ) ? wi_prompter_session_key() : '';
 	}
 	$payload['site_url'] = untrailingslashit( (string) home_url() );
 	$surface = isset( $sdata['surface'] ) ? (string) $sdata['surface'] : '';
@@ -700,6 +701,7 @@ function wi_agent_feedback_send( $suggestion, $context = '', $kind = 'prompt_rul
 	$feedback_site_key = function_exists( 'wi_node_get_site_key' ) ? (string) wi_node_get_site_key() : '';
 	if ( '' !== $feedback_site_key ) {
 		$payload['site_key'] = $feedback_site_key;
+		$payload['quota_key'] = function_exists( 'wi_prompter_session_key' ) ? wi_prompter_session_key() : '';
 	}
 	// Fire-and-forget mit kurzem Timeout: blockiert nie den Chatzug, schlaegt er fehl, ist nur
 	// dieser eine Vorschlag verloren — kein Fehler fuer den Gastgeber.
@@ -1494,6 +1496,7 @@ function wi_agent_learn_emit( $event, $extra = array() ) {
 	// ab. Fuer den Lernspeicher sind beide Felder neutral (er kennt nur seine Positivliste).
 	if ( '' !== $site_key ) {
 		$payload['site_key'] = $site_key;
+		$payload['quota_key'] = function_exists( 'wi_prompter_session_key' ) ? wi_prompter_session_key() : '';
 	}
 	$payload['site_url'] = untrailingslashit( (string) home_url() );
 	if ( isset( $extra['intent'] ) ) {
@@ -4379,10 +4382,30 @@ function wi_agent_admin_enqueue( $hook ) {
 	if ( function_exists( 'wi_voice_input_enqueue' ) ) {
 		wi_voice_input_enqueue();
 	}
+	// EIN FLUSS FUER ALLE TUEREN (Tobias 2026-11-28): derselbe Adapter wie im Prompter,
+	// hier ueber REST. Er MUSS vor dem Agenten-Skript stehen (Wiederaufnahme beim Laden).
+	$flow_ver = function_exists( 'wi_fingerprint_asset_version' )
+		? wi_fingerprint_asset_version( 'assets/wi-flow-client.js' )
+		: $ver;
+	wp_enqueue_script( 'wi-flow-client', $base_url . 'assets/wi-flow-client.js', array(), $flow_ver, true );
+	// DIE TUER HEISST, WIE DAS REGISTER SIE NENNT (Architektur 2026-12-04, Abschnitt 5): das
+	// Register fuehrt `tueren: ["prompter","studio","mini","mcp"]`. Hier stand `backend`, und
+	// damit filterte ein Wissensindex nach Tuer die Studio-Tuer leer. Der Wert ist nur eine
+	// Kennung fuer den Fluss, kein Zugangsweg (das ist `door` in wi-gutenberg-access.php).
+	wp_localize_script(
+		'wi-flow-client',
+		'WIFlowConfig',
+		array(
+			'door'    => 'studio',
+			'mode'    => 'rest',
+			'restUrl' => esc_url_raw( rest_url( 'wi/v1' ) ),
+			'locale'  => function_exists( 'get_user_locale' ) ? get_user_locale() : get_locale(),
+		)
+	);
 	wp_enqueue_script(
 		'wi-agent-admin',
 		$base_url . 'assets/wi-agent-admin.js',
-		array( 'jquery', 'wi-agent-select2', 'wi-agent-shared', 'wi-voice-input' ),
+		array( 'jquery', 'wi-agent-select2', 'wi-agent-shared', 'wi-voice-input', 'wi-flow-client' ),
 		$ver,
 		true
 	);
@@ -4899,6 +4922,11 @@ function wi_agent_admin_enqueue( $hook ) {
 				/* translators: %d: webinar id that no longer exists on this site */
 				'webinarGone'        => __( 'Webinar #%d does not exist any more. It looks like it was deleted. I have taken it out of the panel. Shall we build a new one?', 'webinar-ignition' ),
 				'factValues'         => function_exists( 'wi_agent_fact_value_map' ) ? wi_agent_fact_value_map() : array(),
+				// §1 Punkt 6, Entscheidung 4 (Tobias 2026-11-23): Datum und Zahlen im Panel folgen
+				// der HOST-Sprache, nicht der Webinar-Sprache. Dieselbe Quelle wie Punkt 1
+				// (Profil, sonst Seite), keine zweite Zeitzone und keine zweite Wahrheit.
+				'factLocale'         => str_replace( '_', '-', wi_agent_host_language_locale() ),
+				'factHostLang'       => strtolower( substr( (string) wi_agent_host_language_locale(), 0, 2 ) ),
 				// Lokalisierte Einheiten/Sprachnamen fuer die Anzeige (Formatquelle = Kampagnensprache,
 				// facts.language) — wiFactDisplayValue() nutzt sie fuer duration_minutes/language_code.
 				'durationUnit'       => function_exists( 'wi_agent_fact_duration_units' ) ? wi_agent_fact_duration_units() : array(),

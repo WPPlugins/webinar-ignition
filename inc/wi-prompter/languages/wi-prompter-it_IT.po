@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: WI Prompter 2.7.19\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-07-31 00:00+0000\n"
-"PO-Revision-Date: 2026-11-26 13:00+0000\n"
+"PO-Revision-Date: 2026-11-27 20:02+0000\n"
 "Last-Translator: \n"
 "Language-Team: WebinarIgnition\n"
 "Language: it_IT\n"
@@ -17,15 +17,15 @@ msgstr ""
 "X-Loco-Template: languages/wi-prompter.pot\n"
 "X-Loco-Template-Mode: POT"
 
-#: wi-prompter.php:540
+#: wi-prompter.php:541
 msgid "(recognised from your device)"
 msgstr "(riconosciuto dal tuo dispositivo)"
 
-#: wi-prompter.php:541
+#: wi-prompter.php:542
 msgid "(recognised from your text)"
 msgstr "(riconosciuto dal tuo testo)"
 
-#: wi-prompter.php:871
+#: wi-prompter.php:872
 msgid "30 days of everything"
 msgstr "30 giorni di tutto"
 
@@ -45,7 +45,7 @@ msgstr ""
 "Completa i tuoi contenuti qui, inviali a WordPress con un clic e inizia "
 "subito a invitare il tuo pubblico.</p>"
 
-#: wi-prompter.php:1264
+#: wi-prompter.php:1265
 msgid ""
 "<ul><li>Answer your questions about WebinarIgnition.</li><li>Have topics and "
 "invitation texts written for you.</li><li>Help you with the technical "
@@ -55,7 +55,7 @@ msgstr ""
 "argomenti e testi di invito.</li><li>Ti aiuta con la configurazione tecnica "
 "di WordPress — insieme al tuo sito.</li></ul>"
 
-#: wi-prompter.php:800
+#: wi-prompter.php:801
 msgid ""
 "A free test WordPress in seconds — no signup, ready right away. Enough to "
 "try WebinarIgnition with your texts."
@@ -63,7 +63,7 @@ msgstr ""
 "Un WordPress di prova gratuito in pochi secondi — senza registrazione, "
 "subito pronto. Sufficiente per provare WebinarIgnition con i tuoi testi."
 
-#: wi-prompter.php:806
+#: wi-prompter.php:807
 msgid ""
 "A free test WordPress in seconds — no signup, WebinarIgnition already "
 "installed. It runs for a few days, but you can turn it into a permanent site "
@@ -73,11 +73,11 @@ msgstr ""
 "WebinarIgnition già installato. Funziona per alcuni giorni, ma puoi "
 "trasformarlo in un sito permanente in qualsiasi momento."
 
-#: wi-prompter.php:665
+#: wi-prompter.php:666
 msgid "A friend"
 msgstr "Un amico"
 
-#: wi-prompter.php:15068
+#: wi-prompter.php:15069
 msgid ""
 "A key is already set in wp-config.php for this site — it is used instead of "
 "the fields below, which stay disabled."
@@ -85,7 +85,7 @@ msgstr ""
 "Una chiave è già impostata in wp-config.php per questo sito. Viene "
 "utilizzata al posto dei campi sottostanti, che restano disabilitati."
 
-#: wi-prompter.php:788
+#: wi-prompter.php:789
 msgid ""
 "A managed WordPress site. Create it here, then come back and paste its "
 "address above."
@@ -93,7 +93,7 @@ msgstr ""
 "Un sito WordPress gestito. Crealo qui, poi torna e incolla il suo indirizzo "
 "sopra."
 
-#: wi-prompter.php:793
+#: wi-prompter.php:794
 msgid ""
 "A managed, permanent WordPress site. Create it here, then come back and "
 "paste its address above."
@@ -101,12 +101,12 @@ msgstr ""
 "Un sito WordPress gestito e permanente. Crealo qui, poi torna e incolla il "
 "suo indirizzo sopra."
 
-#: wi-prompter.php:556
+#: wi-prompter.php:557
 msgid "A text of yours, so I can match your tone"
 msgstr "Un tuo testo, così posso cogliere il tuo tono"
 
 #. 1: visitor email address, 2: webinar topic
-#: wi-prompter.php:10992
+#: wi-prompter.php:10993
 #, php-format
 msgid ""
 "A visitor of the invitation-text tool agreed to be contacted about "
@@ -121,32 +121,32 @@ msgstr ""
 "La sua email: %1$s\n"
 "Argomento: %2$s"
 
-#: wi-prompter.php:415
+#: wi-prompter.php:416
 msgid "Add a web address"
 msgstr "Aggiungi un indirizzo web"
 
-#: wi-prompter.php:1113
+#: wi-prompter.php:1114
 msgid "Add another time"
 msgstr "Aggiungi un altro orario"
 
-#: wi-prompter.php:1342 wi-prompter.php:1707
+#: wi-prompter.php:1343 wi-prompter.php:1708
 msgid "Afrikaans"
 msgstr "Afrikaans"
 
-#: wi-prompter.php:1310
+#: wi-prompter.php:1311
 #, php-format
 msgid "Agent %s"
 msgstr "Agente %s"
 
-#: wi-prompter.php:685
+#: wi-prompter.php:686
 msgid "All invitations at once"
 msgstr "Tutti gli inviti in una volta"
 
-#: wi-prompter.php:874
+#: wi-prompter.php:875
 msgid "Already running WordPress with WebinarIgnition?"
 msgstr "Hai già WordPress con WebinarIgnition?"
 
-#: wi-prompter.php:736
+#: wi-prompter.php:737
 msgid ""
 "And the best part: you get 30 days of everything in WebinarIgnition — you "
 "have not touched a single technical setting and your webinar is still ready "
@@ -156,53 +156,53 @@ msgstr ""
 "non hai toccato nessuna impostazione tecnica e il tuo webinar è pronto "
 "subito."
 
-#: wi-prompter.php:678
+#: wi-prompter.php:679
 msgid "Another channel"
 msgstr "Un altro canale"
 
-#: wi-prompter.php:995
+#: wi-prompter.php:996
 msgid "Another reason"
 msgstr "Un altro motivo"
 
-#: wi-prompter.php:705
+#: wi-prompter.php:706
 msgid "Another text (a different sort)"
 msgstr "Un altro testo (di tipo diverso)"
 
-#: wi-prompter.php:704
+#: wi-prompter.php:705
 msgid "Another text?"
 msgstr "Un altro testo?"
 
-#: wi-prompter.php:996
+#: wi-prompter.php:997
 msgid "Anything else you want to tell us (optional)"
 msgstr "Qualcos'altro che vuoi dirci (opzionale)"
 
-#: wi-prompter.php:1708
+#: wi-prompter.php:1709
 msgid "Arabic"
 msgstr "Arabo"
 
-#: wi-prompter.php:907
+#: wi-prompter.php:908
 msgid "Are your texts showing up over there now?"
 msgstr "I tuoi testi compaiono lì adesso?"
 
-#: wi-prompter.php:1003
+#: wi-prompter.php:1004
 msgid "Assistant"
 msgstr "Assistente"
 
-#: wi-prompter.php:445
+#: wi-prompter.php:446
 msgid "Attach a file"
 msgstr "Allega un file"
 
-#: wi-prompter.php:444
+#: wi-prompter.php:445
 msgid "Attach a file — your offer, a description, slides or a spreadsheet"
 msgstr ""
 "Allega un file: la tua offerta, una descrizione, delle slide o un foglio di "
 "calcolo"
 
-#: wi-prompter.php:436
+#: wi-prompter.php:437
 msgid "Attach a PDF (e.g. your offer or a description)"
 msgstr "Allega un PDF (ad es. la tua offerta o una descrizione)"
 
-#: wi-prompter.php:437
+#: wi-prompter.php:438
 msgid "Attach PDF"
 msgstr "Allega PDF"
 
@@ -215,20 +215,20 @@ msgstr "Automatico"
 msgid "Auto (%s)"
 msgstr "Automatico (%s)"
 
-#: wi-prompter.php:1111
+#: wi-prompter.php:1112
 msgid "Automatically — a recording runs at set times"
 msgstr ""
 "Automaticamente — una registrazione viene trasmessa a orari prestabiliti"
 
-#: wi-prompter.php:1285
+#: wi-prompter.php:1286
 msgid "Barometer:"
 msgstr "Barometro:"
 
-#: wi-prompter.php:1278
+#: wi-prompter.php:1279
 msgid "Barometer: How much do your texts already sound like you?"
 msgstr "Barometro: quanto già i tuoi testi suonano come te?"
 
-#: wi-prompter.php:1286
+#: wi-prompter.php:1287
 msgid ""
 "Barometer: How much do your texts already sound like you? I estimate this "
 "automatically. If you see it differently, just pick a stage yourself. Then "
@@ -238,15 +238,15 @@ msgstr ""
 " Se la vedi diversamente, scegli tu stesso un livello. Allora conta il tuo "
 "giudizio."
 
-#: wi-prompter.php:758
+#: wi-prompter.php:759
 msgid "Becomes the first line of your webinar script."
 msgstr "Diventa la prima riga dello script del webinar."
 
-#: wi-prompter.php:755
+#: wi-prompter.php:756
 msgid "Becomes the promise on your registration page."
 msgstr "Diventa la promessa nella pagina di registrazione."
 
-#: wi-prompter.php:761
+#: wi-prompter.php:762
 msgid "Becomes your argument on the page and in the offer."
 msgstr "Diventa il tuo argomento nella pagina e nell'offerta."
 
@@ -254,27 +254,27 @@ msgstr "Diventa il tuo argomento nella pagina e nell'offerta."
 msgid "Both"
 msgstr "Entrambi"
 
-#: wi-prompter.php:1343 wi-prompter.php:1709
+#: wi-prompter.php:1344 wi-prompter.php:1710
 msgid "Bulgarian"
 msgstr "Bulgaro"
 
-#: wi-prompter.php:1710
+#: wi-prompter.php:1711
 msgid "Catalan"
 msgstr "Catalano"
 
-#: wi-prompter.php:700
+#: wi-prompter.php:701
 msgid "Change it"
 msgstr "Modificalo"
 
-#: wi-prompter.php:838
+#: wi-prompter.php:839
 msgid "Check"
 msgstr "Controlla"
 
-#: wi-prompter.php:839
+#: wi-prompter.php:840
 msgid "Checking your site …"
 msgstr "Controllo del sito in corso …"
 
-#: wi-prompter.php:1364 wi-prompter.php:1740
+#: wi-prompter.php:1365 wi-prompter.php:1741
 msgid "Chinese"
 msgstr "Cinese"
 
@@ -282,11 +282,11 @@ msgstr "Cinese"
 msgid "Client's topic"
 msgstr "Argomento del cliente"
 
-#: wi-prompter.php:986
+#: wi-prompter.php:987
 msgid "Close this note"
 msgstr "Chiudi questa nota"
 
-#: wi-prompter.php:15063
+#: wi-prompter.php:15064
 msgid ""
 "Cloudflare Turnstile checks each visitor once, invisibly, before their first "
 "message on this page. Without keys the page keeps working exactly as before, "
@@ -296,55 +296,55 @@ msgstr ""
 " prima del loro primo messaggio su questa pagina. Senza chiavi la pagina "
 "continua a funzionare come prima, ma con un limite di messaggi più severo."
 
-#: wi-prompter.php:491
+#: wi-prompter.php:492
 msgid "Confirm all"
 msgstr "Conferma tutto"
 
-#: wi-prompter.php:1171
+#: wi-prompter.php:1172
 msgid "Consent given – revoke anytime."
 msgstr "Consenso dato. Puoi revocarlo in qualsiasi momento."
 
-#: wi-prompter.php:1114 wi-prompter.php:1117
+#: wi-prompter.php:1115 wi-prompter.php:1118
 msgid "Continue"
 msgstr "Continua"
 
-#: wi-prompter.php:724
+#: wi-prompter.php:725
 msgid "Continue to building the webinar"
 msgstr "Continua con la creazione del webinar"
 
-#: wi-prompter.php:1037
+#: wi-prompter.php:1038
 msgid "Copied."
 msgstr "Copiato."
 
-#: wi-prompter.php:1036
+#: wi-prompter.php:1037
 msgid "Copy text"
 msgstr "Copia testo"
 
-#: wi-prompter.php:851
+#: wi-prompter.php:852
 msgid "Correct the address"
 msgstr "Correggi l'indirizzo"
 
-#: wi-prompter.php:403
+#: wi-prompter.php:404
 msgid "Create a new webinar"
 msgstr "Crea un nuovo webinar"
 
-#: wi-prompter.php:794
+#: wi-prompter.php:795
 msgid "Create your WordPress site"
 msgstr "Crea il tuo sito WordPress"
 
-#: wi-prompter.php:1350 wi-prompter.php:1721
+#: wi-prompter.php:1351 wi-prompter.php:1722
 msgid "Croatian"
 msgstr "Croato"
 
-#: wi-prompter.php:1711
+#: wi-prompter.php:1712
 msgid "Czech"
 msgstr "Ceco"
 
-#: wi-prompter.php:1712
+#: wi-prompter.php:1713
 msgid "Danish"
 msgstr "Danese"
 
-#: wi-prompter.php:426
+#: wi-prompter.php:427
 msgid "Dictate"
 msgstr "Detta"
 
@@ -364,81 +364,81 @@ msgstr ""
 msgid "Dictation method and language"
 msgstr "Metodo e lingua di dettatura"
 
-#: wi-prompter.php:822
+#: wi-prompter.php:823
 msgid "Do you already have a WordPress site?"
 msgstr "Hai già un sito WordPress?"
 
-#: wi-prompter.php:644
+#: wi-prompter.php:645
 msgid ""
 "Does not look like a date or time yet. That is fine, just checking with you."
 msgstr ""
 "Non sembra ancora una data o un orario. Nessun problema, è solo un "
 "promemoria."
 
-#: wi-prompter.php:645
+#: wi-prompter.php:646
 msgid ""
 "Does not look like a number of minutes yet. That is fine, just checking with "
 "you."
 msgstr ""
 "Non sembra ancora un numero di minuti. Nessun problema, è solo un promemoria."
 
-#: wi-prompter.php:698
+#: wi-prompter.php:699
 msgid "Does this fit?"
 msgstr "Va bene così?"
 
-#: wi-prompter.php:840
+#: wi-prompter.php:841
 msgid "Done — check again"
 msgstr "Fatto — controlla di nuovo"
 
-#: wi-prompter.php:490
+#: wi-prompter.php:491
 msgid "Done — close this task"
 msgstr "Fatto — chiudi questo compito"
 
-#: wi-prompter.php:825
+#: wi-prompter.php:826
 msgid "Done — I have WordPress now"
 msgstr "Fatto — ora ho WordPress"
 
-#: wi-prompter.php:1015
+#: wi-prompter.php:1016
 msgid "Done. Your webinar now stands on content, too."
 msgstr "Fatto. Il tuo webinar ora ha anche i contenuti."
 
-#: wi-prompter.php:812
+#: wi-prompter.php:813
 msgid "Download / activate WebinarIgnition"
 msgstr "Scarica / attiva WebinarIgnition"
 
-#: wi-prompter.php:1356 wi-prompter.php:1728
+#: wi-prompter.php:1357 wi-prompter.php:1729
 msgid "Dutch"
 msgstr "Olandese"
 
-#: wi-prompter.php:760
+#: wi-prompter.php:761
 msgid "e.g. 400 real cases from my own practice, no theory"
 msgstr "es. 400 casi reali dalla mia esperienza, niente teoria"
 
-#: wi-prompter.php:757
+#: wi-prompter.php:758
 msgid "e.g. Everything you were taught about follow-ups is wrong."
 msgstr "es. Tutto ciò che ti hanno insegnato sui follow-up è sbagliato."
 
-#: wi-prompter.php:754
+#: wi-prompter.php:755
 msgid "e.g. I finally sleep through the night again"
 msgstr "es. Finalmente torno a dormire tutta la notte"
 
-#: wi-prompter.php:395
+#: wi-prompter.php:396
 msgid "e.g. I want to show people how to finally sleep well again"
 msgstr "es. Voglio mostrare alle persone come dormire finalmente bene"
 
-#: wi-prompter.php:633
+#: wi-prompter.php:634
 msgid "Edit"
 msgstr "Modifica"
 
-#: wi-prompter.php:1082
+#: wi-prompter.php:1083
 msgid "Email to send your texts to"
 msgstr "Email a cui inviare i tuoi testi"
 
-#: wi-prompter.php:1346 wi-prompter.php:1715
+#: wi-prompter.php:1347 wi-prompter.php:1716
 msgid "English"
 msgstr "Inglese"
 
-#: wi-prompter.php:982
+#: wi-prompter.php:983
 msgid ""
 "Everything above is safe in this browser for seven days. What you would lose "
 "right now is the momentum: the finished title and your invitation texts are "
@@ -450,11 +450,11 @@ msgstr ""
 "a pochi minuti, e senza di essi nulla diventa un webinar a cui le persone "
 "possono iscriversi."
 
-#: wi-prompter.php:684
+#: wi-prompter.php:685
 msgid "Everything at once"
 msgstr "Tutto in una volta"
 
-#: wi-prompter.php:816
+#: wi-prompter.php:817
 msgid ""
 "Everything is ready. Connect this page to your WordPress and your texts go "
 "straight into the assistant there."
@@ -462,11 +462,11 @@ msgstr ""
 "Tutto è pronto. Collega questa pagina al tuo WordPress e i tuoi testi "
 "andranno direttamente nell'assistente lì."
 
-#: wi-prompter.php:710
+#: wi-prompter.php:711
 msgid "Exactly right"
 msgstr "Esattamente giusto"
 
-#: wi-prompter.php:876
+#: wi-prompter.php:877
 msgid "example.com"
 msgstr "example.com"
 
@@ -474,27 +474,27 @@ msgstr "example.com"
 msgid "External"
 msgstr "Esterno"
 
-#: wi-prompter.php:666
+#: wi-prompter.php:667
 msgid "Facebook"
 msgstr "Facebook"
 
-#: wi-prompter.php:447
+#: wi-prompter.php:448
 msgid "File read. The content is used for the chat."
 msgstr "File letto. Il contenuto viene usato per la chat."
 
-#: wi-prompter.php:1239
+#: wi-prompter.php:1240
 msgid "Find a topic"
 msgstr "Trova un argomento"
 
-#: wi-prompter.php:1066
+#: wi-prompter.php:1067
 msgid "Finding good angles…"
 msgstr "Sto cercando buone angolazioni…"
 
-#: wi-prompter.php:1717
+#: wi-prompter.php:1718
 msgid "Finnish"
 msgstr "Finlandese"
 
-#: wi-prompter.php:1200
+#: wi-prompter.php:1201
 msgid "Focus mode: only the two working columns"
 msgstr "Modalità focus: solo le due colonne di lavoro"
 
@@ -502,55 +502,55 @@ msgstr "Modalità focus: solo le due colonne di lavoro"
 msgid "For a client"
 msgstr "Per un cliente"
 
-#: wi-prompter.php:1292
+#: wi-prompter.php:1293
 msgid "Foundation"
 msgstr "Base"
 
-#: wi-prompter.php:868
+#: wi-prompter.php:869
 msgid "Free access"
 msgstr "Accesso gratuito"
 
-#: wi-prompter.php:937
+#: wi-prompter.php:938
 msgid "Free or Premium"
 msgstr "Gratis o Premium"
 
-#: wi-prompter.php:1348 wi-prompter.php:1718
+#: wi-prompter.php:1349 wi-prompter.php:1719
 msgid "French"
 msgstr "Francese"
 
-#: wi-prompter.php:1344 wi-prompter.php:1713
+#: wi-prompter.php:1345 wi-prompter.php:1714
 msgid "German"
 msgstr "Tedesco"
 
-#: wi-prompter.php:870
+#: wi-prompter.php:871
 msgid "Get free access"
 msgstr "Ottieni accesso gratuito"
 
-#: wi-prompter.php:15064
+#: wi-prompter.php:15065
 msgid "Get free keys from Cloudflare"
 msgstr "Ottieni chiavi gratuite da Cloudflare"
 
-#: wi-prompter.php:414
+#: wi-prompter.php:415
 msgid "Give me a web address I can look at"
 msgstr "Dammi un indirizzo web che posso vedere"
 
-#: wi-prompter.php:858
+#: wi-prompter.php:859
 msgid "Golden buzzer"
 msgstr "Golden buzzer"
 
-#: wi-prompter.php:10971
+#: wi-prompter.php:10972
 msgid "Good luck with your webinar!"
 msgstr "In bocca al lupo per il tuo webinar!"
 
-#: wi-prompter.php:722
+#: wi-prompter.php:723
 msgid "Great — the text works."
 msgstr "Ottimo. Il testo funziona."
 
-#: wi-prompter.php:1345 wi-prompter.php:1714
+#: wi-prompter.php:1346 wi-prompter.php:1715
 msgid "Greek"
 msgstr "Greco"
 
-#: wi-prompter.php:927
+#: wi-prompter.php:928
 msgid ""
 "Has your licence run out? Then the paid version cannot update. Switch it off "
 "over there and activate the free WebinarIgnition instead: it is up to date "
@@ -563,88 +563,88 @@ msgstr ""
 "pagamento restano inattive finché la licenza non viene rinnovata, ma "
 "l’assistente e questo passaggio funzionano."
 
-#: wi-prompter.php:1719
+#: wi-prompter.php:1720
 msgid "Hebrew"
 msgstr "Ebraico"
 
-#: wi-prompter.php:1229
+#: wi-prompter.php:1230
 msgid "Helping women become more visible at work"
 msgstr "Rendere le donne più visibili sul lavoro"
 
-#: wi-prompter.php:1092
+#: wi-prompter.php:1093
 msgid "here are your finished texts for your webinar."
 msgstr "ecco i tuoi testi finiti per il tuo webinar."
 
-#: wi-prompter.php:418
+#: wi-prompter.php:419
 #, php-format
 msgid "Here is a page you can look at: %s"
 msgstr "Ecco una pagina che puoi consultare: %s"
 
-#: wi-prompter.php:719
+#: wi-prompter.php:720
 msgid "Here is the reworked version. How does it read now?"
 msgstr "Ecco la versione rivista. Come ti sembra ora?"
 
-#: wi-prompter.php:708
+#: wi-prompter.php:709
 msgid ""
 "Here is your invitation text. Reading it: how strongly does it speak to you, "
 "on a scale of 1 to 10?"
 msgstr "Ecco il testo dell'invito. Leggendolo: quanto ti colpisce, da 1 a 10?"
 
-#: wi-prompter.php:10868
+#: wi-prompter.php:10869
 msgid "Hi,"
 msgstr "Ciao,"
 
-#: wi-prompter.php:503
+#: wi-prompter.php:504
 msgid "Hide empty fields"
 msgstr "Nascondi i campi vuoti"
 
-#: wi-prompter.php:966
+#: wi-prompter.php:967
 msgid "Hide the texts"
 msgstr "Nascondi i testi"
 
-#: wi-prompter.php:1349 wi-prompter.php:1720
+#: wi-prompter.php:1350 wi-prompter.php:1721
 msgid "Hindi"
 msgstr "Hindi"
 
-#: wi-prompter.php:1109
+#: wi-prompter.php:1110
 msgid "How should your webinar run?"
 msgstr "Come vuoi che si svolga il tuo webinar?"
 
-#: wi-prompter.php:416
+#: wi-prompter.php:417
 msgid "https://…"
 msgstr "https://…"
 
-#: wi-prompter.php:1351 wi-prompter.php:1722
+#: wi-prompter.php:1352 wi-prompter.php:1723
 msgid "Hungarian"
 msgstr "Ungherese"
 
-#: wi-prompter.php:1167
+#: wi-prompter.php:1168
 msgid "I agree that my anonymous conversation is used to improve the tool."
 msgstr ""
 "Accetto che la mia conversazione anonima venga usata per migliorare lo "
 "strumento."
 
-#: wi-prompter.php:406
+#: wi-prompter.php:407
 msgid "I already have a webinar and want to make it better."
 msgstr "Ho già un webinar e voglio migliorarlo."
 
-#: wi-prompter.php:950
+#: wi-prompter.php:951
 msgid "I am not sure"
 msgstr "Non sono sicuro"
 
-#: wi-prompter.php:769
+#: wi-prompter.php:770
 msgid "I am ready — please ask me the first of the three bonus questions."
 msgstr "Sono pronto, per favore fammi la prima delle tre domande bonus."
 
-#: wi-prompter.php:1226
+#: wi-prompter.php:1227
 msgid "I am writing your texts now…"
 msgstr "Sto scrivendo i tuoi testi…"
 
-#: wi-prompter.php:1225
+#: wi-prompter.php:1226
 msgid "I am writing your title and your first invitation now…"
 msgstr "Sto scrivendo il tuo titolo e il tuo primo invito…"
 
-#: wi-prompter.php:465
+#: wi-prompter.php:466
 msgid ""
 "I can look at PNG, JPEG, WebP and GIF pictures. Other picture formats do not "
 "work yet — a screenshot of it does."
@@ -652,11 +652,11 @@ msgstr ""
 "Posso visualizzare immagini PNG, JPEG, WebP e GIF. Altri formati di immagine "
 "non sono ancora supportati, ma uno screenshot funziona."
 
-#: wi-prompter.php:660
+#: wi-prompter.php:661
 msgid "I can see the time in \"{value}\", but not the day. Which day is it?"
 msgstr "Vedo l’ora in \"{value}\", ma non il giorno. Quale giorno è?"
 
-#: wi-prompter.php:659
+#: wi-prompter.php:660
 msgid ""
 "I cannot read \"{value}\" as a date. When does it start? A day, a month, a "
 "year and the time."
@@ -664,7 +664,7 @@ msgstr ""
 "Non riesco a leggere \"{value}\" come data. Quando inizia? Mi serve giorno, "
 "mese, anno e ora."
 
-#: wi-prompter.php:457
+#: wi-prompter.php:458
 msgid ""
 "I cannot read pictures yet, only text. Please copy the text out of the "
 "picture into the chat — then it is in."
@@ -672,7 +672,7 @@ msgstr ""
 "Non posso ancora leggere le immagini, solo il testo. Copia il testo "
 "dall’immagine nella chat, così lo ricevo."
 
-#: wi-prompter.php:448
+#: wi-prompter.php:449
 msgid ""
 "I cannot read this kind of file yet. These work: PDF, Word, PowerPoint, "
 "Excel, OpenDocument, CSV, plain text, Markdown, RTF and HTML."
@@ -680,7 +680,7 @@ msgstr ""
 "Non posso ancora leggere questo tipo di file. Sono supportati: PDF, Word, "
 "PowerPoint, Excel, OpenDocument, CSV, testo semplice, Markdown, RTF e HTML."
 
-#: wi-prompter.php:608
+#: wi-prompter.php:609
 msgid ""
 "I cannot see your site from here. That is normal for internal sites, and "
 "your link still works."
@@ -688,7 +688,7 @@ msgstr ""
 "Non posso vedere il tuo sito da qui. È normale per i siti interni, ma il tuo "
 "link funziona comunque."
 
-#: wi-prompter.php:606
+#: wi-prompter.php:607
 msgid ""
 "I could not tell for sure from here that it is WordPress. That happens, for "
 "example, behind a bot or protection screen. If it is WordPress, we just "
@@ -697,7 +697,7 @@ msgstr ""
 "Non posso dire con certezza da qui che sia WordPress. Succede, per esempio, "
 "dietro a un bot o a uno schermo di protezione. Se è WordPress, procediamo."
 
-#: wi-prompter.php:850
+#: wi-prompter.php:851
 msgid ""
 "I could not tell for sure whether WordPress is behind {url}. That can happen "
 "behind a bot or protection screen. If it is WordPress, we just carry on."
@@ -705,7 +705,7 @@ msgstr ""
 "Non posso dire con certezza se WordPress sia dietro {url}. Può succedere "
 "dietro a un bot o a uno schermo di protezione. Se è WordPress, procediamo."
 
-#: wi-prompter.php:1289
+#: wi-prompter.php:1290
 msgid ""
 "I estimate this automatically. If you see it differently, just pick a stage "
 "yourself. Then your judgment counts."
@@ -713,37 +713,37 @@ msgstr ""
 "Lo stimo automaticamente. Se la pensi diversamente, scegli semplicemente da "
 "solo/a un livello. Allora vale la tua valutazione."
 
-#: wi-prompter.php:411
+#: wi-prompter.php:412
 msgid ""
 "I have no idea which webinar I should run. Please ask me a few questions."
 msgstr "Non so quale webinar dovrei organizzare. Fammi qualche domanda."
 
-#: wi-prompter.php:410
+#: wi-prompter.php:411
 msgid "I have no idea which webinar to run"
 msgstr "Non so quale webinar organizzare"
 
-#: wi-prompter.php:852
+#: wi-prompter.php:853
 msgid "I need a site first"
 msgstr "Prima ho bisogno di un sito"
 
-#: wi-prompter.php:9949 wi-prompter.php:12481
+#: wi-prompter.php:9950 wi-prompter.php:12482
 msgid ""
 "I no longer have the earlier text in front of me. Please create it once more."
 msgstr "Non ho più il testo precedente davanti. Crealo di nuovo, per favore."
 
-#: wi-prompter.php:956
+#: wi-prompter.php:957
 msgid "I use the free version"
 msgstr "Uso la versione gratuita"
 
-#: wi-prompter.php:405
+#: wi-prompter.php:406
 msgid "I want to create a new webinar."
 msgstr "Voglio creare un nuovo webinar."
 
-#: wi-prompter.php:1261
+#: wi-prompter.php:1262
 msgid "I want to implement my webinar technically in WordPress."
 msgstr "Voglio implementare tecnicamente il mio webinar in WordPress."
 
-#: wi-prompter.php:1256
+#: wi-prompter.php:1257
 msgid "I wrote it below"
 msgstr "L'ho scritto qui sotto"
 
@@ -751,12 +751,12 @@ msgstr "L'ho scritto qui sotto"
 msgid "I'm listening. When you stop, I'll write everything down."
 msgstr "Sto ascoltando. Quando smetti, scriverò tutto."
 
-#: wi-prompter.php:921
+#: wi-prompter.php:922
 msgid ""
 "If something is missing over there or looks unclear, just come back here."
 msgstr "Se manca qualcosa o qualcosa non è chiaro lì, torna semplicemente qui."
 
-#: wi-prompter.php:15066
+#: wi-prompter.php:15067
 msgid ""
 "If the check itself cannot be reached, messages still go through — it never "
 "locks out real visitors, it only stops answering bots."
@@ -764,19 +764,19 @@ msgstr ""
 "Se il controllo non è raggiungibile, i messaggi passano comunque. Non blocca "
 "mai i visitatori reali, si limita a non rispondere ai bot."
 
-#: wi-prompter.php:404
+#: wi-prompter.php:405
 msgid "Improve one I already have"
 msgstr "Migliora uno che ho già"
 
-#: wi-prompter.php:1352 wi-prompter.php:1723
+#: wi-prompter.php:1353 wi-prompter.php:1724
 msgid "Indonesian"
 msgstr "Indonesiano"
 
-#: wi-prompter.php:671
+#: wi-prompter.php:672
 msgid "Instagram"
 msgstr "Instagram"
 
-#: wi-prompter.php:814
+#: wi-prompter.php:815
 msgid ""
 "Install and activate it there, then paste the address above again — we take "
 "it from there."
@@ -784,7 +784,7 @@ msgstr ""
 "Installalo e attivalo lì, poi incolla di nuovo l'indirizzo sopra — da lì "
 "proseguiamo."
 
-#: wi-prompter.php:809
+#: wi-prompter.php:810
 msgid ""
 "Install the free WebinarIgnition plugin there, activate it, and come back. "
 "Your texts stay here in the meantime."
@@ -792,11 +792,11 @@ msgstr ""
 "Installa il plugin gratuito WebinarIgnition lì, attivalo e torna qui. I tuoi "
 "testi rimangono qui nel frattempo."
 
-#: wi-prompter.php:1051
+#: wi-prompter.php:1052
 msgid "Install WebinarIgnition in your WordPress"
 msgstr "Installa WebinarIgnition su WordPress"
 
-#: wi-prompter.php:813
+#: wi-prompter.php:814
 msgid ""
 "Installed it? Paste the address above again — we connect and send your "
 "webinar over."
@@ -804,43 +804,43 @@ msgstr ""
 "Installato? Incolla di nuovo l'indirizzo sopra — ci colleghiamo e inviamo il "
 "tuo webinar."
 
-#: wi-prompter.php:1197
+#: wi-prompter.php:1198
 msgid "Interface language"
 msgstr "Lingua dell'interfaccia"
 
-#: wi-prompter.php:581
+#: wi-prompter.php:582
 msgid "Invented"
 msgstr "Inventato"
 
-#: wi-prompter.php:495
+#: wi-prompter.php:496
 msgid "Invitation texts"
 msgstr "Testi dell'invito"
 
-#: wi-prompter.php:923
+#: wi-prompter.php:924
 msgid "Is the address in the field the same WordPress you have open?"
 msgstr "L’indirizzo nel campo corrisponde al WordPress che hai aperto?"
 
-#: wi-prompter.php:943
+#: wi-prompter.php:944
 msgid "Is WebinarIgnition active there?"
 msgstr "WebinarIgnition è attivo lì?"
 
-#: wi-prompter.php:830
+#: wi-prompter.php:831
 msgid "Is WebinarIgnition already installed on it?"
 msgstr "WebinarIgnition è già installato su di esso?"
 
-#: wi-prompter.php:957
+#: wi-prompter.php:958
 msgid "Is WebinarIgnition there up to date?"
 msgstr "WebinarIgnition lì è aggiornato?"
 
-#: wi-prompter.php:953
+#: wi-prompter.php:954
 msgid "Is your licence still running?"
 msgstr "La tua licenza è ancora attiva?"
 
-#: wi-prompter.php:993
+#: wi-prompter.php:994
 msgid "It is not getting anywhere"
 msgstr "Non si sta facendo strada"
 
-#: wi-prompter.php:857
+#: wi-prompter.php:858
 msgid "It is WordPress — carry on with this site"
 msgstr "È WordPress — continua con questo sito"
 
@@ -854,41 +854,41 @@ msgstr ""
 "browser o quella più simile che riconosce. Questo non cambia la lingua della "
 "pagina."
 
-#: wi-prompter.php:994
+#: wi-prompter.php:995
 msgid "It takes too long"
 msgstr "Ci vuole troppo tempo"
 
-#: wi-prompter.php:1353 wi-prompter.php:1724
+#: wi-prompter.php:1354 wi-prompter.php:1725
 msgid "Italian"
 msgstr "Italiano"
 
-#: wi-prompter.php:1354 wi-prompter.php:1725
+#: wi-prompter.php:1355 wi-prompter.php:1726
 msgid "Japanese"
 msgstr "Giapponese"
 
-#: wi-prompter.php:1204
+#: wi-prompter.php:1205
 msgid "Jump to the newest message"
 msgstr "Vai al messaggio più recente"
 
-#: wi-prompter.php:1220
+#: wi-prompter.php:1221
 msgid "Just a few more questions, then I will write your texts."
 msgstr "Ancora poche domande e poi scriverò i tuoi testi."
 
-#: wi-prompter.php:1093
+#: wi-prompter.php:1094
 msgid "Just copy each text into your mail program, your message, or Facebook."
 msgstr ""
 "Copia ogni testo semplicemente nel tuo programma di posta, nel tuo messaggio "
 "o su Facebook."
 
-#: wi-prompter.php:1009
+#: wi-prompter.php:1010
 msgid "Just one type"
 msgstr "Solo un tipo"
 
-#: wi-prompter.php:984
+#: wi-prompter.php:985
 msgid "Keep going"
 msgstr "Continua"
 
-#: wi-prompter.php:1726
+#: wi-prompter.php:1727
 msgid "Korean"
 msgstr "Coreano"
 
@@ -896,31 +896,31 @@ msgstr "Coreano"
 msgid "Language of the webinar"
 msgstr "Lingua del webinar"
 
-#: wi-prompter.php:985
+#: wi-prompter.php:986
 msgid "Leave anyway"
 msgstr "Esci comunque"
 
-#: wi-prompter.php:1201
+#: wi-prompter.php:1202
 msgid "Leave focus mode"
 msgstr "Esci dalla modalità focus"
 
-#: wi-prompter.php:1291
+#: wi-prompter.php:1292
 msgid "Let it estimate automatically again"
 msgstr "Fai stimare di nuovo automaticamente"
 
-#: wi-prompter.php:938
+#: wi-prompter.php:939
 msgid "Licence is running"
 msgstr "La licenza è attiva"
 
-#: wi-prompter.php:672
+#: wi-prompter.php:673
 msgid "LinkedIn"
 msgstr "LinkedIn"
 
-#: wi-prompter.php:664
+#: wi-prompter.php:665
 msgid "List"
 msgstr "Lista"
 
-#: wi-prompter.php:1110
+#: wi-prompter.php:1111
 msgid "Live — I present at a set time"
 msgstr "Live — presento a un orario stabilito"
 
@@ -932,30 +932,30 @@ msgstr "Caricamento modello vocale (download una tantum)…"
 msgid "Local"
 msgstr "Locale"
 
-#: wi-prompter.php:1044
+#: wi-prompter.php:1045
 msgid ""
 "Log into your own WordPress, go to Plugins, and search for WebinarIgnition. "
 "It is free."
 msgstr ""
 "Accedi al tuo WordPress, vai su Plugin e cerca WebinarIgnition. È gratuito."
 
-#: wi-prompter.php:782
+#: wi-prompter.php:783
 msgid "Look at the plans"
 msgstr "Guarda i piani"
 
-#: wi-prompter.php:1258
+#: wi-prompter.php:1259
 msgid "Looking for current topics…"
 msgstr "Cerco argomenti attuali…"
 
-#: wi-prompter.php:429
+#: wi-prompter.php:430
 msgid "Mic off"
 msgstr "Microfono spento"
 
-#: wi-prompter.php:430
+#: wi-prompter.php:431
 msgid "Mic on"
 msgstr "Microfono acceso"
 
-#: wi-prompter.php:1230
+#: wi-prompter.php:1231
 msgid "Moving abroad to Panama"
 msgstr "Trasferirsi a Panama"
 
@@ -963,15 +963,15 @@ msgstr "Trasferirsi a Panama"
 msgid "My own topic"
 msgstr "Un mio argomento"
 
-#: wi-prompter.php:1096
+#: wi-prompter.php:1097
 msgid "No connection. Please try again in a moment."
 msgstr "Nessuna connessione. Riprova tra un momento."
 
-#: wi-prompter.php:1065
+#: wi-prompter.php:1066
 msgid "No particular angle"
 msgstr "Nessun angolo particolare"
 
-#: wi-prompter.php:15002
+#: wi-prompter.php:15003
 msgid ""
 "No readable text was found in this file. If it only holds pictures, or is "
 "password protected, please paste the text into the chat instead."
@@ -979,66 +979,66 @@ msgstr ""
 "Nessun testo leggibile trovato in questo file. Se contiene solo immagini o è "
 "protetto da password, incolla il testo nella chat."
 
-#: wi-prompter.php:15001
+#: wi-prompter.php:15002
 msgid ""
 "No text could be read from this PDF (e.g. because it is a scanned image)."
 msgstr ""
 "Da questo PDF non è stato possibile leggere alcun testo (ad es. perché è "
 "un'immagine scansionata)."
 
-#: wi-prompter.php:780
+#: wi-prompter.php:781
 msgid "No WordPress site yet?"
 msgstr "Non hai ancora un sito WordPress?"
 
-#: wi-prompter.php:785
+#: wi-prompter.php:786
 msgid "No WordPress yet — get a site first"
 msgstr "Ancora nessun WordPress — prima procurati un sito"
 
-#: wi-prompter.php:707
+#: wi-prompter.php:708
 msgid "No — continue to the website"
 msgstr "No — continua sul sito web"
 
-#: wi-prompter.php:706
+#: wi-prompter.php:707
 msgid "No — send it by email"
 msgstr "No — invialo via email"
 
-#: wi-prompter.php:941
+#: wi-prompter.php:942
 msgid "No, a different one"
 msgstr "No, un altro"
 
-#: wi-prompter.php:959
+#: wi-prompter.php:960
 msgid "No, an older version"
 msgstr "No, una versione più vecchia"
 
-#: wi-prompter.php:824
+#: wi-prompter.php:825
 msgid "No, I need one first"
 msgstr "No, prima ne ho bisogno di uno"
 
-#: wi-prompter.php:955
+#: wi-prompter.php:956
 msgid "No, it has run out"
 msgstr "No, è scaduta"
 
-#: wi-prompter.php:1131
+#: wi-prompter.php:1132
 msgid "No, keep mine"
 msgstr "No, mantieni il mio"
 
-#: wi-prompter.php:945
+#: wi-prompter.php:946
 msgid "No, not (or no longer) active"
 msgstr "No, non è (o non è più) attivo"
 
-#: wi-prompter.php:832
+#: wi-prompter.php:833
 msgid "No, not yet"
 msgstr "No, non ancora"
 
-#: wi-prompter.php:909
+#: wi-prompter.php:910
 msgid "No, nothing arrived"
 msgstr "No, non è arrivato nulla"
 
-#: wi-prompter.php:1355 wi-prompter.php:1727
+#: wi-prompter.php:1356 wi-prompter.php:1728
 msgid "Norwegian"
 msgstr "Norvegese"
 
-#: wi-prompter.php:1136
+#: wi-prompter.php:1137
 msgid "Not now"
 msgstr "Non ora"
 
@@ -1051,11 +1051,11 @@ msgid "Not turned on yet — waiting for spam protection to be finished."
 msgstr ""
 "Non ancora attivo, in attesa che la protezione antispam sia completata."
 
-#: wi-prompter.php:709
+#: wi-prompter.php:710
 msgid "Not yet"
 msgstr "Non ancora"
 
-#: wi-prompter.php:762
+#: wi-prompter.php:763
 msgid "Noted, it is on the right."
 msgstr "Notato, è a destra."
 
@@ -1064,39 +1064,39 @@ msgstr "Notato, è a destra."
 msgid "Noted, your webinar will be in %s. Tell me if you want a different one."
 msgstr "Nota: il tuo webinar sarà in %s. Comunica se desideri cambiarlo."
 
-#: wi-prompter.php:481
+#: wi-prompter.php:482
 msgid "Noted:"
 msgstr "Annotato:"
 
-#: wi-prompter.php:913
+#: wi-prompter.php:914
 msgid "One moment — I am checking whether your texts have arrived over there."
 msgstr "Un momento — sto verificando se i tuoi testi sono arrivati lì."
 
-#: wi-prompter.php:1060
+#: wi-prompter.php:1061
 msgid "One moment …"
 msgstr "Un momento …"
 
-#: wi-prompter.php:1053
+#: wi-prompter.php:1054
 msgid "One moment, preparing your handover …"
 msgstr "Un attimo, preparo il passaggio …"
 
-#: wi-prompter.php:979
+#: wi-prompter.php:980
 msgid "One moment, you are close"
 msgstr "Un attimo, ci sei quasi"
 
-#: wi-prompter.php:716
+#: wi-prompter.php:717
 msgid "One sentence is enough …"
 msgstr "Basta una frase …"
 
-#: wi-prompter.php:423
+#: wi-prompter.php:424
 msgid "One step back"
 msgstr "Un passo indietro"
 
-#: wi-prompter.php:877
+#: wi-prompter.php:878
 msgid "Open in my WordPress"
 msgstr "Apri nel mio WordPress"
 
-#: wi-prompter.php:10963
+#: wi-prompter.php:10964
 msgid ""
 "Open that link while logged into your WordPress as an administrator. Your "
 "title, your texts and everything you told us land in the WebinarIgnition "
@@ -1108,15 +1108,15 @@ msgstr ""
 "automaticamente nell’assistente di WebinarIgnition. Il link è valido per 7 "
 "giorni e puoi usarlo più volte, quindi puoi prima installare WebinarIgnition."
 
-#: wi-prompter.php:962
+#: wi-prompter.php:963
 msgid "Open the link again"
 msgstr "Riapri il link"
 
-#: wi-prompter.php:928
+#: wi-prompter.php:929
 msgid "Open the plugin page over there"
 msgstr "Apri la pagina del plugin lì"
 
-#: wi-prompter.php:946
+#: wi-prompter.php:947
 msgid ""
 "Open the plugin page there, activate WebinarIgnition, and then open the link "
 "again below."
@@ -1124,7 +1124,7 @@ msgstr ""
 "Apri lì la pagina dei plugin, attiva WebinarIgnition e poi riapri il link "
 "qui sotto."
 
-#: wi-prompter.php:1043
+#: wi-prompter.php:1044
 msgid "Open WebinarIgnition in your own WordPress"
 msgstr "Apri WebinarIgnition nel tuo WordPress"
 
@@ -1132,19 +1132,19 @@ msgstr "Apri WebinarIgnition nel tuo WordPress"
 msgid "OpenAI Realtime"
 msgstr "OpenAI Realtime"
 
-#: wi-prompter.php:1064
+#: wi-prompter.php:1065
 msgid "Optional: give your invitation a direction"
 msgstr "Facoltativo: dai una direzione al tuo invito"
 
-#: wi-prompter.php:439
+#: wi-prompter.php:440
 msgid "PDF read. The content is used for the chat."
 msgstr "PDF letto. Il contenuto viene usato per la chat."
 
-#: wi-prompter.php:914
+#: wi-prompter.php:915
 msgid "Perfect. Carry on right there, your texts are waiting."
 msgstr "Perfetto. Continua lì, i tuoi testi ti aspettano."
 
-#: wi-prompter.php:920
+#: wi-prompter.php:921
 msgid ""
 "Perfect. Everything important from our conversation is now sitting over "
 "there, and you can carry straight on from that screen."
@@ -1152,7 +1152,7 @@ msgstr ""
 "Perfetto. Tutto ciò che conta della nostra conversazione è ora lì e puoi "
 "continuare direttamente da quella schermata."
 
-#: wi-prompter.php:751
+#: wi-prompter.php:752
 msgid ""
 "Perfect. Your title and your invitation are done. Three more answers and "
 "your webinar beats every other one in that inbox. Just answer below — tell "
@@ -1162,7 +1162,7 @@ msgstr ""
 "il tuo webinar batterà tutti gli altri in quella casella. Rispondi qui sotto "
 "— racconta liberamente, puoi anche dettare. Qui nulla è obbligatorio."
 
-#: wi-prompter.php:752
+#: wi-prompter.php:753
 msgid ""
 "Perfect. Your title and your invitation are done. Three more answers and "
 "your webinar beats every other one in that inbox. Leave a field empty if "
@@ -1172,11 +1172,11 @@ msgstr ""
 "webinar supererà tutti gli altri in quella casella. Lascia vuoto un campo se "
 "non ti viene in mente nulla, qui non è obbligatorio nulla."
 
-#: wi-prompter.php:1294
+#: wi-prompter.php:1295
 msgid "Personal"
 msgstr "Personale"
 
-#: wi-prompter.php:462
+#: wi-prompter.php:463
 msgid ""
 "Picture attached. It goes with your next message — once, not with every one "
 "after."
@@ -1184,55 +1184,55 @@ msgstr ""
 "Immagine allegata. Sarà inviata con il tuo prossimo messaggio, una sola "
 "volta."
 
-#: wi-prompter.php:440
+#: wi-prompter.php:441
 msgid "Please attach only a PDF file."
 msgstr "Allega solo un file PDF, per favore."
 
-#: wi-prompter.php:1172
+#: wi-prompter.php:1173
 msgid "Please check the box above, then we can get started."
 msgstr "Metti la spunta qui sopra, per favore, così possiamo iniziare."
 
-#: wi-prompter.php:1081
+#: wi-prompter.php:1082
 msgid "Please enter a valid email address to receive your texts."
 msgstr "Inserisci un indirizzo email valido per ricevere i tuoi testi."
 
-#: wi-prompter.php:10750
+#: wi-prompter.php:10751
 msgid "Please provide a valid email address."
 msgstr "Fornisci un indirizzo email valido, per favore."
 
-#: wi-prompter.php:1357 wi-prompter.php:1729
+#: wi-prompter.php:1358 wi-prompter.php:1730
 msgid "Polish"
 msgstr "Polacco"
 
-#: wi-prompter.php:1358 wi-prompter.php:1730
+#: wi-prompter.php:1359 wi-prompter.php:1731
 msgid "Portuguese"
 msgstr "Portoghese"
 
-#: wi-prompter.php:949
+#: wi-prompter.php:950
 msgid "Premium"
 msgstr "Premium"
 
-#: wi-prompter.php:887
+#: wi-prompter.php:888
 msgid "Preparing the handover …"
 msgstr "Preparazione del passaggio …"
 
-#: wi-prompter.php:1302
+#: wi-prompter.php:1303
 msgid "Quote"
 msgstr "Citazione"
 
-#: wi-prompter.php:446
+#: wi-prompter.php:447
 msgid "Reading the file …"
 msgstr "Lettura del file in corso …"
 
-#: wi-prompter.php:438
+#: wi-prompter.php:439
 msgid "Reading the PDF …"
 msgstr "Sto leggendo il PDF …"
 
-#: wi-prompter.php:1007
+#: wi-prompter.php:1008
 msgid "Ready? Then I will write it now."
 msgstr "Pronto/a? Allora lo scrivo adesso."
 
-#: wi-prompter.php:580
+#: wi-prompter.php:581
 msgid "Real customer"
 msgstr "Cliente reale"
 
@@ -1240,90 +1240,90 @@ msgstr "Cliente reale"
 msgid "Record, then write it down"
 msgstr "Registra, poi scrivilo"
 
-#: wi-prompter.php:1145
+#: wi-prompter.php:1146
 msgid "Reload page"
 msgstr "Ricarica pagina"
 
-#: wi-prompter.php:471
+#: wi-prompter.php:472
 msgid "Remove this picture"
 msgstr "Rimuovi questa immagine"
 
-#: wi-prompter.php:717
+#: wi-prompter.php:718
 msgid "Rework this text"
 msgstr "Rielabora questo testo"
 
-#: wi-prompter.php:1359 wi-prompter.php:1731
+#: wi-prompter.php:1360 wi-prompter.php:1732
 msgid "Romanian"
 msgstr "Romeno"
 
-#: wi-prompter.php:1360 wi-prompter.php:1732
+#: wi-prompter.php:1361 wi-prompter.php:1733
 msgid "Russian"
 msgstr "Russo"
 
-#: wi-prompter.php:980
+#: wi-prompter.php:981
 msgid "See what is already yours — your webinar is closer than it looks:"
 msgstr "Guarda cosa hai già: il tuo webinar è più vicino di quanto pensi:"
 
-#: wi-prompter.php:1055
+#: wi-prompter.php:1056
 msgid "Send"
 msgstr "Invia"
 
-#: wi-prompter.php:998
+#: wi-prompter.php:999
 msgid "Send feedback"
 msgstr "Invia feedback"
 
-#: wi-prompter.php:1083
+#: wi-prompter.php:1084
 msgid "Send it all to me"
 msgstr "Mandami tutto"
 
-#: wi-prompter.php:999
+#: wi-prompter.php:1000
 msgid "Sending your feedback…"
 msgstr "Invio del tuo feedback in corso…"
 
-#: wi-prompter.php:1241
+#: wi-prompter.php:1242
 msgid "Set it up technically"
 msgstr "Configuralo tecnicamente"
 
-#: wi-prompter.php:734
+#: wi-prompter.php:735
 msgid "Should the rest also sound like you?"
 msgstr "Anche il resto dovrebbe rispecchiarti?"
 
-#: wi-prompter.php:502
+#: wi-prompter.php:503
 msgid "Show all"
 msgstr "Mostra tutto"
 
-#: wi-prompter.php:498
+#: wi-prompter.php:499
 msgid "Show all fields"
 msgstr "Mostra tutti i campi"
 
-#: wi-prompter.php:967
+#: wi-prompter.php:968
 msgid "Show the texts"
 msgstr "Mostra i testi"
 
-#: wi-prompter.php:869
+#: wi-prompter.php:870
 msgid "Sign up, install WebinarIgnition, and keep going. No payment details."
 msgstr ""
 "Registrati, installa WebinarIgnition e continua. Nessun dato di pagamento "
 "richiesto."
 
-#: wi-prompter.php:1733
+#: wi-prompter.php:1734
 msgid "Slovak"
 msgstr "Slovacco"
 
-#: wi-prompter.php:6129 wi-prompter.php:12272
+#: wi-prompter.php:6130 wi-prompter.php:12273
 msgid ""
 "Sorry, that reply did not come through cleanly. Could you say that once more?"
 msgstr "Purtroppo non è arrivato bene. Puoi ripeterlo un'altra volta?"
 
-#: wi-prompter.php:1295
+#: wi-prompter.php:1296
 msgid "Sounds like you"
 msgstr "Suona come te"
 
-#: wi-prompter.php:1347 wi-prompter.php:1716
+#: wi-prompter.php:1348 wi-prompter.php:1717
 msgid "Spanish"
 msgstr "Spagnolo"
 
-#: wi-prompter.php:425
+#: wi-prompter.php:426
 msgid "Speak. Your text stays as it is. What you say gets added."
 msgstr "Parla. Il tuo testo resta com'è. Quello che dici viene aggiunto."
 
@@ -1332,59 +1332,59 @@ msgid "Speech input is not available in this browser. Type your words instead."
 msgstr ""
 "L'input vocale non è disponibile in questo browser. Digita le tue parole."
 
-#: wi-prompter.php:807
+#: wi-prompter.php:808
 msgid "Start a free test site"
 msgstr "Avvia un sito di prova gratuito"
 
-#: wi-prompter.php:1210
+#: wi-prompter.php:1211
 msgid "Start over"
 msgstr "Ricomincia"
 
-#: wi-prompter.php:1209
+#: wi-prompter.php:1210
 msgid "Start over (your current conversation will be cleared)"
 msgstr "Ricomincia (la conversazione attuale verrà cancellata)"
 
-#: wi-prompter.php:1211
+#: wi-prompter.php:1212
 msgid "Start over? Your current conversation will be deleted."
 msgstr "Ricominciare? La conversazione attuale verrà cancellata."
 
-#: wi-prompter.php:873
+#: wi-prompter.php:874
 msgid "Start the 30 day trial"
 msgstr "Avvia la prova di 30 giorni"
 
-#: wi-prompter.php:10961
+#: wi-prompter.php:10962
 msgid "Straight into your own WordPress, without typing any of it again:"
 msgstr "Direttamente nel tuo WordPress, senza dover riscrivere nulla:"
 
-#: wi-prompter.php:1079
+#: wi-prompter.php:1080
 msgid "Sure, just type it below."
 msgstr "Certo, scrivilo semplicemente qui sotto."
 
-#: wi-prompter.php:1734
+#: wi-prompter.php:1735
 msgid "Swedish"
 msgstr "Svedese"
 
-#: wi-prompter.php:866
+#: wi-prompter.php:867
 msgid "Take this into your own WordPress"
 msgstr "Porta questo sul tuo WordPress"
 
-#: wi-prompter.php:486
+#: wi-prompter.php:487
 msgid "Tasks"
 msgstr "Compiti"
 
-#: wi-prompter.php:799
+#: wi-prompter.php:800
 msgid "TasteWP"
 msgstr "TasteWP"
 
-#: wi-prompter.php:673
+#: wi-prompter.php:674
 msgid "Telegram"
 msgstr "Telegram"
 
-#: wi-prompter.php:9934 wi-prompter.php:10217 wi-prompter.php:12439
+#: wi-prompter.php:9935 wi-prompter.php:10218 wi-prompter.php:12440
 msgid "Tell me briefly first what it is about."
 msgstr "Raccontami prima brevemente di cosa si tratta."
 
-#: wi-prompter.php:718
+#: wi-prompter.php:719
 msgid "Tell me in one sentence what is missing, then I will rework it."
 msgstr "Dimmi in una frase cosa manca, poi lo rielaborerò."
 
@@ -1393,7 +1393,7 @@ msgid "Tell Tobias what you do best. He will help you build your webinar."
 msgstr ""
 "Dì a Tobias cosa sai fare meglio. Ti aiuterà a costruire il tuo webinar."
 
-#: wi-prompter.php:10880 wi-prompter.php:10902
+#: wi-prompter.php:10881 wi-prompter.php:10903
 msgid "Text"
 msgstr "Testo"
 
@@ -1409,15 +1409,15 @@ msgstr ""
 msgid "Text appears while you talk. Free."
 msgstr "Il testo appare mentre parli. Gratis."
 
-#: wi-prompter.php:1735
+#: wi-prompter.php:1736
 msgid "Thai"
 msgstr "Thai"
 
-#: wi-prompter.php:1000
+#: wi-prompter.php:1001
 msgid "Thank you. Your feedback is on its way."
 msgstr "Grazie. Il tuo feedback è in arrivo."
 
-#: wi-prompter.php:618
+#: wi-prompter.php:619
 msgid ""
 "That address answers for {other}. We will still open {url}. Please check the "
 "address if that is not what you expected."
@@ -1429,30 +1429,30 @@ msgstr ""
 msgid "That did not come through clearly. Wrong listening language?"
 msgstr "Non è stato ricevuto chiaramente. Lingua di ascolto sbagliata?"
 
-#: wi-prompter.php:1054 wi-prompter.php:1095
+#: wi-prompter.php:1055 wi-prompter.php:1096
 msgid "That did not work just now. Please try again in a moment."
 msgstr "Non ha funzionato in questo momento. Riprova tra un momento."
 
-#: wi-prompter.php:1001
+#: wi-prompter.php:1002
 msgid "That did not work, please try again."
 msgstr "Non ha funzionato, riprova."
 
-#: wi-prompter.php:1085 wi-prompter.php:11018
+#: wi-prompter.php:1086 wi-prompter.php:11019
 msgid "That did not work, unfortunately."
 msgstr "Purtroppo non ha funzionato."
 
-#: wi-prompter.php:419
+#: wi-prompter.php:420
 msgid "That does not look like a web address yet."
 msgstr "Non sembra ancora un indirizzo web."
 
-#: wi-prompter.php:609
+#: wi-prompter.php:610
 msgid ""
 "That does not look like a web address yet. Something like example.com is "
 "what I need."
 msgstr ""
 "Non sembra ancora un indirizzo web. Mi serve qualcosa come example.com."
 
-#: wi-prompter.php:715
+#: wi-prompter.php:716
 msgid ""
 "That is a good start. Tell me honestly: what exactly does this text still "
 "need to become a 9 or a 10 for you?"
@@ -1460,20 +1460,20 @@ msgstr ""
 "È un buon inizio. Dimmi sinceramente: cosa manca esattamente a questo testo "
 "per diventare un 9 o un 10 per te?"
 
-#: wi-prompter.php:1297
+#: wi-prompter.php:1298
 msgid "That is enough for me"
 msgstr "Mi basta così"
 
 #. %d is the largest number of pictures allowed in one message.
-#: wi-prompter.php:467
+#: wi-prompter.php:468
 msgid "That is enough pictures for one message — at most %d go along."
 msgstr "Basta immagini per un messaggio: al massimo ne puoi allegare %d."
 
-#: wi-prompter.php:711
+#: wi-prompter.php:712
 msgid "That is my answer"
 msgstr "Questa è la mia risposta"
 
-#: wi-prompter.php:1034
+#: wi-prompter.php:1035
 msgid ""
 "That is what this page writes: the title and the invitation texts. The "
 "webinar itself — the run of show, your offer, the registration page and the "
@@ -1485,11 +1485,11 @@ msgstr ""
 "viene creato in WebinarIgnition, nel tuo WordPress. I tuoi testi vengono "
 "importati, non devi riscrivere nulla."
 
-#: wi-prompter.php:597
+#: wi-prompter.php:598
 msgid "That is WordPress with WebinarIgnition. Everything is ready."
 msgstr "Questo è WordPress con WebinarIgnition. Tutto è pronto."
 
-#: wi-prompter.php:598
+#: wi-prompter.php:599
 msgid ""
 "That is WordPress. WebinarIgnition is not on it yet, you install it there in "
 "a moment."
@@ -1497,19 +1497,19 @@ msgstr ""
 "Questo è WordPress. WebinarIgnition non è ancora installato, lo puoi "
 "aggiungere tra poco."
 
-#: wi-prompter.php:13144
+#: wi-prompter.php:13145
 msgid "That job is not known any more. Start the texts again."
 msgstr "Quel lavoro non è più riconosciuto. Ricomincia i testi."
 
-#: wi-prompter.php:11891 wi-prompter.php:11899
+#: wi-prompter.php:11892 wi-prompter.php:11900
 msgid "That link has expired."
 msgstr "Questo link è scaduto."
 
-#: wi-prompter.php:11864
+#: wi-prompter.php:11865
 msgid "That link is not valid."
 msgstr "Questo link non è valido."
 
-#: wi-prompter.php:1125
+#: wi-prompter.php:1126
 msgid ""
 "That reply did not come through. Your text is still here, just send it again."
 msgstr ""
@@ -1523,11 +1523,11 @@ msgstr ""
 "Ci è voluto troppo tempo (ad esempio perché un documento allegato è molto "
 "lungo). Accorcialo o riprova tra un momento."
 
-#: wi-prompter.php:10140
+#: wi-prompter.php:10141
 msgid "That writing job is no longer known. Start the texts again."
 msgstr "Quel lavoro di scrittura non è più riconosciuto. Ricomincia i testi."
 
-#: wi-prompter.php:12131 wi-prompter.php:12667
+#: wi-prompter.php:12132 wi-prompter.php:12668
 msgid "The AI relay is not available on this installation."
 msgstr "Il relay AI non è disponibile in questa installazione."
 
@@ -1550,16 +1550,16 @@ msgstr ""
 msgid "The AI service rejected the request. Please try again in a moment."
 msgstr "Il servizio IA ha rifiutato la richiesta. Riprova tra un momento."
 
-#: wi-prompter.php:10148 wi-prompter.php:13148
+#: wi-prompter.php:10149 wi-prompter.php:13149
 msgid "The background writer could not be started. Please try again."
 msgstr "Lo scrittore in background non è stato avviato. Riprova."
 
-#: wi-prompter.php:817
+#: wi-prompter.php:818
 msgid "The button below connects and transfers your texts."
 msgstr "Il pulsante qui sotto connette e trasferisce i tuoi testi."
 
 #. 1: outage count, 2: human-readable date/time, 3: technical reason
-#: wi-prompter.php:15093
+#: wi-prompter.php:15094
 #, php-format
 msgid ""
 "The check was unreachable %1$d time(s); the last was %2$s (%3$s). Messages "
@@ -1568,38 +1568,38 @@ msgstr ""
 "Il controllo non era raggiungibile %1$d volta/e; l'ultima era %2$s (%3$s). I "
 "messaggi sono stati inviati comunque."
 
-#: wi-prompter.php:662
+#: wi-prompter.php:663
 msgid "The day is clear now. What time does it start on \"{value}\"?"
 msgstr "Il giorno ora è chiaro. A che ora inizia su \"{value}\"?"
 
-#: wi-prompter.php:1084
+#: wi-prompter.php:1085
 msgid ""
 "The email is on its way to you. It contains your texts and your facts to "
 "reuse."
 msgstr ""
 "L'email è in arrivo. Contiene i tuoi testi e i tuoi dati da riutilizzare."
 
-#: wi-prompter.php:14925 wi-prompter.php:14954 wi-prompter.php:14959
+#: wi-prompter.php:14926 wi-prompter.php:14955 wi-prompter.php:14960
 msgid "The file did not arrive. Please try again."
 msgstr "Il file non è arrivato. Riprova, per favore."
 
 #. %d is the largest allowed file size in whole megabytes.
-#: wi-prompter.php:14948
+#: wi-prompter.php:14949
 msgid "The file is too large. It may be at most %d MB."
 msgstr "Il file è troppo grande. Può essere al massimo di %d MB."
 
-#: wi-prompter.php:811
+#: wi-prompter.php:812
 msgid ""
 "The free plugin from wordpress.org. One click to install, one to activate."
 msgstr ""
 "Il plugin gratuito da wordpress.org. Un clic per installare, uno per "
 "attivare."
 
-#: wi-prompter.php:948
+#: wi-prompter.php:949
 msgid "The free version"
 msgstr "La versione gratuita"
 
-#: wi-prompter.php:951
+#: wi-prompter.php:952
 msgid ""
 "The free WebinarIgnition brings the assistant with it. Update it on the "
 "plugin page, then open the link again below."
@@ -1607,7 +1607,7 @@ msgstr ""
 "La versione gratuita di WebinarIgnition include l'assistente. Aggiornala "
 "nella pagina dei plugin e poi riapri il link qui sotto."
 
-#: wi-prompter.php:872
+#: wi-prompter.php:873
 msgid ""
 "The full version for 30 days. Payment details are asked for, and hosts who "
 "enter them get further with the plugin."
@@ -1615,14 +1615,14 @@ msgstr ""
 "La versione completa per 30 giorni. Verranno richiesti i dati di pagamento e "
 "chi li inserisce può sfruttare meglio il plugin."
 
-#: wi-prompter.php:886 wi-prompter.php:11648 wi-prompter.php:12823
+#: wi-prompter.php:887 wi-prompter.php:11649 wi-prompter.php:12824
 msgid ""
 "The handover could not be prepared just now. Please try again in a moment."
 msgstr ""
 "Il trasferimento non può essere preparato in questo momento. Riprova tra "
 "poco."
 
-#: wi-prompter.php:255 wi-prompter.php:1103
+#: wi-prompter.php:255 wi-prompter.php:1104
 msgid "The monthly AI quota is used up right now. Please try again later."
 msgstr "La quota mensile di IA è esaurita al momento. Riprova più tardi."
 
@@ -1634,11 +1634,11 @@ msgstr ""
 "La richiesta era troppo grande (ad esempio un documento molto lungo). "
 "Accorciala, per favore."
 
-#: wi-prompter.php:935
+#: wi-prompter.php:936
 msgid "The same address as above"
 msgstr "Lo stesso indirizzo di sopra"
 
-#: wi-prompter.php:1187
+#: wi-prompter.php:1188
 msgid ""
 "The security check could not be completed in this browser, so nothing can be "
 "sent from here. Please reload the page, or open it in a different browser "
@@ -1648,29 +1648,29 @@ msgstr ""
 "nulla può essere inviato da qui. Ricarica la pagina o aprila in una finestra "
 "di un altro browser."
 
-#: wi-prompter.php:1174
+#: wi-prompter.php:1175
 msgid ""
 "The security check is not finished yet. Please wait a moment and send again."
 msgstr ""
 "Il controllo di sicurezza non è ancora terminato. Attendi un momento e invia "
 "di nuovo, per favore."
 
-#: wi-prompter.php:1173
+#: wi-prompter.php:1174
 msgid "The security check is still running. Please wait a short moment."
 msgstr ""
 "Il controllo di sicurezza è ancora in corso. Attendi un momento, per favore."
 
-#: wi-prompter.php:1073
+#: wi-prompter.php:1074
 msgid "The text is taking unusually long. Please try again in a moment."
 msgstr "Il testo sta impiegando un tempo insolito. Riprova tra un momento."
 
-#: wi-prompter.php:5531 wi-prompter.php:9900 wi-prompter.php:10191
-#: wi-prompter.php:10329
+#: wi-prompter.php:5532 wi-prompter.php:9901 wi-prompter.php:10192
+#: wi-prompter.php:10330
 msgid "The WebinarIgnition AI agent is not available on this installation."
 msgstr ""
 "L'agente IA di WebinarIgnition non è disponibile su questa installazione."
 
-#: wi-prompter.php:12738
+#: wi-prompter.php:12739
 msgid ""
 "The writer answered with its own notes instead of the finished texts, twice. "
 "Nothing is lost — say so plainly and offer to try again."
@@ -1678,13 +1678,13 @@ msgstr ""
 "Lo scrittore ha risposto con le proprie note invece dei testi finiti, due "
 "volte. Non si è perso nulla — dillo chiaramente e offri di riprovare."
 
-#: wi-prompter.php:942
+#: wi-prompter.php:943
 msgid ""
 "Then correct the address above — I check it, and then we open the link again."
 msgstr ""
 "Allora correggi l'indirizzo qui sopra — lo controllo e poi riapriamo il link."
 
-#: wi-prompter.php:961
+#: wi-prompter.php:962
 msgid ""
 "Then everything looks right from here. Please open the link again below — "
 "sometimes the connection simply needed a moment."
@@ -1692,7 +1692,7 @@ msgstr ""
 "Allora da qui sembra tutto a posto. Riapri il link qui sotto — a volte la "
 "connessione aveva solo bisogno di un momento."
 
-#: wi-prompter.php:952
+#: wi-prompter.php:953
 msgid ""
 "Then update WebinarIgnition once on the plugin page — that fixes it in most "
 "cases — and open the link again below."
@@ -1700,10 +1700,10 @@ msgstr ""
 "Allora aggiorna WebinarIgnition una volta nella pagina dei plugin — risolve "
 "nella maggior parte dei casi — e riapri il link qui sotto."
 
-#: wi-prompter.php:1102 wi-prompter.php:5517 wi-prompter.php:9896
-#: wi-prompter.php:10131 wi-prompter.php:10188 wi-prompter.php:10326
-#: wi-prompter.php:10434 wi-prompter.php:10603 wi-prompter.php:10745
-#: wi-prompter.php:11040 wi-prompter.php:12092 wi-prompter.php:14921
+#: wi-prompter.php:1103 wi-prompter.php:5518 wi-prompter.php:9897
+#: wi-prompter.php:10132 wi-prompter.php:10189 wi-prompter.php:10327
+#: wi-prompter.php:10435 wi-prompter.php:10604 wi-prompter.php:10746
+#: wi-prompter.php:11041 wi-prompter.php:12093 wi-prompter.php:14922
 msgid ""
 "There are too many requests right now. Please try again in a few minutes."
 msgstr ""
@@ -1713,15 +1713,15 @@ msgstr ""
 msgid "There are too many requests right now. Please try again in a moment."
 msgstr "Ci sono troppe richieste in questo momento. Riprova tra un momento."
 
-#: wi-prompter.php:10755
+#: wi-prompter.php:10756
 msgid "There is no text to send yet."
 msgstr "Non c'è ancora nessun testo da inviare."
 
-#: wi-prompter.php:14988
+#: wi-prompter.php:14989
 msgid "This file could not be opened — it looks damaged."
 msgstr "Questo file non può essere aperto, sembra danneggiato."
 
-#: wi-prompter.php:14997
+#: wi-prompter.php:14998
 msgid ""
 "This file could not be read: it unpacks to far more than a document of this "
 "size should. Please try a different file."
@@ -1730,14 +1730,14 @@ msgstr ""
 "quanto dovrebbe essere un documento di queste dimensioni. Prova con un altro "
 "file."
 
-#: wi-prompter.php:884
+#: wi-prompter.php:885
 msgid ""
 "This link carries your webinar over once and stops working after 15 minutes."
 msgstr ""
 "Questo link trasferisce il tuo webinar una sola volta e smette di funzionare "
 "dopo 15 minuti."
 
-#: wi-prompter.php:885
+#: wi-prompter.php:886
 msgid ""
 "This link carries your webinar over. It works for 7 days and more than once, "
 "so installing WebinarIgnition first is fine. You also get it by email."
@@ -1746,7 +1746,7 @@ msgstr ""
 "volte, quindi puoi prima installare WebinarIgnition. Ricevi anche il link "
 "via email."
 
-#: wi-prompter.php:1193
+#: wi-prompter.php:1194
 msgid ""
 "This page was open for a long time, so the connection expired. Please reload "
 "the page. Your notes stay saved in your browser."
@@ -1754,7 +1754,7 @@ msgstr ""
 "Questa pagina è rimasta aperta a lungo, quindi la connessione è scaduta. "
 "Ricarica la pagina. Le tue note restano salvate nel browser."
 
-#: wi-prompter.php:14996
+#: wi-prompter.php:14997
 msgid ""
 "This PDF could not be read: it unpacks to far more than a document of this "
 "size should. Please try a different file."
@@ -1763,21 +1763,21 @@ msgstr ""
 "un documento di queste dimensioni. Prova con un altro file."
 
 #. %d is the largest allowed picture size in whole megabytes.
-#: wi-prompter.php:464
+#: wi-prompter.php:465
 msgid "This picture is too large. It may be at most %d MB."
 msgstr "Questa immagine è troppo grande. Può essere al massimo di %d MB."
 
-#: wi-prompter.php:14985
+#: wi-prompter.php:14986
 msgid "This server cannot open Office documents. A PDF or a text file works."
 msgstr ""
 "Questo server non può aprire documenti Office. Un PDF o un file di testo "
 "funziona."
 
-#: wi-prompter.php:10199
+#: wi-prompter.php:10200
 msgid "This text type is not available for instant writing."
 msgstr "Questo tipo di testo non è disponibile per la scrittura istantanea."
 
-#: wi-prompter.php:1165
+#: wi-prompter.php:1166
 msgid ""
 "This tool is free. In return, we read along to improve it. We store nothing "
 "about your participants. Your email is only used to send you your texts and "
@@ -1789,7 +1789,7 @@ msgstr ""
 "inviarti i tuoi testi e non viene mai conservata, a meno che tu non spunti "
 "la casella finale per permetterci di contattarti."
 
-#: wi-prompter.php:1142
+#: wi-prompter.php:1143
 msgid ""
 "This tool was just updated. Please reload the page. Your notes stay saved in "
 "your browser."
@@ -1797,7 +1797,7 @@ msgstr ""
 "Questo strumento è stato appena aggiornato. Ricarica la pagina. Le tue note "
 "restano salvate nel browser."
 
-#: wi-prompter.php:735
+#: wi-prompter.php:736
 msgid ""
 "Those were your invitation texts. What is still missing is your registration "
 "page, your thank-you page and the reminder emails — should those also sound "
@@ -1807,23 +1807,23 @@ msgstr ""
 "registrazione, la pagina di ringraziamento e le email di promemoria — anche "
 "quelle dovrebbero rispecchiarti?"
 
-#: wi-prompter.php:743
+#: wi-prompter.php:744
 msgid "Three small details, and you stand out"
 msgstr "Tre piccoli dettagli e ti distingui"
 
-#: wi-prompter.php:1231
+#: wi-prompter.php:1232
 msgid "Time management for the self-employed"
 msgstr "Gestione del tempo per liberi professionisti"
 
-#: wi-prompter.php:981
+#: wi-prompter.php:982
 msgid "Title"
 msgstr "Titolo"
 
-#: wi-prompter.php:693
+#: wi-prompter.php:694
 msgid "Title + first invitation"
 msgstr "Titolo + primo invito"
 
-#: wi-prompter.php:470
+#: wi-prompter.php:471
 msgid ""
 "Together these pictures are too large to send. Please remove one first, or "
 "save them smaller."
@@ -1831,13 +1831,13 @@ msgstr ""
 "Insieme queste immagini sono troppo grandi per essere inviate. Rimuovine una "
 "oppure salvale in formato più piccolo."
 
-#: wi-prompter.php:2174 wi-prompter.php:2227 wi-prompter.php:2250
-#: wi-prompter.php:11638 wi-prompter.php:11720 wi-prompter.php:11771
-#: wi-prompter.php:11876
+#: wi-prompter.php:2175 wi-prompter.php:2228 wi-prompter.php:2251
+#: wi-prompter.php:11639 wi-prompter.php:11721 wi-prompter.php:11772
+#: wi-prompter.php:11877
 msgid "Too many requests. Please wait a moment."
 msgstr "Troppe richieste. Attendi un momento."
 
-#: wi-prompter.php:1022
+#: wi-prompter.php:1023
 msgid ""
 "Topic, goal, audience, outline, offer, invitation texts, and your "
 "confirmation and reminder mail are all there. Nothing is missing — you can "
@@ -1851,36 +1851,36 @@ msgstr ""
 msgid "Transcribing your speech…"
 msgstr "Trascrizione del tuo discorso in corso…"
 
-#: wi-prompter.php:737
+#: wi-prompter.php:738
 msgid "Transfer and build the webinar"
 msgstr "Trasferisci e costruisci il webinar"
 
-#: wi-prompter.php:1059
+#: wi-prompter.php:1060
 msgid "Try again"
 msgstr "Riprova"
 
-#: wi-prompter.php:1361 wi-prompter.php:1736
+#: wi-prompter.php:1362 wi-prompter.php:1737
 msgid "Turkish"
 msgstr "Turco"
 
-#: wi-prompter.php:15078
+#: wi-prompter.php:15079
 msgid "Turnstile Secret Key"
 msgstr "Turnstile Secret Key"
 
-#: wi-prompter.php:15074
+#: wi-prompter.php:15075
 msgid "Turnstile Site Key"
 msgstr "Turnstile Site Key"
 
-#: wi-prompter.php:878
+#: wi-prompter.php:879
 msgid "Type the address of your WordPress site first, for example example.com"
 msgstr ""
 "Inserisci prima l'indirizzo del tuo sito WordPress, ad esempio example.com"
 
-#: wi-prompter.php:1362 wi-prompter.php:1737
+#: wi-prompter.php:1363 wi-prompter.php:1738
 msgid "Ukrainian"
 msgstr "Ucraino"
 
-#: wi-prompter.php:628
+#: wi-prompter.php:629
 msgid ""
 "Under that address I get a 404 — is the address right? Even a small typo is "
 "enough."
@@ -1888,11 +1888,11 @@ msgstr ""
 "A quell'indirizzo ricevo un 404 — l'indirizzo è corretto? Anche un piccolo "
 "errore è sufficiente."
 
-#: wi-prompter.php:424
+#: wi-prompter.php:425
 msgid "Undo the last question. Nothing you typed is lost."
 msgstr "Annulla l'ultima domanda. Nulla di ciò che hai scritto andrà perso."
 
-#: wi-prompter.php:960
+#: wi-prompter.php:961
 msgid ""
 "Update WebinarIgnition once on the plugin page, then open the link again "
 "below."
@@ -1900,27 +1900,27 @@ msgstr ""
 "Aggiorna WebinarIgnition una volta nella pagina dei plugin e poi riapri il "
 "link qui sotto."
 
-#: wi-prompter.php:1363 wi-prompter.php:1738
+#: wi-prompter.php:1364 wi-prompter.php:1739
 msgid "Urdu"
 msgstr "Urdu"
 
-#: wi-prompter.php:1293
+#: wi-prompter.php:1294
 msgid "Usable"
 msgstr "Utilizzabile"
 
-#: wi-prompter.php:417
+#: wi-prompter.php:418
 msgid "Use this page"
 msgstr "Usa questa pagina"
 
-#: wi-prompter.php:939
+#: wi-prompter.php:940
 msgid "Version is up to date"
 msgstr "La versione è aggiornata"
 
-#: wi-prompter.php:1739
+#: wi-prompter.php:1740
 msgid "Vietnamese"
 msgstr "Vietnamita"
 
-#: wi-prompter.php:10968
+#: wi-prompter.php:10969
 msgid ""
 "Want it in your own WordPress without typing it again? Go back to the page "
 "and enter your WordPress address there. You then get a link that carries "
@@ -1930,7 +1930,7 @@ msgstr ""
 "inserisci lì l’indirizzo del tuo WordPress. Riceverai un link che "
 "trasferisce tutto automaticamente."
 
-#: wi-prompter.php:613
+#: wi-prompter.php:614
 msgid "We will open {url}. That is the name your WordPress answers under."
 msgstr "Apriremo {url}. Questo è il nome con cui WordPress risponde."
 
@@ -1938,11 +1938,11 @@ msgstr "Apriremo {url}. Questo è il nome con cui WordPress risponde."
 msgid "Web Speech (instant)"
 msgstr "Web Speech (istantaneo)"
 
-#: wi-prompter.php:936
+#: wi-prompter.php:937
 msgid "WebinarIgnition is active"
 msgstr "WebinarIgnition è attivo"
 
-#: wi-prompter.php:1052
+#: wi-prompter.php:1053
 msgid ""
 "WebinarIgnition is not on that site yet. Install it there first — it is free."
 " Your texts stay here, and the link in your email brings them over "
@@ -1952,11 +1952,11 @@ msgstr ""
 "gratuito. I tuoi testi restano qui e il link che ricevi via email li "
 "trasferisce dopo."
 
-#: wi-prompter.php:815
+#: wi-prompter.php:816
 msgid "WebinarIgnition is there — connect"
 msgstr "WebinarIgnition è presente — connettiti"
 
-#: wi-prompter.php:781
+#: wi-prompter.php:782
 msgid ""
 "WebinarIgnition runs inside WordPress, so you need a site first. The "
 "Personal plan is enough for that: it costs 48 € a year and lets you install "
@@ -1966,7 +1966,7 @@ msgstr ""
 "sito. Il piano Personal è sufficiente: costa 48 € all'anno e permette di "
 "installare plugin."
 
-#: wi-prompter.php:786
+#: wi-prompter.php:787
 msgid ""
 "WebinarIgnition runs inside WordPress. So the first step is a WordPress site "
 "— the cheapest paid plan is enough."
@@ -1974,27 +1974,27 @@ msgstr ""
 "WebinarIgnition funziona dentro WordPress. Quindi il primo passo è un sito "
 "WordPress — basta il piano a pagamento più economico."
 
-#: wi-prompter.php:810
+#: wi-prompter.php:811
 msgid "WebinarIgnition — free"
 msgstr "WebinarIgnition — gratuito"
 
-#: wi-prompter.php:888
+#: wi-prompter.php:889
 msgid "Welcome aboard. Now open your WordPress and your webinar comes along."
 msgstr "Benvenuto a bordo. Ora apri WordPress e il tuo webinar è pronto."
 
-#: wi-prompter.php:1242
+#: wi-prompter.php:1243
 msgid "What can you do?"
 msgstr "Cosa puoi fare?"
 
-#: wi-prompter.php:1166
+#: wi-prompter.php:1167
 msgid "What exactly happens"
 msgstr "Cosa succede esattamente"
 
-#: wi-prompter.php:475
+#: wi-prompter.php:476
 msgid "What I have noted so far"
 msgstr "Quello che ho annotato finora"
 
-#: wi-prompter.php:837
+#: wi-prompter.php:838
 msgid ""
 "What is the address of your WordPress site, for example example.com? https:"
 "// and www. do not matter, a subfolder is fine — just not /wp-admin. If your "
@@ -2006,7 +2006,7 @@ msgstr ""
 "Se il tuo sito è protetto da password o in modalità manutenzione, non posso "
 "ancora vederlo."
 
-#: wi-prompter.php:753
+#: wi-prompter.php:754
 msgid ""
 "What is the one concrete result your participants name when a friend asks "
 "whether it was worth it? A number, a feeling, a date."
@@ -2014,7 +2014,7 @@ msgstr ""
 "Qual è il risultato concreto che i partecipanti citano quando un amico "
 "chiede se ne è valsa la pena? Un numero, una sensazione, una data."
 
-#: wi-prompter.php:756
+#: wi-prompter.php:757
 msgid ""
 "What is the one surprising sentence you open your webinar with, so everyone "
 "is hooked straight away?"
@@ -2022,19 +2022,15 @@ msgstr ""
 "Qual è la frase sorprendente con cui inizi il webinar, così da catturare "
 "subito l’attenzione di tutti?"
 
-#: wi-prompter.php:585
+#: wi-prompter.php:586
 msgid "What matters to this person"
 msgstr "Cosa conta per questa persona"
 
-#: wi-prompter.php:697
+#: wi-prompter.php:698
 msgid "What should I write for you first?"
 msgstr "Da cosa vuoi che inizi a scrivere?"
 
-#: wi-prompter.php:392
-msgid "What should your webinar be about?"
-msgstr "Di cosa dovrebbe parlare il tuo webinar?"
-
-#: wi-prompter.php:663
+#: wi-prompter.php:664
 msgid ""
 "What you have given me is enough to write the texts. If you go deeper, the "
 "texts become even more effective."
@@ -2042,22 +2038,22 @@ msgstr ""
 "Questo mi basta per scrivere i tuoi testi. Se vai più a fondo, i testi "
 "diventano ancora più efficaci."
 
-#: wi-prompter.php:513
+#: wi-prompter.php:514
 msgid "What your participants get"
 msgstr "Cosa ottengono i tuoi partecipanti"
 
-#: wi-prompter.php:667
+#: wi-prompter.php:668
 msgid "WhatsApp"
 msgstr "WhatsApp"
 
-#: wi-prompter.php:1112
+#: wi-prompter.php:1113
 msgid ""
 "When should it run? Pick the weekdays and the time — up to three blocks."
 msgstr ""
 "Quando deve essere eseguito? Scegli i giorni della settimana e l'orario — "
 "fino a tre fasce."
 
-#: wi-prompter.php:795
+#: wi-prompter.php:796
 msgid ""
 "When your site is ready, paste its address above — we check it and take it "
 "from there."
@@ -2065,11 +2061,11 @@ msgstr ""
 "Quando il tuo sito sarà pronto, incolla l'indirizzo qui sopra — lo "
 "controlleremo e procederemo."
 
-#: wi-prompter.php:561
+#: wi-prompter.php:562
 msgid "Where your webinar will go live"
 msgstr "Dove andrà in diretta il tuo webinar"
 
-#: wi-prompter.php:679
+#: wi-prompter.php:680
 msgid ""
 "Which channel would you like? Tell me its name — and if you like, the link "
 "to the channel page, then I will look at it and write the invitation for it."
@@ -2077,18 +2073,18 @@ msgstr ""
 "Quale canale vuoi? Dimmi il nome — e se vuoi, il link alla pagina del canale,"
 " poi la guardo e scrivo l'invito per quel canale."
 
-#: wi-prompter.php:947
+#: wi-prompter.php:948
 msgid "Which version is running there — the free one or Premium?"
 msgstr "Quale versione gira lì — quella gratuita o Premium?"
 
-#: wi-prompter.php:661
+#: wi-prompter.php:662
 msgid ""
 "Which year is \"{value}\"? Without it I could put your webinar a year off."
 msgstr ""
 "A quale anno si riferisce \"{value}\"? Senza questa informazione potrei "
 "mettere il tuo webinar nell’anno sbagliato."
 
-#: wi-prompter.php:579
+#: wi-prompter.php:580
 msgid "Who are you writing for?"
 msgstr "Per chi stai scrivendo?"
 
@@ -2096,15 +2092,15 @@ msgstr "Per chi stai scrivendo?"
 msgid "Who is this webinar for?"
 msgstr "Per chi è questo webinar?"
 
-#: wi-prompter.php:575
+#: wi-prompter.php:576
 msgid "Who you are writing for"
 msgstr "Per chi stai scrivendo"
 
-#: wi-prompter.php:992
+#: wi-prompter.php:993
 msgid "Why are you leaving?"
 msgstr "Perché stai andando via?"
 
-#: wi-prompter.php:15023 wi-prompter.php:15024
+#: wi-prompter.php:15024 wi-prompter.php:15025
 msgid "WI Prompter"
 msgstr "WI Prompter"
 
@@ -2112,83 +2108,83 @@ msgstr "WI Prompter"
 msgid "WI Prompter · Version: 2.8.x · Text Domain: wi-prompter"
 msgstr "WI Prompter · Versione: 2.8.x · Text Domain: wi-prompter"
 
-#: wi-prompter.php:15061
+#: wi-prompter.php:15062
 msgid "WI Prompter — bot protection"
 msgstr "WI Prompter - protezione bot"
 
-#: wi-prompter.php:10989
+#: wi-prompter.php:10990
 msgid "WI Prompter: a visitor agreed to be contacted"
 msgstr "WI Prompter: un visitatore ha accettato di essere contattato"
 
-#: wi-prompter.php:808
+#: wi-prompter.php:809
 msgid "WordPress is there — WebinarIgnition is not yet"
 msgstr "WordPress c'è — WebinarIgnition ancora no"
 
-#: wi-prompter.php:787
+#: wi-prompter.php:788
 msgid "WordPress.com"
 msgstr "WordPress.com"
 
-#: wi-prompter.php:699
+#: wi-prompter.php:700
 msgid "Works for me"
 msgstr "Va bene per me"
 
-#: wi-prompter.php:1080 wi-prompter.php:5544 wi-prompter.php:12138
+#: wi-prompter.php:1081 wi-prompter.php:5545 wi-prompter.php:12139
 msgid "Write a short message first."
 msgstr "Scrivi prima un breve messaggio."
 
-#: wi-prompter.php:1008
+#: wi-prompter.php:1009
 msgid "Write my texts"
 msgstr "Scrivi i miei testi"
 
-#: wi-prompter.php:1240
+#: wi-prompter.php:1241
 msgid "Write the texts"
 msgstr "Scrivi i testi"
 
-#: wi-prompter.php:1068
+#: wi-prompter.php:1069
 msgid "Writing your text… about {n} seconds left"
 msgstr "Sto scrivendo il tuo testo… mancano circa {n} secondi"
 
-#: wi-prompter.php:908
+#: wi-prompter.php:909
 msgid "Yes, everything is there"
 msgstr "Sì, c’è tutto"
 
-#: wi-prompter.php:823
+#: wi-prompter.php:824
 msgid "Yes, I have WordPress"
 msgstr "Sì, ho WordPress"
 
-#: wi-prompter.php:944
+#: wi-prompter.php:945
 msgid "Yes, it is active"
 msgstr "Sì, è attivo"
 
-#: wi-prompter.php:954
+#: wi-prompter.php:955
 msgid "Yes, it is running"
 msgstr "Sì, è attiva"
 
-#: wi-prompter.php:1135
+#: wi-prompter.php:1136
 msgid "Yes, rewrite them"
 msgstr "Sì, riscrivili"
 
-#: wi-prompter.php:940
+#: wi-prompter.php:941
 msgid "Yes, the same one"
 msgstr "Sì, lo stesso"
 
-#: wi-prompter.php:958
+#: wi-prompter.php:959
 msgid "Yes, up to date"
 msgstr "Sì, aggiornato"
 
-#: wi-prompter.php:1130
+#: wi-prompter.php:1131
 msgid "Yes, use your wording"
 msgstr "Sì, usa la tua formulazione"
 
-#: wi-prompter.php:831
+#: wi-prompter.php:832
 msgid "Yes, WebinarIgnition is installed"
 msgstr "Sì, WebinarIgnition è installato"
 
-#: wi-prompter.php:1267
+#: wi-prompter.php:1268
 msgid "Yes, WebinarIgnition may also reach out to me by email about this."
 msgstr "Sì, WebinarIgnition può contattarmi anche via email a riguardo."
 
-#: wi-prompter.php:1002
+#: wi-prompter.php:1003
 msgid "You"
 msgstr "Tu"
 
@@ -2197,27 +2193,27 @@ msgstr "Tu"
 msgid "You are writing in %s — should the webinar be in %s, too?"
 msgstr "Stai scrivendo in %s — il webinar deve essere anche in %s?"
 
-#: wi-prompter.php:1094
+#: wi-prompter.php:1095
 msgid "You can finish the rest later on this page:"
 msgstr "Vuoi finire più tardi? Riapri lo strumento per i testi d'invito:"
 
-#: wi-prompter.php:1134
+#: wi-prompter.php:1135
 #, php-format
 msgid "You changed %1$s. Should I rewrite your finished texts with it?"
 msgstr ""
 "Hai cambiato %1$s. Vuoi che riscriva i testi finiti con questa modifica?"
 
-#: wi-prompter.php:1290
+#: wi-prompter.php:1291
 msgid "You picked this stage yourself. It will not change on its own anymore."
 msgstr "Hai scelto tu stesso/a questo livello. Ora non cambia più da solo."
 
-#: wi-prompter.php:1129
+#: wi-prompter.php:1130
 #, php-format
 msgid ""
 "You wrote the %1$s yourself, so it stays. I would put it like this: %2$s"
 msgstr "Hai scritto tu %1$s, quindi resta così. Io lo metterei così: %2$s"
 
-#: wi-prompter.php:1038
+#: wi-prompter.php:1039
 msgid ""
 "Your browser blocked automatic copying. Please select the text below and "
 "copy it manually."
@@ -2225,7 +2221,7 @@ msgstr ""
 "Il browser ha bloccato la copia automatica. Seleziona e copia manualmente il "
 "testo qui sotto."
 
-#: wi-prompter.php:723
+#: wi-prompter.php:724
 msgid ""
 "Your concept is ready, and you can go straight into building the webinar — "
 "further texts are then one button press away."
@@ -2233,11 +2229,11 @@ msgstr ""
 "Il tuo concept è pronto e puoi passare subito alla creazione del webinar. I "
 "testi successivi saranno disponibili con un solo clic."
 
-#: wi-prompter.php:1212
+#: wi-prompter.php:1213
 msgid "Your conversation from before is still here."
 msgstr "La tua conversazione di prima è ancora qui."
 
-#: wi-prompter.php:983
+#: wi-prompter.php:984
 msgid ""
 "Your finished invitation texts are safe in this browser for seven days. The "
 "only thing still missing is the step that makes them usable: hand them over "
@@ -2249,15 +2245,15 @@ msgstr ""
 "trasferiscili al tuo WebinarIgnition e in meno di un minuto diventeranno la "
 "tua pagina di registrazione, la tua email di conferma e la tua sala live."
 
-#: wi-prompter.php:1091
+#: wi-prompter.php:1092
 msgid "Your finished texts"
 msgstr "I tuoi testi finiti"
 
-#: wi-prompter.php:1041
+#: wi-prompter.php:1042
 msgid "Your own WordPress address (optional, stays only in your browser)"
 msgstr "Il tuo indirizzo WordPress (facoltativo, resta solo nel tuo browser)"
 
-#: wi-prompter.php:627
+#: wi-prompter.php:628
 msgid ""
 "Your page is in maintenance or construction mode right now — I cannot see it."
 " Please switch that off for a moment and check again."
@@ -2265,7 +2261,7 @@ msgstr ""
 "La tua pagina è in modalità manutenzione o costruzione — non posso vederla. "
 "Disattiva questa modalità per un momento e riprova."
 
-#: wi-prompter.php:626
+#: wi-prompter.php:627
 msgid ""
 "Your page is protected (password or login) — I cannot look inside. Please "
 "unlock it for a moment and check again."
@@ -2273,7 +2269,7 @@ msgstr ""
 "La tua pagina è protetta (password o login) — non posso accedervi. Sbloccalo "
 "per un momento e riprova."
 
-#: wi-prompter.php:759
+#: wi-prompter.php:760
 msgid ""
 "Your participants have already seen ten other webinars. What do you have "
 "that the others do not?"
@@ -2281,19 +2277,19 @@ msgstr ""
 "I tuoi partecipanti hanno già visto altri dieci webinar. Cosa offri tu che "
 "gli altri non hanno?"
 
-#: wi-prompter.php:712
+#: wi-prompter.php:713
 msgid "Your rating out of 10"
 msgstr "Il tuo voto su 10"
 
-#: wi-prompter.php:1072
+#: wi-prompter.php:1073
 msgid "Your text is being written… it will appear here shortly."
 msgstr "Il tuo testo è in fase di scrittura… apparirà qui a breve."
 
-#: wi-prompter.php:934
+#: wi-prompter.php:935
 msgid "Your texts arrived"
 msgstr "I tuoi testi sono arrivati"
 
-#: wi-prompter.php:867
+#: wi-prompter.php:868
 msgid ""
 "Your title and your invitation go straight into the assistant inside "
 "WebinarIgnition, so you do not type any of it a second time."
@@ -2301,9 +2297,20 @@ msgstr ""
 "Il titolo e l’invito vengono inseriti direttamente nell’assistente di "
 "WebinarIgnition, così non dovrai riscriverli."
 
-#: wi-prompter.php:1033
+#: wi-prompter.php:1034
 msgid "Your title and your invitations are ready."
 msgstr "Il tuo titolo e i tuoi inviti sono pronti."
+
+#. the first message in the chat. Address the host informally, the same way the rest of this surface does (German "du", Turkish "sen", French "tu"). Never switch to the formal form.
+#: wi-prompter.php:393
+msgid ""
+"Your webinar is good when a participant can do one thing afterwards that "
+"they could not do before. That one thing decides the title, the examples and "
+"the order. What should your participant be able to do?"
+msgstr ""
+"Il tuo webinar è efficace quando un partecipante può fare una cosa dopo che "
+"prima non poteva fare. Quella cosa decide il titolo, gli esempi e l'ordine. "
+"Cosa dovrebbe essere in grado di fare il tuo partecipante?"
 
 #: wi-prompter.php:337
 #, php-format
@@ -2316,7 +2323,7 @@ msgstr ""
 "persone dove sei tu, o per quelle della regione di lingua %1$s? Dimmi, così "
 "adatto esempi e tono."
 
-#: wi-prompter.php:997
+#: wi-prompter.php:998
 msgid ""
 "Your whole conversation goes with your feedback, so we can see what went "
 "wrong."
@@ -2324,26 +2331,54 @@ msgstr ""
 "Tutta la tua conversazione viene inviata con il tuo feedback, così possiamo "
 "capire cosa è andato storto."
 
-#: wi-prompter.php:875
+#: wi-prompter.php:876
 msgid "Your WordPress address"
 msgstr "Indirizzo WordPress"
 
-#: wi-prompter.php:1042
+#: wi-prompter.php:1043
 msgid "yourdomain.com"
 msgstr "tuodominio.it"
 
-#: wi-prompter.php:674
+#: wi-prompter.php:675
 msgid "YouTube"
 msgstr "YouTube"
 
-#: wi-prompter.php:639
+#: wi-prompter.php:640
 msgid "{field} changed to: {value}"
 msgstr "{field} cambiato in: {value}"
 
-#: wi-prompter.php:640
+#: wi-prompter.php:641
 msgid "{field} cleared"
 msgstr "{field} rimosso"
 
-#: wi-prompter.php:1216
+#: wi-prompter.php:1217
 msgid "{n} more questions, then I will write your texts."
 msgstr "Ancora {n} domande, poi scriverò i tuoi testi."
+
+msgid "The security check did not come back. Your click was not lost, try again in a moment."
+msgstr "Il controllo di sicurezza non ha risposto. Il tuo clic non è andato perso, riprova tra un momento."
+
+
+msgid "No connection right now. Your click was not lost, try again in a moment."
+msgstr "Al momento non c'è connessione. Il tuo clic non è andato perso, riprova tra un momento."
+
+
+msgid "The answer was unreadable. Your click was not lost, try again in a moment."
+msgstr "La risposta non era leggibile. Il tuo clic non è andato perso, riprova tra un momento."
+
+
+msgid "That did not go through. Your click was not lost, try again in a moment."
+msgstr "Non è andata a buon fine. Il tuo clic non è andato perso, riprova tra un momento."
+
+
+msgid "Waiting: this goes out as soon as the answer is here."
+msgstr "In attesa: parte appena arriva la risposta."
+
+
+msgid "Your title and your invitation are in place. Now one level deeper: every answer raises your barometer, and the texts sound more like you. Just tell it below — you can also dictate."
+msgstr "Il tuo titolo e la tua invitazione sono pronti. Ora un livello più in profondità: ogni risposta alza il tuo barometro e i testi suonano più come te. Scrivilo qui sotto, puoi anche dettarlo."
+
+
+msgid "I am ready — please ask me the first of the three questions."
+msgstr "Sono pronto, fammi la prima delle tre domande."
+

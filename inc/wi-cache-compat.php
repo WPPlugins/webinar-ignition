@@ -821,6 +821,164 @@ add_filter( 'default_option_jetpack_boost_ds_minify_js_excludes', 'wi_jetpack_bo
 // 9. Extra cache purge hooks — extends wi-asset-version.php via its action
 // ─────────────────────────────────────────────────────────────────────────────
 
+if ( ! function_exists( 'wi_grid_shortcode_page_ids' ) ) {
+	/**
+	 * Pages that show a webinar grid, so a saved campaign can purge them.
+	 *
+	 * Two sources: the overview page the plugin creates itself (`wi_grid_page_id`) and every
+	 * page whose content or builder data carries the `[wi_grid]` shortcode. The second list is
+	 * kept as a small index, written when a page is saved.
+	 *
+	 * Without this, a grid page kept its cached cards for the whole TTL after a date change:
+	 * wi_fresh_bump() purged registration and thank-you URLs only (measured 2026-12-05, the
+	 * grid page was not in wi_campaign_public_urls()).
+	 *
+	 * @return int[] Post ids, unique, without 0.
+	 */
+	function wi_grid_shortcode_page_ids() {
+		$ids = array();
+
+		$grid_page = (int) get_option( 'wi_grid_page_id', 0 );
+		if ( $grid_page > 0 ) {
+			$ids[] = $grid_page;
+		}
+
+		$indexed = get_option( 'wi_grid_shortcode_pages', array() );
+		if ( is_array( $indexed ) ) {
+			foreach ( $indexed as $post_id ) {
+				$ids[] = absint( $post_id );
+			}
+		}
+
+		return array_values( array_unique( array_filter( $ids ) ) );
+	}
+}
+
+if ( ! function_exists( 'wi_grid_shortcode_meta_keys' ) ) {
+	/**
+	 * Builder fields that may hold the grid shortcode instead of the post content.
+	 *
+	 * Elementor, Oxygen, Bricks and Beaver keep the page in post meta; a grid placed there is
+	 * invisible to a search of post_content alone.
+	 *
+	 * @return string[]
+	 */
+	function wi_grid_shortcode_meta_keys() {
+		/**
+		 * Meta keys scanned for the grid shortcode.
+		 *
+		 * @param string[] $keys Default builder keys.
+		 */
+		return (array) apply_filters(
+			'wi_grid_shortcode_meta_keys',
+			array(
+				'_elementor_data',
+				'ct_builder_shortcodes',
+				'ct_builder_json',
+				'_bricks_page_content_2',
+				'_fl_builder_data',
+				'_fl_builder_data_settings',
+			)
+		);
+	}
+}
+
+if ( ! function_exists( 'wi_grid_index_page' ) ) {
+	/**
+	 * Does this page show a grid? Content first, then the builder fields.
+	 *
+	 * @param int     $post_id Post id.
+	 * @param WP_Post $post    Post object.
+	 * @return bool
+	 */
+	function wi_grid_index_page( $post_id, $post = null ) {
+		if ( ! is_object( $post ) ) {
+			$post = get_post( $post_id );
+		}
+		if ( ! is_object( $post ) || 'page' !== $post->post_type ) {
+			return false;
+		}
+		if ( false !== strpos( (string) $post->post_content, 'wi_grid' ) ) {
+			return true;
+		}
+		foreach ( wi_grid_shortcode_meta_keys() as $key ) {
+			$value = get_post_meta( $post_id, $key, true );
+			if ( is_string( $value ) && false !== strpos( $value, 'wi_grid' ) ) {
+				return true;
+			}
+			if ( is_array( $value ) ) {
+				$encoded = (string) wp_json_encode( $value );
+				if ( false !== strpos( $encoded, 'wi_grid' ) ) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+}
+
+if ( ! function_exists( 'wi_grid_index_on_save' ) ) {
+	/**
+	 * Keep the grid-page index current when a page is saved.
+	 *
+	 * @param int     $post_id Post id.
+	 * @param WP_Post $post    Post object.
+	 * @return void
+	 */
+	function wi_grid_index_on_save( $post_id, $post = null ) {
+		if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) {
+			return;
+		}
+		if ( ! is_object( $post ) ) {
+			$post = get_post( $post_id );
+		}
+		if ( ! is_object( $post ) || 'page' !== $post->post_type ) {
+			return;
+		}
+		if ( 'publish' !== $post->post_status && 'private' !== $post->post_status ) {
+			return;
+		}
+
+		$index = get_option( 'wi_grid_shortcode_pages', array() );
+		$index = is_array( $index ) ? array_values( array_filter( array_map( 'absint', $index ) ) ) : array();
+		$has   = in_array( (int) $post_id, $index, true );
+
+		if ( wi_grid_index_page( $post_id, $post ) ) {
+			if ( ! $has ) {
+				$index[] = (int) $post_id;
+				update_option( 'wi_grid_shortcode_pages', array_values( array_unique( $index ) ), false );
+			}
+			return;
+		}
+
+		if ( $has ) {
+			$index = array_values( array_diff( $index, array( (int) $post_id ) ) );
+			update_option( 'wi_grid_shortcode_pages', $index, false );
+		}
+	}
+}
+add_action( 'save_post', 'wi_grid_index_on_save', 20, 2 );
+
+if ( ! function_exists( 'wi_grid_index_on_delete' ) ) {
+	/**
+	 * A deleted page leaves the index.
+	 *
+	 * @param int $post_id Post id.
+	 * @return void
+	 */
+	function wi_grid_index_on_delete( $post_id ) {
+		$index = get_option( 'wi_grid_shortcode_pages', array() );
+		if ( ! is_array( $index ) || empty( $index ) ) {
+			return;
+		}
+		$index = array_values( array_filter( array_map( 'absint', $index ) ) );
+		if ( in_array( (int) $post_id, $index, true ) ) {
+			update_option( 'wi_grid_shortcode_pages', array_values( array_diff( $index, array( (int) $post_id ) ) ), false );
+		}
+	}
+}
+add_action( 'delete_post', 'wi_grid_index_on_delete', 20, 1 );
+
 if ( ! function_exists( 'wi_campaign_public_urls' ) ) {
 	/**
 	 * The public URLs a campaign's participants open, for a per-URL cache purge.
@@ -879,6 +1037,18 @@ if ( ! function_exists( 'wi_campaign_public_urls' ) ) {
 			$permalink = get_permalink( $page_id );
 			if ( is_string( $permalink ) && '' !== $permalink ) {
 				$urls[] = $permalink;
+			}
+		}
+
+		// Grid pages: a card shows this campaign's date, time, state and button, so the grid page
+		// belongs to this campaign's purge set. Without it the card stayed as cached (measured
+		// 2026-12-05: the grid page was nowhere in this list).
+		if ( function_exists( 'wi_grid_shortcode_page_ids' ) ) {
+			foreach ( wi_grid_shortcode_page_ids() as $grid_id ) {
+				$permalink = get_permalink( $grid_id );
+				if ( is_string( $permalink ) && '' !== $permalink ) {
+					$urls[] = $permalink;
+				}
 			}
 		}
 

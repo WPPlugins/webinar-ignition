@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: WI Prompter 2.7.19\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-07-31 00:00+0000\n"
-"PO-Revision-Date: 2026-11-26 13:00+0000\n"
+"PO-Revision-Date: 2026-11-27 20:02+0000\n"
 "Last-Translator: \n"
 "Language-Team: WebinarIgnition\n"
 "Language: hu_HU\n"
@@ -17,15 +17,15 @@ msgstr ""
 "X-Loco-Template: languages/wi-prompter.pot\n"
 "X-Loco-Template-Mode: POT"
 
-#: wi-prompter.php:540
+#: wi-prompter.php:541
 msgid "(recognised from your device)"
 msgstr "(az eszközöd alapján felismerve)"
 
-#: wi-prompter.php:541
+#: wi-prompter.php:542
 msgid "(recognised from your text)"
 msgstr "(a szöveged alapján felismerve)"
 
-#: wi-prompter.php:871
+#: wi-prompter.php:872
 msgid "30 days of everything"
 msgstr "30 nap minden funkcióval"
 
@@ -45,7 +45,7 @@ msgstr ""
 "el WordPressbe egy kattintással, és kezd el azonnal meghívni a közönséged."
 "</p>"
 
-#: wi-prompter.php:1264
+#: wi-prompter.php:1265
 msgid ""
 "<ul><li>Answer your questions about WebinarIgnition.</li><li>Have topics and "
 "invitation texts written for you.</li><li>Help you with the technical "
@@ -55,7 +55,7 @@ msgstr ""
 "Témákat és meghívó szövegeket ír neked.</li><li>Segít a technikai WordPress "
 "beállításban — együtt a weboldaladdal.</li></ul>"
 
-#: wi-prompter.php:800
+#: wi-prompter.php:801
 msgid ""
 "A free test WordPress in seconds — no signup, ready right away. Enough to "
 "try WebinarIgnition with your texts."
@@ -64,7 +64,7 @@ msgstr ""
 "használható. Elég ahhoz, hogy kipróbáld a WebinarIgnitiont a saját "
 "szövegeiddel."
 
-#: wi-prompter.php:806
+#: wi-prompter.php:807
 msgid ""
 "A free test WordPress in seconds — no signup, WebinarIgnition already "
 "installed. It runs for a few days, but you can turn it into a permanent site "
@@ -74,11 +74,11 @@ msgstr ""
 "WebinarIgnition már telepítve. Néhány napig fut, de bármikor állandó oldallá "
 "alakíthatod."
 
-#: wi-prompter.php:665
+#: wi-prompter.php:666
 msgid "A friend"
 msgstr "Egy barát"
 
-#: wi-prompter.php:15068
+#: wi-prompter.php:15069
 msgid ""
 "A key is already set in wp-config.php for this site — it is used instead of "
 "the fields below, which stay disabled."
@@ -86,7 +86,7 @@ msgstr ""
 "Ehhez a webhelyhez már van kulcs beállítva a wp-config.php fájlban. Ez lesz "
 "használva az alábbi mezők helyett, amelyek így le vannak tiltva."
 
-#: wi-prompter.php:788
+#: wi-prompter.php:789
 msgid ""
 "A managed WordPress site. Create it here, then come back and paste its "
 "address above."
@@ -94,7 +94,7 @@ msgstr ""
 "Kezelt WordPress oldal. Hozd létre itt, majd térj vissza és illeszd be a "
 "címét fent."
 
-#: wi-prompter.php:793
+#: wi-prompter.php:794
 msgid ""
 "A managed, permanent WordPress site. Create it here, then come back and "
 "paste its address above."
@@ -102,12 +102,12 @@ msgstr ""
 "Kezelt, állandó WordPress oldal. Hozd létre itt, majd térj vissza és illeszd "
 "be a címét fent."
 
-#: wi-prompter.php:556
+#: wi-prompter.php:557
 msgid "A text of yours, so I can match your tone"
 msgstr "Egy saját szöveged, hogy eltaláljam a hangnemedet"
 
 #. 1: visitor email address, 2: webinar topic
-#: wi-prompter.php:10992
+#: wi-prompter.php:10993
 #, php-format
 msgid ""
 "A visitor of the invitation-text tool agreed to be contacted about "
@@ -122,32 +122,32 @@ msgstr ""
 "Az e-mail-címe: %1$s\n"
 "Téma: %2$s"
 
-#: wi-prompter.php:415
+#: wi-prompter.php:416
 msgid "Add a web address"
 msgstr "Webcím hozzáadása"
 
-#: wi-prompter.php:1113
+#: wi-prompter.php:1114
 msgid "Add another time"
 msgstr "Adj hozzá még egy időpontot"
 
-#: wi-prompter.php:1342 wi-prompter.php:1707
+#: wi-prompter.php:1343 wi-prompter.php:1708
 msgid "Afrikaans"
 msgstr "Afrikaans"
 
-#: wi-prompter.php:1310
+#: wi-prompter.php:1311
 #, php-format
 msgid "Agent %s"
 msgstr "Ügynök %s"
 
-#: wi-prompter.php:685
+#: wi-prompter.php:686
 msgid "All invitations at once"
 msgstr "Minden meghívó egyszerre"
 
-#: wi-prompter.php:874
+#: wi-prompter.php:875
 msgid "Already running WordPress with WebinarIgnition?"
 msgstr "Már használja a WordPress-t a WebinarIgnition-nel?"
 
-#: wi-prompter.php:736
+#: wi-prompter.php:737
 msgid ""
 "And the best part: you get 30 days of everything in WebinarIgnition — you "
 "have not touched a single technical setting and your webinar is still ready "
@@ -157,51 +157,51 @@ msgstr ""
 "technikai beállítást sem kellett megérintened, mégis azonnal kész a "
 "webináriumod."
 
-#: wi-prompter.php:678
+#: wi-prompter.php:679
 msgid "Another channel"
 msgstr "Másik csatorna"
 
-#: wi-prompter.php:995
+#: wi-prompter.php:996
 msgid "Another reason"
 msgstr "Még egy ok"
 
-#: wi-prompter.php:705
+#: wi-prompter.php:706
 msgid "Another text (a different sort)"
 msgstr "Egy másik típusú szöveg"
 
-#: wi-prompter.php:704
+#: wi-prompter.php:705
 msgid "Another text?"
 msgstr "Még egy szöveg?"
 
-#: wi-prompter.php:996
+#: wi-prompter.php:997
 msgid "Anything else you want to tell us (optional)"
 msgstr "Van még valami, amit el szeretnél mondani (opcionális)"
 
-#: wi-prompter.php:1708
+#: wi-prompter.php:1709
 msgid "Arabic"
 msgstr "Arab"
 
-#: wi-prompter.php:907
+#: wi-prompter.php:908
 msgid "Are your texts showing up over there now?"
 msgstr "Most már megjelennek ott a szövegeid?"
 
-#: wi-prompter.php:1003
+#: wi-prompter.php:1004
 msgid "Assistant"
 msgstr "Asszisztens"
 
-#: wi-prompter.php:445
+#: wi-prompter.php:446
 msgid "Attach a file"
 msgstr "Fájl csatolása"
 
-#: wi-prompter.php:444
+#: wi-prompter.php:445
 msgid "Attach a file — your offer, a description, slides or a spreadsheet"
 msgstr "Fájl csatolása – ajánlat, leírás, diák vagy táblázat"
 
-#: wi-prompter.php:436
+#: wi-prompter.php:437
 msgid "Attach a PDF (e.g. your offer or a description)"
 msgstr "Csatolj egy PDF-et (pl. az ajánlatodat vagy egy leírást)"
 
-#: wi-prompter.php:437
+#: wi-prompter.php:438
 msgid "Attach PDF"
 msgstr "PDF csatolása"
 
@@ -214,19 +214,19 @@ msgstr "Automatikus"
 msgid "Auto (%s)"
 msgstr "Automatikus (%s)"
 
-#: wi-prompter.php:1111
+#: wi-prompter.php:1112
 msgid "Automatically — a recording runs at set times"
 msgstr "Automatikusan — egy felvétel előre meghatározott időpontokban fut"
 
-#: wi-prompter.php:1285
+#: wi-prompter.php:1286
 msgid "Barometer:"
 msgstr "Barométer:"
 
-#: wi-prompter.php:1278
+#: wi-prompter.php:1279
 msgid "Barometer: How much do your texts already sound like you?"
 msgstr "Barométer: mennyire hangzanak már a szövegeid úgy, mint te?"
 
-#: wi-prompter.php:1286
+#: wi-prompter.php:1287
 msgid ""
 "Barometer: How much do your texts already sound like you? I estimate this "
 "automatically. If you see it differently, just pick a stage yourself. Then "
@@ -236,15 +236,15 @@ msgstr ""
 "becsülöm. Ha másként látod, válassz te magad egy szintet. Akkor a te "
 "ítéleted számít."
 
-#: wi-prompter.php:758
+#: wi-prompter.php:759
 msgid "Becomes the first line of your webinar script."
 msgstr "A webinárium szkript első sora lesz."
 
-#: wi-prompter.php:755
+#: wi-prompter.php:756
 msgid "Becomes the promise on your registration page."
 msgstr "Ez lesz az ígéret a regisztrációs oldalon."
 
-#: wi-prompter.php:761
+#: wi-prompter.php:762
 msgid "Becomes your argument on the page and in the offer."
 msgstr "Ez lesz az érved az oldalon és az ajánlatban."
 
@@ -252,27 +252,27 @@ msgstr "Ez lesz az érved az oldalon és az ajánlatban."
 msgid "Both"
 msgstr "Mindkettő"
 
-#: wi-prompter.php:1343 wi-prompter.php:1709
+#: wi-prompter.php:1344 wi-prompter.php:1710
 msgid "Bulgarian"
 msgstr "Bolgár"
 
-#: wi-prompter.php:1710
+#: wi-prompter.php:1711
 msgid "Catalan"
 msgstr "Katalán"
 
-#: wi-prompter.php:700
+#: wi-prompter.php:701
 msgid "Change it"
 msgstr "Módosítsd"
 
-#: wi-prompter.php:838
+#: wi-prompter.php:839
 msgid "Check"
 msgstr "Ellenőrzés"
 
-#: wi-prompter.php:839
+#: wi-prompter.php:840
 msgid "Checking your site …"
 msgstr "Oldalad ellenőrzése …"
 
-#: wi-prompter.php:1364 wi-prompter.php:1740
+#: wi-prompter.php:1365 wi-prompter.php:1741
 msgid "Chinese"
 msgstr "Kínai"
 
@@ -280,11 +280,11 @@ msgstr "Kínai"
 msgid "Client's topic"
 msgstr "Az ügyfél témája"
 
-#: wi-prompter.php:986
+#: wi-prompter.php:987
 msgid "Close this note"
 msgstr "Jegyzet bezárása"
 
-#: wi-prompter.php:15063
+#: wi-prompter.php:15064
 msgid ""
 "Cloudflare Turnstile checks each visitor once, invisibly, before their first "
 "message on this page. Without keys the page keeps working exactly as before, "
@@ -294,55 +294,55 @@ msgstr ""
 "első üzenet előtt ezen az oldalon. Kulcsok nélkül az oldal ugyanúgy működik "
 "tovább, csak szigorúbb üzenetküldési korláttal."
 
-#: wi-prompter.php:491
+#: wi-prompter.php:492
 msgid "Confirm all"
 msgstr "Mind megerősítése"
 
-#: wi-prompter.php:1171
+#: wi-prompter.php:1172
 msgid "Consent given – revoke anytime."
 msgstr "Hozzájárulás megadva – bármikor visszavonható."
 
-#: wi-prompter.php:1114 wi-prompter.php:1117
+#: wi-prompter.php:1115 wi-prompter.php:1118
 msgid "Continue"
 msgstr "Folytatás"
 
-#: wi-prompter.php:724
+#: wi-prompter.php:725
 msgid "Continue to building the webinar"
 msgstr "Folytatás a webinárium létrehozásához"
 
-#: wi-prompter.php:1037
+#: wi-prompter.php:1038
 msgid "Copied."
 msgstr "Másolva."
 
-#: wi-prompter.php:1036
+#: wi-prompter.php:1037
 msgid "Copy text"
 msgstr "Szöveg másolása"
 
-#: wi-prompter.php:851
+#: wi-prompter.php:852
 msgid "Correct the address"
 msgstr "Javítsd a címet"
 
-#: wi-prompter.php:403
+#: wi-prompter.php:404
 msgid "Create a new webinar"
 msgstr "Új webinárium létrehozása"
 
-#: wi-prompter.php:794
+#: wi-prompter.php:795
 msgid "Create your WordPress site"
 msgstr "Hozd létre a WordPress oldalad"
 
-#: wi-prompter.php:1350 wi-prompter.php:1721
+#: wi-prompter.php:1351 wi-prompter.php:1722
 msgid "Croatian"
 msgstr "Horvát"
 
-#: wi-prompter.php:1711
+#: wi-prompter.php:1712
 msgid "Czech"
 msgstr "Cseh"
 
-#: wi-prompter.php:1712
+#: wi-prompter.php:1713
 msgid "Danish"
 msgstr "Dán"
 
-#: wi-prompter.php:426
+#: wi-prompter.php:427
 msgid "Dictate"
 msgstr "Diktálás"
 
@@ -362,79 +362,79 @@ msgstr ""
 msgid "Dictation method and language"
 msgstr "Diktálási mód és nyelv"
 
-#: wi-prompter.php:822
+#: wi-prompter.php:823
 msgid "Do you already have a WordPress site?"
 msgstr "Már van WordPress oldalad?"
 
-#: wi-prompter.php:644
+#: wi-prompter.php:645
 msgid ""
 "Does not look like a date or time yet. That is fine, just checking with you."
 msgstr ""
 "Ez még nem néz ki dátumnak vagy időpontnak. Semmi baj, ez csak egy jelzés."
 
-#: wi-prompter.php:645
+#: wi-prompter.php:646
 msgid ""
 "Does not look like a number of minutes yet. That is fine, just checking with "
 "you."
 msgstr "Ez még nem néz ki perc számnak. Semmi baj, ez csak egy jelzés."
 
-#: wi-prompter.php:698
+#: wi-prompter.php:699
 msgid "Does this fit?"
 msgstr "Ez megfelel?"
 
-#: wi-prompter.php:840
+#: wi-prompter.php:841
 msgid "Done — check again"
 msgstr "Kész — ellenőrizd újra"
 
-#: wi-prompter.php:490
+#: wi-prompter.php:491
 msgid "Done — close this task"
 msgstr "Kész — zárd le ezt a feladatot"
 
-#: wi-prompter.php:825
+#: wi-prompter.php:826
 msgid "Done — I have WordPress now"
 msgstr "Kész — most már van WordPressem"
 
-#: wi-prompter.php:1015
+#: wi-prompter.php:1016
 msgid "Done. Your webinar now stands on content, too."
 msgstr "Kész. A webinárodnak most már tartalma is van."
 
-#: wi-prompter.php:812
+#: wi-prompter.php:813
 msgid "Download / activate WebinarIgnition"
 msgstr "Töltsd le / aktiváld a WebinarIgnitiont"
 
-#: wi-prompter.php:1356 wi-prompter.php:1728
+#: wi-prompter.php:1357 wi-prompter.php:1729
 msgid "Dutch"
 msgstr "Holland"
 
-#: wi-prompter.php:760
+#: wi-prompter.php:761
 msgid "e.g. 400 real cases from my own practice, no theory"
 msgstr "pl. 400 valós eset a saját praxisomból, elmélet nélkül"
 
-#: wi-prompter.php:757
+#: wi-prompter.php:758
 msgid "e.g. Everything you were taught about follow-ups is wrong."
 msgstr "pl. Minden, amit az utánkövetésekről tanítottak, téves."
 
-#: wi-prompter.php:754
+#: wi-prompter.php:755
 msgid "e.g. I finally sleep through the night again"
 msgstr "pl. Végre újra átaludtam az éjszakát"
 
-#: wi-prompter.php:395
+#: wi-prompter.php:396
 msgid "e.g. I want to show people how to finally sleep well again"
 msgstr "pl. Meg akarom mutatni az embereknek, hogyan aludjanak végre jól újra"
 
-#: wi-prompter.php:633
+#: wi-prompter.php:634
 msgid "Edit"
 msgstr "Szerkesztés"
 
-#: wi-prompter.php:1082
+#: wi-prompter.php:1083
 msgid "Email to send your texts to"
 msgstr "E-mail cím, ahová a szövegeidet küldjük"
 
-#: wi-prompter.php:1346 wi-prompter.php:1715
+#: wi-prompter.php:1347 wi-prompter.php:1716
 msgid "English"
 msgstr "Angol"
 
-#: wi-prompter.php:982
+#: wi-prompter.php:983
 msgid ""
 "Everything above is safe in this browser for seven days. What you would lose "
 "right now is the momentum: the finished title and your invitation texts are "
@@ -445,11 +445,11 @@ msgstr ""
 "elveszítenél, az a lendület: a kész cím és a meghívó szövegek csak percekre "
 "vannak, és nélkülük ez nem lesz olyan webinárium, amire regisztrálni lehet."
 
-#: wi-prompter.php:684
+#: wi-prompter.php:685
 msgid "Everything at once"
 msgstr "Minden egyszerre"
 
-#: wi-prompter.php:816
+#: wi-prompter.php:817
 msgid ""
 "Everything is ready. Connect this page to your WordPress and your texts go "
 "straight into the assistant there."
@@ -457,11 +457,11 @@ msgstr ""
 "Minden készen áll. Kapcsold össze ezt az oldalt a WordPresseddel, és a "
 "szövegeid közvetlenül az asszisztensbe kerülnek."
 
-#: wi-prompter.php:710
+#: wi-prompter.php:711
 msgid "Exactly right"
 msgstr "Pontosan így jó"
 
-#: wi-prompter.php:876
+#: wi-prompter.php:877
 msgid "example.com"
 msgstr "example.com"
 
@@ -469,27 +469,27 @@ msgstr "example.com"
 msgid "External"
 msgstr "Külső"
 
-#: wi-prompter.php:666
+#: wi-prompter.php:667
 msgid "Facebook"
 msgstr "Facebook"
 
-#: wi-prompter.php:447
+#: wi-prompter.php:448
 msgid "File read. The content is used for the chat."
 msgstr "A fájl beolvasva. A tartalom a chathez használható."
 
-#: wi-prompter.php:1239
+#: wi-prompter.php:1240
 msgid "Find a topic"
 msgstr "Találj témát"
 
-#: wi-prompter.php:1066
+#: wi-prompter.php:1067
 msgid "Finding good angles…"
 msgstr "Jó szögeket keresek…"
 
-#: wi-prompter.php:1717
+#: wi-prompter.php:1718
 msgid "Finnish"
 msgstr "Finn"
 
-#: wi-prompter.php:1200
+#: wi-prompter.php:1201
 msgid "Focus mode: only the two working columns"
 msgstr "Fókusz mód: csak a két munkakolonna"
 
@@ -497,55 +497,55 @@ msgstr "Fókusz mód: csak a két munkakolonna"
 msgid "For a client"
 msgstr "Egy ügyfélnek"
 
-#: wi-prompter.php:1292
+#: wi-prompter.php:1293
 msgid "Foundation"
 msgstr "Alap"
 
-#: wi-prompter.php:868
+#: wi-prompter.php:869
 msgid "Free access"
 msgstr "Ingyenes hozzáférés"
 
-#: wi-prompter.php:937
+#: wi-prompter.php:938
 msgid "Free or Premium"
 msgstr "Ingyenes vagy Premium"
 
-#: wi-prompter.php:1348 wi-prompter.php:1718
+#: wi-prompter.php:1349 wi-prompter.php:1719
 msgid "French"
 msgstr "Francia"
 
-#: wi-prompter.php:1344 wi-prompter.php:1713
+#: wi-prompter.php:1345 wi-prompter.php:1714
 msgid "German"
 msgstr "Német"
 
-#: wi-prompter.php:870
+#: wi-prompter.php:871
 msgid "Get free access"
 msgstr "Ingyenes hozzáférés igénylése"
 
-#: wi-prompter.php:15064
+#: wi-prompter.php:15065
 msgid "Get free keys from Cloudflare"
 msgstr "Ingyenes kulcsok beszerzése a Cloudflare-től"
 
-#: wi-prompter.php:414
+#: wi-prompter.php:415
 msgid "Give me a web address I can look at"
 msgstr "Adjon meg egy webcímet, amit megnézhetek"
 
-#: wi-prompter.php:858
+#: wi-prompter.php:859
 msgid "Golden buzzer"
 msgstr "Aranycsengő"
 
-#: wi-prompter.php:10971
+#: wi-prompter.php:10972
 msgid "Good luck with your webinar!"
 msgstr "Sok sikert a webinárodhoz!"
 
-#: wi-prompter.php:722
+#: wi-prompter.php:723
 msgid "Great — the text works."
 msgstr "Rendben. A szöveg megfelelő."
 
-#: wi-prompter.php:1345 wi-prompter.php:1714
+#: wi-prompter.php:1346 wi-prompter.php:1715
 msgid "Greek"
 msgstr "Görög"
 
-#: wi-prompter.php:927
+#: wi-prompter.php:928
 msgid ""
 "Has your licence run out? Then the paid version cannot update. Switch it off "
 "over there and activate the free WebinarIgnition instead: it is up to date "
@@ -557,28 +557,28 @@ msgstr ""
 "asszisztens is jár hozzá. A fizetős funkciók szünetelnek, amíg a licenc újra "
 "él, de az asszisztens és az átadás működik."
 
-#: wi-prompter.php:1719
+#: wi-prompter.php:1720
 msgid "Hebrew"
 msgstr "Héber"
 
-#: wi-prompter.php:1229
+#: wi-prompter.php:1230
 msgid "Helping women become more visible at work"
 msgstr "Segítünk a nőknek láthatóbbá válni a munkahelyükön"
 
-#: wi-prompter.php:1092
+#: wi-prompter.php:1093
 msgid "here are your finished texts for your webinar."
 msgstr "itt vannak a kész szövegeid a webinárodhoz."
 
-#: wi-prompter.php:418
+#: wi-prompter.php:419
 #, php-format
 msgid "Here is a page you can look at: %s"
 msgstr "Itt egy oldal, amit megnézhetsz: %s"
 
-#: wi-prompter.php:719
+#: wi-prompter.php:720
 msgid "Here is the reworked version. How does it read now?"
 msgstr "Itt az átdolgozott változat. Most hogyan hangzik?"
 
-#: wi-prompter.php:708
+#: wi-prompter.php:709
 msgid ""
 "Here is your invitation text. Reading it: how strongly does it speak to you, "
 "on a scale of 1 to 10?"
@@ -586,61 +586,61 @@ msgstr ""
 "Itt van a meghívó szöveged. Elolvasva: mennyire szólít meg, egy 1-től 10-ig "
 "terjedő skálán?"
 
-#: wi-prompter.php:10868
+#: wi-prompter.php:10869
 msgid "Hi,"
 msgstr "Szia,"
 
-#: wi-prompter.php:503
+#: wi-prompter.php:504
 msgid "Hide empty fields"
 msgstr "Üres mezők elrejtése"
 
-#: wi-prompter.php:966
+#: wi-prompter.php:967
 msgid "Hide the texts"
 msgstr "Szövegek elrejtése"
 
-#: wi-prompter.php:1349 wi-prompter.php:1720
+#: wi-prompter.php:1350 wi-prompter.php:1721
 msgid "Hindi"
 msgstr "Hindi"
 
-#: wi-prompter.php:1109
+#: wi-prompter.php:1110
 msgid "How should your webinar run?"
 msgstr "Hogyan fusson a webinárod?"
 
-#: wi-prompter.php:416
+#: wi-prompter.php:417
 msgid "https://…"
 msgstr "https://…"
 
-#: wi-prompter.php:1351 wi-prompter.php:1722
+#: wi-prompter.php:1352 wi-prompter.php:1723
 msgid "Hungarian"
 msgstr "Magyar"
 
-#: wi-prompter.php:1167
+#: wi-prompter.php:1168
 msgid "I agree that my anonymous conversation is used to improve the tool."
 msgstr ""
 "Beleegyezem, hogy az anonim beszélgetésemet felhasználják az eszköz "
 "fejlesztéséhez."
 
-#: wi-prompter.php:406
+#: wi-prompter.php:407
 msgid "I already have a webinar and want to make it better."
 msgstr "Már van webinárom, és szeretném jobbá tenni."
 
-#: wi-prompter.php:950
+#: wi-prompter.php:951
 msgid "I am not sure"
 msgstr "Nem vagyok benne biztos"
 
-#: wi-prompter.php:769
+#: wi-prompter.php:770
 msgid "I am ready — please ask me the first of the three bonus questions."
 msgstr "Készen állok — kérdezd meg tőlem az első három bónuszkérdés egyikét."
 
-#: wi-prompter.php:1226
+#: wi-prompter.php:1227
 msgid "I am writing your texts now…"
 msgstr "Most írom a szövegeidet…"
 
-#: wi-prompter.php:1225
+#: wi-prompter.php:1226
 msgid "I am writing your title and your first invitation now…"
 msgstr "Most írom a címedet és az első meghívódat…"
 
-#: wi-prompter.php:465
+#: wi-prompter.php:466
 msgid ""
 "I can look at PNG, JPEG, WebP and GIF pictures. Other picture formats do not "
 "work yet — a screenshot of it does."
@@ -648,12 +648,12 @@ msgstr ""
 "PNG, JPEG, WebP és GIF képeket tudok megnézni. Más képformátumok még nem "
 "működnek – egy képernyőkép viszont igen."
 
-#: wi-prompter.php:660
+#: wi-prompter.php:661
 msgid "I can see the time in \"{value}\", but not the day. Which day is it?"
 msgstr ""
 "A(z) \"{value}\" időpontot látom, de a napot nem. Melyik napról van szó?"
 
-#: wi-prompter.php:659
+#: wi-prompter.php:660
 msgid ""
 "I cannot read \"{value}\" as a date. When does it start? A day, a month, a "
 "year and the time."
@@ -661,7 +661,7 @@ msgstr ""
 "A(z) \"{value}\" nem értelmezhető dátumként. Mikor kezdődik? Nap, hónap, év "
 "és időpont szükséges."
 
-#: wi-prompter.php:457
+#: wi-prompter.php:458
 msgid ""
 "I cannot read pictures yet, only text. Please copy the text out of the "
 "picture into the chat — then it is in."
@@ -669,7 +669,7 @@ msgstr ""
 "Képeket még nem tudok olvasni, csak szöveget. Másold ki a képből a szöveget "
 "a chatbe – így bekerül."
 
-#: wi-prompter.php:448
+#: wi-prompter.php:449
 msgid ""
 "I cannot read this kind of file yet. These work: PDF, Word, PowerPoint, "
 "Excel, OpenDocument, CSV, plain text, Markdown, RTF and HTML."
@@ -677,7 +677,7 @@ msgstr ""
 "Ezt a fájltípust még nem tudom olvasni. Ezek működnek: PDF, Word, PowerPoint,"
 " Excel, OpenDocument, CSV, sima szöveg, Markdown, RTF és HTML."
 
-#: wi-prompter.php:608
+#: wi-prompter.php:609
 msgid ""
 "I cannot see your site from here. That is normal for internal sites, and "
 "your link still works."
@@ -685,7 +685,7 @@ msgstr ""
 "Innen nem látom az oldaladat. Ez belső oldalaknál normális, a linked ettől "
 "még működik."
 
-#: wi-prompter.php:606
+#: wi-prompter.php:607
 msgid ""
 "I could not tell for sure from here that it is WordPress. That happens, for "
 "example, behind a bot or protection screen. If it is WordPress, we just "
@@ -694,7 +694,7 @@ msgstr ""
 "Innen nem tudtam biztosan megállapítani, hogy WordPress-e. Ez előfordulhat "
 "például egy bot vagy védelmi képernyő mögött. Ha WordPress, folytatjuk."
 
-#: wi-prompter.php:850
+#: wi-prompter.php:851
 msgid ""
 "I could not tell for sure whether WordPress is behind {url}. That can happen "
 "behind a bot or protection screen. If it is WordPress, we just carry on."
@@ -702,7 +702,7 @@ msgstr ""
 "Nem tudtam biztosan megállapítani, hogy a {url} mögött WordPress van-e. Ez "
 "előfordulhat egy bot vagy védelmi képernyő mögött. Ha WordPress, folytatjuk."
 
-#: wi-prompter.php:1289
+#: wi-prompter.php:1290
 msgid ""
 "I estimate this automatically. If you see it differently, just pick a stage "
 "yourself. Then your judgment counts."
@@ -710,38 +710,38 @@ msgstr ""
 "Ezt automatikusan becslem. Ha másképp látod, egyszerűen válassz magad egy "
 "szintet. Akkor a te megítélésed számít."
 
-#: wi-prompter.php:411
+#: wi-prompter.php:412
 msgid ""
 "I have no idea which webinar I should run. Please ask me a few questions."
 msgstr ""
 "Nem tudom, melyik webinárt indítsam. Kérlek, tegyél fel néhány kérdést."
 
-#: wi-prompter.php:410
+#: wi-prompter.php:411
 msgid "I have no idea which webinar to run"
 msgstr "Nem tudom, melyik webinárt indítsam"
 
-#: wi-prompter.php:852
+#: wi-prompter.php:853
 msgid "I need a site first"
 msgstr "Először szükségem van egy oldalra"
 
-#: wi-prompter.php:9949 wi-prompter.php:12481
+#: wi-prompter.php:9950 wi-prompter.php:12482
 msgid ""
 "I no longer have the earlier text in front of me. Please create it once more."
 msgstr "Már nincs előttem a korábbi szöveg. Kérlek, hozd létre újra."
 
-#: wi-prompter.php:956
+#: wi-prompter.php:957
 msgid "I use the free version"
 msgstr "Az ingyenes verziót használom"
 
-#: wi-prompter.php:405
+#: wi-prompter.php:406
 msgid "I want to create a new webinar."
 msgstr "Új webinárt szeretnék létrehozni."
 
-#: wi-prompter.php:1261
+#: wi-prompter.php:1262
 msgid "I want to implement my webinar technically in WordPress."
 msgstr "Technikailag WordPressben szeretném megvalósítani a webináromat."
 
-#: wi-prompter.php:1256
+#: wi-prompter.php:1257
 msgid "I wrote it below"
 msgstr "Lent leírtam"
 
@@ -749,12 +749,12 @@ msgstr "Lent leírtam"
 msgid "I'm listening. When you stop, I'll write everything down."
 msgstr "Figyelek. Amikor abbahagyod, mindent lejegyzetelek."
 
-#: wi-prompter.php:921
+#: wi-prompter.php:922
 msgid ""
 "If something is missing over there or looks unclear, just come back here."
 msgstr "Ha ott valami hiányzik vagy nem egyértelmű, csak gyere vissza ide."
 
-#: wi-prompter.php:15066
+#: wi-prompter.php:15067
 msgid ""
 "If the check itself cannot be reached, messages still go through — it never "
 "locks out real visitors, it only stops answering bots."
@@ -762,19 +762,19 @@ msgstr ""
 "Ha maga az ellenőrzés nem elérhető, az üzenetek akkor is átmennek. Soha nem "
 "zárja ki a valódi látogatókat, csak a botokat állítja meg."
 
-#: wi-prompter.php:404
+#: wi-prompter.php:405
 msgid "Improve one I already have"
 msgstr "Már meglévő fejlesztése"
 
-#: wi-prompter.php:1352 wi-prompter.php:1723
+#: wi-prompter.php:1353 wi-prompter.php:1724
 msgid "Indonesian"
 msgstr "Indonéz"
 
-#: wi-prompter.php:671
+#: wi-prompter.php:672
 msgid "Instagram"
 msgstr "Instagram"
 
-#: wi-prompter.php:814
+#: wi-prompter.php:815
 msgid ""
 "Install and activate it there, then paste the address above again — we take "
 "it from there."
@@ -782,7 +782,7 @@ msgstr ""
 "Telepítsd és aktiváld ott, majd másold be újra a fenti címet — innen "
 "folytatjuk."
 
-#: wi-prompter.php:809
+#: wi-prompter.php:810
 msgid ""
 "Install the free WebinarIgnition plugin there, activate it, and come back. "
 "Your texts stay here in the meantime."
@@ -790,11 +790,11 @@ msgstr ""
 "Telepítsd és aktiváld ott az ingyenes WebinarIgnition bővítményt, majd térj "
 "vissza. A szövegeid itt maradnak közben."
 
-#: wi-prompter.php:1051
+#: wi-prompter.php:1052
 msgid "Install WebinarIgnition in your WordPress"
 msgstr "Telepítsd a WebinarIgnitiont a WordPressedbe"
 
-#: wi-prompter.php:813
+#: wi-prompter.php:814
 msgid ""
 "Installed it? Paste the address above again — we connect and send your "
 "webinar over."
@@ -802,43 +802,43 @@ msgstr ""
 "Telepítetted? Másold be újra a fenti címet — csatlakozunk és átküldjük a "
 "webinárodat."
 
-#: wi-prompter.php:1197
+#: wi-prompter.php:1198
 msgid "Interface language"
 msgstr "Felület nyelve"
 
-#: wi-prompter.php:581
+#: wi-prompter.php:582
 msgid "Invented"
 msgstr "Kitalált"
 
-#: wi-prompter.php:495
+#: wi-prompter.php:496
 msgid "Invitation texts"
 msgstr "Meghívó szövegek"
 
-#: wi-prompter.php:923
+#: wi-prompter.php:924
 msgid "Is the address in the field the same WordPress you have open?"
 msgstr "A mezőben lévő cím ugyanaz a WordPress, amit most is megnyitottál?"
 
-#: wi-prompter.php:943
+#: wi-prompter.php:944
 msgid "Is WebinarIgnition active there?"
 msgstr "Aktív ott a WebinarIgnition?"
 
-#: wi-prompter.php:830
+#: wi-prompter.php:831
 msgid "Is WebinarIgnition already installed on it?"
 msgstr "WebinarIgnition már telepítve van rajta?"
 
-#: wi-prompter.php:957
+#: wi-prompter.php:958
 msgid "Is WebinarIgnition there up to date?"
 msgstr "Naprakész ott a WebinarIgnition?"
 
-#: wi-prompter.php:953
+#: wi-prompter.php:954
 msgid "Is your licence still running?"
 msgstr "Érvényes még a licenced?"
 
-#: wi-prompter.php:993
+#: wi-prompter.php:994
 msgid "It is not getting anywhere"
 msgstr "Nem jut előrébb"
 
-#: wi-prompter.php:857
+#: wi-prompter.php:858
 msgid "It is WordPress — carry on with this site"
 msgstr "WordPress van — folytasd ezen az oldalon"
 
@@ -851,41 +851,41 @@ msgstr ""
 "Egyszerre csak egy nyelvet figyel. Az automatikus mód a böngésződ nyelvét, "
 "vagy a legközelebbit használja. Ez nem változtatja meg az oldal nyelvét."
 
-#: wi-prompter.php:994
+#: wi-prompter.php:995
 msgid "It takes too long"
 msgstr "Túl sokáig tart"
 
-#: wi-prompter.php:1353 wi-prompter.php:1724
+#: wi-prompter.php:1354 wi-prompter.php:1725
 msgid "Italian"
 msgstr "Olasz"
 
-#: wi-prompter.php:1354 wi-prompter.php:1725
+#: wi-prompter.php:1355 wi-prompter.php:1726
 msgid "Japanese"
 msgstr "Japán"
 
-#: wi-prompter.php:1204
+#: wi-prompter.php:1205
 msgid "Jump to the newest message"
 msgstr "Ugrás a legújabb üzenethez"
 
-#: wi-prompter.php:1220
+#: wi-prompter.php:1221
 msgid "Just a few more questions, then I will write your texts."
 msgstr "Még néhány kérdés, aztán megírom a szövegeidet."
 
-#: wi-prompter.php:1093
+#: wi-prompter.php:1094
 msgid "Just copy each text into your mail program, your message, or Facebook."
 msgstr ""
 "Csak illeszd be az egyes szövegeket a levelezőprogramodba, üzenetedbe vagy a "
 "Facebookra."
 
-#: wi-prompter.php:1009
+#: wi-prompter.php:1010
 msgid "Just one type"
 msgstr "Csak egy fajta"
 
-#: wi-prompter.php:984
+#: wi-prompter.php:985
 msgid "Keep going"
 msgstr "Folytatás"
 
-#: wi-prompter.php:1726
+#: wi-prompter.php:1727
 msgid "Korean"
 msgstr "Koreai"
 
@@ -893,31 +893,31 @@ msgstr "Koreai"
 msgid "Language of the webinar"
 msgstr "A webinár nyelve"
 
-#: wi-prompter.php:985
+#: wi-prompter.php:986
 msgid "Leave anyway"
 msgstr "Mégis kilépek"
 
-#: wi-prompter.php:1201
+#: wi-prompter.php:1202
 msgid "Leave focus mode"
 msgstr "Kilépés fókusz módból"
 
-#: wi-prompter.php:1291
+#: wi-prompter.php:1292
 msgid "Let it estimate automatically again"
 msgstr "Becsültesd meg újra automatikusan"
 
-#: wi-prompter.php:938
+#: wi-prompter.php:939
 msgid "Licence is running"
 msgstr "A licenc érvényes"
 
-#: wi-prompter.php:672
+#: wi-prompter.php:673
 msgid "LinkedIn"
 msgstr "LinkedIn"
 
-#: wi-prompter.php:664
+#: wi-prompter.php:665
 msgid "List"
 msgstr "Lista"
 
-#: wi-prompter.php:1110
+#: wi-prompter.php:1111
 msgid "Live — I present at a set time"
 msgstr "Élő — meghatározott időpontban tartom"
 
@@ -929,7 +929,7 @@ msgstr "Beszédmodell betöltése (egyszeri letöltés)…"
 msgid "Local"
 msgstr "Helyi"
 
-#: wi-prompter.php:1044
+#: wi-prompter.php:1045
 msgid ""
 "Log into your own WordPress, go to Plugins, and search for WebinarIgnition. "
 "It is free."
@@ -937,23 +937,23 @@ msgstr ""
 "Jelentkezz be a saját WordPressedbe, menj a Bővítmények menübe, és keresd "
 "meg a WebinarIgnitiont. Ingyenes."
 
-#: wi-prompter.php:782
+#: wi-prompter.php:783
 msgid "Look at the plans"
 msgstr "Tervek megtekintése"
 
-#: wi-prompter.php:1258
+#: wi-prompter.php:1259
 msgid "Looking for current topics…"
 msgstr "Aktuális témák keresése…"
 
-#: wi-prompter.php:429
+#: wi-prompter.php:430
 msgid "Mic off"
 msgstr "Mikrofon ki"
 
-#: wi-prompter.php:430
+#: wi-prompter.php:431
 msgid "Mic on"
 msgstr "Mikrofon be"
 
-#: wi-prompter.php:1230
+#: wi-prompter.php:1231
 msgid "Moving abroad to Panama"
 msgstr "Kiköltözés Panamába"
 
@@ -961,15 +961,15 @@ msgstr "Kiköltözés Panamába"
 msgid "My own topic"
 msgstr "Saját téma"
 
-#: wi-prompter.php:1096
+#: wi-prompter.php:1097
 msgid "No connection. Please try again in a moment."
 msgstr "Nincs kapcsolat. Próbáld újra egy pillanat múlva."
 
-#: wi-prompter.php:1065
+#: wi-prompter.php:1066
 msgid "No particular angle"
 msgstr "Nincs külön szempont"
 
-#: wi-prompter.php:15002
+#: wi-prompter.php:15003
 msgid ""
 "No readable text was found in this file. If it only holds pictures, or is "
 "password protected, please paste the text into the chat instead."
@@ -977,65 +977,65 @@ msgstr ""
 "Nem található olvasható szöveg ebben a fájlban. Ha csak képeket tartalmaz, "
 "vagy jelszóval védett, másold be a szöveget a chatbe."
 
-#: wi-prompter.php:15001
+#: wi-prompter.php:15002
 msgid ""
 "No text could be read from this PDF (e.g. because it is a scanned image)."
 msgstr ""
 "Ebből a PDF-ből nem sikerült szöveget kiolvasni (pl. mert beszkennelt kép)."
 
-#: wi-prompter.php:780
+#: wi-prompter.php:781
 msgid "No WordPress site yet?"
 msgstr "Még nincs WordPress oldal?"
 
-#: wi-prompter.php:785
+#: wi-prompter.php:786
 msgid "No WordPress yet — get a site first"
 msgstr "Még nincs WordPress — először szerezz egy oldalt"
 
-#: wi-prompter.php:707
+#: wi-prompter.php:708
 msgid "No — continue to the website"
 msgstr "Nem — folytatás a weboldalon"
 
-#: wi-prompter.php:706
+#: wi-prompter.php:707
 msgid "No — send it by email"
 msgstr "Nem — küldd el e-mailben"
 
-#: wi-prompter.php:941
+#: wi-prompter.php:942
 msgid "No, a different one"
 msgstr "Nem, egy másik"
 
-#: wi-prompter.php:959
+#: wi-prompter.php:960
 msgid "No, an older version"
 msgstr "Nem, egy régebbi verzió"
 
-#: wi-prompter.php:824
+#: wi-prompter.php:825
 msgid "No, I need one first"
 msgstr "Nem, először szükségem van egyre"
 
-#: wi-prompter.php:955
+#: wi-prompter.php:956
 msgid "No, it has run out"
 msgstr "Nem, lejárt"
 
-#: wi-prompter.php:1131
+#: wi-prompter.php:1132
 msgid "No, keep mine"
 msgstr "Nem, marad az enyém"
 
-#: wi-prompter.php:945
+#: wi-prompter.php:946
 msgid "No, not (or no longer) active"
 msgstr "Nem, nem (vagy már nem) aktív"
 
-#: wi-prompter.php:832
+#: wi-prompter.php:833
 msgid "No, not yet"
 msgstr "Még nem"
 
-#: wi-prompter.php:909
+#: wi-prompter.php:910
 msgid "No, nothing arrived"
 msgstr "Nem, semmi nem érkezett"
 
-#: wi-prompter.php:1355 wi-prompter.php:1727
+#: wi-prompter.php:1356 wi-prompter.php:1728
 msgid "Norwegian"
 msgstr "Norvég"
 
-#: wi-prompter.php:1136
+#: wi-prompter.php:1137
 msgid "Not now"
 msgstr "Most nem"
 
@@ -1047,11 +1047,11 @@ msgstr "még nincs beállítva"
 msgid "Not turned on yet — waiting for spam protection to be finished."
 msgstr "Még nincs bekapcsolva, a spamvédelem befejezésére vár."
 
-#: wi-prompter.php:709
+#: wi-prompter.php:710
 msgid "Not yet"
 msgstr "Még nem"
 
-#: wi-prompter.php:762
+#: wi-prompter.php:763
 msgid "Noted, it is on the right."
 msgstr "Feljegyezve, a jobb oldalon van."
 
@@ -1060,39 +1060,39 @@ msgstr "Feljegyezve, a jobb oldalon van."
 msgid "Noted, your webinar will be in %s. Tell me if you want a different one."
 msgstr "Feljegyezve, a webináriumod nyelve: %s. Jelezz, ha másikat szeretnél."
 
-#: wi-prompter.php:481
+#: wi-prompter.php:482
 msgid "Noted:"
 msgstr "Megjegyezve:"
 
-#: wi-prompter.php:913
+#: wi-prompter.php:914
 msgid "One moment — I am checking whether your texts have arrived over there."
 msgstr "Egy pillanat — ellenőrzöm, megérkeztek-e a szövegeid oda."
 
-#: wi-prompter.php:1060
+#: wi-prompter.php:1061
 msgid "One moment …"
 msgstr "Egy pillanat …"
 
-#: wi-prompter.php:1053
+#: wi-prompter.php:1054
 msgid "One moment, preparing your handover …"
 msgstr "Egy pillanat, előkészítem az átadást …"
 
-#: wi-prompter.php:979
+#: wi-prompter.php:980
 msgid "One moment, you are close"
 msgstr "Egy pillanat, már közel vagy"
 
-#: wi-prompter.php:716
+#: wi-prompter.php:717
 msgid "One sentence is enough …"
 msgstr "Egy mondat is elég …"
 
-#: wi-prompter.php:423
+#: wi-prompter.php:424
 msgid "One step back"
 msgstr "Egy lépést vissza"
 
-#: wi-prompter.php:877
+#: wi-prompter.php:878
 msgid "Open in my WordPress"
 msgstr "Megnyitás a WordPress-ben"
 
-#: wi-prompter.php:10963
+#: wi-prompter.php:10964
 msgid ""
 "Open that link while logged into your WordPress as an administrator. Your "
 "title, your texts and everything you told us land in the WebinarIgnition "
@@ -1104,15 +1104,15 @@ msgstr ""
 "bekerül a WebinarIgnition asszisztensébe. A link 7 napig él, többször is "
 "használható, így előbb is telepítheted a WebinarIgnitiont."
 
-#: wi-prompter.php:962
+#: wi-prompter.php:963
 msgid "Open the link again"
 msgstr "Hivatkozás újra megnyitása"
 
-#: wi-prompter.php:928
+#: wi-prompter.php:929
 msgid "Open the plugin page over there"
 msgstr "Nyisd meg ott a bővítményoldalt"
 
-#: wi-prompter.php:946
+#: wi-prompter.php:947
 msgid ""
 "Open the plugin page there, activate WebinarIgnition, and then open the link "
 "again below."
@@ -1120,7 +1120,7 @@ msgstr ""
 "Nyisd meg ott a beépülő oldalt, aktiváld a WebinarIgnitiont, majd nyisd meg "
 "újra a lenti hivatkozást."
 
-#: wi-prompter.php:1043
+#: wi-prompter.php:1044
 msgid "Open WebinarIgnition in your own WordPress"
 msgstr "Nyisd meg a WebinarIgnitiont a saját WordPressedben"
 
@@ -1128,19 +1128,19 @@ msgstr "Nyisd meg a WebinarIgnitiont a saját WordPressedben"
 msgid "OpenAI Realtime"
 msgstr "OpenAI valós idejű"
 
-#: wi-prompter.php:1064
+#: wi-prompter.php:1065
 msgid "Optional: give your invitation a direction"
 msgstr "Opcionális: adj irányt a meghívódnak"
 
-#: wi-prompter.php:439
+#: wi-prompter.php:440
 msgid "PDF read. The content is used for the chat."
 msgstr "PDF beolvasva. A tartalom a beszélgetéshez használjuk fel."
 
-#: wi-prompter.php:914
+#: wi-prompter.php:915
 msgid "Perfect. Carry on right there, your texts are waiting."
 msgstr "Tökéletes. Folytasd ott, a szövegeid már várnak."
 
-#: wi-prompter.php:920
+#: wi-prompter.php:921
 msgid ""
 "Perfect. Everything important from our conversation is now sitting over "
 "there, and you can carry straight on from that screen."
@@ -1148,7 +1148,7 @@ msgstr ""
 "Tökéletes. Minden fontos információ átkerült oda, és ugyanonnan folytathatod "
 "a munkát."
 
-#: wi-prompter.php:751
+#: wi-prompter.php:752
 msgid ""
 "Perfect. Your title and your invitation are done. Three more answers and "
 "your webinar beats every other one in that inbox. Just answer below — tell "
@@ -1158,7 +1158,7 @@ msgstr ""
 "minden másnál jobb lesz a postaládában. Csak válaszolj lent — szabadon, akár "
 "diktálhatsz is. Itt semmi nem kötelező."
 
-#: wi-prompter.php:752
+#: wi-prompter.php:753
 msgid ""
 "Perfect. Your title and your invitation are done. Three more answers and "
 "your webinar beats every other one in that inbox. Leave a field empty if "
@@ -1168,11 +1168,11 @@ msgstr ""
 "kiemelkedik a többi közül. Ha nem jut eszedbe semmi, hagyd üresen a mezőt, "
 "semmi sem kötelező."
 
-#: wi-prompter.php:1294
+#: wi-prompter.php:1295
 msgid "Personal"
 msgstr "Személyes"
 
-#: wi-prompter.php:462
+#: wi-prompter.php:463
 msgid ""
 "Picture attached. It goes with your next message — once, not with every one "
 "after."
@@ -1180,55 +1180,55 @@ msgstr ""
 "Kép csatolva. A következő üzenethez tartozik – egyszer, nem minden "
 "továbbihoz."
 
-#: wi-prompter.php:440
+#: wi-prompter.php:441
 msgid "Please attach only a PDF file."
 msgstr "Kérjük, csak PDF-fájlt csatolj."
 
-#: wi-prompter.php:1172
+#: wi-prompter.php:1173
 msgid "Please check the box above, then we can get started."
 msgstr "Kérjük, pipáld ki a fenti négyzetet, akkor kezdhetünk."
 
-#: wi-prompter.php:1081
+#: wi-prompter.php:1082
 msgid "Please enter a valid email address to receive your texts."
 msgstr "Adj meg egy érvényes e-mail címet, hogy elküldhessük a szövegeidet."
 
-#: wi-prompter.php:10750
+#: wi-prompter.php:10751
 msgid "Please provide a valid email address."
 msgstr "Kérjük, adj meg érvényes e-mail-címet."
 
-#: wi-prompter.php:1357 wi-prompter.php:1729
+#: wi-prompter.php:1358 wi-prompter.php:1730
 msgid "Polish"
 msgstr "Lengyel"
 
-#: wi-prompter.php:1358 wi-prompter.php:1730
+#: wi-prompter.php:1359 wi-prompter.php:1731
 msgid "Portuguese"
 msgstr "Portugál"
 
-#: wi-prompter.php:949
+#: wi-prompter.php:950
 msgid "Premium"
 msgstr "Premium"
 
-#: wi-prompter.php:887
+#: wi-prompter.php:888
 msgid "Preparing the handover …"
 msgstr "Átadás előkészítése …"
 
-#: wi-prompter.php:1302
+#: wi-prompter.php:1303
 msgid "Quote"
 msgstr "Idézet"
 
-#: wi-prompter.php:446
+#: wi-prompter.php:447
 msgid "Reading the file …"
 msgstr "Fájl olvasása …"
 
-#: wi-prompter.php:438
+#: wi-prompter.php:439
 msgid "Reading the PDF …"
 msgstr "PDF olvasása …"
 
-#: wi-prompter.php:1007
+#: wi-prompter.php:1008
 msgid "Ready? Then I will write it now."
 msgstr "Kész vagy? Akkor most megírom."
 
-#: wi-prompter.php:580
+#: wi-prompter.php:581
 msgid "Real customer"
 msgstr "Valódi ügyfél"
 
@@ -1236,90 +1236,90 @@ msgstr "Valódi ügyfél"
 msgid "Record, then write it down"
 msgstr "Először mondja, majd írja le"
 
-#: wi-prompter.php:1145
+#: wi-prompter.php:1146
 msgid "Reload page"
 msgstr "Oldal újratöltése"
 
-#: wi-prompter.php:471
+#: wi-prompter.php:472
 msgid "Remove this picture"
 msgstr "Kép eltávolítása"
 
-#: wi-prompter.php:717
+#: wi-prompter.php:718
 msgid "Rework this text"
 msgstr "Szöveg átdolgozása"
 
-#: wi-prompter.php:1359 wi-prompter.php:1731
+#: wi-prompter.php:1360 wi-prompter.php:1732
 msgid "Romanian"
 msgstr "Román"
 
-#: wi-prompter.php:1360 wi-prompter.php:1732
+#: wi-prompter.php:1361 wi-prompter.php:1733
 msgid "Russian"
 msgstr "Orosz"
 
-#: wi-prompter.php:980
+#: wi-prompter.php:981
 msgid "See what is already yours — your webinar is closer than it looks:"
 msgstr "Nézze meg, mi már az Öné – a webináriuma közelebb van, mint gondolja:"
 
-#: wi-prompter.php:1055
+#: wi-prompter.php:1056
 msgid "Send"
 msgstr "Küldés"
 
-#: wi-prompter.php:998
+#: wi-prompter.php:999
 msgid "Send feedback"
 msgstr "Visszajelzés küldése"
 
-#: wi-prompter.php:1083
+#: wi-prompter.php:1084
 msgid "Send it all to me"
 msgstr "Küldd el nekem az egészet"
 
-#: wi-prompter.php:999
+#: wi-prompter.php:1000
 msgid "Sending your feedback…"
 msgstr "Visszajelzés küldése folyamatban…"
 
-#: wi-prompter.php:1241
+#: wi-prompter.php:1242
 msgid "Set it up technically"
 msgstr "Műszaki beállítás"
 
-#: wi-prompter.php:734
+#: wi-prompter.php:735
 msgid "Should the rest also sound like you?"
 msgstr "A többi is úgy hangozzon, mint Ön?"
 
-#: wi-prompter.php:502
+#: wi-prompter.php:503
 msgid "Show all"
 msgstr "Összes megjelenítése"
 
-#: wi-prompter.php:498
+#: wi-prompter.php:499
 msgid "Show all fields"
 msgstr "Összes mező megjelenítése"
 
-#: wi-prompter.php:967
+#: wi-prompter.php:968
 msgid "Show the texts"
 msgstr "Szövegek megjelenítése"
 
-#: wi-prompter.php:869
+#: wi-prompter.php:870
 msgid "Sign up, install WebinarIgnition, and keep going. No payment details."
 msgstr ""
 "Regisztráljon, telepítse a WebinarIgnitiont, és folytassa. Nincs szükség "
 "fizetési adatokra."
 
-#: wi-prompter.php:1733
+#: wi-prompter.php:1734
 msgid "Slovak"
 msgstr "Szlovák"
 
-#: wi-prompter.php:6129 wi-prompter.php:12272
+#: wi-prompter.php:6130 wi-prompter.php:12273
 msgid ""
 "Sorry, that reply did not come through cleanly. Could you say that once more?"
 msgstr "Sajnos ez nem érkezett meg tisztán. El tudnád mondani még egyszer?"
 
-#: wi-prompter.php:1295
+#: wi-prompter.php:1296
 msgid "Sounds like you"
 msgstr "Rád hasonlít"
 
-#: wi-prompter.php:1347 wi-prompter.php:1716
+#: wi-prompter.php:1348 wi-prompter.php:1717
 msgid "Spanish"
 msgstr "Spanyol"
 
-#: wi-prompter.php:425
+#: wi-prompter.php:426
 msgid "Speak. Your text stays as it is. What you say gets added."
 msgstr ""
 "Beszélj. A szöveged megmarad úgy, ahogy van. Ami elhangzik, hozzáadódik."
@@ -1330,59 +1330,59 @@ msgstr ""
 "A beszédfelismerés nem elérhető ebben a böngészőben. Írja be a szavait "
 "helyette."
 
-#: wi-prompter.php:807
+#: wi-prompter.php:808
 msgid "Start a free test site"
 msgstr "Ingyenes tesztoldal indítása"
 
-#: wi-prompter.php:1210
+#: wi-prompter.php:1211
 msgid "Start over"
 msgstr "Kezdd újra"
 
-#: wi-prompter.php:1209
+#: wi-prompter.php:1210
 msgid "Start over (your current conversation will be cleared)"
 msgstr "Kezdd újra (a jelenlegi beszélgetésed törlődik)"
 
-#: wi-prompter.php:1211
+#: wi-prompter.php:1212
 msgid "Start over? Your current conversation will be deleted."
 msgstr "Kezded elölről? A jelenlegi beszélgetésed törlődik."
 
-#: wi-prompter.php:873
+#: wi-prompter.php:874
 msgid "Start the 30 day trial"
 msgstr "Indítsa el a 30 napos próbaverziót"
 
-#: wi-prompter.php:10961
+#: wi-prompter.php:10962
 msgid "Straight into your own WordPress, without typing any of it again:"
 msgstr "Közvetlenül a saját WordPressedbe, újragépelés nélkül:"
 
-#: wi-prompter.php:1079
+#: wi-prompter.php:1080
 msgid "Sure, just type it below."
 msgstr "Persze, csak írd le lent."
 
-#: wi-prompter.php:1734
+#: wi-prompter.php:1735
 msgid "Swedish"
 msgstr "Svéd"
 
-#: wi-prompter.php:866
+#: wi-prompter.php:867
 msgid "Take this into your own WordPress"
 msgstr "Vigye át ezt a saját WordPress oldalára"
 
-#: wi-prompter.php:486
+#: wi-prompter.php:487
 msgid "Tasks"
 msgstr "Feladatok"
 
-#: wi-prompter.php:799
+#: wi-prompter.php:800
 msgid "TasteWP"
 msgstr "TasteWP"
 
-#: wi-prompter.php:673
+#: wi-prompter.php:674
 msgid "Telegram"
 msgstr "Telegram"
 
-#: wi-prompter.php:9934 wi-prompter.php:10217 wi-prompter.php:12439
+#: wi-prompter.php:9935 wi-prompter.php:10218 wi-prompter.php:12440
 msgid "Tell me briefly first what it is about."
 msgstr "Először röviden mondd el, miről van szó."
 
-#: wi-prompter.php:718
+#: wi-prompter.php:719
 msgid "Tell me in one sentence what is missing, then I will rework it."
 msgstr "Egy mondatban írja le, mi hiányzik, utána átdolgozom."
 
@@ -1390,7 +1390,7 @@ msgstr "Egy mondatban írja le, mi hiányzik, utána átdolgozom."
 msgid "Tell Tobias what you do best. He will help you build your webinar."
 msgstr "Mondja el Tobiasnak, miben a legjobb. Segít felépíteni a webináriumát."
 
-#: wi-prompter.php:10880 wi-prompter.php:10902
+#: wi-prompter.php:10881 wi-prompter.php:10903
 msgid "Text"
 msgstr "Szöveg"
 
@@ -1406,15 +1406,15 @@ msgstr ""
 msgid "Text appears while you talk. Free."
 msgstr "A szöveg megjelenik beszéd közben. Ingyenes."
 
-#: wi-prompter.php:1735
+#: wi-prompter.php:1736
 msgid "Thai"
 msgstr "Thai"
 
-#: wi-prompter.php:1000
+#: wi-prompter.php:1001
 msgid "Thank you. Your feedback is on its way."
 msgstr "Köszönjük. A visszajelzése úton van."
 
-#: wi-prompter.php:618
+#: wi-prompter.php:619
 msgid ""
 "That address answers for {other}. We will still open {url}. Please check the "
 "address if that is not what you expected."
@@ -1426,30 +1426,30 @@ msgstr ""
 msgid "That did not come through clearly. Wrong listening language?"
 msgstr "Ez nem volt érthető. Rossz hallgatási nyelv?"
 
-#: wi-prompter.php:1054 wi-prompter.php:1095
+#: wi-prompter.php:1055 wi-prompter.php:1096
 msgid "That did not work just now. Please try again in a moment."
 msgstr "Ez most nem sikerült. Próbáld újra egy pillanat múlva."
 
-#: wi-prompter.php:1001
+#: wi-prompter.php:1002
 msgid "That did not work, please try again."
 msgstr "Nem sikerült, kérjük, próbálja újra."
 
-#: wi-prompter.php:1085 wi-prompter.php:11018
+#: wi-prompter.php:1086 wi-prompter.php:11019
 msgid "That did not work, unfortunately."
 msgstr "Ez sajnos nem sikerült."
 
-#: wi-prompter.php:419
+#: wi-prompter.php:420
 msgid "That does not look like a web address yet."
 msgstr "Ez még nem tűnik webcímnek."
 
-#: wi-prompter.php:609
+#: wi-prompter.php:610
 msgid ""
 "That does not look like a web address yet. Something like example.com is "
 "what I need."
 msgstr ""
 "Ez még nem tűnik webcímnek. Valami ilyesmire van szükségem: example.com"
 
-#: wi-prompter.php:715
+#: wi-prompter.php:716
 msgid ""
 "That is a good start. Tell me honestly: what exactly does this text still "
 "need to become a 9 or a 10 for you?"
@@ -1457,20 +1457,20 @@ msgstr ""
 "Ez jó kezdet. Őszintén: pontosan mi hiányzik még ahhoz, hogy ez a szöveg 9-"
 "es vagy 10-es legyen Önnek?"
 
-#: wi-prompter.php:1297
+#: wi-prompter.php:1298
 msgid "That is enough for me"
 msgstr "Ez elég nekem"
 
 #. %d is the largest number of pictures allowed in one message.
-#: wi-prompter.php:467
+#: wi-prompter.php:468
 msgid "That is enough pictures for one message — at most %d go along."
 msgstr "Egy üzenethez ennyi kép elég – legfeljebb %d csatolható."
 
-#: wi-prompter.php:711
+#: wi-prompter.php:712
 msgid "That is my answer"
 msgstr "Ez a válaszom"
 
-#: wi-prompter.php:1034
+#: wi-prompter.php:1035
 msgid ""
 "That is what this page writes: the title and the invitation texts. The "
 "webinar itself — the run of show, your offer, the registration page and the "
@@ -1482,11 +1482,11 @@ msgstr ""
 "a WebinarIgnitionben készül, a saját WordPressedben. A szövegeid átkerülnek, "
 "nem kell kétszer beírni."
 
-#: wi-prompter.php:597
+#: wi-prompter.php:598
 msgid "That is WordPress with WebinarIgnition. Everything is ready."
 msgstr "Ez a WordPress WebinarIgnitionnel. Minden készen áll."
 
-#: wi-prompter.php:598
+#: wi-prompter.php:599
 msgid ""
 "That is WordPress. WebinarIgnition is not on it yet, you install it there in "
 "a moment."
@@ -1494,19 +1494,19 @@ msgstr ""
 "Ez a WordPress. A WebinarIgnition még nincs telepítve, de hamarosan "
 "felteheti."
 
-#: wi-prompter.php:13144
+#: wi-prompter.php:13145
 msgid "That job is not known any more. Start the texts again."
 msgstr "Ez a feladat már nem ismert. Indítsa újra a szövegeket."
 
-#: wi-prompter.php:11891 wi-prompter.php:11899
+#: wi-prompter.php:11892 wi-prompter.php:11900
 msgid "That link has expired."
 msgstr "Ez a hivatkozás lejárt."
 
-#: wi-prompter.php:11864
+#: wi-prompter.php:11865
 msgid "That link is not valid."
 msgstr "Ez a hivatkozás érvénytelen."
 
-#: wi-prompter.php:1125
+#: wi-prompter.php:1126
 msgid ""
 "That reply did not come through. Your text is still here, just send it again."
 msgstr ""
@@ -1520,11 +1520,11 @@ msgstr ""
 "Ez túl sokáig tartott (például mert egy csatolt dokumentum nagyon hosszú). "
 "Rövidítsd le, vagy próbáld újra egy pillanat múlva."
 
-#: wi-prompter.php:10140
+#: wi-prompter.php:10141
 msgid "That writing job is no longer known. Start the texts again."
 msgstr "Ez az írási feladat már nem ismert. Indítsa újra a szövegeket."
 
-#: wi-prompter.php:12131 wi-prompter.php:12667
+#: wi-prompter.php:12132 wi-prompter.php:12668
 msgid "The AI relay is not available on this installation."
 msgstr "Az AI közvetítő nem elérhető ezen a telepítésen."
 
@@ -1547,16 +1547,16 @@ msgid "The AI service rejected the request. Please try again in a moment."
 msgstr ""
 "Az AI-szolgáltatás elutasította a kérést. Próbáld újra egy pillanat múlva."
 
-#: wi-prompter.php:10148 wi-prompter.php:13148
+#: wi-prompter.php:10149 wi-prompter.php:13149
 msgid "The background writer could not be started. Please try again."
 msgstr "A háttéríró nem indult el. Kérjük, próbálja újra."
 
-#: wi-prompter.php:817
+#: wi-prompter.php:818
 msgid "The button below connects and transfers your texts."
 msgstr "Az alábbi gomb csatlakozik és átváltja a szövegeket."
 
 #. 1: outage count, 2: human-readable date/time, 3: technical reason
-#: wi-prompter.php:15093
+#: wi-prompter.php:15094
 #, php-format
 msgid ""
 "The check was unreachable %1$d time(s); the last was %2$s (%3$s). Messages "
@@ -1565,11 +1565,11 @@ msgstr ""
 "Az ellenőrzés %1$d alkalommal nem volt elérhető; az utolsó: %2$s (%3$s). Az "
 "üzenetek ennek ellenére átmentek."
 
-#: wi-prompter.php:662
+#: wi-prompter.php:663
 msgid "The day is clear now. What time does it start on \"{value}\"?"
 msgstr "A nap most már tiszta. Mikor kezdődik a(z) „{value}” napon?"
 
-#: wi-prompter.php:1084
+#: wi-prompter.php:1085
 msgid ""
 "The email is on its way to you. It contains your texts and your facts to "
 "reuse."
@@ -1577,27 +1577,27 @@ msgstr ""
 "Az e-mail úton van hozzád. Tartalmazza a szövegeidet és az adataidat, hogy "
 "újra felhasználhasd."
 
-#: wi-prompter.php:14925 wi-prompter.php:14954 wi-prompter.php:14959
+#: wi-prompter.php:14926 wi-prompter.php:14955 wi-prompter.php:14960
 msgid "The file did not arrive. Please try again."
 msgstr "A fájl nem érkezett meg. Kérjük, próbáld újra."
 
 #. %d is the largest allowed file size in whole megabytes.
-#: wi-prompter.php:14948
+#: wi-prompter.php:14949
 msgid "The file is too large. It may be at most %d MB."
 msgstr "A fájl túl nagy. Legfeljebb %d MB lehet."
 
-#: wi-prompter.php:811
+#: wi-prompter.php:812
 msgid ""
 "The free plugin from wordpress.org. One click to install, one to activate."
 msgstr ""
 "A wordpress.org ingyenes bővítménye. Egy kattintás a telepítéshez, egy az "
 "aktiváláshoz."
 
-#: wi-prompter.php:948
+#: wi-prompter.php:949
 msgid "The free version"
 msgstr "Az ingyenes verzió"
 
-#: wi-prompter.php:951
+#: wi-prompter.php:952
 msgid ""
 "The free WebinarIgnition brings the assistant with it. Update it on the "
 "plugin page, then open the link again below."
@@ -1605,7 +1605,7 @@ msgstr ""
 "Az ingyenes WebinarIgnition hozza magával az asszisztenst. Frissítsd a "
 "beépülő oldalon, majd nyisd meg újra a lenti hivatkozást."
 
-#: wi-prompter.php:872
+#: wi-prompter.php:873
 msgid ""
 "The full version for 30 days. Payment details are asked for, and hosts who "
 "enter them get further with the plugin."
@@ -1613,12 +1613,12 @@ msgstr ""
 "A teljes verzió 30 napig. Fizetési adatokat kérünk, és akik megadják, többet "
 "hozhatnak ki a bővítményből."
 
-#: wi-prompter.php:886 wi-prompter.php:11648 wi-prompter.php:12823
+#: wi-prompter.php:887 wi-prompter.php:11649 wi-prompter.php:12824
 msgid ""
 "The handover could not be prepared just now. Please try again in a moment."
 msgstr "Az átadás előkészítése most nem sikerült. Próbálja meg később újra."
 
-#: wi-prompter.php:255 wi-prompter.php:1103
+#: wi-prompter.php:255 wi-prompter.php:1104
 msgid "The monthly AI quota is used up right now. Please try again later."
 msgstr "A havi AI-keret jelenleg elfogyott. Kérjük, próbáld újra később."
 
@@ -1630,11 +1630,11 @@ msgstr ""
 "A kérés túl nagy volt (például egy nagyon hosszú dokumentum). Kérjük, "
 "rövidítsd le."
 
-#: wi-prompter.php:935
+#: wi-prompter.php:936
 msgid "The same address as above"
 msgstr "Ugyanaz a cím, mint fent"
 
-#: wi-prompter.php:1187
+#: wi-prompter.php:1188
 msgid ""
 "The security check could not be completed in this browser, so nothing can be "
 "sent from here. Please reload the page, or open it in a different browser "
@@ -1644,29 +1644,29 @@ msgstr ""
 "semmi sem küldhető. Kérjük, töltse újra az oldalt, vagy nyissa meg másik "
 "böngészőablakban."
 
-#: wi-prompter.php:1174
+#: wi-prompter.php:1175
 msgid ""
 "The security check is not finished yet. Please wait a moment and send again."
 msgstr ""
 "A biztonsági ellenőrzés még nem fejeződött be. Kérjük, várj egy pillanatot, "
 "és küldd el újra."
 
-#: wi-prompter.php:1173
+#: wi-prompter.php:1174
 msgid "The security check is still running. Please wait a short moment."
 msgstr "A biztonsági ellenőrzés még fut. Kérjük, várj egy rövid pillanatot."
 
-#: wi-prompter.php:1073
+#: wi-prompter.php:1074
 msgid "The text is taking unusually long. Please try again in a moment."
 msgstr ""
 "A szövegírás szokatlanul sokáig tart. Kérjük, próbálja újra egy pillanat "
 "múlva."
 
-#: wi-prompter.php:5531 wi-prompter.php:9900 wi-prompter.php:10191
-#: wi-prompter.php:10329
+#: wi-prompter.php:5532 wi-prompter.php:9901 wi-prompter.php:10192
+#: wi-prompter.php:10330
 msgid "The WebinarIgnition AI agent is not available on this installation."
 msgstr "A WebinarIgnition AI-ügynöke nem érhető el ezen a telepítésen."
 
-#: wi-prompter.php:12738
+#: wi-prompter.php:12739
 msgid ""
 "The writer answered with its own notes instead of the finished texts, twice. "
 "Nothing is lost — say so plainly and offer to try again."
@@ -1675,14 +1675,14 @@ msgstr ""
 "Semmi sem veszett el – jelezze ezt világosan, és ajánlja fel az "
 "újrapróbálkozást."
 
-#: wi-prompter.php:942
+#: wi-prompter.php:943
 msgid ""
 "Then correct the address above — I check it, and then we open the link again."
 msgstr ""
 "Akkor javítsd a fenti címet — ellenőrzöm, és utána újra megnyitjuk a "
 "hivatkozást."
 
-#: wi-prompter.php:961
+#: wi-prompter.php:962
 msgid ""
 "Then everything looks right from here. Please open the link again below — "
 "sometimes the connection simply needed a moment."
@@ -1690,7 +1690,7 @@ msgstr ""
 "Akkor innen minden rendben lévőnek tűnik. Kérlek, nyisd meg újra a lenti "
 "hivatkozást — néha a kapcsolatnak csak egy pillanatra volt szüksége."
 
-#: wi-prompter.php:952
+#: wi-prompter.php:953
 msgid ""
 "Then update WebinarIgnition once on the plugin page — that fixes it in most "
 "cases — and open the link again below."
@@ -1698,10 +1698,10 @@ msgstr ""
 "Akkor frissítsd a WebinarIgnitiont egyszer a beépülő oldalon — ez a legtöbb "
 "esetben megoldja —, majd nyisd meg újra a lenti hivatkozást."
 
-#: wi-prompter.php:1102 wi-prompter.php:5517 wi-prompter.php:9896
-#: wi-prompter.php:10131 wi-prompter.php:10188 wi-prompter.php:10326
-#: wi-prompter.php:10434 wi-prompter.php:10603 wi-prompter.php:10745
-#: wi-prompter.php:11040 wi-prompter.php:12092 wi-prompter.php:14921
+#: wi-prompter.php:1103 wi-prompter.php:5518 wi-prompter.php:9897
+#: wi-prompter.php:10132 wi-prompter.php:10189 wi-prompter.php:10327
+#: wi-prompter.php:10435 wi-prompter.php:10604 wi-prompter.php:10746
+#: wi-prompter.php:11041 wi-prompter.php:12093 wi-prompter.php:14922
 msgid ""
 "There are too many requests right now. Please try again in a few minutes."
 msgstr "Jelenleg túl sok a kérés. Próbáld újra néhány perc múlva."
@@ -1710,15 +1710,15 @@ msgstr "Jelenleg túl sok a kérés. Próbáld újra néhány perc múlva."
 msgid "There are too many requests right now. Please try again in a moment."
 msgstr "Most túl sok kérés érkezik. Kérjük, próbálja újra egy pillanat múlva."
 
-#: wi-prompter.php:10755
+#: wi-prompter.php:10756
 msgid "There is no text to send yet."
 msgstr "Még nincs elküldendő szöveg."
 
-#: wi-prompter.php:14988
+#: wi-prompter.php:14989
 msgid "This file could not be opened — it looks damaged."
 msgstr "Ez a fájl nem nyitható meg, valószínűleg sérült."
 
-#: wi-prompter.php:14997
+#: wi-prompter.php:14998
 msgid ""
 "This file could not be read: it unpacks to far more than a document of this "
 "size should. Please try a different file."
@@ -1726,12 +1726,12 @@ msgstr ""
 "Ez a fájl nem olvasható: a kibontott mérete jóval nagyobb, mint egy ekkora "
 "dokumentumé. Próbáljon másik fájlt."
 
-#: wi-prompter.php:884
+#: wi-prompter.php:885
 msgid ""
 "This link carries your webinar over once and stops working after 15 minutes."
 msgstr "Ez a link egyszer viszi át a webinárt, és 15 perc után lejár."
 
-#: wi-prompter.php:885
+#: wi-prompter.php:886
 msgid ""
 "This link carries your webinar over. It works for 7 days and more than once, "
 "so installing WebinarIgnition first is fine. You also get it by email."
@@ -1739,7 +1739,7 @@ msgstr ""
 "Ez a link áthozza a webináriumát. 7 napig érvényes és többször is "
 "használható, így előbb telepítheti a WebinarIgnitiont. E-mailben is megkapja."
 
-#: wi-prompter.php:1193
+#: wi-prompter.php:1194
 msgid ""
 "This page was open for a long time, so the connection expired. Please reload "
 "the page. Your notes stay saved in your browser."
@@ -1747,7 +1747,7 @@ msgstr ""
 "Ez az oldal hosszú ideig volt nyitva, ezért a kapcsolat lejárt. Kérjük, "
 "frissítse az oldalt. Jegyzetei a böngészőben megmaradnak."
 
-#: wi-prompter.php:14996
+#: wi-prompter.php:14997
 msgid ""
 "This PDF could not be read: it unpacks to far more than a document of this "
 "size should. Please try a different file."
@@ -1756,21 +1756,21 @@ msgstr ""
 "Próbáljon másik fájlt."
 
 #. %d is the largest allowed picture size in whole megabytes.
-#: wi-prompter.php:464
+#: wi-prompter.php:465
 msgid "This picture is too large. It may be at most %d MB."
 msgstr "Ez a kép túl nagy. Legfeljebb %d MB lehet."
 
-#: wi-prompter.php:14985
+#: wi-prompter.php:14986
 msgid "This server cannot open Office documents. A PDF or a text file works."
 msgstr ""
 "Ez a szerver nem tud Office dokumentumokat megnyitni. PDF vagy szöveges fájl "
 "működik."
 
-#: wi-prompter.php:10199
+#: wi-prompter.php:10200
 msgid "This text type is not available for instant writing."
 msgstr "Ez a szövegtípus nem elérhető azonnali íráshoz."
 
-#: wi-prompter.php:1165
+#: wi-prompter.php:1166
 msgid ""
 "This tool is free. In return, we read along to improve it. We store nothing "
 "about your participants. Your email is only used to send you your texts and "
@@ -1782,7 +1782,7 @@ msgstr ""
 "elküldéséhez használjuk, és soha nem tároljuk – kivéve, ha a végén külön "
 "engedélyezi a kapcsolatfelvételt."
 
-#: wi-prompter.php:1142
+#: wi-prompter.php:1143
 msgid ""
 "This tool was just updated. Please reload the page. Your notes stay saved in "
 "your browser."
@@ -1790,7 +1790,7 @@ msgstr ""
 "Ez az eszköz most frissült. Kérjük, töltse újra az oldalt. A jegyzetei a "
 "böngészőben megmaradnak."
 
-#: wi-prompter.php:735
+#: wi-prompter.php:736
 msgid ""
 "Those were your invitation texts. What is still missing is your registration "
 "page, your thank-you page and the reminder emails — should those also sound "
@@ -1799,23 +1799,23 @@ msgstr ""
 "Ezek voltak az Ön meghívó szövegei. Még hiányzik a regisztrációs oldala, a "
 "köszönőoldala és az emlékeztető e-mailek – azok is úgy hangozzanak, mint Ön?"
 
-#: wi-prompter.php:743
+#: wi-prompter.php:744
 msgid "Three small details, and you stand out"
 msgstr "Három apró részlet, és máris kitűnik"
 
-#: wi-prompter.php:1231
+#: wi-prompter.php:1232
 msgid "Time management for the self-employed"
 msgstr "Időgazdálkodás önfoglalkoztatóknak"
 
-#: wi-prompter.php:981
+#: wi-prompter.php:982
 msgid "Title"
 msgstr "Cím"
 
-#: wi-prompter.php:693
+#: wi-prompter.php:694
 msgid "Title + first invitation"
 msgstr "Cím + első meghívás"
 
-#: wi-prompter.php:470
+#: wi-prompter.php:471
 msgid ""
 "Together these pictures are too large to send. Please remove one first, or "
 "save them smaller."
@@ -1823,13 +1823,13 @@ msgstr ""
 "Ezek a képek együtt túl nagyok a küldéshez. Kérjük, töröljön egyet, vagy "
 "mentse őket kisebb méretben."
 
-#: wi-prompter.php:2174 wi-prompter.php:2227 wi-prompter.php:2250
-#: wi-prompter.php:11638 wi-prompter.php:11720 wi-prompter.php:11771
-#: wi-prompter.php:11876
+#: wi-prompter.php:2175 wi-prompter.php:2228 wi-prompter.php:2251
+#: wi-prompter.php:11639 wi-prompter.php:11721 wi-prompter.php:11772
+#: wi-prompter.php:11877
 msgid "Too many requests. Please wait a moment."
 msgstr "Túl sok kérés. Kérjük, várjon egy pillanatot."
 
-#: wi-prompter.php:1022
+#: wi-prompter.php:1023
 msgid ""
 "Topic, goal, audience, outline, offer, invitation texts, and your "
 "confirmation and reminder mail are all there. Nothing is missing — you can "
@@ -1843,46 +1843,46 @@ msgstr ""
 msgid "Transcribing your speech…"
 msgstr "Beszéd átirat készül…"
 
-#: wi-prompter.php:737
+#: wi-prompter.php:738
 msgid "Transfer and build the webinar"
 msgstr "Átvitel és webinárium felépítése"
 
-#: wi-prompter.php:1059
+#: wi-prompter.php:1060
 msgid "Try again"
 msgstr "Újrapróbálkozás"
 
-#: wi-prompter.php:1361 wi-prompter.php:1736
+#: wi-prompter.php:1362 wi-prompter.php:1737
 msgid "Turkish"
 msgstr "Török"
 
-#: wi-prompter.php:15078
+#: wi-prompter.php:15079
 msgid "Turnstile Secret Key"
 msgstr "Turnstile titkos kulcs"
 
-#: wi-prompter.php:15074
+#: wi-prompter.php:15075
 msgid "Turnstile Site Key"
 msgstr "Turnstile oldal kulcs"
 
-#: wi-prompter.php:878
+#: wi-prompter.php:879
 msgid "Type the address of your WordPress site first, for example example.com"
 msgstr "Először írja be WordPress oldala címét, például: example.com"
 
-#: wi-prompter.php:1362 wi-prompter.php:1737
+#: wi-prompter.php:1363 wi-prompter.php:1738
 msgid "Ukrainian"
 msgstr "Ukrán"
 
-#: wi-prompter.php:628
+#: wi-prompter.php:629
 msgid ""
 "Under that address I get a 404 — is the address right? Even a small typo is "
 "enough."
 msgstr ""
 "Ezen a címen 404-es hibát kapok – helyes a cím? Egy apró elírás is elég."
 
-#: wi-prompter.php:424
+#: wi-prompter.php:425
 msgid "Undo the last question. Nothing you typed is lost."
 msgstr "Az utolsó kérdés visszavonása. Semmi sem veszett el abból, amit beírt."
 
-#: wi-prompter.php:960
+#: wi-prompter.php:961
 msgid ""
 "Update WebinarIgnition once on the plugin page, then open the link again "
 "below."
@@ -1890,27 +1890,27 @@ msgstr ""
 "Frissítsd a WebinarIgnitiont egyszer a beépülő oldalon, majd nyisd meg újra "
 "a lenti hivatkozást."
 
-#: wi-prompter.php:1363 wi-prompter.php:1738
+#: wi-prompter.php:1364 wi-prompter.php:1739
 msgid "Urdu"
 msgstr "Urdu"
 
-#: wi-prompter.php:1293
+#: wi-prompter.php:1294
 msgid "Usable"
 msgstr "Használható"
 
-#: wi-prompter.php:417
+#: wi-prompter.php:418
 msgid "Use this page"
 msgstr "Használja ezt az oldalt"
 
-#: wi-prompter.php:939
+#: wi-prompter.php:940
 msgid "Version is up to date"
 msgstr "A verzió naprakész"
 
-#: wi-prompter.php:1739
+#: wi-prompter.php:1740
 msgid "Vietnamese"
 msgstr "Vietnámi"
 
-#: wi-prompter.php:10968
+#: wi-prompter.php:10969
 msgid ""
 "Want it in your own WordPress without typing it again? Go back to the page "
 "and enter your WordPress address there. You then get a link that carries "
@@ -1920,7 +1920,7 @@ msgstr ""
 "oldalra, és adja meg ott a WordPress címét. Ezután kap egy linket, amely "
 "mindent áthoz."
 
-#: wi-prompter.php:613
+#: wi-prompter.php:614
 msgid "We will open {url}. That is the name your WordPress answers under."
 msgstr ""
 "Megnyitjuk a(z) {url} oldalt. Ez az a név, amelyen a WordPress elérhető."
@@ -1929,11 +1929,11 @@ msgstr ""
 msgid "Web Speech (instant)"
 msgstr "Web Speech (azonnali)"
 
-#: wi-prompter.php:936
+#: wi-prompter.php:937
 msgid "WebinarIgnition is active"
 msgstr "A WebinarIgnition aktív"
 
-#: wi-prompter.php:1052
+#: wi-prompter.php:1053
 msgid ""
 "WebinarIgnition is not on that site yet. Install it there first — it is free."
 " Your texts stay here, and the link in your email brings them over "
@@ -1943,11 +1943,11 @@ msgstr ""
 "ingyenes. A szövegei itt maradnak, és az e-mailben kapott linkkel később "
 "áthozhatók."
 
-#: wi-prompter.php:815
+#: wi-prompter.php:816
 msgid "WebinarIgnition is there — connect"
 msgstr "WebinarIgnition elérhető – csatlakozás"
 
-#: wi-prompter.php:781
+#: wi-prompter.php:782
 msgid ""
 "WebinarIgnition runs inside WordPress, so you need a site first. The "
 "Personal plan is enough for that: it costs 48 € a year and lets you install "
@@ -1957,7 +1957,7 @@ msgstr ""
 "weboldalra. A Personal csomag ehhez elegendő: évente 48 €, és lehetővé teszi "
 "a bővítmények telepítését."
 
-#: wi-prompter.php:786
+#: wi-prompter.php:787
 msgid ""
 "WebinarIgnition runs inside WordPress. So the first step is a WordPress site "
 "— the cheapest paid plan is enough."
@@ -1965,28 +1965,28 @@ msgstr ""
 "A WebinarIgnition WordPress-en belül fut. Az első lépés tehát egy WordPress "
 "oldal – a legolcsóbb fizetős csomag is elegendő."
 
-#: wi-prompter.php:810
+#: wi-prompter.php:811
 msgid "WebinarIgnition — free"
 msgstr "WebinarIgnition – ingyenes"
 
-#: wi-prompter.php:888
+#: wi-prompter.php:889
 msgid "Welcome aboard. Now open your WordPress and your webinar comes along."
 msgstr ""
 "Üdvözöljük. Nyissa meg a WordPress-t, és a webináriuma is elérhető lesz."
 
-#: wi-prompter.php:1242
+#: wi-prompter.php:1243
 msgid "What can you do?"
 msgstr "Mit tehet?"
 
-#: wi-prompter.php:1166
+#: wi-prompter.php:1167
 msgid "What exactly happens"
 msgstr "Pontosan mi történik"
 
-#: wi-prompter.php:475
+#: wi-prompter.php:476
 msgid "What I have noted so far"
 msgstr "Amit eddig feljegyeztem"
 
-#: wi-prompter.php:837
+#: wi-prompter.php:838
 msgid ""
 "What is the address of your WordPress site, for example example.com? https:"
 "// and www. do not matter, a subfolder is fine — just not /wp-admin. If your "
@@ -1997,7 +1997,7 @@ msgstr ""
 "számít, egy almappa is jó — csak ne legyen /wp-admin. Ha az oldalad jelenleg "
 "jelszóval védett vagy karbantartás alatt áll, még nem tudom megnézni."
 
-#: wi-prompter.php:753
+#: wi-prompter.php:754
 msgid ""
 "What is the one concrete result your participants name when a friend asks "
 "whether it was worth it? A number, a feeling, a date."
@@ -2005,7 +2005,7 @@ msgstr ""
 "Mi az az egy konkrét eredmény, amit a résztvevők megneveznek, amikor egy "
 "barátjuk megkérdezi, megérte-e? Egy szám, egy érzés, egy dátum."
 
-#: wi-prompter.php:756
+#: wi-prompter.php:757
 msgid ""
 "What is the one surprising sentence you open your webinar with, so everyone "
 "is hooked straight away?"
@@ -2013,19 +2013,15 @@ msgstr ""
 "Mi az a meglepő mondat, amivel megnyitja a webináriumot, hogy mindenki "
 "azonnal figyeljen?"
 
-#: wi-prompter.php:585
+#: wi-prompter.php:586
 msgid "What matters to this person"
 msgstr "Mi fontos ennek a személynek"
 
-#: wi-prompter.php:697
+#: wi-prompter.php:698
 msgid "What should I write for you first?"
 msgstr "Mit írjak meg először?"
 
-#: wi-prompter.php:392
-msgid "What should your webinar be about?"
-msgstr "Miről szóljon a webinárod?"
-
-#: wi-prompter.php:663
+#: wi-prompter.php:664
 msgid ""
 "What you have given me is enough to write the texts. If you go deeper, the "
 "texts become even more effective."
@@ -2033,22 +2029,22 @@ msgstr ""
 "Ez elég ahhoz, hogy megírjam a szövegeidet. Ha mélyebbre mész, a szövegek "
 "még hatásosabbak lesznek."
 
-#: wi-prompter.php:513
+#: wi-prompter.php:514
 msgid "What your participants get"
 msgstr "Mit kapnak a résztvevőid ettől"
 
-#: wi-prompter.php:667
+#: wi-prompter.php:668
 msgid "WhatsApp"
 msgstr "WhatsApp"
 
-#: wi-prompter.php:1112
+#: wi-prompter.php:1113
 msgid ""
 "When should it run? Pick the weekdays and the time — up to three blocks."
 msgstr ""
 "Mikor fusson? Válaszd ki a hét napjait és az időpontokat — legfeljebb három "
 "időszakot."
 
-#: wi-prompter.php:795
+#: wi-prompter.php:796
 msgid ""
 "When your site is ready, paste its address above — we check it and take it "
 "from there."
@@ -2056,11 +2052,11 @@ msgstr ""
 "Ha az oldalad készen áll, illeszd be a címét fent — ellenőrizzük, és onnan "
 "folytatjuk."
 
-#: wi-prompter.php:561
+#: wi-prompter.php:562
 msgid "Where your webinar will go live"
 msgstr "Hol lesz élő a webináriuma"
 
-#: wi-prompter.php:679
+#: wi-prompter.php:680
 msgid ""
 "Which channel would you like? Tell me its name — and if you like, the link "
 "to the channel page, then I will look at it and write the invitation for it."
@@ -2068,17 +2064,17 @@ msgstr ""
 "Melyik csatornát szeretnéd? Mondd meg a nevét — és ha szeretnéd, a csatorna "
 "oldalára mutató linket, akkor megnézem, és megírom hozzá a meghívót."
 
-#: wi-prompter.php:947
+#: wi-prompter.php:948
 msgid "Which version is running there — the free one or Premium?"
 msgstr "Melyik verzió fut ott — az ingyenes vagy a Premium?"
 
-#: wi-prompter.php:661
+#: wi-prompter.php:662
 msgid ""
 "Which year is \"{value}\"? Without it I could put your webinar a year off."
 msgstr ""
 "Melyik év a(z) „{value}”? Enélkül akár egy évvel elcsúszhat a webináriuma."
 
-#: wi-prompter.php:579
+#: wi-prompter.php:580
 msgid "Who are you writing for?"
 msgstr "Kinek írsz?"
 
@@ -2086,15 +2082,15 @@ msgstr "Kinek írsz?"
 msgid "Who is this webinar for?"
 msgstr "Kinek szól ez a webinár?"
 
-#: wi-prompter.php:575
+#: wi-prompter.php:576
 msgid "Who you are writing for"
 msgstr "Kinek írja ezt"
 
-#: wi-prompter.php:992
+#: wi-prompter.php:993
 msgid "Why are you leaving?"
 msgstr "Miért távozol?"
 
-#: wi-prompter.php:15023 wi-prompter.php:15024
+#: wi-prompter.php:15024 wi-prompter.php:15025
 msgid "WI Prompter"
 msgstr "WI Prompter"
 
@@ -2102,83 +2098,83 @@ msgstr "WI Prompter"
 msgid "WI Prompter · Version: 2.8.x · Text Domain: wi-prompter"
 msgstr "WI Prompter · Verzió: 2.8.x · Szövegdomain: wi-prompter"
 
-#: wi-prompter.php:15061
+#: wi-prompter.php:15062
 msgid "WI Prompter — bot protection"
 msgstr "WI Prompter – botvédelem"
 
-#: wi-prompter.php:10989
+#: wi-prompter.php:10990
 msgid "WI Prompter: a visitor agreed to be contacted"
 msgstr "WI Prompter: egy látogató beleegyezett a megkeresésbe"
 
-#: wi-prompter.php:808
+#: wi-prompter.php:809
 msgid "WordPress is there — WebinarIgnition is not yet"
 msgstr "A WordPress megvan — a WebinarIgnition még nincs"
 
-#: wi-prompter.php:787
+#: wi-prompter.php:788
 msgid "WordPress.com"
 msgstr "WordPress.com"
 
-#: wi-prompter.php:699
+#: wi-prompter.php:700
 msgid "Works for me"
 msgstr "Nekem megfelel"
 
-#: wi-prompter.php:1080 wi-prompter.php:5544 wi-prompter.php:12138
+#: wi-prompter.php:1081 wi-prompter.php:5545 wi-prompter.php:12139
 msgid "Write a short message first."
 msgstr "Előbb írj egy rövid üzenetet."
 
-#: wi-prompter.php:1008
+#: wi-prompter.php:1009
 msgid "Write my texts"
 msgstr "Írd meg a szövegeimet"
 
-#: wi-prompter.php:1240
+#: wi-prompter.php:1241
 msgid "Write the texts"
 msgstr "Írd meg a szövegeket"
 
-#: wi-prompter.php:1068
+#: wi-prompter.php:1069
 msgid "Writing your text… about {n} seconds left"
 msgstr "A szöveg írása folyamatban… még {n} másodperc"
 
-#: wi-prompter.php:908
+#: wi-prompter.php:909
 msgid "Yes, everything is there"
 msgstr "Igen, minden ott van"
 
-#: wi-prompter.php:823
+#: wi-prompter.php:824
 msgid "Yes, I have WordPress"
 msgstr "Igen, van WordPress-em"
 
-#: wi-prompter.php:944
+#: wi-prompter.php:945
 msgid "Yes, it is active"
 msgstr "Igen, aktív"
 
-#: wi-prompter.php:954
+#: wi-prompter.php:955
 msgid "Yes, it is running"
 msgstr "Igen, érvényes"
 
-#: wi-prompter.php:1135
+#: wi-prompter.php:1136
 msgid "Yes, rewrite them"
 msgstr "Igen, írd át őket"
 
-#: wi-prompter.php:940
+#: wi-prompter.php:941
 msgid "Yes, the same one"
 msgstr "Igen, ugyanaz"
 
-#: wi-prompter.php:958
+#: wi-prompter.php:959
 msgid "Yes, up to date"
 msgstr "Igen, naprakész"
 
-#: wi-prompter.php:1130
+#: wi-prompter.php:1131
 msgid "Yes, use your wording"
 msgstr "Igen, használd a te megfogalmazásodat"
 
-#: wi-prompter.php:831
+#: wi-prompter.php:832
 msgid "Yes, WebinarIgnition is installed"
 msgstr "Igen, a WebinarIgnition telepítve van"
 
-#: wi-prompter.php:1267
+#: wi-prompter.php:1268
 msgid "Yes, WebinarIgnition may also reach out to me by email about this."
 msgstr "Igen, a WebinarIgnition ezzel kapcsolatban e-mailben is megkereshet."
 
-#: wi-prompter.php:1002
+#: wi-prompter.php:1003
 msgid "You"
 msgstr "Te"
 
@@ -2187,27 +2183,27 @@ msgstr "Te"
 msgid "You are writing in %s — should the webinar be in %s, too?"
 msgstr "Most %s nyelven írsz — legyen a webinár is %s nyelvű?"
 
-#: wi-prompter.php:1094
+#: wi-prompter.php:1095
 msgid "You can finish the rest later on this page:"
 msgstr "Később szeretnéd befejezni? Nyisd meg újra a meghívószöveg-eszközt:"
 
-#: wi-prompter.php:1134
+#: wi-prompter.php:1135
 #, php-format
 msgid "You changed %1$s. Should I rewrite your finished texts with it?"
 msgstr "Megváltoztattad a(z) %1$s-t. Átírjam vele a kész szövegeidet?"
 
-#: wi-prompter.php:1290
+#: wi-prompter.php:1291
 msgid "You picked this stage yourself. It will not change on its own anymore."
 msgstr ""
 "Ezt a szintet te magad választottad. Mostantól már nem változik magától."
 
-#: wi-prompter.php:1129
+#: wi-prompter.php:1130
 #, php-format
 msgid ""
 "You wrote the %1$s yourself, so it stays. I would put it like this: %2$s"
 msgstr "Te írtad a(z) %1$s-t, így az marad. Én így fogalmaznám meg: %2$s"
 
-#: wi-prompter.php:1038
+#: wi-prompter.php:1039
 msgid ""
 "Your browser blocked automatic copying. Please select the text below and "
 "copy it manually."
@@ -2215,7 +2211,7 @@ msgstr ""
 "A böngészője letiltotta az automatikus másolást. Kérjük, jelölje ki az "
 "alábbi szöveget, és másolja ki kézzel."
 
-#: wi-prompter.php:723
+#: wi-prompter.php:724
 msgid ""
 "Your concept is ready, and you can go straight into building the webinar — "
 "further texts are then one button press away."
@@ -2223,11 +2219,11 @@ msgstr ""
 "A koncepciója elkészült, és azonnal elkezdheti a webinárium építését – a "
 "további szövegek egy gombnyomással elérhetők."
 
-#: wi-prompter.php:1212
+#: wi-prompter.php:1213
 msgid "Your conversation from before is still here."
 msgstr "A korábbi beszélgetésed még itt van."
 
-#: wi-prompter.php:983
+#: wi-prompter.php:984
 msgid ""
 "Your finished invitation texts are safe in this browser for seven days. The "
 "only thing still missing is the step that makes them usable: hand them over "
@@ -2239,15 +2235,15 @@ msgstr ""
 "WebinarIgnition rendszerednek, és egy percen belül regisztrációs oldalad, "
 "visszaigazoló emailed és élő terem lesz belőlük."
 
-#: wi-prompter.php:1091
+#: wi-prompter.php:1092
 msgid "Your finished texts"
 msgstr "A kész szövegeid"
 
-#: wi-prompter.php:1041
+#: wi-prompter.php:1042
 msgid "Your own WordPress address (optional, stays only in your browser)"
 msgstr "A saját WordPress-címed (opcionális, csak a böngésződben marad)"
 
-#: wi-prompter.php:627
+#: wi-prompter.php:628
 msgid ""
 "Your page is in maintenance or construction mode right now — I cannot see it."
 " Please switch that off for a moment and check again."
@@ -2255,7 +2251,7 @@ msgstr ""
 "Az oldalad jelenleg karbantartás vagy építés alatt áll — nem tudom megnézni. "
 "Kérlek, kapcsold ki egy pillanatra, és ellenőrizd újra."
 
-#: wi-prompter.php:626
+#: wi-prompter.php:627
 msgid ""
 "Your page is protected (password or login) — I cannot look inside. Please "
 "unlock it for a moment and check again."
@@ -2263,7 +2259,7 @@ msgstr ""
 "Az oldalad védett (jelszó vagy bejelentkezés) — nem tudok belenézni. Kérlek, "
 "oldd fel egy pillanatra, és ellenőrizd újra."
 
-#: wi-prompter.php:759
+#: wi-prompter.php:760
 msgid ""
 "Your participants have already seen ten other webinars. What do you have "
 "that the others do not?"
@@ -2271,19 +2267,19 @@ msgstr ""
 "A résztvevői már tíz másik webináriumot is láttak. Mi az, ami Önnek van, de "
 "másnak nincs?"
 
-#: wi-prompter.php:712
+#: wi-prompter.php:713
 msgid "Your rating out of 10"
 msgstr "Értékelése 10-ből"
 
-#: wi-prompter.php:1072
+#: wi-prompter.php:1073
 msgid "Your text is being written… it will appear here shortly."
 msgstr "A szöveged írása folyamatban van… hamarosan megjelenik itt."
 
-#: wi-prompter.php:934
+#: wi-prompter.php:935
 msgid "Your texts arrived"
 msgstr "A szövegeid megérkeztek"
 
-#: wi-prompter.php:867
+#: wi-prompter.php:868
 msgid ""
 "Your title and your invitation go straight into the assistant inside "
 "WebinarIgnition, so you do not type any of it a second time."
@@ -2291,9 +2287,20 @@ msgstr ""
 "A címe és a meghívó szövege közvetlenül bekerül a WebinarIgnition "
 "asszisztensébe, így nem kell kétszer begépelnie."
 
-#: wi-prompter.php:1033
+#: wi-prompter.php:1034
 msgid "Your title and your invitations are ready."
 msgstr "A címe és a meghívók elkészültek."
+
+#. the first message in the chat. Address the host informally, the same way the rest of this surface does (German "du", Turkish "sen", French "tu"). Never switch to the formal form.
+#: wi-prompter.php:393
+msgid ""
+"Your webinar is good when a participant can do one thing afterwards that "
+"they could not do before. That one thing decides the title, the examples and "
+"the order. What should your participant be able to do?"
+msgstr ""
+"A webinárod akkor jó, ha a résztvevő utána egy dolgot meg tud csinálni, amit "
+"előtte nem tudott. Ez az egy dolog határozza meg a címet, a példákat és a "
+"sorrendet. Mit kell tudnia a résztvevőnek?"
 
 #: wi-prompter.php:337
 #, php-format
@@ -2306,7 +2313,7 @@ msgstr ""
 "vannak nálad, vagy a %1$s nyelvterületén élőknek? Mondd meg, és az ő "
 "igényeikhez igazítom a példákat és a hangnemet."
 
-#: wi-prompter.php:997
+#: wi-prompter.php:998
 msgid ""
 "Your whole conversation goes with your feedback, so we can see what went "
 "wrong."
@@ -2314,26 +2321,54 @@ msgstr ""
 "Az egész beszélgetésed a visszajelzéseddel együtt megy, így láthatjuk, mi "
 "ment rosszul."
 
-#: wi-prompter.php:875
+#: wi-prompter.php:876
 msgid "Your WordPress address"
 msgstr "WordPress címe"
 
-#: wi-prompter.php:1042
+#: wi-prompter.php:1043
 msgid "yourdomain.com"
 msgstr "sajatdomain.hu"
 
-#: wi-prompter.php:674
+#: wi-prompter.php:675
 msgid "YouTube"
 msgstr "YouTube"
 
-#: wi-prompter.php:639
+#: wi-prompter.php:640
 msgid "{field} changed to: {value}"
 msgstr "{field} módosítva erre: {value}"
 
-#: wi-prompter.php:640
+#: wi-prompter.php:641
 msgid "{field} cleared"
 msgstr "{field} törölve"
 
-#: wi-prompter.php:1216
+#: wi-prompter.php:1217
 msgid "{n} more questions, then I will write your texts."
 msgstr "Még {n} kérdés, aztán megírom a szövegeidet."
+
+msgid "The security check did not come back. Your click was not lost, try again in a moment."
+msgstr "A biztonsági ellenőrzés nem tért vissza. A kattintásod nem veszett el, próbáld újra egy pillanat múlva."
+
+
+msgid "No connection right now. Your click was not lost, try again in a moment."
+msgstr "Most nincs kapcsolat. A kattintásod nem veszett el, próbáld újra egy pillanat múlva."
+
+
+msgid "The answer was unreadable. Your click was not lost, try again in a moment."
+msgstr "A válasz nem volt olvasható. A kattintásod nem veszett el, próbáld újra egy pillanat múlva."
+
+
+msgid "That did not go through. Your click was not lost, try again in a moment."
+msgstr "Nem ment át. A kattintásod nem veszett el, próbáld újra egy pillanat múlva."
+
+
+msgid "Waiting: this goes out as soon as the answer is here."
+msgstr "Várakozik: amint megjön a válasz, elindul."
+
+
+msgid "Your title and your invitation are in place. Now one level deeper: every answer raises your barometer, and the texts sound more like you. Just tell it below — you can also dictate."
+msgstr "A cím és a meghívó készen áll. Most egy szinttel mélyebben: minden válasz emeli a barométeredet, és a szövegek jobban hangzanak tőled. Lent írd le, diktálni is tudod."
+
+
+msgid "I am ready — please ask me the first of the three questions."
+msgstr "Készen vagyok, tedd fel az elsőt a három kérdés közül."
+

@@ -1507,6 +1507,24 @@ class WI_Capability_Kernel {
 			)
 		);
 
+		// A1 bis A3 (05.12.2026): die Einladungs-Mailstrecke fuer die eigene Liste. Der Textweg
+		// im Relay (Aufgabe mail_series) schreibt die Mails, dieses Werkzeug ruft ihn, liest die
+		// Antwort und legt sie an zwei Stellen ab: im Turn als mail_draft und dauerhaft auf der
+		// Kampagne (facts.mail_series). Gleiche Textfakten = kein Modellaufruf, "steht schon".
+		self::register(
+			'wi_write_mail_series',
+			array(
+				'scope'       => 'content',
+				'description' => 'Write the invitation mail series for this webinar through the dedicated writer (task mail_series), then store it on the campaign (facts.mail_series) and return it as mail_draft. Call this whenever the host wants the invitation mails for his own list ("die Mailstrecke", "die Einladungsmails", "the invitation series"). NEVER write these mails yourself and never answer with a finished mail in prose. When the facts are unchanged it returns the stored series without a model call; when a fact is missing it returns the missing key and one question instead of a mail.',
+				'args'        => array(
+					'id'      => 'int — campaign id (required)',
+					'channel' => 'string — optional channel key: list | personal | facebook | whatsapp | instagram | linkedin | telegram | youtube. Omit it to use the channel already known for this webinar.',
+					'force'   => 'bool — optional: rewrite even when the facts have not changed. Use it only when the host explicitly asks for a fresh version.',
+				),
+				'callback'    => array( __CLASS__, 'tool_write_mail_series' ),
+			)
+		);
+
 		self::register(
 			'wi_master_switch',
 			array(
@@ -2312,6 +2330,9 @@ class WI_Capability_Kernel {
 			// changes per ten minutes is generous for a hand-guided setup and stops the loop.
 			'wi_update_advanced_settings' => array( 'surface' => 'config', 'annotations' => array( 'readonly' => false, 'destructive' => false, 'idempotent' => true ), 'rate_floor' => array( 'bucket' => 'update_advanced_settings', 'max' => 5, 'window' => 600, 'refusal' => 'The advanced settings have already been changed five times in the last ten minutes, and a member entry also creates WordPress users. Pausing here — tell the host what has already changed and what still needs changing, then continue once they confirm.' ) ),
 			'wi_write_invite_texts'       => array( 'surface' => 'config', 'annotations' => array( 'readonly' => false, 'destructive' => false, 'idempotent' => true ) ),
+			// A1 bis A3 (05.12.2026): gleiche Textfakten = gleiche Mails, kein Modellaufruf.
+			// Deshalb idempotent; es schreibt nur das Kampagnen-Feld wi_mail_series_json.
+			'wi_write_mail_series'        => array( 'surface' => 'mail', 'annotations' => array( 'readonly' => false, 'destructive' => false, 'idempotent' => true ) ),
 			'wi_configure_webinar'        => array( 'surface' => 'config' ),
 			'wi_configure_100ms'          => array( 'surface' => 'config', 'rate_floor' => array( 'bucket' => 'configure_100ms_room', 'max' => 5, 'window' => 600, 'only_field' => 'create_room', 'refusal' => 'Five 100ms rooms have already been created in the last ten minutes, and each room stays active on the 100ms account. Pausing here — tell the host which room to use and ask before creating another.' ) ),
 			'wi_100ms_status'             => array( 'surface' => 'config' ),
@@ -17118,6 +17139,47 @@ class WI_Capability_Kernel {
 				'kinds'        => $stored,
 			)
 		);
+	}
+
+	/**
+	 * A1 bis A3 (05.12.2026): die Einladungs-Mailstrecke durch den Textweg schreiben lassen.
+	 *
+	 * Der Textweg im Relay (Aufgabe mail_series) bekommt nur die Textfakten, nicht den
+	 * Bau-Prompt. Er liefert `{mails:[…]}` oder `{fehlt:[…],frage:"…"}` und schreibt nichts.
+	 * Dieses Werkzeug legt das Ergebnis auf der Kampagne ab (wi_mail_series_json) und gibt es
+	 * als mail_draft und invite_texts zurueck. Gleiche Textfakten = kein Modellaufruf.
+	 *
+	 * @param array $args Tool args.
+	 * @return array
+	 */
+	public static function tool_write_mail_series( $args ) {
+		$id = isset( $args['id'] ) ? absint( $args['id'] ) : 0;
+		if ( $id < 1 ) {
+			return self::error( 'A campaign id is required.' );
+		}
+		$data = class_exists( 'WebinarignitionManager' ) ? WebinarignitionManager::webinarignition_get_webinar_data( $id ) : null;
+		if ( ! is_object( $data ) ) {
+			return self::error( sprintf( 'Webinar %d not found.', $id ) );
+		}
+		if ( ! function_exists( 'wi_mail_series_build' ) ) {
+			return self::error( 'The mail-series writer is not available on this site.' );
+		}
+
+		// Die Chat-Fakten kommen vom Server (der Turn kennt sie, das Modell muss sie nicht
+		// wiederholen). Fehlen sie, liest der Textweg die Kampagne selbst.
+		$extra = array();
+		if ( isset( $args['_facts'] ) && is_array( $args['_facts'] ) ) {
+			$extra = $args['_facts'];
+		}
+		if ( ! empty( $args['channel'] ) ) {
+			$extra['channel'] = (string) $args['channel'];
+		}
+
+		$res = wi_mail_series_build( $id, $extra, ! empty( $args['force'] ) );
+		if ( empty( $res['ok'] ) ) {
+			return self::error( isset( $res['error'] ) ? (string) $res['error'] : 'The mail series could not be written.', isset( $res['code'] ) ? (string) $res['code'] : 'error' );
+		}
+		return self::ok( isset( $res['data'] ) && is_array( $res['data'] ) ? $res['data'] : array() );
 	}
 
 	public static function tool_improve_webinar( $args ) {

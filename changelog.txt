@@ -1,3 +1,26 @@
+= 4.29.9 =
+
+* **A cached grid page catches up on the first view, with no cache purge and no manual refresh.** It adds a webinar that was created after the page was cached and removes a card whose webinar was deleted. The card list is written on save and compared in the browser. The markup is only downloaded when the list really differs.
+* **A grid page with no webinar yet still prints its container.** The first webinar then appears there later instead of having nowhere to go.
+* **The preflight shows whether each grid page has its card list.** A missing one is visible instead of silent.
+
+= 4.29.8 =
+
+* **A cached page shows the current date, time, timezone, countdown and guest button on the first view.** That holds even when the page cache was never cleared. The values come from one small static file per webinar, rewritten on save. A cached page view therefore costs no PHP request.
+* **Saving a webinar clears the cache of every page that shows it.** It rewrites that file and clears the registration page, the thank-you page and every grid page that shows the webinar. The purge runs per URL where the cache supports it.
+* **The grid no longer carries one card's language into the next.** A German card next to an English one shows its own date.
+* **The preflight shows six things a host cannot see himself.** It tells whether the live data is reachable and what a visitor costs. It shows whether JavaScript is required and which purge the cache allows. It names where the page builder stores the grid, and that the AI writer page may stay cached.
+
+= 4.29.7 =
+
+* **The next step stays in view after the email and after a reload.** The relay no longer holds an old choice when an event completes that step.
+
+= 4.29.6 =
+
+* **After a reload, the next step is still in view.**
+* **The email address stays filled in.**
+* **The handoff to the dashboard arrives as one bundle.**
+
 = 4.29.4 =
 
 * **Your microphone note now speaks your visitor's language.** It stayed in the site language while the assistant's other lines switched.

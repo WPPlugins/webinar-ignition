@@ -82,7 +82,7 @@ if ( ! function_exists( 'wi_agent_task_create' ) ) {
 	 * @param int    $user_id     Besitzer des Schlüssels.
 	 * @return string 32 Hex-Zeichen oder ''.
 	 */
-	function wi_agent_task_create( $text, $campaign_id = 0, $user_id = 0 ) {
+	function wi_agent_task_create( $text, $campaign_id = 0, $user_id = 0, $facts = array(), $rating = 0 ) {
 		$text = wi_agent_task_text_clip( $text );
 		if ( '' === $text ) {
 			return '';
@@ -99,6 +99,18 @@ if ( ! function_exists( 'wi_agent_task_create' ) ) {
 			'user'     => absint( $user_id ),
 			'created'  => time(),
 		);
+		// DASSELBE BUENDEL WIE DER LINK-WEG (Tobias 2026-11-28, Fluss Schritt 10): der Mini
+		// traegt denselben Inhalt wie Prompter und MCP, nur als 30-Minuten-Auftrag statt als
+		// 7-Tage-Schluessel. Fehlt der Bauer, bleibt der alte Auftrag intakt (nur ohne bundle).
+		if ( function_exists( 'wi_flow_handoff_bundle' ) ) {
+			$bundle = wi_flow_handoff_bundle( is_array( $facts ) ? $facts : array(), $text, (int) $rating );
+			if ( is_array( $bundle ) ) {
+				$bundle['format']     = 'wi-handoff/1';
+				$bundle['carrier']    = 'task';
+				$bundle['expires_in'] = WI_AGENT_TASK_TTL;
+				$value['bundle']      = $bundle;
+			}
+		}
 		set_transient( 'wi_agent_task_' . $key, $value, WI_AGENT_TASK_TTL );
 		return $key;
 	}
@@ -114,7 +126,7 @@ if ( ! function_exists( 'wi_agent_task_take' ) ) {
 	 *
 	 * @param string $key     Schlüssel.
 	 * @param int    $user_id Der angemeldete Benutzer.
-	 * @return array{ok:bool,text?:string,campaign?:int,reason?:string}
+	 * @return array{ok:bool,text?:string,campaign?:int,bundle?:array,format?:string,carrier?:string,reason?:string}
 	 */
 	function wi_agent_task_take( $key, $user_id = 0 ) {
 		$key     = strtolower( trim( (string) $key ) );
@@ -132,11 +144,19 @@ if ( ! function_exists( 'wi_agent_task_take' ) ) {
 			return array( 'ok' => false, 'reason' => 'user_mismatch' );
 		}
 		delete_transient( $name );
-		return array(
+		$out = array(
 			'ok'       => true,
 			'text'     => (string) $value['text'],
 			'campaign' => isset( $value['campaign'] ) ? (int) $value['campaign'] : 0,
 		);
+		// Die Form ist dieselbe wie beim Link-Weg (Fluss Schritt 10). Der Studio-Empfaenger
+		// liest `bundle.facts`; fehlt sie (alte Auftraege), bleibt der Text der einzige Inhalt.
+		if ( isset( $value['bundle'] ) && is_array( $value['bundle'] ) ) {
+			$out['bundle']  = $value['bundle'];
+			$out['format']  = 'wi-handoff/1';
+			$out['carrier'] = 'task';
+		}
+		return $out;
 	}
 }
 

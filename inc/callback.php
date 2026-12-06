@@ -1542,30 +1542,41 @@ function webinarignition_build_wig_date_payload(  $webinar_id, $user_timezone  )
         return false;
     }
     $applang = ( !empty( $webinar_data->webinar_lang ) ? $webinar_data->webinar_lang : '' );
+    $wi_locale_switched = false;
     if ( $applang ) {
-        switch_to_locale( $applang );
+        $wi_locale_switched = (bool) switch_to_locale( $applang );
         WebinarignitionManager::webinarignition_load_participant_textdomain( $applang );
     }
-    $wi_dt2 = ( class_exists( 'WiEventSchedule' ) ? WiEventSchedule::from_campaign_live( $webinar_data ) : null );
-    if ( null === $wi_dt2 ) {
-        return false;
+    // One request formats many cards (webinarignition_get_wig_dates walks a list). Without the
+    // restore, every card after the first inherited the previous card's language: a German card
+    // followed by an English one printed "Donnerstag" under an English title (measured
+    // 2026-12-05 in review). The finally block also covers the early return below.
+    try {
+        $wi_dt2 = ( class_exists( 'WiEventSchedule' ) ? WiEventSchedule::from_campaign_live( $webinar_data ) : null );
+        if ( null === $wi_dt2 ) {
+            return false;
+        }
+        $display_tz2 = new DateTimeZone(WiEventSchedule::normalize_tz( $user_timezone ));
+        $webinarTimestamp = $wi_dt2->getTimestamp();
+        $time_format = ( !empty( $webinar_data->time_format ) ? $webinar_data->time_format : get_option( 'time_format', 'H:i' ) );
+        if ( in_array( $time_format, array('i', '24hour', '12hour'), true ) ) {
+            $time_format = get_option( 'time_format', 'H:i' );
+        }
+        $webinarTime = wp_date( $time_format, $webinarTimestamp, $display_tz2 );
+        $date_format = ( !empty( $webinar_data->date_format ) ? $webinar_data->date_format : (( webinarignition_is_auto( $webinar_data ) ? 'l, F j, Y' : get_option( 'date_format' ) )) );
+        $date = wp_date( $date_format, $webinarTimestamp, $display_tz2 );
+        $webinar_duration2 = ( function_exists( 'wi_participant_campaign_duration_minutes' ) ? wi_participant_campaign_duration_minutes( $webinar_data ) : (( !empty( $webinar_data->webinar_start_duration ) ? max( 1, (int) $webinar_data->webinar_start_duration ) : 60 )) );
+        $webinar_duration = esc_html( webinarignition_format_participant_duration_display( $webinar_duration2 ) );
+        return array(
+            'date'     => $date,
+            'time'     => $webinarTime,
+            'duration' => $webinar_duration,
+        );
+    } finally {
+        if ( $wi_locale_switched ) {
+            restore_previous_locale();
+        }
     }
-    $display_tz2 = new DateTimeZone(WiEventSchedule::normalize_tz( $user_timezone ));
-    $webinarTimestamp = $wi_dt2->getTimestamp();
-    $time_format = ( !empty( $webinar_data->time_format ) ? $webinar_data->time_format : get_option( 'time_format', 'H:i' ) );
-    if ( in_array( $time_format, array('i', '24hour', '12hour'), true ) ) {
-        $time_format = get_option( 'time_format', 'H:i' );
-    }
-    $webinarTime = wp_date( $time_format, $webinarTimestamp, $display_tz2 );
-    $date_format = ( !empty( $webinar_data->date_format ) ? $webinar_data->date_format : (( webinarignition_is_auto( $webinar_data ) ? 'l, F j, Y' : get_option( 'date_format' ) )) );
-    $date = wp_date( $date_format, $webinarTimestamp, $display_tz2 );
-    $webinar_duration2 = ( function_exists( 'wi_participant_campaign_duration_minutes' ) ? wi_participant_campaign_duration_minutes( $webinar_data ) : (( !empty( $webinar_data->webinar_start_duration ) ? max( 1, (int) $webinar_data->webinar_start_duration ) : 60 )) );
-    $webinar_duration = esc_html( webinarignition_format_participant_duration_display( $webinar_duration2 ) );
-    return array(
-        'date'     => $date,
-        'time'     => $webinarTime,
-        'duration' => $webinar_duration,
-    );
 }
 
 add_action( 'wp_ajax_nopriv_webinarignition_get_wig_date', 'webinarignition_webinarignition_get_wig_date' );

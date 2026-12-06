@@ -69,6 +69,11 @@ function wi_agent_fact_registry() {
 		'evergreen_cadence'=> array( 'arg' => null, 'handoff' => false, 'error' => false, 'label' => __( 'Evergreen cadence', 'webinar-ignition' ), 'display' => 'text' ),
 		'topic'            => array( 'arg' => null, 'handoff' => true, 'error' => true, 'label' => __( 'Topic', 'webinar-ignition' ), 'display' => 'text' ),
 		'title'            => array( 'arg' => null, 'handoff' => true, 'error' => true, 'label' => __( 'Title', 'webinar-ignition' ), 'display' => 'text' ),
+		// §1 Punkt 6, Entscheidung D (Tobias 2026-11-23): die Ueberschrift der Anmeldeseite ist
+		// ein eigener Wert aus der Kampagne (lp_main_headline), kein Fakt aus dem Gespraech und
+		// nicht der Vorlagen-/Vorschau-Schluessel cd_headline. Sie wird nur gelesen
+		// (wi_agent_facts_from_campaign) und nie als Create-Argument geschrieben.
+		'lp_headline'      => array( 'arg' => null, 'handoff' => false, 'error' => false, 'label' => __( 'Registration page headline', 'webinar-ignition' ), 'display' => 'text', 'readonly' => true ),
 		// FORMAT reist mit (Tobias 2026-09-11, Entscheidung 1): wer live/evergreen schon
 		// gewaehlt hat, soll es im Backend nicht ein zweites Mal beantworten. Der Wert ist
 		// ein Skalar ('live'|'evergreen') — der Empfaenger reicht ihn unveraendert weiter.
@@ -190,7 +195,17 @@ function wi_agent_fact_registry() {
  * @return string[]
  */
 function wi_agent_chat_fact_names() {
-	return array_keys( wi_agent_fact_registry() );
+	$names = array();
+	foreach ( wi_agent_fact_registry() as $name => $meta ) {
+		// §1 Punkt 6 (D): rein gelesene Felder (lp_headline kommt aus der Kampagne) sind kein
+		// Gespraechs-Fakt. Sonst koennte ein Modellzug die Ueberschrift der Seite ueberschreiben,
+		// und das Panel haette zwei Wahrheiten.
+		if ( ! empty( $meta['readonly'] ) ) {
+			continue;
+		}
+		$names[] = $name;
+	}
+	return $names;
 }
 
 /**
@@ -303,6 +318,14 @@ function wi_agent_fact_value_map() {
 			'linkedin'  => __( 'LinkedIn', 'webinar-ignition' ),
 			'telegram'  => __( 'Telegram', 'webinar-ignition' ),
 			'youtube'   => __( 'YouTube community', 'webinar-ignition' ),
+		),
+		// §1 Punkt 6, Entscheidung C (Tobias 2026-11-23): das Panel zeigte "own" roh, weil role
+		// kein Anzeige-Mapping hatte. Die drei Werte sind die Rollen des Gastgebers, nicht der
+		// Teilnehmer. Ein eigener Kanal (Blog, Podcast) bleibt Freitext und steht unveraendert da.
+		'role' => array(
+			'own'      => __( 'Your own webinar', 'webinar-ignition' ),
+			'customer' => __( 'For a client', 'webinar-ignition' ),
+			'both'     => __( 'Your own and a client’s', 'webinar-ignition' ),
 		),
 	);
 }
@@ -447,12 +470,13 @@ function wi_agent_facts_display_map( $facts ) {
 function wi_agent_flow_step_labels() {
 	return array(
 		'quelle'      => _x( 'Read your page', 'webinar_flow_step', 'webinar-ignition' ),
+		'ergebnis'    => _x( 'Outcome', 'webinar_flow_step', 'webinar-ignition' ),
 		'thema'       => _x( 'Topic', 'webinar_flow_step', 'webinar-ignition' ),
 		'zielgruppe'  => _x( 'Audience', 'webinar_flow_step', 'webinar-ignition' ),
 		'kanal'       => _x( 'Channel', 'webinar_flow_step', 'webinar-ignition' ),
 		'termin'      => _x( 'Date', 'webinar_flow_step', 'webinar-ignition' ),
 		'texte'       => _x( 'Texts', 'webinar_flow_step', 'webinar-ignition' ),
-		'bonus'       => _x( 'Bonus', 'webinar_flow_step', 'webinar-ignition' ),
+		'bonus'       => _x( 'The reason to come', 'webinar_flow_step', 'webinar-ignition' ),
 		'uebertragen' => _x( 'Transfer', 'webinar_flow_step', 'webinar-ignition' ),
 		'verbinden'   => _x( 'Connect', 'webinar_flow_step', 'webinar-ignition' ),
 		'fertig'      => _x( 'Done', 'webinar_flow_step', 'webinar-ignition' ),

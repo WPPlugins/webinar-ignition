@@ -166,6 +166,18 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 10,
                 2
             );
+            // DASSELBE FUER DIE DATEN-SKRIPTE (Befund 2026-12-02, auf test.saleswonder.biz
+            // gemessen): `wp_localize_script()` schreibt `var wiPrompterConfig = {...}` als
+            // eigenes Inline-Skript. Cloudflare Rocket Loader schrieb dessen Typ auf einen
+            // fremden Wert und fuehrte es ERST NACH dem Prompter-Skript aus — dort standen dann
+            // leere ajaxUrl und leere nonce, jeder Klick ging an die Seite selbst und der Chat
+            // schwieg. Die Daten-Skripte tragen jetzt dieselbe Marke wie die Dateien.
+            add_filter(
+                'wp_inline_script_attributes',
+                array(self::$instance, 'add_data_cfasync_inline'),
+                10,
+                1
+            );
             // add_filter('tiny_mce_before_init', array( self::$instance, 'tiny_mce_before_init_frontend' ) );
             return self::$instance;
         }
@@ -213,6 +225,30 @@ if ( !class_exists( 'Webinar_Ignition_Frontend_Scripts' ) ) {
                 return $tag;
             }
             return str_replace( ' src', ' data-cfasync="false" src', $tag );
+        }
+
+        /**
+         * Dieselbe Marke fuer die DATEN-Skripte (wp_localize_script).
+         *
+         * Ein Inline-Skript hat kein `src`, an dem add_data_cfasync_tag() ansetzen koennte — es
+         * kommt hier als Attribut-Liste an. Ohne die Marke darf ein Optimierer es verschieben,
+         * und dann fehlt der Konfiguration der Datei, die sie liest (gemessen 2026-12-02:
+         * Rocket Loader, leere ajaxUrl, stiller Chat).
+         *
+         * @param array<string,string> $attributes Attribute des Inline-Skripts (id, type).
+         * @return array<string,string>
+         */
+        function add_data_cfasync_inline( $attributes ) {
+            $id = ( isset( $attributes['id'] ) ? (string) $attributes['id'] : '' );
+            if ( '' === $id ) {
+                return $attributes;
+            }
+            if ( 0 !== strpos( $id, 'webinarignition' ) && 0 !== strpos( $id, 'wi-' ) && 0 !== strpos( $id, 'wi_' ) ) {
+                return $attributes;
+            }
+            $attributes['data-cfasync'] = 'false';
+            $attributes['data-no-optimize'] = '1';
+            return $attributes;
         }
 
         public function scripts() {

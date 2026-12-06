@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: WI Prompter 2.7.19\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-07-31 00:00+0000\n"
-"PO-Revision-Date: 2026-11-26 13:00+0000\n"
+"PO-Revision-Date: 2026-11-27 20:02+0000\n"
 "Last-Translator: \n"
 "Language-Team: WebinarIgnition\n"
 "Language: hr\n"
@@ -17,15 +17,15 @@ msgstr ""
 "X-Loco-Template: languages/wi-prompter.pot\n"
 "X-Loco-Template-Mode: POT"
 
-#: wi-prompter.php:540
+#: wi-prompter.php:541
 msgid "(recognised from your device)"
 msgstr "(prepoznato s vašeg uređaja)"
 
-#: wi-prompter.php:541
+#: wi-prompter.php:542
 msgid "(recognised from your text)"
 msgstr "(prepoznato iz vašeg teksta)"
 
-#: wi-prompter.php:871
+#: wi-prompter.php:872
 msgid "30 days of everything"
 msgstr "30 dana svega"
 
@@ -45,7 +45,7 @@ msgstr ""
 "svoj sadržaj ovdje, pošaljite ga u WordPress jednim klikom i odmah počnite "
 "pozivati svoju publiku.</p>"
 
-#: wi-prompter.php:1264
+#: wi-prompter.php:1265
 msgid ""
 "<ul><li>Answer your questions about WebinarIgnition.</li><li>Have topics and "
 "invitation texts written for you.</li><li>Help you with the technical "
@@ -55,7 +55,7 @@ msgstr ""
 "tekstove pozivnica za vas.</li><li>Pomaže vam s tehničkim postavljanjem "
 "WordPressa — zajedno s vašom web stranicom.</li></ul>"
 
-#: wi-prompter.php:800
+#: wi-prompter.php:801
 msgid ""
 "A free test WordPress in seconds — no signup, ready right away. Enough to "
 "try WebinarIgnition with your texts."
@@ -63,7 +63,7 @@ msgstr ""
 "Besplatan testni WordPress za nekoliko sekundi — bez prijave, odmah spreman. "
 "Dovoljno za isprobati WebinarIgnition s vašim tekstovima."
 
-#: wi-prompter.php:806
+#: wi-prompter.php:807
 msgid ""
 "A free test WordPress in seconds — no signup, WebinarIgnition already "
 "installed. It runs for a few days, but you can turn it into a permanent site "
@@ -73,11 +73,11 @@ msgstr ""
 "WebinarIgnition je već instaliran. Radi nekoliko dana, ali ga možete u bilo "
 "kojem trenutku pretvoriti u trajnu stranicu."
 
-#: wi-prompter.php:665
+#: wi-prompter.php:666
 msgid "A friend"
 msgstr "Prijatelj"
 
-#: wi-prompter.php:15068
+#: wi-prompter.php:15069
 msgid ""
 "A key is already set in wp-config.php for this site — it is used instead of "
 "the fields below, which stay disabled."
@@ -85,7 +85,7 @@ msgstr ""
 "Ključ je već postavljen u wp-config.php za ovu stranicu. Koristi se umjesto "
 "polja ispod, koja ostaju onemogućena."
 
-#: wi-prompter.php:788
+#: wi-prompter.php:789
 msgid ""
 "A managed WordPress site. Create it here, then come back and paste its "
 "address above."
@@ -93,7 +93,7 @@ msgstr ""
 "Upravljana WordPress stranica. Kreirajte je ovdje, zatim se vratite i "
 "zalijepite njezinu adresu gore."
 
-#: wi-prompter.php:793
+#: wi-prompter.php:794
 msgid ""
 "A managed, permanent WordPress site. Create it here, then come back and "
 "paste its address above."
@@ -101,12 +101,12 @@ msgstr ""
 "Upravljana, trajna WordPress stranica. Kreirajte je ovdje, zatim se vratite "
 "i zalijepite njezinu adresu gore."
 
-#: wi-prompter.php:556
+#: wi-prompter.php:557
 msgid "A text of yours, so I can match your tone"
 msgstr "Tvoj tekst, kako bih uhvatio/la tvoj ton"
 
 #. 1: visitor email address, 2: webinar topic
-#: wi-prompter.php:10992
+#: wi-prompter.php:10993
 #, php-format
 msgid ""
 "A visitor of the invitation-text tool agreed to be contacted about "
@@ -121,32 +121,32 @@ msgstr ""
 "Njegov e-mail: %1$s\n"
 "Tema: %2$s"
 
-#: wi-prompter.php:415
+#: wi-prompter.php:416
 msgid "Add a web address"
 msgstr "Dodaj web adresu"
 
-#: wi-prompter.php:1113
+#: wi-prompter.php:1114
 msgid "Add another time"
 msgstr "Dodaj još jedno vrijeme"
 
-#: wi-prompter.php:1342 wi-prompter.php:1707
+#: wi-prompter.php:1343 wi-prompter.php:1708
 msgid "Afrikaans"
 msgstr "Afrikaans"
 
-#: wi-prompter.php:1310
+#: wi-prompter.php:1311
 #, php-format
 msgid "Agent %s"
 msgstr "Agent %s"
 
-#: wi-prompter.php:685
+#: wi-prompter.php:686
 msgid "All invitations at once"
 msgstr "Sve pozivnice odjednom"
 
-#: wi-prompter.php:874
+#: wi-prompter.php:875
 msgid "Already running WordPress with WebinarIgnition?"
 msgstr "Već koristite WordPress s WebinarIgnitionom?"
 
-#: wi-prompter.php:736
+#: wi-prompter.php:737
 msgid ""
 "And the best part: you get 30 days of everything in WebinarIgnition — you "
 "have not touched a single technical setting and your webinar is still ready "
@@ -155,51 +155,51 @@ msgstr ""
 "I najbolji dio: dobivate 30 dana svega u WebinarIgnitionu — niste dirali "
 "nijedno tehničko podešavanje, a vaš webinar je i dalje spreman odmah."
 
-#: wi-prompter.php:678
+#: wi-prompter.php:679
 msgid "Another channel"
 msgstr "Drugi kanal"
 
-#: wi-prompter.php:995
+#: wi-prompter.php:996
 msgid "Another reason"
 msgstr "Još jedan razlog"
 
-#: wi-prompter.php:705
+#: wi-prompter.php:706
 msgid "Another text (a different sort)"
 msgstr "Drugi tekst (drugačije vrste)"
 
-#: wi-prompter.php:704
+#: wi-prompter.php:705
 msgid "Another text?"
 msgstr "Još jedan tekst?"
 
-#: wi-prompter.php:996
+#: wi-prompter.php:997
 msgid "Anything else you want to tell us (optional)"
 msgstr "Ima li još nešto što nam želite reći (opcionalno)"
 
-#: wi-prompter.php:1708
+#: wi-prompter.php:1709
 msgid "Arabic"
 msgstr "Arapski"
 
-#: wi-prompter.php:907
+#: wi-prompter.php:908
 msgid "Are your texts showing up over there now?"
 msgstr "Prikazuju li se vaši tekstovi sada tamo?"
 
-#: wi-prompter.php:1003
+#: wi-prompter.php:1004
 msgid "Assistant"
 msgstr "Asistent"
 
-#: wi-prompter.php:445
+#: wi-prompter.php:446
 msgid "Attach a file"
 msgstr "Priloži datoteku"
 
-#: wi-prompter.php:444
+#: wi-prompter.php:445
 msgid "Attach a file — your offer, a description, slides or a spreadsheet"
 msgstr "Priložite datoteku: vašu ponudu, opis, slajdove ili tablicu"
 
-#: wi-prompter.php:436
+#: wi-prompter.php:437
 msgid "Attach a PDF (e.g. your offer or a description)"
 msgstr "Priloži PDF (npr. tvoju ponudu ili opis)"
 
-#: wi-prompter.php:437
+#: wi-prompter.php:438
 msgid "Attach PDF"
 msgstr "Priloži PDF"
 
@@ -212,19 +212,19 @@ msgstr "Automatski"
 msgid "Auto (%s)"
 msgstr "Automatski (%s)"
 
-#: wi-prompter.php:1111
+#: wi-prompter.php:1112
 msgid "Automatically — a recording runs at set times"
 msgstr "Automatski — snimka se prikazuje u zadanim vremenima"
 
-#: wi-prompter.php:1285
+#: wi-prompter.php:1286
 msgid "Barometer:"
 msgstr "Barometar:"
 
-#: wi-prompter.php:1278
+#: wi-prompter.php:1279
 msgid "Barometer: How much do your texts already sound like you?"
 msgstr "Barometar: koliko tvoji tekstovi već zvuče kao ti?"
 
-#: wi-prompter.php:1286
+#: wi-prompter.php:1287
 msgid ""
 "Barometer: How much do your texts already sound like you? I estimate this "
 "automatically. If you see it differently, just pick a stage yourself. Then "
@@ -234,15 +234,15 @@ msgstr ""
 " Ako mislite drugačije, jednostavno odaberite fazu sami. Onda vaš sud "
 "vrijedi."
 
-#: wi-prompter.php:758
+#: wi-prompter.php:759
 msgid "Becomes the first line of your webinar script."
 msgstr "Postaje prvi redak vašeg webinar skripta."
 
-#: wi-prompter.php:755
+#: wi-prompter.php:756
 msgid "Becomes the promise on your registration page."
 msgstr "Postaje obećanje na vašoj stranici za prijavu."
 
-#: wi-prompter.php:761
+#: wi-prompter.php:762
 msgid "Becomes your argument on the page and in the offer."
 msgstr "Postaje vaš argument na stranici i u ponudi."
 
@@ -250,27 +250,27 @@ msgstr "Postaje vaš argument na stranici i u ponudi."
 msgid "Both"
 msgstr "Oboje"
 
-#: wi-prompter.php:1343 wi-prompter.php:1709
+#: wi-prompter.php:1344 wi-prompter.php:1710
 msgid "Bulgarian"
 msgstr "Bugarski"
 
-#: wi-prompter.php:1710
+#: wi-prompter.php:1711
 msgid "Catalan"
 msgstr "Katalonski"
 
-#: wi-prompter.php:700
+#: wi-prompter.php:701
 msgid "Change it"
 msgstr "Promijeni"
 
-#: wi-prompter.php:838
+#: wi-prompter.php:839
 msgid "Check"
 msgstr "Provjeri"
 
-#: wi-prompter.php:839
+#: wi-prompter.php:840
 msgid "Checking your site …"
 msgstr "Provjeravam vašu stranicu …"
 
-#: wi-prompter.php:1364 wi-prompter.php:1740
+#: wi-prompter.php:1365 wi-prompter.php:1741
 msgid "Chinese"
 msgstr "Kineski"
 
@@ -278,11 +278,11 @@ msgstr "Kineski"
 msgid "Client's topic"
 msgstr "Klijentova tema"
 
-#: wi-prompter.php:986
+#: wi-prompter.php:987
 msgid "Close this note"
 msgstr "Zatvori ovu bilješku"
 
-#: wi-prompter.php:15063
+#: wi-prompter.php:15064
 msgid ""
 "Cloudflare Turnstile checks each visitor once, invisibly, before their first "
 "message on this page. Without keys the page keeps working exactly as before, "
@@ -292,55 +292,55 @@ msgstr ""
 "njihove prve poruke na ovoj stranici. Bez ključeva stranica nastavlja raditi "
 "kao i prije, samo s ograničenijim brojem poruka."
 
-#: wi-prompter.php:491
+#: wi-prompter.php:492
 msgid "Confirm all"
 msgstr "Potvrdi sve"
 
-#: wi-prompter.php:1171
+#: wi-prompter.php:1172
 msgid "Consent given – revoke anytime."
 msgstr "Privola dana, možete je opozvati u bilo kojem trenutku."
 
-#: wi-prompter.php:1114 wi-prompter.php:1117
+#: wi-prompter.php:1115 wi-prompter.php:1118
 msgid "Continue"
 msgstr "Nastavi"
 
-#: wi-prompter.php:724
+#: wi-prompter.php:725
 msgid "Continue to building the webinar"
 msgstr "Nastavi na izradu webinara"
 
-#: wi-prompter.php:1037
+#: wi-prompter.php:1038
 msgid "Copied."
 msgstr "Kopirano."
 
-#: wi-prompter.php:1036
+#: wi-prompter.php:1037
 msgid "Copy text"
 msgstr "Kopiraj tekst"
 
-#: wi-prompter.php:851
+#: wi-prompter.php:852
 msgid "Correct the address"
 msgstr "Ispravi adresu"
 
-#: wi-prompter.php:403
+#: wi-prompter.php:404
 msgid "Create a new webinar"
 msgstr "Kreiraj novi webinar"
 
-#: wi-prompter.php:794
+#: wi-prompter.php:795
 msgid "Create your WordPress site"
 msgstr "Kreirajte svoju WordPress stranicu"
 
-#: wi-prompter.php:1350 wi-prompter.php:1721
+#: wi-prompter.php:1351 wi-prompter.php:1722
 msgid "Croatian"
 msgstr "Hrvatski"
 
-#: wi-prompter.php:1711
+#: wi-prompter.php:1712
 msgid "Czech"
 msgstr "Češki"
 
-#: wi-prompter.php:1712
+#: wi-prompter.php:1713
 msgid "Danish"
 msgstr "Danski"
 
-#: wi-prompter.php:426
+#: wi-prompter.php:427
 msgid "Dictate"
 msgstr "Diktiraj"
 
@@ -360,79 +360,79 @@ msgstr ""
 msgid "Dictation method and language"
 msgstr "Način diktiranja i jezik"
 
-#: wi-prompter.php:822
+#: wi-prompter.php:823
 msgid "Do you already have a WordPress site?"
 msgstr "Već imate WordPress stranicu?"
 
-#: wi-prompter.php:644
+#: wi-prompter.php:645
 msgid ""
 "Does not look like a date or time yet. That is fine, just checking with you."
 msgstr ""
 "Još ne izgleda kao datum ili vrijeme. Nema problema, to je samo napomena."
 
-#: wi-prompter.php:645
+#: wi-prompter.php:646
 msgid ""
 "Does not look like a number of minutes yet. That is fine, just checking with "
 "you."
 msgstr "Još ne izgleda kao broj minuta. Nema problema, to je samo napomena."
 
-#: wi-prompter.php:698
+#: wi-prompter.php:699
 msgid "Does this fit?"
 msgstr "Odgovara li ovo?"
 
-#: wi-prompter.php:840
+#: wi-prompter.php:841
 msgid "Done — check again"
 msgstr "Gotovo — provjeri ponovno"
 
-#: wi-prompter.php:490
+#: wi-prompter.php:491
 msgid "Done — close this task"
 msgstr "Gotovo — zatvori ovaj zadatak"
 
-#: wi-prompter.php:825
+#: wi-prompter.php:826
 msgid "Done — I have WordPress now"
 msgstr "Gotovo — sada imam WordPress"
 
-#: wi-prompter.php:1015
+#: wi-prompter.php:1016
 msgid "Done. Your webinar now stands on content, too."
 msgstr "Gotovo. Tvoj webinar sada ima i sadržaj."
 
-#: wi-prompter.php:812
+#: wi-prompter.php:813
 msgid "Download / activate WebinarIgnition"
 msgstr "Preuzmi / aktiviraj WebinarIgnition"
 
-#: wi-prompter.php:1356 wi-prompter.php:1728
+#: wi-prompter.php:1357 wi-prompter.php:1729
 msgid "Dutch"
 msgstr "Nizozemski"
 
-#: wi-prompter.php:760
+#: wi-prompter.php:761
 msgid "e.g. 400 real cases from my own practice, no theory"
 msgstr "npr. 400 stvarnih slučajeva iz moje prakse, bez teorije"
 
-#: wi-prompter.php:757
+#: wi-prompter.php:758
 msgid "e.g. Everything you were taught about follow-ups is wrong."
 msgstr "npr. Sve što ste naučili o praćenju je pogrešno."
 
-#: wi-prompter.php:754
+#: wi-prompter.php:755
 msgid "e.g. I finally sleep through the night again"
 msgstr "npr. Napokon opet spavam cijelu noć"
 
-#: wi-prompter.php:395
+#: wi-prompter.php:396
 msgid "e.g. I want to show people how to finally sleep well again"
 msgstr "npr. Želim ljudima pokazati kako konačno opet dobro spavati"
 
-#: wi-prompter.php:633
+#: wi-prompter.php:634
 msgid "Edit"
 msgstr "Uredi"
 
-#: wi-prompter.php:1082
+#: wi-prompter.php:1083
 msgid "Email to send your texts to"
 msgstr "Email za slanje vaših tekstova"
 
-#: wi-prompter.php:1346 wi-prompter.php:1715
+#: wi-prompter.php:1347 wi-prompter.php:1716
 msgid "English"
 msgstr "Engleski"
 
-#: wi-prompter.php:982
+#: wi-prompter.php:983
 msgid ""
 "Everything above is safe in this browser for seven days. What you would lose "
 "right now is the momentum: the finished title and your invitation texts are "
@@ -444,11 +444,11 @@ msgstr ""
 "samo nekoliko minuta, a bez njih ništa od ovoga ne postaje webinar za koji "
 "se ljudi mogu prijaviti."
 
-#: wi-prompter.php:684
+#: wi-prompter.php:685
 msgid "Everything at once"
 msgstr "Sve odjednom"
 
-#: wi-prompter.php:816
+#: wi-prompter.php:817
 msgid ""
 "Everything is ready. Connect this page to your WordPress and your texts go "
 "straight into the assistant there."
@@ -456,11 +456,11 @@ msgstr ""
 "Sve je spremno. Povežite ovu stranicu s vašim WordPressom i vaši tekstovi "
 "odmah idu u asistenta tamo."
 
-#: wi-prompter.php:710
+#: wi-prompter.php:711
 msgid "Exactly right"
 msgstr "Točno"
 
-#: wi-prompter.php:876
+#: wi-prompter.php:877
 msgid "example.com"
 msgstr "example.com"
 
@@ -468,27 +468,27 @@ msgstr "example.com"
 msgid "External"
 msgstr "Vanjsko"
 
-#: wi-prompter.php:666
+#: wi-prompter.php:667
 msgid "Facebook"
 msgstr "Facebook"
 
-#: wi-prompter.php:447
+#: wi-prompter.php:448
 msgid "File read. The content is used for the chat."
 msgstr "Datoteka pročitana. Sadržaj se koristi za chat."
 
-#: wi-prompter.php:1239
+#: wi-prompter.php:1240
 msgid "Find a topic"
 msgstr "Pronađi temu"
 
-#: wi-prompter.php:1066
+#: wi-prompter.php:1067
 msgid "Finding good angles…"
 msgstr "Pronalaženje dobrih pristupa…"
 
-#: wi-prompter.php:1717
+#: wi-prompter.php:1718
 msgid "Finnish"
 msgstr "Finski"
 
-#: wi-prompter.php:1200
+#: wi-prompter.php:1201
 msgid "Focus mode: only the two working columns"
 msgstr "Način fokusa: samo dva radna stupca"
 
@@ -496,55 +496,55 @@ msgstr "Način fokusa: samo dva radna stupca"
 msgid "For a client"
 msgstr "Za klijenta"
 
-#: wi-prompter.php:1292
+#: wi-prompter.php:1293
 msgid "Foundation"
 msgstr "Temelj"
 
-#: wi-prompter.php:868
+#: wi-prompter.php:869
 msgid "Free access"
 msgstr "Besplatan pristup"
 
-#: wi-prompter.php:937
+#: wi-prompter.php:938
 msgid "Free or Premium"
 msgstr "Besplatno ili Premium"
 
-#: wi-prompter.php:1348 wi-prompter.php:1718
+#: wi-prompter.php:1349 wi-prompter.php:1719
 msgid "French"
 msgstr "Francuski"
 
-#: wi-prompter.php:1344 wi-prompter.php:1713
+#: wi-prompter.php:1345 wi-prompter.php:1714
 msgid "German"
 msgstr "Njemački"
 
-#: wi-prompter.php:870
+#: wi-prompter.php:871
 msgid "Get free access"
 msgstr "Zatraži besplatan pristup"
 
-#: wi-prompter.php:15064
+#: wi-prompter.php:15065
 msgid "Get free keys from Cloudflare"
 msgstr "Preuzmi besplatne ključeve od Cloudflare-a"
 
-#: wi-prompter.php:414
+#: wi-prompter.php:415
 msgid "Give me a web address I can look at"
 msgstr "Dajte mi web adresu koju mogu pogledati"
 
-#: wi-prompter.php:858
+#: wi-prompter.php:859
 msgid "Golden buzzer"
 msgstr "Zlatni gumb"
 
-#: wi-prompter.php:10971
+#: wi-prompter.php:10972
 msgid "Good luck with your webinar!"
 msgstr "Puno uspjeha s tvojim webinarom!"
 
-#: wi-prompter.php:722
+#: wi-prompter.php:723
 msgid "Great — the text works."
 msgstr "Odlično. Tekst funkcionira."
 
-#: wi-prompter.php:1345 wi-prompter.php:1714
+#: wi-prompter.php:1346 wi-prompter.php:1715
 msgid "Greek"
 msgstr "Grčki"
 
-#: wi-prompter.php:927
+#: wi-prompter.php:928
 msgid ""
 "Has your licence run out? Then the paid version cannot update. Switch it off "
 "over there and activate the free WebinarIgnition instead: it is up to date "
@@ -556,28 +556,28 @@ msgstr ""
 "ima asistenta. Vaše plaćene značajke miruju dok licenca opet ne bude aktivna,"
 " asistent i ova predaja rade."
 
-#: wi-prompter.php:1719
+#: wi-prompter.php:1720
 msgid "Hebrew"
 msgstr "Hebrejski"
 
-#: wi-prompter.php:1229
+#: wi-prompter.php:1230
 msgid "Helping women become more visible at work"
 msgstr "Pomaganje ženama da postanu vidljivije na poslu"
 
-#: wi-prompter.php:1092
+#: wi-prompter.php:1093
 msgid "here are your finished texts for your webinar."
 msgstr "evo tvojih gotovih tekstova za tvoj webinar."
 
-#: wi-prompter.php:418
+#: wi-prompter.php:419
 #, php-format
 msgid "Here is a page you can look at: %s"
 msgstr "Ovdje je stranica koju možete pogledati: %s"
 
-#: wi-prompter.php:719
+#: wi-prompter.php:720
 msgid "Here is the reworked version. How does it read now?"
 msgstr "Evo prepravljene verzije. Kako sada zvuči?"
 
-#: wi-prompter.php:708
+#: wi-prompter.php:709
 msgid ""
 "Here is your invitation text. Reading it: how strongly does it speak to you, "
 "on a scale of 1 to 10?"
@@ -585,59 +585,59 @@ msgstr ""
 "Ovdje je vaš tekst pozivnice. Kada ga pročitate, koliko vas snažno privlači "
 "na skali od 1 do 10?"
 
-#: wi-prompter.php:10868
+#: wi-prompter.php:10869
 msgid "Hi,"
 msgstr "Bok,"
 
-#: wi-prompter.php:503
+#: wi-prompter.php:504
 msgid "Hide empty fields"
 msgstr "Sakrij prazna polja"
 
-#: wi-prompter.php:966
+#: wi-prompter.php:967
 msgid "Hide the texts"
 msgstr "Sakrij tekstove"
 
-#: wi-prompter.php:1349 wi-prompter.php:1720
+#: wi-prompter.php:1350 wi-prompter.php:1721
 msgid "Hindi"
 msgstr "Hindski"
 
-#: wi-prompter.php:1109
+#: wi-prompter.php:1110
 msgid "How should your webinar run?"
 msgstr "Kako želite da vaš webinar teče?"
 
-#: wi-prompter.php:416
+#: wi-prompter.php:417
 msgid "https://…"
 msgstr "https://…"
 
-#: wi-prompter.php:1351 wi-prompter.php:1722
+#: wi-prompter.php:1352 wi-prompter.php:1723
 msgid "Hungarian"
 msgstr "Mađarski"
 
-#: wi-prompter.php:1167
+#: wi-prompter.php:1168
 msgid "I agree that my anonymous conversation is used to improve the tool."
 msgstr "Slažem se da se moj anonimni razgovor koristi za poboljšanje alata."
 
-#: wi-prompter.php:406
+#: wi-prompter.php:407
 msgid "I already have a webinar and want to make it better."
 msgstr "Već imam webinar i želim ga poboljšati."
 
-#: wi-prompter.php:950
+#: wi-prompter.php:951
 msgid "I am not sure"
 msgstr "Nisam siguran"
 
-#: wi-prompter.php:769
+#: wi-prompter.php:770
 msgid "I am ready — please ask me the first of the three bonus questions."
 msgstr "Spreman sam — postavite mi prvo od tri bonus pitanja."
 
-#: wi-prompter.php:1226
+#: wi-prompter.php:1227
 msgid "I am writing your texts now…"
 msgstr "Pišem vaše tekstove sada…"
 
-#: wi-prompter.php:1225
+#: wi-prompter.php:1226
 msgid "I am writing your title and your first invitation now…"
 msgstr "Pišem vaš naslov i prvu pozivnicu sada…"
 
-#: wi-prompter.php:465
+#: wi-prompter.php:466
 msgid ""
 "I can look at PNG, JPEG, WebP and GIF pictures. Other picture formats do not "
 "work yet — a screenshot of it does."
@@ -645,11 +645,11 @@ msgstr ""
 "Mogu pregledati slike u PNG, JPEG, WebP i GIF formatu. Ostali formati još ne "
 "rade, ali snimka zaslona radi."
 
-#: wi-prompter.php:660
+#: wi-prompter.php:661
 msgid "I can see the time in \"{value}\", but not the day. Which day is it?"
 msgstr "Vidim vrijeme u \"{value}\", ali ne i dan. Koji je to dan?"
 
-#: wi-prompter.php:659
+#: wi-prompter.php:660
 msgid ""
 "I cannot read \"{value}\" as a date. When does it start? A day, a month, a "
 "year and the time."
@@ -657,7 +657,7 @@ msgstr ""
 "Ne mogu pročitati \"{value}\" kao datum. Kada počinje? Trebam dan, mjesec, "
 "godinu i vrijeme."
 
-#: wi-prompter.php:457
+#: wi-prompter.php:458
 msgid ""
 "I cannot read pictures yet, only text. Please copy the text out of the "
 "picture into the chat — then it is in."
@@ -665,7 +665,7 @@ msgstr ""
 "Još ne mogu čitati slike, samo tekst. Molimo kopirajte tekst iz slike u chat "
 "— tada je unesen."
 
-#: wi-prompter.php:448
+#: wi-prompter.php:449
 msgid ""
 "I cannot read this kind of file yet. These work: PDF, Word, PowerPoint, "
 "Excel, OpenDocument, CSV, plain text, Markdown, RTF and HTML."
@@ -673,7 +673,7 @@ msgstr ""
 "Još ne mogu čitati ovu vrstu datoteke. Podržane su: PDF, Word, PowerPoint, "
 "Excel, OpenDocument, CSV, običan tekst, Markdown, RTF i HTML."
 
-#: wi-prompter.php:608
+#: wi-prompter.php:609
 msgid ""
 "I cannot see your site from here. That is normal for internal sites, and "
 "your link still works."
@@ -681,7 +681,7 @@ msgstr ""
 "Ne mogu vidjeti vašu stranicu odavde. To je normalno za interne stranice, a "
 "vaša poveznica i dalje radi."
 
-#: wi-prompter.php:606
+#: wi-prompter.php:607
 msgid ""
 "I could not tell for sure from here that it is WordPress. That happens, for "
 "example, behind a bot or protection screen. If it is WordPress, we just "
@@ -690,7 +690,7 @@ msgstr ""
 "Ne mogu sa sigurnošću reći je li to WordPress. To se može dogoditi, na "
 "primjer, iza bota ili zaštitnog zaslona. Ako je WordPress, nastavljamo dalje."
 
-#: wi-prompter.php:850
+#: wi-prompter.php:851
 msgid ""
 "I could not tell for sure whether WordPress is behind {url}. That can happen "
 "behind a bot or protection screen. If it is WordPress, we just carry on."
@@ -698,7 +698,7 @@ msgstr ""
 "Ne mogu sa sigurnošću reći je li WordPress iza {url}. To se može dogoditi "
 "iza bota ili zaštitnog zaslona. Ako je WordPress, nastavljamo dalje."
 
-#: wi-prompter.php:1289
+#: wi-prompter.php:1290
 msgid ""
 "I estimate this automatically. If you see it differently, just pick a stage "
 "yourself. Then your judgment counts."
@@ -706,40 +706,40 @@ msgstr ""
 "To procjenjujem automatski. Ako misliš drugačije, jednostavno sam/a odaberi "
 "razinu. Tada vrijedi tvoja procjena."
 
-#: wi-prompter.php:411
+#: wi-prompter.php:412
 msgid ""
 "I have no idea which webinar I should run. Please ask me a few questions."
 msgstr ""
 "Nemam pojma koji webinar bih trebao voditi. Molim vas, postavite mi nekoliko "
 "pitanja."
 
-#: wi-prompter.php:410
+#: wi-prompter.php:411
 msgid "I have no idea which webinar to run"
 msgstr "Nemam pojma koji webinar održati"
 
-#: wi-prompter.php:852
+#: wi-prompter.php:853
 msgid "I need a site first"
 msgstr "Prvo mi treba stranica"
 
-#: wi-prompter.php:9949 wi-prompter.php:12481
+#: wi-prompter.php:9950 wi-prompter.php:12482
 msgid ""
 "I no longer have the earlier text in front of me. Please create it once more."
 msgstr ""
 "Više nemam prethodni tekst ispred sebe. Molim vas, izradite ga ponovno."
 
-#: wi-prompter.php:956
+#: wi-prompter.php:957
 msgid "I use the free version"
 msgstr "Koristim besplatnu verziju"
 
-#: wi-prompter.php:405
+#: wi-prompter.php:406
 msgid "I want to create a new webinar."
 msgstr "Želim kreirati novi webinar."
 
-#: wi-prompter.php:1261
+#: wi-prompter.php:1262
 msgid "I want to implement my webinar technically in WordPress."
 msgstr "Želim tehnički implementirati svoj webinar u WordPressu."
 
-#: wi-prompter.php:1256
+#: wi-prompter.php:1257
 msgid "I wrote it below"
 msgstr "Napisao sam dolje"
 
@@ -747,12 +747,12 @@ msgstr "Napisao sam dolje"
 msgid "I'm listening. When you stop, I'll write everything down."
 msgstr "Slušam. Kad prestaneš, zapisat ću sve."
 
-#: wi-prompter.php:921
+#: wi-prompter.php:922
 msgid ""
 "If something is missing over there or looks unclear, just come back here."
 msgstr "Ako tamo nešto nedostaje ili nije jasno, samo se vratite ovdje."
 
-#: wi-prompter.php:15066
+#: wi-prompter.php:15067
 msgid ""
 "If the check itself cannot be reached, messages still go through — it never "
 "locks out real visitors, it only stops answering bots."
@@ -760,19 +760,19 @@ msgstr ""
 "Ako se provjera ne može dohvatiti, poruke i dalje prolaze. Nikada ne blokira "
 "stvarne posjetitelje, samo prestaje odgovarati botovima."
 
-#: wi-prompter.php:404
+#: wi-prompter.php:405
 msgid "Improve one I already have"
 msgstr "Poboljšaj postojeći"
 
-#: wi-prompter.php:1352 wi-prompter.php:1723
+#: wi-prompter.php:1353 wi-prompter.php:1724
 msgid "Indonesian"
 msgstr "Indonezijski"
 
-#: wi-prompter.php:671
+#: wi-prompter.php:672
 msgid "Instagram"
 msgstr "Instagram"
 
-#: wi-prompter.php:814
+#: wi-prompter.php:815
 msgid ""
 "Install and activate it there, then paste the address above again — we take "
 "it from there."
@@ -780,7 +780,7 @@ msgstr ""
 "Instalirajte i aktivirajte tamo, zatim ponovno zalijepite adresu gore — mi "
 "ćemo nastaviti odatle."
 
-#: wi-prompter.php:809
+#: wi-prompter.php:810
 msgid ""
 "Install the free WebinarIgnition plugin there, activate it, and come back. "
 "Your texts stay here in the meantime."
@@ -788,11 +788,11 @@ msgstr ""
 "Instalirajte besplatni WebinarIgnition dodatak tamo, aktivirajte ga i "
 "vratite se. Vaši tekstovi će ostati ovdje za to vrijeme."
 
-#: wi-prompter.php:1051
+#: wi-prompter.php:1052
 msgid "Install WebinarIgnition in your WordPress"
 msgstr "Instalirajte WebinarIgnition u svoj WordPress"
 
-#: wi-prompter.php:813
+#: wi-prompter.php:814
 msgid ""
 "Installed it? Paste the address above again — we connect and send your "
 "webinar over."
@@ -800,43 +800,43 @@ msgstr ""
 "Instalirali ste? Ponovno zalijepite adresu gore — povezujemo se i šaljemo "
 "vaš webinar."
 
-#: wi-prompter.php:1197
+#: wi-prompter.php:1198
 msgid "Interface language"
 msgstr "Jezik sučelja"
 
-#: wi-prompter.php:581
+#: wi-prompter.php:582
 msgid "Invented"
 msgstr "Izmišljeno"
 
-#: wi-prompter.php:495
+#: wi-prompter.php:496
 msgid "Invitation texts"
 msgstr "Tekstovi pozivnica"
 
-#: wi-prompter.php:923
+#: wi-prompter.php:924
 msgid "Is the address in the field the same WordPress you have open?"
 msgstr "Je li adresa u polju ista ona WordPress stranica koju imate otvorenu?"
 
-#: wi-prompter.php:943
+#: wi-prompter.php:944
 msgid "Is WebinarIgnition active there?"
 msgstr "Je li WebinarIgnition tamo aktivan?"
 
-#: wi-prompter.php:830
+#: wi-prompter.php:831
 msgid "Is WebinarIgnition already installed on it?"
 msgstr "Je li WebinarIgnition već instaliran na njemu?"
 
-#: wi-prompter.php:957
+#: wi-prompter.php:958
 msgid "Is WebinarIgnition there up to date?"
 msgstr "Je li WebinarIgnition tamo ažuran?"
 
-#: wi-prompter.php:953
+#: wi-prompter.php:954
 msgid "Is your licence still running?"
 msgstr "Je li tvoja licenca još aktivna?"
 
-#: wi-prompter.php:993
+#: wi-prompter.php:994
 msgid "It is not getting anywhere"
 msgstr "Ne napreduje nigdje"
 
-#: wi-prompter.php:857
+#: wi-prompter.php:858
 msgid "It is WordPress — carry on with this site"
 msgstr "To je WordPress — nastavite s ovom stranicom"
 
@@ -849,39 +849,39 @@ msgstr ""
 "Podržava samo jedan jezik odjednom. Automatski koristi jezik vašeg "
 "preglednika ili najbliži koji razumije. Ovo ne mijenja jezik stranice."
 
-#: wi-prompter.php:994
+#: wi-prompter.php:995
 msgid "It takes too long"
 msgstr "Predugo traje"
 
-#: wi-prompter.php:1353 wi-prompter.php:1724
+#: wi-prompter.php:1354 wi-prompter.php:1725
 msgid "Italian"
 msgstr "Talijanski"
 
-#: wi-prompter.php:1354 wi-prompter.php:1725
+#: wi-prompter.php:1355 wi-prompter.php:1726
 msgid "Japanese"
 msgstr "Japanski"
 
-#: wi-prompter.php:1204
+#: wi-prompter.php:1205
 msgid "Jump to the newest message"
 msgstr "Preskoči na najnoviju poruku"
 
-#: wi-prompter.php:1220
+#: wi-prompter.php:1221
 msgid "Just a few more questions, then I will write your texts."
 msgstr "Još samo nekoliko pitanja, pa ću napisati vaše tekstove."
 
-#: wi-prompter.php:1093
+#: wi-prompter.php:1094
 msgid "Just copy each text into your mail program, your message, or Facebook."
 msgstr "Samo zalijepi svaki tekst u svoj mail program, poruku ili Facebook."
 
-#: wi-prompter.php:1009
+#: wi-prompter.php:1010
 msgid "Just one type"
 msgstr "Samo jedna vrsta"
 
-#: wi-prompter.php:984
+#: wi-prompter.php:985
 msgid "Keep going"
 msgstr "Nastavi"
 
-#: wi-prompter.php:1726
+#: wi-prompter.php:1727
 msgid "Korean"
 msgstr "Korejski"
 
@@ -889,31 +889,31 @@ msgstr "Korejski"
 msgid "Language of the webinar"
 msgstr "Jezik webinara"
 
-#: wi-prompter.php:985
+#: wi-prompter.php:986
 msgid "Leave anyway"
 msgstr "Ipak napusti"
 
-#: wi-prompter.php:1201
+#: wi-prompter.php:1202
 msgid "Leave focus mode"
 msgstr "Izađi iz načina fokusa"
 
-#: wi-prompter.php:1291
+#: wi-prompter.php:1292
 msgid "Let it estimate automatically again"
 msgstr "Neka se opet automatski procijeni"
 
-#: wi-prompter.php:938
+#: wi-prompter.php:939
 msgid "Licence is running"
 msgstr "Licenca je aktivna"
 
-#: wi-prompter.php:672
+#: wi-prompter.php:673
 msgid "LinkedIn"
 msgstr "LinkedIn"
 
-#: wi-prompter.php:664
+#: wi-prompter.php:665
 msgid "List"
 msgstr "Popis"
 
-#: wi-prompter.php:1110
+#: wi-prompter.php:1111
 msgid "Live — I present at a set time"
 msgstr "Uživo — predstavljam u određeno vrijeme"
 
@@ -925,7 +925,7 @@ msgstr "Učitavanje govornog modela (jednokratno preuzimanje)…"
 msgid "Local"
 msgstr "Lokalno"
 
-#: wi-prompter.php:1044
+#: wi-prompter.php:1045
 msgid ""
 "Log into your own WordPress, go to Plugins, and search for WebinarIgnition. "
 "It is free."
@@ -933,23 +933,23 @@ msgstr ""
 "Prijavi se u svoj vlastiti WordPress, idi na Dodaci i potraži "
 "WebinarIgnition. Besplatno je."
 
-#: wi-prompter.php:782
+#: wi-prompter.php:783
 msgid "Look at the plans"
 msgstr "Pogledajte planove"
 
-#: wi-prompter.php:1258
+#: wi-prompter.php:1259
 msgid "Looking for current topics…"
 msgstr "Tražim aktualne teme…"
 
-#: wi-prompter.php:429
+#: wi-prompter.php:430
 msgid "Mic off"
 msgstr "Mikrofon isključen"
 
-#: wi-prompter.php:430
+#: wi-prompter.php:431
 msgid "Mic on"
 msgstr "Mikrofon uključen"
 
-#: wi-prompter.php:1230
+#: wi-prompter.php:1231
 msgid "Moving abroad to Panama"
 msgstr "Selidba u Panamu"
 
@@ -957,15 +957,15 @@ msgstr "Selidba u Panamu"
 msgid "My own topic"
 msgstr "Moja vlastita tema"
 
-#: wi-prompter.php:1096
+#: wi-prompter.php:1097
 msgid "No connection. Please try again in a moment."
 msgstr "Nema veze. Pokušaj ponovno za trenutak."
 
-#: wi-prompter.php:1065
+#: wi-prompter.php:1066
 msgid "No particular angle"
 msgstr "Nema posebnog kuta"
 
-#: wi-prompter.php:15002
+#: wi-prompter.php:15003
 msgid ""
 "No readable text was found in this file. If it only holds pictures, or is "
 "password protected, please paste the text into the chat instead."
@@ -973,66 +973,66 @@ msgstr ""
 "U ovoj datoteci nije pronađen čitljiv tekst. Ako sadrži samo slike ili je "
 "zaštićena lozinkom, zalijepite tekst u chat."
 
-#: wi-prompter.php:15001
+#: wi-prompter.php:15002
 msgid ""
 "No text could be read from this PDF (e.g. because it is a scanned image)."
 msgstr ""
 "Iz ove PDF datoteke nije se mogao pročitati tekst (npr. jer je skenirana "
 "slika)."
 
-#: wi-prompter.php:780
+#: wi-prompter.php:781
 msgid "No WordPress site yet?"
 msgstr "Još nemate WordPress stranicu?"
 
-#: wi-prompter.php:785
+#: wi-prompter.php:786
 msgid "No WordPress yet — get a site first"
 msgstr "Još nema WordPressa — prvo nabavite stranicu"
 
-#: wi-prompter.php:707
+#: wi-prompter.php:708
 msgid "No — continue to the website"
 msgstr "Ne — nastavi na web stranicu"
 
-#: wi-prompter.php:706
+#: wi-prompter.php:707
 msgid "No — send it by email"
 msgstr "Ne — pošalji putem e-pošte"
 
-#: wi-prompter.php:941
+#: wi-prompter.php:942
 msgid "No, a different one"
 msgstr "Ne, druga"
 
-#: wi-prompter.php:959
+#: wi-prompter.php:960
 msgid "No, an older version"
 msgstr "Ne, starija verzija"
 
-#: wi-prompter.php:824
+#: wi-prompter.php:825
 msgid "No, I need one first"
 msgstr "Ne, prvo mi treba jedna"
 
-#: wi-prompter.php:955
+#: wi-prompter.php:956
 msgid "No, it has run out"
 msgstr "Ne, istekla je"
 
-#: wi-prompter.php:1131
+#: wi-prompter.php:1132
 msgid "No, keep mine"
 msgstr "Ne, zadrži moje"
 
-#: wi-prompter.php:945
+#: wi-prompter.php:946
 msgid "No, not (or no longer) active"
 msgstr "Ne, nije (ili više nije) aktivan"
 
-#: wi-prompter.php:832
+#: wi-prompter.php:833
 msgid "No, not yet"
 msgstr "Ne, još ne"
 
-#: wi-prompter.php:909
+#: wi-prompter.php:910
 msgid "No, nothing arrived"
 msgstr "Ne, ništa nije stiglo"
 
-#: wi-prompter.php:1355 wi-prompter.php:1727
+#: wi-prompter.php:1356 wi-prompter.php:1728
 msgid "Norwegian"
 msgstr "Norveški"
 
-#: wi-prompter.php:1136
+#: wi-prompter.php:1137
 msgid "Not now"
 msgstr "Ne sada"
 
@@ -1044,11 +1044,11 @@ msgstr "još nije postavljeno"
 msgid "Not turned on yet — waiting for spam protection to be finished."
 msgstr "Još nije uključeno, čeka se dovršetak zaštite od spama."
 
-#: wi-prompter.php:709
+#: wi-prompter.php:710
 msgid "Not yet"
 msgstr "Još ne"
 
-#: wi-prompter.php:762
+#: wi-prompter.php:763
 msgid "Noted, it is on the right."
 msgstr "Zabilježeno, nalazi se desno."
 
@@ -1057,39 +1057,39 @@ msgstr "Zabilježeno, nalazi se desno."
 msgid "Noted, your webinar will be in %s. Tell me if you want a different one."
 msgstr "Zabilježeno, vaš webinar će biti na %s. Javite ako želite drugi."
 
-#: wi-prompter.php:481
+#: wi-prompter.php:482
 msgid "Noted:"
 msgstr "Zabilježeno:"
 
-#: wi-prompter.php:913
+#: wi-prompter.php:914
 msgid "One moment — I am checking whether your texts have arrived over there."
 msgstr "Trenutak — provjeravam jesu li vaši tekstovi stigli tamo."
 
-#: wi-prompter.php:1060
+#: wi-prompter.php:1061
 msgid "One moment …"
 msgstr "Trenutak …"
 
-#: wi-prompter.php:1053
+#: wi-prompter.php:1054
 msgid "One moment, preparing your handover …"
 msgstr "Trenutak, pripremam predaju …"
 
-#: wi-prompter.php:979
+#: wi-prompter.php:980
 msgid "One moment, you are close"
 msgstr "Trenutak, blizu ste"
 
-#: wi-prompter.php:716
+#: wi-prompter.php:717
 msgid "One sentence is enough …"
 msgstr "Jedna rečenica je dovoljna …"
 
-#: wi-prompter.php:423
+#: wi-prompter.php:424
 msgid "One step back"
 msgstr "Korak unatrag"
 
-#: wi-prompter.php:877
+#: wi-prompter.php:878
 msgid "Open in my WordPress"
 msgstr "Otvori u mom WordPressu"
 
-#: wi-prompter.php:10963
+#: wi-prompter.php:10964
 msgid ""
 "Open that link while logged into your WordPress as an administrator. Your "
 "title, your texts and everything you told us land in the WebinarIgnition "
@@ -1101,15 +1101,15 @@ msgstr ""
 "WebinarIgnition asistenta. Poveznica vrijedi 7 dana i možete je koristiti "
 "više puta, pa je u redu prvo instalirati WebinarIgnition."
 
-#: wi-prompter.php:962
+#: wi-prompter.php:963
 msgid "Open the link again"
 msgstr "Ponovno otvori poveznicu"
 
-#: wi-prompter.php:928
+#: wi-prompter.php:929
 msgid "Open the plugin page over there"
 msgstr "Otvorite stranicu dodatka tamo"
 
-#: wi-prompter.php:946
+#: wi-prompter.php:947
 msgid ""
 "Open the plugin page there, activate WebinarIgnition, and then open the link "
 "again below."
@@ -1117,7 +1117,7 @@ msgstr ""
 "Otvori tamo stranicu dodataka, aktiviraj WebinarIgnition i zatim ponovno "
 "otvori poveznicu ispod."
 
-#: wi-prompter.php:1043
+#: wi-prompter.php:1044
 msgid "Open WebinarIgnition in your own WordPress"
 msgstr "Otvori WebinarIgnition u svom vlastitom WordPressu"
 
@@ -1125,19 +1125,19 @@ msgstr "Otvori WebinarIgnition u svom vlastitom WordPressu"
 msgid "OpenAI Realtime"
 msgstr "OpenAI Realtime"
 
-#: wi-prompter.php:1064
+#: wi-prompter.php:1065
 msgid "Optional: give your invitation a direction"
 msgstr "Opcionalno: dajte svojoj pozivnici smjer"
 
-#: wi-prompter.php:439
+#: wi-prompter.php:440
 msgid "PDF read. The content is used for the chat."
 msgstr "PDF pročitan. Sadržaj se koristi za razgovor."
 
-#: wi-prompter.php:914
+#: wi-prompter.php:915
 msgid "Perfect. Carry on right there, your texts are waiting."
 msgstr "Savršeno. Nastavite tamo, vaši tekstovi vas čekaju."
 
-#: wi-prompter.php:920
+#: wi-prompter.php:921
 msgid ""
 "Perfect. Everything important from our conversation is now sitting over "
 "there, and you can carry straight on from that screen."
@@ -1145,7 +1145,7 @@ msgstr ""
 "Odlično. Sve važno iz našeg razgovora sada je tamo, i možete odmah nastaviti "
 "s te stranice."
 
-#: wi-prompter.php:751
+#: wi-prompter.php:752
 msgid ""
 "Perfect. Your title and your invitation are done. Three more answers and "
 "your webinar beats every other one in that inbox. Just answer below — tell "
@@ -1155,7 +1155,7 @@ msgstr ""
 "će nadmašiti sve ostale u toj pristigloj pošti. Samo odgovorite dolje — "
 "slobodno recite, možete i diktirati. Ništa ovdje nije obavezno."
 
-#: wi-prompter.php:752
+#: wi-prompter.php:753
 msgid ""
 "Perfect. Your title and your invitation are done. Three more answers and "
 "your webinar beats every other one in that inbox. Leave a field empty if "
@@ -1165,11 +1165,11 @@ msgstr ""
 "nadmašiti sve ostale u toj pristigloj pošti. Polje možete ostaviti prazno "
 "ako se ničega ne sjetite, ništa ovdje nije obavezno."
 
-#: wi-prompter.php:1294
+#: wi-prompter.php:1295
 msgid "Personal"
 msgstr "Osobno"
 
-#: wi-prompter.php:462
+#: wi-prompter.php:463
 msgid ""
 "Picture attached. It goes with your next message — once, not with every one "
 "after."
@@ -1177,55 +1177,55 @@ msgstr ""
 "Slika je priložena. Ide uz vašu sljedeću poruku — jednom, ne uz svaku "
 "sljedeću."
 
-#: wi-prompter.php:440
+#: wi-prompter.php:441
 msgid "Please attach only a PDF file."
 msgstr "Priloži molim samo PDF datoteku."
 
-#: wi-prompter.php:1172
+#: wi-prompter.php:1173
 msgid "Please check the box above, then we can get started."
 msgstr "Označi kućicu iznad, molim, pa možemo početi."
 
-#: wi-prompter.php:1081
+#: wi-prompter.php:1082
 msgid "Please enter a valid email address to receive your texts."
 msgstr "Unesite valjanu email adresu za primanje vaših tekstova."
 
-#: wi-prompter.php:10750
+#: wi-prompter.php:10751
 msgid "Please provide a valid email address."
 msgstr "Navedi valjanu e-mail adresu, molim."
 
-#: wi-prompter.php:1357 wi-prompter.php:1729
+#: wi-prompter.php:1358 wi-prompter.php:1730
 msgid "Polish"
 msgstr "Poljski"
 
-#: wi-prompter.php:1358 wi-prompter.php:1730
+#: wi-prompter.php:1359 wi-prompter.php:1731
 msgid "Portuguese"
 msgstr "Portugalski"
 
-#: wi-prompter.php:949
+#: wi-prompter.php:950
 msgid "Premium"
 msgstr "Premium"
 
-#: wi-prompter.php:887
+#: wi-prompter.php:888
 msgid "Preparing the handover …"
 msgstr "Priprema prijenosa …"
 
-#: wi-prompter.php:1302
+#: wi-prompter.php:1303
 msgid "Quote"
 msgstr "Citati"
 
-#: wi-prompter.php:446
+#: wi-prompter.php:447
 msgid "Reading the file …"
 msgstr "Čitam datoteku …"
 
-#: wi-prompter.php:438
+#: wi-prompter.php:439
 msgid "Reading the PDF …"
 msgstr "Čitam PDF …"
 
-#: wi-prompter.php:1007
+#: wi-prompter.php:1008
 msgid "Ready? Then I will write it now."
 msgstr "Spreman/na? Onda to sada pišem."
 
-#: wi-prompter.php:580
+#: wi-prompter.php:581
 msgid "Real customer"
 msgstr "Pravi korisnik"
 
@@ -1233,90 +1233,90 @@ msgstr "Pravi korisnik"
 msgid "Record, then write it down"
 msgstr "Zabilježi, zatim zapiši"
 
-#: wi-prompter.php:1145
+#: wi-prompter.php:1146
 msgid "Reload page"
 msgstr "Ponovno učitaj stranicu"
 
-#: wi-prompter.php:471
+#: wi-prompter.php:472
 msgid "Remove this picture"
 msgstr "Ukloni ovu sliku"
 
-#: wi-prompter.php:717
+#: wi-prompter.php:718
 msgid "Rework this text"
 msgstr "Prepravi ovaj tekst"
 
-#: wi-prompter.php:1359 wi-prompter.php:1731
+#: wi-prompter.php:1360 wi-prompter.php:1732
 msgid "Romanian"
 msgstr "Rumunjski"
 
-#: wi-prompter.php:1360 wi-prompter.php:1732
+#: wi-prompter.php:1361 wi-prompter.php:1733
 msgid "Russian"
 msgstr "Ruski"
 
-#: wi-prompter.php:980
+#: wi-prompter.php:981
 msgid "See what is already yours — your webinar is closer than it looks:"
 msgstr "Pogledaj što već imaš — tvoj webinar je bliže nego što misliš:"
 
-#: wi-prompter.php:1055
+#: wi-prompter.php:1056
 msgid "Send"
 msgstr "Pošalji"
 
-#: wi-prompter.php:998
+#: wi-prompter.php:999
 msgid "Send feedback"
 msgstr "Pošalji povratnu informaciju"
 
-#: wi-prompter.php:1083
+#: wi-prompter.php:1084
 msgid "Send it all to me"
 msgstr "Pošalji mi sve"
 
-#: wi-prompter.php:999
+#: wi-prompter.php:1000
 msgid "Sending your feedback…"
 msgstr "Šaljem tvoju povratnu informaciju…"
 
-#: wi-prompter.php:1241
+#: wi-prompter.php:1242
 msgid "Set it up technically"
 msgstr "Postavi to tehnički"
 
-#: wi-prompter.php:734
+#: wi-prompter.php:735
 msgid "Should the rest also sound like you?"
 msgstr "Treba li i ostatak zvučati kao ti?"
 
-#: wi-prompter.php:502
+#: wi-prompter.php:503
 msgid "Show all"
 msgstr "Prikaži sve"
 
-#: wi-prompter.php:498
+#: wi-prompter.php:499
 msgid "Show all fields"
 msgstr "Prikaži sva polja"
 
-#: wi-prompter.php:967
+#: wi-prompter.php:968
 msgid "Show the texts"
 msgstr "Prikaži tekstove"
 
-#: wi-prompter.php:869
+#: wi-prompter.php:870
 msgid "Sign up, install WebinarIgnition, and keep going. No payment details."
 msgstr ""
 "Prijavite se, instalirajte WebinarIgnition i nastavite. Nema podataka o "
 "plaćanju."
 
-#: wi-prompter.php:1733
+#: wi-prompter.php:1734
 msgid "Slovak"
 msgstr "Slovački"
 
-#: wi-prompter.php:6129 wi-prompter.php:12272
+#: wi-prompter.php:6130 wi-prompter.php:12273
 msgid ""
 "Sorry, that reply did not come through cleanly. Could you say that once more?"
 msgstr "Nažalost to nije stiglo jasno. Možeš li to još jednom reći?"
 
-#: wi-prompter.php:1295
+#: wi-prompter.php:1296
 msgid "Sounds like you"
 msgstr "Zvuči kao ti"
 
-#: wi-prompter.php:1347 wi-prompter.php:1716
+#: wi-prompter.php:1348 wi-prompter.php:1717
 msgid "Spanish"
 msgstr "Španjolski"
 
-#: wi-prompter.php:425
+#: wi-prompter.php:426
 msgid "Speak. Your text stays as it is. What you say gets added."
 msgstr "Govori. Tvoj tekst ostaje kakav jest. Ono što kažeš se dodaje."
 
@@ -1326,59 +1326,59 @@ msgstr ""
 "Unos govora nije dostupan u ovom pregledniku. Umjesto toga upiši svoje "
 "riječi."
 
-#: wi-prompter.php:807
+#: wi-prompter.php:808
 msgid "Start a free test site"
 msgstr "Pokreni besplatnu testnu stranicu"
 
-#: wi-prompter.php:1210
+#: wi-prompter.php:1211
 msgid "Start over"
 msgstr "Počni ispočetka"
 
-#: wi-prompter.php:1209
+#: wi-prompter.php:1210
 msgid "Start over (your current conversation will be cleared)"
 msgstr "Počni ispočetka (tvoj trenutačni razgovor bit će obrisan)"
 
-#: wi-prompter.php:1211
+#: wi-prompter.php:1212
 msgid "Start over? Your current conversation will be deleted."
 msgstr "Počinjemo ispočetka? Tvoj trenutačni razgovor bit će obrisan."
 
-#: wi-prompter.php:873
+#: wi-prompter.php:874
 msgid "Start the 30 day trial"
 msgstr "Započni 30-dnevno probno razdoblje"
 
-#: wi-prompter.php:10961
+#: wi-prompter.php:10962
 msgid "Straight into your own WordPress, without typing any of it again:"
 msgstr "Direktno u vaš WordPress, bez ponovnog upisivanja:"
 
-#: wi-prompter.php:1079
+#: wi-prompter.php:1080
 msgid "Sure, just type it below."
 msgstr "Naravno, samo to upiši dolje."
 
-#: wi-prompter.php:1734
+#: wi-prompter.php:1735
 msgid "Swedish"
 msgstr "Švedski"
 
-#: wi-prompter.php:866
+#: wi-prompter.php:867
 msgid "Take this into your own WordPress"
 msgstr "Dodajte ovo na svoj WordPress"
 
-#: wi-prompter.php:486
+#: wi-prompter.php:487
 msgid "Tasks"
 msgstr "Zadaci"
 
-#: wi-prompter.php:799
+#: wi-prompter.php:800
 msgid "TasteWP"
 msgstr "TasteWP"
 
-#: wi-prompter.php:673
+#: wi-prompter.php:674
 msgid "Telegram"
 msgstr "Telegram"
 
-#: wi-prompter.php:9934 wi-prompter.php:10217 wi-prompter.php:12439
+#: wi-prompter.php:9935 wi-prompter.php:10218 wi-prompter.php:12440
 msgid "Tell me briefly first what it is about."
 msgstr "Prvo mi ukratko reci o čemu se radi."
 
-#: wi-prompter.php:718
+#: wi-prompter.php:719
 msgid "Tell me in one sentence what is missing, then I will rework it."
 msgstr "Recite mi u jednoj rečenici što nedostaje, pa ću to doraditi."
 
@@ -1386,7 +1386,7 @@ msgstr "Recite mi u jednoj rečenici što nedostaje, pa ću to doraditi."
 msgid "Tell Tobias what you do best. He will help you build your webinar."
 msgstr "Reci Tobiasu u čemu si najbolji. On će ti pomoći izgraditi webinar."
 
-#: wi-prompter.php:10880 wi-prompter.php:10902
+#: wi-prompter.php:10881 wi-prompter.php:10903
 msgid "Text"
 msgstr "Tekst"
 
@@ -1402,15 +1402,15 @@ msgstr ""
 msgid "Text appears while you talk. Free."
 msgstr "Tekst se prikazuje dok govorite. Besplatno."
 
-#: wi-prompter.php:1735
+#: wi-prompter.php:1736
 msgid "Thai"
 msgstr "Tajlandski"
 
-#: wi-prompter.php:1000
+#: wi-prompter.php:1001
 msgid "Thank you. Your feedback is on its way."
 msgstr "Hvala. Tvoja povratna informacija je na putu."
 
-#: wi-prompter.php:618
+#: wi-prompter.php:619
 msgid ""
 "That address answers for {other}. We will still open {url}. Please check the "
 "address if that is not what you expected."
@@ -1422,29 +1422,29 @@ msgstr ""
 msgid "That did not come through clearly. Wrong listening language?"
 msgstr "To nije bilo jasno. Pogrešan jezik za slušanje?"
 
-#: wi-prompter.php:1054 wi-prompter.php:1095
+#: wi-prompter.php:1055 wi-prompter.php:1096
 msgid "That did not work just now. Please try again in a moment."
 msgstr "To upravo nije uspjelo. Pokušaj ponovno za trenutak."
 
-#: wi-prompter.php:1001
+#: wi-prompter.php:1002
 msgid "That did not work, please try again."
 msgstr "To nije uspjelo, molimo pokušaj ponovno."
 
-#: wi-prompter.php:1085 wi-prompter.php:11018
+#: wi-prompter.php:1086 wi-prompter.php:11019
 msgid "That did not work, unfortunately."
 msgstr "Nažalost, to nije uspjelo."
 
-#: wi-prompter.php:419
+#: wi-prompter.php:420
 msgid "That does not look like a web address yet."
 msgstr "To još ne izgleda kao web-adresa."
 
-#: wi-prompter.php:609
+#: wi-prompter.php:610
 msgid ""
 "That does not look like a web address yet. Something like example.com is "
 "what I need."
 msgstr "To još ne izgleda kao web adresa. Trebam nešto poput example.com."
 
-#: wi-prompter.php:715
+#: wi-prompter.php:716
 msgid ""
 "That is a good start. Tell me honestly: what exactly does this text still "
 "need to become a 9 or a 10 for you?"
@@ -1452,20 +1452,20 @@ msgstr ""
 "To je dobar početak. Iskreno recite: što točno ovom tekstu još treba da bi "
 "za vas bio 9 ili 10?"
 
-#: wi-prompter.php:1297
+#: wi-prompter.php:1298
 msgid "That is enough for me"
 msgstr "To mi je dovoljno"
 
 #. %d is the largest number of pictures allowed in one message.
-#: wi-prompter.php:467
+#: wi-prompter.php:468
 msgid "That is enough pictures for one message — at most %d go along."
 msgstr "Dovoljno je slika za jednu poruku — najviše %d može biti priloženo."
 
-#: wi-prompter.php:711
+#: wi-prompter.php:712
 msgid "That is my answer"
 msgstr "To je moj odgovor"
 
-#: wi-prompter.php:1034
+#: wi-prompter.php:1035
 msgid ""
 "That is what this page writes: the title and the invitation texts. The "
 "webinar itself — the run of show, your offer, the registration page and the "
@@ -1476,30 +1476,30 @@ msgstr ""
 "stranica za prijavu i automatski mailovi — izrađuje se u WebinarIgnitionu, u "
 "vašem WordPressu. Vaši tekstovi dolaze s vama, ništa ne upisujete dvaput."
 
-#: wi-prompter.php:597
+#: wi-prompter.php:598
 msgid "That is WordPress with WebinarIgnition. Everything is ready."
 msgstr "To je WordPress s WebinarIgnitionom. Sve je spremno."
 
-#: wi-prompter.php:598
+#: wi-prompter.php:599
 msgid ""
 "That is WordPress. WebinarIgnition is not on it yet, you install it there in "
 "a moment."
 msgstr ""
 "To je WordPress. WebinarIgnition još nije instaliran, instalirajte ga uskoro."
 
-#: wi-prompter.php:13144
+#: wi-prompter.php:13145
 msgid "That job is not known any more. Start the texts again."
 msgstr "Taj zadatak više nije poznat. Ponovno započni s tekstovima."
 
-#: wi-prompter.php:11891 wi-prompter.php:11899
+#: wi-prompter.php:11892 wi-prompter.php:11900
 msgid "That link has expired."
 msgstr "Taj je link istekao."
 
-#: wi-prompter.php:11864
+#: wi-prompter.php:11865
 msgid "That link is not valid."
 msgstr "Taj link nije valjan."
 
-#: wi-prompter.php:1125
+#: wi-prompter.php:1126
 msgid ""
 "That reply did not come through. Your text is still here, just send it again."
 msgstr ""
@@ -1513,11 +1513,11 @@ msgstr ""
 "To je predugo trajalo (na primjer jer je priložen dokument vrlo dugačak). "
 "Skrati ga ili pokušaj ponovno za trenutak."
 
-#: wi-prompter.php:10140
+#: wi-prompter.php:10141
 msgid "That writing job is no longer known. Start the texts again."
 msgstr "Taj zadatak pisanja više nije poznat. Ponovno započni s tekstovima."
 
-#: wi-prompter.php:12131 wi-prompter.php:12667
+#: wi-prompter.php:12132 wi-prompter.php:12668
 msgid "The AI relay is not available on this installation."
 msgstr "AI posrednik nije dostupan na ovoj instalaciji."
 
@@ -1537,16 +1537,16 @@ msgstr ""
 msgid "The AI service rejected the request. Please try again in a moment."
 msgstr "AI usluga je odbila zahtjev. Pokušaj ponovno za trenutak."
 
-#: wi-prompter.php:10148 wi-prompter.php:13148
+#: wi-prompter.php:10149 wi-prompter.php:13149
 msgid "The background writer could not be started. Please try again."
 msgstr "Pozadinski pisac nije mogao biti pokrenut. Molimo pokušaj ponovno."
 
-#: wi-prompter.php:817
+#: wi-prompter.php:818
 msgid "The button below connects and transfers your texts."
 msgstr "Donji gumb povezuje i prenosi tvoje tekstove."
 
 #. 1: outage count, 2: human-readable date/time, 3: technical reason
-#: wi-prompter.php:15093
+#: wi-prompter.php:15094
 #, php-format
 msgid ""
 "The check was unreachable %1$d time(s); the last was %2$s (%3$s). Messages "
@@ -1555,11 +1555,11 @@ msgstr ""
 "Provjera nije bila dostupna %1$d puta; zadnji put je bio %2$s (%3$s). Poruke "
 "su ipak prošle."
 
-#: wi-prompter.php:662
+#: wi-prompter.php:663
 msgid "The day is clear now. What time does it start on \"{value}\"?"
 msgstr "Dan je sada odabran. U koliko sati počinje na \"{value}\"?"
 
-#: wi-prompter.php:1084
+#: wi-prompter.php:1085
 msgid ""
 "The email is on its way to you. It contains your texts and your facts to "
 "reuse."
@@ -1567,27 +1567,27 @@ msgstr ""
 "E-mail je na putu k tebi. Sadrži tvoje tekstove i tvoje podatke za ponovno "
 "korištenje."
 
-#: wi-prompter.php:14925 wi-prompter.php:14954 wi-prompter.php:14959
+#: wi-prompter.php:14926 wi-prompter.php:14955 wi-prompter.php:14960
 msgid "The file did not arrive. Please try again."
 msgstr "Datoteka nije stigla. Pokušaj ponovno, molim."
 
 #. %d is the largest allowed file size in whole megabytes.
-#: wi-prompter.php:14948
+#: wi-prompter.php:14949
 msgid "The file is too large. It may be at most %d MB."
 msgstr "Datoteka je prevelika. Najveća dopuštena veličina je %d MB."
 
-#: wi-prompter.php:811
+#: wi-prompter.php:812
 msgid ""
 "The free plugin from wordpress.org. One click to install, one to activate."
 msgstr ""
 "Besplatni dodatak s wordpress.org. Jedan klik za instalaciju, jedan za "
 "aktivaciju."
 
-#: wi-prompter.php:948
+#: wi-prompter.php:949
 msgid "The free version"
 msgstr "Besplatna verzija"
 
-#: wi-prompter.php:951
+#: wi-prompter.php:952
 msgid ""
 "The free WebinarIgnition brings the assistant with it. Update it on the "
 "plugin page, then open the link again below."
@@ -1595,7 +1595,7 @@ msgstr ""
 "Besplatni WebinarIgnition donosi i asistenta. Ažuriraj ga na stranici "
 "dodataka i zatim ponovno otvori poveznicu ispod."
 
-#: wi-prompter.php:872
+#: wi-prompter.php:873
 msgid ""
 "The full version for 30 days. Payment details are asked for, and hosts who "
 "enter them get further with the plugin."
@@ -1603,13 +1603,13 @@ msgstr ""
 "Puna verzija na 30 dana. Traže se podaci za plaćanje, a korisnici koji ih "
 "unesu mogu više s dodatkom."
 
-#: wi-prompter.php:886 wi-prompter.php:11648 wi-prompter.php:12823
+#: wi-prompter.php:887 wi-prompter.php:11649 wi-prompter.php:12824
 msgid ""
 "The handover could not be prepared just now. Please try again in a moment."
 msgstr ""
 "Predaja trenutno nije mogla biti pripremljena. Pokušajte ponovno za trenutak."
 
-#: wi-prompter.php:255 wi-prompter.php:1103
+#: wi-prompter.php:255 wi-prompter.php:1104
 msgid "The monthly AI quota is used up right now. Please try again later."
 msgstr "Mjesečna AI kvota je trenutačno potrošena. Pokušaj ponovno kasnije."
 
@@ -1620,11 +1620,11 @@ msgid ""
 msgstr ""
 "Zahtjev je bio prevelik (na primjer vrlo dugačak dokument). Skrati ga, molim."
 
-#: wi-prompter.php:935
+#: wi-prompter.php:936
 msgid "The same address as above"
 msgstr "Ista adresa kao gore"
 
-#: wi-prompter.php:1187
+#: wi-prompter.php:1188
 msgid ""
 "The security check could not be completed in this browser, so nothing can be "
 "sent from here. Please reload the page, or open it in a different browser "
@@ -1634,28 +1634,28 @@ msgstr ""
 "ne može poslati odavde. Molimo ponovno učitaj stranicu ili je otvori u "
 "drugom prozoru preglednika."
 
-#: wi-prompter.php:1174
+#: wi-prompter.php:1175
 msgid ""
 "The security check is not finished yet. Please wait a moment and send again."
 msgstr ""
 "Sigurnosna provjera još nije završena. Pričekaj trenutak i pošalji ponovno, "
 "molim."
 
-#: wi-prompter.php:1173
+#: wi-prompter.php:1174
 msgid "The security check is still running. Please wait a short moment."
 msgstr "Sigurnosna provjera još traje. Pričekaj kratki trenutak, molim."
 
-#: wi-prompter.php:1073
+#: wi-prompter.php:1074
 msgid "The text is taking unusually long. Please try again in a moment."
 msgstr ""
 "Pisanje teksta traje neuobičajeno dugo. Molimo pokušaj ponovno za trenutak."
 
-#: wi-prompter.php:5531 wi-prompter.php:9900 wi-prompter.php:10191
-#: wi-prompter.php:10329
+#: wi-prompter.php:5532 wi-prompter.php:9901 wi-prompter.php:10192
+#: wi-prompter.php:10330
 msgid "The WebinarIgnition AI agent is not available on this installation."
 msgstr "AI agent WebinarIgnitiona nije dostupan na ovoj instalaciji."
 
-#: wi-prompter.php:12738
+#: wi-prompter.php:12739
 msgid ""
 "The writer answered with its own notes instead of the finished texts, twice. "
 "Nothing is lost — say so plainly and offer to try again."
@@ -1663,13 +1663,13 @@ msgstr ""
 "Pisac je dva puta odgovorio vlastitim bilješkama umjesto gotovih tekstova. "
 "Ništa nije izgubljeno — jasno to reci i ponudi pokušaj ponovno."
 
-#: wi-prompter.php:942
+#: wi-prompter.php:943
 msgid ""
 "Then correct the address above — I check it, and then we open the link again."
 msgstr ""
 "Onda ispravi adresu gore — provjerim je i zatim ponovno otvorimo poveznicu."
 
-#: wi-prompter.php:961
+#: wi-prompter.php:962
 msgid ""
 "Then everything looks right from here. Please open the link again below — "
 "sometimes the connection simply needed a moment."
@@ -1677,7 +1677,7 @@ msgstr ""
 "Onda sve izgleda ispravno odavde. Molim te ponovno otvori poveznicu ispod — "
 "ponekad je vezi samo trebao trenutak."
 
-#: wi-prompter.php:952
+#: wi-prompter.php:953
 msgid ""
 "Then update WebinarIgnition once on the plugin page — that fixes it in most "
 "cases — and open the link again below."
@@ -1685,10 +1685,10 @@ msgstr ""
 "Onda jednom ažuriraj WebinarIgnition na stranici dodataka — to rješava "
 "problem u većini slučajeva — i ponovno otvori poveznicu ispod."
 
-#: wi-prompter.php:1102 wi-prompter.php:5517 wi-prompter.php:9896
-#: wi-prompter.php:10131 wi-prompter.php:10188 wi-prompter.php:10326
-#: wi-prompter.php:10434 wi-prompter.php:10603 wi-prompter.php:10745
-#: wi-prompter.php:11040 wi-prompter.php:12092 wi-prompter.php:14921
+#: wi-prompter.php:1103 wi-prompter.php:5518 wi-prompter.php:9897
+#: wi-prompter.php:10132 wi-prompter.php:10189 wi-prompter.php:10327
+#: wi-prompter.php:10435 wi-prompter.php:10604 wi-prompter.php:10746
+#: wi-prompter.php:11041 wi-prompter.php:12093 wi-prompter.php:14922
 msgid ""
 "There are too many requests right now. Please try again in a few minutes."
 msgstr "Trenutačno ima previše zahtjeva. Pokušaj ponovno za nekoliko minuta."
@@ -1697,15 +1697,15 @@ msgstr "Trenutačno ima previše zahtjeva. Pokušaj ponovno za nekoliko minuta."
 msgid "There are too many requests right now. Please try again in a moment."
 msgstr "Trenutno ima previše zahtjeva. Molimo pokušaj ponovno za trenutak."
 
-#: wi-prompter.php:10755
+#: wi-prompter.php:10756
 msgid "There is no text to send yet."
 msgstr "Još nema teksta za slanje."
 
-#: wi-prompter.php:14988
+#: wi-prompter.php:14989
 msgid "This file could not be opened — it looks damaged."
 msgstr "Ova datoteka se ne može otvoriti, izgleda oštećeno."
 
-#: wi-prompter.php:14997
+#: wi-prompter.php:14998
 msgid ""
 "This file could not be read: it unpacks to far more than a document of this "
 "size should. Please try a different file."
@@ -1713,13 +1713,13 @@ msgstr ""
 "Ova datoteka se ne može pročitati: raspakira se na znatno više nego što bi "
 "dokument ove veličine trebao imati. Pokušajte s drugom datotekom."
 
-#: wi-prompter.php:884
+#: wi-prompter.php:885
 msgid ""
 "This link carries your webinar over once and stops working after 15 minutes."
 msgstr ""
 "Ova poveznica prenosi vaš webinar jednom i prestaje raditi nakon 15 minuta."
 
-#: wi-prompter.php:885
+#: wi-prompter.php:886
 msgid ""
 "This link carries your webinar over. It works for 7 days and more than once, "
 "so installing WebinarIgnition first is fine. You also get it by email."
@@ -1728,7 +1728,7 @@ msgstr ""
 "puta, pa je u redu prvo instalirati WebinarIgnition. Također ćete je dobiti "
 "e-poštom."
 
-#: wi-prompter.php:1193
+#: wi-prompter.php:1194
 msgid ""
 "This page was open for a long time, so the connection expired. Please reload "
 "the page. Your notes stay saved in your browser."
@@ -1736,7 +1736,7 @@ msgstr ""
 "Ova stranica je dugo bila otvorena pa je veza istekla. Molimo ponovno "
 "učitajte stranicu. Vaše bilješke ostaju sačuvane u vašem pregledniku."
 
-#: wi-prompter.php:14996
+#: wi-prompter.php:14997
 msgid ""
 "This PDF could not be read: it unpacks to far more than a document of this "
 "size should. Please try a different file."
@@ -1745,21 +1745,21 @@ msgstr ""
 "dokument ove veličine trebao. Pokušajte s drugom datotekom."
 
 #. %d is the largest allowed picture size in whole megabytes.
-#: wi-prompter.php:464
+#: wi-prompter.php:465
 msgid "This picture is too large. It may be at most %d MB."
 msgstr "Ova slika je prevelika. Najveća dopuštena veličina je %d MB."
 
-#: wi-prompter.php:14985
+#: wi-prompter.php:14986
 msgid "This server cannot open Office documents. A PDF or a text file works."
 msgstr ""
 "Ovaj poslužitelj ne može otvoriti Office dokumente. PDF ili tekstualna "
 "datoteka funkcionira."
 
-#: wi-prompter.php:10199
+#: wi-prompter.php:10200
 msgid "This text type is not available for instant writing."
 msgstr "Ova vrsta teksta nije dostupna za trenutno pisanje."
 
-#: wi-prompter.php:1165
+#: wi-prompter.php:1166
 msgid ""
 "This tool is free. In return, we read along to improve it. We store nothing "
 "about your participants. Your email is only used to send you your texts and "
@@ -1771,7 +1771,7 @@ msgstr ""
 "vaših tekstova i nikada ga ne pohranjujemo – osim ako na kraju izričito ne "
 "označite kućicu da vas možemo kontaktirati."
 
-#: wi-prompter.php:1142
+#: wi-prompter.php:1143
 msgid ""
 "This tool was just updated. Please reload the page. Your notes stay saved in "
 "your browser."
@@ -1779,7 +1779,7 @@ msgstr ""
 "Ovaj alat je upravo ažuriran. Molimo ponovno učitajte stranicu. Vaše "
 "bilješke ostaju spremljene u vašem pregledniku."
 
-#: wi-prompter.php:735
+#: wi-prompter.php:736
 msgid ""
 "Those were your invitation texts. What is still missing is your registration "
 "page, your thank-you page and the reminder emails — should those also sound "
@@ -1789,23 +1789,23 @@ msgstr ""
 "stranica zahvale i podsjetnici putem e-pošte — trebaju li i oni zvučati kao "
 "ti?"
 
-#: wi-prompter.php:743
+#: wi-prompter.php:744
 msgid "Three small details, and you stand out"
 msgstr "Tri mala detalja i ističete se"
 
-#: wi-prompter.php:1231
+#: wi-prompter.php:1232
 msgid "Time management for the self-employed"
 msgstr "Upravljanje vremenom za samozaposlene"
 
-#: wi-prompter.php:981
+#: wi-prompter.php:982
 msgid "Title"
 msgstr "Naslov"
 
-#: wi-prompter.php:693
+#: wi-prompter.php:694
 msgid "Title + first invitation"
 msgstr "Naslov + prvi poziv"
 
-#: wi-prompter.php:470
+#: wi-prompter.php:471
 msgid ""
 "Together these pictures are too large to send. Please remove one first, or "
 "save them smaller."
@@ -1813,13 +1813,13 @@ msgstr ""
 "Zajedno su ove slike prevelike za slanje. Uklonite jednu ili ih spremite u "
 "manjoj veličini."
 
-#: wi-prompter.php:2174 wi-prompter.php:2227 wi-prompter.php:2250
-#: wi-prompter.php:11638 wi-prompter.php:11720 wi-prompter.php:11771
-#: wi-prompter.php:11876
+#: wi-prompter.php:2175 wi-prompter.php:2228 wi-prompter.php:2251
+#: wi-prompter.php:11639 wi-prompter.php:11721 wi-prompter.php:11772
+#: wi-prompter.php:11877
 msgid "Too many requests. Please wait a moment."
 msgstr "Previše zahtjeva. Pričekajte trenutak."
 
-#: wi-prompter.php:1022
+#: wi-prompter.php:1023
 msgid ""
 "Topic, goal, audience, outline, offer, invitation texts, and your "
 "confirmation and reminder mail are all there. Nothing is missing — you can "
@@ -1833,36 +1833,36 @@ msgstr ""
 msgid "Transcribing your speech…"
 msgstr "Prepisujem tvoj govor…"
 
-#: wi-prompter.php:737
+#: wi-prompter.php:738
 msgid "Transfer and build the webinar"
 msgstr "Prenesi i izgradi webinar"
 
-#: wi-prompter.php:1059
+#: wi-prompter.php:1060
 msgid "Try again"
 msgstr "Pokušaj ponovno"
 
-#: wi-prompter.php:1361 wi-prompter.php:1736
+#: wi-prompter.php:1362 wi-prompter.php:1737
 msgid "Turkish"
 msgstr "Turski"
 
-#: wi-prompter.php:15078
+#: wi-prompter.php:15079
 msgid "Turnstile Secret Key"
 msgstr "Turnstile tajni ključ"
 
-#: wi-prompter.php:15074
+#: wi-prompter.php:15075
 msgid "Turnstile Site Key"
 msgstr "Turnstile ključ stranice"
 
-#: wi-prompter.php:878
+#: wi-prompter.php:879
 msgid "Type the address of your WordPress site first, for example example.com"
 msgstr ""
 "Najprije upišite adresu svoje WordPress stranice, na primjer example.com"
 
-#: wi-prompter.php:1362 wi-prompter.php:1737
+#: wi-prompter.php:1363 wi-prompter.php:1738
 msgid "Ukrainian"
 msgstr "Ukrajinski"
 
-#: wi-prompter.php:628
+#: wi-prompter.php:629
 msgid ""
 "Under that address I get a 404 — is the address right? Even a small typo is "
 "enough."
@@ -1870,11 +1870,11 @@ msgstr ""
 "Na toj adresi dobivam 404 — je li adresa točna? Čak i mala tipfeler je "
 "dovoljna."
 
-#: wi-prompter.php:424
+#: wi-prompter.php:425
 msgid "Undo the last question. Nothing you typed is lost."
 msgstr "Poništi zadnje pitanje. Ništa što ste upisali nije izgubljeno."
 
-#: wi-prompter.php:960
+#: wi-prompter.php:961
 msgid ""
 "Update WebinarIgnition once on the plugin page, then open the link again "
 "below."
@@ -1882,27 +1882,27 @@ msgstr ""
 "Jednom ažuriraj WebinarIgnition na stranici dodataka i zatim ponovno otvori "
 "poveznicu ispod."
 
-#: wi-prompter.php:1363 wi-prompter.php:1738
+#: wi-prompter.php:1364 wi-prompter.php:1739
 msgid "Urdu"
 msgstr "Urdu"
 
-#: wi-prompter.php:1293
+#: wi-prompter.php:1294
 msgid "Usable"
 msgstr "Upotrebljivo"
 
-#: wi-prompter.php:417
+#: wi-prompter.php:418
 msgid "Use this page"
 msgstr "Koristi ovu stranicu"
 
-#: wi-prompter.php:939
+#: wi-prompter.php:940
 msgid "Version is up to date"
 msgstr "Verzija je ažurna"
 
-#: wi-prompter.php:1739
+#: wi-prompter.php:1740
 msgid "Vietnamese"
 msgstr "Vijetnamski"
 
-#: wi-prompter.php:10968
+#: wi-prompter.php:10969
 msgid ""
 "Want it in your own WordPress without typing it again? Go back to the page "
 "and enter your WordPress address there. You then get a link that carries "
@@ -1912,7 +1912,7 @@ msgstr ""
 "stranicu i unesite svoju WordPress adresu. Dobit ćete poveznicu koja sve "
 "prenosi automatski."
 
-#: wi-prompter.php:613
+#: wi-prompter.php:614
 msgid "We will open {url}. That is the name your WordPress answers under."
 msgstr "Otvorit ćemo {url}. To je naziv pod kojim vaš WordPress odgovara."
 
@@ -1920,11 +1920,11 @@ msgstr "Otvorit ćemo {url}. To je naziv pod kojim vaš WordPress odgovara."
 msgid "Web Speech (instant)"
 msgstr "Web Speech (trenutno)"
 
-#: wi-prompter.php:936
+#: wi-prompter.php:937
 msgid "WebinarIgnition is active"
 msgstr "WebinarIgnition je aktivan"
 
-#: wi-prompter.php:1052
+#: wi-prompter.php:1053
 msgid ""
 "WebinarIgnition is not on that site yet. Install it there first — it is free."
 " Your texts stay here, and the link in your email brings them over "
@@ -1934,11 +1934,11 @@ msgstr ""
 "besplatan je. Vaši tekstovi ostaju ovdje, a poveznica iz e-pošte ih kasnije "
 "prenosi."
 
-#: wi-prompter.php:815
+#: wi-prompter.php:816
 msgid "WebinarIgnition is there — connect"
 msgstr "WebinarIgnition je tu — poveži se"
 
-#: wi-prompter.php:781
+#: wi-prompter.php:782
 msgid ""
 "WebinarIgnition runs inside WordPress, so you need a site first. The "
 "Personal plan is enough for that: it costs 48 € a year and lets you install "
@@ -1947,7 +1947,7 @@ msgstr ""
 "WebinarIgnition radi unutar WordPressa, pa vam prvo treba stranica. Personal "
 "plan je dovoljan za to: košta 48 € godišnje i omogućuje instalaciju dodataka."
 
-#: wi-prompter.php:786
+#: wi-prompter.php:787
 msgid ""
 "WebinarIgnition runs inside WordPress. So the first step is a WordPress site "
 "— the cheapest paid plan is enough."
@@ -1955,27 +1955,27 @@ msgstr ""
 "WebinarIgnition radi unutar WordPressa. Prvi korak je WordPress stranica — "
 "najjeftiniji plaćeni plan je dovoljan."
 
-#: wi-prompter.php:810
+#: wi-prompter.php:811
 msgid "WebinarIgnition — free"
 msgstr "WebinarIgnition — besplatno"
 
-#: wi-prompter.php:888
+#: wi-prompter.php:889
 msgid "Welcome aboard. Now open your WordPress and your webinar comes along."
 msgstr "Dobrodošli. Otvorite WordPress i vaš webinar je spreman."
 
-#: wi-prompter.php:1242
+#: wi-prompter.php:1243
 msgid "What can you do?"
 msgstr "Što možeš učiniti?"
 
-#: wi-prompter.php:1166
+#: wi-prompter.php:1167
 msgid "What exactly happens"
 msgstr "Što se točno događa"
 
-#: wi-prompter.php:475
+#: wi-prompter.php:476
 msgid "What I have noted so far"
 msgstr "Ono što sam dosad zabilježio/la"
 
-#: wi-prompter.php:837
+#: wi-prompter.php:838
 msgid ""
 "What is the address of your WordPress site, for example example.com? https:"
 "// and www. do not matter, a subfolder is fine — just not /wp-admin. If your "
@@ -1986,7 +1986,7 @@ msgstr ""
 "www. nisu važni, podmapa je u redu — samo ne /wp-admin. Ako je vaša stranica "
 "trenutno zaštićena lozinkom ili u načinu održavanja, još je ne mogu vidjeti."
 
-#: wi-prompter.php:753
+#: wi-prompter.php:754
 msgid ""
 "What is the one concrete result your participants name when a friend asks "
 "whether it was worth it? A number, a feeling, a date."
@@ -1994,7 +1994,7 @@ msgstr ""
 "Koji konkretan rezultat vaši sudionici navode kad ih prijatelj pita je li "
 "vrijedilo? Broj, osjećaj, datum."
 
-#: wi-prompter.php:756
+#: wi-prompter.php:757
 msgid ""
 "What is the one surprising sentence you open your webinar with, so everyone "
 "is hooked straight away?"
@@ -2002,19 +2002,15 @@ msgstr ""
 "Koju iznenađujuću rečenicu izgovarate na početku webinara kako biste odmah "
 "privukli pažnju svih?"
 
-#: wi-prompter.php:585
+#: wi-prompter.php:586
 msgid "What matters to this person"
 msgstr "Što je ovoj osobi važno"
 
-#: wi-prompter.php:697
+#: wi-prompter.php:698
 msgid "What should I write for you first?"
 msgstr "Što da vam prvo napišem?"
 
-#: wi-prompter.php:392
-msgid "What should your webinar be about?"
-msgstr "O čemu treba biti tvoj webinar?"
-
-#: wi-prompter.php:663
+#: wi-prompter.php:664
 msgid ""
 "What you have given me is enough to write the texts. If you go deeper, the "
 "texts become even more effective."
@@ -2022,22 +2018,22 @@ msgstr ""
 "To mi je dovoljno da napišem tvoje tekstove. Ako ideš dublje, tekstovi "
 "postaju još učinkovitiji."
 
-#: wi-prompter.php:513
+#: wi-prompter.php:514
 msgid "What your participants get"
 msgstr "Što tvoji sudionici dobivaju time"
 
-#: wi-prompter.php:667
+#: wi-prompter.php:668
 msgid "WhatsApp"
 msgstr "WhatsApp"
 
-#: wi-prompter.php:1112
+#: wi-prompter.php:1113
 msgid ""
 "When should it run? Pick the weekdays and the time — up to three blocks."
 msgstr ""
 "Kada bi to trebalo raditi? Odaberite radne dane i vrijeme — do tri vremenska "
 "bloka."
 
-#: wi-prompter.php:795
+#: wi-prompter.php:796
 msgid ""
 "When your site is ready, paste its address above — we check it and take it "
 "from there."
@@ -2045,11 +2041,11 @@ msgstr ""
 "Kad vaša stranica bude spremna, zalijepite njezinu adresu gore — mi ćemo je "
 "provjeriti i nastaviti dalje."
 
-#: wi-prompter.php:561
+#: wi-prompter.php:562
 msgid "Where your webinar will go live"
 msgstr "Gdje će vaš webinar biti uživo"
 
-#: wi-prompter.php:679
+#: wi-prompter.php:680
 msgid ""
 "Which channel would you like? Tell me its name — and if you like, the link "
 "to the channel page, then I will look at it and write the invitation for it."
@@ -2057,18 +2053,18 @@ msgstr ""
 "Koji kanal želiš? Reci mi njegovo ime — i ako želiš, poveznicu na stranicu "
 "kanala, pa ću je pogledati i napisati pozivnicu za njega."
 
-#: wi-prompter.php:947
+#: wi-prompter.php:948
 msgid "Which version is running there — the free one or Premium?"
 msgstr "Koja verzija tamo radi — besplatna ili Premium?"
 
-#: wi-prompter.php:661
+#: wi-prompter.php:662
 msgid ""
 "Which year is \"{value}\"? Without it I could put your webinar a year off."
 msgstr ""
 "Koja je godina \"{value}\"? Bez toga bih mogao postaviti vaš webinar u "
 "pogrešnu godinu."
 
-#: wi-prompter.php:579
+#: wi-prompter.php:580
 msgid "Who are you writing for?"
 msgstr "Za koga pišete?"
 
@@ -2076,15 +2072,15 @@ msgstr "Za koga pišete?"
 msgid "Who is this webinar for?"
 msgstr "Za koga je ovaj webinar?"
 
-#: wi-prompter.php:575
+#: wi-prompter.php:576
 msgid "Who you are writing for"
 msgstr "Za koga pišete"
 
-#: wi-prompter.php:992
+#: wi-prompter.php:993
 msgid "Why are you leaving?"
 msgstr "Zašto odlazite?"
 
-#: wi-prompter.php:15023 wi-prompter.php:15024
+#: wi-prompter.php:15024 wi-prompter.php:15025
 msgid "WI Prompter"
 msgstr "WI Prompter"
 
@@ -2092,83 +2088,83 @@ msgstr "WI Prompter"
 msgid "WI Prompter · Version: 2.8.x · Text Domain: wi-prompter"
 msgstr "WI Prompter · Verzija: 2.8.x · Tekstualna domena: wi-prompter"
 
-#: wi-prompter.php:15061
+#: wi-prompter.php:15062
 msgid "WI Prompter — bot protection"
 msgstr "WI Prompter - zaštita od botova"
 
-#: wi-prompter.php:10989
+#: wi-prompter.php:10990
 msgid "WI Prompter: a visitor agreed to be contacted"
 msgstr "WI Prompter: posjetitelj je pristao na kontakt"
 
-#: wi-prompter.php:808
+#: wi-prompter.php:809
 msgid "WordPress is there — WebinarIgnition is not yet"
 msgstr "WordPress je tu — WebinarIgnition još nije"
 
-#: wi-prompter.php:787
+#: wi-prompter.php:788
 msgid "WordPress.com"
 msgstr "WordPress.com"
 
-#: wi-prompter.php:699
+#: wi-prompter.php:700
 msgid "Works for me"
 msgstr "Meni odgovara"
 
-#: wi-prompter.php:1080 wi-prompter.php:5544 wi-prompter.php:12138
+#: wi-prompter.php:1081 wi-prompter.php:5545 wi-prompter.php:12139
 msgid "Write a short message first."
 msgstr "Prvo napiši kratku poruku."
 
-#: wi-prompter.php:1008
+#: wi-prompter.php:1009
 msgid "Write my texts"
 msgstr "Napiši moje tekstove"
 
-#: wi-prompter.php:1240
+#: wi-prompter.php:1241
 msgid "Write the texts"
 msgstr "Napišite tekstove"
 
-#: wi-prompter.php:1068
+#: wi-prompter.php:1069
 msgid "Writing your text… about {n} seconds left"
 msgstr "Pišem vaš tekst… preostalo je {n} sekundi"
 
-#: wi-prompter.php:908
+#: wi-prompter.php:909
 msgid "Yes, everything is there"
 msgstr "Da, sve je tu"
 
-#: wi-prompter.php:823
+#: wi-prompter.php:824
 msgid "Yes, I have WordPress"
 msgstr "Da, imam WordPress"
 
-#: wi-prompter.php:944
+#: wi-prompter.php:945
 msgid "Yes, it is active"
 msgstr "Da, aktivan je"
 
-#: wi-prompter.php:954
+#: wi-prompter.php:955
 msgid "Yes, it is running"
 msgstr "Da, aktivna je"
 
-#: wi-prompter.php:1135
+#: wi-prompter.php:1136
 msgid "Yes, rewrite them"
 msgstr "Da, prepiši ih"
 
-#: wi-prompter.php:940
+#: wi-prompter.php:941
 msgid "Yes, the same one"
 msgstr "Da, ista"
 
-#: wi-prompter.php:958
+#: wi-prompter.php:959
 msgid "Yes, up to date"
 msgstr "Da, ažuran"
 
-#: wi-prompter.php:1130
+#: wi-prompter.php:1131
 msgid "Yes, use your wording"
 msgstr "Da, koristi vaš tekst"
 
-#: wi-prompter.php:831
+#: wi-prompter.php:832
 msgid "Yes, WebinarIgnition is installed"
 msgstr "Da, WebinarIgnition je instaliran"
 
-#: wi-prompter.php:1267
+#: wi-prompter.php:1268
 msgid "Yes, WebinarIgnition may also reach out to me by email about this."
 msgstr "Da, WebinarIgnition me smije kontaktirati i e-mailom u vezi s tim."
 
-#: wi-prompter.php:1002
+#: wi-prompter.php:1003
 msgid "You"
 msgstr "Vi"
 
@@ -2177,27 +2173,27 @@ msgstr "Vi"
 msgid "You are writing in %s — should the webinar be in %s, too?"
 msgstr "Trenutačno pišeš na %s — treba li webinar biti i na %s?"
 
-#: wi-prompter.php:1094
+#: wi-prompter.php:1095
 msgid "You can finish the rest later on this page:"
 msgstr "Želiš li dovršiti kasnije? Ponovno otvori alat za tekstove pozivnice:"
 
-#: wi-prompter.php:1134
+#: wi-prompter.php:1135
 #, php-format
 msgid "You changed %1$s. Should I rewrite your finished texts with it?"
 msgstr ""
 "Promijenili ste %1$s. Želite li da prepišem vaše gotove tekstove s tim?"
 
-#: wi-prompter.php:1290
+#: wi-prompter.php:1291
 msgid "You picked this stage yourself. It will not change on its own anymore."
 msgstr "Sam/a si odabrao/la ovu razinu. Više se sama neće mijenjati."
 
-#: wi-prompter.php:1129
+#: wi-prompter.php:1130
 #, php-format
 msgid ""
 "You wrote the %1$s yourself, so it stays. I would put it like this: %2$s"
 msgstr "Vi ste sami napisali %1$s, pa ostaje. Ja bih to napisao ovako: %2$s"
 
-#: wi-prompter.php:1038
+#: wi-prompter.php:1039
 msgid ""
 "Your browser blocked automatic copying. Please select the text below and "
 "copy it manually."
@@ -2205,7 +2201,7 @@ msgstr ""
 "Vaš preglednik je blokirao automatsko kopiranje. Odaberite tekst ispod i "
 "kopirajte ga ručno."
 
-#: wi-prompter.php:723
+#: wi-prompter.php:724
 msgid ""
 "Your concept is ready, and you can go straight into building the webinar — "
 "further texts are then one button press away."
@@ -2213,11 +2209,11 @@ msgstr ""
 "Vaš koncept je spreman i možete odmah početi graditi webinar. Daljnji "
 "tekstovi su udaljeni samo jedan klik."
 
-#: wi-prompter.php:1212
+#: wi-prompter.php:1213
 msgid "Your conversation from before is still here."
 msgstr "Tvoj prijašnji razgovor još je ovdje."
 
-#: wi-prompter.php:983
+#: wi-prompter.php:984
 msgid ""
 "Your finished invitation texts are safe in this browser for seven days. The "
 "only thing still missing is the step that makes them usable: hand them over "
@@ -2229,16 +2225,16 @@ msgstr ""
 "u svoj WebinarIgnition i u roku od minute postaju vaša stranica za "
 "registraciju, potvrda putem e-pošte i vaš live room."
 
-#: wi-prompter.php:1091
+#: wi-prompter.php:1092
 msgid "Your finished texts"
 msgstr "Tvoji gotovi tekstovi"
 
-#: wi-prompter.php:1041
+#: wi-prompter.php:1042
 msgid "Your own WordPress address (optional, stays only in your browser)"
 msgstr ""
 "Tvoja vlastita WordPress adresa (neobavezno, ostaje samo u tvom pregledniku)"
 
-#: wi-prompter.php:627
+#: wi-prompter.php:628
 msgid ""
 "Your page is in maintenance or construction mode right now — I cannot see it."
 " Please switch that off for a moment and check again."
@@ -2246,7 +2242,7 @@ msgstr ""
 "Vaša stranica je trenutno u načinu održavanja ili izgradnje — ne mogu je "
 "vidjeti. Molim vas, isključite to na trenutak i ponovno provjerite."
 
-#: wi-prompter.php:626
+#: wi-prompter.php:627
 msgid ""
 "Your page is protected (password or login) — I cannot look inside. Please "
 "unlock it for a moment and check again."
@@ -2254,7 +2250,7 @@ msgstr ""
 "Vaša stranica je zaštićena (lozinka ili prijava) — ne mogu je pregledati. "
 "Molim vas, otključajte je na trenutak i ponovno provjerite."
 
-#: wi-prompter.php:759
+#: wi-prompter.php:760
 msgid ""
 "Your participants have already seen ten other webinars. What do you have "
 "that the others do not?"
@@ -2262,19 +2258,19 @@ msgstr ""
 "Vaši sudionici su već vidjeli deset drugih webinara. Što vi nudite, a drugi "
 "ne?"
 
-#: wi-prompter.php:712
+#: wi-prompter.php:713
 msgid "Your rating out of 10"
 msgstr "Vaša ocjena od 10"
 
-#: wi-prompter.php:1072
+#: wi-prompter.php:1073
 msgid "Your text is being written… it will appear here shortly."
 msgstr "Vaš tekst se piše… uskoro će se pojaviti ovdje."
 
-#: wi-prompter.php:934
+#: wi-prompter.php:935
 msgid "Your texts arrived"
 msgstr "Tvoji su tekstovi stigli"
 
-#: wi-prompter.php:867
+#: wi-prompter.php:868
 msgid ""
 "Your title and your invitation go straight into the assistant inside "
 "WebinarIgnition, so you do not type any of it a second time."
@@ -2282,9 +2278,20 @@ msgstr ""
 "Vaš naslov i pozivnica idu izravno u asistenta unutar WebinarIgnitiona, tako "
 "da ih ne morate ponovno upisivati."
 
-#: wi-prompter.php:1033
+#: wi-prompter.php:1034
 msgid "Your title and your invitations are ready."
 msgstr "Vaš naslov i pozivnice su spremni."
+
+#. the first message in the chat. Address the host informally, the same way the rest of this surface does (German "du", Turkish "sen", French "tu"). Never switch to the formal form.
+#: wi-prompter.php:393
+msgid ""
+"Your webinar is good when a participant can do one thing afterwards that "
+"they could not do before. That one thing decides the title, the examples and "
+"the order. What should your participant be able to do?"
+msgstr ""
+"Tvoj webinar je dobar ako sudionik nakon njega može napraviti nešto što "
+"prije nije mogao. Ta jedna stvar određuje naslov, primjere i redoslijed. Što "
+"bi tvoj sudionik trebao moći napraviti?"
 
 #: wi-prompter.php:337
 #, php-format
@@ -2297,7 +2304,7 @@ msgstr ""
 "za ljude gdje se nalazite ili za ljude iz %1$s govornog područja? Recite mi, "
 "pa ću primjere i ton prilagoditi njima."
 
-#: wi-prompter.php:997
+#: wi-prompter.php:998
 msgid ""
 "Your whole conversation goes with your feedback, so we can see what went "
 "wrong."
@@ -2305,26 +2312,54 @@ msgstr ""
 "Cijeli vaš razgovor ide zajedno s vašom povratnom informacijom, tako da "
 "možemo vidjeti što je pošlo po zlu."
 
-#: wi-prompter.php:875
+#: wi-prompter.php:876
 msgid "Your WordPress address"
 msgstr "Vaša WordPress adresa"
 
-#: wi-prompter.php:1042
+#: wi-prompter.php:1043
 msgid "yourdomain.com"
 msgstr "tvojadomena.hr"
 
-#: wi-prompter.php:674
+#: wi-prompter.php:675
 msgid "YouTube"
 msgstr "YouTube"
 
-#: wi-prompter.php:639
+#: wi-prompter.php:640
 msgid "{field} changed to: {value}"
 msgstr "{field} promijenjeno u: {value}"
 
-#: wi-prompter.php:640
+#: wi-prompter.php:641
 msgid "{field} cleared"
 msgstr "{field} uklonjeno"
 
-#: wi-prompter.php:1216
+#: wi-prompter.php:1217
 msgid "{n} more questions, then I will write your texts."
 msgstr "Još {n} pitanja, zatim ću napisati tvoje tekstove."
+
+msgid "The security check did not come back. Your click was not lost, try again in a moment."
+msgstr "Sigurnosna provjera nije odgovorila. Tvoj klik nije izgubljen, pokušaj ponovno za trenutak."
+
+
+msgid "No connection right now. Your click was not lost, try again in a moment."
+msgstr "Trenutačno nema veze. Tvoj klik nije izgubljen, pokušaj ponovno za trenutak."
+
+
+msgid "The answer was unreadable. Your click was not lost, try again in a moment."
+msgstr "Odgovor se nije mogao pročitati. Tvoj klik nije izgubljen, pokušaj ponovno za trenutak."
+
+
+msgid "That did not go through. Your click was not lost, try again in a moment."
+msgstr "Nije prošlo. Tvoj klik nije izgubljen, pokušaj ponovno za trenutak."
+
+
+msgid "Waiting: this goes out as soon as the answer is here."
+msgstr "Na čekanju: odlazi čim odgovor stigne."
+
+
+msgid "Your title and your invitation are in place. Now one level deeper: every answer raises your barometer, and the texts sound more like you. Just tell it below — you can also dictate."
+msgstr "Tvoj naslov i tvoja pozivnica su spremni. Sad jednu razinu dublje: svaki odgovor podiže tvoj barometar i tekstovi zvuče više kao ti. Reci to ispod, možeš i diktirati."
+
+
+msgid "I am ready — please ask me the first of the three questions."
+msgstr "Spreman sam, postavi mi prvo od tri pitanja."
+

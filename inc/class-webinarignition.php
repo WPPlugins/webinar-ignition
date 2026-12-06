@@ -839,6 +839,9 @@ final class WebinarIgnition {
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-ai-genrator/wi-ai-generator.php' );
         // Agent REST surface + admin page (#A1119), MCP manifest (#A1121).
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-agent-rest.php' );
+        // EIN Fluss fuer alle Tueren (Tobias 2026-11-28): wi/v1/flow und wi/v1/flow/resume.
+        // Reicht an den Relay durch und rechnet nichts nach; braucht den Node-Client oben.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-flow-rest.php' );
         // Standalone agent rail (Dashboard-Onboarding Paket 2): quiet support column on the
         // full-screen agent page. Nach wi-agent-rest.php, weil es dessen wi_agent_is_admin_screen()
         // / wi_agent_is_embed() benutzt; rendert nur in admin_footer und nur standalone.
@@ -889,6 +892,10 @@ final class WebinarIgnition {
         // Webinar je Kanal fuer die abgesegneten Einladungstexte. Nach dem Launch-Kit geladen,
         // weil es dessen Schreibmuster (wi_launch_kit_write_campaign_field) mitbenutzt.
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-invite-texts.php' );
+        // A1 bis A3 (05.12.2026): die Einladungs-Mailstrecke. Der Textweg im Relay schreibt die
+        // Mails, dieses Werkzeug liest sie und legt sie an zwei Stellen ab (Turn + Kampagne).
+        // Nach dem Launch-Kit geladen, weil es dessen Schreibmuster mitbenutzt.
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-mail-series.php' );
         // THEMA-wi-approved-texts (Tobias 2026-10-05): der dauerhafte Besitz der FERTIGEN,
         // ABGESEGNETEN Texte je Kampagne (`wi_approved_texts_json`) — Nachbar des
         // Einladungs-Speichers, gleiches Schreibmuster. Nach wi-invite-texts geladen, weil es

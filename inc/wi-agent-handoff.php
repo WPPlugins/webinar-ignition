@@ -375,6 +375,347 @@ function wi_agent_handoff_fact_keys() {
 }
 
 /**
+ * DIE FUENF LERNFAKTEN (Tobias 2026-12-02, Befund B7/B8) — die Fakten, die das Angebot tragen.
+ * Sie werden nach der Uebergabe vom Backend-Agenten gefragt, weil sie dann mehr wert sind:
+ * der Host hat sein Webinar schon vor sich, und die Antwort ist keine Vorarbeit mehr.
+ *
+ * SIE SIND EINE BAUSPERRE (Stand 2026-12-02, im Code gelesen): required_create_fields_halt()
+ * in inc/wi-capability-kernel-part2.php haelt den Bau an, solange goal, offer, usp,
+ * opening_hook oder testimonial_line leer sind, und fragt einen davon pro Zug. Dieselbe fuenf,
+ * dieselbe Entscheidung. Wer die Liste aendert, aendert sie dort UND hier — sonst fragt der
+ * Agent etwas anderes, als der Bau verlangt.
+ *
+ * Die Liste steht hier EINMAL und speist nur die offenen Fakten im Buendel. Eine zweite Kopie
+ * waere eine zweite Wahrheit.
+ *
+ * @return string[]
+ */
+if ( ! function_exists( 'wi_flow_handoff_learning_facts' ) ) {
+	function wi_flow_handoff_learning_facts() {
+		return array( 'goal', 'offer', 'usp', 'opening_hook', 'testimonial_line' );
+	}
+}
+
+/**
+ * Ist dieser Fakt leer? (Befund B8)
+ *
+ * Leer heisst: nicht gesetzt, leerer Text, oder ein verschachtelter Fakt ohne Inhalt. Ein
+ * bewusst offen gelassener Fakt ist genauso leer wie ein vergessener — der Unterschied steht
+ * nicht in den Daten, deshalb fragt der Backend-Agent beide.
+ *
+ * @param array  $facts Alle Fakten.
+ * @param string $key   Fakt-Name.
+ * @return bool
+ */
+if ( ! function_exists( 'wi_flow_handoff_fact_is_empty' ) ) {
+	function wi_flow_handoff_fact_is_empty( $facts, $key ) {
+		if ( ! is_array( $facts ) || ! array_key_exists( $key, $facts ) ) {
+			return true;
+		}
+		$value = $facts[ $key ];
+		if ( is_array( $value ) ) {
+			return empty( $value );
+		}
+		return '' === trim( (string) $value );
+	}
+}
+
+/**
+ * WELCHE FAKTEN FEHLEN NOCH? (Befund B8, Bau 2026-12-02)
+ *
+ * Bis eben reiste im Buendel nur `facts` — vollstaendig, auch die leeren. Der Backend-Agent
+ * konnte damit nicht unterscheiden, was er noch fragen muss, und was der Frontend-Agent bewusst
+ * offen liess. Er fragte entweder alles oder nichts.
+ *
+ * Tobias: was der Frontend-Agent nicht fragt, muss benannt sein und leer bleiben.
+ *
+ * Diese Liste nennt genau die leeren Fakten, die beim Handoff ueberhaupt mitreisen
+ * (`handoff => true`), in der Reihenfolge der Registry, mit Etikett und einer fertigen Frage.
+ * `required` markiert die fuenf Lernfakten: genau die, an denen der Kernel den Bau anhaelt
+ * (siehe wi_flow_handoff_learning_facts). Der Agent fragt sie zuerst, damit der Bau nicht
+ * zweimal stehen bleibt.
+ *
+ * Ein leerer Fakt wird hier nur GEMELDET, nie gefuellt. Er bleibt leer, bis der Host antwortet.
+ *
+ * INTERNE FAKTEN BLEIBEN DRAUSSEN (2026-12-02, gemessen an der Registry): `tasks` und `pieces`
+ * reisen zwar mit, sind aber Listen, die wir selbst schreiben (Registry: `panel => false`).
+ * Auf die kann kein Host antworten, und ein "was soll ich fuer tasks eintragen?" waere eine
+ * Frage ohne Adressaten. Die Auswahl kommt aus der Registry, nicht aus einer zweiten Liste.
+ *
+ * @param array $facts Fakten aus dem Buendel (auch die leeren).
+ * @return array<int,array<string,mixed>> Je Eintrag: key, label, ask, required.
+ */
+if ( ! function_exists( 'wi_flow_handoff_open_facts' ) ) {
+	function wi_flow_handoff_open_facts( $facts ) {
+		$facts    = is_array( $facts ) ? $facts : array();
+		$learning = wi_flow_handoff_learning_facts();
+		$registry = function_exists( 'wi_agent_fact_registry' ) ? wi_agent_fact_registry() : array();
+		$names    = function_exists( 'wi_agent_handoff_fact_names' ) ? wi_agent_handoff_fact_names() : array_keys( $registry );
+		$out      = array();
+		foreach ( $names as $key ) {
+			$meta = isset( $registry[ $key ] ) && is_array( $registry[ $key ] ) ? $registry[ $key ] : array();
+			// Intern (panel => false): der Host beantwortet das nicht, also wird nicht gefragt.
+			if ( isset( $meta['panel'] ) && false === $meta['panel'] ) {
+				continue;
+			}
+			if ( ! wi_flow_handoff_fact_is_empty( $facts, $key ) ) {
+				continue;
+			}
+			$label = isset( $meta['label'] ) ? (string) $meta['label'] : (string) $key;
+			$out[] = array(
+				'key'      => (string) $key,
+				'label'    => $label,
+				// Die Frage ist die halbe Arbeit: der Agent liest sie und stellt sie, statt sich
+				// eine eigene auszudenken (kleine Modelle erfinden sonst Platzhalter).
+				'ask'      => sprintf(
+					/* translators: %s: name of a webinar fact, e.g. "Opening hook". */
+					__( 'What should I put down for “%s”?', 'webinar-ignition' ),
+					$label
+				),
+				'required' => in_array( $key, $learning, true ),
+			);
+		}
+
+		// EIN THEMA IST KEIN TITEL (Entscheidung 02.12.2026): steht als Titel nur das Thema,
+		// fehlt der eigene Titel. Er wird benannt, aber nicht als Pflicht — der Gastgeber darf
+		// sein Thema als Titel behalten, wenn er will. Der Backend-Agent fragt danach, weil ein
+		// Titel, der das Thema abschreibt, auf der Anmeldeseite nach Notiz aussieht.
+		$wi_of_title = isset( $facts['title'] ) ? trim( (string) $facts['title'] ) : '';
+		$wi_of_topic = isset( $facts['topic'] ) ? trim( (string) $facts['topic'] ) : '';
+		if ( '' !== $wi_of_title && '' !== $wi_of_topic && ! in_array( 'title', array_column( $out, 'key' ), true ) ) {
+			$norm = function ( $v ) {
+				$v = function_exists( 'mb_strtolower' ) ? mb_strtolower( $v, 'UTF-8' ) : strtolower( $v );
+				return trim( preg_replace( '/\s+/', ' ', $v ) );
+			};
+			if ( $norm( $wi_of_title ) === $norm( $wi_of_topic ) ) {
+				$out[] = array(
+					'key'      => 'title',
+					'label'    => isset( $registry['title']['label'] ) ? (string) $registry['title']['label'] : 'Title',
+					'ask'      => __( 'Your title is still the topic. What should the webinar be called?', 'webinar-ignition' ),
+					'required' => false,
+				);
+			}
+		}
+		return $out;
+	}
+}
+
+/**
+ * DER EINE OFFENE PUNKT ALS TEXT (Tobias 05.12.2026, Nachtrag zum Schritt-Modell).
+ *
+ * Gemessen im Bild 3 und 4: nach der Uebergabe stand "These are still open: Goal, Offer. Tell
+ * me each in one sentence and I will put it in." Das sind ZWEI offene Felder in EINER Frage.
+ * Der Status darf als Checkliste stehen bleiben; gefragt wird EINES, das erste in der
+ * Reihenfolge der Liste, mit seiner fertigen Frage (`ask`).
+ *
+ * Reine Funktion, damit der Tor sie ohne WordPress pruefen kann.
+ *
+ * @param array  $labels   Etiketten der offenen Pflicht-Fakten, in Listenreihenfolge.
+ * @param string $firstAsk Die fertige Frage des ERSTEN offenen Fakts.
+ * @return string Status und eine Frage; leer, wenn nichts offen ist.
+ */
+function wi_agent_handoff_open_text( $labels, $firstAsk ) {
+	$sauber = array();
+	foreach ( (array) $labels as $label ) {
+		$label = trim( (string) $label );
+		if ( '' !== $label ) {
+			$sauber[] = $label;
+		}
+	}
+	if ( empty( $sauber ) ) {
+		return '';
+	}
+	$status = sprintf(
+		/* translators: %s: comma-separated list of webinar facts that are still open, e.g. "Goal, Offer". */
+		__( 'These are still open: %s.', 'webinar-ignition' ),
+		implode( ', ', $sauber )
+	);
+	$frage = trim( (string) $firstAsk );
+	return '' !== $frage ? $status . "\n\n" . $frage : $status;
+}
+
+/**
+ * DAS UEBERGABE-BUENDEL — eine Form fuer alle Tueren (Tobias 2026-11-28, Fluss Schritt 10).
+ *
+ * Bis heute gab es zwei Wege mit zwei Formen: der Prompter und der MCP stellen einen
+ * 7-Tage-Schluessel aus (`wi_prompter_handoff_issue`, Option in der Datenbank), der Mini
+ * legt seine letzte Antwort als 30-Minuten-Auftrag ab (`wi_agent_task_create`, Transient).
+ * Beide meinten dasselbe und konnten auseinanderlaufen.
+ *
+ * Diese Funktion baut den Inhalt EINMAL. Der Schluessel und die Lebensdauer bleiben beim
+ * Traeger (Link oder Auftrag), der Inhalt ist ueberall gleich:
+ *
+ *   v, requires, format, source, created, title, text, rating, facts (vollstaendig, auch leer),
+ *   open_facts (was leer ist und gefragt werden muss)
+ *
+ * Der Empfaenger (`wi_agent_handoff_to_session`) liest genau diese Felder.
+ *
+ * @param array  $facts   Fakten, bereits gereinigt.
+ * @param string $content Der uebergebene Text, ungekuerzt.
+ * @param int    $rating  Bewertung 1..10, 0 wenn keine.
+ * @return array
+ */
+if ( ! function_exists( 'wi_flow_handoff_bundle' ) ) {
+	function wi_flow_handoff_bundle( $facts, $content, $rating = 0 ) {
+		$facts   = is_array( $facts ) ? $facts : array();
+		$content = function_exists( 'wi_prompter_trim_at_word_boundary' )
+			? wi_prompter_trim_at_word_boundary( wp_strip_all_tags( (string) $content ), 12000 )
+			: substr( wp_strip_all_tags( (string) $content ), 0, 12000 );
+
+		$bundle = array(
+			'v'        => 1,
+			// MINDEST-FASSUNG DES EMPFAENGERS. Nur anheben, wenn sich die Form wirklich
+			// aendert — nicht die Quell-Fassung eintragen (siehe wi_prompter_handoff_issue).
+			'requires' => '4.17.197',
+			// Die Kennung der Form selbst, damit eine Tuer sie pruefen kann, ohne zu raten.
+			'format'   => 'wi-handoff/1',
+			'source'   => untrailingslashit( home_url() ),
+			'created'  => time(),
+			// DER EIGENE TITEL GEWINNT (Entscheidung 02.12.2026): bis eben las das Buendel den
+			// Titel NUR aus dem uebergebenen Text (erste Zeile). Damit verdraengte die
+			// Ueberschrift der Einladung den Titel, den der Gastgeber im Panel abgesegnet hatte.
+			// Jetzt gilt facts.title; der Text ist nur der Rueckfall, wenn dort nichts steht.
+			'title'    => ( function () use ( $facts, $content ) {
+				$own = isset( $facts['title'] ) ? trim( (string) $facts['title'] ) : '';
+				if ( '' !== $own ) {
+					return $own;
+				}
+				return function_exists( 'wi_prompter_handoff_extract_title' )
+					? (string) wi_prompter_handoff_extract_title( $content )
+					// Rueckfall ohne den Prompter: die erste nicht-leere Zeile, nie geraten.
+					: trim( (string) strtok( trim( wp_strip_all_tags( (string) $content ) ), "\n" ) );
+			} )(),
+			'text'     => (string) $content,
+			'rating'   => 0,
+			'facts'    => array(),
+		);
+
+		$rating = (int) $rating;
+		if ( $rating >= 1 && $rating <= 10 ) {
+			$bundle['rating'] = $rating;
+		}
+
+		// VOLLSTAENDIGE FELDLISTE, AUCH DIE LEEREN (Tobias 2026-08-05): der Empfaenger muss
+		// "nicht gefragt" von "ausdruecklich offen gelassen" unterscheiden koennen — sonst fragt
+		// er Dinge nach, die der Gastgeber eben bewusst offen liess.
+		//
+		// GEMESSEN, UND DESHALB NUR EINE HALBE STRECKE: die Gegenseite verwirft leere Felder
+		// wieder (wi_agent_handoff_to_session(): `'' !== (string) $in[ $key ]`). Diese Seite
+		// schickt das Vollstaendige; sobald drueben die Zeile faellt, kommt auch die leere
+		// Haelfte an. Die Luecke ist im Bericht vermerkt, nicht umgangen.
+		// Nicht-Skalare (nur 'schedule', der eine verschachtelte Fakt) reisen als Objekt — die
+		// Empfangsseite bringt sie in dieselbe Form (wi_agent_handoff_sanitize_schedule).
+		$fields = array();
+		if ( function_exists( 'wi_prompter_handoff_fields' ) ) {
+			$fields = wi_prompter_handoff_fields();
+		} elseif ( function_exists( 'wi_agent_handoff_fact_names' ) ) {
+			$fields = wi_agent_handoff_fact_names();
+		}
+		foreach ( $fields as $key ) {
+			if ( ! isset( $facts[ $key ] ) ) {
+				$bundle['facts'][ $key ] = '';
+				continue;
+			}
+			$value = $facts[ $key ];
+			$bundle['facts'][ $key ] = is_scalar( $value ) ? sanitize_text_field( (string) $value ) : $value;
+		}
+
+		// Eine Kennung, die drueben ein Programm lesen kann (2026-08-11).
+		if ( isset( $bundle['facts']['language'] ) && function_exists( 'wi_prompter_handoff_locale' ) ) {
+			$bundle['facts']['language'] = wi_prompter_handoff_locale( $bundle['facts']['language'] );
+		}
+
+		// WAS NOCH FEHLT (Befund B8, 2026-12-02): neben den vollstaendigen Fakten reist die
+		// Liste der leeren mit, damit der Backend-Agent genau diese fragt und keine zweite
+		// Befragung ueber alles fuehrt.
+		$bundle['open_facts'] = wi_flow_handoff_open_facts( $bundle['facts'] );
+
+		return $bundle;
+	}
+}
+
+/**
+ * Dasselbe Buendel in der Form, die eine Tuer zurueckgibt (Link-Weg und Auftrags-Weg).
+ *
+ * `carrier` sagt, WIE der Stand reist: `link` (7 Tage, ueber den Schluessel abholbar) oder
+ * `task` (30 Minuten, im Studio). `expires_in` ist die Lebensdauer in Sekunden, aus der
+ * Quelle des jeweiligen Traegers — nie doppelt getippt.
+ *
+ * @param array  $bundle     Aus wi_flow_handoff_bundle().
+ * @param string $key        Schluessel des Traegers.
+ * @param array  $extra      Zusaetzliche Felder (z. B. link).
+ * @return array
+ */
+if ( ! function_exists( 'wi_flow_handoff_public' ) ) {
+	function wi_flow_handoff_public( $bundle, $key = '', $extra = array() ) {
+		$bundle = is_array( $bundle ) ? $bundle : array();
+		$out    = array(
+			'format'     => 'wi-handoff/1',
+			'v'          => isset( $bundle['v'] ) ? (int) $bundle['v'] : 1,
+			'carrier'    => 'link',
+			'key'        => (string) $key,
+			'source'     => isset( $bundle['source'] ) ? (string) $bundle['source'] : '',
+			'created'    => isset( $bundle['created'] ) ? (int) $bundle['created'] : 0,
+			'expires_in' => function_exists( 'wi_prompter_handoff_ttl' ) ? (int) wi_prompter_handoff_ttl() : 7 * DAY_IN_SECONDS,
+			'title'      => isset( $bundle['title'] ) ? (string) $bundle['title'] : '',
+			'rating'     => isset( $bundle['rating'] ) ? (int) $bundle['rating'] : 0,
+			'facts'      => isset( $bundle['facts'] ) && is_array( $bundle['facts'] ) ? $bundle['facts'] : array(),
+			'open_facts' => isset( $bundle['open_facts'] ) && is_array( $bundle['open_facts'] ) ? $bundle['open_facts'] : array(),
+			'text'       => isset( $bundle['text'] ) ? (string) $bundle['text'] : '',
+		);
+		return array_merge( $out, is_array( $extra ) ? $extra : array() );
+	}
+}
+
+
+/**
+ * Das Buendel aus der EIGENEN Datenbank, wenn die Quelle diese Installation ist.
+ *
+ * Der Prompter ist eine Seite dieses Plugins. Wer dort anfaengt, hat sein Buendel schon hier
+ * liegen (`wi_prompter_ho_<key>`, geschrieben von wi_prompter_handoff_issue()). Der Ruf ins
+ * Netz war fuer diesen Fall nicht nur ueberfluessig, er war die Fehlerquelle: hinter einem
+ * CDN beantwortet die Challenge den Server-zu-Server-Ruf, und die Uebergabe kam leer an.
+ *
+ * Dieselbe Pruefung wie auf der REST-Route: Form, Ablauf, und „geholt" wird gezaehlt, nicht
+ * verbraucht.
+ *
+ * @param string $source Geprüfte Basis-Adresse.
+ * @param string $key    Einmal-Schlüssel, 32 Hex-Zeichen.
+ * @return array|WP_Error|null null = nicht zustaendig, dann geht der Ruf ins Netz.
+ */
+function wi_agent_handoff_fetch_local( $source, $key ) {
+	$key = (string) $key;
+	if ( ! preg_match( '/^[a-f0-9]{32}$/', $key ) ) {
+		return null;
+	}
+	$host  = wp_parse_url( (string) $source, PHP_URL_HOST );
+	$lokal = wp_parse_url( home_url(), PHP_URL_HOST );
+	if ( ! $host || ! $lokal || strtolower( (string) $host ) !== strtolower( (string) $lokal ) ) {
+		return null;
+	}
+	// Ohne den Prompter gibt es hier nichts zu lesen — dann entscheidet der Netzweg.
+	if ( ! function_exists( 'wi_prompter_handoff_ttl' ) ) {
+		return null;
+	}
+	$bundle = get_option( 'wi_prompter_ho_' . $key );
+	if ( ! is_array( $bundle ) || empty( $bundle['v'] ) ) {
+		return null;
+	}
+	if ( empty( $bundle['expires'] ) || (int) $bundle['expires'] < time() ) {
+		return new WP_Error(
+			'wi_agent_handoff_expired',
+			__( 'That link has expired. Open the assistant on the website again to get a fresh one.', 'webinar-ignition' ),
+			array( 'status' => 404 )
+		);
+	}
+	$bundle['picked']    = (int) ( isset( $bundle['picked'] ) ? $bundle['picked'] : 0 ) + 1;
+	$bundle['picked_at'] = time();
+	update_option( 'wi_prompter_ho_' . $key, $bundle );
+	unset( $bundle['expires'], $bundle['picked'], $bundle['picked_at'], $bundle['rejected'] );
+	return $bundle;
+}
+
+/**
  * Den Stand bei der Quelle abholen.
  *
  * @param string $source Geprüfte Basis-Adresse.
@@ -382,6 +723,17 @@ function wi_agent_handoff_fact_keys() {
  * @return array|WP_Error
  */
 function wi_agent_handoff_fetch( $source, $key ) {
+	// DERSELBE ORT, KEIN NETZ (2026-12-03, auf test.saleswonder.biz gemessen): Der Prompter
+	// laeuft als Seite DIESER Installation, sein Buendel liegt also in DIESER Datenbank
+	// (`wi_prompter_ho_<key>`). Trotzdem holte das Ziel es per HTTP von der eigenen Domain —
+	// und wer hinter Cloudflare steht, bekam statt des Buendels die Challenge (HTTP 403,
+	// `cf-mitigated: challenge`). Der Gastgeber sah „Nothing collected yet", obwohl seine
+	// Angaben daneben lagen. Ist die Quelle diese Seite, wird gelesen statt gefunkt.
+	$lokal = wi_agent_handoff_fetch_local( $source, $key );
+	if ( null !== $lokal ) {
+		return $lokal;
+	}
+
 	$url = $source . '/wp-json/wi-prompter/v1/handoff?key=' . rawurlencode( $key );
 
 	$res = wp_remote_get(
@@ -679,6 +1031,77 @@ function wi_agent_handoff_to_session( $bundle, $source ) {
 		);
 	}
 
+	// WAS NOCH FEHLT, STEHT DA (Befund B8, 2026-12-02): die Quelle schickt jetzt `open_facts`.
+	// Der Backend-Agent liest die Liste und fragt genau diese Fakten — nicht alles noch einmal.
+	// Tobias: was der Frontend-Agent nicht fragt, muss benannt sein und leer bleiben.
+	// Die fuenf Lernfakten zuerst, weil der Kernel ohne sie nicht baut (required_create_fields_halt
+	// in inc/wi-capability-kernel-part2.php, Stand 2026-12-02). Fehlt die Liste (aeltere Quelle),
+	// wird sie hier aus den angekommenen Fakten gerechnet; dieselbe Funktion, keine zweite
+	// Wahrheit.
+	//
+	// ZWEI FORMEN, EINE LISTE (2026-12-02): die Quelle schickt Eintraege mit key/label/ask. Ein
+	// aelterer Aufrufer oder ein anderer Weg darf auch nur die NAMEN schicken — beides wird hier
+	// auf dieselbe Form gebracht, statt daran zu scheitern.
+	//
+	// NACH DEM AUFFUELLEN FILTERN (2026-12-02, im Test gesehen): diese Funktion setzt Titel und
+	// Einladungstext selbst in die Fakten. Die Liste der Quelle kennt diese beiden noch als leer.
+	// Ohne Filter stuende „Title" als offen im Verlauf, waehrend der Wert schon rechts stand —
+	// zwei Wahrheiten ueber denselben Fakt. Deshalb entscheidet am Ende der Stand, der hier
+	// wirklich ankommt.
+	$wi_ho_open = ( isset( $bundle['open_facts'] ) && is_array( $bundle['open_facts'] ) )
+		? $bundle['open_facts']
+		: wi_flow_handoff_open_facts( $facts );
+	$wi_ho_registry = function_exists( 'wi_agent_fact_registry' ) ? wi_agent_fact_registry() : array();
+	$wi_ho_learning = wi_flow_handoff_learning_facts();
+	$wi_ho_clean    = array();
+	foreach ( $wi_ho_open as $wi_ho_item ) {
+		if ( is_string( $wi_ho_item ) ) {
+			$wi_ho_item = array( 'key' => $wi_ho_item );
+		}
+		if ( ! is_array( $wi_ho_item ) || empty( $wi_ho_item['key'] ) ) {
+			continue;
+		}
+		$wi_ho_key = (string) $wi_ho_item['key'];
+		if ( ! wi_flow_handoff_fact_is_empty( $facts, $wi_ho_key ) ) {
+			continue;
+		}
+		if ( ! isset( $wi_ho_item['required'] ) ) {
+			// Kommt nur der Name, entscheidet dieselbe Liste wie in der Quelle, ob er vorn steht.
+			$wi_ho_item['required'] = in_array( $wi_ho_key, $wi_ho_learning, true );
+		}
+		if ( empty( $wi_ho_item['label'] ) ) {
+			$wi_ho_item['label'] = isset( $wi_ho_registry[ $wi_ho_key ]['label'] )
+				? (string) $wi_ho_registry[ $wi_ho_key ]['label']
+				: $wi_ho_key;
+		}
+		$wi_ho_clean[] = $wi_ho_item;
+	}
+	$wi_ho_open     = $wi_ho_clean;
+	$wi_ho_required = array();
+	$wi_ho_first_ask = '';
+	foreach ( $wi_ho_open as $wi_ho_item ) {
+		if ( ! empty( $wi_ho_item['required'] ) && ! empty( $wi_ho_item['label'] ) ) {
+			$wi_ho_required[] = (string) $wi_ho_item['label'];
+			// DIE FRAGE DES ERSTEN OFFENEN FAKTS (Tobias 05.12.2026): eine Frage zur Zeit,
+			// in der Reihenfolge der Checkliste. Sie reist im Eintrag als `ask` bereits mit.
+			if ( '' === $wi_ho_first_ask && ! empty( $wi_ho_item['ask'] ) ) {
+				$wi_ho_first_ask = (string) $wi_ho_item['ask'];
+			}
+		}
+	}
+	if ( ! empty( $wi_ho_required ) ) {
+		// STATUS UND EINE FRAGE, NIE ZWEI FELDER IN EINEM SATZ. Vorher stand hier "Tell me each
+		// in one sentence": der Agent fragte Goal und Offer zusammen (Bild 3 und 4, 05.12.2026).
+		$wi_ho_open_text = wi_agent_handoff_open_text( $wi_ho_required, $wi_ho_first_ask );
+		if ( '' !== $wi_ho_open_text ) {
+			$thread[] = array(
+				'kind' => 'chat',
+				'role' => 'agent',
+				'text' => $wi_ho_open_text,
+			);
+		}
+	}
+
 	// KEIN VORBEFÜLLTER BAU-AUFTRAG MEHR (Tobias 2026-09-13): früher stand hier der fertige
 	// Auftrag im Eingabefeld, damit ein Klick alles baut. Genau das kollidierte mit der Frage
 	// nach dem Host-Namen und ließ den Host ein Webinar auslösen, bevor die Fakten komplett
@@ -695,6 +1118,14 @@ function wi_agent_handoff_to_session( $bundle, $source ) {
 		'thread'     => $thread,
 		'fluidFacts' => $facts,
 		'fluidRecent' => array(),
+		// DIE OFFENEN FAKTEN NEBEN DEN VORHANDENEN (Befund B8, 2026-12-02) — derselbe Weg wie
+		// fluidFacts, kein zweiter Speicher. OFFEN UND NICHT UMGANGEN: captureAgentSession() in
+		// assets/wi-agent-admin.js schreibt die Sitzung beim naechsten Speichern neu und listet
+		// dieses Feld nicht, es faellt dort also wieder weg. Getragen wird der Agent bis dahin
+		// von der Zeile im Gespraechsverlauf oben („These are still open: …") — die liest das
+		// Modell als Verlauf. Was `openFacts` im Browser lesbar machen soll, braucht einen
+		// JS-Begleiter in derselben Datei; der gehoert in einen eigenen Schritt, nicht hierher.
+		'openFacts'  => $wi_ho_open,
 	);
 }
 

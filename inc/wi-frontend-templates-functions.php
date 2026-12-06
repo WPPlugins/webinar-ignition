@@ -3752,7 +3752,10 @@ if ( !function_exists( 'webinarignition_render_event_countdown_bar' ) ) {
         }
         $surface = ( isset( $args['surface'] ) ? (string) $args['surface'] : 'grid' );
         $modifier = ( in_array( $surface, array('grid', 'reg'), true ) ? $surface : 'grid' );
-        $html = '<div class="wi-cd-bar wi-cd-bar--' . esc_attr( $modifier ) . '">';
+        // The countdown can be pending (event already started when the page was cached). The
+        // wrapper has to be hidden with it, or an empty orange bar is left standing.
+        $pending = false !== strpos( $countdown, 'wi-cd-pending' );
+        $html = '<div class="wi-cd-bar wi-cd-bar--' . esc_attr( $modifier ) . (( $pending ? ' wi-cd-bar--pending' : '' )) . '">';
         $html .= '<svg class="wi-cd-bar__clock" width="13" height="13" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true" focusable="false"><path d="M256 0a256 256 0 1 1 0 512A256 256 0 1 1 256 0zM232 120l0 136c0 8 4 15.5 10.7 20l96 64c11 7.4 25.9 4.4 33.3-6.7s4.4-25.9-6.7-33.3L280 243.2 280 120c0-13.3-10.7-24-24-24s-24 10.7-24 24z"/></svg>';
         $html .= $countdown;
         $html .= '</div>';

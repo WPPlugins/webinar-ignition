@@ -4,7 +4,7 @@ Tags: live webinar, meeting, webinar, webinar registration, video conference, ev
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.29.4
+Stable tag: 4.29.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -351,6 +351,29 @@ WebinarIgnition may connect to: freemius.com and checkout.freemius.com (required
 Emails from WebinarIgnition come in three kinds. Transactional emails (confirmation, reminders, error reports, 'we fixed this') belong to the service. Product updates and help emails about WebinarIgnition, including when a step is stuck, also belong to the service, because they help you use the plugin. Offers from other providers are marketing and need your own consent. Every non-transactional email carries a one-click unsubscribe link, and you choose there whether you want product updates only or offers too.
 
 == CHANGELOG ==
+
+= 4.29.9, 5 December 2026 =
+
+* **A cached grid page shows a webinar created after the cache.** The card appears on the first view, and a card whose webinar was deleted disappears. No cache purge, no manual refresh. The card list is written on save and compared in the browser, so the extra markup is only downloaded when the list really differs.
+* **An empty grid page keeps its place.** The container is printed even with no webinar, so the first webinar appears there later instead of having nowhere to go.
+* **The preflight shows whether each grid page has that card list.** A missing one is visible there instead of silent.
+
+= 4.29.8, 5 December 2026 =
+
+* **A cached page shows the current date, time, timezone, countdown and guest button.** The values come from one small static file per webinar, rewritten on save. A cached page view costs no PHP request, even when the cache was never cleared. On 5 December 2026 a cached countdown on wp2leads.com was 442 seconds behind the server's answer.
+* **Saving a webinar clears the pages that show it.** The static file is rewritten, and the cache of the registration page, the thank-you page and every grid page with the webinar is cleared, per URL where the cache supports it.
+* **The grid keeps each card in its own language.** A German card next to an English one shows its own date.
+* **The preflight shows what the cache hides.** Six points: whether the live data is reachable, what a visitor costs, whether JavaScript is required, which purge the cache allows, where the page builder stores the grid, and that the AI writer page may stay cached.
+
+= 4.29.7, 28 November 2026 =
+
+* **The next step stays in view after the email and after a reload.** The relay no longer holds an old choice when an event completes that step.
+
+= 4.29.6, 28 November 2026 =
+
+* **The guided flow is back after a reload, with the next step and its answer chips.** The assistant's questions and their chips return in place. The host continues where the reload interrupted him.
+* **The email address and its check mark survive the reload.** The field keeps what the host typed, and the green check stays beside it.
+* **The handoff to the dashboard comes as one bundle for every entry point.** Studio and Mini render the notice from one shared client instead of two copies. A fix in one place reaches both.
 
 = 4.29.4, 26 November 2026 =
 

@@ -3010,13 +3010,32 @@
                             WiRegistrantTz.showTzLine($eventContainer.find('.wi-registrant-tz-line'), userTz);
                         }
                     };
-                    if (wiType === 'live' || (!$eventContainer.hasClass('fixed-type') && !$eventContainer.hasClass('delayed-type') && wiType !== 'evergreen')) {
+                    var requestLiveDates = function () {
+                        // Static live channel first: it answers from a cached JSON file, so a
+                        // page-cached registration page costs no WordPress start. The AJAX call
+                        // is the fallback when the channel is absent or its files are blocked.
+                        if (window.wiLiveChannel && typeof window.wiLiveChannel.fetchDates === 'function') {
+                            window.wiLiveChannel.fetchDates([webinarId], userTz, function (map) {
+                                if (map && map[String(webinarId)]) {
+                                    applyResp(map[String(webinarId)]);
+                                    return;
+                                }
+                                requestLiveDatesAjax();
+                            });
+                            return;
+                        }
+                        requestLiveDatesAjax();
+                    };
+                    var requestLiveDatesAjax = function () {
                         $.post(wi.ajaxUrl, {
                             action: 'webinarignition_get_tz_time_date',
                             security: security,
                             id: webinarId,
                             userTimezone: userTz
                         }, applyResp);
+                    };
+                    if (wiType === 'live' || (!$eventContainer.hasClass('fixed-type') && !$eventContainer.hasClass('delayed-type') && wiType !== 'evergreen')) {
+                        requestLiveDates();
                     } else if ($eventContainer.hasClass('fixed-type') || wiType === 'fixed') {
                         $.post(wi.ajaxUrl, {
                             action: 'webinarignition_get_tz_time_date_fixed',

@@ -3,7 +3,7 @@
 /**
  * Plugin Name: WebinarIgnition
  * Description: WebinarIgnition is a premium webinar solution that allows you to create, run and manage webinars. Build and fully customize, professional webinar registration, confirmation, live webinar and replay pages with ease.
- * Version: 4.29.4
+ * Version: 4.29.9
  * Requires at least: 6.1
  * Tested up to: 7.1
  * Requires PHP: 7.4
@@ -196,7 +196,7 @@ if ( function_exists( 'webinarignition_fs' ) ) {
         define( 'WEBINARIGNITION_PREVIOUS_VERSION', '2.15.2' );
     }
     if ( !defined( 'WEBINARIGNITION_VERSION' ) ) {
-        define( 'WEBINARIGNITION_VERSION', '4.29.4' );
+        define( 'WEBINARIGNITION_VERSION', '4.29.9' );
     }
     if ( !defined( 'WI_LEGACY_ROOM_QUERY_UNTIL' ) ) {
         // Readers still accept legacy live/webinar/watch_type until this date (mail/ICS inbox lifespan).
@@ -344,6 +344,13 @@ if ( function_exists( 'webinarignition_fs' ) ) {
     // so the write hooks (webinar_saved, save_post) are in place for every save path.
     if ( defined( 'WEBINARIGNITION_PATH' ) ) {
         wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-page-freshness.php' );
+    }
+    // #wi_live_channel (Tobias 2026-12-05): the date, time, countdown and guest button a cached
+    // page needs, written as one immutable JSON per campaign on save and read by the browser
+    // without a WordPress start. Hooks into wi_fresh_bumped(), so every existing write path
+    // feeds it; nothing else has to call it.
+    if ( defined( 'WEBINARIGNITION_PATH' ) ) {
+        wi_safe_require_once( WEBINARIGNITION_PATH . 'inc/wi-live-channel.php' );
     }
     // One shared notice layer for the live room (above admin bar and CTA bar) plus the confirmed
     // CTA delivery. Needed for PARTICIPANTS as well as hosts, so it loads here and not in the

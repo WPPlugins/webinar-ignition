@@ -7828,6 +7828,19 @@ trait WI_Capability_Kernel_Part2 {
 				$args['start_date'] = $start_date_txt;
 			}
 		}
+		// DIE UHRZEIT UND IHRE ZONE (Tobias 2026-12-02, Befund B7): mit der Pflicht-Uhrzeit
+		// reicht es nicht mehr, dass nur der Plan-Schritt sie aus dem Satz liest. Der Anlege-Weg
+		// (tool_create_webinar) bekommt die Args und muss die genannte Zeit selbst sehen, sonst
+		// haelt die Sperre ein Webinar an, dessen Uhrzeit der Gastgeber laengst genannt hat.
+		if ( empty( $args['start_time'] ) || empty( $args['start_timezone'] ) ) {
+			$wi_time_from_intent = self::parse_start_time_from_intent( $intent );
+			if ( '' !== $wi_time_from_intent['time'] && empty( $args['start_time'] ) ) {
+				$args['start_time'] = $wi_time_from_intent['time'];
+			}
+			if ( '' !== $wi_time_from_intent['timezone'] && empty( $args['start_timezone'] ) ) {
+				$args['start_timezone'] = $wi_time_from_intent['timezone'];
+			}
+		}
 		// #A1371: the credibility line the host gave about himself, carried the same mechanical way
 		// as the language above instead of hoping the model passes it as an argument.
 		if ( empty( $args['host_info'] ) ) {
@@ -7853,6 +7866,21 @@ trait WI_Capability_Kernel_Part2 {
 			$primary_goal = self::parse_primary_goal_from_intent( $intent );
 			if ( '' !== $primary_goal ) {
 				$args['primary_goal'] = $primary_goal;
+			}
+		}
+		// DIE FUENF LERNFAKTEN (Tobias 2026-12-02, Befund B7/B8): sie stehen im Auftragssatz als
+		// ausdrueckliche Marken ('. Host offering: "…"' usw., geschrieben von
+		// wiP6FactClauses() in assets/wi-agent-admin.js). Bis eben las nur der Goal-Parser
+		// daraus; die anderen vier kamen im Anlege-Weg nie an und konnten deshalb auch nicht
+		// als Pflicht geprueft werden. Dieselbe Marke, dieselbe Regel: nur was ausdruecklich
+		// dasteht, wird uebernommen, nie geraten.
+		foreach ( self::learning_fact_markers() as $wi_lf_arg => $wi_lf_marker ) {
+			if ( ! empty( $args[ $wi_lf_arg ] ) ) {
+				continue;
+			}
+			$wi_lf_value = self::parse_quoted_marker_from_intent( $intent, $wi_lf_marker );
+			if ( '' !== $wi_lf_value ) {
+				$args[ $wi_lf_arg ] = $wi_lf_value;
 			}
 		}
 		// THREE SEPARATE VIDEOS from the canonical intent: route a surface-labelled URL to the right
@@ -12273,6 +12301,73 @@ trait WI_Capability_Kernel_Part2 {
 	}
 
 	/**
+	 * Welche Namen sind KEIN Gastgeber, sondern ein Platzhalter (Punkt 4, Entscheidung B, gemessen
+	 * 2026-11-23)?
+	 *
+	 * Gemessen auf :8100: der Halt schlug „host (this WordPress account)" vor, weil der
+	 * WP-Anzeigename „host" lautet, und wi_agent_chat_host_name_for_build() meldete für facts.host
+	 * „host" ein `ready:true`. Beides sind zwei Leser derselben Luecke: „nicht leer" galt als Name.
+	 * Die Folge war die Namensfrage erst NACH „ich lege es jetzt an".
+	 *
+	 * Die Liste ist absichtlich kurz und exakt: WordPress-Rollen und die Namen, die ein Testkonto
+	 * traegt. Verglichen wird der ganze Wert (Kleinschreibung, Trenner zu Leerzeichen) und der Wert
+	 * ohne angehaengte Ziffern ("host1", "User 42") — „Anna Admin" bleibt ein Name, „admin" nicht.
+	 *
+	 * @return string[] Kleingeschriebene Platzhalter.
+	 */
+	public static function placeholder_host_names() {
+		return array(
+			'host',
+			'admin',
+			'administrator',
+			'user',
+			'login',
+			'author',
+			'editor',
+			'contributor',
+			'subscriber',
+			'moderator',
+			'support',
+			'test',
+			'demo',
+			'example',
+			'gastgeber',
+			'gast',
+			'trainer',
+			'webinar',
+			'wordpress',
+		);
+	}
+
+	/**
+	 * Ist dieser Wert ein Platzhalter statt eines Gastgeber-Namens?
+	 *
+	 * EINE Quelle fuer beide Leser: der Bau-Riegel (resolve_agent_host_name) und die Anzeige
+	 * (`ready` in inc/wi-agent-chat.php). Die beiden duerfen nie auseinanderlaufen, sonst steht das
+	 * Panel auf „bereit" und der Bau haelt danach an.
+	 *
+	 * @param mixed $name Roh- oder bereits bereinigter Name.
+	 * @return bool True, wenn daraus kein Gastgeber wird.
+	 */
+	public static function host_name_is_placeholder( $name ) {
+		if ( ! is_string( $name ) && ! is_numeric( $name ) ) {
+			return true;
+		}
+		$plain = trim( (string) preg_replace( '/[\s._\-]+/u', ' ', (string) $name ) );
+		if ( '' === $plain ) {
+			return true;
+		}
+		$plain = function_exists( 'mb_strtolower' ) ? mb_strtolower( $plain, 'UTF-8' ) : strtolower( $plain );
+		$names = self::placeholder_host_names();
+		if ( in_array( $plain, $names, true ) ) {
+			return true;
+		}
+		// "host1", "User 42", "admin_2": derselbe Platzhalter mit einer Nummer dahinter.
+		$core = trim( (string) preg_replace( '/\s*\d+$/u', '', $plain ) );
+		return '' !== $core && in_array( $core, $names, true );
+	}
+
+	/**
 	 * The one place that answers "whose name goes on this webinar?" for the create path.
 	 *
 	 * WER HÄLT DAS WEBINAR (Tobias 2026-08-05, Befund 1d): only a name somebody actually GAVE is
@@ -12300,9 +12395,13 @@ trait WI_Capability_Kernel_Part2 {
 	 * @return string Presenter name, or '' when nobody named anyone.
 	 */
 	private static function resolve_agent_host_name( $args ) {
-		return is_array( $args ) && isset( $args['host'] )
-			? self::sanitize_agent_host_name_arg( $args['host'] )
-			: '';
+		if ( ! is_array( $args ) || ! isset( $args['host'] ) ) {
+			return '';
+		}
+		$name = self::sanitize_agent_host_name_arg( $args['host'] );
+		// Punkt 4 (Entscheidung B): ein Platzhalter ist kein Gastgeber. Sonst baut "host" durch
+		// und die Frage kommt erst nach dem Bau-Versprechen.
+		return self::host_name_is_placeholder( $name ) ? '' : $name;
 	}
 
 	/**
@@ -12403,7 +12502,215 @@ trait WI_Capability_Kernel_Part2 {
 		if ( ! $user || empty( $user->display_name ) ) {
 			return '';
 		}
-		return self::sanitize_agent_host_name_arg( $user->display_name );
+		$name = self::sanitize_agent_host_name_arg( $user->display_name );
+		// Punkt 4 (Entscheidung B): der Anzeigename eines Testkontos ("host", "admin") ist kein
+		// Vorschlag, den man antippen kann. Dann bleibt nur das Freitextfeld.
+		return self::host_name_is_placeholder( $name ) ? '' : $name;
+	}
+
+	/**
+	 * Ein Halt, der FRAGT: derselbe Fehler-Rahmen wie self::error(), plus die Karte (Punkt 3,
+	 * gemessen 2026-11-23).
+	 *
+	 * Gemessen am laufenden Stand: required_create_fields_halt() gab nur { ok:false, error, code }
+	 * zurueck. Der Satz war das Einzige, was das Modell bekam, also wiederholte es ihn woertlich,
+	 * und der Host sah eine englische Prosa statt einer Antwort zum Antippen. Hier reist die Frage
+	 * zusaetzlich als 'ask' mit (dieselbe Form wie der Chat sie zeichnet: groups/options/submit),
+	 * und 'question' markiert sie fuer den Fehler-Ring (result_is_question()).
+	 *
+	 * Der Satz bleibt fuer Tueren ohne Karte (MCP, Textprotokoll) und ist dort die ganze Auskunft.
+	 * Die Optionen tragen die Host-Sprache, weil __() im Host-Sprach-Scope der Agent-Route laeuft
+	 * (inc/wi-agent-rest.php, wi_agent_rest_apply_host_language).
+	 *
+	 * @param string $message Kurzer Host-Satz (eine Frage, kein Absatz).
+	 * @param string $code    Maschinen-Code wie bisher.
+	 * @param array  $ask     Karte aus halt_ask_single(), leer wenn keine Option sinnvoll ist.
+	 * @return array<string,mixed>
+	 */
+	private static function halt_question( $message, $code, $ask = array() ) {
+		$result             = self::error( $message, $code );
+		$result['question'] = true;
+		if ( is_array( $ask ) && ! empty( $ask['groups'] ) ) {
+			$result['ask'] = $ask;
+		}
+		return $result;
+	}
+
+	/**
+	 * Die kleinste Karte fuer einen Halt: EINE Gruppe, eine Frage, hoechstens ein Freitextfeld.
+	 *
+	 * Bewusst nur eine Gruppe: ein Halt fragt genau einen fehlenden Pflichtwert. Die Grenzen sind
+	 * die des Chat-Sanitizers (wi_agent_chat_sanitize_ask): hoechstens ein 'input' je Karte, eine
+	 * Gruppe mit nur einer Option ohne Freitext wird verworfen, also immer mindestens zwei
+	 * Antworten oder ein Feld anbieten.
+	 *
+	 * @param string $group_id Kurzer Schluessel der Gruppe (sanitize_key).
+	 * @param string $label    Die Frage, Host-Sprache.
+	 * @param array  $options  Je Eintrag: id, label, optional input=true und placeholder.
+	 * @return array<string,mixed> Karte, leer wenn keine brauchbare Option uebrig bleibt.
+	 */
+	private static function halt_ask_single( $group_id, $label, $options ) {
+		$opts = array();
+		foreach ( (array) $options as $opt ) {
+			if ( ! is_array( $opt ) || ! isset( $opt['label'] ) || '' === trim( (string) $opt['label'] ) ) {
+				continue;
+			}
+			$id    = isset( $opt['id'] ) && '' !== (string) $opt['id'] ? (string) $opt['id'] : (string) $opt['label'];
+			$item  = array(
+				'id'    => sanitize_key( $id ),
+				'label' => (string) $opt['label'],
+			);
+			if ( ! empty( $opt['input'] ) ) {
+				$item['input']       = 'text';
+				$item['placeholder'] = isset( $opt['placeholder'] ) ? (string) $opt['placeholder'] : '';
+			}
+			$opts[] = $item;
+		}
+		if ( empty( $opts ) ) {
+			return array();
+		}
+		return array(
+			'groups' => array(
+				array(
+					'id'      => sanitize_key( (string) $group_id ),
+					'label'   => (string) $label,
+					'type'    => 'radio',
+					'multi'   => false,
+					'options' => $opts,
+				),
+			),
+			'submit' => __( 'Continue', 'webinar-ignition' ),
+		);
+	}
+
+	/**
+	 * The name question as a card: the account name as the one tap, any other name as free text.
+	 *
+	 * @param string $suggestion Display name of the logged-in account, '' when there is none.
+	 * @return array<string,mixed> Ask card.
+	 */
+	private static function halt_ask_host_name( $suggestion ) {
+		$options = array();
+		if ( '' !== (string) $suggestion ) {
+			$options[] = array(
+				'id'    => 'this_account',
+				'label' => sprintf(
+					/* translators: %s: display name of the WordPress account that is logged in. */
+					__( '%s (this WordPress account)', 'webinar-ignition' ),
+					(string) $suggestion
+				),
+			);
+		}
+		$options[] = array(
+			'id'          => 'other_name',
+			'label'       => __( 'A different name', 'webinar-ignition' ),
+			'input'       => true,
+			'placeholder' => __( 'First and last name', 'webinar-ignition' ),
+		);
+		return self::halt_ask_single( 'host', __( 'Who is holding this webinar?', 'webinar-ignition' ), $options );
+	}
+
+	/**
+	 * The day question as a card: two relative answers to tap, plus the host's own date.
+	 *
+	 * Relative labels only ("tomorrow", "in a week") — no invented calendar date. The parser
+	 * behind start_date understands both, and the free field takes everything else.
+	 *
+	 * @param string $label The question, already in the host's language.
+	 * @return array<string,mixed> Ask card.
+	 */
+	private static function halt_ask_start_date( $label ) {
+		return self::halt_ask_single(
+			'start_date',
+			(string) $label,
+			array(
+				array(
+					'id'    => 'tomorrow',
+					'label' => __( 'Tomorrow', 'webinar-ignition' ),
+				),
+				array(
+					'id'    => 'next_week',
+					'label' => __( 'In a week', 'webinar-ignition' ),
+				),
+				array(
+					'id'          => 'other_day',
+					'label'       => __( 'A different day', 'webinar-ignition' ),
+					'input'       => true,
+					'placeholder' => __( 'For example 2026-09-15', 'webinar-ignition' ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Uhrzeit und Zeitzone aus dem Auftragssatz lesen (Befund B7, 02.12.2026).
+	 *
+	 * Dieselbe Marke, die das Panel schreibt ("Start time 11:00 (Europe/Berlin)"), und derselbe
+	 * Pruefer wie ueberall (parse_start_time_expression): eine mehrdeutige Zeit ("9") wird NICHT
+	 * uebernommen — sie wird gefragt. Die Zone ist optional; ohne sie gilt die Zone der Seite.
+	 *
+	 * @param string $intent Auftragssatz.
+	 * @return array{time:string,timezone:string}
+	 */
+	private static function parse_start_time_from_intent( $intent ) {
+		$out = array( 'time' => '', 'timezone' => '' );
+		if ( ! preg_match( '/\bStart time\s+([^.(]{1,40}?)\s*(?:\(([^)]{1,64})\))?\s*(?:\.|$)/i', (string) $intent, $m ) ) {
+			return $out;
+		}
+		$candidate = trim( (string) $m[1] );
+		$parsed    = self::parse_start_time_expression( $candidate );
+		if ( 'ok' === $parsed['status'] && '' !== (string) $parsed['value'] ) {
+			$out['time'] = sanitize_text_field( $candidate );
+		}
+		if ( isset( $m[2] ) ) {
+			$out['timezone'] = self::sanitize_agent_timezone_arg( $m[2] );
+		}
+		return $out;
+	}
+
+	/**
+	 * DIE FUENF LERNFAKTEN — Marke im Auftragssatz und Arg-Name, an dem sie ankommen.
+	 *
+	 * Die Reihenfolge ist die Frage-Reihenfolge: erst das Ziel (was hinterher anders ist), dann
+	 * das Angebot, dann was nur dieser Host hat, dann der Einstiegssatz, dann der Satz, den ein
+	 * Teilnehmer einem Freund sagt. Tobias' Entscheidung vom 02.12.2026: diese fuenf werden nach
+	 * der Uebergabe gefragt, und ohne sie wird nicht gebaut.
+	 *
+	 * Die Marken sind die aus wiP6FactClauses() (assets/wi-agent-admin.js) und
+	 * parse_primary_goal_from_intent() — EINE Schreibweise, sonst reist der Fakt nicht.
+	 *
+	 * @return array<string,string> Arg-Name => Marke im Auftragssatz.
+	 */
+	private static function learning_fact_markers() {
+		return array(
+			'primary_goal'     => 'Goal',
+			'offer_description' => 'Host offering',
+			'usp'              => 'Unique strength',
+			'opening_hook'     => 'Opening hook',
+			'testimonial_line' => 'Participant result',
+		);
+	}
+
+	/**
+	 * Eine ausdrueckliche Marke mit Anfuehrungszeichen aus dem Auftragssatz lesen.
+	 *
+	 * Dieselbe Regel wie parse_primary_goal_from_intent(): nur `Marke: "…"` zaehlt, nie eine
+	 * freie Erwaehnung irgendwo im Satz. Ein fehlender Wert bleibt leer und wird gefragt.
+	 *
+	 * @param string $intent Auftragssatz.
+	 * @param string $marker Marke ohne Doppelpunkt, z. B. "Opening hook".
+	 * @return string Bereinigter Wert oder ''.
+	 */
+	private static function parse_quoted_marker_from_intent( $intent, $marker ) {
+		$intent = (string) $intent;
+		$marker = (string) $marker;
+		if ( '' === $intent || '' === $marker || false === stripos( $intent, $marker . ':' ) ) {
+			return '';
+		}
+		if ( preg_match( '/(?<![A-Za-z])' . preg_quote( $marker, '/' ) . ':\s*"([^"]{1,600})"/u', $intent, $m ) ) {
+			return self::sanitize_agent_host_info_arg( $m[1] );
+		}
+		return '';
 	}
 
 	/**
@@ -12440,68 +12747,210 @@ trait WI_Capability_Kernel_Part2 {
 		if ( '' === self::resolve_agent_host_name( $args ) ) {
 			$suggestion = self::current_user_display_name_for_host_question();
 			if ( '' !== $suggestion ) {
-				return self::error(
+				return self::halt_question(
 					sprintf(
 						/* translators: %s: display name of the WordPress account that is logged in. */
-						__( 'Before I build this, I need to know who is holding the webinar. Shall I put down %s, the name on this WordPress account? Say yes and I will build it right away, or tell me who is holding it instead.', 'webinar-ignition' ),
+						__( 'Before I build: who is holding this webinar? Shall I put down %s?', 'webinar-ignition' ),
 						$suggestion
 					),
-					'host_name_required'
+					'host_name_required',
+					self::halt_ask_host_name( $suggestion )
 				);
 			}
-			return self::error(
-				__( 'Before I build this, I need to know who is holding the webinar. Tell me the name and I will build it right away.', 'webinar-ignition' ),
-				'host_name_required'
+			return self::halt_question(
+				__( 'Before I build: who is holding this webinar?', 'webinar-ignition' ),
+				'host_name_required',
+				self::halt_ask_host_name( '' )
 			);
 		}
 
-		// 2. Evergreen: keine Datumsfrage noetig — ein Evergreen traegt nie ein fixes Datum.
+		// 2. LIVE: Datum und Uhrzeit. Evergreen traegt nie ein fixes Datum — dort kommen die
+		// Zeiten aus dem Zeitplan (schedule), deshalb wird nur beim Live-Webinar gefragt.
 		$type = ( isset( $args['type'] ) && 'evergreen' === $args['type'] ) ? 'evergreen' : 'live';
-		if ( 'evergreen' === $type ) {
-			return '';
+		if ( 'live' === $type ) {
+			$wi_rf_schedule_halt = self::live_schedule_halt( $args );
+			if ( is_array( $wi_rf_schedule_halt ) ) {
+				return $wi_rf_schedule_halt;
+			}
 		}
 
-		// 3. Live: Datum muss benannt sein, eindeutig lesbar und in der Zukunft liegen.
+		// 3. DIE FUENF LERNFAKTEN (Tobias 2026-12-02, Entscheidung): ohne Ziel, Angebot, dem was
+		// nur dieser Host hat, seinen Einstiegssatz und den Satz eines Teilnehmers an einen Freund
+		// wird nichts angelegt.
+		$wi_rf_facts_halt = self::learning_facts_halt( $args );
+		if ( is_array( $wi_rf_facts_halt ) ) {
+			return $wi_rf_facts_halt;
+		}
+		return '';
+	}
+
+	/**
+	 * Der Riegel der fuenf Lernfakten (Tobias 2026-12-02, Befund B7/B8).
+	 *
+	 * Der Grund steht im Satz, gefragt wird EINER — die Karte kann nur ein Freitextfeld tragen
+	 * (wi_agent_chat_sanitize_ask), und fuenf Fragen in einer Karte waeren ein Verhoer, kein
+	 * Gespraech. Die uebrigen fehlenden Fakten stehen im selben Satz, damit der Agent sie
+	 * gleich mitnehmen kann.
+	 *
+	 * @param array<string,mixed> $args Create-Args.
+	 * @return array|string '' wenn alle fuenf stehen, sonst ein Halt wie self::error().
+	 */
+	private static function learning_facts_halt( $args ) {
+		$learning_labels = array(
+			'primary_goal'      => 'goal',
+			'offer_description' => 'offer',
+			'usp'               => 'usp',
+			'opening_hook'      => 'opening_hook',
+			'testimonial_line'  => 'testimonial_line',
+		);
+		$registry     = function_exists( 'wi_agent_fact_registry' ) ? wi_agent_fact_registry() : array();
+		$missing      = array();
+		$missing_keys = array();
+		foreach ( self::learning_fact_markers() as $arg_key => $marker ) {
+			if ( '' !== trim( (string) ( isset( $args[ $arg_key ] ) ? $args[ $arg_key ] : '' ) ) ) {
+				continue;
+			}
+			$fact_key       = isset( $learning_labels[ $arg_key ] ) ? $learning_labels[ $arg_key ] : $arg_key;
+			$missing_keys[] = $fact_key;
+			$missing[]      = isset( $registry[ $fact_key ]['label'] )
+				? (string) $registry[ $fact_key ]['label']
+				: $marker;
+		}
+		if ( empty( $missing ) ) {
+			return '';
+		}
+		$first_label = $missing[0];
+		return self::halt_question(
+			sprintf(
+				/* translators: 1: comma-separated list of missing facts, 2: the one fact asked now. */
+				__( 'Before I build, these are still missing: %1$s. What should I put down for “%2$s”?', 'webinar-ignition' ),
+				implode( ', ', $missing ),
+				$first_label
+			),
+			'learning_facts_required',
+			self::halt_ask_single(
+				'fact_' . ( isset( $missing_keys[0] ) ? $missing_keys[0] : 'fact' ),
+				sprintf(
+					/* translators: %s: name of the missing webinar fact. */
+					__( 'What should I put down for “%s”?', 'webinar-ignition' ),
+					$first_label
+				),
+				array(
+					array(
+						'id'          => 'answer',
+						'label'       => __( 'I will write it', 'webinar-ignition' ),
+						'input'       => true,
+						'placeholder' => $first_label,
+					),
+				)
+			)
+		);
+	}
+
+	/**
+	 * Der Termin-Riegel eines LIVE-Webinars: Tag, Uhrzeit, und kein vorlaeufiger Abstand.
+	 *
+	 * Herausgezogen aus required_create_fields_halt(), damit die Pflichtliste dort lesbar bleibt
+	 * und dieser eine Grund (Befund B7, 02.12.2026: "Kein Webinar ohne Datum und Zeit") EINE
+	 * Stelle hat.
+	 *
+	 * @param array<string,mixed> $args Create-Args.
+	 * @return array|string '' wenn Tag und Zeit stehen, sonst ein Halt wie self::error().
+	 */
+	private static function live_schedule_halt( $args ) {
+		// Tag: benannt, eindeutig lesbar, in der Zukunft.
 		$date_raw = isset( $args['start_date'] ) ? trim( (string) $args['start_date'] ) : '';
 		if ( '' === $date_raw ) {
 			$offset = isset( $args['start_offset_days'] ) ? (int) $args['start_offset_days'] : 0;
-			if ( $offset < 1 ) {
-				// Der Gastgeber hat keinen Tag genannt: fragen statt still "+2 Tage" bauen.
-				return self::error(
-					__( 'Before I build this live webinar, tell me on which day it should take place — for example "tomorrow at 6 pm" or "15. September".', 'webinar-ignition' ),
-					'live_date_required'
+			// EIN VORLAEUFIGER ABSTAND IST KEIN TERMIN (Befund B7). Der Assistent stempelte ohne
+			// Datum still "+14 Tage" und markierte das im Auftragssatz als "(no date given yet)".
+			// Genau dieser Satz wird jetzt zum Halt: ein Webinar ohne genannten Tag ist kein
+			// Webinar, auch wenn rechnerisch ein Datum daneben steht.
+			$provisional = ( isset( $args['intent'] ) && false !== stripos( (string) $args['intent'], '(no date given yet)' ) );
+			if ( $offset < 1 || $provisional ) {
+				return self::halt_question(
+					__( 'Before I build this live webinar: on which day should it take place?', 'webinar-ignition' ),
+					'live_date_required',
+					self::halt_ask_start_date( __( 'On which day should this live webinar take place?', 'webinar-ignition' ) )
 				);
 			}
 			// "in N Tagen" ist eine benannte Distanz und damit eine Antwort des Gastgebers.
-			return '';
+			$date_raw = '';
 		}
 		if ( 'AUTO' === strtoupper( $date_raw ) ) {
 			// Ein Live-Webinar laeuft auf einem festen Datum, nie auf dem AUTO-Marker.
-			return self::error(
-				__( 'A live webinar always happens on one fixed date, so it cannot use the AUTO schedule. Tell me the day — for example "tomorrow at 6 pm".', 'webinar-ignition' ),
-				'live_cannot_be_auto'
+			return self::halt_question(
+				__( 'A live webinar needs one fixed day. On which day should it take place?', 'webinar-ignition' ),
+				'live_cannot_be_auto',
+				self::halt_ask_start_date( __( 'On which day should this live webinar take place?', 'webinar-ignition' ) )
 			);
 		}
-		$date_info = self::parse_start_date_expression( $date_raw );
-		if ( 'ok' !== $date_info['status'] ) {
-			// Mehrdeutig (z. B. "8.9.2026" ohne Monatsnamen) oder unlesbar: nachfragen statt raten.
-			return self::error(
-				sprintf(
-					/* translators: %s: the raw date text the host gave, e.g. "8.9.2026". */
-					__( 'I could not tell which day "%s" means. Please name the date again — for example "2026-09-15" or "15. September 2026".', 'webinar-ignition' ),
-					self::intent_excerpt( $date_raw, 40 )
-				),
-				'live_date_ambiguous'
-			);
+		if ( '' !== $date_raw ) {
+			$date_info = self::parse_start_date_expression( $date_raw );
+			if ( 'ok' !== $date_info['status'] ) {
+				// Mehrdeutig (z. B. "8.9.2026" ohne Monatsnamen) oder unlesbar: nachfragen statt raten.
+				return self::halt_question(
+					sprintf(
+						/* translators: %s: the raw date text the host gave, e.g. "8.9.2026". */
+						__( 'I could not tell which day "%s" means. Please name the date again.', 'webinar-ignition' ),
+						self::intent_excerpt( $date_raw, 40 )
+					),
+					'live_date_ambiguous',
+					self::halt_ask_single(
+						'start_date',
+						__( 'Which day do you mean?', 'webinar-ignition' ),
+						array(
+							array(
+								'id'          => 'other_day',
+								'label'       => __( 'Name the date', 'webinar-ignition' ),
+								'input'       => true,
+								'placeholder' => __( 'For example 2026-09-15', 'webinar-ignition' ),
+							),
+						)
+					)
+				);
+			}
+			if ( self::agent_live_date_is_past(
+				$date_info['value'],
+				isset( $args['start_time'] ) ? (string) $args['start_time'] : '',
+				isset( $args['start_timezone'] ) ? (string) $args['start_timezone'] : ''
+			) ) {
+				return self::halt_question(
+					__( 'That day is already past. On which day in the future should the webinar take place?', 'webinar-ignition' ),
+					'live_date_in_past',
+					self::halt_ask_start_date( __( 'On which day in the future should it take place?', 'webinar-ignition' ) )
+				);
+			}
 		}
-		if ( self::agent_live_date_is_past(
-			$date_info['value'],
-			isset( $args['start_time'] ) ? (string) $args['start_time'] : '',
-			isset( $args['start_timezone'] ) ? (string) $args['start_timezone'] : ''
-		) ) {
-			return self::error(
-				__( 'That webinar date has already passed. Please name a day in the future and I will build it right away.', 'webinar-ignition' ),
-				'live_date_in_past'
+
+		// Uhrzeit: Pflicht (Befund B7). Bis eben fiel eine fehlende Uhrzeit still auf die Vorgabe
+		// des Generators zurueck, und der Host fand auf seiner Anmeldeseite eine Zeit, die
+		// niemand gesagt hatte.
+		$time_raw = isset( $args['start_time'] ) ? trim( (string) $args['start_time'] ) : '';
+		if ( '' === $time_raw ) {
+			return self::halt_question(
+				__( 'Before I build this live webinar: at what time does it start?', 'webinar-ignition' ),
+				'live_time_required',
+				self::halt_ask_single(
+					'start_time',
+					__( 'What time does the webinar start?', 'webinar-ignition' ),
+					array(
+						array(
+							'id'    => 'late_morning',
+							'label' => __( '11:00 in the morning', 'webinar-ignition' ),
+						),
+						array(
+							'id'    => 'evening',
+							'label' => __( '19:00 in the evening', 'webinar-ignition' ),
+						),
+						array(
+							'id'          => 'other_time',
+							'label'       => __( 'A different time', 'webinar-ignition' ),
+							'input'       => true,
+							'placeholder' => __( 'For example 19:30', 'webinar-ignition' ),
+						),
+					)
+				)
 			);
 		}
 		return '';

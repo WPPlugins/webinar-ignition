@@ -236,6 +236,9 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 	if ( function_exists( 'wi_node_get_site_key' ) ) {
 		$body['site_key'] = wi_node_get_site_key();
 	}
+	// TAGESBUDGET JE SITZUNG (Tobias 2026-12-01): der Tagesdeckel im Relay haengt am
+	// Menschen, nicht an der Installation. Der Schluessel reist mit jeder Anfrage.
+	$body['quota_key'] = function_exists( 'wi_prompter_session_key' ) ? wi_prompter_session_key() : '';
 	$body['site_url'] = untrailingslashit( (string) home_url() );
 	if ( defined( 'WEBINARIGNITION_VERSION' ) ) {
 		$body['plugin_version'] = (string) WEBINARIGNITION_VERSION;
@@ -284,6 +287,16 @@ function wi_ai_node_chat_request( $messages, $args = array() ) {
 	}
 	if ( isset( $args['flow_locale'] ) && '' !== (string) $args['flow_locale'] ) {
 		$body['locale'] = sanitize_key( (string) $args['flow_locale'] );
+	}
+	// ZWEI SPRACHEN (Tobias 2026-11-23, Plan §1 Punkt 2): die Host-Oberflaechen-Sprache reist
+	// als AUSDRUECKLICHE Wahl mit (`host_language`), damit der Relay sie in resolveSprache als
+	// host_pick VOR der Erkennung aus der getippten Nachricht liest. Die Webinar-Sprache ebenso.
+	// Rein additiv: ein aelterer Relay kennt die Felder nicht und ignoriert sie.
+	if ( isset( $args['flow_host_language'] ) && '' !== (string) $args['flow_host_language'] ) {
+		$body['host_language'] = sanitize_key( (string) $args['flow_host_language'] );
+	}
+	if ( isset( $args['flow_webinar_language'] ) && '' !== (string) $args['flow_webinar_language'] ) {
+		$body['webinar_language'] = sanitize_key( (string) $args['flow_webinar_language'] );
 	}
 	// Die Sitzungs-Kennung: der Relay erinnert darunter die Position, damit eine Wahl
 	// ueber den Zug hinaus gilt (Tobias 2026-10-06). Nur Hex, wie store.js erwartet.
@@ -738,6 +751,91 @@ function wi_ai_perplexity_chat_direct( $messages, $model, $args, $api_key ) {
 		'model'   => $model,
 		'via'     => 'direct',
 	);
+}
+
+/**
+ * Stufe 7 (Bauplan 1.2/1.3): ein Zug des neuen Flusses.
+ *
+ * Anders als wi_ai_node_chat_request() braucht diese Antwort KEIN `content` — der Relay
+ * liefert `say`, `flow`, `sprache` und `oberflaeche` als eigene Felder. Der Aufrufer bekommt
+ * das geparste JSON und entscheidet selbst, was er davon zeigt.
+ *
+ * @param array $args door, locale, facts, signals, spaeter, verlauf, ereignis, session_id, rev.
+ * @return array Geparste Relay-Antwort oder {ok:false, error}.
+ */
+function wi_ai_node_flow_turn( $args = array() ) {
+	if ( ! wi_ai_node_relay_enabled() ) {
+		return array( 'ok' => false, 'error' => 'relay_disabled' );
+	}
+	$a = is_array( $args ) ? $args : array();
+	$door = isset( $a['door'] ) ? sanitize_key( (string) $a['door'] ) : 'prompter';
+	if ( ! in_array( $door, array( 'prompter', 'studio', 'mini', 'mcp' ), true ) ) {
+		$door = 'prompter';
+	}
+	$body = array(
+		'task'      => 'flow_turn',
+		'async'     => false,
+		'door'      => $door,
+		'locale'    => isset( $a['locale'] ) ? sanitize_key( (string) $a['locale'] ) : 'de',
+		'facts'     => isset( $a['facts'] ) && is_array( $a['facts'] ) ? $a['facts'] : array(),
+		'signals'   => isset( $a['signals'] ) && is_array( $a['signals'] ) ? $a['signals'] : array(),
+		'spaeter'   => isset( $a['spaeter'] ) && is_array( $a['spaeter'] ) ? $a['spaeter'] : array(),
+		'verlauf'   => isset( $a['verlauf'] ) && is_array( $a['verlauf'] ) ? $a['verlauf'] : array(),
+		'ereignis'  => isset( $a['ereignis'] ) && is_array( $a['ereignis'] ) ? $a['ereignis'] : array( 'art' => 'laden' ),
+		'site_url'  => untrailingslashit( (string) home_url() ),
+		// STUFE 8, WEG A: der neue Weg traegt, was der Altweg trug. Referenz-Material und
+		// Bilder reisen nur in DIESEM Zug; ein Bild steht nie im Verlauf. Die Zeitzone gehoert
+		// zum Host, nicht zur Installation (dieselbe Regel wie beim alten Chat).
+		'referenz'  => isset( $a['referenz'] ) ? (string) $a['referenz'] : '',
+		'bilder'    => isset( $a['bilder'] ) && is_array( $a['bilder'] ) ? $a['bilder'] : array(),
+		'tz'        => isset( $a['tz'] ) ? (string) $a['tz'] : '',
+	);
+	if ( function_exists( 'wi_node_get_site_key' ) ) {
+		$body['site_key'] = (string) wi_node_get_site_key();
+	}
+	if ( function_exists( 'wi_prompter_session_key' ) ) {
+		$body['quota_key'] = (string) wi_prompter_session_key();
+	}
+	if ( isset( $a['session_id'] ) && '' !== (string) $a['session_id'] ) {
+		$sid = preg_replace( '/[^a-f0-9]/i', '', (string) $a['session_id'] );
+		if ( strlen( (string) $sid ) >= 8 ) {
+			$body['session_id'] = substr( (string) $sid, 0, 32 );
+		}
+	}
+	if ( isset( $a['rev'] ) && is_numeric( $a['rev'] ) ) {
+		$body['rev'] = (int) $a['rev'];
+	}
+	if ( defined( 'WEBINARIGNITION_VERSION' ) ) {
+		$body['plugin_version'] = (string) WEBINARIGNITION_VERSION;
+	}
+	$url     = wi_ai_node_chat_url();
+	$headers = function_exists( 'wi_node_json_headers' ) ? wi_node_json_headers() : array( 'Content-Type' => 'application/json' );
+	if ( function_exists( 'wi_ai_relay_auth_headers' ) ) {
+		$headers = array_merge( $headers, wi_ai_relay_auth_headers() );
+	}
+	$response = wp_remote_post(
+		$url,
+		array(
+			'headers' => $headers,
+			'body'    => wp_json_encode( $body ),
+			'timeout' => isset( $a['timeout'] ) ? max( 15, (int) $a['timeout'] ) : 90,
+		)
+	);
+	if ( is_wp_error( $response ) ) {
+		return array( 'ok' => false, 'error' => $response->get_error_message(), 'via' => 'node' );
+	}
+	$code = (int) wp_remote_retrieve_response_code( $response );
+	$raw  = wp_remote_retrieve_body( $response );
+	$data = json_decode( $raw, true );
+	if ( ! is_array( $data ) ) {
+		return array( 'ok' => false, 'error' => 'relay_bad_json', 'code' => $code, 'via' => 'node' );
+	}
+	if ( 404 === $code && isset( $data['error'] ) && 'flow_turn_aus' === (string) $data['error'] ) {
+		return array( 'ok' => false, 'error' => 'flow_turn_aus', 'code' => 404, 'via' => 'node' );
+	}
+	$data['code'] = $code;
+	$data['via']  = 'node';
+	return $data;
 }
 
 /**

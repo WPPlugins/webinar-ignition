@@ -745,7 +745,44 @@ function wi_launch_kit_brief( $campaign_id, $args ) {
 		'when'             => '',
 		'register_url'     => '',
 		'intent'           => '',
+		// WAS DER HOST SCHON ABGESEGNET HAT (Befunde B5/B6, 2026-12-02): die Einladungstexte je
+		// Kanal (Frontend/Prompter, inc/wi-invite-texts.php) und die freigegebenen Texte der
+		// Kampagne (Titel, Anmeldeseite, Mails; inc/wi-approved-texts.php). Bis eben las der
+		// Brief nur Kampagne und Gespraechsfaden — deshalb schrieb der Backend-Agent Einladungen
+		// NEU, obwohl die abgesegneten danebenlagen. Gelesen wird hier, entschieden beim Bau
+		// (wi_launch_kit_build_from_brief): nur leere Sorten werden geschrieben.
+		'approved_invites' => array(),
+		'approved_texts'   => array(),
 	);
+
+	// Die beiden Speicher lesen (Befunde B5/B6). Beide Getter sind weich: fehlt der Speicher
+	// oder die Datei, bleibt der Eintrag leer und der Bau verhaelt sich wie vorher.
+	if ( $campaign_id > 0 ) {
+		// FRISCH LESEN (2026-12-02): im selben Prozess kann der Frontend-Agent die Texte gerade
+		// geschrieben haben. `get_option()` beantwortet den zweiten Aufruf aus dem Speicher —
+		// dann entschiede der Bau ueber einen veralteten Stand und schriebe neu, was eben erst
+		// abgesegnet wurde. Dieselbe Dreier-Kette, die auch die Schreiber benutzen.
+		if ( function_exists( 'wi_launch_kit_forget_campaign_caches' ) ) {
+			wi_launch_kit_forget_campaign_caches( 'webinarignition_campaign_' . $campaign_id );
+		}
+		if ( function_exists( 'wi_invite_texts_get' ) ) {
+			$wi_lk_invites = wi_invite_texts_get( $campaign_id );
+			if ( is_array( $wi_lk_invites ) ) {
+				$brief['approved_invites'] = $wi_lk_invites;
+			}
+		}
+		if ( function_exists( 'wi_approved_texts_get' ) ) {
+			$wi_lk_approved = wi_approved_texts_get( $campaign_id );
+			if ( is_array( $wi_lk_approved ) ) {
+				$brief['approved_texts'] = $wi_lk_approved;
+			}
+		}
+		// Der freigegebene Titel schlaegt einen leeren Brief-Titel — nie umgekehrt: was der
+		// Gastgeber genannt hat, bleibt stehen.
+		if ( '' === $brief['title'] && ! empty( $brief['approved_texts']['title'] ) ) {
+			$brief['title'] = sanitize_text_field( (string) $brief['approved_texts']['title'] );
+		}
+	}
 
 	if ( '' !== $intent ) {
 		// Der ganze Auftrag als Hintergrund — gekuerzt, damit ein langes Gespraech den Aufruf
@@ -810,6 +847,53 @@ function wi_launch_kit_brief( $campaign_id, $args ) {
 	}
 
 	return $brief;
+}
+
+/**
+ * Welche Einladungstexte des gebauten Kanals hat der Host schon abgesegnet? (Befunde B5/B6)
+ *
+ * EINE Regel fuer beide Stellen: der Auftrag an das Modell (nur die fehlenden Sorten schreiben)
+ * und der Bau (abgesegnete Sorten nie ueberschreiben). Quelle ist der Kanal-Speicher des
+ * Frontend-Agenten (`wi_invite_texts_json`), also genau die Texte, die der Host in seiner
+ * eigenen Sprache und fuer seinen Kanal abgesegnet hat.
+ *
+ * @param array<string,mixed> $brief Aus wi_launch_kit_brief().
+ * @return array{channel:string,kinds:array<string,array{subject:string,body:string}>,missing:string[]}
+ */
+function wi_launch_kit_approved_channel_texts( $brief ) {
+	$channel = isset( $brief['channel'] ) ? (string) $brief['channel'] : 'list';
+	if ( function_exists( 'wi_launch_kit_normalize_channel' ) ) {
+		$channel = wi_launch_kit_normalize_channel( $channel );
+	}
+	if ( '' === $channel ) {
+		$channel = 'list';
+	}
+	$kinds = wi_launch_kit_invitation_kinds();
+	$out   = array();
+	$map   = ( isset( $brief['approved_invites'] ) && is_array( $brief['approved_invites'] ) ) ? $brief['approved_invites'] : array();
+	if ( ! empty( $map['channels'][ $channel ] ) && is_array( $map['channels'][ $channel ] ) ) {
+		foreach ( $map['channels'][ $channel ] as $kind => $entry ) {
+			if ( ! isset( $kinds[ $kind ] ) || ! is_array( $entry ) ) {
+				continue;
+			}
+			$subject = isset( $entry['subject'] ) ? trim( (string) $entry['subject'] ) : '';
+			$body    = isset( $entry['body'] ) ? trim( (string) $entry['body'] ) : '';
+			// Ein leerer Eintrag ist kein abgesegneter Text. Ein fehlender Betreff ist bei
+			// WhatsApp, Instagram und Telegram normal — dort zaehlt der Text.
+			if ( '' === $body && '' === $subject ) {
+				continue;
+			}
+			$out[ $kind ] = array(
+				'subject' => $subject,
+				'body'    => $body,
+			);
+		}
+	}
+	return array(
+		'channel' => $channel,
+		'kinds'   => $out,
+		'missing' => array_values( array_diff( array_keys( $kinds ), array_keys( $out ) ) ),
+	);
 }
 
 /**
@@ -894,6 +978,22 @@ function wi_launch_kit_messages( $brief, $part = 'invitations' ) {
 		if ( '' !== $channel_spec ) {
 			$system .= "\n\n" . $channel_spec;
 		}
+		// ABGESEGNET IST ABGESEGNET (Befunde B5/B6, 2026-12-02): was der Host schon freigegeben
+		// hat, wird nicht neu geschrieben. Der Auftrag sagt das ausdruecklich, weil ein Modell
+		// sonst aus Gewohnheit vier frische Texte liefert und die abgesegneten verdraengt.
+		$wi_lk_approved = wi_launch_kit_approved_channel_texts( $brief );
+		if ( ! empty( $wi_lk_approved['kinds'] ) ) {
+			$kinds_labels = wi_launch_kit_invitation_kinds();
+			$missing_lbl  = array();
+			foreach ( $wi_lk_approved['missing'] as $wi_lk_kind ) {
+				$missing_lbl[] = isset( $kinds_labels[ $wi_lk_kind ] ) ? $kinds_labels[ $wi_lk_kind ] : $wi_lk_kind;
+			}
+			$system .= "\n\nALREADY APPROVED BY THE HOST — DO NOT REWRITE.\n"
+				. "The host has already approved the texts listed below for this channel. They are final.\n"
+				. ( ! empty( $missing_lbl )
+					? 'Write ONLY these kinds: ' . implode( ', ', $missing_lbl ) . '. Return no other kind.'
+					: 'Nothing is missing. Return the approved texts unchanged.' );
+		}
 	}
 	if ( '' !== $lessons ) {
 		// Self-improvement feed: past low ratings guide THIS build. Empty when no lessons yet.
@@ -922,6 +1022,23 @@ function wi_launch_kit_messages( $brief, $part = 'invitations' ) {
 	}
 	if ( ! empty( $brief['intent'] ) ) {
 		$lines[] = "\nWhat the host asked for, in their own words:\n" . $brief['intent'];
+	}
+
+	// DIE ABGESEGNETEN TEXTE ALS DATEN (Befunde B5/B6): das Modell bekommt sie wortwoertlich,
+	// damit es sie unveraendert zurueckgeben kann statt eine neue Fassung zu erfinden. Nur fuer
+	// den Teil, der sie braucht — das Skript sieht sie nicht.
+	if ( 'invitations' === $part && ! empty( $brief['approved_invites'] ) ) {
+		$wi_lk_known = wi_launch_kit_approved_channel_texts( $brief );
+		if ( ! empty( $wi_lk_known['kinds'] ) ) {
+			$kinds_labels = wi_launch_kit_invitation_kinds();
+			$block        = array( "\nALREADY APPROVED FOR THIS CHANNEL (use word for word, do not rewrite):" );
+			foreach ( $wi_lk_known['kinds'] as $wi_lk_kind => $wi_lk_text ) {
+				$block[] = '- ' . ( isset( $kinds_labels[ $wi_lk_kind ] ) ? $kinds_labels[ $wi_lk_kind ] : $wi_lk_kind )
+					. "\n  Subject: " . $wi_lk_text['subject']
+					. "\n  Body: " . $wi_lk_text['body'];
+			}
+			$lines[] = implode( "\n", $block );
+		}
 	}
 
 	// P6b: der Folien-Nachzuegler braucht genau eines — die Namen aus dem fertigen Skript.
@@ -1558,6 +1675,28 @@ function wi_launch_kit_build_from_brief( $campaign_id, $brief ) {
 	$build_parts = ( 'all' === $want ) ? array( 'invitations', 'teleprompter' ) : array( $want );
 
 	foreach ( $build_parts as $part ) {
+		// ABGESEGNETE EINLADUNGEN WERDEN NICHT NEU GESCHRIEBEN (Befunde B5/B6, 2026-12-02).
+		// Sind alle vier Sorten des Kanals schon da, faellt der Modell-Aufruf ganz weg: das Kit
+		// uebernimmt die abgesegneten Texte wortwoertlich. Fehlt nur ein Teil, schreibt das
+		// Modell genau diesen Teil, und die abgesegneten Sorten gewinnen beim Zusammenfuehren.
+		$wi_lk_known = array();
+		if ( 'invitations' === $part ) {
+			$wi_lk_known = wi_launch_kit_approved_channel_texts( $brief );
+			if ( ! empty( $wi_lk_known['kinds'] ) && empty( $wi_lk_known['missing'] ) ) {
+				$kit['invitations']            = $wi_lk_known['kinds'];
+				$kit['parts']['invitations']   = array(
+					'built_at' => time(),
+					'ok'       => true,
+					// Woher die Texte kommen, steht im Kit — nicht als Raetsel im Protokoll.
+					'source'   => 'approved',
+				);
+				if ( function_exists( 'wi_invite_texts_upsert_channel' ) ) {
+					wi_invite_texts_upsert_channel( $campaign_id, $wi_lk_known['channel'], $kit['invitations'], $wi_lk_known['channel'] );
+				}
+				continue;
+			}
+		}
+
 		$built = wi_launch_kit_build_part( $brief, $part );
 		if ( is_wp_error( $built ) ) {
 			// Bau-Quittung (Befund 1+2): der letzte Versuch fuer diesen Teil ist gescheitert,
@@ -1575,6 +1714,25 @@ function wi_launch_kit_build_from_brief( $campaign_id, $brief ) {
 		// Den neu gebauten Teil ins Kit legen — der andere (falls vorhanden) bleibt stehen.
 		if ( isset( $built[ $part ] ) ) {
 			$kit[ $part ] = $built[ $part ];
+		}
+		// ABGESEGNET GEWINNT (Befunde B5/B6): hat der Host eine Sorte schon freigegeben, bleibt
+		// seine Fassung stehen, auch wenn das Modell eine neue geschrieben hat. Danach wandern
+		// die fertigen Einladungen in den Kanal-Speicher, damit die naechste Runde sie als
+		// abgesegnet vorfindet und der Frontend-Agent dieselben Texte sieht.
+		if ( 'invitations' === $part && isset( $kit['invitations'] ) && is_array( $kit['invitations'] ) ) {
+			if ( ! empty( $wi_lk_known['kinds'] ) ) {
+				foreach ( $wi_lk_known['kinds'] as $wi_lk_kind => $wi_lk_text ) {
+					$kit['invitations'][ $wi_lk_kind ] = $wi_lk_text;
+				}
+			}
+			if ( ! empty( $kit['invitations'] ) && function_exists( 'wi_invite_texts_upsert_channel' ) ) {
+				wi_invite_texts_upsert_channel(
+					$campaign_id,
+					isset( $wi_lk_known['channel'] ) ? $wi_lk_known['channel'] : 'list',
+					$kit['invitations'],
+					isset( $wi_lk_known['channel'] ) ? $wi_lk_known['channel'] : 'list'
+				);
+			}
 		}
 		$kit['parts'][ $part ] = array(
 			'built_at' => time(),

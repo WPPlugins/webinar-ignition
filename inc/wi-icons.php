@@ -45,6 +45,8 @@ if ( ! function_exists( 'wi_icon_registry' ) ) {
 			'mic'            => 'Microphone, speech',
 			'mic-off'        => 'Microphone switched off (crossed out)',
 			'mic-active'     => 'Microphone listening (filled capsule)',
+			'paperclip'      => 'Attach a file',
+			'link'           => 'Insert a link, web address',
 			'circle-pause'   => 'Paused',
 			'book-open'      => 'Read, documentation',
 			'pencil'         => 'Edit',

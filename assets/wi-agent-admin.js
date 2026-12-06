@@ -1529,6 +1529,16 @@
 			applyResult: lastApplyResult,
 			fluidFacts: wiFluidFacts,
 			fluidRecent: wiFluidRecent,
+			// Was noch offen ist, reist mit der Sitzung (Befund B8). Vorher gefiltert: ein Fakt, den
+			// der Host inzwischen gefuellt hat, ist nicht mehr offen — sonst stuende er fuer immer da.
+			openFacts: wiOpenFacts.filter( function ( it ) {
+				var k = it && it.key;
+				if ( ! k ) { return false; }
+				var v = wiFluidFacts ? wiFluidFacts[ k ] : null;
+				if ( v == null ) { return true; }
+				if ( Array.isArray( v ) ) { return v.length === 0; }
+				return String( v ).replace( /^\s+|\s+$/g, '' ) === '';
+			} ),
 			// #E-081: which values came from the host's own hand. Without this a resumed session
 			// forgets it, and the next model patch quietly wins again — the exact bug.
 			fluidProtected: wiFluidProtected,
@@ -1877,6 +1887,7 @@
 		threadLog = wiNormalizeThreadLog( saved.thread );
 		rebuildThreadFromLog();
 		wiFluidFacts = ( saved.fluidFacts && typeof saved.fluidFacts === 'object' ) ? saved.fluidFacts : {};
+		wiOpenFacts = Array.isArray( saved.openFacts ) ? saved.openFacts.slice() : [];
 		wiFluidRecent = wiRecentForSavedSession( saved.fluidRecent, threadLog );
 		// Sessions saved before #E-081 carry no list — then nothing is protected, exactly as before.
 		wiFluidProtected = ( saved.fluidProtected && typeof saved.fluidProtected === 'object' ) ? saved.fluidProtected : {};
@@ -2342,6 +2353,7 @@
 		var carriedFacts = opts.keepFacts ? JSON.parse( JSON.stringify( wiFluidFacts || {} ) ) : null;
 		wiFluidFacts = {};
 		wiFluidRecent = [];
+		wiOpenFacts = [];
 		// #E-081: a fresh chat protects nothing. Facts carried over on purpose (keepFacts) keep
 		// their protection below, because they are the host's own values.
 		if ( ! opts.keepFacts ) { wiFluidProtected = {}; }
@@ -4158,6 +4170,10 @@
 		if ( labelEl ) {
 			labelEl.textContent = label || cfg.i18n.thinking || 'Arbeitet…';
 		}
+		// §1 Punkt 5 (Tobias 2026-11-23): EINE Statuszeile. Die Notizzeile unter dem Thread
+		// (#wi-agent-status) trug in jedem Bau-Schritt denselben Satz ein zweites Mal. Sie wird
+		// hier geleert und bleibt fuer echte Hinweise (Upload, Fehler) frei.
+		setStatus( '' );
 		// C5: keep the status line in view while it changes, not just on first insert.
 		scrollAgentStreamToElement( row, 'nearest' );
 	}
@@ -5983,6 +5999,9 @@
 		syncEmptyState();
 		scrollAgentStreamToTurnStart();
 		wiMaybeShowQuoteHint();
+		// Die Fluss-Zeile liegt im Client, nicht im Verlauf: nach dem Neuaufbau zurueckholen
+		// (Schritt 3, 28.11.2026).
+		if ( window.WIFlow && window.WIFlow.hint ) { window.WIFlow.hint( thread ); }
 		// Der Versions-Banner liegt AUSSERHALB des Threads (eigener Slot, Pruefer-Fund §NEU 1) und
 		// ueberlebt diesen Neuaufbau — hier ist also nichts zu tun.
 	}
@@ -7773,6 +7792,10 @@
 	// #A1293: fluid chat layer — one small /agent/chat turn per message, rendered in the existing
 	// thread with clickable option chips. Reuses consent, api(), abort, upsertUserPreviewMessage.
 	var wiFluidFacts = {}, wiFluidRecent = [];
+	// WELCHE FAKTEN DER UEBERGEBENDE AGENT OFFEN LIESS (Befund B8, 2026-12-02): die Liste reist
+	// im Uebergabe-Buendel mit und wird hier gehalten, damit sie ein Neuladen ueberlebt. Sie ist
+	// KEINE zweite Faktquelle — sie beschreibt nur, was in wiFluidFacts noch leer ist.
+	var wiOpenFacts = [];
 	// FLUSSVERLUST (Tobias 2026-08-13, wörtlich: "da hab ich das eingefügt im Ganzen und er hat dann
 	// zwei Prompt später wieder nicht verstanden, um was es geht. Das ist dann ein Verlust des
 	// Flusses und das merken die Leute.")
@@ -7937,47 +7960,10 @@
 		thread.appendChild( row );
 	}
 
-	// S9 (Tobias 2026-10-08): die dezente Positions-Zeile — DASSELBE Muster wie der Prompter
-	// (wipFlowHintText/.wip-flow-hint), hier fuer das Studio. Sie zeigt, wo im Fluss der Host
-	// steht (flow.jetzt) und was schon fertig ist (flow.fertig); die Werte sind Slugs und werden
-	// ueber `oberflaeche.schritte` zu Namen. Reine Funktion ohne DOM/Netz, damit sie aus dem
-	// Datei-Text pruefbar bleibt (scripts/wi-mini-flow-wire-test.php). '' heisst: nichts zeigen.
-	function wiFlowHintText( flow, stepLabel, doneLabel, namen ) {
-		if ( ! flow ) { return ''; }
-		var stepWord = stepLabel ? String( stepLabel ) : 'Schritt';
-		var doneWord = doneLabel ? String( doneLabel ) : 'fertig';
-		var tabelle = ( namen && typeof namen === 'object' ) ? namen : {};
-		var nameOf = function ( id ) {
-			var s = String( id || '' );
-			return ( tabelle[ s ] && String( tabelle[ s ] ) ) ? String( tabelle[ s ] ) : s;
-		};
-		var parts = [];
-		if ( flow.jetzt ) { parts.push( stepWord + ': ' + nameOf( flow.jetzt ) ); }
-		if ( flow.fertig && flow.fertig.length && typeof flow.fertig.join === 'function' ) {
-			parts.push( doneWord + ': ' + flow.fertig.map( nameOf ).join( ', ' ) );
-		}
-		return parts.join( ' \u00b7 ' );
-	}
-	// Setzt die Positions-Zeile unter die letzte Antwort. Leer (kein flow.jetzt) = keine Zeile;
-	// eine alte Zeile wird vorher entfernt, damit sie nicht stapelt (Muster: wip-flow-hint).
-	function wiRenderFlowHint( flow, oberflaeche ) {
-		var thread = $( 'wi-agent-thread' );
-		if ( ! thread ) { return; }
-		var old = thread.querySelector( '.wi-flow-hint' );
-		if ( old ) { old.remove(); }
-		var o = ( oberflaeche && typeof oberflaeche === 'object' ) ? oberflaeche : {};
-		var texte = ( o.texte && typeof o.texte === 'object' ) ? o.texte : {};
-		var schritte = ( o.schritte && typeof o.schritte === 'object' ) ? o.schritte : {};
-		var text = wiFlowHintText( flow, texte.step, texte.done, schritte );
-		if ( ! text ) { return; }
-		var hint = document.createElement( 'div' );
-		hint.className = 'wi-flow-hint';
-		// Dieselbe dezente Optik wie .wip-flow-hint (Prompter), inline — Studio/Mini tragen
-		// dieses Stylesheet nicht, so bleibt die Zeile unabhaengig vom Theme ruhig.
-		hint.style.cssText = 'font-size:11px;line-height:1.4;color:#8a8f98;margin:-8px 0 12px;';
-		hint.textContent = text;
-		thread.appendChild( hint );
-	}
+	// S9 (Tobias 2026-10-08): die dezente Positions-Zeile kommt seit 2026-11-28 aus dem
+	// gemeinsamen Client (assets/wi-flow-client.js, WIFlow.hint). Der eigene Zeichner hier ist
+	// entfallen (Schritt 3 in fluss-alle-tueren.md): eine Form, eine Sprache, drei Tueren.
+
 
 	// WP-3 (2026-09-05): persistenter Datenschutz-Banner. While a privacy question is open
 	// (privacy_pending on every chat response — server truth, Prüfer-Befund MEDIUM-3) a small
@@ -8227,6 +8213,17 @@
 		if ( ! el ) { return; }
 		thread.appendChild( el );
 	}
+	// #Halt-als-Frage (Punkt 3, gemessen 2026-11-23): ein Halt bei fehlenden Pflichtfeldern
+	// (Host-Name, Live-Datum) kommt aus dem Kernel mit res.ask. Statt den Satz als tote
+	// Fehlerzeile stehen zu lassen, zeichnet diese Tuer die Karte mit demselben Renderer wie
+	// jede Modell-Rueckfrage: Vorschlag zum Antippen, Freitext fuer den eigenen Wert.
+	function wiRenderHaltAsk( res ) {
+		if ( ! res || ! res.ask || Object.prototype.toString.call( res.ask.groups ) !== '[object Array]' || ! res.ask.groups.length ) {
+			return false;
+		}
+		wiRenderChatAsk( res.ask );
+		return true;
+	}
 	// Task-Loop (Tobias 2026-09-15): "Aufgabe automatisch bis fertig". Der Server-Turn meldet mit
 	// res.task_continue, dass die laufende Aufgabe noch Schritte hat; der Client setzt sie dann in
 	// verdeckten Turns ([[wi-task-continue]], { hidden:true }) fort, bis sie fertig ist.
@@ -8238,6 +8235,18 @@
 	// meldet ihn zusammen mit dem Chip als flow_step/flow_choice — dann rechnet der Relay
 	// exakt, statt den Weg aus dem Chip-Text zu erraten.
 	var wiChatFlowStep = '';
+	// WIEDERAUFNAHME (Tobias 2026-11-28): der geteilte Client fragt beim Laden "wo war ich?".
+	// Der Schritt kommt aus dem Relay, nicht aus dem Verlauf dieses Tabs.
+	if ( window.WIFlow && window.WIFlow.resume ) {
+		window.WIFlow.resume().then( function () {
+			// Der Client haelt den Schritt; diese Tuer liest ihn nur noch dort (Schritt 3).
+			var s = window.WIFlow.step();
+			if ( s.jetzt ) {
+				wiChatFlowStep = s.jetzt;
+				window.WIFlow.hint( $( 'wi-agent-thread' ) );
+			}
+		} ).catch( function () { /* Zusaetzliches, nie ein Blocker */ } );
+	}
 	// DIE STRECKE (Tobias 2026-10-08): welche Route (standard/evergreen) laeuft — aus
 	// res.flow.strecke der letzten Antwort, genau wie wiChatFlowStep. Reist als flow_strecke;
 	// ohne Strecke in der Antwort wird der alte Stand GELOESCHT (wie beim Schritt).
@@ -8396,13 +8405,16 @@
 				wiHideThinking();
 			if ( res && res.ok ) {
 				// DER FLUSS (Tobias 2026-10-06): den offenen Schritt dieser Antwort merken —
-				// der naechste Chip-Klick meldet ihn zurueck. KEIN flow in der Antwort heisst
-				// "kein Register-Schritt" — dann wird der alte Stand GELOESCHT, sonst reiste
-				// er bei einem spaeteren Chip faelschlich mit (Pruefer-Fund 5).
-				wiChatFlowStep = ( res.flow && res.flow.jetzt ) ? String( res.flow.jetzt ) : '';
+				// der naechste Chip-Klick meldet ihn zurueck. Seit 2026-11-28 haelt ihn der
+				// gemeinsame Client (WIFlow.adopt); diese Tuer liest nur noch dort (Schritt 3).
+				// KEIN flow in der Antwort heisst "kein Register-Schritt" — dann bleibt der
+				// alte Stand leer, sonst reiste er bei einem spaeteren Chip faelschlich mit.
+				if ( window.WIFlow && window.WIFlow.adopt ) { window.WIFlow.adopt( res ); }
+				var wiStepNow = ( window.WIFlow && window.WIFlow.step ) ? window.WIFlow.step() : { jetzt: '', strecke: '' };
+				wiChatFlowStep = wiStepNow.jetzt;
 				// DIE STRECKE aus derselben Antwort merken — der naechste Zug meldet sie als
 				// flow_strecke zurueck. Kein flow => alter Stand wird geleert (wie beim Schritt).
-				wiChatFlowStrecke = ( res.flow && res.flow.strecke ) ? String( res.flow.strecke ) : '';
+				wiChatFlowStrecke = wiStepNow.strecke;
 				// Images rode along with THIS message — but only clear them when the turn
 				// actually reached the model. Hold turns (privacy_hold, capacity_notice,
 				// license_notice, gentle_pause) return ok:true without ever seeing the
@@ -8535,9 +8547,9 @@
 						}
 					}
 					// S9 (Tobias 2026-10-08): die Positions-Zeile aus DIESER Antwort — unter der
-					// letzten Antwort und den Chips. Kein res.flow.jetzt => keine Zeile (ehrlich,
-					// nie geraten); die Namen kommen aus oberflaeche.schritte (Relay).
-					wiRenderFlowHint( res.flow, res.oberflaeche );
+					// letzten Antwort und den Chips. Seit 2026-11-28 zeichnet sie der gemeinsame
+					// Client (WIFlow.hint), dieselbe Form wie im Prompter und im Mini (Schritt 3).
+					if ( window.WIFlow && window.WIFlow.hint ) { window.WIFlow.hint( $( 'wi-agent-thread' ) ); }
 					// #E-081, second half: the model had a different wording for a field the host set
 					// himself. It was NOT applied — it is offered once, in his own view, with a yes.
 					// Rendered AFTER the option chips on purpose: both live in the same thread, and
@@ -8785,11 +8797,14 @@
 	function wiFactDisplay() { return ( cfg.i18n && cfg.i18n.factDisplay ) ? cfg.i18n.factDisplay : {}; }
 	function wiDurationUnits() { return ( cfg.i18n && cfg.i18n.durationUnit ) ? cfg.i18n.durationUnit : {}; }
 	function wiLanguageNames() { return ( cfg.i18n && cfg.i18n.languageNames ) ? cfg.i18n.languageNames : {}; }
-	// Formatquelle = KAMPAGNENSPRACHE (Entscheidung 3): das Faktenpanel zeigt, was der
-	// Teilnehmer sieht — ein deutsches Webinar = "22. September 2026", auch wenn der Admin
-	// englischsprachig ist. Locale kommt also aus facts.language (wiFluidFacts), nie aus dem
-	// Admin-Profil.
+	// Formatquelle = HOST-Sprache (Entscheidung 4, Tobias 2026-11-23): das Panel ist die
+	// Oberflaeche des Gastgebers, also liest er "22. September 2026" bei deutschem Panel, auch
+	// wenn das Webinar englisch ist. Die eine Quelle ist dieselbe wie Punkt 1 (Profil, sonst
+	// Seite), geliefert als cfg.i18n.factLocale. Die Webinar-Sprache bleibt Rueckfall, damit
+	// eine aeltere Fassung ohne das Feld nichts verliert.
 	function wiFactLocale() {
+		var host = ( cfg.i18n && cfg.i18n.factLocale ) ? String( cfg.i18n.factLocale ) : '';
+		if ( host ) { return host; }
 		var l = ( wiFluidFacts && wiFluidFacts.language ) ? String( wiFluidFacts.language ) : '';
 		var region = { de: 'de-DE', en: 'en-US', es: 'es-ES', fr: 'fr-FR', it: 'it-IT', nl: 'nl-NL', zh: 'zh-CN', pt: 'pt-PT', ja: 'ja-JP', ru: 'ru-RU' };
 		return region[ l ] || l || 'en';
@@ -8862,6 +8877,16 @@
 			return true;
 		} );
 	}
+	// §1 Punkt 6, Entscheidung D (Tobias 2026-11-23): Titel und Thema sind zwei Felder, oft
+	// derselbe Wert. Gezeigt wird das Thema dann nicht — verglichen ueber die Anzeigeform,
+	// damit Schreibweise und Leerraum nicht als Unterschied zaehlen.
+	function wiFactTopicIsTitle( facts ) {
+		if ( ! facts ) { return false; }
+		var norm = function ( s ) { return String( s == null ? '' : s ).replace( /\s+/g, ' ' ).trim().toLowerCase(); };
+		var t = norm( wiFactDisplayValue( 'title', facts.title ) );
+		var p = norm( wiFactDisplayValue( 'topic', facts.topic ) );
+		return t !== '' && t === p;
+	}
 	function wiFactDisplayValue( key, v ) {
 		var values = wiFactValues();
 		if ( values[ key ] && values[ key ][ v ] != null ) { return values[ key ][ v ]; }
@@ -8891,7 +8916,8 @@
 		}
 		if ( 'duration_minutes' === tag && /^\d+$/.test( str ) ) {
 			var units = wiDurationUnits();
-			var lang  = ( wiFluidFacts && wiFluidFacts.language ) ? String( wiFluidFacts.language ) : '';
+			// Einheit in der Host-Sprache (Entscheidung 4): "60 Minuten" im deutschen Panel.
+			var lang  = ( cfg.i18n && cfg.i18n.factHostLang ) ? String( cfg.i18n.factHostLang ) : ( ( wiFluidFacts && wiFluidFacts.language ) ? String( wiFluidFacts.language ) : '' );
 			return str + ' ' + ( ( units[ lang ] != null ) ? units[ lang ] : ( units.en || '' ) );
 		}
 		if ( 'language_code' === tag && /^[a-z]{2,3}([-_][A-Za-z]{2,4})?$/.test( str ) ) {
@@ -8947,7 +8973,7 @@
  	// Anzeige ENTFERNT — der freigegebene Einladungstext erscheint NUR im eigenen Akkordeon
  	// "Invitation texts" (renderInvites, siehe unten). Das ist der beauftragte Ersatz (Diktat:
  	// "Texte gehoeren ins Akkordeon"), kein stiller Verlust; die Zeile waere nur doppelt.
- 	var WI_FACT_LONG_ORDER = [ 'title', 'topic', 'goal', 'participant_goal', 'audience', 'motivation', 'key_points', 'testimonials', 'commerce', 'cta_timing', 'mail_cta', 'mail_notes', 'notes', 'reference_url', 'reminder_frame' ];
+ 	var WI_FACT_LONG_ORDER = [ 'title', 'lp_headline', 'topic', 'goal', 'participant_goal', 'audience', 'motivation', 'key_points', 'testimonials', 'commerce', 'cta_timing', 'mail_cta', 'mail_notes', 'notes', 'reference_url', 'reminder_frame' ];
 	// C7 (2026-07-27 test): show the webinar duration next to when it starts, once the prompt
 	// has set it (facts.duration_minutes — Live default 60, Evergreen: read from the MP4 length).
 	// Befund 1d: 'host' and 'client_name' sit next to 'role' on purpose — the three answer one
@@ -9114,11 +9140,16 @@
 			return wiFactDisplayValue( k, v ) !== '';
 		};
 		var ctaLong = present( 'cta_timing' ) && String( wiFactDisplayValue( 'cta_timing', facts.cta_timing ) ).length > 24;
+		// §1 Punkt 6, Entscheidung D (Tobias 2026-11-23, gemessen: Titel und Thema standen als
+		// zwei Zeilen mit demselben Wert da): das Thema erscheint nur, wenn es sich wirklich vom
+		// Titel unterscheidet (Vergleich ueber die ANGEZEIGTE Form, siehe wiFactTopicIsTitle).
+		var hideTopic = wiFactTopicIsTitle( facts );
 		var seen = {};
 		var html = '';
 		// Full-width narrative rows.
 		WI_FACT_LONG_ORDER.forEach( function ( k ) {
 			if ( 'cta_timing' === k && ! ctaLong ) { return; }
+			if ( 'topic' === k && hideTopic ) { return; }
 			if ( ! present( k ) ) { return; }
 			seen[ k ] = 1;
 			html += wiFactRowHtml( k, facts[ k ], labels, 'wi-agent-fact-row--full' );
@@ -9127,6 +9158,7 @@
 		var cells = '';
 		WI_FACT_SHORT_ORDER.forEach( function ( k ) {
 			if ( 'cta_timing' === k && ctaLong ) { return; }
+			if ( 'topic' === k && hideTopic ) { return; }
 			if ( ! present( k ) ) { return; }
 			seen[ k ] = 1;
 			cells += wiFactRowHtml( k, facts[ k ], labels, 'wi-agent-fact-cell' );
@@ -9154,10 +9186,14 @@
 		if ( readyEl ) {
 			// X: draft/published no longer sit down here — they stand next to the webinar title,
 			// where they read as the state of the WEBINAR. This spot keeps progress only.
+			// §1 Punkt 5 (Tobias 2026-11-23): EINE Statuszeile. Waehrend eines Baus fuehrt die
+			// Flamme im Thread (wiShowThinking) mit Stufe und Countdown. Der Streifen im Panel
+			// schwieg dazu schon immer dasselbe ("Building your webinar…") und faellt darum weg;
+			// nach dem Bau zeigt er wieder "Ready to build".
 			if ( opts.building ) {
-				readyEl.textContent = cfg.i18n.factsBuilding || 'Building…';
-				readyEl.className = 'wi-agent-facts-panel__ready is-building';
-				readyEl.hidden = false;
+				readyEl.textContent = '';
+				readyEl.className = 'wi-agent-facts-panel__ready';
+				readyEl.hidden = true;
 			} else if ( opts.ready ) {
 				// Icon markup ships with the plugin (cfg.icons); textContent would print the
 				// tags literally, so this one spot writes markup instead.
@@ -11541,7 +11577,6 @@
 			ensureConsent().then( function ( ok ) {
 				if ( ! ok ) { wiSetBuilding( false ); setStatus( '' ); renderFactsPanel( wiFluidFacts, { ready: true } ); return; }
 				renderFactsPanel( wiFluidFacts, { building: true } );
-				setStatus( cfg.i18n.statusApplyCreating || cfg.i18n.applying || '' );
 				wiShowThinking( cfg.i18n.statusApplyCreating || cfg.i18n.applying || '' );
 				wiStartBuildCountdown( cfg.i18n.statusApplyCreating || cfg.i18n.applying || '' );
 				wiBuildFetch(
@@ -11752,7 +11787,6 @@
 			wiSetBuilding( true );
 			wiSetBuildBusy( true );
 			renderFactsPanel( wiFluidFacts, { building: true } );
-			setStatus( cfg.i18n.statusApplyWriting || cfg.i18n.applying || '' );
 			wiShowThinking( cfg.i18n.statusApplyWriting || cfg.i18n.applying || '' );
 			wiApplyBuiltPlan( halt.approval_token );
 		} );
@@ -11825,7 +11859,6 @@
 		var cur = buildKey;
 		plan = wiStampBuildKeyOnPlan( plan, cur );
 		var round = 0;
-		setStatus( cfg.i18n.statusApplyWriting || cfg.i18n.applying || '' );
 		wiShowThinking( cfg.i18n.statusApplyWriting || cfg.i18n.applying || '' );
 		var poll = function () {
 			if ( ! wiBuilding ) { wiBuildPollActive = false; return; }
@@ -11880,6 +11913,7 @@
 		if ( ! ( res && res.ok ) ) {
 			setStatus( '' );
 			appendChatMessage( 'agent', wiServerReasonText( res ) );
+			wiRenderHaltAsk( res );
 			renderResult( res );
 			wiSetPendingBuild( null );
 			wiSetBuilding( false );
@@ -11933,7 +11967,6 @@
 		planToApply.intent = lastIntent || '';
 		planToApply.agent_thread = threadLog.slice();
 		if ( approvedTextsToken ) { planToApply = wiStampApprovedTextsOnPlan( planToApply, approvedTextsToken ); }
-		setStatus( cfg.i18n.statusApplyWriting || cfg.i18n.applying || '' );
 		wiShowThinking( cfg.i18n.statusApplyWriting || cfg.i18n.applying || '' );
 		wiBuildFetch(
 			{ tool: 'wi_apply_plan', args: { plan: planToApply, confirm: true } },
@@ -12076,16 +12109,13 @@
 			if ( ! ok ) {
 				return;
 			}
-			setStatus( cfg.i18n.statusApplySending || cfg.i18n.applying );
 			wiSetBuildBusy( true );
 			wiShowThinking( cfg.i18n.statusApplySending || cfg.i18n.applying || '' );
 			var applyTimerCreating = window.setTimeout( function () {
-				setStatus( cfg.i18n.statusApplyCreating || cfg.i18n.applying );
 				wiShowThinking( cfg.i18n.statusApplyCreating || cfg.i18n.applying || '' );
 				wiStartBuildCountdown( cfg.i18n.statusApplyCreating || cfg.i18n.applying || '' );
 			}, 2500 );
 			var applyTimerWriting = window.setTimeout( function () {
-				setStatus( cfg.i18n.statusApplyWriting || cfg.i18n.applying );
 				wiShowThinking( cfg.i18n.statusApplyWriting || cfg.i18n.applying || '' );
 			}, 15000 );
 			api( '/invoke', 'POST', { tool: 'wi_apply_plan', args: { plan: planToApply, confirm: true } } ).then( function ( res ) {
@@ -12112,6 +12142,7 @@
 					wiSetBuildBusy( false );
 					setStatus( '' );
 					appendChatMessage( 'agent', wiServerReasonText( res ) );
+					wiRenderHaltAsk( res );
 					renderResult( res );
 					syncWorkflowSteps();
 					return;

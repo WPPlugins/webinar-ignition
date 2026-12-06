@@ -673,6 +673,18 @@
 	// meldet ihn zusammen mit dem Chip als flow_step/flow_choice — dann rechnet der Relay
 	// exakt, statt den Weg aus dem Chip-Text zu erraten.
 	var feaFlowStep = '';
+	// WIEDERAUFNAHME (Tobias 2026-11-28): derselbe Client wie im Prompter und im Backend.
+	if ( window.WIFlow && window.WIFlow.resume ) {
+		window.WIFlow.resume().then( function () {
+			// Der Client haelt den Schritt; diese Tuer liest ihn nur noch dort (Schritt 3).
+			var s = window.WIFlow.step();
+			if ( ! s.jetzt ) { return; }
+			feaFlowStep = s.jetzt;
+			// Der Verlauf wird nach dem Laden neu aufgebaut (renderThread) und nimmt die
+			// Zeile dabei mit; darum hier und dort zeichnen (hint ist idempotent).
+			feaDrawFlowHint();
+		} ).catch( function () { /* Zusaetzliches, nie ein Blocker */ } );
+	}
 	// DIE STRECKE (Tobias 2026-10-08): welche Route (standard/evergreen) laeuft — aus
 	// res.flow.strecke der letzten Antwort, genau wie feaFlowStep. Reist als flow_strecke;
 	// ohne Strecke in der Antwort wird der alte Stand GELOESCHT.
@@ -1010,6 +1022,8 @@
 		// die appendMsg-Scrolls oben waehrend des Neu-Aufbaus enden sonst beliebig mitten im Thread
 		// (bzw. bleiben bei verstecktem Panel ganz aus, weil ein display:none-Container keine
 		// Scrollhoehe hat). Der letzte Zustand gewinnt: volle Fahrt ans Ende der letzten Nachricht.
+		// Die Fluss-Zeile kommt nach dem Neuaufbau zurueck (sie wird mit dem Thread geleert).
+		feaDrawFlowHint();
 		threadEl.scrollTop = threadEl.scrollHeight;
 		// VERSIONS-GATE (Tobias 2026-10-15, Pruefer-Fund FUND 3): der Neu-Aufbau hat den Banner
 		// mitgenommen; ein Verlaufswechsel aendert nichts an der zu alten Fassung, also zurueck.
@@ -1368,44 +1382,17 @@
 		threadEl.appendChild( row );
 	}
 
-	// S9 (Tobias 2026-10-08): dieselbe dezente Positions-Zeile wie im Studio/Prompter, hier fuer
-	// den Mini. Reine Funktion (kein DOM/Netz) — pruefbar aus dem Datei-Text. '' = nichts zeigen.
-	function feaFlowHintText( flow, stepLabel, doneLabel, namen ) {
-		if ( ! flow ) { return ''; }
-		var stepWord = stepLabel ? String( stepLabel ) : 'Schritt';
-		var doneWord = doneLabel ? String( doneLabel ) : 'fertig';
-		var tabelle = ( namen && typeof namen === 'object' ) ? namen : {};
-		var nameOf = function ( id ) {
-			var s = String( id || '' );
-			return ( tabelle[ s ] && String( tabelle[ s ] ) ) ? String( tabelle[ s ] ) : s;
-		};
-		var parts = [];
-		if ( flow.jetzt ) { parts.push( stepWord + ': ' + nameOf( flow.jetzt ) ); }
-		if ( flow.fertig && flow.fertig.length && typeof flow.fertig.join === 'function' ) {
-			parts.push( doneWord + ': ' + flow.fertig.map( nameOf ).join( ', ' ) );
-		}
-		return parts.join( ' \u00b7 ' );
-	}
-	// Setzt die Positions-Zeile unter die letzte Antwort (nach den Chips). Leer = keine Zeile,
-	// eine alte wird vorher entfernt (kein Stapeln). Datenquelle: res.flow + res.oberflaeche.
-	function feaRenderFlowHint( flow, oberflaeche ) {
-		if ( ! threadEl ) { return; }
-		var old = threadEl.querySelector( '.wi-fea-flow-hint' );
-		if ( old && old.parentNode ) { old.parentNode.removeChild( old ); }
-		var o = ( oberflaeche && typeof oberflaeche === 'object' ) ? oberflaeche : {};
-		var texte = ( o.texte && typeof o.texte === 'object' ) ? o.texte : {};
-		var schritte = ( o.schritte && typeof o.schritte === 'object' ) ? o.schritte : {};
-		var text = feaFlowHintText( flow, texte.step, texte.done, schritte );
-		if ( ! text ) { return; }
-		var hint = document.createElement( 'div' );
-		hint.className = 'wi-fea-flow-hint';
-		// Dieselbe dezente Optik wie .wip-flow-hint (Prompter), inline — das Mini traegt dieses
-		// Stylesheet nicht, so bleibt die Zeile unabhaengig vom Theme ruhig.
-		hint.style.cssText = 'font-size:11px;line-height:1.4;color:#8a8f98;margin:-8px 0 12px;';
-		hint.textContent = text;
-		threadEl.appendChild( hint );
+	// S9 (Tobias 2026-10-08): die dezente Positions-Zeile kommt seit 2026-11-28 aus dem
+	// gemeinsamen Client (assets/wi-flow-client.js, WIFlow.hint). Der eigene Zeichner hier ist
+	// entfallen (Schritt 3 in fluss-alle-tueren.md): eine Form, eine Sprache, drei Tueren.
+	// Der Verlauf wird beim Laden neu aufgebaut (renderThread) und nimmt die Zeile mit;
+	// deshalb zeichnet diese eine Stelle sie an jedem Ort, an dem der Thread neu entsteht.
+	function feaDrawFlowHint() {
+		if ( ! window.WIFlow || ! window.WIFlow.hint || ! threadEl ) { return; }
+		window.WIFlow.hint( threadEl );
 		threadEl.scrollTop = threadEl.scrollHeight;
 	}
+
 
 	// #Ask (2026-09-27): gebuendelte Rueckfragen (res.ask.groups) im Mini rendern — dieselbe
 	// Form wie im Studio (wi-agent-admin.js, wiRenderChatAsk): Radio-/Checkbox-Gruppen plus EIN
@@ -1650,22 +1637,22 @@
 			feaRenderPieces( res.pieces );
 		}
 		// DER FLUSS (Tobias 2026-10-06): den offenen Schritt der letzten Antwort merken —
-		// der naechste Chip-Klick meldet ihn als flow_step zurueck. KEIN flow heisst
-		// "kein Register-Schritt": dann wird der alte Stand GELOESCHT, sonst reiste er bei
-		// einem spaeteren Chip faelschlich mit (Pruefer-Fund 6).
-		feaFlowStep = ( res && res.flow && res.flow.jetzt ) ? String( res.flow.jetzt ) : '';
-		// DIE STRECKE aus derselben Antwort merken (Tobias 2026-10-08) — der naechste Zug
-		// meldet sie als flow_strecke zurueck. Kein flow => alter Stand wird geleert.
-		feaFlowStrecke = ( res && res.flow && res.flow.strecke ) ? String( res.flow.strecke ) : '';
+		// der naechste Chip-Klick meldet ihn als flow_step zurueck. Seit 2026-11-28 haelt
+		// Schritt und Strecke der gemeinsame Client (WIFlow.adopt); diese Tuer liest nur
+		// noch dort (Schritt 3). KEIN flow => alter Stand wird geleert (Pruefer-Fund 6).
+		if ( window.WIFlow && window.WIFlow.adopt ) { window.WIFlow.adopt( res ); }
+		var feaStepNow = ( window.WIFlow && window.WIFlow.step ) ? window.WIFlow.step() : { jetzt: '', strecke: '' };
+		feaFlowStep = feaStepNow.jetzt;
+		feaFlowStrecke = feaStepNow.strecke;
 		if ( res && res.ask && Object.prototype.toString.call( res.ask.groups ) === '[object Array]' && res.ask.groups.length ) {
 			feaRenderAsk( res.ask );
 			// S9 (Tobias 2026-10-08): die Positions-Zeile aus DIESER Antwort — unter der
-			// Frage/den Chips. Kein res.flow.jetzt => keine Zeile (ehrlich, nie geraten).
-			feaRenderFlowHint( res.flow, res.oberflaeche );
+			// Frage/den Chips. Gezeichnet vom gemeinsamen Client, dieselbe Form ueberall.
+			feaDrawFlowHint();
 			return;
 		}
 		renderOptions( res && res.options ? res.options : [], res && res.next_step );
-		feaRenderFlowHint( res && res.flow, res && res.oberflaeche );
+		feaDrawFlowHint();
 	}
 
 	// ---- WP-3 (2026-09-05): persistenter Datenschutz-Banner ----
@@ -2959,7 +2946,18 @@
 				} else {
 					// #verifikation: kein stiller Erfolg, kein stiller Reload — ehrliche Fehlerzeile
 					// mit nutzbarem nächsten Schritt; der Host kann es im selben Feld neu versuchen.
-					appendMsg( 'agent', ( applyRes && applyRes.error ) ? applyRes.error : cfg.i18n.nothingChanged, 'wi-fea-msg--error' );
+					// #Halt-als-Frage (Punkt 3, gemessen 2026-11-23): ein Halt bei fehlenden
+					// Pflichtfeldern (Host-Name, Live-Datum) kommt jetzt mit res.ask — dann ist der
+					// Satz eine Frage und keine rote Fehlerzeile, und die Karte darunter traegt den
+					// Vorschlag zum Antippen plus ein Freitextfeld. Ihre Antwort sendet als naechste
+					// Nachricht, also derselbe Weg wie jede Rueckfrage des Modells.
+					var feaHaltAsk = ( applyRes && applyRes.ask && Object.prototype.toString.call( applyRes.ask.groups ) === '[object Array]' && applyRes.ask.groups.length ) ? applyRes.ask : null;
+					if ( feaHaltAsk ) {
+						appendMsg( 'agent', ( applyRes && applyRes.error ) ? applyRes.error : cfg.i18n.nothingChanged );
+						feaRenderAsk( feaHaltAsk );
+					} else {
+						appendMsg( 'agent', ( applyRes && applyRes.error ) ? applyRes.error : cfg.i18n.nothingChanged, 'wi-fea-msg--error' );
+					}
 					try { saveHistory(); } catch ( e ) { /* ignore */ }
 					sending = false;
 					sendBtn.disabled = false;
@@ -4592,6 +4590,8 @@
 			threadEl.innerHTML = '';
 			var note = appendMsg( 'agent', cfg.i18n.resetDone || 'Okay. What should we do next?', 'wi-fea-msg--ok' );
 			feaEditorActions( note, {} );
+			// Die Fluss-Zeile hat den Reset ueberlebt (sie liegt im Client, nicht im Thread).
+			feaDrawFlowHint();
 			// #HC-Migration-Usability (2026-09-29): nach einem Reset sind wieder die proaktiven
 			// HC-Chips sichtbar (leerer Verlauf) — sonst müsste der Host erneut ins Leere tippen.
 			feaMaybeHcGreeting();

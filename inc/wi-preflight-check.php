@@ -1155,6 +1155,19 @@ function wi_preflight_compute( $webinar_id, $force = false ) {
 		$items[] = wi_preflight_tag_item( $litespeed_delay_item );
 	}
 
+	// Cache and live-page rows: what a cached page costs, and whether the host can see the
+	// difference. Each one answers a question the host cannot answer himself.
+	foreach ( array( 'live_channel', 'grid_fragment', 'server_fallback', 'live_js', 'cache_purge', 'builder_index', 'prompter' ) as $wi_cache_row_key ) {
+		$wi_cache_row_fn = 'wi_preflight_item_' . $wi_cache_row_key;
+		if ( ! function_exists( $wi_cache_row_fn ) ) {
+			continue;
+		}
+		$wi_cache_row = $wi_cache_row_fn();
+		if ( is_array( $wi_cache_row ) ) {
+			$items[] = wi_preflight_tag_item( $wi_cache_row );
+		}
+	}
+
 	$items[] = wi_preflight_item_historical( $wid, $participants );
 
 	$extra = (array) apply_filters( 'wi_preflight_extra_items', array(), $wid, $webinar_data );
@@ -2203,6 +2216,355 @@ function wi_preflight_item_litespeed_js_delay() {
 	);
 }
 
+/**
+ * Preflight row: is the live channel reachable?
+ *
+ * The row answers one question the host cannot answer himself: does his host serve a JSON file
+ * from uploads? If yes, a cached page corrects its own date, time, countdown and guest button
+ * with no PHP. If no, the REST fallback answers the same bytes but costs one WordPress start per
+ * visitor who needs fresh data.
+ *
+ * @return array<string,mixed>
+ */
+function wi_preflight_item_live_channel() {
+	if ( ! function_exists( 'wi_live_channel_probe' ) ) {
+		return array(
+			'key'     => 'live_channel',
+			'status'  => 'yellow',
+			'message' => __( 'The live data module is not loaded. A cached page keeps the date, time and countdown from the moment it was written.', 'webinar-ignition' ),
+			'value'   => 'missing',
+		);
+	}
+
+	$probe = wi_live_channel_probe();
+
+	if ( ! empty( $probe['static'] ) ) {
+		return array(
+			'key'     => 'live_channel',
+			'status'  => 'green',
+			'message' => __( 'Live data is served as a static file. A cached registration page or grid shows the current date, time, timezone, countdown and guest button on the first view, without a single PHP request. The file is rewritten whenever you save a webinar.', 'webinar-ignition' ),
+			'value'   => 'static',
+		);
+	}
+
+	if ( ! empty( $probe['rest'] ) ) {
+		return array(
+			'key'     => 'live_channel',
+			'status'  => 'yellow',
+			'message' => __( 'Your host does not serve files from the uploads folder, so live data comes through the REST route. It is correct, but each visitor who needs fresh data costs one PHP request. Ask your host to allow .json files in wp-content/uploads, then check this row again.', 'webinar-ignition' ),
+			'value'   => 'rest',
+		);
+	}
+
+	if ( ! empty( $probe['loopback'] ) ) {
+		return array(
+			'key'     => 'live_channel',
+			'status'  => 'yellow',
+			'message' => __( 'Your server does not answer requests to its own address, so this check cannot measure the live data from here. Open one registration page in a private window and look at the date and the countdown: if they are right, the channel works.', 'webinar-ignition' ),
+			'value'   => 'unmeasured',
+		);
+	}
+
+	return array(
+		'key'     => 'live_channel',
+		'status'  => 'red',
+		'message' => __( 'Neither the static file nor the REST route answered. A cached page keeps the date, time and countdown from the moment it was written: a moved webinar stays invisible until the page cache is cleared. Check that wp-content/uploads is writable and reachable, then reload this page.', 'webinar-ignition' ),
+		'value'   => 'unreachable',
+	);
+}
+
+/**
+ * Preflight row: a cached grid page adds and removes cards without a purge.
+ *
+ * The data file can only patch a card that is already on the page. A campaign created after
+ * the page was cached has no card there, and a deleted one leaves a card that still links
+ * somewhere. The fragment answers both; this row says whether the pages have one.
+ *
+ * @return array<string,mixed>
+ */
+function wi_preflight_item_grid_fragment() {
+	if ( ! function_exists( 'wi_live_channel_grid_pages' ) || ! function_exists( 'wi_live_channel_read_manifest' ) ) {
+		return array(
+			'key'     => 'grid_fragment',
+			'status'  => 'yellow',
+			'message' => __( 'The live data module is not loaded, so a cached grid page keeps the cards it had when it was written: a new webinar does not appear and a deleted one stays clickable until the cache is cleared.', 'webinar-ignition' ),
+			'value'   => 'missing',
+		);
+	}
+
+	$pages = wi_live_channel_grid_pages();
+	if ( empty( $pages ) ) {
+		return array(
+			'key'     => 'grid_fragment',
+			'status'  => 'green',
+			'message' => __( 'No page shows a webinar grid, so there is no card list to keep in step.', 'webinar-ignition' ),
+			'value'   => 'none',
+		);
+	}
+
+	$paths    = wi_live_channel_paths();
+	$manifest = is_array( $paths ) ? wi_live_channel_read_manifest( $paths['dir'] ) : array( 'grids' => array() );
+	$missing  = 0;
+	foreach ( $pages as $page_id ) {
+		if ( empty( $manifest['grids'][ (string) $page_id ] ) ) {
+			$missing++;
+		}
+	}
+
+	if ( 0 === $missing ) {
+		return array(
+			'key'     => 'grid_fragment',
+			'status'  => 'green',
+			'message' => sprintf(
+				/* translators: %d: number of grid pages */
+				__( 'Every grid page has a card list (%d). A webinar created after the page was cached appears on the first view, and a deleted one disappears, without clearing the cache.', 'webinar-ignition' ),
+				count( $pages )
+			),
+			'value'   => 'written',
+		);
+	}
+
+	return array(
+		'key'     => 'grid_fragment',
+		'status'  => 'yellow',
+		'message' => sprintf(
+			/* translators: 1: pages without a card list, 2: total grid pages */
+			__( '%1$d of %2$d grid pages have no card list yet. It is written on the next view of the page or the next save of a webinar; until then a card created after the page was cached does not appear, and a deleted one stays clickable.', 'webinar-ignition' ),
+			$missing,
+			count( $pages )
+		),
+		'value'   => 'pending',
+	);
+}
+
+/**
+ * Preflight row: what a page cache costs per visitor.
+ *
+ * The measured case (2026-12-05, wp2leads.com): the countdown in the cached HTML was 442 seconds
+ * behind the response's own Date header. The repair path was one WordPress start per visitor.
+ * This row says which of the two worlds the host is in.
+ *
+ * @return array<string,mixed>
+ */
+function wi_preflight_item_server_fallback() {
+	$detected = function_exists( 'wi_preflight_detect_page_cache_plugin' ) ? wi_preflight_detect_page_cache_plugin() : array( 'found' => false, 'label' => '' );
+
+	if ( empty( $detected['found'] ) ) {
+		return array(
+			'key'     => 'server_fallback',
+			'status'  => 'green',
+			'message' => __( 'No full-page cache is active, so nothing can serve an old date. Every page is built fresh. The live channel is ready for the day you add a cache.', 'webinar-ignition' ),
+			'value'   => 'no_page_cache',
+		);
+	}
+
+	$probe = function_exists( 'wi_live_channel_probe' ) ? wi_live_channel_probe() : array( 'static' => false, 'rest' => false );
+
+	if ( ! empty( $probe['static'] ) ) {
+		return array(
+			'key'     => 'server_fallback',
+			'status'  => 'green',
+			'message' => sprintf(
+				/* translators: %s: page cache plugin name */
+				__( '%s serves your pages, and the live channel answers from a static file. A cached page costs 0 PHP requests: the browser reads one small manifest and one data file. No visitor triggers a WordPress start for a date or a countdown.', 'webinar-ignition' ),
+				$detected['label']
+			),
+			'value'   => 'static',
+		);
+	}
+
+	if ( ! empty( $probe['rest'] ) ) {
+		return array(
+			'key'     => 'server_fallback',
+			'status'  => 'yellow',
+			'message' => sprintf(
+				/* translators: %s: page cache plugin name */
+				__( '%s serves your pages. Live data comes through the REST fallback, which means one PHP request per visitor who needs a fresh date. At 1,000 visitors that is 1,000 WordPress starts for data that changed once. Allow .json in uploads to remove them.', 'webinar-ignition' ),
+				$detected['label']
+			),
+			'value'   => 'rest',
+		);
+	}
+
+	if ( ! empty( $probe['loopback'] ) ) {
+		return array(
+			'key'     => 'server_fallback',
+			'status'  => 'yellow',
+			'message' => sprintf(
+				/* translators: %s: page cache plugin name */
+				__( '%s serves your pages. Whether the live data file is reachable cannot be checked from your server, because it does not answer requests to its own address. Open a registration page in a private window: if the date and countdown are right, the channel works.', 'webinar-ignition' ),
+				$detected['label']
+			),
+			'value'   => 'unmeasured',
+		);
+	}
+
+	return array(
+		'key'     => 'server_fallback',
+		'status'  => 'red',
+		'message' => __( 'A page cache is active and the live channel cannot be reached. Visitors see the date, time and countdown of the moment the page was cached, and nothing corrects them.', 'webinar-ignition' ),
+		'value'   => 'unreachable',
+	);
+}
+
+/**
+ * Preflight row: the live data needs JavaScript.
+ *
+ * Not a fault, a fact the host has to know: with JavaScript switched off (or a script blocker)
+ * the visitor reads the values the page was cached with. Everything the server renders stays
+ * readable, so the page is never empty, only old.
+ *
+ * @return array<string,mixed>
+ */
+function wi_preflight_item_live_js() {
+	return array(
+		'key'     => 'live_js',
+		'status'  => 'yellow',
+		'message' => __( 'The live correction runs in the browser. With JavaScript switched off or blocked, a cached page shows the date, time and countdown it was cached with. The page itself stays readable, it is only as old as the cache.', 'webinar-ignition' ),
+		'value'   => 'js_required',
+	);
+}
+
+/**
+ * Preflight row: can a save clear the cached page, or only everything?
+ *
+ * A per-URL purge keeps a big site fast; a cache that only knows "delete all" empties every
+ * page on every save. Both work, one is cheaper, and the host should know which one he has.
+ *
+ * @return array<string,mixed>
+ */
+function wi_preflight_item_cache_purge() {
+	$detected = function_exists( 'wi_preflight_detect_page_cache_plugin' ) ? wi_preflight_detect_page_cache_plugin() : array( 'found' => false, 'label' => '' );
+
+	if ( empty( $detected['found'] ) ) {
+		return array(
+			'key'     => 'cache_purge',
+			'status'  => 'green',
+			'message' => __( 'No page cache is active, so there is nothing to purge when you save.', 'webinar-ignition' ),
+			'value'   => 'none',
+		);
+	}
+
+	$per_url = has_action( 'litespeed_purge_url' )
+		|| function_exists( 'rocket_clean_files' )
+		|| function_exists( 'breeze_purge_local_cache_for_urls' )
+		|| function_exists( 'sg_cachepress_purge_cache' );
+
+	if ( $per_url ) {
+		return array(
+			'key'     => 'cache_purge',
+			'status'  => 'green',
+			'message' => sprintf(
+				/* translators: %s: page cache plugin name */
+				__( '%s can be cleared per URL. Saving a webinar clears exactly that campaign\'s registration page, thank-you page and every grid page that shows it, not the whole site.', 'webinar-ignition' ),
+				$detected['label']
+			),
+			'value'   => 'per_url',
+		);
+	}
+
+	return array(
+		'key'     => 'cache_purge',
+		'status'  => 'yellow',
+		'message' => sprintf(
+			/* translators: %s: page cache plugin name */
+			__( '%s only knows "clear everything". Saving a webinar empties the whole page cache once, never per visitor. On a large site that is slower than a per-URL purge, but it is correct.', 'webinar-ignition' ),
+			$detected['label']
+		),
+		'value'   => 'all',
+	);
+}
+
+/**
+ * Preflight row: a page builder may keep the grid shortcode out of the post content.
+ *
+ * The purge list finds grid pages through the content and through a small set of builder
+ * fields. A builder that stores its page somewhere else would keep a cached card after a save.
+ * This row names the builder in use and whether its field is read.
+ *
+ * @return array<string,mixed>
+ */
+function wi_preflight_item_builder_index() {
+	$builders = array(
+		'elementor' => array( 'label' => 'Elementor', 'active' => defined( 'ELEMENTOR_VERSION' ), 'keys' => array( '_elementor_data' ) ),
+		'oxygen'    => array( 'label' => 'Oxygen', 'active' => defined( 'CT_VERSION' ), 'keys' => array( 'ct_builder_shortcodes', 'ct_builder_json' ) ),
+		'bricks'    => array( 'label' => 'Bricks', 'active' => defined( 'BRICKS_VERSION' ), 'keys' => array( '_bricks_page_content_2' ) ),
+		'divi'      => array( 'label' => 'Divi', 'active' => defined( 'ET_BUILDER_VERSION' ), 'keys' => array( 'post_content' ) ),
+		'beaver'    => array( 'label' => 'Beaver Builder', 'active' => class_exists( 'FLBuilder' ), 'keys' => array( '_fl_builder_data' ) ),
+		'wpbakery'  => array( 'label' => 'WPBakery', 'active' => defined( 'WPB_VC_VERSION' ), 'keys' => array( 'post_content' ) ),
+		'thrive'    => array( 'label' => 'Thrive Architect', 'active' => defined( 'TVE_ARCHITECT_VERSION' ) || defined( 'TVE_DASH_VERSION' ), 'keys' => array( 'tve_content_before_more' ) ),
+	);
+
+	$scanned = function_exists( 'wi_grid_shortcode_meta_keys' ) ? wi_grid_shortcode_meta_keys() : array();
+
+	foreach ( $builders as $builder ) {
+		if ( empty( $builder['active'] ) ) {
+			continue;
+		}
+		$covered = false;
+		foreach ( $builder['keys'] as $key ) {
+			if ( 'post_content' === $key || in_array( $key, $scanned, true ) ) {
+				$covered = true;
+				break;
+			}
+		}
+		return array(
+			'key'     => 'builder_index',
+			'status'  => $covered ? 'green' : 'yellow',
+			'message' => $covered
+				? sprintf(
+					/* translators: %s: page builder name */
+					__( '%s is active. The purge list reads the field %s keeps the page in, so a grid page you build there is found and cleared when a webinar changes.', 'webinar-ignition' ),
+					$builder['label'],
+					$builder['label']
+				)
+				: sprintf(
+					/* translators: %s: page builder name */
+					__( '%s is active. Its page data is not in the fields the purge list reads, so a grid page built there may keep a cached card after you save. Use the shortcode block or the post content for grids on this site.', 'webinar-ignition' ),
+					$builder['label']
+				),
+			'value'   => $covered ? 'covered' : 'uncovered',
+		);
+	}
+
+	return array(
+		'key'     => 'builder_index',
+		'status'  => 'green',
+		'message' => __( 'No page builder detected: grid pages live in the post content, which the purge list always reads.', 'webinar-ignition' ),
+		'value'   => 'content',
+	);
+}
+
+/**
+ * Preflight row: the frontend agent page stays cacheable.
+ *
+ * Measured 2026-12-05 on page 6259 (303 KB, `cf-cache-status: DYNAMIC`): the page carries no
+ * personal data, renews its nonce on load and on a 403, and keeps its state in the browser. It
+ * can be cached like any other page; this row says so, so nobody adds it to a cache exclusion
+ * list out of caution and pays for a PHP start on every visit.
+ *
+ * @return array<string,mixed>
+ */
+function wi_preflight_item_prompter() {
+	$renews = function_exists( 'wi_prompter_ajax_nonce' ) || has_action( 'wp_ajax_nopriv_wi_prompter_nonce' );
+
+	if ( ! $renews ) {
+		return array(
+			'key'     => 'prompter',
+			'status'  => 'yellow',
+			'message' => __( 'The AI writer page is not loaded on this site. Nothing to check.', 'webinar-ignition' ),
+			'value'   => 'absent',
+		);
+	}
+
+	return array(
+		'key'     => 'prompter',
+		'status'  => 'green',
+		'message' => __( 'The AI writer page is cacheable. It carries no personal data, renews its security token by itself when it expires, and keeps what the visitor typed in the browser. You can leave it in the page cache; it does not need an exclusion.', 'webinar-ignition' ),
+		'value'   => 'cacheable',
+	);
+}
+
 function wi_preflight_item_historical( $webinar_id, $current_participants ) {
 	$history = get_option( 'wi_preflight_history', array() );
 	if ( empty( $history ) || ! is_array( $history ) ) {
@@ -2718,6 +3080,13 @@ function wi_preflight_item_group( $key ) {
 		'participants'    => array( 'group' => 'participants', 'group_order' => 1, 'group_label' => __( 'Participants & capacity', 'webinar-ignition' ) ),
 		'historical'      => array( 'group' => 'participants', 'group_order' => 1, 'group_label' => __( 'Participants & capacity', 'webinar-ignition' ) ),
 		'cache_scaling'   => array( 'group' => 'participants', 'group_order' => 1, 'group_label' => __( 'Participants & capacity', 'webinar-ignition' ) ),
+		'live_channel'    => array( 'group' => 'participants', 'group_order' => 1, 'group_label' => __( 'Participants & capacity', 'webinar-ignition' ) ),
+		'grid_fragment'   => array( 'group' => 'participants', 'group_order' => 1, 'group_label' => __( 'Participants & capacity', 'webinar-ignition' ) ),
+		'server_fallback' => array( 'group' => 'participants', 'group_order' => 1, 'group_label' => __( 'Participants & capacity', 'webinar-ignition' ) ),
+		'live_js'         => array( 'group' => 'participants', 'group_order' => 1, 'group_label' => __( 'Participants & capacity', 'webinar-ignition' ) ),
+		'cache_purge'     => array( 'group' => 'participants', 'group_order' => 1, 'group_label' => __( 'Participants & capacity', 'webinar-ignition' ) ),
+		'builder_index'   => array( 'group' => 'participants', 'group_order' => 1, 'group_label' => __( 'Participants & capacity', 'webinar-ignition' ) ),
+		'prompter'        => array( 'group' => 'participants', 'group_order' => 1, 'group_label' => __( 'Participants & capacity', 'webinar-ignition' ) ),
 		'litespeed_js_delay' => array( 'group' => 'participants', 'group_order' => 1, 'group_label' => __( 'Participants & capacity', 'webinar-ignition' ) ),
 		'email_rate'      => array( 'group' => 'mail_speed', 'group_order' => 4, 'group_label' => __( 'Mail speed', 'webinar-ignition' ) ),
 		'15min_reminder'  => array( 'group' => 'mail_speed', 'group_order' => 4, 'group_label' => __( 'Mail speed', 'webinar-ignition' ) ),

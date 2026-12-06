@@ -141,6 +141,23 @@ function wi_inclusive_tokens_remaining() {
  */
 function wi_inclusive_tokens_can_spend( $units ) {
 	$units = max( 0, (int) $units );
+
+	// NUR ZAEHLEN, NIE BLOCKIEREN (Tobias 2026-12-03, wörtlich: „limit nur zahlen nie blokieren").
+	//
+	// Der Zähler bleibt, wie er ist: verbraucht, Budget und Rest stehen weiter über
+	// wi_inclusive_tokens_used()/budget()/remaining() für die Anzeige bereit. Er darf nur
+	// nichts mehr ANHALTEN. Vorher hing an dieser einen Zeile der ganze Schreibweg: der
+	// Struktur-Planer antwortete `planner_unavailable` („Inclusive token budget exhausted"),
+	// der Bau kam nicht los, und der Gastgeber sah „That didn't go through", obwohl sein
+	// Kontingent nur eine Zahl auf einem Bildschirm ist.
+	//
+	// Wer das Limit später doch scharf stellen will, hängt einen Filter ein:
+	//   add_filter( 'wi_inclusive_tokens_enforce', '__return_true' );
+	$enforce = (bool) apply_filters( 'wi_inclusive_tokens_enforce', false );
+	if ( ! $enforce ) {
+		return true;
+	}
+
 	return wi_inclusive_tokens_remaining() >= $units;
 }
 

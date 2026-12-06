@@ -38,15 +38,22 @@ $wi_cd_show_elapsed  = ! empty( $wi_cd_show_elapsed );
 $wi_cd_extra_class   = isset( $wi_cd_extra_class ) ? (string) $wi_cd_extra_class : '';
 $wi_cd_style         = isset( $wi_cd_style ) ? (string) $wi_cd_style : '';
 
-// Surfaces that do not count up (registration, grid) stay silent once the event
-// is over — a past card should look exactly as it did before this component.
-if ( ! $wi_cd_show_elapsed && $wi_cd_target_unix <= $wi_cd_server_unix ) {
-	return;
-}
+// Surfaces that do not count up (registration, grid) stay silent once the event is over —
+// a past card should look exactly as it did before this component.
+//
+// The markup is still rendered, marked pending: a page that was cached before the start and is
+// served after it must be able to bring the countdown back if the webinar is moved, and that
+// needs an element to bring back. The live channel removes the pending class (see
+// inc/lp/js/wi-live-channel.js). Without JavaScript the class keeps it invisible, exactly like
+// the old early return.
+$wi_cd_pending = ( ! $wi_cd_show_elapsed && $wi_cd_target_unix <= $wi_cd_server_unix );
 
 $wi_cd_id = function_exists( 'wp_unique_id' ) ? wp_unique_id( 'wiEventCd-' ) : 'wiEventCd-' . wp_rand( 1000, 999999 );
 
 $wi_cd_classes = 'wi-event-countdown wi-event-countdown--' . $wi_cd_surface . ' wi-event-countdown--' . $wi_cd_variant;
+if ( $wi_cd_pending ) {
+	$wi_cd_classes .= ' wi-cd-pending';
+}
 if ( '' !== $wi_cd_extra_class ) {
 	$wi_cd_classes .= ' ' . $wi_cd_extra_class;
 }

@@ -38,6 +38,28 @@
 	var langLabels = cfg.langLabels || {};
 	// VV-LOK (2026-09-08): Anzeige-Format je Feld (eine Quelle im Plugin, wi_agent_fact_display_map).
 	var factDisplay = cfg.factDisplay || {};
+	// Enum-Werte (Kanal, Format, Rolle) in Worten statt als Rohschluessel: 'list' heisst
+	// "E-Mail-Liste". Quelle ist die Registry im Plugin, mituebersetzt im uistrings-Endpunkt.
+	var factValues = cfg.factValues || {};
+
+	// NACHTRAG, AUF test.saleswonder.biz GEMESSEN (2026-12-02): Cloudflare Rocket Loader
+	// schrieb das Daten-Skript `var wiPrompterConfig = {...}` auf einen fremden Typ und fuehrte
+	// es ERST NACH dieser Datei aus. Beim Start standen hier also leere ajaxUrl und leere nonce:
+	// jeder Klick ging an die Seite selbst, kam als HTML zurueck, und der Chat schwieg ohne
+	// Fehlermeldung. Der Server markiert die Daten-Skripte jetzt (class-frontend-scripts.php);
+	// diese Zeilen heilen zusaetzlich jede Seite, auf der ein Optimierer das trotzdem tut.
+	function wipAdoptLateConfig() {
+		var late = window.wiPrompterConfig;
+		if ( ! late || 'object' !== typeof late ) { return; }
+		if ( ! ajaxUrl && late.ajaxUrl ) { ajaxUrl = late.ajaxUrl; }
+		if ( ! nonce && late.nonce ) { nonce = late.nonce; }
+		if ( ( ! i18n || ! Object.keys( i18n ).length ) && late.i18n ) { i18n = late.i18n; }
+		if ( ( ! factDisplay || ! Object.keys( factDisplay ).length ) && late.factDisplay ) { factDisplay = late.factDisplay; }
+		if ( ( ! factValues || ! Object.keys( factValues ).length ) && late.factValues ) { factValues = late.factValues; }
+	}
+	document.addEventListener( 'DOMContentLoaded', wipAdoptLateConfig );
+	window.addEventListener( 'load', wipAdoptLateConfig );
+	window.setTimeout( wipAdoptLateConfig, 0 );
 
 	var chatLog = document.getElementById( 'wip_chat_log' );
 	var chatInput = document.getElementById( 'wip_chat_input' );
@@ -411,6 +433,15 @@
 	// nothing else may silently override it again — the strongest signal always wins for the
 	// rest of the session, this flag is how later, weaker signals check that.
 	var uiLangExplicit = false;
+	// WELCHE SPRACHE DER OBERFLAECHE STECKT GERADE DRIN? (Tobias 2026-12-01) Gesetzt in
+	// applyUiStrings(), gelesen bei der Wiederherstellung: so wird ein Paket nur dann
+	// nachgeladen, wenn es noch fehlt — und nie das Paket der Webinar-Sprache.
+	var wipUiApplied = '';
+	// WAR DER LETZTE ZUG EIN VERSTECKTER? (Tobias 2026-12-01) Der stille Start-Zug des
+	// Schritts "Der Grund zu kommen" ist keine Aussage des Hosts. Das Modell antwortet darauf
+	// aber mit `ui_language`, und die Oberflaeche folgte dem bisher — im echten Lauf wurde
+	// das deutsche Gespraech genau an dieser Stelle englisch.
+	var wipLastTurnHidden = false;
 
 	// TURNSTILE-SPRACHE (Tobias 26.11.2026, auf webinarignition.com gemessen): die
 	// Bestaetigungskachel folgte der BROWSERSPRACHE, nicht der Oberflaeche. Ein deutscher
@@ -465,8 +496,14 @@
 	function applyUiStrings( data ) {
 		if ( ! data ) { return; }
 		if ( data.i18n ) { i18n = data.i18n; }
+		if ( data.factValues ) {
+			factValues = data.factValues;
+			if ( typeof wipFactRowsRefresh === 'function' ) { wipFactRowsRefresh(); }
+		}
 		if ( data.langLabels ) { langLabels = data.langLabels; }
 		if ( data.locale ) { uiLocale = data.locale; }
+		// Diese Sprache steckt jetzt in der Oberflaeche (siehe wipUiApplied oben).
+		wipUiApplied = uiLocale;
 
 		// Die Kachel muss mitwandern: sie ist einmal gerendert und behaelt sonst die Sprache
 		// vom ersten Aufbau. Der Wechsel laeuft hier durch, weil applyUiStrings die EINE
@@ -527,6 +564,18 @@
 		// The mic button owns its own two words (Mic off / Mic on) and carries no data-i18n any
 		// more, so a language switch has to re-apply them here (Tobias 2026-11-07).
 		if ( typeof wipMicApplyLabel === 'function' ) { wipMicApplyLabel(); }
+		// Der Platzhalter ist gerade in der neuen Sprache gesetzt worden. Die gemerkte
+		// Vollfassung gilt nicht mehr, sonst kaeme nach dem Sprachwechsel der alte Satz
+		// zurueck (Phase 7). Danach neu an die Feldbreite anpassen.
+		if ( chatInput ) {
+			chatInput.removeAttribute( 'data-wip-ph-full' );
+			if ( typeof wipFitPlaceholder === 'function' ) { wipFitPlaceholder(); }
+		}
+		// DIE EIGENEN ZEILEN DER SEKTIONEN (Tobias 2026-12-01): sie werden beim Wiederherstellen
+		// geschrieben, und das passiert VOR dem Sprachpaket (Seitencache oder Neuladen). Ohne
+		// diesen Griff stuenden Abschlusszeile und Uebergabe-Frage nach F5 in der alten Sprache,
+		// waehrend der Rest der Seite schon umgestellt ist.
+		if ( typeof wipSectionTextRefresh === 'function' ) { wipSectionTextRefresh(); }
 		// Two dropdowns share the same language-name list (langLabels) — refresh both option
 		// texts, keep each dropdown's own selected VALUE untouched (they answer different
 		// questions: interface language vs. webinar language).
@@ -568,6 +617,15 @@
 				btn.setAttribute( 'title', text );
 				btn.setAttribute( 'aria-label', text );
 			} );
+			// DER STIFT AN DEN EINLADUNGSTEXTEN steht nicht in einer Fakten-Zeile (S5,
+			// 05.12.2026); die Schleife oben laesst ihn darum aus. Sein Label kommt aus
+			// denselben zwei uebersetzten Stuecken.
+			var inviteEditBtn = document.getElementById( 'wip_invite_edit' );
+			if ( inviteEditBtn && i18n.invite_title ) {
+				var inviteEditText = i18n.fact_edit + ': ' + i18n.invite_title;
+				inviteEditBtn.setAttribute( 'title', inviteEditText );
+				inviteEditBtn.setAttribute( 'aria-label', inviteEditText );
+			}
 		}
 		// The webinar-language ROW shows a language NAME, which is itself translated — the row
 		// has no data-i18n because its content is data, not a label. Re-read it from the (now
@@ -862,6 +920,12 @@
 	// ALLES IN DEN CHAT (2026-09-09): hiess wipAutoWriting; jetzt deckt es JEDE laufende
 	// Erzeugung ab (Typ-Chip-Klick, Refine, Auto-Start), nicht nur den Auto-Start.
 	var wipGenerating = false;
+	// SCHLANGE VON EINER (Tobias 2026-12-01): waehrend ein Zug laeuft, bleibt das Feld offen.
+	// Genau EINE getippte Nachricht wartet und geht raus, sobald die Antwort da ist. Kommt
+	// keine Antwort, bleibt sie stehen und geht beim naechsten Versuch mit. Damit ist immer
+	// nur eine Anfrage unterwegs, und der Host muss nicht raten, ob sein Klick ankam.
+	var wipTurnBusy = false;
+	var wipPendingSend = '';
 	// ALLES IN DEN CHAT (2026-09-09): die Sorten-Frage ("Welchen Text möchtest du?") wird nur
 	// EINMAL als Chat-Chips gestellt — danach bestimmt der Host den weiteren Weg frei per Chat.
 	var wipTypeAsked = false;
@@ -880,6 +944,12 @@
 	// Hier wird der Serverstand nur abgelegt und beim naechsten Zug mitgeschickt; entschieden
 	// wird nichts mehr doppelt. Ein Chip-Klick meldet sich als flow_step/flow_choice zurueck.
 	var wipFlow = null;
+	// WELCHER SCHRITT STEHT GERADE IM BILD? (2026-12-04, lokal gemessen.) Der gemeinsame
+	// Client und diese Seite teilen dasselbe Fluss-OBJEKT, und die Wiederaufnahme aendert es
+	// an Ort und Stelle. Ein Vergleich auf "dasselbe Objekt" sieht dann keine Aenderung, und
+	// die Fluss-Zeile blieb auf dem Schritt davor stehen. Darum der zuletzt GEZEIGTE Schritt
+	// als eigener Wert, den keine fremde Aenderung mitzieht.
+	var wipFlowGezeigt = '';
 	var wipSprache = null;
 	// DIE OBERFLAECHE AUS DEM RELAY (Tobias 2026-10-06, am Screenshot gemessen): mit jeder
 	// /chat-Antwort liefert der Server `oberflaeche` — `texte` (Oberflaechen-Labels) und `fakten`
@@ -892,17 +962,82 @@
 	// wird danach verbraucht, damit er nicht jeden weiteren Zug faelschlich markiert.
 	var wipFlowStep = '';
 	var wipFlowChoice = '';
+	// EINE ANNAHME, EIN ORT (Tobias 2026-12-03, auf Staging gemessen).
+	//
+	// Wiederaufnahme, Chat-Antwort und Host-Chip-Klick liefen durch zwei verschiedene Tueren:
+	// der Chat nahm den Stand selbst an, der Klick adoptierte ihn nur im gemeinsamen Client.
+	// Folge beim Klick: `wipFlow` und `wipOberflaeche` blieben auf dem alten Stand, die Zeile
+	// fehlte, die Fakten-Labels standen englisch. Hier ist die EINE Stelle, durch die jede
+	// angenommene Fluss-Antwort geht — Stand uebernehmen, zeichnen, sichern.
+	//
+	// Sie pusht NICHTS in den gemeinsamen Client (sonst loeste sie ein zweites `wi:flow` aus
+	// und liefe im Kreis). Das bleibt bei wipAdoptFlow.
+	function wipFlowUebernehmen( flow, sprache, oberflaeche ) {
+		var stand = wipFlowStandUebernehmen(
+			{ flow: wipFlow, sprache: wipSprache, oberflaeche: wipOberflaeche },
+			flow,
+			sprache,
+			oberflaeche
+		);
+		// Ein Zug ist angekommen: der Fehler von vorhin gilt nicht mehr.
+		wipFlowFehlerClear();
+		if ( ! stand.geaendert ) { return false; }
+		wipFlow = stand.flow;
+		wipFlowGezeigt = ( wipFlow && wipFlow.jetzt ) ? String( wipFlow.jetzt ) : '';
+		wipSprache = stand.sprache;
+		wipOberflaeche = stand.oberflaeche;
+		// EINE SPRACHE UND EINE ZEILE: wipApplyOberflaeche setzt die Fakten-Labels und die
+		// Fluss-Zeile; kommt keine Oberflaeche mit, zeichnet die Zeile allein.
+		if ( wipOberflaeche ) { wipApplyOberflaeche(); }
+		if ( typeof wipSpaeterRender === 'function' ) { wipSpaeterRender(); }
+		return true;
+	}
 	function wipAdoptFlow( flow, sprache, oberflaeche ) {
-		if ( flow && typeof flow === 'object' && flow.jetzt ) {
-			wipFlow = flow;
-		}
-		if ( sprache && typeof sprache === 'object' && sprache.host ) {
-			wipSprache = sprache;
-		}
-		if ( oberflaeche && typeof oberflaeche === 'object' ) {
-			wipOberflaeche = oberflaeche;
+		// 1. Der eigene Zustand und das Bild — dieselbe Stelle wie jeder andere Weg.
+		wipFlowUebernehmen( flow, sprache, oberflaeche );
+		// 2. DEN GEMEINSAMEN CLIENT MITZIEHEN (Tobias 2026-11-28): die Antwort des Chats traegt
+		// Position, Sprache und Oberflaeche schon. Damit steht der Client nach JEDEM Zug auf
+		// demselben Schritt wie der Chat, ohne eine zweite Anfrage.
+		if ( window.WIFlow && window.WIFlow.adopt && flow ) {
+			window.WIFlow.adopt( { flow: flow, sprache: sprache || null, oberflaeche: oberflaeche || null } );
 		}
 	}
+	// EIN KLICK, DER NICHT ANKOMMT, SAGT WARUM (Tobias 2026-12-01).
+	// Der gemeinsame Client meldet jeden Fehlschlag als `wi:flow-fehler`. Vorher hatte
+	// keiner der Aufrufer ein `.catch`, also tat der Klick nichts und niemand sagte es.
+	// Die Zeile steht an EINER Stelle im Verlauf, nicht je Klick eine neue.
+	function wipFlowFehlerClear() {
+		var old = document.getElementById( 'wip_flow_fehler' );
+		if ( old && old.parentNode ) { old.parentNode.removeChild( old ); }
+	}
+	function wipFlowFehler( detail ) {
+		var art = ( detail && detail.error ) ? String( detail.error ) : 'netz';
+		// SPRACHE (Tobias 2026-12-01, live gemessen): die Seite rendert absichtlich englisch
+		// und holt ihre Sprache erst ueber uistrings. Ein Satz aus WIFlowConfig waere deshalb
+		// immer englisch. Er kommt aus i18n, das nach dem Laden deutsch ist.
+		var rueck = ( window.WIFlowConfig && window.WIFlowConfig.texte ) ? window.WIFlowConfig.texte : {};
+		var satz;
+		if ( 'challenge' === art ) {
+			satz = i18n.flow_fehler_challenge || rueck.challenge || 'The security check did not come back. Your click was not lost, try again in a moment.';
+		} else if ( 'netz' === art ) {
+			satz = i18n.flow_fehler_netz || rueck.netz || 'No connection right now. Your click was not lost, try again in a moment.';
+		} else if ( 'json' === art || 'html' === art ) {
+			satz = i18n.flow_fehler_unlesbar || rueck.unlesbar || 'The answer was unreadable. Your click was not lost, try again in a moment.';
+		} else {
+			satz = i18n.flow_fehler_allgemein || rueck.fehler || 'That did not go through. Your click was not lost, try again in a moment.';
+		}
+		wipFlowFehlerClear();
+		var line = document.createElement( 'div' );
+		line.id = 'wip_flow_fehler';
+		line.className = 'wip-flow-fehler';
+		line.setAttribute( 'role', 'status' );
+		line.textContent = satz;
+		wipChatInsert( line );
+		if ( line.scrollIntoView ) { line.scrollIntoView( { block: 'nearest' } ); }
+	}
+	document.addEventListener( 'wi:flow-fehler', function ( ev ) {
+		wipFlowFehler( ev && ev.detail ? ev.detail : null );
+	} );
 	// Von einem Chip-Klick gerufen (siehe renderFlatOptions/renderAsk-Erweiterung unten):
 	// merkt sich, welcher Schritt offen war und welcher Chip geklickt wurde.
 	function wipNoteFlowChoice( chipId ) {
@@ -930,16 +1065,89 @@
 		}
 		return out;
 	}
+	// DIE FRAGE GEHOERT ZU IHREN CHIPS (Tobias 2026-12-03, an zwei Bildern gemessen).
+	//
+	// Bis heute setzte die Seite die Chips des REGISTERS unter die Frage des MODELLS:
+	// oben "Was erzaehlt sie ihrer Freundin?" (Testimonial), unten die Zielgruppen-Chips.
+	// Die Chips beantworteten also eine Frage, die gar nicht dastand.
+	//
+	// Der Vertrag ist jetzt: Chips nur als Paar. Entweder `say` + `options` aus der
+	// Modellantwort (dann zeichnet die Seite gar keine Register-Chips), oder der Satz und
+	// die Chips des offenen Register-Feldes — beide aus DEMSELBEN `flow.offen[0]`. Diese
+	// Funktion ist die eine Stelle, die das Paar bildet; ohne Frage gibt es keinen Block.
+	// Sie ist rein (kein DOM, kein Netz), damit der Test sie aus dem Datei-Text pruefen kann.
+	function wipFlowChipBlock( flow ) {
+		if ( ! flow || typeof flow !== 'object' ) { return null; }
+		var offen = ( flow.offen && flow.offen.length ) ? flow.offen[ 0 ] : null;
+		var frage = ( offen && offen.satz != null ) ? String( offen.satz ).trim() : '';
+		if ( ! frage ) { return null; }
+		// Die Chips kommen aus demselben Eintrag wie der Satz. Der Rueckfall auf flow.chips
+		// gilt NUR fuer eine alte Relay-Fassung, die `offen[0].chips` gar nicht kennt (undefined).
+		// Ein LEERES Array heisst: dieses Feld hat keine Chips, der Host tippt. Dann duerfen
+		// die Chips des Schritts (etwa "Text zeigen") nicht unter einer fremden Frage stehen
+		// (05.12.2026, im Lauf gemessen: "Wie heisst du als Gastgeber?" mit "Text zeigen").
+		var quelle = ( offen && Array.isArray( offen.chips ) ) ? offen.chips : flow.chips;
+		var chips = wipFlowChipList( { chips: quelle } );
+		if ( ! chips.length ) { return null; }
+		return { frage: frage, chips: chips };
+	}
+	// DIE AKTION DES SCHRITTS (Tobias 05.12.2026, Action-Modus). Der Schritt traegt sie im
+	// Register (`flow.aktion`), die Flaeche liest sie und raet nichts. `keine` heisst Chat
+	// und Chips wie bisher. Rein, damit wi-flow-render.test.js sie aus dem Datei-Text prueft.
+	function wipFlowAktion( flow ) {
+		var a = ( flow && flow.aktion != null ) ? String( flow.aktion ).trim() : '';
+		return a || 'keine';
+	}
+	// Traegt dieser Schritt eine Flaeche statt einer Chip-Reihe? `fertig` traegt keine:
+	// der Frontend-Agent sagt nie "Webinar ist fertig", nach der Uebergabe fuehrt der
+	// Backend-Agent die Checkliste (Tobias 05.12.2026).
+	function wipFlowHatPanel( flow ) {
+		var a = wipFlowAktion( flow );
+		return 'verbinden' === a || 'uebergeben' === a || 'texte' === a;
+	}
+	// DAS ECHO DER TIEFENFRAGE FUELLT DIE SEITE (Tobias 2026-12-03, auf Staging und Live
+	// gemessen): das Modell gab bei der dritten Antwort kein Echo zurueck, sondern stellte
+	// sofort die naechste Frage. Die Vorlage steht im Register (`flow.offen[0].echo` mit
+	// `{wert}`); hier wird sie mit der Antwort gefuellt. Rein, damit der Test sie prueft.
+	function wipEchoSatz( vorlage, wert ) {
+		var v = ( vorlage == null ) ? '' : String( vorlage );
+		var w = ( wert == null ) ? '' : String( wert ).replace( /^\s+|\s+$/g, '' );
+		if ( ! v || ! w ) { return ''; }
+		if ( v.indexOf( '{wert}' ) >= 0 ) { return v.replace( /\{wert\}/g, w ); }
+		return v + ' ' + w;
+	}
 	// Braucht es die Fluss-Chips? Nur, wenn das Modell selbst KEINEN Chip liefert
 	// (weder ask-Gruppen noch options), der Server eine Position samt Chips kennt UND die
 	// eigene Fuehrung diesen Zug nicht schon selbst bestreitet (`guidedOwnsTurn`): ist das
 	// Modell fertig/kuendigt an oder laeuft der „Anderer Kanal"-Dialog, setzt die Seite gleich
 	// ihre eigene Chip-Reihe — dann fuellt der Fluss keine zweite daneben (F3 = nur die Luecke).
+	//
+	// Die Abschaltung aus `0b5661850` ist damit zurueckgenommen, aber NUR als Paar: es gibt
+	// Register-Chips genau dann, wenn `wipFlowChipBlock` eine Frage dazu liefert.
 	function wipFlowShouldRender( modelOptions, modelAsk, flow, guidedOwnsTurn ) {
+		// EINE AKTION TRAEGT DIE FLAECHE, NICHT DIE CHIPS (Tobias 05.12.2026): an einem
+		// Aktionsschritt zeichnet die Seite ihr Panel, keine zweite Chip-Reihe daneben.
+		// `texte` fragt zuerst seine Felder (Art, Gastgeber, Angebot); solange eines offen
+		// ist, gehoeren Frage und Chips dem Chat. `fertig` zeichnet gar nichts: der
+		// Frontend-Agent sagt nie "Webinar ist fertig".
+		var aktion = wipFlowAktion( flow );
+		if ( 'keine' !== aktion ) {
+			var hatOffen = !!( flow && flow.offen && flow.offen.length );
+			if ( ! ( 'texte' === aktion && hatOffen ) ) { return false; }
+		}
+		// DIE ART-FRAGE IST PFLICHT (Tobias 2026-12-03, auf Staging gemessen): am Schritt
+		// `texte` ist die Frage Live/Evergreen der einzige Weg nach vorn. Sagte das Modell
+		// "das steht schon", unterdrueckte `guidedOwnsTurn` die Register-Chips, und die Seite
+		// stand still (Bild: nur "Text zeigen" und "Text ändern"). Darum gewinnt hier das
+		// Register, sobald das offene Feld die Art ist.
+		var offenFeld = ( flow && flow.offen && flow.offen.length ) ? flow.offen[ 0 ] : null;
+		if ( offenFeld && offenFeld.keys && offenFeld.keys.indexOf( 'webinar_type' ) >= 0 && offenFeld.chips && offenFeld.chips.length ) {
+			return true;
+		}
 		if ( guidedOwnsTurn ) { return false; }
 		if ( modelAsk && modelAsk.groups && modelAsk.groups.length ) { return false; }
 		if ( modelOptions && modelOptions.length ) { return false; }
-		return wipFlowChipList( flow ).length > 0;
+		return !! wipFlowChipBlock( flow );
 	}
 	// Was meldet ein Klick an den Server? Die Chip-ID, wenn bekannt — sonst das
 	// sichtbare Label. So bleibt JEDER bestehende Aufrufer ohne IDs unveraendert.
@@ -947,35 +1155,210 @@
 		if ( ids && ids[ index ] ) { return String( ids[ index ] ); }
 		return ( label == null ) ? '' : String( label );
 	}
+	// WAS EIN CHIP GESCHRIEBEN HAT, KOMMT IN DIE FAKTEN (Tobias 2026-12-03, live gemessen).
+	//
+	// Der Relay schreibt den Wert eines geklickten Chips in seine eigene Faktenkopie und
+	// schickt ihn als `flow.setzt` zurueck. Diese Seite uebernahm ihn nie, schickte beim
+	// naechsten Zug also Fakten ohne ihn — und der Fluss fiel zurueck (gemessen an `type`:
+	// Klick "Live", naechster Zug fragte die Art erneut). Hier steht die Auswahl: nur
+	// Schluessel, die `facts` schon kennt. Was facts nicht fuehrt, legt auch kein Chip an.
+	// Rueckgabe sind die GEAENDERTEN Schluessel, damit der Aufrufer nur die Zeilen neu
+	// zeichnet, die sich wirklich bewegt haben.
+	// STUFE 6b (05.12.2026): JEDER WERT TRAEGT SEINE HERKUNFT. Der Merge nimmt fuer Textfelder
+	// nur host, chip, seite, abgeleitet und texter. Ein Wert mit quelle=modell faellt weg und
+	// steht in `verworfen`. Fehlt die Herkunft (aelterer Relay), gilt der Wert wie bisher.
+	var WIP_FLOW_QUELLEN = { host: 1, chip: 1, seite: 1, abgeleitet: 1, texter: 1 };
+	// Was der Merge abgelehnt hat, zuletzt. Leer heisst: alles angenommen.
+	var wipFlowVerworfen = [];
+	function wipFlowSetztUebernehmen( facts, setzt, herkunft, verworfen ) {
+		var geaendert = [];
+		if ( ! facts || typeof facts !== 'object' || ! setzt || typeof setzt !== 'object' ) { return geaendert; }
+		var hk = ( herkunft && typeof herkunft === 'object' ) ? herkunft : null;
+		Object.keys( setzt ).forEach( function ( key ) {
+			if ( ! Object.prototype.hasOwnProperty.call( facts, key ) ) { return; }
+			if ( hk && hk[ key ] && typeof hk[ key ] === 'object' ) {
+				var quelle = String( hk[ key ].quelle || '' );
+				if ( quelle && ! WIP_FLOW_QUELLEN[ quelle ] ) {
+					if ( verworfen && typeof verworfen.push === 'function' ) {
+						verworfen.push( { key: key, grund: 'quelle_' + quelle } );
+					}
+					return;
+				}
+			}
+			var val = setzt[ key ];
+			if ( val === null || val === undefined ) { return; }
+			if ( typeof val !== 'string' && typeof val !== 'number' && typeof val !== 'boolean' ) { return; }
+			var text = String( val ).trim();
+			if ( ! text ) { return; }
+			var alt = ( facts[ key ] == null ) ? '' : String( facts[ key ] );
+			if ( alt === text ) { return; }
+			facts[ key ] = text;
+			geaendert.push( key );
+		} );
+		return geaendert;
+	}
 	// Die dezente Zeile unter den Fluss-Chips. '' heisst: nichts zeigen.
 	//
-	// SPRACH-QUELLE (Tobias 2026-10-06): die beiden festen Woerter kommen NICHT mehr fest aus
-	// dem Code, sondern aus der Oberflaeche des Relays (`oberflaeche.texte.step`/`.done`). Sie
-	// werden hier hereingereicht (NICHT aus einer aeusseren Variablen gelesen), damit diese
-	// reine Funktion ohne DOM/Netz aus dem Datei-Text auswertbar bleibt (wi-flow-render.test.js).
-	// Ohne Argumente gelten die alten Woerter — der Test und jeder Altaufrufer bleiben gueltig.
-	function wipFlowHintText( flow, stepLabel, doneLabel, namen ) {
-		if ( ! flow ) { return ''; }
-		var stepWord = stepLabel ? String( stepLabel ) : 'Schritt';
-		var doneWord = doneLabel ? String( doneLabel ) : 'fertig';
-		// DIE WERTE SIND AUCH TEXT (Pruefer-Fund 3, 2026-10-06): `flow.jetzt` und `flow.fertig`
-		// sind interne Slugs ('zielgruppe', 'uebertragen'). Sie unuebersetzt zu zeigen machte
-		// die Zeile zweisprachig ("Step: zielgruppe"). Die Namen kommen als Parameter herein
-		// (aus `oberflaeche.schritte`) — bewusst NICHT aus der aeusseren Variable, damit diese
-		// Funktion aus dem Datei-Text allein auswertbar bleibt (wi-flow-render.test.js).
-		var tabelle = ( namen && typeof namen === 'object' ) ? namen : ( ( typeof wipOberflaeche !== 'undefined' && wipOberflaeche && wipOberflaeche.schritte ) ? wipOberflaeche.schritte : {} );
-		var nameOf = function ( id ) {
-			var s = String( id || '' );
-			return ( tabelle[ s ] && String( tabelle[ s ] ) ) ? String( tabelle[ s ] ) : s;
+	// NEUE FORM (Tobias 2026-12-03): hoechstens der LETZTE geschaffene Streckenschritt mit
+	// seiner Nummer — `3/10 · Zielgruppe`. Die frueheren Woerter (`step`/`done`) und die Liste
+	// aller fertigen Schritte sind damit hinfaellig; `stepLabel`/`doneLabel` bleiben nur im
+	// Aufrufvertrag, damit die beiden Aufrufer unveraendert weiterlaufen.
+	//
+	// Auf dem ERSTEN Bild ist die Zeile aus: ohne `flow` oder ohne einen fertigen Schritt gibt
+	// die Funktion einen LEEREN String zurueck. Sie ist reiner Text, kein Link — der Aufrufer
+	// setzt sie als `textContent` in ein `div`.
+	//
+	// `von` kommt aus dem Register (`flow.von`, heute 10), nie aus eigenem Zaehlen. Die Namen
+	// kommen als Parameter herein (aus `oberflaeche.schritte`) — bewusst NICHT aus einer
+	// aeusseren Variablen, damit diese Funktion aus dem Datei-Text allein auswertbar bleibt
+	// (wi-flow-render.test.js).
+	// EIN STAND, EINE REGEL (Tobias 2026-12-03): welche Felder eine angenommene Antwort
+	// uebernimmt, entscheidet genau diese Funktion — fuer Wiederaufnahme, Chat und Klick.
+	// Rein (kein DOM, kein Netz), damit wi-flow-render.test.js den Griff selbst prueft.
+	// `stand` ist {flow, sprache, oberflaeche}; zurueck kommt ein NEUER Stand mit `geaendert`.
+	// DERSELBE Gegenstand zeichnet nicht neu: der Chat gibt seine Antwort erst eigenhaendig
+	// in den Client (der meldet sie als `wi:flow` zurueck), und ohne diesen Vergleich liefe
+	// jede Antwort zweimal durch die Anzeige.
+	function wipFlowStandUebernehmen( stand, flow, sprache, oberflaeche ) {
+		var alt = ( stand && 'object' === typeof stand ) ? stand : {};
+		var neu = {
+			flow: alt.flow || null,
+			sprache: alt.sprache || null,
+			oberflaeche: alt.oberflaeche || null,
+			geaendert: false
 		};
-		var parts = [];
-		if ( flow.jetzt ) { parts.push( stepWord + ': ' + nameOf( flow.jetzt ) ); }
-		if ( flow.fertig && flow.fertig.length && typeof flow.fertig.join === 'function' ) {
-			parts.push( doneWord + ': ' + flow.fertig.map( nameOf ).join( ', ' ) );
+		if ( flow && 'object' === typeof flow && flow.jetzt && ( alt.flow !== flow || flow.jetzt !== wipFlowGezeigt ) ) {
+			neu.flow = flow;
+			neu.geaendert = true;
 		}
-		return parts.join( ' \u00b7 ' );
+		if ( sprache && 'object' === typeof sprache && sprache.host && alt.sprache !== sprache ) {
+			neu.sprache = sprache;
+			neu.geaendert = true;
+		}
+		if ( oberflaeche && 'object' === typeof oberflaeche && alt.oberflaeche !== oberflaeche ) {
+			neu.oberflaeche = oberflaeche;
+			neu.geaendert = true;
+		}
+		return neu;
+	}
+	// DAS TOR VOR EINEM CHIP (Tobias 2026-12-03, auf Staging gemessen): ein Chip ist ein
+	// Sende-Versuch. Ohne Einverstaendnis lief der Fluss trotzdem weiter, die Reihe war weg,
+	// und der Host sah nichts. Dieselbe Pruefung wie im Sender, nur hier entschieden, damit
+	// der Klick-Handler nichts nachbaut. Rueckgabe ist der Grund, '' heisst: durch.
+	function wipChipTorGrund( zustand ) {
+		var z = ( zustand && 'object' === typeof zustand ) ? zustand : {};
+		if ( z.turnstileBlocked ) { return 'turnstile_blocked'; }
+		if ( ! z.consent ) { return 'consent'; }
+		if ( ! z.turnstileReady ) { return 'turnstile_wait'; }
+		if ( z.busy ) { return 'busy'; }
+		return '';
 	}
 	// WIP-FLOW-PURE-END
+	// ---------------------------------------------------------------------------------
+	// EINE FESTE TERMIN-ZEILE (Plan Schritt 6 "Termin", Tobias 2026-12-03).
+	//
+	// Die Einladung wird geschrieben, BEVOR der Host den Termin nennt (Register: `texte`
+	// kommt vor `termin`). Das Modell schreibt den Termin darum nie aus. Hier wird er aus
+	// den Fakten gerechnet und beim Zeigen, Mailen und Kopieren als feste Zeile eingesetzt —
+	// kein zweiter Modellzug, und `lastContent` bleibt die reine Roh-Fassung (eine Wahrheit).
+	//
+	// Beide Funktionen sind rein (kein DOM, kein Netz, kein Zustand), damit
+	// wi-flow-render.test.js sie direkt aus dem Datei-Text pruefen kann.
+	// WIP-TERMIN-BEGIN
+	function wipTerminZeileAusFacts( facts, loc ) {
+		var f = ( facts && 'object' === typeof facts ) ? facts : {};
+		var d = ( f.start_date == null ) ? '' : String( f.start_date ).replace( /^\s+|\s+$/g, '' );
+		var t = ( f.start_time == null ) ? '' : String( f.start_time ).replace( /^\s+|\s+$/g, '' );
+		if ( ! d || ! t ) { return ''; }
+		// NUR ECHTE WERTE (Tobias 2026-12-03, auf Staging gemessen): das Modell legte die
+		// Datumsantwort nach `start_time`, und die Zeile las "Termin: Donnerstag, 10.
+		// Dezember 2026, Donnerstag, 10. Dezember 2026." Lieber keine Zeile als eine falsche:
+		// sieht der eine Teil nicht nach Datum bzw. Uhrzeit aus, bleibt der Text, wie er ist.
+		var datumPlausibel = /^\d{4}-\d{2}-\d{2}$/.test( d ) || /\d{1,2}\.\s*\d{1,2}\.?/.test( d ) || /(Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|January|February|March|April|May|June|July|August|September|October|November|December)/i.test( d ) || /(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)/i.test( d );
+		var zeitPlausibel = /^\d{1,2}[:.]\d{2}$/.test( t ) || /^\d{1,2}$/.test( t ) || /\d{1,2}\s*Uhr/i.test( t ) || /\d{1,2}([:.]\d{2})?\s*[ap]m/i.test( t );
+		if ( ! datumPlausibel || ! zeitPlausibel ) { return ''; }
+		var tag = ( loc == null ) ? '' : String( loc );
+		// Beschriftung je Sprache. Diese fuenf Woerter sind zugleich das Erkennungsmuster
+		// in wipMitTerminzeile() — eine Zeile, die so beginnt, gilt schon als Terminzeile.
+		var label = 'Date';
+		if ( /^de/i.test( tag ) ) { label = 'Termin'; }
+		else if ( /^es/i.test( tag ) ) { label = 'Fecha'; }
+		else if ( /^(it|pt|ca)/i.test( tag ) ) { label = 'Data'; }
+		else if ( /^nl/i.test( tag ) ) { label = 'Datum'; }
+		// Datum: ISO (2026-12-10) wird gerechnet, eine ausgeschriebene Form bleibt stehen.
+		var datum = d;
+		var dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec( d );
+		if ( dm ) {
+			var dd = new Date( Number( dm[ 1 ] ), Number( dm[ 2 ] ) - 1, Number( dm[ 3 ] ), 12, 0, 0 );
+			if ( ! isNaN( dd.getTime() ) ) {
+				try {
+					datum = new Intl.DateTimeFormat( tag || 'en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } ).format( dd );
+				} catch ( e ) { datum = d; }
+			}
+		}
+		// Uhrzeit: HH:MM wird gerechnet, eine ausgeschriebene Form bleibt stehen.
+		var zeit = t;
+		var tm = /^(\d{1,2}):(\d{2})$/.exec( t );
+		if ( tm ) {
+			var td = new Date( 2000, 0, 1, Number( tm[ 1 ] ), Number( tm[ 2 ] ), 0 );
+			if ( ! isNaN( td.getTime() ) ) {
+				try {
+					zeit = new Intl.DateTimeFormat( tag || 'en', { hour: 'numeric', minute: '2-digit' } ).format( td );
+					if ( /[ap]m/i.test( zeit ) ) { zeit = zeit.toLowerCase(); }
+					if ( /^de/i.test( tag ) ) { zeit = zeit + ' Uhr'; }
+				} catch ( e ) { zeit = t; }
+			}
+		}
+		return label + ': ' + datum + ', ' + zeit;
+	}
+	function wipMitTerminzeile( text, zeile ) {
+		var t = ( text == null ) ? '' : String( text );
+		var z = ( zeile == null ) ? '' : String( zeile ).replace( /^\s+|\s+$/g, '' );
+		if ( ! t || ! z ) { return t; }
+		// NUR die Einladungs-Mail: Betreff ODER Button-Zeile. Kurze Kanaltexte (WhatsApp,
+		// Status) tragen beides nicht und bleiben unangetastet.
+		var istMail = /^\s*(Betreff|Subject)\s*:/mi.test( t ) || /^\s*(Button|CTA)\s*:/mi.test( t );
+		if ( ! istMail ) { return t; }
+		// EINE TERMINZEILE, GERECHNET (Tobias 2026-12-03, auf Staging gemessen): das Modell
+		// schrieb "Mittwoch, 10. Dezember", der 10.12.2026 ist ein Donnerstag. Eine vorhandene
+		// Zeile wird darum durch die gerechnete ersetzt, nicht stehen gelassen. Idempotent:
+		// der zweite Durchlauf schreibt dieselbe Zeile.
+		var vorhanden = /^([ \t]*)(Termin|Date|Fecha|Data|Datum)\s*:[^\n]*/mi;
+		if ( vorhanden.test( t ) ) {
+			return t.replace( vorhanden, function ( m, ws ) { return ws + z; } );
+		}
+		// Absaetze samt ihren Trennern, damit die uebrige Formatierung erhalten bleibt.
+		var teile = t.split( /(\n[ \t]*\n+)/ );
+		var ziel = -1;
+		for ( var i = teile.length - 1; i >= 0; i -= 2 ) {
+			var p = teile[ i ];
+			if ( /(^|\n)\s*(Button|CTA)\s*:/i.test( p ) || /\[DEIN ANMELDE-LINK|Anmelde-Link|registration link|http/i.test( p ) ) {
+				ziel = i;
+				break;
+			}
+		}
+		if ( ziel === -1 ) { return t.replace( /\s+$/, '' ) + '\n\n' + z; }
+		teile.splice( ziel, 0, z, '\n\n' );
+		return teile.join( '' );
+	}
+	// WIP-TERMIN-END
+	// ---------------------------------------------------------------------------------
+	// `flow.setzt` in DIE Fakten und in die Sitzung (Tobias 2026-12-03). Die Auswahl steht
+	// in wipFlowSetztUebernehmen() oben; hier folgt der eine Griff, den JEDE angenommene
+	// Fluss-Antwort nimmt: Zeilen zeichnen mit demselben Zeichner wie jede Modellantwort,
+	// danach sichern — sonst fehlt der Wert nach F5 im naechsten Zug.
+	function wipFlowSetztFakten( setzt, herkunft ) {
+		// Was der Merge ablehnt, steht danach in `wipFlowVerworfen` (Stufe 6b). Die Seite kann
+		// es zeigen oder zaehlen; der Wert selbst landet nie in den Fakten.
+		var verworfen = [];
+		var geaendert = wipFlowSetztUebernehmen( facts, setzt, herkunft, verworfen );
+		wipFlowVerworfen = verworfen;
+		if ( ! geaendert.length ) { return; }
+		var teil = {};
+		geaendert.forEach( function ( k ) { teil[ k ] = facts[ k ]; } );
+		updateFacts( teil );
+		wipSaveSession();
+	}
 	// ---------------------------------------------------------------------------------
 	// DIE OBERFLAECHE IN EINER SPRACHE (Tobias 2026-10-06, am Screenshot gemessen).
 	// Diese Funktion ERGAENZT applyUiStrings()/fetchUiStrings() — sie ersetzt sie NICHT. Sie
@@ -1010,6 +1393,17 @@
 			lbl.textContent = String( text );
 			// Dauerhaft: siehe wipSetText() — der Register-Stand ist der einzige Schreiber.
 			lbl.removeAttribute( 'data-i18n' );
+		}
+		// Der Stift daneben traegt dasselbe Label im aria-label und im title. Ohne diesen
+		// Griff blieb dort die englische Fassung des ersten Renderns stehen (2026-12-04
+		// im Waechter gemessen), waehrend die Zeile daneben schon deutsch war.
+		var edit = row.querySelector( '.wip-fact-edit' );
+		if ( edit ) {
+			var prefix = edit.getAttribute( 'data-wip-edit-prefix' ) || '';
+			if ( prefix ) {
+				edit.setAttribute( 'aria-label', prefix + String( text ) );
+				edit.setAttribute( 'title', prefix + String( text ) );
+			}
 		}
 	}
 	function wipApplyOberflaeche() {
@@ -1058,13 +1452,11 @@
 				rhEl.textContent = '';
 			}
 		}
-		// 3. Die dezente Fluss-Zeile ("Schritt: … \u00b7 fertig: …") in der Register-Sprache.
-		var hint = chatLog ? chatLog.querySelector( '.wip-flow-hint' ) : null;
-		if ( hint ) {
-			var t = wipFlowHintText( wipFlow, texte.step, texte.done, ( wipOberflaeche && wipOberflaeche.schritte ) ? wipOberflaeche.schritte : {} );
-			if ( t ) { hint.textContent = t; }
-		}
 	}
+	// DIE FLUSS-ZEILE GEHOERT DEM STAND, NICHT DER CHIP-REIHE (Tobias 2026-12-03, auf
+	// Staging gemessen). clearInlineChoices() raeumt die Reihe weg — danach war die Zeile
+	// ganz fort, obwohl der Fluss weitergezogen war. Jetzt zeichnet diese EINE Stelle sie
+	// aus dem angenommenen Stand: hoechstens eine Zeile, nie ein Stau.
 	// ANDERER KANAL (Tobias 2026-09-11): Merker für den mehrfach benutzbaren Chip „Anderer
 	// Kanal". Er wird beim Chip-Klick gesetzt und bleibt stehen, bis das Modell fertig gefragt
 	// ist — dann startet die Erzeugung mit type='custom'. Ueberlebt das Neuladen
@@ -1099,6 +1491,17 @@
 	var wipBonusStarted = false;
 	var wipBonusActive = false;
 	var wipBonusDone = false;
+	// Tobias 2026-11-28: der Schritt "Der Grund zu kommen" startet sein Interview selbst,
+	// sobald der Fluss ihn erreicht — auch nach einem Neuladen und auch dann, wenn kein
+	// Text-Ereignis ihn angestossen hat. Der Merker verhindert, dass mehrere Fluss-Ereignisse
+	// mehrere stille Start-Zuege planen.
+	var wipBonusAutoTried = false;
+	var wipTextAutoTried = false;
+	// Der Intro-Satz des Schritts wird EINMAL in der Sprache des Gespraechs geholt, bevor er
+	// im Verlauf steht (Tobias 2026-11-29, live gemessen: "Your title and your invitation are
+	// in place" mitten im deutschen Gespraech). Das Sprachpaket der Seite war zu diesem
+	// Zeitpunkt noch englisch, weil die Seite englisch aufgebaut wurde.
+	var wipBonusLangDone = false;
 	// Pruefer-Befund #4 (2026-09-11): ein einziger automatischer zweiter Anlauf fuer den
 	// stillen Start-Zug. Danach ein Chip "Nochmal versuchen" — kein endloser Automatismus.
 	var wipBonusStartRetries = 0;
@@ -1110,10 +1513,24 @@
 	var turnstileReady = ! turnstileSiteKey;
 	var turnstileToken = '';
 	var turnstileWidgetId = null;
-	var turnstileFirstCallDone = false;
+	// KEIN EINMAL-MERKMAL MEHR (Tobias 2026-11-28, live gemessen): vorher trug nur der
+	// ALLERERSTE Zug der Seite ein Token. Ein Token lebt aber
+	// 300 Sekunden und laesst sich genau einmal pruefen (Cloudflare). Wer die Seite ueber
+	// Nacht offen liess, schickte danach fuer immer ein leeres Feld und bekam "bitte noch
+	// einmal senden", was nie gelingen konnte. Jetzt traegt jeder Zug das aktuelle Token;
+	// fehlt es, holt der Client vorher ein frisches (turnstileRequestToken).
+	var turnstileRenewCount = 0;      // hoechstens drei stille Erneuerungen je Seitenaufruf
+	var turnstileRefreshWaiters = []; // offene Zusagen auf ein frisches Token
 	// Die Sprache, mit der die Kachel GERADE gerendert ist (null = noch nicht gerendert).
 	// refreshTurnstileLanguage() vergleicht damit und rendert nur bei echter Aenderung neu.
 	var turnstileLanguageRendered = null;
+	// Ein Besuch, den der Server schon als geprueft fuehrt, wird nicht noch einmal gefragt
+	// (Tobias 2026-11-29). Die Pruefung gilt je BESUCH, nicht je Anfrage (siehe
+	// wi_prompter_turnstile_gate()); trotzdem wartete der Rueckkehrer bisher auf ein Widget,
+	// obwohl der Server ihn laengst durchliesse. Das kostete Wartezeit und sperrte jeden
+	// automatisierten Prueflauf aus, der das Besuchs-Cookie hat, aber kein Token bekommt.
+	// Der Client fragt deshalb EINMAL nach; die Antwort ist die einzige Wahrheit.
+	var turnstileVisitChecked = false;
 	// One early proof per page load (see verifyVisit below). A retry is allowed after a
 	// network failure, never after an answer, so the endpoint is not hammered.
 	var verifyVisitSent = false;
@@ -1176,6 +1593,29 @@
 		}
 	}
 
+	/**
+	 * DAS TOR VOR EINEM CHIP (Tobias 2026-12-03, auf Staging gemessen).
+	 *
+	 * Ein Chip-Klick ist ein Sende-Versuch und nimmt dieselbe Pruefung wie der Absende-Pfeil:
+	 * Einverstaendnis, gesperrter Nachweis, kein laufender Zug. Ohne diese Zeile raeumte der
+	 * Klick die Reihe weg und rief den Fluss, obwohl sendChat() danach abbrach — der Host sah
+	 * nichts und der Schritt war fort. Der Grund wird gezeigt, die Reihe bleibt stehen.
+	 *
+	 * @return {boolean} true, wenn der Klick weiterlaufen darf.
+	 */
+	function wipChipTor() {
+		var grund = wipChipTorGrund( {
+			turnstileBlocked: turnstileBlocked,
+			consent: !! ( consentBox && consentBox.checked ),
+			turnstileReady: turnstileReady,
+			busy: !! ( wipGenerating || wipTurnBusy ),
+		} );
+		if ( 'turnstile_blocked' === grund ) { wipShowTurnstileBlocked(); }
+		else if ( 'consent' === grund ) { wipPromptForConsent(); }
+		else if ( 'turnstile_wait' === grund ) { setError( i18n.turnstile_wait ); }
+		return '' === grund;
+	}
+
 	// Tobias 2026-07-31 ("der Block hat seine Aufgabe erledigt ... danach nimmt er nur noch Platz
 	// weg"): sobald zugestimmt wurde, klappt der ganze Satz-plus-Haekchen-Block zu einer einzigen
 	// Zeile zusammen — Gespraechsverlauf und Eingabefeld ruecken ohne Scrollen ins Bild. "Das
@@ -1199,6 +1639,13 @@
 			// Abwaehlen (Widerruf) klappt sofort wieder auf — "sie muss auffindbar bleiben, nur
 			// nicht im Weg stehen" gilt nur, SOLANGE das Haekchen gesetzt ist.
 			wipApplyConsentCollapse( consentBox.checked );
+			// WIDERRUF BEENDET DEN FOKUS (Tobias 2026-11-27): ist der Fokusmodus an, waere die
+			// Zustimmungs-Zeile ausgeblendet und das gerade abgewaehlte Haekchen unsichtbar —
+			// dieselbe Sackgasse wie beim Start ohne Haekchen. Also zurueck auf die normale
+			// Seite, wo die Zeile samt Haekchen steht.
+			if ( ! consentBox.checked && wipFocusWrap && wipFocusWrap.classList.contains( 'wip-focus' ) ) {
+				wipSetFocus( false );
+			}
 			// PRUEFER-BEFUND B2 (2026-08-25): wurde eine Winkel-Kachel vor dem Haekchen geklickt,
 			// kehrte wipMaybeFetchDirections() am Consent-Gate zurueck. Jetzt nach jeder Aenderung
 			// erneut versuchen — ohne Zustimmung kehrt die Funktion selbst zurueck (Gate), mit
@@ -1258,6 +1705,8 @@
 	}
 
 	function initTurnstile() {
+		// Ein geprueftes Besuchs-Cookie braucht keine Kachel (siehe turnstileVisitChecked).
+		if ( turnstileVisitChecked ) { return; }
 		var mount = document.getElementById( 'wip_turnstile' );
 		if ( ! turnstileSiteKey || ! mount || ! window.turnstile || null !== turnstileWidgetId ) {
 			return;
@@ -1289,6 +1738,7 @@
 				setError( '' );
 				updateComposerLock();
 				verifyVisit( turnstileToken );
+				turnstileSettle( turnstileToken );
 			},
 			'error-callback': function () {
 				// Der Rahmen meldet selbst, dass er nicht durchkommt (Netzwerk, Blocker, oder
@@ -1299,27 +1749,107 @@
 				turnstileToken = '';
 				turnstileReady = true;
 				turnstileBlocked = true;
+				turnstileSettle( '' );
 				updateComposerLock();
 				wipShowTurnstileBlocked();
 			},
 			'expired-callback': function () {
+				// EIN ABGELAUFENES TOKEN WIRD ERSETZT (Tobias 2026-11-28): vorher wurde es nur
+				// geleert, und danach hatte die Seite keines mehr. Jetzt laeuft die Pruefung
+				// unsichtbar nach; das Widget erscheint dabei nur, wenn Cloudflare wirklich
+				// eine Handlung braucht (appearance: 'interaction-only').
 				turnstileToken = '';
+				if ( turnstileRefreshWaiters.length ) { return; } // Erneuerung laeuft schon
+				if ( turnstileBlocked ) { return; }
+				if ( turnstileRenewCount >= 3 ) { return; }
+				turnstileRenewCount++;
+				turnstileRequestToken( 8000 ).then( function ( fresh ) {
+					if ( ! fresh ) { return; }
+					// Belegbar ohne Klick: in der Konsole steht die Erneuerung, am Element
+					// steht data-token-state="fresh" (siehe Pruefplan, Fall 2).
+					try { console.debug( 'WI Prompter: Turnstile token renewed (' + turnstileRenewCount + ')' ); } catch ( eDbg ) { /* ignore */ }
+					var mountEl = document.getElementById( 'wip_turnstile' );
+					if ( mountEl && mountEl.dataset ) { mountEl.dataset.tokenState = 'fresh'; }
+				} );
 			}
 		} );
 		try { window.turnstile.execute( turnstileWidgetId ); } catch ( eTs ) { /* ignore */ }
 	}
 
-	if ( turnstileSiteKey ) {
-		var wipTsTries = 0;
-		var wipTsPoll = window.setInterval( function () {
-			wipTsTries++;
-			if ( window.turnstile ) {
-				window.clearInterval( wipTsPoll );
-				initTurnstile();
-			} else if ( wipTsTries > 100 ) { // ~20s durchprobiert, dann aufgeben statt haengen bleiben
-				window.clearInterval( wipTsPoll );
+	/**
+	 * Loest alle offenen Zusagen auf ein frisches Token.
+	 *
+	 * @param {string} token Das frische Token, oder '' wenn keines kam.
+	 */
+	function turnstileSettle( token ) {
+		var waiting = turnstileRefreshWaiters;
+		turnstileRefreshWaiters = [];
+		for ( var i = 0; i < waiting.length; i++ ) {
+			try { waiting[ i ]( token || '' ); } catch ( eSettle ) { /* ignore */ }
+		}
+	}
+
+	/**
+	 * Holt ein frisches Token: reset + execute, hoechstens `timeoutMs`.
+	 *
+	 * Cloudflare erneuert ein Token nur ueber das Widget. `reset` macht das alte ungueltig,
+	 * `execute` startet die Pruefung neu; ihr Ergebnis kommt im callback oben und loest
+	 * die Zusage hier auf. Laeuft schon eine Pruefung ("already executing"), wartet diese
+	 * Funktion einfach auf deren callback.
+	 *
+	 * @param {number} timeoutMs Obergrenze; danach geht es ohne Token weiter.
+	 * @return {Promise<string>} Frisches Token oder ''.
+	 */
+	function turnstileRequestToken( timeoutMs ) {
+		if ( ! turnstileSiteKey ) { return Promise.resolve( '' ); }
+		if ( ! window.turnstile || null === turnstileWidgetId ) { return Promise.resolve( turnstileToken || '' ); }
+		return new Promise( function ( resolve ) {
+			var done = false;
+			function finish( token ) {
+				if ( done ) { return; }
+				done = true;
+				resolve( token || '' );
 			}
-		}, 200 );
+			turnstileRefreshWaiters.push( finish );
+			try { window.turnstile.reset( turnstileWidgetId ); } catch ( eReset ) { /* ignore */ }
+			try { window.turnstile.execute( turnstileWidgetId ); } catch ( eExec ) { /* laeuft schon; callback loest auf */ }
+			window.setTimeout( function () { finish( turnstileToken || '' ); }, timeoutMs || 5000 );
+		} );
+	}
+
+	if ( turnstileSiteKey ) {
+		// Erst fragen, ob dieser Besuch schon geprueft ist, dann erst die Kachel starten.
+		// Antwortet der Server mit "verified", bleibt die Kachel aus und der Composer ist
+		// sofort offen. Antwortet er nicht oder mit nein, laeuft alles wie bisher.
+		var startTurnstileWidget = function () {
+			if ( turnstileVisitChecked ) { return; }
+			var wipTsTries = 0;
+			var wipTsPoll = window.setInterval( function () {
+				wipTsTries++;
+				if ( window.turnstile ) {
+					window.clearInterval( wipTsPoll );
+					initTurnstile();
+				} else if ( wipTsTries > 100 ) { // ~20s durchprobiert, dann aufgeben statt haengen bleiben
+					window.clearInterval( wipTsPoll );
+				}
+			}, 200 );
+		};
+		var fdStatus = new FormData();
+		fdStatus.append( 'action', 'wi_prompter_visit_status' );
+		fdStatus.append( 'nonce', nonce );
+		fetch( ajaxUrl, { method: 'POST', body: fdStatus } )
+			.then( function ( r ) { return r.json(); } )
+			.then( function ( data ) {
+				if ( data && data.success && data.data && data.data.verified ) {
+					turnstileVisitChecked = true;
+					turnstileReady = true;
+					setError( '' );
+					updateComposerLock();
+					return;
+				}
+				startTurnstileWidget();
+			} )
+			.catch( startTurnstileWidget );
 		// Kurze Gnadenfrist statt endlosem Warten, falls Turnstile gar nicht laedt (Netzwerk,
 		// Blocker). Bis 13.08.2026 wurde danach einfach durchgelassen — und genau dieses
 		// Durchlassen ist die halbe Stunde, die ein Gastgeber verloren hat: die Seite sah heil
@@ -1397,9 +1927,13 @@
 	 * damit der Zusatz gedeckelt bleibt.
 	 */
 	function wipHistoryForRequest() {
-		var keep = history.slice( -WIP_HISTORY_KEEP );
-		if ( history.length <= WIP_HISTORY_KEEP ) { return keep; }
-		var dropped = history.slice( 0, history.length - WIP_HISTORY_KEEP );
+		// DIE REGISTER-FRAGEN REISEN NICHT MIT (05.12.2026): sie stehen im Verlauf, damit sie
+		// nach einem Neuladen wieder dastehen. Fuer den Modell-Auftrag sind sie Oberflaeche;
+		// sie wuerden die letzten zehn Zuege halbieren.
+		var chat = history.filter( function ( t ) { return t && ! t.flow; } );
+		var keep = chat.slice( -WIP_HISTORY_KEEP );
+		if ( chat.length <= WIP_HISTORY_KEEP ) { return keep; }
+		var dropped = chat.slice( 0, chat.length - WIP_HISTORY_KEEP );
 		// Der ERSTE ausfuehrliche Beitrag, nicht der laengste. Zwei Gruende, beide am 13.08. auf
 		// dem Pruefserver an der echten Seite gemessen: er ist die Eroeffnung — das, was der
 		// Gastgeber als Aufgabe hingelegt hat —, und er bleibt ueber das ganze Gespraech DERSELBE.
@@ -1444,7 +1978,7 @@
 	// hier 'en', und damit reiste bei jeder Anfrage eine Sprache mit, die niemand gewaehlt
 	// hatte — die KI bekam sie als Tatsache vorgesetzt und gab sie zurueck. Siehe
 	// wipSetDetectedLanguage(); der Rueckfall der fertigen Texte liegt weiter im Auswahlfeld.
-	var facts = { topic: '', title: '', goal: '', audience: '', participant_goal: '', start_date: '', start_time: '', start_timezone: '', duration_minutes: '', host: '', offer: '', client_name: '', reference_url: '', target_url: '', testimonial_line: '', opening_hook: '', usp: '', hardships: '', avatar_name: '', avatar: '', avatar_source: '', audience_questions: '', language: '', culture: '', style_sample: '', accepted_invitation: '', type: '', custom_channel: '', schedule: null };
+	var facts = { topic: '', title: '', goal: '', audience: '', audience_role: '', participant_goal: '', channel: '', webinar_type: '', start_date: '', start_offset_days: '', start_time: '', start_timezone: '', evergreen_start: '', evergreen_cadence: '', evergreen_days: '', evergreen_time: '', duration_minutes: '', host: '', offer: '', client_name: '', reference_url: '', target_url: '', testimonial_line: '', opening_hook: '', usp: '', hardships: '', avatar_name: '', avatar: '', avatar_source: '', audience_questions: '', language: '', culture: '', style_sample: '', accepted_invitation: '', type: '', custom_channel: '', schedule: null };
 
 	// Techniker-Verzweigung (Tobias 2026-07-30): derselbe Mechanismus, nur andere
 	// Beschriftungen — "Thema" wird zu "Thema des Kunden", eine zusaetzliche Zeile
@@ -1559,6 +2093,10 @@
 		// Nichts behalten (z. B. eine wiederhergestellte alte Sitzung): der zuletzt gezeigte Text
 		// ist dann immer noch besser als gar keiner.
 		if ( ! out.length ) { return lastContent || ''; }
+		// DIE TERMIN-ZEILE BEIM LESEN (Plan Schritt 6): jedes Einladungs-Stueck bekommt die
+		// aus den Fakten gerechnete Zeile. `lastContent`/`generatedByType` bleiben roh.
+		var wipZ = wipTerminZeileAusFacts( facts, wipFactLocale() );
+		out = out.map( function ( c ) { return wipMitTerminzeile( c, wipZ ); } );
 		return out.join( '\n\n' );
 	}
 	/**
@@ -1613,6 +2151,9 @@
 				}
 			}
 		}
+		// DIE TERMIN-ZEILE BEIM LESEN (Plan Schritt 6): derselbe Griff wie beim Zeigen.
+		var wipZMail = wipTerminZeileAusFacts( facts, wipFactLocale() );
+		out.forEach( function ( e ) { e.content = wipMitTerminzeile( e.content, wipZMail ); } );
 		return out;
 	}
 	// Tobias 2026-07-30: "zuletzt angebotene Chips gehoeren zum Zustand wie Verlauf und Fakten" —
@@ -1768,14 +2309,27 @@
 		// weiter heraus (dieselbe Regel wie im Server, wi_agent_chat_merge_facts()).
 		code = code.toLowerCase().split( /[^a-z]/ )[ 0 ];
 		if ( ! code || ! Object.prototype.hasOwnProperty.call( langLabels, code ) ) { return; }
-		// Vorfahrt: eigene Wahl und mitgebrachte Sitzung stehen fest.
-		if ( wipLangManuallySet || wipSavedLangRestored ) { return; }
+		// Vorfahrt: eigene Wahl steht fest, eine mitgebrachte Sitzung nur gegen VERMUTUNGEN
+		// (Tobias 2026-11-27, an der Live-Seite gemessen): vorher sperrte sie alles, auch die
+		// Feststellung aus dem Gespraech. Folge: die Zeile stand auf Deutsch (aus einer
+		// frueheren Sitzung), der Host schrieb "my webinar language should be English", und
+		// die Zeile blieb deutsch. Jetzt gilt: eine blosse Vermutung (Geraet, schwache
+		// Texterkennung) weicht der mitgebrachten Sprache; eine Feststellung des Modells
+		// (`weak` falsch) schlaegt sie, weil sie das ist, was der Host gerade gesagt hat.
+		if ( wipLangManuallySet ) { return; }
+		if ( wipSavedLangRestored && weak ) { return; }
 		if ( wipHumanSet && Object.prototype.hasOwnProperty.call( wipHumanSet, 'language' ) ) { return; }
 		if ( weak && facts.language && ! wipLanguageIsWeakGuess ) { return; }
 		var isNew = facts.language !== code;
 		if ( isNew ) { facts.language = code; }
 		wipLanguageIsWeakGuess = !! weak;
 		if ( langSelect && langSelect.value !== code ) { langSelect.value = code; }
+		// DIE SPRACHE AUCH ALS MERKZEICHEN (Tobias 2026-11-28, live gemessen): eine Feststellung
+		// aus dem Gespraech (`source` nicht 'device') ist eine Aussage des Hosts, keine Vermutung.
+		// Ohne dieses Merkzeichen kannte der Server sie erst nach dem naechsten Neuladen — und
+		// antwortete bis dahin englisch („Noted, your webinar will be in German."). Eine blosse
+		// Geraete-Vermutung schreibt weiterhin nichts (siehe wipSaveSession).
+		if ( ! weak && 'device' !== source ) { setConversationLangCookie( code ); }
 		wipShowLanguageRow( code, source );
 		if ( isNew ) { wipSaveSession(); }
 		// Beilaeufig bestaetigen, nicht nachfragen — im Gespraech, einmal. Beim Laden
@@ -1784,8 +2338,25 @@
 		// Kultur-Rueckfrage zuerst pruefen: hat sie gefeuert, unterbleibt der beilaeufige
 		// Sprachen-Hinweis — eine Frage zur Zeit, und der Hinweis wuerde direkt daneben stehen.
 		var wipCultureAsked = wipMaybeAskCulture();
-		if ( 'text' === source && isNew && ! wipLangAskedOnce && ! wipCultureAsked ) {
+		// WAEHREND DER WIEDERHERSTELLUNG SCHWEIGEN (Tobias 2026-12-01, live gemessen): was aus
+		// der gespeicherten Sitzung zurueckkommt, hat der Host in der vorigen Sitzung schon
+		// gesehen. Steht der Satz beim Neuladen noch einmal da, ist er nicht nur doppelt,
+		// sondern oft auch englisch ("Noted, your webinar will be in German."), weil das
+		// Sprachpaket der Oberflaeche in diesem Moment noch unterwegs ist.
+		if ( 'text' === source && isNew && ! wipLangAskedOnce && ! wipCultureAsked && ! wipRestoring ) {
 			wipLangAskedOnce = true;
+			// DER SATZ SPRICHT DIE SPRACHE DES GESPRAECHS (Tobias 2026-11-28, live gemessen):
+			// der Seitencache liefert die Seite englisch, das Sprachpaket kommt erst danach.
+			// Stand es noch nicht, sagte die Seite „Noted, your webinar will be in German." —
+			// der englische Vorgabewert aus dem Code, mitten im deutschen Gespraech. Darum:
+			// erst das Paket der Zielsprache holen, dann den Satz schreiben.
+			// DER SATZ SPRICHT DIE OBERFLAECHE, NICHT DAS WEBINAR (Tobias 2026-12-01, live
+			// gemessen): hier stand ein fetchUiStrings( code ), also das Paket der
+			// WEBINAR-Sprache. Das gilt fuer die ganze Seite, nicht nur fuer diesen Satz:
+			// ein deutsches Gespraech mit englischem Webinar kippte damit komplett auf
+			// Englisch, samt Auswahlfeld. Zwei Sprachen, zwei Zustaendigkeiten —
+			// facts.language sagt, wie die TEXTE klingen, uiLocale sagt, wie die OBERFLAECHE
+			// spricht. Das Paket der Oberflaeche holt autoUiLanguageSignal() beim Aufbau.
 			addBubble( 'assistant', ( i18n.lang_detected_note || 'Noted, your webinar will be in %s. Tell me if you want a different one.' ).split( '%s' ).join( langLabels[ code ] || code ) );
 		}
 	}
@@ -1842,6 +2413,11 @@
 	// true, wenn die Kultur-Rueckfrage gerade gestellt wurde.
 	function wipMaybeAskCulture() {
 		if ( wipCultureAskedOnce || wipLastReplyAsked ) { return false; }
+		// DER FLUSS HAT VORFAHRT (Tobias 2026-12-03, auf Staging gemessen): solange ein Feld
+		// des Registers offen ist, gehoert die naechste Antwort dorthin. Die Kultur-Frage kam
+		// mitten im Kanal-Schritt, auf Englisch, und der naechste Chip wurde als `culture`
+		// gespeichert ("KULTUR / REGION: Meine E-Mail-Liste"). Sie kommt spaeter, nicht jetzt.
+		if ( wipFlow && wipFlow.jetzt && wipFlow.offen && wipFlow.offen.length ) { return false; }
 		if ( ! facts || facts.culture ) { return false; }
 		// Die Webinar-Sprache kann aus den Fakten kommen oder, direkt nach einem Neuladen, aus
 		// dem sichtbaren Auswahlfeld (dieselbe Rueckfall-Regel wie wipFactLocale()). Ohne diesen
@@ -1968,16 +2544,48 @@
 		// der Schnappschuss traegt sonst den halb wiederhergestellten Stand. Der Restore selbst
 		// ruft wipSaveSession() erst nach Abschluss auf (siehe wipRestoreSession).
 		if ( wipRestoring ) { return; }
+		// EINE VERMUTUNG WIRD NICHT GESPEICHERT (Tobias 2026-11-27, an der Live-Seite
+		// gemessen): beim Laden raet die Seite die Webinar-Sprache aus dem Geraet und zeigt sie
+		// als Vermutung (Quelle "device"). Diese Vermutung wanderte bisher in die gespeicherte
+		// Sitzung — und kam beim naechsten Besuch als feste Sprache zurueck, auch wenn der Host
+		// nie etwas dazu gesagt hatte. Ergebnis: leeres Gespraech, Oberflaeche englisch,
+		// "Sprache: Deutsch". Dieselbe Regel wie beim Merkzeichen der Oberflaeche: eine
+		// Erkennung ist eine Beobachtung dieses Besuchs, keine gespeicherte Vorliebe. Was der
+		// Host selbst waehlt oder im Gespraech feststellt, wird weiter gespeichert.
+		var wipSaveFacts = facts;
+		var wipSaveLang = langSelect.value;
+		if ( wipLanguageIsWeakGuess && 'device' === wipLanguageSourceKind && facts && facts.language ) {
+			wipSaveFacts = {};
+			for ( var wipFk in facts ) {
+				if ( Object.prototype.hasOwnProperty.call( facts, wipFk ) ) { wipSaveFacts[ wipFk ] = facts[ wipFk ]; }
+			}
+			wipSaveFacts.language = '';
+			wipSaveLang = '';
+		}
 		try {
 			var snapshot = {
 				history: history,
-				facts: facts,
-				language: langSelect.value,
+				facts: wipSaveFacts,
+				language: wipSaveLang,
 				role: roleInput ? roleInput.value : 'own',
 				consent: !! ( consentBox && consentBox.checked ),
 				lastOptions: lastOptions,
 				lastAsk: lastAsk,
 				draft: chatInput.value || '',
+				// DIE E-MAIL-ADRESSE UND IHR HAEKCHEN UEBERLEBEN DAS NEULADEN (Tobias 2026-11-28):
+				// live gemessen ging die Adresse nach F5 verloren, obwohl die Seite "sieben Tage"
+				// verspricht. Beides gehoert zur Sitzung wie der Verlauf.
+				email: ( function () { var e = document.getElementById( 'wip_email' ); return e ? String( e.value || '' ) : ''; } )(),
+				emailConsent: !! ( function () { var c = document.getElementById( 'wip_email_consent' ); return c && c.checked; } )(),
+				// DIE TEXT-SEKTION UEBERLEBT DAS NEULADEN (Tobias 2026-11-29, Variante A):
+				// 'offen' heisst, die E-Mail-Zeile stand noch da; 'zu' heisst, die Zeile
+				// „Texte · fertig" steht und Gold/Fragen sind dran. Ohne diesen Wert waere
+				// nach F5 unklar, welche Sektion offen ist.
+				textSection: wipTextSection,
+				// DIE UEBERGABE-SEKTION UEBERLEBT DAS NEULADEN (Tobias 2026-12-01, Block 2b):
+				// 'offen' heisst, die eine Frage stand da; 'zu' heisst, die Zeile
+				// „Uebertragen · fertig" steht. Dieselbe Form wie textSection.
+				handoffSection: wipHandoffSection,
 				generated: lastContent ? { content: lastContent, type: ( typeof typeInput !== 'undefined' && typeInput ) ? typeInput.value : 'invites' } : null,
 				// JE KNOPF EIN TEXT (Tobias 05.08.2026): der Ablagekasten selbst gehoert in die
 				// Sitzung, nicht nur der zuletzt gezeigte Text. Ohne diese Zeile waeren nach einem
@@ -2134,6 +2742,16 @@
 				ts: Date.now()
 			};
 			localStorage.setItem( WIP_STORAGE_KEY, JSON.stringify( snapshot ) );
+			// NEUE SITZUNG, NEUE POSITION (Tobias 2026-12-03, live gemessen): „Neu anfangen"
+			// leerte bisher nur den Verlauf. Die Fluss-Kennung `wipFlowSid_v1` blieb stehen —
+			// und unter GENAU IHR merkt sich der Relay die Position (`/wi/v1/flow/resume`,
+			// `session_id`). Nach dem Neuladen holte die Seite die Position zurueck und
+			// zeichnete den letzten Schritt wieder hin („Wo soll dein Webinar stehen?" samt
+			// seinen drei Antworten), obwohl das Gespraech leer war. Der Knopf sah damit aus
+			// wie ein Reload. Wer neu anfaengt, bekommt jetzt eine neue Kennung und damit die
+			// erste Frage.
+			try { localStorage.removeItem( 'wipFlowSid_v1' ); } catch ( e2 ) {}
+			try { sessionStorage.clear(); } catch ( e3 ) {}
 		} catch ( e ) {}
 	}
 
@@ -2176,7 +2794,16 @@
 		// Zustimmung + Sprache gehören der Person, nicht dem Gespräch (Tobias 2026-07-30) — sie
 		// gelten auch dann, wenn unten kein Verlauf mehr steht (z. B. direkt nach "Neu anfangen").
 		// Deshalb hier, VOR dem History-Gate, statt weiter unten im Nur-bei-Restore-Zweig.
-		if ( saved.language ) {
+		// NUR MIT VERLAUF (Tobias 2026-11-27, an der Live-Seite gemessen): eine gespeicherte
+		// Sprache OHNE Gespraech ist keine Entscheidung des Hosts, sondern ein Rest — meist aus
+		// einer frueheren Sitzung, in der die Sprache nur geraten und dann mitgesichert wurde
+		// (das Sichern einer blossen Vermutung ist in wipSaveSession() abgestellt). Genau so
+		// entstand der Befund "Oberflaeche englisch, Sprache: Deutsch, Verlauf leer": das leere
+		// Gespraech brachte eine Sprache mit, die Oberflaeche nicht. Eine leere Sitzung traegt
+		// darum keine Sprache mehr; die Zeile startet leer (bzw. auf der Vermutung des Geraets)
+		// und folgt danach dem, was der Host schreibt.
+		var wipSavedHasHistory = Array.isArray( saved.history ) && saved.history.length > 0;
+		if ( saved.language && wipSavedHasHistory ) {
 			langSelect.value = saved.language;
 			wipSavedLangRestored = true;
 			facts.language = saved.language;
@@ -2184,26 +2811,12 @@
 			// zu setzen — ohne Haekchen saehe eine mitgebrachte Sprache aus wie "noch offen".
 			// OHNE Quellen-Zusatz: mitgebracht ist nicht frisch geraten.
 			wipShowLanguageRow( saved.language, '' );
-			// WIEDERHERSTELLTE SPRACHE GILT ALS VOM MENSCHEN GESETZT (Tobias 2026-10-01, am
-			// lebenden Beispiel gemessen). Befund: nach einem Neuladen stand neben einer englischen
-			// Unterhaltung „SPRACHE: Deutsch", waehrend der Bau die Texte englisch schrieb.
-			//
-			// Ursache: weiter unten wird `facts` fuer die Wiederherstellung auf einen leeren
-			// Ausgangswert zurueckgesetzt (facts = { … language: '' … }) und dann
-			// updateFacts( saved.facts ) aufgerufen. updateFacts() ueberspringt aber JEDEN Wert,
-			// der gleich dem schon dastehenden ist — und genau das traf hier zu: der Block hier
-			// hatte facts.language und das Auswahlfeld bereits auf die gespeicherte Sprache
-			// gesetzt, also war der Wert „schon da" und die ZEILE wurde nie gezeichnet: Haekchen
-			// blieb ○, Wert blieb '—'. Kam danach vom Server irgendein anderer Sprachwert,
-			// ueberschrieb er die Zeile, waehrend das Auswahlfeld (und damit die Texte) auf der
-			// wiederhergestellten Sprache stehen blieben — zwei Anzeigen, zwei Wahrheiten.
-			//
-			// Richtig ist: die mitgebrachte Sprache zaehlt als eigene Entscheidung des Gastgebers.
-			// Damit greift dieselbe Vorfahrt wie bei einer Wahl im Feld (wipMarkHumanSet +
-			// wipLangManuallySet), und die Zeile kann nicht mehr von einem Server-Wert
-			// ueberschrieben werden — sichtbar und wirksam bleiben dieselbe Sprache.
-			wipMarkHumanSet( 'language' );
-			wipLangManuallySet = true;
+			// KEIN "VOM MENSCHEN GESETZT" MEHR (Tobias 2026-11-27): die Zeile wurde frueher als
+			// eigene Wahl gesperrt, damit kein Server-Wert sie ueberschreibt. Damit war aber auch
+			// die Feststellung aus dem Gespraech gesperrt ("mein Webinar ist auf Englisch") — die
+			// Sprache liess sich nie mehr korrigieren. Der Schutz gegen VERMUTUNGEN bleibt
+			// (wipSavedLangRestored in wipSetDetectedLanguage), die Feststellung gewinnt. Die
+			// Zeile wird hier ohnehin ausdruecklich gezeichnet.
 		}
 		if ( saved.consent && consentBox ) {
 			consentBox.checked = true;
@@ -2368,6 +2981,18 @@
 			chatInput.select();
 		}
 
+		// E-MAIL-ADRESSE UND HAEKCHEN ZURUECK (Tobias 2026-11-28): der Host muss seine Adresse
+		// nach einem Neuladen nicht neu tippen. Das Feld existiert immer im Markup, die Zeile
+		// kann verborgen sein; der Wert steht trotzdem bereit.
+		if ( saved.email ) {
+			var wipEmailField = document.getElementById( 'wip_email' );
+			if ( wipEmailField ) { wipEmailField.value = String( saved.email ); }
+		}
+		if ( saved.emailConsent ) {
+			var wipEmailConsentField = document.getElementById( 'wip_email_consent' );
+			if ( wipEmailConsentField ) { wipEmailConsentField.checked = true; }
+		}
+
 		// saved.consent wurde bereits oben, vor dem History-Gate, angewendet.
 
 		// Erzeugte Texte + der "fertig"-Bereich (E-mail-Zeile, Installations-Hinweis) gehoeren
@@ -2431,10 +3056,17 @@
 			}
 		}
 
+		// SEKTION NACH DEM NEULADEN (Tobias 2026-11-29, Variante A): steht die Text-Sektion noch
+		// offen, ist SIE dran (nicht Gold, nicht die Fragen). Ist sie zu, bleibt ihre Zeile
+		// stehen. Vor dem Gold-Block, damit nichts doppelt aufgeht.
+		if ( saved.textSection ) { wipTextSectionRestore( saved.textSection ); }
+
 		// P3 v4.0: erreichtes Gold ueberlebt das Neuladen — Buzzer, goldene Emojis und der Satz
 		// mit dem naechsten Schritt stehen wieder da. Ohne Konfetti: der Regen feiert den Moment,
 		// in dem es passiert, und wuerde bei jedem Neuladen erneut losgehen.
-		if ( saved.gold ) {
+		// Unter Variante A gehoert Gold HINTER die Text-Sektion: steht sie noch offen, wird es
+		// nicht wiederhergestellt (sonst stuende Gold ueber der offenen Mail-Zeile).
+		if ( saved.gold && 'offen' !== saved.textSection ) {
 			wipGoldFired = true;
 			var buzzerRestore = document.getElementById( 'wip_buzzer' );
 			if ( buzzerRestore ) { buzzerRestore.classList.add( 'is-on' ); }
@@ -2454,6 +3086,15 @@
 			// offene "Noch ein Text?"-Frage wieder hin (kein Weg gewaehlt).
 			wipRestoreMoreTextsPath( saved.moreTextsPath );
 		}
+		// BLOCK 2b (Tobias 2026-12-01): nach F5 stehen die Inhalte da, wie der Host sie
+		// verlassen hat: Gold auf seiner Zeile, die Abschlusszeile, dann die Uebergabe mit
+		// ihrer einen Frage (oder, wenn er sie beantwortet hat, ihrer Zeile). Erst der
+		// gespeicherte Zustand der Uebergabe, damit wipBonusSectionClose sie nicht ungefragt
+		// aufreisst, wenn sie schon zu war.
+		var gespeicherteUebergabe = saved.handoffSection ? String( saved.handoffSection ) : '';
+		if ( 'zu' === gespeicherteUebergabe ) { wipHandoffSection = 'zu'; }
+		if ( wipBonusDone && 'offen' !== saved.textSection ) { wipBonusSectionClose(); }
+		if ( gespeicherteUebergabe ) { wipHandoffSectionRestore( gespeicherteUebergabe ); }
 		if ( saved.ratingRound ) { wipRatingRound = parseInt( saved.ratingRound, 10 ) || 1; }
 		// P4: freigegebene Einladungstexte ueberleben das Neuladen — das Akkordeon wird aus den
 		// wiederhergestellten Fakten (facts.accepted_invitation) neu gerendert.
@@ -2553,6 +3194,23 @@
 		// OBERFLAECHE (Tobias 2026-10-06): zuletzt die gespeicherte Relay-Oberflaeche anwenden —
 		// sonst stuenden die Labels nach F5 wieder im englischen Grundzustand. Rein anzeigend.
 		wipApplyOberflaeche();
+		// Die Notiz der aufgeschobenen Schritte ueberlebt das Neuladen (Tobias 2026-12-01).
+		if ( typeof wipSpaeterRender === 'function' ) { wipSpaeterRender(); }
+		// DIE OBERFLAECHE SPRICHT DIE SPRACHE DES GESPRAECHS (Tobias 2026-11-28, live gemessen):
+		// der Seitencache liefert die Seite englisch, die Uebersetzung kommt erst per JavaScript
+		// nach. Waehrend dieses Fensters laeuft die Wiederherstellung — und die Saetze, die sie
+		// selbst schreibt, kamen deshalb englisch ("Noted, your webinar will be in German.",
+		// "Another text?"), waehrend Chat und Fluss danach deutsch waren.
+		//
+		// HIER STAND EIN PAKET-NACHLADEN (Tobias 2026-12-01, gemessen und wieder entfernt):
+		// erst mit facts.language (der WEBINAR-Sprache — ein deutsches Gespraech ueber ein
+		// englisches Webinar wurde damit nach jedem F5 englisch), dann mit uiLocale. Beides
+		// ist falsch: die Seite ist zwischengespeichert und kommt IMMER englisch, also ist
+		// uiLocale hier "en" und ueberschrieb die deutsche Fassung, die autoUiLanguageSignal()
+		// parallel geholt hat (gemessen: ui=en nach F5, obwohl der Host deutsch spricht).
+		// Das Paket der Oberflaeche holt genau eine Stelle: autoUiLanguageSignal() beim Aufbau,
+		// aus Merkzeichen oder Browsersprache. Die Saetze, die diese Wiederherstellung schreibt,
+		// schweigen darum (siehe wipSetDetectedLanguage: waehrend wipRestoring kein Hinweis).
 		// wipRevealSidebar() + updateCountdown() already ran inside updateFacts() above when any
 		// saved fact had a real value — nothing left to do here for a real, non-empty restore.
 		return true;
@@ -2707,6 +3365,27 @@
 		if ( wipDoorRow ) { wipDoorRow.hidden = true; }
 	}
 
+	/**
+	 * WANN DIE VIER EINSTIEGS-CHIPS DA SIND (Tobias 2026-12-01).
+	 *
+	 * Bis heute verschwanden sie mit der ERSTEN Nachricht. Damit waren sie weg, sobald das
+	 * Gespraech anfing — genau dann, wenn der Host merkt, dass er doch lieber beim Thema
+	 * anfangen will. Jetzt entscheidet der FLUSS: solange er die eigenen Fragen stellt (Thema,
+	 * Zielgruppe, Kanal, Termin, auch der Umweg "Deine Seite lesen"), bleiben die Chips als
+	 * Rueckweg stehen. Ab dem Schritt Texte traegt der Fluss, dann gehen sie.
+	 *
+	 * @param {string} jetzt Schritt des Flusses, leer wenn er noch nicht geantwortet hat.
+	 */
+	function wipDoorSyncFlow( jetzt ) {
+		if ( ! wipDoorRow ) { return; }
+		// DIE TUER-CHIPS GEHOEREN ZUM ALTEN EINSTIEG (Tobias 2026-12-03, auf Staging gesehen):
+		// ab der Zielgruppe standen vier Knoepfe mitten im Fluss ("Find a topic", "Write the
+		// texts", "Set it up technically", "What can you do?"). Sie beantworten keine Frage und
+		// fuehren in einen zweiten Weg. Der Fluss fragt selbst; die Reihe bleibt zu.
+		wipDoorRow.hidden = true;
+		if ( wipDoorPanel ) { wipDoorPanel.hidden = true; wipDoorPanel.textContent = ''; }
+	}
+
 	function wipDoorFillInput( text ) {
 		chatInput.value = text || '';
 		chatInput.style.height = 'auto';
@@ -2853,9 +3532,13 @@
 		if ( startChoiceRow ) { startChoiceRow.hidden = true; }
 		if ( startHelpRow ) { startHelpRow.hidden = true; }
 		if ( exampleChipsRow ) { exampleChipsRow.style.display = 'none'; }
-		// DREI TUEREN (2026-09-08): mit der ersten echten Nachricht sind auch die
-		// Einstiegs-Chips und ihr Zweig erledigt — dasselbe Moment wie bei den Chips oben.
-		if ( wipDoorRow ) { wipDoorRow.hidden = true; }
+		// DIE VIER EINSTIEGS-CHIPS HAENGEN AM FLUSS, NICHT AN DER ERSTEN NACHRICHT
+		// (Tobias 2026-12-01): sie bleiben, solange das Gespraech seine eigenen Fragen stellt,
+		// damit der Host jederzeit zu "Thema finden" zurueck kann. Ab dem Schritt Texte traegt
+		// der Fluss, dann gehen sie. Siehe wipDoorSyncFlow().
+		var wipJetzt = ( wipFlow && wipFlow.jetzt ) ? wipFlow.jetzt : '';
+		if ( typeof wipDoorSyncFlow === 'function' ) { wipDoorSyncFlow( wipJetzt ); }
+		else if ( wipDoorRow ) { wipDoorRow.hidden = true; }
 		if ( wipDoorPanel ) { wipDoorPanel.hidden = true; }
 		// Tobias 2026-07-31 ("ein Hinweis, der bleibt, ist kein Hinweis mehr, sondern Moebli-
 		// erung"): der "Gespraech von vorhin"-Hinweis hat seine Aufgabe erledigt, sobald die
@@ -2891,13 +3574,93 @@
 
 	// (Tobias 2026-08-28): the send arrow is grey + dead while there is nothing to send, so
 	// nobody can click it into an error. Enabled the moment there is text in the field.
-	function wipSyncSendButton() {
-		if ( chatSend ) {
-			// FORTSCHRITT (THEMA-wi-prompter-fortschritt-ehrlich): waehrend ein von der Seite
-			// selbst gestarteter Schreib-Lauf laeuft, bleibt das Senden gesperrt — auch wenn schon
-			// wieder etwas im Feld steht. Sonst stuenden zwei Warte-Zeilen gleichzeitig im Chat.
-			chatSend.disabled = wipGenerating || !( chatInput && chatInput.value && chatInput.value.trim() );
+	// SCHLANGE VON EINER (Tobias 2026-12-01): laeuft ein Zug, bleibt das Feld offen und der
+	// Sender FREI — die Nachricht wartet dann. Gesperrt ist er nur, wenn nichts zu senden ist
+	// oder die eine Wartestelle schon belegt ist (dann steht der Text im Feld und niemand
+	// verliert ihn). Ist der Zug vorbei, geht die wartende Nachricht von selbst raus.
+	// DER PLATZHALTER PASST INS FELD (Tobias 2026-12-03, Phase 7).
+	//
+	// Auf dem Handy stand "z. B. Ich will Menschen zeigen, wie sie endlich wieder gut
+	// schlafen" mitten im Wort abgeschnitten im Eingabefeld. Ein Platzhalter ist ein
+	// Beispiel, kein Satz zum Mitlesen. Darum: passt der volle Satz nicht, nimmt die Seite
+	// den ersten Teilsatz (bis zum ersten Komma), sonst kuerzt sie an der letzten
+	// Wortgrenze mit "…". Kein neuer Text, keine Uebersetzung: derselbe Satz, nur kuerzer.
+	function wipFitPlaceholder() {
+		if ( ! chatInput ) { return; }
+		if ( ! chatInput.getAttribute( 'data-wip-ph-full' ) ) {
+			var voll = chatInput.getAttribute( 'placeholder' ) || '';
+			if ( ! voll ) { return; }
+			chatInput.setAttribute( 'data-wip-ph-full', voll );
 		}
+		var vollText = chatInput.getAttribute( 'data-wip-ph-full' ) || '';
+		var breite = chatInput.clientWidth || 0;
+		if ( ! breite || ! vollText ) { return; }
+		// Grobe Schaetzung: 16px Schrift, rund 7,6px je Zeichen. Lieber etwas zu knapp.
+		var maxZeichen = Math.floor( breite / 7.6 );
+		if ( vollText.length <= maxZeichen ) {
+			chatInput.setAttribute( 'placeholder', vollText );
+			return;
+		}
+		var komma = vollText.indexOf( ',' );
+		if ( komma > 0 && komma <= maxZeichen ) {
+			chatInput.setAttribute( 'placeholder', vollText.slice( 0, komma ) );
+			return;
+		}
+		var kurz = vollText.slice( 0, Math.max( 1, maxZeichen - 1 ) );
+		kurz = kurz.replace( /\s+\S*$/, '' ).replace( /[\s,;:.]+$/, '' );
+		chatInput.setAttribute( 'placeholder', kurz + '\u2026' );
+	}
+
+	function wipSyncSendButton() {		if ( ! chatSend ) { return; }
+		if ( ! wipGenerating && ! wipTurnBusy && '' !== wipPendingSend ) { wipFlushQueue(); return; }
+		var hatText = !!( chatInput && chatInput.value && chatInput.value.trim() );
+		var belegt = ( wipGenerating || wipTurnBusy ) && '' !== wipPendingSend;
+		chatSend.disabled = ! hatText || belegt;
+	}
+
+	// Die eine wartende Nachricht abschicken. Wird gerufen, sobald kein Zug mehr laeuft.
+	function wipFlushQueue() {
+		if ( '' === wipPendingSend ) { return; }
+		if ( wipGenerating || wipTurnBusy ) { return; }
+		var text = wipPendingSend;
+		wipPendingSend = '';
+		wipQueueHintClear();
+		if ( ! chatInput ) { return; }
+		// Wie getippt: der Text kommt ins Feld und geht den normalen Weg. So gilt dieselbe
+		// Pruefung (Zustimmung, Turnstile, Fluss-Satz) wie bei jeder Handeingabe.
+		chatInput.value = text;
+		chatInput.style.height = 'auto';
+		sendChat();
+	}
+
+	// Die Zeile, die sagt, dass etwas wartet. EINE Zeile, nicht je Nachricht eine.
+	function wipQueueHintClear() {
+		var old = document.getElementById( 'wip_queue_hint' );
+		if ( old && old.parentNode ) { old.parentNode.removeChild( old ); }
+	}
+	function wipQueueHintShow() {
+		var rueck = ( window.WIFlowConfig && window.WIFlowConfig.texte ) ? window.WIFlowConfig.texte : {};
+		wipQueueHintClear();
+		var line = document.createElement( 'div' );
+		line.id = 'wip_queue_hint';
+		line.className = 'wip-flow-hint';
+		line.setAttribute( 'role', 'status' );
+		line.textContent = i18n.flow_wartet || rueck.wartet || 'Waiting: this goes out as soon as the answer is here.';
+		wipChatInsert( line );
+	}
+	// Der Klick auf den Sender: laeuft ein Zug, wandert der Text in die Schlange.
+	function wipSendOrQueue() {
+		if ( wipGenerating || wipTurnBusy ) {
+			var text = chatInput ? chatInput.value.trim() : '';
+			if ( ! text || '' !== wipPendingSend ) { return; }
+			wipPendingSend = text;
+			chatInput.value = '';
+			chatInput.style.height = 'auto';
+			wipQueueHintShow();
+			wipSyncSendButton();
+			return;
+		}
+		sendChat();
 	}
 
 	chatInput.addEventListener( 'input', function () {
@@ -2916,6 +3679,8 @@
 	var mic = {
 		recording: false, recognition: null, finals: [], interim: '', base: '', lastText: '',
 		pendingFinish: false, restartScheduled: false, lastResultConfidence: 0,
+		// DER EINE ZUSTAND (Tobias 2026-12-03, Phase 6): siehe wipMicState().
+		state: 'idle', error: '',
 		// Record-then-transcribe (local Whisper) state — same shape as the backend agent.
 		mode: '', stream: null, chunks: [], recorder: null, whisper: null, whisperLoading: null,
 		transformers: null, transcribing: false, starting: false, cancelMicStart: false, loadMs: 0
@@ -3089,12 +3854,50 @@
 
 	function setMicRecording( on ) {
 		mic.recording = on;
+		// DER ZUSTAND FOLGT DEM SCHALTER, AUSSER WAEHREND DES ABSCHLIESSENS (Tobias 2026-12-03).
+		// "starting" bleibt stehen, bis der Erkenner wirklich laeuft (rec.onstart), damit die
+		// Folge idle -> starting -> listening sichtbar ist und nicht in einer Zeile verschwindet.
+		if ( on ) {
+			if ( 'starting' !== mic.state ) { wipMicState( 'listening' ); }
+		} else if ( 'listening' === mic.state || 'starting' === mic.state ) {
+			wipMicState( 'idle' );
+		}
 		if ( micBtn ) {
 			micBtn.classList.toggle( 'is-recording', on );
 			micBtn.setAttribute( 'aria-pressed', on ? 'true' : 'false' );
 			wipMicApplyLabel();
 		}
 	}
+
+	// =========================================================================================
+	// DIE ZUSTANDSMASCHINE DES MIKROFONS (Tobias 2026-12-03, Phase 6).
+	//
+	// Bis heute stand der Zustand in vier Booleanen (recording, starting, pendingFinish,
+	// restartScheduled) und zwei Modus-Werten. Jede Stelle setzte einen davon, und keine
+	// konnte sagen, was gerade gilt: ein Klick waehrend "startet" oder "schliesst ab" tat
+	// mal nichts, mal doppelt, und ob der Balken rot ist, war eine eigene Frage.
+	//
+	// Jetzt gibt es EINEN Zustand, den Oberflaeche, Klick und Pruefung lesen:
+	//   idle       aus
+	//   starting   Berechtigung, Geraet oder Modell wird geholt
+	//   listening  es hoert zu
+	//   finishing  es schliesst ab (die letzten Woerter kommen noch)
+	//   error      gescheitert; der Grund steht in mic.error
+	//
+	// Der Zustand steht als `data-mic-state` am Knopf, damit CSS und Pruefung ihn sehen,
+	// ohne die Booleanen nachzurechnen.
+	// =========================================================================================
+	var MIC_STATES = { idle: 1, starting: 1, listening: 1, finishing: 1, error: 1 };
+	function wipMicState( next, grund ) {
+		if ( next && MIC_STATES[ next ] ) {
+			mic.state = next;
+			mic.error = ( 'error' === next ) ? String( grund || '' ) : '';
+			if ( micBtn ) { micBtn.setAttribute( 'data-mic-state', next ); }
+		}
+		return mic.state;
+	}
+	// Pruefhaken (kein Betriebsmerkmal): der Zustand ist von aussen lesbar.
+	window.wipMicState = function () { return mic.state; };
 
 	// MIC BUTTON LABEL (Tobias 2026-11-07): "das Icon wirkt rot, auch wenn das Mikro aus ist".
 	// The button now says in words whether the microphone listens, and aria-label plus title say
@@ -3377,6 +4180,27 @@
 		chatInput.style.height = 'auto';
 		chatInput.style.height = chatInput.scrollHeight + 'px';
 		wipSyncSendButton();
+		// DIE NEUESTE ZEILE BLEIBT IM BILD (Tobias 2026-12-03, Phase 6). Beim Diktieren
+		// waechst das Eingabefeld, und auf dem Handy schiebt die Tastatur den Verlauf nach
+		// oben. Wer mitschreibt, will sehen, was zuletzt dastand — also holt die Seite die
+		// letzte Zeile ins Bild, aber nur wenn sie wirklich draussen ist (kein Zappeln,
+		// wenn alles schon passt).
+		wipKeepNewestLineVisible();
+	}
+
+	/**
+	 * Die letzte Zeile des Verlaufs ins Bild holen, ohne zu springen, wenn sie schon da ist.
+	 */
+	function wipKeepNewestLineVisible() {
+		if ( ! chatLog ) { return; }
+		var zeilen = chatLog.querySelectorAll( '.wip-msg' );
+		if ( ! zeilen.length ) { return; }
+		var letzte = zeilen[ zeilen.length - 1 ];
+		var r = letzte.getBoundingClientRect ? letzte.getBoundingClientRect() : null;
+		var box = chatLog.getBoundingClientRect ? chatLog.getBoundingClientRect() : null;
+		if ( ! r || ! box ) { return; }
+		if ( r.bottom <= box.bottom && r.top >= box.top ) { return; }
+		chatLog.scrollTop = chatLog.scrollHeight;
 	}
 
 	function finishMicSpeech() {
@@ -3391,6 +4215,7 @@
 		mic.interim = '';
 		mic.base = '';
 		setMicRecording( false );
+		wipMicState( 'idle' );
 		wipSetMicStatus( '' );
 		// Nie neu zusammensetzen und zurueckschreiben — das Feld haelt schon den richtigen
 		// Stand (entweder aus updateMicLivePreview oder der Korrektur des Menschen). Nur noch
@@ -3432,6 +4257,10 @@
 	}
 
 	function finalizeMicStop() {
+		// ERST "schliesst ab", DANN der Schalter aus (Tobias 2026-12-03): sonst sah der Host
+		// "aus", obwohl die letzten Woerter noch unterwegs waren, und ein zweiter Klick
+		// startete ein neues Diktat mitten in der Uebergabe.
+		wipMicState( 'finishing' );
 		setMicRecording( false );
 		var rec = mic.recognition;
 		if ( ! rec ) { finishMicSpeech(); return; }
@@ -3522,8 +4351,23 @@
 		if ( wipFocusWrap ) { wipFocusWrap.removeAttribute( 'data-wip-focus-hidden' ); }
 	}
 
+	// FOKUS NUR MIT ZUSTIMMUNG (Tobias 2026-11-27, an der Live-Seite gemessen): der
+	// Fokusmodus blendet die Zustimmungs-Zeile aus (CSS: .wip-consent-row display:none). Er
+	// startete aber schon beim ersten Klick ins Eingabefeld — also BEVOR das Haekchen gesetzt
+	// war. Danach sagte der Absende-Riegel "Please check the box above, then we can get
+	// started.", und "above" war nirgends mehr zu sehen: eine Sackgasse ohne Ausweg.
+	// Regel ab jetzt: der Fokusmodus geht nur an, wenn die Box getickt ist. Ohne Haekchen
+	// fuehrt der Klick auf das Fokus-Symbol zum Haekchen (wipPromptForConsent), statt eine
+	// Flaeche zu oeffnen, in der die Bedingung verschwunden ist.
+	function wipConsentGiven() {
+		return !! ( consentBox && consentBox.checked );
+	}
+
 	function wipSetFocus( on ) {
 		if ( ! wipFocusWrap ) { return; }
+		// Der Riegel sitzt HIER, nicht nur an den Aufrufstellen: jede kuenftige Stelle, die
+		// den Fokus anfordert, trifft dieselbe Bedingung. Ausnahmen gibt es keine.
+		if ( on && ! wipConsentGiven() ) { return; }
 		var now = wipFocusWrap.classList.contains( 'wip-focus' );
 		if ( now === !! on ) { return; }
 		wipFocusWrap.classList.toggle( 'wip-focus', !! on );
@@ -3573,12 +4417,34 @@
 
 	if ( wipFocusToggle ) {
 		wipFocusToggle.addEventListener( 'click', function () {
-			wipSetFocus( ! ( wipFocusWrap && wipFocusWrap.classList.contains( 'wip-focus' ) ) );
+			var wantOn = ! ( wipFocusWrap && wipFocusWrap.classList.contains( 'wip-focus' ) );
+			// Ohne Haekchen oeffnet das Symbol keinen Fokus, sondern zeigt die Bedingung.
+			if ( wantOn && ! wipConsentGiven() ) {
+				wipPromptForConsent();
+				return;
+			}
+			wipSetFocus( wantOn );
 		} );
 	}
+	// ESCAPE BEENDET DEN FOKUS (Tobias 2026-11-27): dieselbe Tuer wie das X oben rechts.
+	// Vorher gab es nur die Maus. Wer im Fokus tippt und zurueck will, drueckt Escape — und
+	// landete in keinem Handler. Die Taste greift NUR im Fokus und nur, wenn kein anderes
+	// Fenster offen ist, das Escape selbst schliesst: sonst schloesse ein Druck zwei Dinge
+	// (erst das Leave-Fenster, dann ungesehen den Fokus). Leave-Overlay, Fakten-Drawer und
+	// das Mikrofon-Menue behalten darum den Vortritt.
+	document.addEventListener( 'keydown', function ( ev ) {
+		if ( 'Escape' !== ev.key ) { return; }
+		if ( ! wipFocusWrap || ! wipFocusWrap.classList.contains( 'wip-focus' ) ) { return; }
+		if ( document.querySelector( '.wip-leave.is-open' ) ) { return; }
+		if ( wipFocusWrap.classList.contains( 'wip-drawer-open' ) ) { return; }
+		if ( wipMicMenuOpen ) { return; }
+		ev.preventDefault();
+		wipSetFocus( false );
+	} );
 	// Auto-Aktivierung: sobald der Cursor ins Eingabefeld geht (Fokus). Zusaetzlich click/input,
 	// damit der Fokusmodus auch dann startet, wenn ein Browser den Fokus nicht als 'focus'-
 	// Event meldet, sondern nur als Klick/Tippen — "Cursor reinsetzen" ist beides.
+	// Erst nach der Zustimmung: wipSetFocus() prueft dieselbe Bedingung selbst noch einmal.
 	chatInput.addEventListener( 'focus', function () { wipSetFocus( true ); } );
 	chatInput.addEventListener( 'click', function () { wipSetFocus( true ); } );
 	chatInput.addEventListener( 'input', function () { wipSetFocus( true ); } );
@@ -3605,6 +4471,8 @@
 			// ausgeloester Fokusmodus blieb nach dem Schliessen haengen (Pruefer-Fund) —
 			// das Modal braucht den App-Modus nicht, es ist selbst schon bildschirmfuellend.
 			if ( field.closest && field.closest( '.wip-leave' ) ) { return; }
+			// Ohne Zustimmung bleibt die normale Seite stehen (sie zeigt das Haekchen).
+			if ( ! wipConsentGiven() ) { return; }
 			wipSetFocus( true );
 		} );
 	}
@@ -3640,6 +4508,7 @@
 			var code = ( ev && ev.error ) ? ev.error : '';
 			if ( code === 'aborted' || code === 'no-speech' ) { return; }
 			mic.recognition = null;
+			wipMicState( 'error', code );
 			setMicRecording( false );
 			if ( code === 'network' || code === 'service-not-allowed' ) {
 				// Brave and similar: the constructor exists but the live backend is stripped, so
@@ -3650,6 +4519,11 @@
 				wipSetMicMethodPreference( 'record' );
 				wipSyncMicMethodUi();
 				wipApplyVoiceGuide();
+				// SAGEN, DASS UMGESTELLT WURDE (Tobias 2026-11-27): der Wechsel auf die lokale
+				// Aufnahme passierte bisher lautlos. Der Host hörte auf zu sprechen, die Ansage
+				// war plötzlich eine andere, und niemand erklärte warum. Der Merker wird in
+				// wipStartMicRecord() genau einmal in der Ansage verbraucht.
+				mic.switchedNotice = true;
 				window.setTimeout( function () {
 					if ( ! mic.recording && ! mic.transcribing ) { wipStartMicRecord(); }
 				}, 60 );
@@ -3693,6 +4567,15 @@
 			if ( mic.recognition === rec ) { finishMicSpeech(); }
 		};
 		try { rec.start(); } catch ( e3 ) { mic.recognition = null; return false; }
+		// DER ERKENNER SAGT SELBST, WANN ER HOERT (Tobias 2026-12-03): `onstart` kommt, sobald
+		// der Dienst wirklich laeuft. Bis dahin bleibt "starting" stehen. Meldet ein Browser
+		// `onstart` nicht, zieht der naechste Takt nach — nie haengt der Knopf in "starting".
+		rec.onstart = function () {
+			if ( mic.recording && 'starting' === mic.state ) { wipMicState( 'listening' ); }
+		};
+		window.setTimeout( function () {
+			if ( mic.recording && 'starting' === mic.state ) { wipMicState( 'listening' ); }
+		}, 250 );
 		return true;
 	}
 
@@ -3701,6 +4584,7 @@
 		if ( ! Ctor ) { return; }
 		hideMicLangSwitchOffer();
 		wipSetMicStatus( '' );
+		wipMicState( 'starting' );
 		mic.mode = 'webspeech';
 		mic.finals = [];
 		mic.interim = '';
@@ -3850,6 +4734,7 @@
 		}
 		mic.mode = 'recorder';
 		mic.starting = true;
+		wipMicState( 'starting' );
 		mic.cancelMicStart = false;
 		mic.base = chatInput.value || '';
 		mic.lastText = mic.base;
@@ -3896,7 +4781,17 @@
 			mic.recorder.start( 250 );
 			mic.recording = true;
 			setMicRecording( true );
-			wipSetMicStatus( i18n.mic_record_announce || "I'm listening. When you stop, I'll write everything down." );
+			// Der Aufnahme-Weg hat kein `onstart`: hier ist der Erkenner mit dem Start des
+			// Recorders wirklich an, also ist "listening" jetzt die Wahrheit.
+			wipMicState( 'listening' );
+			// EINE ANSAGE, DIE DEN WECHSEL ERKLAERT (Tobias 2026-11-27): kam dieser Start aus dem
+			// ausgefallenen Web Speech, sagt die Zeile warum. Sonst bleibt es die normale Ansage.
+			if ( mic.switchedNotice ) {
+				mic.switchedNotice = false;
+				wipSetMicStatus( i18n.mic_switched_local || 'The live speech service is not answering. I switched to recording: speak, and I write it down when you stop.' );
+			} else {
+				wipSetMicStatus( i18n.mic_record_announce || "I'm listening. When you stop, I'll write everything down." );
+			}
 		} ).catch( function ( err ) {
 			mic.starting = false;
 			mic.cancelMicStart = false;
@@ -3936,6 +4831,10 @@
 		if ( window.wiVoice && 'function' === typeof window.wiVoice.reset ) {
 			window.wiVoice.reset();
 		}
+		// DER KLICK IST DER BEGINN (Tobias 2026-12-03): "starting" gilt ab hier, nicht erst
+		// wenn der Erkenner schon laeuft. Sonst gibt es den Zustand nur in einer Zeile und
+		// niemand (auch keine Pruefung) kann ihn sehen.
+		wipMicState( 'starting' );
 		if ( 'record' === wipMicMethodPreference() || ! wipWebSpeechUsable() ) {
 			wipStartMicRecord();
 		} else {
@@ -3989,6 +4888,9 @@
 			micUnavailEl.removeAttribute( 'hidden' );
 		}
 		micBtn.addEventListener( 'click', wipMicClick );
+		// DER ZUSTAND STEHT VON ANFANG AN AM KNAPF (Tobias 2026-12-03): ohne diese Zeile fehlte
+		// `data-mic-state` bis zum ersten Klick, und weder CSS noch Pruefung konnte "aus" sehen.
+		wipMicState( 'idle' );
 		// S3: die gemessene Wahrheit (Mikrofon, Berechtigung, Dienst) und der Grund je Ursache
 		// ersetzen hier die Vermutung aus der Bildschirmbreite.
 		wipApplyVoiceGuide();
@@ -4459,6 +5361,11 @@
 		// (siehe wipIdleTick/MutationObserver) — hier ist der ehrliche Endpunkt jeder Runde,
 		// darum die Uhr auch dann zuruecksetzen, wenn es gar keine Wartezeile gab.
 		wipIdleReset();
+		// DER ZUG IST VORBEI (Tobias 2026-12-01): die Sperre faellt, und die eine wartende
+		// Nachricht geht jetzt raus. Hier ist der EINE Endpunkt jeder Runde — Erfolg wie
+		// Fehler laufen durch, darum steht die Schlange genau an dieser Stelle.
+		wipTurnBusy = false;
+		wipSyncSendButton();
 	}
 
 	// =========================================================================================
@@ -4475,8 +5382,13 @@
 	function clearInlineChoices() {
 		// Phase 2a: die dezente Fluss-Zeile gehoert zu IHREN Chips — sie verschwindet mit
 		// ihnen, wie .wip-optrow/.wip-ask, damit sich nicht bei jedem Zug eine alte anstaut.
+		// AUSGENOMMEN die Warte-Zeile der Schlange (Tobias 2026-12-01): sie gehoert dem Host,
+		// nicht dem Zug, und muss stehen bleiben, bis die Nachricht raus ist.
 		var old = chatLog.querySelectorAll( '.wip-optrow, .wip-ask, .wip-flow-hint' );
-		Array.prototype.forEach.call( old, function ( el ) { el.remove(); } );
+		Array.prototype.forEach.call( old, function ( el ) {
+			if ( 'wip_queue_hint' === el.id ) { return; }
+			el.remove();
+		} );
 	}
 
 	// Tobias 2026-07-31 ("da musst du nicht auf die KI warten"): manche Antwort-Chips fuehren zu
@@ -4558,7 +5470,7 @@
 	// meldet wipNoteFlowChoice dann die ID statt des sichtbaren Labels. Bestehende Aufrufer
 	// mit einem Argument bleiben unveraendert — dann faellt es auf das Label zurueck.
 	function renderFlatOptions( options, ids ) {
-		if ( ! options || ! options.length ) { return; }
+		if ( ! options || ! options.length ) { return null; }
 		var row = document.createElement( 'div' );
 		row.className = 'wip-optrow';
 		options.forEach( function ( o, i ) {
@@ -4569,6 +5481,11 @@
 			b.className = 'wip-opt-btn';
 			b.textContent = label;
 			b.addEventListener( 'click', function () {
+				// DAS TOR GILT AUCH HIER (Tobias 2026-12-03, auf Staging gemessen): ohne
+				// Einverstaendnis lief der Fluss trotzdem, die Reihe war weg und der Host sah
+				// nichts. Dieselbe Pruefung wie im Sender, VOR dem Raeumen und VOR jedem
+				// Fluss-Aufruf. Der Grund steht im Composer, die Reihe bleibt stehen.
+				if ( ! wipChipTor() ) { return; }
 				if ( wipIsLocalOnlyOption( label ) ) {
 					wipHandleLocalOnlyOption( label );
 				} else {
@@ -4577,15 +5494,33 @@
 					// Relay-Fluss vorliegt) — so kennt der Server den Schritt, auch wenn
 					// der Chip nicht aus dem Register stammt. Ist zu dieser Option eine
 					// Chip-ID bekannt (Fluss-Chips), meldet sie sich — nicht das Label.
-					if ( wipFlow && wipFlow.jetzt ) { wipNoteFlowChoice( wipFlowChipChoice( ids, i, label ) ); }
+					if ( wipFlow && wipFlow.jetzt ) {
+						var wipWahl = wipFlowChipChoice( ids, i, label );
+						wipNoteFlowChoice( wipWahl );
+						// DER KLICK IST DIE ENTSCHEIDUNG (Tobias 2026-11-29, Matrix gemessen):
+						// bis heute erfuhr der Fluss von einem Chat-Chip nur ueber den
+						// Modellzug. Antwortete das Modell nicht (Bremse, leerer Zug), blieb
+						// der Schritt stehen, obwohl der Chip "Read it from my site" oder
+						// "Skip the channel" ausdruecklich "weiter" sagt. Jetzt geht die Wahl
+						// sofort an den Fluss; der Modellzug liefert nur noch den Text.
+						if ( window.WIFlow && window.WIFlow.choose ) {
+							window.WIFlow.choose( { id: wipWahl, label: label }, { facts: facts } ).then( function ( res ) {
+								// Der Grund steht schon als Zeile (wi:flow-fehler). Die Reihe
+								// bleibt, wo sie ist; kein Neuzeichnen mit altem Stand.
+								if ( ! res || ! res.ok ) { return; }
+								if ( typeof wipRenderFlowHost === 'function' ) { wipRenderFlowHost(); }
+							} ).catch( function () { /* der Fluss ist Zusaetzliches, nie ein Blocker */ } );
+						}
+					}
 					sendChat( label );
 				}
 			} );
 			row.appendChild( b );
 		} );
-		if ( ! row.children.length ) { return; }
+		if ( ! row.children.length ) { return null; }
 		wipChatInsert( row );
 		chatLog.scrollTop = chatLog.scrollHeight;
+		return row;
 	}
 
 	// F3 (Phase 2a, Tobias 2026-10-06): das Modell liefert KEINEN Chip, aber der Relay-Fluss
@@ -4593,24 +5528,80 @@
 	// flachen Chip-Reihe wie renderFlatOptions, nur MIT den Chip-IDs, damit der Klick dem
 	// Server den Schluessel meldet. Darunter EINE dezente Zeile aus wipFlow: der sichtbare
 	// Beleg, dass diese Position vom Server kommt und nicht geraten ist.
-	function renderFlowChips() {
-		var list = wipFlowChipList( wipFlow );
-		if ( ! list.length ) { return false; }
+	/**
+	 * Die Register-Frage in den Verlauf (Befund 05.12.2026). Sie ist eine Assistenten-Zeile,
+	 * die der Host liest, also gehoert sie in `history` — sonst fehlt sie nach einem Neuladen.
+	 * Sie traegt `flow: true`: fuer die Wiederherstellung zaehlt sie, fuer den Modell-Auftrag
+	 * nicht (dort reisen nur echte Chat-Zuege, siehe wipHistoryForRequest).
+	 * Eine wortgleiche Wiederholung direkt davor wird nicht doppelt gespeichert.
+	 */
+	function wipHistoryFlowFrage( text ) {
+		var t = String( text == null ? '' : text ).replace( /\s+/g, ' ' ).trim();
+		if ( ! t ) { return; }
+		var letzte = history.length ? history[ history.length - 1 ] : null;
+		if ( letzte && 'assistant' === letzte.role && String( letzte.content || '' ).replace( /\s+/g, ' ' ).trim() === t ) { return; }
+		history.push( { role: 'assistant', content: t, flow: true } );
+		wipSaveSession();
+	}
+
+	function renderFlowChips( ohneFrage ) {
+		// EIN AKTIONSSCHRITT ZEICHNET SEIN PANEL, KEINE CHIP-REIHE (Tobias 05.12.2026).
+		// Dieselbe Entscheidung wie in wipFlowShouldRender, damit kein Aufrufer daneben
+		// eine zweite Reihe aufmacht.
+		if ( ! wipFlowShouldRender( null, null, wipFlow, false ) ) { return false; }
+		var block = wipFlowChipBlock( wipFlow );
+		if ( ! block ) { return false; }
+		// DIE FRAGE STEHT UEBER IHREN CHIPS (Tobias 2026-12-03). Beides kommt aus demselben
+		// Register-Eintrag (`flow.offen[0]`); ohne Satz gaebe es hier gar keinen Block.
+		// Sie sieht aus wie eine Antwort des Assistenten, weil sie eine Frage an den Host ist.
+		// `ohneFrage` gilt NUR auf dem ersten Screen, wenn die Begruessung den Satz schon
+		// traegt (wipFlowFirstQuestion): dann waere eine zweite Bubble die zweite Frage.
+		if ( ! ohneFrage ) {
+			// DIE FRAGE STEHT SCHON DA, WENN SIE DIE LETZTE BLASE IST (Befund 05.12.2026, nach
+			// dem Neuladen gemessen): der wiederhergestellte Verlauf endet mit genau dieser
+			// Frage, und der Fluss zeichnete sie ein zweites Mal darunter. Verglichen wird der
+			// sichtbare Text, nicht die Quelle: Begruessung, wiederhergestellte Zeile und
+			// Register-Frage sind derselbe Satz.
+			var schonDa = false;
+			try {
+				var blasen = chatLog.querySelectorAll( '.wip-msg--assistant .wip-bubble' );
+				if ( blasen.length ) {
+					var letzteBlase = String( blasen[ blasen.length - 1 ].innerText || '' ).replace( /\s+/g, ' ' ).trim();
+					schonDa = letzteBlase === String( block.frage || '' ).replace( /\s+/g, ' ' ).trim();
+				}
+			} catch ( e ) { /* ohne DOM bleibt es beim Zeichnen */ }
+			if ( ! schonDa ) {
+				var frageRow = addBubble( 'assistant', block.frage );
+				if ( frageRow ) { frageRow.classList.add( 'wip-flow-frage' ); }
+			}
+			// DIE REGISTER-FRAGE GEHOERT IN DEN VERLAUF (Befund 05.12.2026, Bild 2): sie stand
+			// sichtbar im Chat, wurde aber nie gespeichert. Nach F5 begann der Verlauf darum
+			// mit der Antwort des Hosts, und die Frage davor fehlte.
+			wipHistoryFlowFrage( block.frage );
+		}
 		var labels = [];
 		var ids = [];
-		for ( var i = 0; i < list.length; i++ ) {
-			labels.push( list[ i ].label );
-			ids.push( list[ i ].id );
+		for ( var i = 0; i < block.chips.length; i++ ) {
+			labels.push( block.chips[ i ].label );
+			ids.push( block.chips[ i ].id );
 		}
-		renderFlatOptions( labels, ids );
-		var hintText = wipFlowHintText( wipFlow, wipOberflaecheText( 'texte', 'step' ), wipOberflaecheText( 'texte', 'done' ), ( wipOberflaeche && wipOberflaeche.schritte ) ? wipOberflaeche.schritte : {} );
-		if ( hintText ) {
-			var hint = document.createElement( 'div' );
-			hint.className = 'wip-flow-hint';
-			hint.textContent = hintText;
-			wipChatInsert( hint );
-			chatLog.scrollTop = chatLog.scrollHeight;
+		// Die Reihe bekommt eine eigene Marke: so ist im DOM pruefbar, dass JEDE
+		// Register-Reihe ihre Frage direkt darueber hat (kein Chip ohne Frage).
+		var row = renderFlatOptions( labels, ids );
+		if ( row ) {
+			row.classList.add( 'wip-optrow--flow' );
+			// WELCHEM SCHRITT DIESE REIHE GEHOERT (2026-12-04): die Pruefwerkzeuge muessen
+			// alte Reihen im Verlauf von der aktuellen unterscheiden koennen. Ohne die Marke
+			// klickt ein Laeufer die Chips der vorigen Frage (gemessen im Erkunder).
+			row.setAttribute( 'data-flow-step', String( ( wipFlow && wipFlow.jetzt ) || '' ) );
 		}
+		chatLog.scrollTop = chatLog.scrollHeight;
+		// AUF DEM ERSTEN SCREEN STEHT DIE FRAGE GANZ DA (Tobias 2026-12-03, Phase 7): die
+		// Chip-Reihe scrollte den Verlauf ans Ende, und auf dem Handy war die erste Zeile der
+		// Frage oben abgeschnitten. Vor der ersten Antwort gibt es nichts Wichtigere als die
+		// Frage — also steht der Verlauf am Ende oben, nicht unten. Die Schritt-Zeile bleibt
+		// (Entscheidung von Tobias steht aus), sie sitzt unter den Chips.
+		if ( ohneFrage && chatLog ) { chatLog.scrollTop = 0; }
 		return true;
 	}
 
@@ -5417,6 +6408,11 @@
 			var lang  = ( facts && facts.language ) ? String( facts.language ) : '';
 			return s + ' ' + ( ( units[ lang ] != null ) ? units[ lang ] : ( units.en || '' ) );
 		}
+		// EIN ROHER SCHLUESSEL IST KEINE ANZEIGE (Tobias 2026-12-02, live gemessen: in der
+		// Zeile "Wenn du auf Knopfdruck erreichst" stand "list"). Die Registry kennt die Worte.
+		if ( 'enum' === tag && factValues[ key ] && factValues[ key ][ s ] != null ) {
+			return String( factValues[ key ][ s ] );
+		}
 		if ( 'language_code' === tag && /^[a-z]{2,3}([-_][A-Za-z]{2,4})?$/.test( s ) ) {
 			try {
 				return new Intl.DisplayNames( [ wipFactLocale() ], { type: 'language' } ).of( s.replace( /_/, '-' ) );
@@ -5699,6 +6695,117 @@
 		}
 	}
 
+	/**
+	 * ALLE WERTE NEU ZEICHNEN, WENN DIE SPRACHE DA IST (Tobias 2026-12-02, live gemessen).
+	 *
+	 * Datum, Uhrzeit und Dauer werden mit `Intl` in der Gespraechssprache formatiert. Die
+	 * Sprache steht aber erst fest, wenn das Modell sie festgestellt hat — der Termin kam
+	 * vorher und wurde darum englisch gezeichnet ("December 9, 2026", "11:00 AM",
+	 * "60 minutes"), und zwar fuer immer: `updateFacts()` zeichnet eine Zeile nur, wenn sich
+	 * ihr WERT aendert, und der Termin aenderte sich nicht mehr.
+	 */
+	function wipFactRowsRefresh() {
+		var rows = document.querySelectorAll( '.wip-fact-row[data-fact]' );
+		for ( var i = 0; i < rows.length; i++ ) {
+			var key = rows[ i ].getAttribute( 'data-fact' );
+			var val = facts[ key ];
+			if ( typeof val !== 'string' || ! val ) { continue; }
+			var el = rows[ i ].querySelector( '.wip-fact-val' );
+			if ( el ) { el.textContent = wipFactDisplayValue( key, val ); }
+		}
+		wipScheduleLineApply();
+	}
+
+	/**
+	 * EINE TERMIN-ZEILE (Befund B9, Tobias 2026-12-02): "Mi, 9. Dez 2026, 11:00, Europe/Berlin".
+	 *
+	 * Reine Anzeige. Die drei Fakten bleiben getrennt und reisen getrennt weiter — hier wird nur
+	 * zusammengesetzt, was der Gastgeber ohnehin nebeneinander lesen wuerde. Datum und Uhrzeit
+	 * werden ueber dieselbe Sprache formatiert wie die uebrigen Zeilen (wipFactLocale()).
+	 */
+	function wipScheduleLine() {
+		var d  = String( facts.start_date || '' ).replace( /^\s+|\s+$/g, '' );
+		var t  = String( facts.start_time || '' ).replace( /^\s+|\s+$/g, '' );
+		var tz = String( facts.start_timezone || '' ).replace( /^\s+|\s+$/g, '' );
+		if ( ! d && ! t ) { return ''; }
+		var out = [];
+		if ( /^\d{4}-\d{2}-\d{2}$/.test( d ) ) {
+			var dp = d.split( '-' ).map( Number );
+			var dd = new Date( dp[ 0 ], dp[ 1 ] - 1, dp[ 2 ], 12, 0, 0 );
+			if ( ! isNaN( dd.getTime() ) ) {
+				var loc = ( typeof wipFactLocale === 'function' ) ? wipFactLocale() : 'en';
+				var text = '';
+				try {
+					var p = {};
+					new Intl.DateTimeFormat( loc, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' } )
+						.formatToParts( dd ).forEach( function ( x ) { p[ x.type ] = x.value; } );
+					var wd = String( p.weekday || '' ).replace( /\.$/, '' );
+					var mo = String( p.month || '' ).replace( /\.$/, '' );
+					if ( /^de/i.test( loc ) ) {
+						text = wd + ', ' + p.day + '. ' + mo + ' ' + p.year;
+					} else {
+						text = wd + ', ' + mo + ' ' + p.day + ', ' + p.year;
+					}
+				} catch ( e ) { text = d; }
+				out.push( text );
+			} else {
+				out.push( d );
+			}
+		} else if ( d ) {
+			out.push( d );
+		}
+		if ( t ) { out.push( t ); }
+		// Die Kennung, nicht der Staedtename: "Europe/Berlin" sagt eindeutig, welche Sommerzeit
+		// gilt; "Berlin" liesse offen, ob gemeint ist, was der Leser darunter versteht.
+		if ( tz ) { out.push( tz ); }
+		return out.join( ', ' );
+	}
+
+	function wipScheduleLineApply() {
+		var row = document.querySelector( '.wip-fact-row[data-fact="start_date"]' );
+		if ( ! row ) { return; }
+		var line = wipScheduleLine();
+		var valEl = row.querySelector( '.wip-fact-val' );
+		if ( valEl && ! row.querySelector( '.wip-fact-edit-input' ) ) {
+			valEl.textContent = line || '—';
+		}
+		var chk = row.querySelector( '.wip-fact-check' );
+		row.classList.toggle( 'is-set', !! line );
+		if ( chk ) { chk.textContent = line ? '✓' : '○'; }
+	}
+
+	// EINE FAKTEN-ZEILE AUF DEN STAND BRINGEN (Tobias 2026-12-03, auf Staging gemessen).
+	//
+	// updateFacts() sprang bisher aus, sobald der WERT schon dastand. Das ist richtig fuer eine
+	// Modellantwort und falsch fuer alles, was die Fakten vorher schreibt und danach zeichnet
+	// (wipFlowSetztFakten): der Wert stand in `facts` und in der Sitzung, die Zeile zeigte
+	// weiter "—". Diese Stelle zeichnet, was dasteht, und meldet, ob sich etwas geaendert hat —
+	// steht die Zeile schon richtig, bleibt sie ruhig (kein Flackern bei jedem Zug).
+	// WIP-FLOW-ROW-BEGIN
+	function wipFactRowSetzen( key, val ) {
+		var row = document.querySelector( '.wip-fact-row[data-fact="' + key + '"]' );
+		if ( ! row ) { return false; }
+		var anzeige = wipFactDisplayValue( key, val );
+		var wertEl = row.querySelector( '.wip-fact-val' );
+		var stift = row.querySelector( '.wip-fact-check' );
+		if ( row.classList.contains( 'is-set' ) && wertEl && String( wertEl.textContent ) === String( anzeige ) ) {
+			return false;
+		}
+		row.classList.add( 'is-set' );
+		if ( stift ) { stift.textContent = '✓'; }
+		if ( wertEl ) { wertEl.textContent = anzeige; }
+		row.classList.remove( 'wip-flash' );
+		void row.offsetWidth;
+		row.classList.add( 'wip-flash' );
+		// Datum, Uhrzeit und Zeitzone stehen in EINER Zeile (Befund B9): jede Aenderung an
+		// einem der drei zeichnet sie neu, sonst stuende dort die halbe Wahrheit.
+		if ( 'start_date' === key || 'start_time' === key || 'start_timezone' === key ) {
+			wipScheduleLineApply();
+		}
+		return true;
+	}
+	// WIP-FLOW-ROW-END
+
 	function updateFacts( newFacts ) {
 		var changed = false;
 		Object.keys( newFacts || {} ).forEach( function ( key ) {
@@ -5755,6 +6862,9 @@
 						if ( emptyChk ) { emptyChk.textContent = '○'; }
 						if ( emptyVal ) { emptyVal.textContent = '—'; }
 					}
+					if ( 'start_date' === key || 'start_time' === key || 'start_timezone' === key ) {
+						wipScheduleLineApply();
+					}
 				}
 				return;
 			}
@@ -5775,13 +6885,22 @@
 				// NICHT weak: das ist die Webinar-Sprache, wie das Modell sie aus dem Gespraech
 				// festgestellt hat — sie schlaegt die Schreibsprache.
 				wipSetDetectedLanguage( val, 'text', false );
-				if ( facts.language !== langBefore ) { changed = true; }
+				if ( facts.language !== langBefore ) {
+					changed = true;
+					// Datum, Uhrzeit und Dauer haengen an der Sprache: jetzt neu zeichnen.
+					wipFactRowsRefresh();
+				}
 				// Hat der Gastgeber die Sprache selbst gesetzt, laesst die Stelle oben sie in
 				// Ruhe — dann bleibt hier auch die Zeile unberuehrt, statt seine Wahl mit dem
 				// Vorschlag des Modells zu ueberschreiben.
 				return;
 			}
-			if ( facts[ key ] === val ) { return; }
+			if ( facts[ key ] === val ) {
+				// DER WERT STAND SCHON, DIE ZEILE VIELLEICHT NICHT (wipFactRowSetzen): dann
+				// zieht die Zeile hier nach, ohne dass der Wert ein zweites Mal geschrieben wird.
+				if ( wipFactRowSetzen( key, val ) ) { changed = true; }
+				return;
+			}
 			facts[ key ] = val;
 			changed = true;
 			// DIE ADRESSE WIRD NUR EINMAL VERLANGT (Tobias 2026-08-05, Befund 3): "die Adresse
@@ -5790,17 +6909,13 @@
 			// aus dem Gespraech, solange der Gastgeber dort nichts Eigenes stehen hat: was er
 			// selbst tippt, gewinnt immer.
 			if ( 'target_url' === key ) { wipPrefillDomainFields( val ); }
-			var row = document.querySelector( '.wip-fact-row[data-fact="' + key + '"]' );
-			if ( ! row ) { return; }
-			row.classList.add( 'is-set' );
-			row.querySelector( '.wip-fact-check' ).textContent = '✓';
-			row.querySelector( '.wip-fact-val' ).textContent = wipFactDisplayValue( key, val );
-			row.classList.remove( 'wip-flash' );
-			void row.offsetWidth;
-			row.classList.add( 'wip-flash' );
+			wipFactRowSetzen( key, val );
 		} );
 		if ( changed ) { wipRevealSidebar(); }
 		updateCountdown();
+		// DIE TERMIN-ZEILE ZIEHT NACH: kommt der Termin erst nach den Texten, wird die
+		// schon gezeigte Einladung hier neu gezeichnet (ein Ort, keine zweite Anzeige).
+		wipGeneratedTextRefresh();
 		// EINLADUNGSTEXTE v4.1 (Tobias 2026-08-05): die Karte liest nur facts, also reicht ein
 		// Aufruf nach jedem Zug. Die Recherche laeuft daneben weiter und blockiert hier nichts —
 		// sie feuert genau einmal, sobald der Avatar zum ersten Mal steht.
@@ -6302,7 +7417,7 @@
 		}
 		return v;
 	}
-	function wipEditFactField( key, row ) {
+	function wipEditFactField( key, row, editLabel ) {
 		var valEl = row.querySelector( '.wip-fact-val' );
 		if ( ! valEl || row.querySelector( '.wip-fact-edit-input' ) ) { return; } // schon in Bearbeitung.
 		// Dieselbe Sperre wie sendChat() selbst — ohne Zustimmung/Sicherheitscheck darf gar nicht
@@ -6362,7 +7477,11 @@
 			if ( val === currentDisplay ) { valEl.hidden = wasHidden; return; }
 
 			// Sichtbare Chat-Zeile bauen — dieselbe Sprache, die der Host schon eingestellt hat.
-			var label = ( row.querySelector( '.wip-fact-key [data-i18n]' ) || {} ).textContent || key;
+			var labelEl = row.querySelector( '.wip-fact-key [data-i18n]' );
+			var label = labelEl ? labelEl.textContent : key;
+			// Steht der Stift in einer ANDEREN Zeile als sein Feld (Uhrzeit in der Termin-Zeile),
+			// traegt der Stift seine eigene Beschriftung — sonst stuende "Datum geaendert zu: 19:00".
+			if ( editLabel ) { label = editLabel; }
 			var msg = ( '' === val )
 				? ( i18n.fact_edit_cleared_msg || '{field} cleared' ).split( '{field}' ).join( label )
 				: ( i18n.fact_edit_changed_msg || '{field} changed to: {value}' ).split( '{field}' ).join( label ).split( '{value}' ).join( val );
@@ -6390,6 +7509,11 @@
 			valEl.hidden = false;
 			valEl.textContent = '' === val ? '—' : val;
 			row.classList.add( 'wip-fact-pending' );
+			// Die kombinierte Termin-Zeile sofort nachziehen (Befund B9): sonst stuende nach dem
+			// Speichern der Uhrzeit nur "19:00" in der Zeile, ohne Tag und Zeitzone.
+			if ( 'start_date' === key || 'start_time' === key || 'start_timezone' === key ) {
+				wipScheduleLineApply();
+			}
 
 			sendChat( msg, function () {
 				// Nach der Antwort (angenommen oder abgelehnt/nachgefragt): die Zeile ehrlich auf
@@ -6403,6 +7527,9 @@
 				row.classList.toggle( 'is-set', !! real );
 				var chk = row.querySelector( '.wip-fact-check' );
 				if ( chk ) { chk.textContent = real ? '✓' : '○'; }
+				if ( 'start_date' === key || 'start_time' === key || 'start_timezone' === key ) {
+					wipScheduleLineApply();
+				}
 			} );
 		}
 		input.addEventListener( 'keydown', function ( e ) {
@@ -6415,12 +7542,23 @@
 	document.querySelectorAll( '.wip-fact-edit' ).forEach( function ( btn ) {
 		var row = btn.closest( '.wip-fact-row' );
 		if ( ! row ) { return; }
-		var key = row.getAttribute( 'data-fact' );
+		// Der Stift darf ein ANDERES Feld bearbeiten als die Zeile traegt (Befund B9): die
+		// Uhrzeit hat ihren eigenen Stift in der Termin-Zeile, damit Datum, Uhrzeit und Zeitzone
+		// nicht drei Zeilen brauchen. Ohne data-wip-fact gilt wie bisher das Feld der Zeile.
+		var key = btn.getAttribute( 'data-wip-fact' ) || row.getAttribute( 'data-fact' );
 		if ( ! key ) { return; }
 		btn.addEventListener( 'click', function ( e ) {
 			e.preventDefault();
 			e.stopPropagation();
-			wipEditFactField( key, row );
+			// Beschriftung des Feldes, das dieser Stift wirklich bearbeitet (siehe oben). Der
+			// aria-Text lautet "Bearbeiten: Uhrzeit" — fuer den Chat-Satz bleibt nur "Uhrzeit".
+			var own = '';
+			if ( btn.getAttribute( 'data-wip-fact' ) ) {
+				own = String( btn.getAttribute( 'aria-label' ) || '' );
+				var pre = ( i18n && i18n.fact_edit ) ? String( i18n.fact_edit ) : '';
+				if ( pre && 0 === own.indexOf( pre + ':' ) ) { own = own.slice( pre.length + 1 ).replace( /^\s+/, '' ); }
+			}
+			wipEditFactField( key, row, own );
 		} );
 	} );
 
@@ -6553,6 +7691,8 @@
 		// den der Host nie gesagt hat. Alle uebrigen Aufrufer uebergeben kein opts.
 		var wipOpts   = ( opts && 'object' === typeof opts ) ? opts : {};
 		var wipHidden = !! wipOpts.hidden;
+		// Der letzte Zug ist der, auf dessen Antwort handleChatResponse() jetzt wartet.
+		wipLastTurnHidden = wipHidden;
 		// Der gesperrte Nachweis steht VOR der Zustimmung: ein Haekchen zu setzen bringt nichts,
 		// solange von hier gar nichts hinausgeht. Sonst schickte der Riegel den Gastgeber zum
 		// Haekchen, das er laengst gesetzt hat — genau die Sackgasse, die am 13.08. eine halbe
@@ -6581,6 +7721,10 @@
 			return;
 		}
 		setError( '' );
+		// WER SENDET, WILL DEN VERLAUF SEHEN (Tobias 2026-12-03, Phase 7): der erste Screen
+		// steht oben, damit die Frage ganz da ist. Mit dem ersten Zug heftet der Verlauf
+		// wieder an, sonst stuende die eigene Nachricht unter dem Rand.
+		wipChatPinned = true;
 		// GETIPPTE FLUSS-ANTWORTEN (Tobias 2026-09-15): der Router muss VOR
 		// clearInlineChoices()/wipHideAccept() laufen, sonst ist die offene Wahl schon aus dem
 		// DOM und der "Offen"-Check fande nichts. Ein versteckter Bonus-Start-Zug ist nie eine
@@ -6669,12 +7813,21 @@
 		if ( ! wipHidden ) {
 			wipUserRow = addBubble( 'user', text );
 			history.push( { role: 'user', content: text } );
+			// DAS ECHO GIBT DER RELAY (Vertrag 1.3, seit Stufe 1c und 8d): `say` beginnt mit
+			// dem Echo des Registers, fuer JEDES Feld, auch `bonus`. Die Seite zeichnet es
+			// deshalb NICHT mehr selbst — sonst stand die Antwort bei `bonus` zweimal
+			// (Waechterin 05.12.2026, 3 von 3 Bildern). Nur eine Stelle sagt es.
 		}
 		if ( ! fromChip ) {
 			chatInput.value = '';
 			chatInput.style.height = 'auto';
 		}
 		chatSend.disabled = true;
+		// Ein Zug laeuft (Tobias 2026-12-01): der Sender bleibt bedienbar, damit die naechste
+		// Nachricht in die Schlange gehen kann. Die Sperre oben gilt nur fuer den Moment des
+		// Absendens; wipSyncSendButton rechnet sie gleich neu.
+		wipTurnBusy = true;
+		wipSyncSendButton();
 		// SELBST-START AUF "TEXTE BITTE" (THEMA-wi-prompter-fortschritt-ehrlich, 2026-09-08):
 		// Der gemessene Fehlschlag vom 08.09. — der Assistent kündigte die Texte an ("ich
 		// schreibe dir jetzt die Einladungstexte"), die Seite schrieb aber nichts, und erst ein
@@ -6743,19 +7896,32 @@
 		// Tobias 2026-08-05 (Befund 2): welche Werte vom Menschen kommen. Der Server schuetzt sie
 		// beim Merge und schickt die Liste geprueft zurueck.
 		payload.append( 'human_set', JSON.stringify( wipHumanSetToList() ) );
-		// DETERMINISTISCHE FELD-ZUORDNUNG (Tobias 2026-09-10): das offene facts-Feld der letzten
-		// Assistenten-Frage reist mit, damit der Server die Antwort in genau dieses Feld legt, auch
-		// wenn das Modell es im facts-Patch weglisst. Bewusst NICHT hier geleert — die naechste
-		// Antwort setzt wipPendingField neu.
-		// Pruefer-Befund #3 (2026-09-11): ein VERBORGENER Zug ist keine Host-Antwort — er darf
-		// kein offenes Feld fuellen. Sonst landete der interne Trigger-Satz („I am ready …") genau
-		// in dem Fakt, nach dem die letzte Frage fragte. Deshalb hier immer leer.
-		payload.append( 'pending_field', wipHidden ? '' : ( wipPendingField || '' ) );
 		// DER FLUSS (Phase 2a, Tobias 2026-10-06): der Chip-Klick reist mit — wie pending_field
 		// daneben, dasselbe Muster. Der Server rechnet damit den Schritt fort, statt ihn zu
 		// erraten. Ein verborgener Zug ist keine Host-Wahl und meldet darum nichts.
 		payload.append( 'flow_step', wipHidden ? '' : ( wipFlowStep || '' ) );
 		payload.append( 'flow_choice', wipHidden ? '' : ( wipFlowChoice || '' ) );
+		// DIE OFFENEN SCHLUESSEL DES REGISTERS (Tobias 2026-12-03): die Pflichtliste im
+		// Prompt begann immer mit `topic`, waehrend das Register (etwa `ergebnis`) einen
+		// anderen Schritt offen hat — Zeile und Frage nannten verschiedene Schritte. Der
+		// erste offene Eintrag der LETZTEN Fluss-Antwort reist mit; der Server stellt seine
+		// Schluessel vor die festen fuenf. Leer oder fehlend heisst: Liste wie bisher.
+		var wipFlowOffen = ( window.WIFlow && window.WIFlow.state && window.WIFlow.state.flow )
+			? window.WIFlow.state.flow
+			: wipFlow;
+		var wipFlowOffenKeys = ( wipFlowOffen && wipFlowOffen.offen && wipFlowOffen.offen.length
+			&& wipFlowOffen.offen[ 0 ] && wipFlowOffen.offen[ 0 ].keys )
+			? wipFlowOffen.offen[ 0 ].keys
+			: [];
+		payload.append( 'flow_offen', JSON.stringify( wipFlowOffenKeys ) );
+		// WAS DER SCHRITT SCHREIBEN DARF (H5, Architektur 2026-12-04): der Relay liefert die
+		// Liste mit der Position (`flow.schreibt`). Der Server laesst auf einem Zug mit
+		// Chip-Wahl nur diese Schluessel durch. Gemessen: eine Antwort auf `participant_goal`
+		// landete zusaetzlich in `offer`, `opening_hook` und `goal`.
+		var wipFlowSchreibt = ( wipFlowOffen && wipFlowOffen.schreibt && wipFlowOffen.schreibt.length )
+			? wipFlowOffen.schreibt
+			: [];
+		payload.append( 'flow_schreibt', JSON.stringify( wipFlowSchreibt ) );
 		// SIGNALE (Tobias 2026-10-06): was der Browser WEISS und nicht in den Fakten steht.
 		// Ohne sie kann der Relay `texte` nie als erledigt sehen und bleibt dort stehen
 		// (Pruefer-Fund 2). Nur echte Kennzeichen, keine Texte.
@@ -6779,12 +7945,12 @@
 		payload.append( 'flow_session', wipFlowSessionId() );
 		// Vom Host getippte Wege liest der Server selbst aus der Nachricht; ein einmal
 		// gemeldeter Klick gilt genau fuer diesen einen Zug.
+		// FUER DEN FEHLERFALL MERKEN (Tobias 2026-12-03): gleich werden Schritt und Chip
+		// geleert. Ein erneuter Sendeversuch braucht beide wieder, sonst verliert der Fluss
+		// die Wahl dieses Zuges.
+		wipRememberFailedTurn( text, wipFlowStep, wipFlowChoice, wipPendingField );
 		wipFlowStep = '';
 		wipFlowChoice = '';
-		// ZWEI FRAGEN, EIN CHIP (Tobias 2026-09-11): die Zahl der noch offenen Fragen aus der
-		// LETZTEN Assistenten-Antwort. Der Server haelt damit ready auf false, solange die Frage
-		// nicht gestellt/beantwortet ist — ein einzelner Chip-Klick beendet den Zug nicht mehr.
-		payload.append( 'open_questions', String( wipHidden ? 0 : ( wipOpenQuestions || 0 ) ) );
 		// BONUS-INTERVIEW (Tobias 2026-09-11): solange das Interview laeuft, traegt JEDER Zug
 		// dieses Flag — der Server haengt dann den Bonus-Block an den Chat-Zusatz an (nur
 		// diese Seite, nicht Relay/Backend/MCP). Danach wieder leer.
@@ -6821,13 +7987,11 @@
 				String( wipNow.getMonth() + 1 ).padStart( 2, '0' ) + '-' +
 				String( wipNow.getDate() ).padStart( 2, '0' ) );
 		} catch ( e ) {}
-		// Nur die ALLERERSTE Chat-Anfrage dieses Besuchs traegt das Turnstile-Flag/-Token —
-		// Folgeanfragen derselben Unterhaltung werden serverseitig nicht erneut geprueft.
-		if ( ! turnstileFirstCallDone ) {
-			payload.append( 'cf_turnstile_first', '1' );
-			payload.append( 'cf_turnstile_token', turnstileToken || '' );
-			turnstileFirstCallDone = true;
-		}
+		// JEDER ZUG TRAEGT DAS AKTUELLE TOKEN (Tobias 2026-11-28): vorher reiste es nur beim
+		// allerersten Zug mit, danach nie wieder. `cf_turnstile_first` bleibt fuer eine alte,
+		// zwischengespeicherte Seite im Feld, die Torwache entscheidet ohnehin serverseitig.
+		payload.append( 'cf_turnstile_first', '1' );
+		payload.set( 'cf_turnstile_token', turnstileToken || '' );
 
 		// =====================================================================================
 		// Tobias 2026-08-05 — der stille zweite Anlauf.
@@ -6845,7 +8009,23 @@
 		// Hoechstens EINE frische Pruefnummer je Zug — sonst koennten sich Holen und Senden
 		// gegenseitig endlos aufrufen, falls der Server dauerhaft 403 antwortet.
 		var wipNonceRefreshedThisTurn = false;
+		// Genau EIN zweiter Anlauf, wenn die Torwache das Token ablehnt (Tobias 2026-11-28).
+		var wipTurnstileGateRetried = false;
 		function fire( isRetry ) {
+			// OHNE TOKEN ERST EINES HOLEN (Tobias 2026-11-28): hoechstens fuenf Sekunden. Kommt
+			// keines, geht der Zug trotzdem raus — der Server entscheidet, und ein Ausfall bei
+			// Cloudflare blockiert niemanden (wi_prompter_turnstile_verify).
+			if ( turnstileSiteKey && ! turnstileToken && ! turnstileBlocked ) {
+				return turnstileRequestToken( 5000 ).then( function () {
+					return wipFireRequest( isRetry );
+				} );
+			}
+			return wipFireRequest( isRetry );
+		}
+
+		function wipFireRequest( isRetry ) {
+			// Das Token reist mit JEDEM Zug, auch beim stillen zweiten Anlauf (Tobias 2026-11-28).
+			payload.set( 'cf_turnstile_token', turnstileToken || '' );
 			var opts;
 			if ( wipTurnImages.length ) {
 				// BILDER: nur DANN wird die Anfrage mehrteilig. Ohne Bild bleibt unten alles Zeichen
@@ -6895,12 +8075,36 @@
 			// vergeblichen Versuch einzuladen.
 			// =================================================================================
 			var httpStatus = 0;
+			// EINE HAENGENDE ANFRAGE DARF DIE SEITE NICHT SPERREN (Befund 05.12.2026, Browsertest
+			// browser-6): ohne Grenze wartet `fetch` unbegrenzt. Dann bleibt `wipTurnBusy` wahr, die
+			// Warteschlange steht, und der Host liest "Einen Moment ..." fuer immer. Der Relay gibt
+			// nach 90 s auf; der Browser wartet 120 s und meldet dann ehrlich den Fehler. Das ist
+			// eine Notbremse, kein Inhaltsdeckel.
+			var wipChatAbort = ( 'undefined' !== typeof AbortController ) ? new AbortController() : null;
+			var wipChatTimer = null;
+			if ( wipChatAbort ) {
+				opts.signal = wipChatAbort.signal;
+				wipChatTimer = window.setTimeout( function () { wipChatAbort.abort(); }, 120000 );
+			}
 			return fetch( ajaxUrl, opts ).then( function ( r ) {
+				if ( wipChatTimer ) { window.clearTimeout( wipChatTimer ); wipChatTimer = null; }
 				httpStatus = r.status;
 				return r.text();
 			} ).then( function ( raw ) {
 				var data = null;
 				try { data = JSON.parse( raw ); } catch ( eParse ) { data = null; }
+				// TORWACHE ABGELEHNT (Tobias 2026-11-28): das Token war abgelaufen oder schon
+				// verbraucht. Der Server nennt den Grund als Code, damit der Client ihn von
+				// jedem anderen Fehler unterscheiden kann. Ein frisches Token, dann derselbe
+				// Zug GENAU EINMAL erneut. Die Torwache merkt den Besuch dabei selbst.
+				if ( data && data.success === false && data.data && 'turnstile_gate' === data.data.code && ! wipTurnstileGateRetried ) {
+					wipTurnstileGateRetried = true;
+					setError( '' );
+					return turnstileRequestToken( 5000 ).then( function ( fresh ) {
+						if ( ! fresh ) { handleChatResponse( data, isRetry ); return; }
+						return wipFireRequest( isRetry );
+					} );
+				}
 				// E2E-BEFUND (Tobias 2026-09-14): ein HTTP 429 (Host-Rate-Limit auf
 				// wi_prompter_chat) wurde als tote Pruefnummer behandelt, sobald sein Rumpf
 				// kein JSON war — gemessen auf wp.com-Staging, wo der Host ein nicht-JSON-429
@@ -6958,6 +8162,8 @@
 			try { chatInput.style.height = 'auto'; chatInput.style.height = chatInput.scrollHeight + 'px'; } catch ( e ) {}
 			wipSyncSendButton();
 			setError( i18n.nonce_expired || i18n.generic_error );
+			// AUCH HIER EIN KLICK STATT NEU TIPPEN (Tobias 2026-12-03).
+			if ( ! wipHidden ) { wipOfferManualResend( i18n.nonce_expired || i18n.generic_error ); }
 			wipSaveSession();
 			if ( onSettled ) { onSettled( false ); }
 		}
@@ -7014,9 +8220,8 @@
 				// der noch offenen Rueckfragen kommt vom Modell (data.data.questions_left, siehe
 				// Chat-Addendum). Fehlt sie, bleibt der Zaehler "unbekannt" und die Countdown-Zeile
 				// versteckt sich, statt mit einer geratenen Zahl zu luegen (updateCountdown()).
-				wipQuestionsLeft = ( data.data && 'number' === typeof data.data.questions_left )
-					? Math.max( 0, Math.min( 20, data.data.questions_left | 0 ) )
-					: null;
+				// Stufe 8 (05.12.2026): den Zaehler gibt es nicht mehr; die Zeile bleibt verborgen.
+				wipQuestionsLeft = null;
 				// BILDER: der Zug ist durch, die Bilder sind angekommen. Die Vorschau-Adressen
 				// werden freigegeben; die Bilder selbst gehen NICHT noch einmal mit. Was der Agent
 				// darauf gesehen hat, steht ab jetzt in seiner Antwort und damit im Verlauf — genau
@@ -7027,19 +8232,6 @@
 				}
 				addBubble( 'assistant', data.data.say );
 				history.push( { role: 'assistant', content: data.data.say } );
-				// ZIELADRESSE (Tobias 2026-08-05): der Server hat nachgeschaut, was fuer eine Art
-				// Seite unter der genannten Zieladresse liegt, und schickt einen fertigen Satz mit
-				// (wi_prompter_check_target_url()). Er steht als eigene Zeile unter der Antwort -
-				// KEIN Eingabefeld, kein Bedienelement: Tobias hat ein zweites Feld ausdruecklich
-				// abgelehnt ("also Statt feld bitte im chat um zu pruefen").
-				//
-				// Bewusst NICHT in den Verlauf (history) geschoben: der Satz kommt von der Seite,
-				// nicht vom Modell. Stuende er im Verlauf, wuerde das Modell ihn beim naechsten Zug
-				// fuer seine eigene Aussage halten und weitererzaehlen - obwohl es die Adresse nie
-				// gesehen hat (siehe WAS DORT STEHT, WEISST DU NICHT im Systemtext).
-				if ( data.data.target_check ) {
-					addBubble( 'assistant', data.data.target_check );
-				}
 				// TERMIN (Tobias 2026-08-05, Befund 2): dieselbe Bauart wie die Zeile darueber und
 				// aus demselben Grund — der Server hat den Wert eben selbst zerlegt und weiss, WAS
 				// fehlt. Bewusst NICHT in den Verlauf (history): der Satz kommt von der Seite, nicht
@@ -7080,11 +8272,10 @@
 				// sichtbar wird; sonst bleibt alles wie es war (kein halber Zustand) und der
 				// Weiter-Knopf nach dem Gold bleibt der Weg, wie bisher.
 				if ( data.data.open_handoff && ! wipConnectStarted && wipGoldFired && ! wipBonusActive ) {
-					// THEMA B (2026-09-09): statt der statischen Tafel startet der gefuehrte
-					// Chat-Dialog. Nur nach dem Gold (wipGoldFired) — vorher gibt es noch
-					// nichts zu verbinden, und der Dialog kaeme mitten ins Gespraech.
+					// BLOCK 2b (Tobias 2026-12-01): die Uebergabe stellt ihre EINE Frage selbst.
+					// Der fruehere gefuehrte Dialog mit drei Achsen wird hier nicht mehr gestartet.
 					wipHandoffOpened = true;
-					wipConnectStart();
+					wipHandoffSectionOpen();
 				}
 				// KULTUR (Tobias 2026-09-11): hat das Modell in DIESER Antwort selbst eine Frage
 				// gestellt (Fragezeichen am Ende oder Chips/ask), dann stellt die Seite ihre
@@ -7100,15 +8291,30 @@
 				// Zug ihre Kultur-Frage stellt.
 				wipCultureAskedJustNow = false;
 				updateFacts( data.data.facts );
+				// DEN FLUSS AUS DEN FAKTEN NACHZIEHEN (Tobias 2026-11-29, live gemessen): der
+				// Zug hat gerade testimonial_line, opening_hook und usp gesetzt. Ohne diese
+				// Meldung erfuhr der Fluss davon nichts, weil er nur Klicks kennt; "Der Grund
+				// zu kommen" blieb offen, obwohl alle drei Antworten da waren, und der Host
+				// zeigte weiter denselben Schritt. sync() schickt dieselben Fakten an dieselbe
+				// Quelle und adoptiert Position und fertig-Liste. Der Host zeichnet danach neu.
+				if ( window.WIFlow && window.WIFlow.sync ) {
+					// Die Signale mitgeben, die die Seite sicher weiss: ohne `texts_ready` rechnet
+					// der Relay "Texte" wieder offen und die Position faellt zurueck.
+					var wipSyncSignale = {};
+					if ( lastContent ) { wipSyncSignale.texts_ready = true; }
+					window.WIFlow.sync( facts, wipSyncSignale ).then( function () {
+						if ( typeof wipRenderFlowHost === 'function' ) { wipRenderFlowHost(); }
+					} ).catch( function () { /* der Fluss ist Zusaetzliches, nie ein Blocker */ } );
+				}
 				// DETERMINISTISCHE FELD-ZUORDNUNG (Tobias 2026-09-10): der Server sagt, nach
 				// welchem facts-Feld die aktuelle Frage fragt (data.data.ask_field). Der Browser
 				// merkt es sich bis zum naechsten Zug und schickt es dann als pending_field mit.
 				// FIX #1: hat die Seite in diesem Zug selbst die Kultur-Frage gestellt, gewinnt
 				// 'culture' — sonst ueberschrieb das (leere) ask_field des Modells die Zuordnung,
 				// und die Antwort des Hosts landete in keinem Feld (live gemessen: inert).
-				wipPendingField = wipCultureAskedJustNow
-					? 'culture'
-					: ( ( data.data.ask_field && typeof data.data.ask_field === 'string' ) ? data.data.ask_field : '' );
+				// Stufe 8 (05.12.2026): `ask_field` gibt es nicht mehr. Nur die Kultur-Frage
+				// der Seite selbst setzt noch einen Merker.
+				wipPendingField = wipCultureAskedJustNow ? 'culture' : '';
 				// BONUS-INTERVIEW (Tobias 2026-09-11): solange das Interview laeuft, ist jede
 				// Antwort des Modells Teil davon. Der Server meldet mit bonus_done, dass alle
 				// drei Fragen durch sind — dann erscheint der Weiter-Knopf (starter/stream)
@@ -7135,6 +8341,16 @@
 				// die Fluss-Zeile, die Fakten-Labels rechts und die Kopf-Labels der Leiste aus
 				// derselben Quelle wie sprache.host in EINE Sprache setzt.
 				wipApplyOberflaeche();
+				// DIE SPRACHE DES GESPRAECHS GILT AUCH FUER DEN FLUSS (Tobias 2026-11-29, live
+				// gemessen): beim ersten Aufbau stand die Seiten-Sprache im Fluss, also "Step:
+				// The reason to come" mit "Skip this", waehrend das Gespraech deutsch lief. Erst
+				// nach F5 war es deutsch. Jetzt sagt der Chat dem Fluss die Gespraechssprache,
+				// sobald er sie kennt, und der Stand kommt in dieser Sprache neu.
+				if ( wipSprache && wipSprache.host && window.WIFlow && window.WIFlow.setLocale ) {
+					window.WIFlow.setLocale( wipSprache.host ).then( function ( gewechselt ) {
+						if ( gewechselt ) { wipRenderFlowHost(); }
+					} );
+				}
 				// SPRACHE AUS DEM FLUSS (Phase 2a, F1) — PRUEFER-BEFUND (2026-10-06): hier
 				// stand `wipSprache.host`, und das war falsch. `sprache.host` ist die
 				// GESPRAECHSSPRACHE (host_pick > erkannt > browser > en); `facts.language`
@@ -7168,11 +8384,23 @@
 					// F3: das Modell liefert KEINEN Chip, aber der Relay-Fluss kennt den
 					// naechsten Schritt. Dann zeigt die Seite den Fluss — mit den Chip-IDs,
 					// damit der Klick dem Server den SCHLUESSEL meldet, nicht nur das Label.
-					renderFlowChips();
+					// NACH DEN TEXTEN FUEHRT DER HOST (Tobias 2026-11-29): dort steht die
+					// Reihe schon, und die Chat-Reihe daneben war die zweite und dritte gleiche
+					// Reihe im Bild. Eine Quelle, ein Zeichner.
+					if ( ! ( wipFlow && wipFlowStepInHost( wipFlow.jetzt ) ) ) {
+						renderFlowChips();
+					}
 					lastAsk = null;
 					// Bewusst NICHT als lastOptions sichern: das sind Fluss-Chips, keine
 					// Modell-Chips — der Restore soll sie nicht ohne IDs nachbauen.
 					lastOptions = null;
+				} else if ( wipFlow && wipFlowStepInHost( wipFlow.jetzt ) ) {
+					// EINS NACH DEM ANDEREN (Tobias 2026-11-29): auf einem Host-Schritt traegt der
+					// Host die eine Reihe. Die Modell-Chips daneben waren das zweite Thema, das
+					// gleichzeitig offen stand ("oben mail chips und unten mail chips"). Sie
+					// kommen beim naechsten Schritt wieder, wenn der Host sie nicht mehr fuehrt.
+					lastOptions = null;
+					lastAsk = null;
 				} else {
 					renderFlatOptions( data.data.options || [] );
 					lastOptions = data.data.options || [];
@@ -7194,9 +8422,8 @@
 				// dieses Zugs (eine echte ask-Gruppe ist nie offen). Der Wert reist beim naechsten
 				// Zug mit; solange > 0, kann kein einzelner Chip-Klick als "alles beantwortet"
 				// durchgehen (der Server haelt ready dann selbst auf false).
-				wipOpenQuestions = ( data.data && 'number' === typeof data.data.open_questions )
-					? Math.max( 0, Math.min( 20, data.data.open_questions | 0 ) )
-					: 0;
+				// Stufe 8 (05.12.2026): `open_questions` gibt es nicht mehr.
+				wipOpenQuestions = 0;
 				turnCount++;
 				funnelStage = data.data.ready ? 'facts_ready' : 'chatting';
 				// THEMA-eine-frage-zur-zeit (2026-09-09): der "fertig mit Fragen"-Zustand wird
@@ -7229,6 +8456,9 @@
 				// von Hand gewaehlte Stufe unberuehrt.
 				if ( wipBonusStarted && typeof wipBonusMaybeReachTop === 'function' ) { wipBonusMaybeReachTop(); }
 				wipSaveSession();
+				// DEN ROTEN FADEN NACHZIEHEN (Tobias 2026-11-28): steht der Fluss jetzt auf
+				// Texten oder spaeter, zeigt der Host den naechsten Schritt samt Chips.
+				wipRenderFlowHost();
 				// SELBST-START NACH DER LETZTEN ANTWORT (THEMA-wi-prompter-fortschritt-ehrlich):
 				// Hat das Modell dem Gastgeber in DIESEM Zug keine weitere Frage gestellt (keine
 				// options, kein ask), fragt die Seite jetzt die Sorte als Chat-Chips (ALLES IN DEN
@@ -7342,7 +8572,7 @@
 				// weak: 'ui_language' ist die Sprache, in der er TIPPT — nicht die des Webinars.
 				// Wer auf Deutsch "mach es auf Englisch" schreibt, meint Englisch. Darum fuellt
 				// dieses Signal nur eine Luecke und ueberschreibt nie, was im Gespraech feststeht.
-				if ( data.data.ui_language ) {
+				if ( data.data.ui_language && ! wipLastTurnHidden ) {
 					wipSetDetectedLanguage( data.data.ui_language, 'text', true );
 					if ( ! uiLangExplicit && data.data.ui_language !== uiLocale ) {
 						// DER LETZTE GRIFF NACH DEM SPRACHPACKET (Tobias 2026-10-06, live gemessen):
@@ -7356,7 +8586,14 @@
 					}
 				}
 			} else {
-				setError( ( data && data.data && data.data.message ) ? data.data.message : i18n.generic_error );
+				var wipRelayGrund = ( data && data.data && data.data.message ) ? data.data.message : i18n.generic_error;
+				// Der Relay antwortet englisch. Ein Kontingent- oder Taktfehler ist aber eine
+				// feste Meldung, kein Inhalt: sie kommt in der Sprache des Hosts (2026-12-04
+				// im Laeufer gemessen, "There are too many requests ..." auf deutscher Seite).
+				if ( data && data.data && /too many requests|quota/i.test( String( data.data.code || '' ) + ' ' + wipRelayGrund ) ) {
+					wipRelayGrund = i18n.rate_limited_error || wipRelayGrund;
+				}
+				setError( wipRelayGrund );
 				// PRUEFER-BEFUND 05.08. — DER DRITTE AUSGANG, der bis eben nichts zurueckgab.
 				//
 				// Hier landen Relay-Zeitueberschreitung, quota_exceeded, 429 und 413. Der Gastgeber
@@ -7365,6 +8602,22 @@
 				// bezahlt. Sein Text steht in diesem Fall noch im Verlauf, seine Bilder muessen also
 				// zurueck in die Leiste, damit der naechste Versuch sie wieder mitnimmt.
 				wipRestoreTurnImages();
+				// EIN KLICK, KEIN NEUES TIPPEN (Tobias 2026-12-03, Phase 5): der Zug ist
+				// gescheitert, nicht der Satz des Hosts. Seine Sprechblase und der Verlaufs-
+				// eintrag gehen zurueck (sonst stuende die Nachricht nach dem erneuten Senden
+				// doppelt da), sein Text steht im Feld, und daneben liegt der Knopf, der
+				// GENAU diesen Zug noch einmal schickt — mit seinem Schritt und seinem Chip.
+				if ( ! wipHidden ) {
+					if ( wipUserRow && wipUserRow.parentNode ) {
+						wipUserRow.parentNode.removeChild( wipUserRow );
+					}
+					if ( history.length && 'user' === history[ history.length - 1 ].role ) {
+						history.pop();
+					}
+					wipRestoreTurnText();
+					try { chatInput.style.height = 'auto'; chatInput.style.height = chatInput.scrollHeight + 'px'; } catch ( e ) {}
+					wipOfferManualResend( wipRelayGrund );
+				}
 			}
 			// Fassungswechsel waehrend des Gespraechs (Tobias 2026-08-05). Kostet keine eigene
 			// Anfrage: die Fassung des Servers reist in jeder Chat-Antwort mit.
@@ -7396,6 +8649,11 @@
 				}
 				wipSaveSession();
 			}
+			// EIN KLICK STATT NEU TIPPEN (Phase 5, Tobias 2026-12-03): ein Netzfehler ist
+			// derselbe Fall wie ein Relay-Fehler. Der Zug liegt in `wipFailedTurn` (Text,
+			// Schritt, Chip), also bietet die Fehlerzeile denselben Knopf an. Ohne ihn stand
+			// die Fehlerzeile da und der Host musste seinen Satz neu tippen.
+			if ( ! wipHidden ) { wipOfferManualResend( i18n.connection_error ); }
 			wipSyncSendButton();
 			if ( onSettled ) { onSettled( false ); }
 		} );
@@ -7495,17 +8753,16 @@
 	function wipResumeAfterText() {
 		if ( wipGenerating ) { return false; }
 		if ( ! lastContent ) { return false; }
-		// Steht die Wahl schon im Chat, ist der Fluss bereits offen — nichts tun.
-		if ( chatLog && chatLog.querySelector( '.wip-more-texts' ) ) { return false; }
-		// Ist der Host schon weiter (Bonus-Interview laeuft, Verbinden laeuft), nicht stoeren.
-		if ( wipBonusActive || wipConnectStarted ) { return false; }
-		// Und wenn ein Weg schon gewaehlt wurde, gehoert der naechste Schritt diesem Weg.
-		if ( 'web' === wipMoreTextsPath || 'email' === wipMoreTextsPath ) { return false; }
+		// Ist der Host schon weiter (Grund zu kommen laeuft, Verbinden laeuft), nicht stoeren.
+		if ( wipBonusActive || wipBonusDone || wipConnectStarted ) { return false; }
 		// Kurze Sorten (starter/stream) haben ihre eigene Freigabe-Runde („Passt das?").
 		// Steht die noch, ist DAS der offene Punkt — kein zweites Fenster daneben.
 		var acceptRow = document.getElementById( 'wip_accept' );
 		if ( acceptRow && acceptRow.offsetParent !== null ) { return false; }
-		wipAskMoreTextsQuestion();
+		// Tobias 2026-11-28: der naechste Schritt ist "Der Grund zu kommen", nicht die
+		// Drei-Wege-Wahl "Noch ein Text?". wipAfterTexts meldet die Texte an den Fluss und
+		// startet die drei Fragen im Chat.
+		wipAfterTexts();
 		return true;
 	}
 
@@ -7528,11 +8785,6 @@
 		// mehr offen in dieser Antwort". Fehlt es, ist nie "fertig" — auch nicht, wenn Thema
 		// und Zielgruppe schon stehen (die gemessene Doppelfrage kam genau so zustande).
 		if ( data.data.ready !== true ) { return false; }
-		// ZWEI FRAGEN, EIN CHIP (Tobias 2026-09-11): der Server zaehlt offene Fragen mit. Bleibt
-		// eine offen (2+ Fragen mit nur flachen Chips), ist der Zug nie "fertig" — auch wenn das
-		// Modell ready behauptet. Der Server setzt ready dafuer selbst auf false; das hier ist
-		// die zweite Sicherung im Browser.
-		if ( 'number' === typeof data.data.open_questions && data.data.open_questions > 0 ) { return false; }
 		// Defensive Gegenprobe: Chips in derselben Antwort waeren eine offene Frage.
 		if ( data.data.options && data.data.options.length ) { return false; }
 		if ( data.data.ask && data.data.ask.groups && data.data.ask.groups.length ) { return false; }
@@ -7551,7 +8803,6 @@
 	// Ende, keine offene Frage vom Vorzug. Ein Frage-Zug startet also weiterhin nicht.
 	function wipCustomReady( data ) {
 		if ( ! data || ! data.data ) { return false; }
-		if ( 'number' === typeof data.data.open_questions && data.data.open_questions > 0 ) { return false; }
 		if ( data.data.options && data.data.options.length ) { return false; }
 		if ( data.data.ask && data.data.ask.groups && data.data.ask.groups.length ) { return false; }
 		var say = String( data.data.say || '' ).trim();
@@ -7622,6 +8873,432 @@
 		wipSaveSession();
 	}
 
+	/**
+	 * Nach dem fertigen Text geht es WEITER, nicht zurueck (Tobias 2026-11-28).
+	 *
+	 * Bis heute stand hier die Drei-Wege-Wahl "Noch ein Text? / per E-Mail / weiter zur
+	 * Webseite" — ein Angebot aufzuhoeren ("du kannst es machen, musst es aber nicht").
+	 * Jetzt meldet die Seite dem Fluss, dass die Texte stehen, und startet den naechsten
+	 * Schritt: "Der Grund zu kommen" stellt seine drei Fragen im Chat, eine nach der
+	 * anderen, wie die Fragen davor. Die zwei Auswege (ueberspringen, spaeter) sind Chips
+	 * des Flusses, kein Satz im Gespraech.
+	 */
+	function wipAfterTexts() {
+		// DIE MAIL-ZEILE KOMMT HINTER DEN TERMIN (Tobias 2026-12-03): seit dem Register-Umbau
+		// steht der Fluss nach den Texten auf `termin`, nicht mehr auf `bonus`. Die Sektion
+		// oeffnet deshalb NICHT hier, sondern beim Eintritt in `bonus` (wi:flow-Listener):
+		// erst fragt der Chat den Termin, dann kommt die Mail.
+		//
+		// Eine neue Text-Runde hebt die alte Entscheidung auf: wer „Text ändern" nimmt, erneut
+		// textet und erneut den Termin beantwortet, bekommt die Zeile wieder angeboten. Steht
+		// die Sektion gerade offen, bleibt sie offen (kein zweiter Aufschlag im selben Zug).
+		if ( 'offen' !== wipTextSection ) { wipTextSection = ''; }
+		// Der Fluss zieht den Schritt nach (texte -> termin) und zeichnet seine Chips.
+		wipFlowContinue( 'texts_ready' );
+	}
+
+	/* =====================================================================================
+	 * SEKTIONEN (Tobias 2026-11-29, Variante A) — EINE Sektion sichtbar, die vorige als Zeile.
+	 *
+	 * Warum hier und nicht je Block: bisher setzte jeder Block seine Sichtbarkeit selbst
+	 * (wipFireGold, wipShowConnectIntro, wipReleaseEmailStep). Deshalb standen am Ende fuenf
+	 * Dinge gleichzeitig offen, und nichts blendete je wieder aus. Jetzt entscheidet diese
+	 * EINE Stelle, was offen ist; die Bloecke werden nur noch geoeffnet, nie selbst verwaltet.
+	 *
+	 * Die POSITION bleibt beim Relay (`flow.jetzt`). Die Sektion ist eine Seiten-Sache, weil
+	 * die Mail laut Entscheidung nur die Text-Sektion schliesst und den Fluss nicht
+	 * weiterzieht — und weil `texte.fertig_wenn` fuer alle vier Tueren gilt, die Mail aber nur
+	 * der Prompter hat. Kein Register-Umbau, keine Sonderregel je Tuer.
+	 * ===================================================================================== */
+	var wipTextSection = '';   // '' = noch nicht erreicht, 'offen', 'zu'
+	// Welchen Schritt hat der Client zuletzt gemeldet? Am `bonus` oeffnet die Text-Sektion nur
+	// beim Eintritt, nicht bei jedem `wi:flow`-Tick (Tobias 2026-12-03).
+	var wipFlowLetzterSchritt = '';
+
+	function wipSectionName( id ) {
+		if ( wipOberflaeche && wipOberflaeche.schritte && wipOberflaeche.schritte[ id ] ) {
+			return String( wipOberflaeche.schritte[ id ] );
+		}
+		return { texte: 'Texte', bonus: 'Der Grund zu kommen', uebertragen: 'Übertragen', verbinden: 'Verbinden' }[ id ] || id;
+	}
+
+	/** Die zugeklappte Zeile bauen (idempotent). */
+	/**
+	 * WAS AUFGESCHOBEN IST, STEHT IN DER FAKTENLEISTE (Tobias 2026-12-01).
+	 *
+	 * Quelle ist `flow.spaeter` aus dem Relay. Jede Zeile nennt den Schritt beim Namen und
+	 * bietet "Jetzt": das ist keine Chip-Wahl, sondern eine Positions-Wahl (WIFlow.zurueck),
+	 * damit der Schritt aus der Aufschub-Liste faellt und der Zeiger dort stehen bleibt.
+	 * Der Chat bekommt dafuer KEIN neues Element, die Notiz gehoert in die Seitenleiste.
+	 */
+	function wipSpaeterRender() {
+		var box = document.getElementById( 'wip_spaeter_box' );
+		var list = document.getElementById( 'wip_spaeter_list' );
+		if ( ! box || ! list ) { return; }
+		// DIE UEBERSCHRIFT SPRICHT DIE SPRACHE DES GESPRAECHS (Tobias 2026-12-02, live
+		// gemessen): der Seitencache liefert die Seite englisch, die Ueberschrift stand
+		// deshalb als "Still open" ueber einer deutschen Liste. Sie hat kein data-i18n,
+		// also setzt sie diese Stelle aus dem geladenen Sprachpaket.
+		var titel = box.querySelector( '.wip-spaeter-title' );
+		if ( titel && i18n.spaeter_titel ) { titel.textContent = String( i18n.spaeter_titel ); }
+		// DER EIGENE STAND GEWINNT (Tobias 2026-12-03): die Annahme laeuft VOR dem Client,
+		// darum ist `wipFlow` hier schon der neue Stand — der Client kann noch den alten halten.
+		var flow = wipFlow || ( ( window.WIFlow && window.WIFlow.state ) ? window.WIFlow.state.flow : null );
+		var ids = ( flow && Array.isArray( flow.spaeter ) ) ? flow.spaeter : [];
+		list.innerHTML = '';
+		if ( ! ids.length ) { box.hidden = true; return; }
+		var namen = ( wipOberflaeche && wipOberflaeche.schritte ) ? wipOberflaeche.schritte : null;
+		ids.forEach( function ( id ) {
+			var row = document.createElement( 'div' );
+			row.className = 'wip-spaeter-row';
+			var name = document.createElement( 'b' );
+			name.textContent = ( namen && namen[ id ] ) ? String( namen[ id ] ) : String( id );
+			var jetzt = document.createElement( 'button' );
+			jetzt.type = 'button';
+			jetzt.textContent = i18n.spaeter_jetzt || 'Now';
+			jetzt.addEventListener( 'click', function () {
+				if ( ! window.WIFlow || ! window.WIFlow.zurueck ) { return; }
+				jetzt.disabled = true;
+				// EINMAL WIEDERHOLEN (Tobias 2026-12-01, gemessen): der Klick kam in die
+				// Fluss-Bremse (429) und tat dann still nichts, der Eintrag blieb stehen.
+				// Jetzt: ein zweiter Anlauf nach einer Sekunde, danach ehrlich wieder frei.
+				var versuch = function ( nr ) {
+					window.WIFlow.zurueck( id, { facts: facts } ).then( function ( res ) {
+						if ( res && res.ok === false && nr < 2 ) {
+							window.setTimeout( function () { versuch( nr + 1 ); }, 1200 );
+							return;
+						}
+						wipSpaeterRender();
+						wipRenderFlowHost();
+						wipSaveSession();
+					} ).catch( function () {
+						if ( nr < 2 ) { window.setTimeout( function () { versuch( nr + 1 ); }, 1200 ); return; }
+						jetzt.disabled = false;
+					} );
+				};
+				versuch( 1 );
+			} );
+			row.appendChild( name );
+			row.appendChild( jetzt );
+			list.appendChild( row );
+		} );
+		box.hidden = false;
+	}
+
+	function wipSectionLine( id ) {
+		var el = document.getElementById( 'wip_sec_line_' + id );
+		if ( ! el ) {
+			el = document.createElement( 'div' );
+			el.className = 'wip-sec-line';
+			el.id = 'wip_sec_line_' + id;
+		}
+		el.textContent = '';
+		var tick = document.createElement( 'span' );
+		tick.className = 'wip-sec-tick';
+		tick.textContent = '✓';
+		var name = document.createElement( 'b' );
+		name.textContent = wipSectionName( id );
+		var rest = document.createElement( 'span' );
+		var doneWord = wipOberflaecheText( 'texte', 'done' ) || 'fertig';
+		// AUFGESCHOBEN IST NICHT FERTIG (Tobias 2026-12-01): dann steht dort ein offener
+		// Kreis und KEIN Wort, das "fertig" behauptet.
+		var flowJetzt = ( window.WIFlow && window.WIFlow.state ) ? window.WIFlow.state.flow : ( wipFlow || null );
+		var istSpaeter = !!( flowJetzt && Array.isArray( flowJetzt.spaeter ) && flowJetzt.spaeter.indexOf( id ) !== -1 );
+		if ( istSpaeter ) { tick.textContent = '◷'; }
+		rest.textContent = istSpaeter ? '' : ( ' · ' + doneWord );
+		el.appendChild( tick );
+		el.appendChild( document.createTextNode( ' ' ) );
+		el.appendChild( name );
+		el.appendChild( rest );
+		return el;
+	}
+
+	/** Die Zeile an die Stelle setzen, an der der Block stand (sonst ans Ende des Verlaufs). */
+	function wipSectionLinePlace( id ) {
+		var line = wipSectionLine( id );
+		if ( line.parentNode === chatLog ) { return; }
+		var row = document.getElementById( 'wip_email_row' );
+		if ( row && row.parentNode === chatLog ) {
+			chatLog.insertBefore( line, row.nextSibling );
+		} else if ( wipGenerateEl && wipGenerateEl.parentNode === chatLog ) {
+			chatLog.insertBefore( line, wipGenerateEl );
+		} else {
+			chatLog.appendChild( line );
+		}
+	}
+
+	/** Text-Sektion oeffnen: die E-Mail-Zeile erscheint an ihrer Stelle im Verlauf. */
+	function wipTextSectionOpen() {
+		wipTextSection = 'offen';
+		var old = document.getElementById( 'wip_sec_line_texte' );
+		if ( old && old.parentNode ) { old.parentNode.removeChild( old ); }
+		var row = document.getElementById( 'wip_email_row' );
+		if ( row ) {
+			row.style.display = 'flex';
+			wipReleaseStep( row );
+			if ( row.scrollIntoView ) {
+				try { row.scrollIntoView( { behavior: 'smooth', block: 'nearest' } ); } catch ( e ) { row.scrollIntoView(); }
+			}
+		}
+		wipSaveSession();
+	}
+
+	/**
+	 * Text-Sektion schliessen: Zeile statt Block, und JETZT erst Gold + die drei Fragen.
+	 * Wird vom erfolgreichen Versand gerufen und vom Weg „Ohne Mail".
+	 *
+	 * @param {boolean} [ohneBonus] Nur fuer den Testhaken (?wipdebug=1): die Sektion schliessen,
+	 *                              ohne das Interview zu starten. Im Betrieb nie gesetzt.
+	 */
+	function wipTextSectionClose( ohneBonus ) {
+		if ( 'zu' === wipTextSection ) { return; }
+		wipTextSection = 'zu';
+		wipSectionLinePlace( 'texte' );
+		var row = document.getElementById( 'wip_email_row' );
+		if ( row ) { row.style.display = 'none'; }
+		wipSaveSession();
+		wipFireGold();
+		// „Soll auch der Rest nach dir klingen?" gehoert VOR die drei Fragen (Tobias
+		// 2026-11-29): der Satz laedt zur Vertiefung ein, die Fragen sind die Vertiefung.
+		if ( typeof wipRevealTransfer === 'function' ) { wipRevealTransfer(); }
+		if ( ! ohneBonus && typeof wipBonusReveal === 'function' ) { wipBonusReveal(); }
+	}
+
+	/** Nach einem Neuladen: die Sektion steht so, wie der Host sie verlassen hat. */
+	function wipTextSectionRestore( zustand ) {
+		if ( 'offen' === zustand ) {
+			wipTextSectionOpen();
+			return;
+		}
+		if ( 'zu' === zustand ) {
+			wipTextSection = 'zu';
+			wipSectionLinePlace( 'texte' );
+			var row = document.getElementById( 'wip_email_row' );
+			if ( row ) { row.style.display = 'none'; }
+		}
+	}
+
+	/* =====================================================================================
+	 * BLOCK 2b (Tobias 2026-12-01): der Abschluss der Inhalte und die Uebergabe mit EINER Frage.
+	 *
+	 * Bis heute blieben nach der dritten Vertiefungsfrage Gold und die drei Fragen offen
+	 * stehen, und der technische Schritt stellte drei Achsen nacheinander (WordPress da?
+	 * WebinarIgnition installiert? welche Adresse?). Jetzt gilt dieselbe Regel wie bei der
+	 * Text-Sektion: EINE Sektion ist offen.
+	 *
+	 *   A) Gold klappt auf die Zeile „Der Grund zu kommen · fertig", darunter steht EINE
+	 *      Abschlusszeile, dann oeffnet sich die Uebergabe.
+	 *   B) Die Uebergabe fragt einmal: „Wo soll dein Webinar stehen?" mit drei Antworten.
+	 *      Karten und Adressfeld erscheinen erst nach der Antwort, die sie braucht.
+	 *
+	 * Die POSITION bleibt beim Relay. `handoff_shown` meldet die Seite in dem Moment, in dem
+	 * der Host die Uebergabe wirklich beginnt (Weg WordPress) — genau das Ereignis, mit dem
+	 * `uebertragen` im Register fertig ist. Den Weg „Spaeter" meldet die Seite als Chip-Wahl,
+	 * damit der Fluss auf `fertig` geht und nicht auf demselben Schritt stehen bleibt.
+	 * ===================================================================================== */
+	var wipHandoffSection = '';   // '' = noch nicht erreicht, 'offen', 'zu'
+	var wipBonusSection = '';     // dasselbe fuer „Der Grund zu kommen"
+	var wipAbschlussShown = false;
+
+	/** Die Abschlusszeile („Der Inhalt steht. Jetzt der Ort.") — hoechstens einmal. */
+	function wipAbschlussShow( nachEl ) {
+		if ( wipAbschlussShown ) { return; }
+		var text = i18n.abschluss || '';
+		if ( ! text ) { return; }
+		wipAbschlussShown = true;
+		var el = document.createElement( 'div' );
+		el.className = 'wip-abschluss';
+		el.id = 'wip_abschluss';
+		el.textContent = text;
+		if ( nachEl && nachEl.parentNode === chatLog ) {
+			if ( nachEl.nextSibling ) { chatLog.insertBefore( el, nachEl.nextSibling ); }
+			else { chatLog.appendChild( el ); }
+		} else {
+			wipChatInsert( el );
+		}
+	}
+
+	/** A: Gold auf eine Zeile, die Abschlusszeile, dann die Uebergabe oeffnen. */
+	function wipBonusSectionClose() {
+		if ( 'zu' === wipBonusSection ) { return; }
+		wipBonusSection = 'zu';
+		// Die Zeile gehoert ANS ENDE, nicht an den Platz des Gold-Blocks: das Gold stand VOR den
+		// drei Fragen, die Zeile „fertig" aber erst danach (Tobias 2026-12-01, im Bild gemessen).
+		var line = wipSectionLine( 'bonus' );
+		wipChatInsert( line );
+		if ( goldWrap ) { goldWrap.style.display = 'none'; }
+		wipAbschlussShow( line );
+		wipSaveSession();
+		wipHandoffSectionOpen();
+	}
+
+	/**
+	 * Die Beschriftung des dritten Wegs. Sie steht NICHT als neuer Text im Plugin: das Register
+	 * fuehrt sie am Schritt `uebertragen` bereits in 23 Sprachen (Chip `spaeter`). Ein eigener
+	 * Schluessel waere eine zweite Quelle und in 22 Sprachen zunaechst englisch.
+	 */
+	function wipHandoffLaterLabel() {
+		var flow = ( window.WIFlow && window.WIFlow.state ) ? window.WIFlow.state.flow : ( wipFlow || null );
+		var chips = ( flow && flow.chips ) ? flow.chips : null;
+		if ( chips ) {
+			for ( var i = 0; i < chips.length; i++ ) {
+				if ( chips[ i ] && 'spaeter' === chips[ i ].id && chips[ i ].label ) {
+					return String( chips[ i ].label );
+				}
+			}
+		}
+		return i18n.uebertrag_spaeter || 'Transfer later';
+	}
+
+	/** Die drei Antworten als eine Reihe. Eigener Rueckruf, kein Modellaufruf. */
+	function wipHandoffChoices() {
+		// GENAU EINE REIHE (auch nach einem zweiten Wiederherstellen oder einem Sprachwechsel):
+		// eine neue raeumt die alte weg, bevor sie sich zeichnet. Am 01.12. standen sonst zwei
+		// Reihen untereinander, eine englische und eine deutsche.
+		Array.prototype.forEach.call( chatLog.querySelectorAll( '.wip-optrow--uebergabe' ), function ( el ) {
+			if ( el.parentNode ) { el.parentNode.removeChild( el ); }
+		} );
+		var labels = [
+			i18n.uebertrag_wp || 'Connect my WordPress site',
+			i18n.uebertrag_neu || 'Set up WordPress first',
+			wipHandoffLaterLabel()
+		];
+		wipConnectRenderChips( labels, function ( label ) {
+			if ( label === labels[ 0 ] ) { wipHandoffBranch( 'wp' ); return; }
+			if ( label === labels[ 1 ] ) { wipHandoffBranch( 'neu' ); return; }
+			wipHandoffBranch( 'spaeter' );
+		}, 'wip-optrow--uebergabe', [ 'wichtig', 'wichtig', 'leise' ] );
+	}
+
+	/**
+	 * B: die Uebergabe. KEIN SATZ, DREI CHIPS (Tobias 05.12.2026, Entscheidung 1).
+	 *
+	 * Bis heute stellte die Seite hier die Frage „Soll ich dein Webinar auf deiner Seite
+	 * anlegen, oder reicht dir ein Link?". Sie sagte dasselbe wie die drei Chips darunter und
+	 * war eine zweite Frage neben der ersten. Der Satz faellt weg: die drei Wege
+	 * (Connect my WordPress site / Set up WordPress first / Transfer later) tragen ihn.
+	 */
+	function wipHandoffSectionOpen() {
+		if ( 'zu' === wipHandoffSection ) { return; }
+		// KEINE UEBERGABE OHNE INHALT (Tobias 2026-12-03, Phase 8): ohne fertigen Text gibt es
+		// nichts zu uebertragen. Das Register haelt `uebertragen` schon hinter `texts_ready`;
+		// dieser Riegel deckt die Wege, die die Sektion direkt oeffnen (Restore, Modell-Wunsch,
+		// alter Knopf). Die Sektion oeffnet dann nicht und die Chips bleiben aus.
+		if ( ! wipHasGeneratedTexts() ) { return; }
+		if ( 'offen' === wipHandoffSection ) {
+			// Nachziehen, was fehlt (zweiter Restore, Sprachwechsel): keine zweite Reihe.
+			if ( ! chatLog.querySelector( '.wip-optrow--uebergabe' ) ) { wipHandoffChoices(); }
+			return;
+		}
+		wipHandoffSection = 'offen';
+		wipHandoffChoices();
+		wipSaveSession();
+	}
+
+	/**
+	 * Nach einem Sprachwechsel (applyUiStrings): die Sektionen sprechen die neue Sprache.
+	 * Betroffen sind nur die Texte, die DIESE Seite selbst geschrieben hat, nicht der Verlauf.
+	 */
+	function wipSectionTextRefresh() {
+		var ab = document.getElementById( 'wip_abschluss' );
+		if ( ab && i18n.abschluss ) { ab.textContent = i18n.abschluss; }
+		// wipSectionLine baut die Zeile an Ort und Stelle neu (es holt das vorhandene Element).
+		[ 'texte', 'bonus', 'uebertragen' ].forEach( function ( id ) {
+			var alt = document.getElementById( 'wip_sec_line_' + id );
+			if ( alt && alt.parentNode === chatLog ) { wipSectionLine( id ); }
+		} );
+		// KEINE UEBERGABE-FRAGE MEHR (05.12.2026): der Satz faellt weg, die drei Chips tragen
+		// den Schritt. Eine alte Bubble aus einer frueheren Fassung wird entfernt.
+		var alteFrage = document.getElementById( 'wip_uebergabe_frage' );
+		if ( alteFrage && alteFrage.parentNode ) { alteFrage.parentNode.removeChild( alteFrage ); }
+		var reihe = chatLog.querySelector( '.wip-optrow--uebergabe' );
+		if ( reihe && 'offen' === wipHandoffSection ) {
+			if ( reihe.parentNode ) { reihe.parentNode.removeChild( reihe ); }
+			wipHandoffChoices();
+		}
+	}
+
+	/**
+	 * B zu: die Zeile „Uebertragen · fertig". Sie steht dort, wo die Frage stand — direkt hinter
+	 * dem Gold-Block, also in der Mitte des Verlaufs und nicht am Ende.
+	 */
+	function wipHandoffSectionClose() {
+		if ( 'zu' === wipHandoffSection ) { return; }
+		wipHandoffSection = 'zu';
+		// Dieselbe Regel: die Zeile steht hinter der Frage und ihren Antworten, nicht davor.
+		wipChatInsert( wipSectionLine( 'uebertragen' ) );
+		wipSaveSession();
+	}
+
+	/** Nach einem Neuladen: die Sektion steht so, wie der Host sie verlassen hat. */
+	function wipHandoffSectionRestore( zustand ) {
+		if ( 'offen' === zustand ) {
+			// Die Frage-Bubble ist keine Chat-Zeile des Hosts und kommt nicht mit dem Verlauf
+			// zurueck — sie wird hier neu gestellt, samt Antworten.
+			wipHandoffSection = '';
+			wipHandoffSectionOpen();
+			return;
+		}
+		if ( 'zu' === zustand ) {
+			wipHandoffSection = 'zu';
+			wipChatInsert( wipSectionLine( 'uebertragen' ) );
+		}
+	}
+
+	/**
+	 * Die Uebergabe meldet sich fertig: Zeile setzen, Sektion zu. Wird von
+	 * wipConnectShowConnect() gerufen (Adresse geprueft, Link bereit) und vom Weg „Spaeter".
+	 */
+	function wipHandoffSectionDone() {
+		if ( 'zu' === wipHandoffSection ) { return; }
+		wipHandoffSectionClose();
+		if ( typeof wipRenderFlowHost === 'function' ) { wipRenderFlowHost(); }
+	}
+
+	/**
+	 * Eine der drei Antworten. WordPress und „erst anlegen" beginnen die Uebergabe und lassen die
+	 * Sektion OFFEN: sie ist erst fertig, wenn die Adresse geprueft ist und der Uebergabe-Link
+	 * bereitsteht (wipConnectShowConnect). „Spaeter" schickt die Chip-Wahl des Registers, damit
+	 * der Fluss auf `fertig` geht, statt auf demselben Schritt stehen zu bleiben.
+	 *
+	 * @param {string} weg 'wp' | 'neu' | 'spaeter'
+	 */
+	function wipHandoffBranch( weg ) {
+		wipConnectStarted = true;
+		if ( 'spaeter' === weg ) {
+			// SPAETER HEISST SPAETER (Tobias 2026-12-01): hier stand der Link-Chip, also
+			// "Link reicht mir". Wer aufschiebt, will nicht die Mail, sondern den Schritt
+			// offen lassen. Der Chip `spaeter` aus dem Register nimmt ihn aus der
+			// Rastposition, laesst ihn offen und merkt ihn fuer die Faktenleiste.
+			if ( window.WIFlow && window.WIFlow.choose ) {
+				window.WIFlow.choose( { id: 'spaeter' }, { facts: facts } )
+					.then( function ( res ) {
+						if ( res && res.ok ) {
+							// Die Faktenleiste zieht nach (Tobias 2026-12-01, gemessen): die
+							// Uebergabe-Reihe laeuft nicht ueber wipRenderFlowHost, darum fehlte
+							// der Eintrag "Uebertragen" in "Noch offen", obwohl die Zeile ◷ zeigte.
+							if ( typeof wipSpaeterRender === 'function' ) { wipSpaeterRender(); }
+							wipHandoffSectionDone();
+							return;
+						}
+						// Der Klick raeumt die Reihe weg; ohne Antwort des Flusses muss sie
+						// zurueck, sonst steht die Frage ohne Antworten da.
+						wipHandoffChoices();
+					} )
+					.catch( function () { wipHandoffChoices(); } );
+				return;
+			}
+			wipHandoffSectionDone();
+			return;
+		}
+		// Erst das Format (live/evergreen), dann nur noch das, was der Weg braucht. Die
+		// Formatfrage faellt weg, sobald das Gespraech die Art schon kennt.
+		wipFormatCollect( function () {
+			if ( 'neu' === weg ) { wipConnectShowNowp(); return; }
+			wipConnectAskUrl();
+		} );
+	}
+
 	function wipRenderMoreTextsChoices() {
 		// Eine offene Wahl dieser Art gibt es hoechstens einmal — eine neue raeumt die alte weg.
 		Array.prototype.forEach.call( chatLog.querySelectorAll( '.wip-more-texts' ), function ( el ) {
@@ -7675,6 +9352,719 @@
 		wipReleaseStep( emailRow );
 		if ( emailRow && emailRow.scrollIntoView ) { emailRow.scrollIntoView( { behavior: 'smooth', block: 'nearest' } ); }
 		wipSaveSession();
+		// DER ABLAUF GEHT WEITER (Tobias 2026-11-28): bis heute war der Klick auf
+		// "Per E-Mail schicken" eine eigene Schleife. Jetzt meldet die Seite dem Fluss, dass
+		// die Texte stehen, und zeichnet seinen naechsten Schritt mit den Chips. Der Versand
+		// ist freiwillig; die Fortsetzung haengt nicht daran.
+		wipFlowContinue( 'texts_ready' );
+	}
+
+	/**
+	 * Den Schritt im Fortsetzungs-Host zeichnen, aus dem Stand, den der Client schon haelt.
+	 * Kein Netzaufruf. `#wip_flow_continue` steht ausserhalb der E-Mail-Zeile, damit der
+	 * naechste Schritt auch nach einem Neuladen sichtbar ist (Tobias 2026-11-28).
+	 */
+	/**
+	 * Traegt der Host den Schritt? Nach den Texten fuehrt EINE Reihe im Host, nicht zusaetzlich
+	 * die Chat-Reihe (Tobias 2026-11-28/29, live gemessen: drei gleiche Reihen an "Der Grund
+	 * zu kommen"). Eine Quelle fuer beide Aufrufer, damit Host und Chat nicht auseinanderlaufen.
+	 *
+	 * @param {string} step Kennung des offenen Schritts.
+	 * @return {boolean}
+	 */
+	function wipFlowStepInHost( step ) {
+		// EIN AKTIONSSCHRITT GEHOERT IMMER DEM HOST (Tobias 05.12.2026): sein Panel ist die
+		// Flaeche des Schritts. `fertig` zeichnet nichts, braucht aber auch keine Chat-Reihe.
+		var flowJetzt = ( window.WIFlow && window.WIFlow.state ) ? window.WIFlow.state.flow : ( wipFlow || null );
+		if ( 'keine' !== wipFlowAktion( flowJetzt ) ) { return true; }
+		// BLOCK 2b (Tobias 2026-12-01): an `uebertragen` fuehrt die Uebergabe-Sektion mit ihren
+		// drei Antworten. Die Chip-Reihe des Registers fuer diesen Schritt wuerde daneben eine
+		// zweite Reihe aufmachen — genau der Fehler, der am 29.11. behoben wurde.
+		// "TEXT ZEIGEN" BRAUCHT EINEN TEXT (Tobias 2026-12-03, auf Staging gemessen): vor dem
+		// ersten Text sind "Text zeigen" und "Text ändern" die einzigen Knoepfe, und beide tun
+		// nichts. Dann gehoert die Reihe dem Register (Frage plus Feld-Chips).
+		if ( 'texte' === step && ! lastContent ) { return false; }
+		return !! { texte: 1, bonus: 1, verbinden: 1, fertig: 1 }[ step ];
+	}
+
+	/* =====================================================================================
+	 * DER ACTION-MODUS (Tobias 05.12.2026): der Schritt traegt seine Aktion, die Flaeche
+	 * zeigt sie. Kein Umschalter, keine zweite Liste. Drei Flaechen im Frontend:
+	 *   verbinden  — Seitenadresse, "Verbinden", "Ich habe es verbunden"
+	 *   uebergeben — "In meinem WordPress oeffnen", "Link kopieren", "Der Link gilt 7 Tage"
+	 *   texte      — Countdown (max 30 s), die Texte entstehen zusammen, danach in die
+	 *                Seitenleiste. Im Chat nur EINGEBLENDET, nicht als Verlauf gespeichert.
+	 * `fertig` zeichnet nichts: der Frontend-Agent sagt nie "Webinar ist fertig".
+	 * Eine Aktion sperrt den Chat nie; der Host kann jederzeit tippen und korrigieren.
+	 * ===================================================================================== */
+	var wipActionTextDeadline = 0;
+	var wipActionTextTimer = 0;
+	var wipActionTextStarted = false;
+	var wipActionTextRun = false;
+	var wipActionHandoff = null;
+
+	function wipActionWort( flow, key, fallback ) {
+		var t = ( flow && flow.panel && flow.panel[ key ] ) ? String( flow.panel[ key ] ) : '';
+		return t || fallback || '';
+	}
+	function wipActionKnopf( label, klasse, onClick ) {
+		var b = document.createElement( 'button' );
+		b.type = 'button';
+		b.className = 'wip-action-btn' + ( klasse ? ' ' + klasse : '' );
+		b.textContent = label;
+		b.addEventListener( 'click', onClick );
+		return b;
+	}
+	function wipActionHinweis( text ) {
+		var p = document.createElement( 'p' );
+		p.className = 'wip-action-hinweis';
+		p.setAttribute( 'role', 'status' );
+		p.textContent = text || '';
+		return p;
+	}
+	function wipActionKopf( host, flow, aktion, titelFallback, unterFallback ) {
+		var box = document.createElement( 'div' );
+		box.className = 'wip-action';
+		box.setAttribute( 'data-aktion', String( aktion ) );
+		var titel = document.createElement( 'p' );
+		titel.className = 'wip-action-titel';
+		titel.textContent = wipActionWort( flow, 'titel', titelFallback );
+		box.appendChild( titel );
+		var unter = wipActionWort( flow, 'unter', unterFallback );
+		if ( unter ) {
+			var p = document.createElement( 'p' );
+			p.className = 'wip-action-unter';
+			p.textContent = unter;
+			box.appendChild( p );
+		}
+		host.appendChild( box );
+		return box;
+	}
+
+	/** Der Uebergabe-Schluessel, einmal je Schritt gemuenzt (zwei Klicks, ein Schluessel). */
+	function wipActionHandoffData( done ) {
+		if ( wipActionHandoff ) { done( wipActionHandoff ); return; }
+		if ( typeof wipHandoffMintKey !== 'function' ) { done( null ); return; }
+		wipHandoffMintKey( function ( data ) {
+			if ( data ) { wipActionHandoff = data; }
+			done( data );
+		} );
+	}
+	/** Die Seite, zu der der Link zeigt: die bekannte Adresse, sonst die eigene Seite. */
+	function wipActionOrigin() {
+		var known = ( typeof wipConnectOpenOrigin === 'string' && wipConnectOpenOrigin ) ? wipConnectOpenOrigin : '';
+		if ( ! known && facts && facts.target_url ) { known = String( facts.target_url ); }
+		if ( ! known ) { known = String( window.location.origin || '' ); }
+		return String( known ).replace( /\/$/, '' );
+	}
+	function wipActionOpenHandoff( origin, kopieren, checklist ) {
+		origin = origin || wipActionOrigin();
+		wipActionHandoffData( function ( data ) {
+			if ( ! data || ! data.key ) {
+				addBubble( 'assistant', i18n.handoff_failed || 'The handover could not be prepared just now. Please try again in a moment.' );
+				return;
+			}
+			var url = wipHandoffTargetUrl( origin, data );
+			if ( kopieren ) {
+				var sagte = function () {
+					setStatus( i18n.copy_done || 'Copied.' );
+					window.setTimeout( function () { setStatus( '' ); }, 2500 );
+				};
+				if ( navigator.clipboard && navigator.clipboard.writeText ) {
+					navigator.clipboard.writeText( url ).then( sagte, function () { window.prompt( '', url ); } );
+				} else {
+					window.prompt( '', url );
+				}
+				return;
+			}
+			wipHandoffOpened = true;
+			window.open( url, '_blank', 'noopener' );
+			if ( checklist ) {
+				wipChecklistReset();
+				wipHandoffAskArrived( origin, data.key );
+			}
+		} );
+	}
+
+	/** Das Panel `verbinden`: Adresse, Verbinden, Ich habe es verbunden. */
+	function wipActionVerbindenPanel( host, flow ) {
+		var box = wipActionKopf( host, flow, 'verbinden', 'WordPress verbinden', 'Nur die Verbindung. Deine Inhalte bleiben hier.' );
+		var input = document.createElement( 'input' );
+		input.type = 'text';
+		input.id = 'wip_action_domain';
+		input.className = 'wip-action-input';
+		input.placeholder = wipActionWort( flow, 'feld', 'https://meine-seite.de' );
+		input.setAttribute( 'aria-label', input.placeholder );
+		box.appendChild( input );
+		var hinweis = wipActionHinweis( '' );
+		var zeile = document.createElement( 'div' );
+		zeile.className = 'wip-action-row';
+		var verbinden = wipActionKnopf( wipActionWort( flow, 'knopf', 'Verbinden' ), 'wip-action-btn--primary', function () {
+			var display = ( typeof wipSanitizeDomainToOrigin === 'function' ) ? wipSanitizeDomainToOrigin( input.value ) : String( input.value || '' ).trim();
+			if ( ! display ) {
+				hinweis.textContent = i18n.target_unusable || i18n.handoff_domain_needed || 'Das ist noch keine Adresse — so etwas wie example.com.';
+				input.focus();
+				return;
+			}
+			wipConnectInputRaw = String( input.value || '' ).trim();
+			wipConnectOpenOrigin = display;
+			// Nur die Verbindung: der Link oeffnet die Agent-Seite im WordPress des Hosts.
+			wipActionOpenHandoff( display, false, false );
+		} );
+		var verbunden = wipActionKnopf( wipActionWort( flow, 'knopf2', 'Ich habe es verbunden' ), '', function () {
+			if ( window.WIFlow && window.WIFlow.signal ) {
+				window.WIFlow.signal( 'connected', facts );
+			}
+		} );
+		zeile.appendChild( verbinden );
+		zeile.appendChild( verbunden );
+		box.appendChild( zeile );
+		box.appendChild( hinweis );
+		return true;
+	}
+
+	/** Das Panel `uebergeben`: oeffnen oder Link kopieren. Ein Satz, keine Frage. */
+	function wipActionUebergebenPanel( host, flow ) {
+		var box = wipActionKopf( host, flow, 'uebergeben', 'In deinem WordPress öffnen', 'Alles gesichert. Der Link gilt 7 Tage.' );
+		var zeile = document.createElement( 'div' );
+		zeile.className = 'wip-action-row';
+		zeile.appendChild( wipActionKnopf( wipActionWort( flow, 'knopf', 'In meinem WordPress öffnen' ), 'wip-action-btn--primary', function () {
+			// `uebergeben` fragt nichts mehr (Tobias 05.12.2026): kein Checklisten-Interview
+			// neben dem Panel. Die Verbindung und ihre Rueckfrage gehoeren zu `verbinden`.
+			wipActionOpenHandoff( wipActionOrigin(), false, false );
+		} ) );
+		zeile.appendChild( wipActionKnopf( wipActionWort( flow, 'knopf2', 'Link kopieren' ), '', function () {
+			wipActionOpenHandoff( wipActionOrigin(), true, false );
+		} ) );
+		box.appendChild( zeile );
+		return true;
+	}
+
+	/** Der Countdown der Textrunde: Maximum 30 s, gemessen 6 bis 18 s, typisch 12. */
+	function wipActionTextTick() {
+		var el = document.getElementById( 'wip_action_sekunde' );
+		if ( ! el ) {
+			if ( wipActionTextTimer ) { window.clearInterval( wipActionTextTimer ); wipActionTextTimer = 0; }
+			return;
+		}
+		var rest = Math.max( 0, Math.ceil( ( wipActionTextDeadline - Date.now() ) / 1000 ) );
+		el.textContent = String( el.getAttribute( 'data-vorlage' ) || '' ).replace( '{n}', String( rest ) );
+		var bar = document.getElementById( 'wip_action_bar' );
+		if ( bar ) { bar.style.width = String( Math.round( ( ( 30 - rest ) / 30 ) * 100 ) ) + '%'; }
+	}
+	function wipActionTextStart() {
+		if ( wipGenerating || ! typeInput ) { return; }
+		wipTextAutoTried = true;
+		wipActionTextStarted = true;
+		wipActionTextRun = true;
+		wipActionTextDeadline = Date.now() + 30000;
+		typeInput.value = 'invites';
+		if ( inviteTypeInput ) { inviteTypeInput.value = 'invites'; }
+		wipStartGenerate();
+		if ( typeof wipRenderFlowHost === 'function' ) { wipRenderFlowHost(); }
+	}
+	/** Die Texte stehen: im Chat breit einblenden, nicht in den Verlauf schreiben. */
+	function wipActionPreviewHide() {
+		var old = document.getElementById( 'wip_mail_preview' );
+		if ( old && old.parentNode ) { old.parentNode.removeChild( old ); }
+	}
+	function wipActionPreviewShow( content ) {
+		wipActionPreviewHide();
+		var row = document.createElement( 'div' );
+		row.className = 'wip-msg wip-msg--assistant wip-mail-preview';
+		row.id = 'wip_mail_preview';
+		row.setAttribute( 'data-wip-preview', '1' );
+		var bubble = document.createElement( 'span' );
+		bubble.className = 'wip-bubble';
+		appendFormattedText( bubble, String( content || '' ) );
+		row.appendChild( bubble );
+		wipChatInsert( row );
+		if ( row.scrollIntoView ) {
+			try { row.scrollIntoView( { block: 'nearest' } ); } catch ( e ) { /* ohne Scrollen */ }
+		}
+	}
+	/** Der Lauf ist fertig: Text zeigen, Schritt offen lassen, auf "Passt so" warten. */
+	function wipActionTextsDone( content ) {
+		lastContent = content;
+		wipRememberGenerated( 'invites', content );
+		lastGeneratedType = 'invites';
+		wipActionTextRun = false;
+		wipActionTextDeadline = 0;
+		setStatus( '' );
+		wipGenerating = false;
+		wipHideThinking();
+		wipSyncSendButton();
+		funnelStage = 'generated';
+		wipActionPreviewShow( content );
+		wipRenderFlowHost();
+		wipSaveSession();
+	}
+	/** "Passt so": die Texte wandern in die Seitenleiste, der Chat klappt zu. */
+	function wipActionTextsAccept() {
+		var text = ( generatedByType && generatedByType.invites ) ? String( generatedByType.invites ) : String( lastContent || '' );
+		if ( text ) {
+			facts.accepted_invitation = text;
+			if ( typeof updateFacts === 'function' ) { updateFacts( { accepted_invitation: facts.accepted_invitation } ); }
+			if ( typeof wipRenderInviteAccordion === 'function' ) { wipRenderInviteAccordion(); }
+		}
+		wipActionPreviewHide();
+		wipFlowContinue( 'texts_ready' );
+	}
+	function wipActionTextsChange( flow ) {
+		var h = wipActionWort( flow, 'hinweis', '' );
+		if ( h ) { setStatus( h ); }
+		if ( chatInput ) { chatInput.focus(); }
+	}
+
+	/** Das Panel `texte`: Countdown, fertige Texte, oder der Start-Knopf nach einem Fehler. */
+	function wipActionTextePanel( host, flow ) {
+		// ERST DIE FELDER, DANN DIE TEXTE (05.12.2026): solange der Schritt noch etwas fragt
+		// (Art, Gastgeber, Angebot), gehoert die Flaeche dem Chat. Kein Lauf neben einer Frage.
+		if ( flow && flow.offen && flow.offen.length ) { return false; }
+		var text = ( generatedByType && generatedByType.invites ) ? String( generatedByType.invites ) : '';
+		var hatText = !! ( text || ( lastContent && 'invites' === lastGeneratedType ) );
+		var box = wipActionKopf( host, flow, 'texte', 'Deine Texte entstehen', 'Sie entstehen zusammen, nicht einzeln.' );
+		if ( hatText ) {
+			if ( ! document.getElementById( 'wip_mail_preview' ) ) {
+				wipActionPreviewShow( text || lastContent );
+			}
+			var fertig = document.createElement( 'p' );
+			fertig.className = 'wip-action-fertig';
+			fertig.textContent = wipActionWort( flow, 'fertig', 'Fertig. Lies die Texte und markiere, was geändert werden soll.' );
+			box.appendChild( fertig );
+			var zeile = document.createElement( 'div' );
+			zeile.className = 'wip-action-row';
+			zeile.appendChild( wipActionKnopf( wipActionWort( flow, 'passt', 'Passt so' ), 'wip-action-btn--primary', wipActionTextsAccept ) );
+			zeile.appendChild( wipActionKnopf( wipActionWort( flow, 'aendern', 'Text ändern' ), '', function () { wipActionTextsChange( flow ); } ) );
+			box.appendChild( zeile );
+			return true;
+		}
+		if ( ! wipGenerating && ! wipActionTextStarted ) {
+			// Der Schritt will die Texte: genau ein Lauf, ohne zweiten Klick.
+			wipActionTextStarted = true;
+			window.setTimeout( wipActionTextStart, 0 );
+		}
+		if ( wipGenerating ) {
+			if ( ! wipActionTextDeadline ) { wipActionTextDeadline = Date.now() + 30000; }
+			var rest = document.createElement( 'p' );
+			rest.className = 'wip-action-rest';
+			var sek = document.createElement( 'span' );
+			sek.id = 'wip_action_sekunde';
+			sek.setAttribute( 'data-vorlage', wipActionWort( flow, 'sekunde', 'Noch etwa {n} Sekunden' ) );
+			var restSek = Math.max( 0, Math.ceil( ( wipActionTextDeadline - Date.now() ) / 1000 ) );
+			sek.textContent = String( sek.getAttribute( 'data-vorlage' ) ).replace( '{n}', String( restSek ) );
+			rest.appendChild( sek );
+			box.appendChild( rest );
+			var bar = document.createElement( 'div' );
+			bar.className = 'wip-action-bar';
+			var fuell = document.createElement( 'i' );
+			fuell.id = 'wip_action_bar';
+			fuell.style.width = String( Math.round( ( ( 30 - restSek ) / 30 ) * 100 ) ) + '%';
+			bar.appendChild( fuell );
+			box.appendChild( bar );
+			if ( ! wipActionTextTimer ) { wipActionTextTimer = window.setInterval( wipActionTextTick, 1000 ); }
+			return true;
+		}
+		// Kein Lauf und kein Text (etwa nach einem Fehler): ein ehrlicher Start-Knopf.
+		var zeile2 = document.createElement( 'div' );
+		zeile2.className = 'wip-action-row';
+		zeile2.appendChild( wipActionKnopf( wipActionWort( flow, 'start', 'Texte schreiben' ), 'wip-action-btn--primary', function () {
+			wipActionTextStarted = false;
+			wipActionTextStart();
+			wipRenderFlowHost();
+		} ) );
+		box.appendChild( zeile2 );
+		return true;
+	}
+
+	function wipActionPanelRender( host, flow, aktion ) {
+		if ( 'verbinden' === aktion ) { return wipActionVerbindenPanel( host, flow ); }
+		if ( 'uebergeben' === aktion ) { return wipActionUebergebenPanel( host, flow ); }
+		if ( 'texte' === aktion ) { return wipActionTextePanel( host, flow ); }
+		return false;
+	}
+
+	function wipRenderFlowHost() {
+		var host = document.getElementById( 'wip_flow_continue' );
+		if ( ! host || ! window.WIFlow ) { return false; }
+		var flow = window.WIFlow.state.flow;
+		host.innerHTML = '';
+		// DIE FREIGABE HAT VORFAHRT (Befund 05.12.2026): solange "Passt das?" offen ist,
+		// steht keine zweite Reihe daneben. wipHideAccept() zeichnet danach neu.
+		if ( document.getElementById( 'wip_accept' ) ) { return false; }
+		// DER SCHRITT ENTSCHEIDET (Tobias 05.12.2026): traegt er eine Aktion, zeichnet die
+		// Seite ihre Flaeche. `fertig` zeichnet nichts; der Frontend-Agent sagt nie "fertig".
+		var aktion = wipFlowAktion( flow );
+		if ( 'keine' !== aktion ) {
+			if ( 'fertig' === aktion ) { return false; }
+			// `texte` fragt zuerst seine Felder (Art, Gastgeber, Angebot). Solange eines offen
+			// ist, gehoeren Frage und Chips dem Chat; das Panel kommt erst, wenn keines mehr
+			// offen ist. Sonst starteten die Texte, waehrend die Art noch gefragt wurde
+			// (05.12.2026, im Lauf gemessen: Panel "fertig" bei offenem webinar_type).
+			if ( 'texte' === aktion && flow.offen && flow.offen.length ) { return false; }
+			var gezeichnet = wipActionPanelRender( host, flow, aktion );
+			if ( gezeichnet && host.scrollIntoView ) {
+				try { host.scrollIntoView( { behavior: 'smooth', block: 'nearest' } ); } catch ( eA ) { host.scrollIntoView(); }
+			}
+			return gezeichnet;
+		}
+		if ( ! flow || ! flow.chips || ! flow.chips.length ) { return false; }
+		// Vor den Texten fuehrt der Chat selbst (eine Frage zur Zeit). Der Host ist fuer den
+		// roten Faden NACH den Texten da: Text zeigen/aendern, Bonus, Uebertragen, Verbinden.
+		if ( ! wipFlowStepInHost( flow.jetzt ) ) { return false; }
+		// NAMEN AUCH OHNE RELAY-OBERFLAECHE: die wiederhergestellte Sitzung traegt sie.
+		var namen = ( wipOberflaeche && wipOberflaeche.schritte ) ? wipOberflaeche.schritte : null;
+		window.WIFlow.render( host, function ( chip ) {
+			// Die zwei Chips am Schritt "Der Grund zu kommen" sind AUSWEGE, keine Einladung
+			// (Tobias 2026-11-28). Wer sie klickt, verlaesst den Schritt endgueltig: das
+			// Interview ist beendet, nicht nur pausiert — sonst zoege ein spaeterer Zug es
+			// wieder auf.
+			var vorher = ( window.WIFlow.state && window.WIFlow.state.flow ) ? window.WIFlow.state.flow.jetzt : '';
+			// Die zwei Chips des Schritts "Texte" halten, was sie versprechen.
+			if ( chip && 'text_zeigen' === chip.id && lastContent ) { wipShowGeneratedText( lastContent ); }
+			if ( chip && 'text_aendern' === chip.id && typeof wipRenderTypeChips === 'function' ) { wipRenderTypeChips(); }
+			// KEIN RESET IM FRONTEND (Tobias 05.12.2026, Action-Modus, hart): der frueher hier
+			// gebaute Start-over-Griff auf `neu_starten` ist zurueckgenommen. Der Frontend-Agent
+			// sagt nie "fertig" und bietet kein "Von vorn beginnen"; ein neues Webinar oeffnet
+			// sich daneben, Verlauf, Fakten und Lernen bleiben stehen. Der Chip wird am
+			// Schritt `fertig` gar nicht mehr gezeichnet (wipFlowShouldRender).
+			window.WIFlow.choose( chip, { facts: facts } ).then( function ( res ) {
+				// NICHT ANGEKOMMEN HEISST: DIE REIHE STEHT WIEDER DA (Tobias 2026-12-01).
+				// Vorher lief dieser Zweig auch bei einem Fehlschlag weiter, als waere der
+				// Klick durch — der Grund stand nirgends. Jetzt zeichnet die Reihe neu,
+				// und die Fehlerzeile sagt warum.
+				if ( ! res || ! res.ok ) {
+					wipRenderFlowHost();
+					return;
+				}
+				// Die Faktenleiste zieht nach JEDEM Fluss-Klick nach (Tobias 2026-12-01):
+				// wipAdoptFlow laeuft nur bei einer Chat-Antwort, nicht bei einem Chip-Klick.
+				// Ohne diese Zeile blieb "Noch offen" leer, obwohl der Relay den Schritt merkte.
+				if ( typeof wipSpaeterRender === 'function' ) { wipSpaeterRender(); }
+				var after = window.WIFlow.state.flow;
+				if ( 'bonus' === vorher && after && 'bonus' !== after.jetzt ) {
+					wipBonusDone = true;
+					wipBonusActive = false;
+					// Auch der Ausweg schliesst die Sektion: sonst stuenden Gold und Uebergabe
+					// gleichzeitig offen (Tobias 2026-12-01).
+					wipBonusSectionClose();
+					wipSaveSession();
+				}
+				if ( after && 'uebertragen' === after.jetzt && 'keine' === wipFlowAktion( after ) ) {
+					// BLOCK 2b: dieselbe eine Frage, kein Dialog mit drei Achsen.
+					wipHandoffSectionOpen();
+				}
+				wipRenderFlowHost();
+			} );
+		}, namen );
+		// INS BILD (Tobias 2026-11-28): der naechste Schritt stand da und niemand sah ihn,
+		// weil der lange Chat-Verlauf darueber lag. Nach dem Zeichnen holt die Seite ihn ins
+		// Sichtfeld, auch nach einem Neuladen.
+		if ( host.children.length && host.scrollIntoView ) {
+			try {
+				host.scrollIntoView( { behavior: 'smooth', block: 'nearest' } );
+			} catch ( eScroll ) {
+				host.scrollIntoView();
+			}
+		}
+		return host.children.length > 0;
+	}
+
+	/**
+	 * DER ERSTE SCREEN FRAGT SELBST (Tobias 2026-12-03).
+	 *
+	 * Bis heute fragte die Seite den Fluss beim Laden nur, wenn eine GESPEICHERTE Sitzung
+	 * da war (`WIFlow.resume`). Ein frischer Besuch bekam gar keinen Stand: unter der
+	 * Begruessung standen die vier Einstiegs-Chips, und die Frage darueber beantworteten
+	 * sie nicht. Ein alter Besuch mit leerem Gespraech bekam das Gegenteil: die gemerkte
+	 * Position von gestern (etwa `bonus` mit "Ueberspringen / Spaeter beantworten").
+	 *
+	 * Jetzt gilt: mit Gespraech wird wiederaufgenommen, ohne Gespraech beginnt der Fluss
+	 * neu (neue Kennung, erste Frage). Die Sprache kommt aus dem Host, nicht aus der Seite:
+	 * die Seite rendert absichtlich englisch, die Uebersetzung kommt erst danach.
+	 */
+	function wipFlowBoot() {
+		if ( ! window.WIFlow ) { return; }
+		var sprache = wipFlowHostSprache();
+		if ( sprache && window.WIFlow.localeSet ) { window.WIFlow.localeSet( sprache ); }
+		if ( history && history.length ) {
+			// MIT FAKTEN WIEDERAUFNEHMEN (Befund 05.12.2026, Bild 2). `resume()` fragt den Relay
+			// nur nach der gemerkten Schritt-ID, OHNE Fakten. Der Relay rechnet dann jeden Wert
+			// des Schritts als leer und fragt das erste Feld erneut, obwohl die Antwort schon
+			// im Panel steht (gemessen: nach F5 fragte er `audience_role` wieder, obwohl es
+			// gefuellt war). `sync` schickt dieselben Fakten wie ein Chat-Zug; Position,
+			// Fertig-Liste und Aufschub kommen weiterhin aus dem Sitzungsspeicher (`zug.js`).
+			if ( ! window.WIFlow.sync ) { return; }
+			var nachSync = function ( res ) {
+				if ( ! res || ! res.flow || ! res.flow.jetzt ) { return; }
+				wipAdoptFlow( res.flow, res.sprache, res.oberflaeche );
+				var hostGezeichnet = wipRenderFlowHost();
+				if ( ! hostGezeichnet && ! lastOptions && ! document.querySelector( '.wip-optrow' ) ) { renderFlowChips(); }
+			};
+			window.WIFlow.sync( facts, wipFlowSignale() ).then( nachSync ).catch( function () {
+				// Ohne Netz bleibt die reine Wiederaufnahme als Rueckfall.
+				if ( window.WIFlow.resume ) { window.WIFlow.resume().then( nachSync ).catch( function () {} ); }
+			} );
+			return;
+		}
+		// Kein Gespraech: die alte Position gilt nicht. Neue Kennung, dann die erste Frage.
+		if ( window.WIFlow.resetSession ) { window.WIFlow.resetSession(); }
+		if ( ! window.WIFlow.sync ) { return; }
+		window.WIFlow.sync( {}, {} ).then( function ( res ) {
+			if ( ! res || ! res.ok || ! res.flow || ! res.flow.jetzt ) { return; }
+			wipAdoptFlow( res.flow, res.sprache, res.oberflaeche );
+			wipFlowFirstQuestion();
+		} ).catch( function () { /* ohne Netz bleibt die Begruessung stehen */ } );
+	}
+
+	/**
+	 * Die Sprache des HOSTS fuer die Fluss-Anfrage (Tobias 2026-12-03).
+	 *
+	 * `cfg.locale` ist die Sprache, in der die Seite GERENDERT wurde — absichtlich englisch,
+	 * damit der Seitencache nichts Besucher-Eigenes ausliefert. Die echte Sprache steht im
+	 * Merkzeichen (eigene Wahl) oder in der Browsersprache; erst danach die Oberflaeche.
+	 *
+	 * @return {string} Sprachkuerzel, nie leer.
+	 */
+	function wipFlowHostSprache() {
+		try {
+			var c = readUiCookie();
+			if ( c && langLabels && Object.prototype.hasOwnProperty.call( langLabels, c ) ) { return c; }
+		} catch ( e ) { /* kein Cookie lesbar */ }
+		try {
+			var n = localeFromNavigator();
+			if ( n && langLabels && Object.prototype.hasOwnProperty.call( langLabels, n ) ) { return n; }
+		} catch ( e2 ) { /* kein Navigator */ }
+		return ( typeof uiLocale === 'string' && uiLocale ) ? uiLocale : 'en';
+	}
+
+	/**
+	 * GENAU EINE FRAGE AUF DEM ERSTEN SCREEN (Tobias 2026-12-03).
+	 *
+	 * Die Begruessung ist die Frage des ersten Schritts. Steht im Verlauf nur sie, uebernimmt
+	 * sie den Satz des Registers — sonst stuenden zwei Fragen untereinander ("Worum soll es
+	 * gehen?" und "Mir fehlt noch das Thema…"). Ihre Chips kommen aus demselben Eintrag.
+	 *
+	 * @return {boolean} Ob Chips gezeichnet wurden.
+	 */
+	function wipFlowFirstQuestion() {
+		var block = wipFlowChipBlock( wipFlow );
+		if ( ! block ) { return false; }
+		var msgs = chatLog ? chatLog.querySelectorAll( '.wip-msg' ) : [];
+		var begruessung = null;
+		if ( msgs.length === 1 && chatLog ) {
+			var b = chatLog.querySelector( '.wip-msg--assistant .wip-bubble' );
+			if ( b && 'greeting' === b.getAttribute( 'data-i18n' ) ) { begruessung = b; }
+		}
+		if ( begruessung ) {
+			begruessung.textContent = block.frage;
+			// Ohne die Marke wuerde der naechste Sprachwechsel die alte Begruessung
+			// zurueckschreiben und die Frage des Registers ueberschreiben.
+			begruessung.removeAttribute( 'data-i18n' );
+			wipDoorSyncFlow( wipFlow && wipFlow.jetzt ? wipFlow.jetzt : '' );
+			// DIE ERSTE FRAGE UEBERLEBT DAS NEULADEN (Befund 05.12.2026): sie steht in der
+			// Begruessungs-Bubble und wurde nie gespeichert. Nach F5 begann der Verlauf mit
+			// der ersten Antwort des Hosts.
+			wipHistoryFlowFrage( block.frage );
+		}
+		var gezeichnet = renderFlowChips( !! begruessung );
+		// DER ERSTE SCREEN STEHT OBEN, NICHT UNTEN (Tobias 2026-12-03, Phase 7): auf dem Handy
+		// ist Frage + vier Chips hoeher als der Verlauf. Der Anheft-Mechanismus zog ihn ans
+		// Ende, und die erste Zeile der Frage war abgeschnitten. Vor der ersten Antwort ist die
+		// Frage das Wichtigste: oben stehen, nicht anheften. Wer danach sendet, heftet wieder.
+		if ( begruessung && chatLog ) {
+			wipChatPinned = false;
+			chatLog.scrollTop = 0;
+			if ( typeof wipSyncJumpEnd === 'function' ) { wipSyncJumpEnd(); }
+		}
+		return gezeichnet;
+	}
+
+	/**
+	 * Was die Seite SICHER weiss, unabhaengig vom Modell. Diese Signale gehoeren in JEDEN
+	 * Fluss-Aufruf: der Relay rechnet die Position aus Fakten + Signalen neu, und ein
+	 * fehlendes `texts_ready` macht "Texte" wieder offen — die Position faellt dann auf den
+	 * ersten offenen Schritt zurueck. Genau das ist am 29.11.2026 nach dem Mail-Versand
+	 * passiert: der `handoff_shown`-Aufruf trug nur sein eigenes Signal, und der Fluss
+	 * landete wieder auf "Termin" statt auf "Verbinden" (live gemessen, mail-7).
+	 *
+	 * @return {object}
+	 */
+	function wipFlowSignale() {
+		var signale = {};
+		if ( lastContent ) { signale.texts_ready = true; }
+		return signale;
+	}
+
+	/**
+	 * Den Fluss auf den naechsten Schritt bringen und ihn zeichnen.
+	 *
+	 * Die Quelle bleibt der Relay: `signal` schickt ein Ereignis (texts_ready), `choose`
+	 * meldet einen Chip-Klick, `render` zeichnet, was zurueckkommt. Kein Modell, keine
+	 * zweite Logik in dieser Datei.
+	 *
+	 * @param {string} signalName Ereignis oder '' zum reinen Nachfragen.
+	 */
+	function wipFlowContinue( signalName ) {
+		var host = document.getElementById( 'wip_flow_continue' );
+		if ( ! host || ! window.WIFlow ) { return; }
+		var pending = signalName ? window.WIFlow.signal( signalName, facts, wipFlowSignale() ) : window.WIFlow.resume();
+		pending.then( function ( res ) {
+			if ( ! res || ! res.ok ) { return; }
+			var hostGezeichnet = wipRenderFlowHost();
+			// DER CHAT FRAGT DEN NAECHSTEN SCHRITT (Tobias 2026-12-03): dieser Zug kam ohne
+			// Tastendruck (die Texte stehen, der Fluss zieht auf `termin`). Bisher zeichnete
+			// nur der Host; auf einem Chat-Schritt blieb die Frage aus und der Host sass vor
+			// dem Termin ohne Frage. Dieselbe Regel wie bei jedem Chat-Zug: die Reihe des
+			// vorigen Schritts gehoert weg, dann zeichnet der Register-Eintrag Frage + Chips.
+			if ( ! hostGezeichnet && res.flow && ! lastOptions ) {
+				wipFlow = res.flow;
+				clearInlineChoices();
+				renderFlowChips();
+			}
+		} ).catch( function () { /* der Fluss ist Zusaetzliches, nie ein Blocker */ } );
+	}
+
+	// DER UEBERGABE-BLOCK WIRD WIRKLICH ENTLASSEN (Tobias 2026-11-28, Block A 5): bis heute
+	// stand #wip_handoff mit display:none im Sammelblock und wurde nie gezeigt. Sobald der
+	// Fluss auf `uebertragen` steht, wird er an seine Stelle im Verlauf entlassen. Die
+	// Funktion ist idempotent (wipReleaseStep prueft, ob der Block schon im Verlauf steht).
+	// SEIT 2026-12-01 NICHT MEHR GERUFEN (Block 2b): die Uebergabe-Tafel erscheint nicht mehr,
+	// die Sektion fragt selbst. Bleibt als Zeichen des alten Wegs stehen.
+	function wipReleaseHandoffStep() {
+		var block = document.getElementById( 'wip_handoff' );
+		if ( ! block ) { return; }
+		block.hidden = false;
+		block.style.display = 'block';
+		wipReleaseStep( block );
+	}
+
+	// EINE REIHE, AUCH NACH DEM SCHRITTWECHSEL (Tobias 2026-11-29, im Live-Bild gemessen):
+	// die Chips des Modells, die VOR dem Host-Schritt standen, bleiben sonst stehen und stehen
+	// dann ueber der Host-Reihe — im Bild "oben Mail-Chips, unten Mail-Chips". Ab hier fuehrt
+	// der Host. Die Freigabe "Passt das?" (im .wip-accept-Kasten) bleibt: sie ist der Weg
+	// weiter am Schritt "Texte", kein Modell-Chip.
+	function wipClearStaleChatChips() {
+		if ( ! chatLog ) { return; }
+		var rows = chatLog.querySelectorAll( '.wip-optrow' );
+		Array.prototype.forEach.call( rows, function ( el ) {
+			if ( el.closest && el.closest( '.wip-accept' ) ) { return; }
+			// Die drei Antworten der Uebergabe-Sektion sind die Fuehrung dieses Schritts, kein
+			// stehengebliebener Modell-Chip (Tobias 2026-12-01, Block 2b).
+			if ( el.classList && el.classList.contains( 'wip-optrow--uebergabe' ) ) { return; }
+			el.remove();
+		} );
+		lastOptions = null;
+		lastAsk = null;
+	}
+
+	// DIE MAIL GEHOERT ZUM UEBERGEBEN (Tobias 2026-11-29, gemessen): seit "Der Grund zu kommen"
+	// selbst fragt, zeichnet die Seite die alte Drei-Wege-Wahl nicht mehr. Damit war der Weg
+	// "per E-Mail schicken" nicht mehr erreichbar und die Adresszeile blieb fuer immer zu —
+	// der Host konnte sich seine Texte gar nicht mehr schicken. Der Fluss sagt es ohnehin:
+	// `uebertragen` ist mit `handoff_shown` fertig, und die Mail IST dieses Ereignis (der Link
+	// liegt in derselben Mail). Also steht die Adresszeile an diesem Schritt, neben der Tafel.
+	// SEIT 2026-12-01 NICHT MEHR GERUFEN (Block 2b): die Mail-Zeile gehoert zur Text-Sektion und
+	// schliesst sie; an der Uebergabe kam sie vorher wieder hoch, obwohl sie da nicht hingehoert.
+	function wipReleaseEmailStep() {
+		var row = document.getElementById( 'wip_email_row' );
+		if ( ! row ) { return; }
+		if ( '' === String( row.style.display || '' ) || 'none' === row.style.display ) {
+			row.style.display = 'flex';
+		}
+		if ( ! wipMoreTextsPath ) { wipMoreTextsPath = 'email'; }
+		wipReleaseStep( row );
+	}
+
+	// Der Client meldet jeden uebernommenen Stand (`wi:flow`, seit 2026-11-28). Das ist die
+	// EINE Stelle, durch die jede angenommene Fluss-Antwort geht — Chat-Antwort, Host-Klick,
+	// Wiederaufnahme, Sync. Darum steht hier auch der Griff, der `flow.setzt` in die Fakten
+	// uebernimmt (Tobias 2026-12-03): was ein Chip wirklich geschrieben hat, muss weiterreisen,
+	// sonst faellt der Fluss beim naechsten Zug zurueck.
+	// NACHLESE BEIM AUFBAU (2026-12-04, lokal gemessen): ist der Relay schnell, ist die
+	// Wiederaufnahme des gemeinsamen Clients schon durch, BEVOR dieser Zuhörer steht. Dann
+	// fehlt der `wi:flow`-Ruf, und die Fluss-Zeile blieb auf dem Schritt davor stehen
+	// ("1/10 · Thema", waehrend der Client schon `zielgruppe` war). Der Nachhol-Griff liest
+	// den Stand des Clients einmal, nachdem der Zuhörer steht; ein spaeterer Ruf ist harmlos,
+	// weil wipFlowUebernehmen denselben Stand nicht zweimal zeichnet.
+	try {
+		if ( window.WIFlow && window.WIFlow.state && window.WIFlow.state.flow ) {
+			wipFlowUebernehmen( window.WIFlow.state.flow, window.WIFlow.state.sprache || null, window.WIFlow.state.oberflaeche || null );
+		}
+	} catch ( eNachlese ) { /* der Client fehlt, der Zuhörer genuegt */ }
+	if ( typeof document.addEventListener === 'function' ) {
+		document.addEventListener( 'wi:flow', function ( ev ) {
+			var detail = ( ev && ev.detail ) ? ev.detail : {};
+			var flow = detail.flow || null;
+			// 1. JEDER WEG NIMMT DIESELBE ANNAHME (Tobias 2026-12-03, auf Staging gemessen):
+			// Stand, Sprache und Oberflaeche in den eigenen Zustand und ins Bild. Ohne diese
+			// Zeile blieb beim Host-Klick alles auf dem alten Stand — die Zeile fehlte, die
+			// Fakten-Labels standen englisch. Sie ruft NICHT den Client (kein Kreislauf).
+			wipFlowUebernehmen( flow, detail.sprache || null, detail.oberflaeche || null );
+			// DIE HOST-REIHE FOLGT DEM STAND (2026-12-04, im Erkunder gemessen): nach einem
+			// uebernommenen Stand ohne Chat-Zug blieb die Reihe der VORIGEN Frage stehen.
+			// wipRenderFlowHost raeumt #wip_flow_continue selbst und zeichnet den Schritt.
+			if ( flow && typeof wipRenderFlowHost === 'function' ) { wipRenderFlowHost(); }
+			// 2. Was ein Chip geschrieben hat, geht in die Fakten — nach der Annahme, damit
+			// die Sitzung am Ende den NEUEN Fluss traegt und nicht den alten.
+			if ( flow && flow.setzt ) { wipFlowSetztFakten( flow.setzt, flow.herkunft ); }
+			// 3. EIN STAND, EINE SITZUNG: der angenommene Fluss ist der gesicherte (a).
+			if ( flow ) { wipSaveSession(); }
+			// BLOCK 2b (Tobias 2026-12-01): die Uebergabe-Tafel wird NICHT mehr entlassen, und
+			// die Mail-Zeile kommt hier nicht zurueck: sie schliesst die Text-Sektion und hat
+			// an diesem Schritt nichts mehr zu suchen (vorher stand sie hier wieder offen).
+			// Stattdessen fuehrt die eine Frage der Uebergabe-Sektion.
+			if ( flow && ! wipRestoring ) {
+				// DER SCHRITT ENTSCHEIDET (Tobias 05.12.2026): traegt er eine Aktion, fuehrt
+				// sein Panel. Die alte Uebergabe-Sektion mit ihren drei Chips oeffnet dann
+				// nicht daneben — sonst stuenden zwei Flaechen fuer denselben Schritt.
+				if ( 'keine' === wipFlowAktion( flow ) && 'uebertragen' === flow.jetzt ) { wipHandoffSectionOpen(); }
+				else if ( 'offen' === wipHandoffSection ) { wipHandoffSectionClose(); }
+
+				// DIE MAIL-ZEILE OEFFNET AM BONUS (Tobias 2026-12-03): nach den Texten fragt
+				// der Chat erst den Termin. Erst wenn der beantwortet ist und der Fluss auf
+				// `bonus` steht, kommt die Text-Sektion (E-Mail-Zeile) — nicht schon bei
+				// `texte` und nicht bei jedem erneuten Melden desselben Schritts. Der Merker
+				// `wipFlowLetzterSchritt` macht daraus den EINTRITT, nicht den Tick.
+				if ( 'bonus' === flow.jetzt && 'bonus' !== wipFlowLetzterSchritt && '' === wipTextSection ) {
+					wipTextSectionOpen();
+				}
+			}
+			// Der letzte gemeldete Schritt, auch waehrend der Wiederherstellung: sonst gaelte
+			// der erste Stand nach einem F5 als Eintritt und die Sektion ginge doppelt auf.
+			if ( flow ) { wipFlowLetzterSchritt = flow.jetzt; }
+			// Die vier Einstiegs-Chips folgen dem Fluss, nicht der ersten Nachricht.
+			if ( flow ) { wipDoorSyncFlow( flow.jetzt ); }
+			// Auf einem Host-Schritt traegt der Host die eine Reihe — alte Modell-Chips raeumen.
+			// Die Antworten der Uebergabe-Sektion sind davon ausgenommen (wipClearStaleChatChips).
+			if ( flow && ( 'uebertragen' === flow.jetzt || 'verbinden' === flow.jetzt ) ) { wipClearStaleChatChips(); }
+			// DER GRUND ZU KOMMEN FRAGT SELBST (Tobias 2026-11-28): erreicht der Fluss den
+			// Schritt, startet das Interview im Chat — Intro-Satz, dann die erste offene
+			// Frage. Kein Klick noetig, kein "Noch ein Text?" davor. Der Merker verhindert
+			// doppelte Start-Zuege; wipBonusReveal prueft Started/Done selbst.
+			// Der Auto-Start gilt NUR, wenn die Text-Sektion zu ist (Tobias 2026-11-29,
+			// Variante A). Sonst zieht der Fluss schon auf `bonus`, waehrend der Host noch
+			// bei der Mail steht — genau der Fehler, den die Gegenpruefung gefunden hat.
+			if ( flow && 'bonus' === flow.jetzt && 'zu' === wipTextSection && ! wipBonusDone && ! wipBonusStarted && ! wipBonusAutoTried ) {
+				wipBonusAutoTried = true;
+				window.setTimeout( function () {
+					if ( typeof wipBonusReveal === 'function' ) { wipBonusReveal(); }
+				}, 0 );
+			}
+			// DIE TEXTE STARTEN, WENN DIE ART STEHT (Tobias 2026-12-03, im gemischten Lauf
+			// gefunden): blieb das Modell nach einer Querfrage bei der Art stehen, war das Feld
+			// beantwortet, der Schritt `texte` aber nicht fertig (`texts_ready` fehlt) — und die
+			// Seite wartete auf einen Zug, den niemand mehr macht. Jetzt schreibt sie selbst,
+			// sobald die Art in den Fakten steht und noch kein Text da ist. Genau einmal.
+			if ( flow && 'keine' === wipFlowAktion( flow ) && 'texte' === flow.jetzt && ! lastContent && ! wipGenerating && ! wipTextAutoTried
+				&& ( 'live' === String( facts.webinar_type || '' ) || 'evergreen' === String( facts.webinar_type || '' ) || 'auto' === String( facts.webinar_type || '' )
+					|| 'live' === String( facts.type || '' ) || 'evergreen' === String( facts.type || '' ) || 'auto' === String( facts.type || '' ) ) ) {
+				wipTextAutoTried = true;
+				window.setTimeout( function () {
+					if ( typeof wipStartGenerate === 'function' ) { wipStartGenerate(); }
+				}, 0 );
+			}
+		} );
 	}
 
 	// Der Uebergang ins eigene WordPress beginnt mit einem Erklaer-Satz als Chat-Bubble
@@ -7684,17 +10074,23 @@
 	// Dialog (wipConnectStart). Ersetzt den frueheren statischen Block #wip_congrats, der mit
 	// seiner grossen Schrift nicht als Chat-Text taugte. Beide Texte sind vorhanden
 	// (congrats_title_v2 / congrats_body_v2) — es kommt kein neuer Schluessel dazu.
-	//
 	// PRUEFER-BEFUND 2 (2026-09-11, NIEDRIG): Die Bubble wird HOECHSTENS EINMAL pro
 	// Seiten-Lebensdauer gesetzt. Eine zweite Runde "Noch ein Text?" -> erzeugen ->
 	// "weiter zur Webseite" darf sie nicht doppelt in den Chat schreiben. Der gefuehrte Dialog
 	// ist ohnehin einmalig (wipConnectStart prueft wipConnectStarted selbst).
+	// AUCH DIESER WEG IST SEIT 2026-12-01 NICHT MEHR IM ABLAUF (Block 2b): die Uebergabe stellt
+	// ihre eine Frage in der Sektion. Kein Aufrufer mehr (grep 01.12.2026).
 	function wipShowConnectIntro() {
 		if ( wipConnectIntroShown ) {
 			if ( typeof wipConnectStart === 'function' ) { wipConnectStart(); }
 			return;
 		}
 		wipConnectIntroShown = true;
+		// EREIGNIS STATT CHAT (Tobias 2026-11-28): die Uebergabe ist geoeffnet. Der Fluss
+		// erfaehrt es ohne Modellaufruf und steht danach auf `verbinden`.
+		if ( window.WIFlow && window.WIFlow.signal ) {
+			window.WIFlow.signal( 'handoff_shown', facts );
+		}
 		var introTitle = i18n.congrats_title_v2 || '';
 		var introBody = i18n.congrats_body_v2 || '';
 		var introText = introTitle;
@@ -7751,35 +10147,27 @@
 		// dort startet der gefuehrte Dialog nach dem Interview. Beim Wiederherstellen steht
 		// wipBonusDone schon fest (aus der Sitzung), der Knopf kommt also genau wie vor F5.
 		var goldNext = document.getElementById( 'wip_gold_next' );
-		if ( goldNext ) { goldNext.style.display = ( wipGoldNextIsPath() && wipBonusDone ) ? '' : 'none'; }
+		// BLOCK 2b (Tobias 2026-12-01): der Knopf im Gold-Block fuehrt nicht mehr weiter. Nach
+		// dem Interview uebernimmt die Uebergabe-Sektion (eine Frage, drei Antworten). Der Knopf
+		// bleibt verborgen, damit nicht zwei Wege gleichzeitig offen stehen.
+		if ( goldNext ) { goldNext.style.display = 'none'; }
 	}
 
 	// Restore-Helfer (THEMA-eine-frage-zur-zeit): bringt den nach "Noch ein Text?" gewaehlten
 	// Weg zurueck — E-Mail-Zeile, oder Bonus + Uebertragen (Web), oder die offene Frage selbst.
 	// Wird sowohl nach erreichtem Gold als auch nach langen Sorten ohne Freigabe-Runde benutzt.
 	function wipRestoreMoreTextsPath( path ) {
-		if ( path === 'email' ) {
-			var emailRow = document.getElementById( 'wip_email_row' );
-			if ( emailRow ) { emailRow.style.display = 'flex'; }
-		} else if ( path === 'web' ) {
-			if ( goldWrap ) { goldWrap.style.display = 'block'; }
-			// wipRevealTransfer/wipBonusReveal werden weiter unten in der Datei definiert —
-			// beim Wiederherstellen (ganz am Ende) existieren sie laengst; setTimeout nur der
-			// Form halber fuer dieselbe Sicherung wie an anderen Restore-Stellen.
-			setTimeout( function () {
-				if ( typeof wipRevealTransfer === 'function' ) { wipRevealTransfer(); }
-				// wipBonusReveal() entscheidet selbst: Interview fortsetzen (Frage steht im
-				// wiederhergestellten Verlauf), Weiter-Knopf zeigen (fertig) oder Interview
-				// neu starten (noch nie begonnen). Fuer invites startet der gefuehrte Dialog
-				// erst nach dem Interview (wipRevealBonusContinue) — kein sofortiger
-				// wipShowConnectIntro()-Aufruf mehr, der kaeme mitten ins Interview.
-				if ( typeof wipBonusReveal === 'function' ) { wipBonusReveal(); }
-			}, 0 );
-		} else if ( typeof wipAskMoreTextsQuestion === 'function' ) {
-			// Kein Weg gewaehlt (weder E-Mail noch Webseite) — die "Noch ein Text?"-Frage steht
-			// noch aus und kommt beim Wiederherstellen zurueck, sonst haengt der Host fest.
-			wipAskMoreTextsQuestion();
-		}
+		// Nach einem Neuladen gilt derselbe Weg wie live (Tobias 2026-11-28): die Texte
+		// stehen, also kommt "Der Grund zu kommen" — nicht die alte Drei-Wege-Wahl und
+		// nicht das E-Mail-Feld (das gehoert jetzt zum Schritt "Uebertragen").
+		if ( path === 'web' && goldWrap ) { goldWrap.style.display = 'block'; }
+		setTimeout( function () {
+			if ( typeof wipRevealTransfer === 'function' ) { wipRevealTransfer(); }
+			// wipBonusReveal() entscheidet selbst: Interview fortsetzen (Frage steht im
+			// wiederhergestellten Verlauf), Weiter-Knopf zeigen (fertig) oder Interview
+			// neu starten (noch nie begonnen).
+			if ( typeof wipBonusReveal === 'function' ) { wipBonusReveal(); }
+		}, 0 );
 	}
 
 	// Die Sorten-Chips (Titel+erste Einladung, Liste, WhatsApp, …) — derselbe Chip-Stil wie die
@@ -7878,9 +10266,9 @@
 				wipShowAcceptQuestion( false );
 			} else {
 				// THEMA-eine-frage-zur-zeit (2026-09-09): langes Spektrum ohne Freigabe-Runde —
-				// auch beim erneuten Zeigen eines schon erzeugten Textes kommt der naechste
-				// Schritt ("Noch ein Text?") wieder, damit kein Weg offen endet.
-				wipAskMoreTextsQuestion();
+				// auch beim erneuten Zeigen eines schon erzeugten Textes geht es weiter
+				// (Tobias 2026-11-28: "Der Grund zu kommen" fragt, statt "Noch ein Text?").
+				wipAfterTexts();
 			}
 			wipSaveSession();
 			return;
@@ -7901,11 +10289,26 @@
 			: ( i18n.writing_texts || 'I am writing your texts now…' );
 		// wipGenerating MUSS vor setGeneratingStatus() stehen — daran haengt die Flamme.
 		wipGenerating = true;
+		// DER ACTION-MODUS SCHREIBT ANDERS (Tobias 05.12.2026): am Schritt `texte` bleibt der
+		// Text im Chat zur Ansicht (breit, nicht im Verlauf gespeichert), und der Schritt
+		// schliesst erst mit "Passt so"; danach wandern die Texte in die Seitenleiste.
+		var wipFlowFuerAktion = ( window.WIFlow && window.WIFlow.state && window.WIFlow.state.flow ) ? window.WIFlow.state.flow : wipFlow;
+		wipActionTextRun = ( 'texte' === wipFlowAktion( wipFlowFuerAktion ) );
+		// Der Schritt `texte` schreibt die Texte ZUSAMMEN (Tobias 05.12.2026): auch wenn ein
+		// anderer Weg die Erzeugung anstoesst, gilt hier die eine Sorte, nicht "Titel + erste
+		// Einladung". Sonst stuende im Panel ein Text, den der Schritt nicht meint.
+		if ( wipActionTextRun ) {
+			if ( typeInput ) { typeInput.value = 'invites'; }
+			if ( inviteTypeInput ) { inviteTypeInput.value = 'invites'; }
+		}
 		// NUR EIN HINWEIS (Tobias 2026-09-11): die Statuszeile OBEN im Composer zeigt den
 		// Schreibzustand. Die fruehere zusaetzliche Wartezeile im Chat entfaellt hier — sonst
 		// stuende derselbe Satz zweimal auf dem Schirm ("nur einmal je Hinweis").
 		setGeneratingStatus( label );
-		if ( chatSend ) { chatSend.disabled = true; }
+		// SCHLANGE VON EINER (Tobias 2026-12-01): der Sender bleibt frei, damit die naechste
+		// Nachricht warten kann. wipSyncSendButton sperrt ihn nur, wenn nichts zu senden ist
+		// oder die eine Wartestelle schon belegt ist.
+		wipSyncSendButton();
 		var payload = wipBuildGeneratePayload();
 		if ( WIP_STREAM_TYPES.indexOf( typeInput.value ) !== -1 ) {
 			wipGenerateStream( payload, function ( content ) {
@@ -7918,26 +10321,53 @@
 		}
 	}
 
-	// Den fertigen Text als Assistant-Bubble zeigen, mit Kopieren-Knopf direkt in der Bubble.
+	// Den fertigen Text als Assistant-Bubble zeigen.
+	// OHNE „Copy text" (Tobias 2026-11-29: „Copy text braucht er nicht mehr"). Der Text
+	// bleibt markierbar, und der Weg ihn mitzunehmen ist die Mail in der Text-Sektion.
 	function wipShowGeneratedText( content ) {
+		// DIE TERMIN-ZEILE BEIM ZEIGEN (Plan Schritt 6): gerechnet aus den Fakten, nicht vom
+		// Modell erfunden. `lastContent` bleibt die Roh-Fassung; die Zeile entsteht beim Lesen.
+		var roh = String( content || '' );
+		var zeile = wipTerminZeileAusFacts( facts, wipFactLocale() );
+		content = wipMitTerminzeile( roh, zeile );
 		var row = addBubble( 'assistant', content );
 		// CHRONOLOGIE: als Text-Marke kennzeichnen (der Restore setzt die Bubble damit an ihre
 		// Stelle zwischen den Zuegen, nicht ans Ende).
 		row.setAttribute( 'data-wip-generated', '1' );
+		// ROH UND TERMIN AM KNOTEN: nur so kann der Nachlauf unten die schon gezeigte
+		// Einladung neu zeichnen, wenn der Termin erst danach kommt.
+		row.setAttribute( 'data-wip-roh', roh );
+		row.setAttribute( 'data-wip-termin', zeile || '' );
 		wipRecordTextEvent();
-		var copyBtn = document.createElement( 'button' );
-		copyBtn.type = 'button';
-		copyBtn.className = 'wip-bubble-copy';
-		copyBtn.textContent = i18n.copy_btn || 'Copy text';
-		copyBtn.addEventListener( 'click', function () {
-			wipCopyText( lastContent, copyBtn );
-		} );
-		row.appendChild( copyBtn );
+	}
+
+	// DIE TERMIN-ZEILE ZIEHT NACH (Tobias 2026-12-03, auf Staging gemessen): die Texte werden
+	// geschrieben, BEVOR der Host den Termin nennt (Register: texte vor termin). Ohne diesen
+	// Nachlauf blieb die schon gezeigte Einladung ohne Termin-Zeile stehen, obwohl die Fakten
+	// sie laengst tragen. Zeichnet nur, wenn die Zeile sich geaendert hat.
+	function wipGeneratedTextRefresh() {
+		var zeile = wipTerminZeileAusFacts( facts, wipFactLocale() );
+		if ( ! zeile ) { return false; }
+		var rows = document.querySelectorAll( '#wip_chat_log [data-wip-generated="1"]' );
+		var geaendert = false;
+		for ( var i = 0; i < rows.length; i++ ) {
+			if ( rows[ i ].getAttribute( 'data-wip-termin' ) === zeile ) { continue; }
+			var roh = rows[ i ].getAttribute( 'data-wip-roh' );
+			var bubble = rows[ i ].querySelector( '.wip-bubble' );
+			if ( ! roh || ! bubble ) { continue; }
+			bubble.textContent = '';
+			appendFormattedText( bubble, wipMitTerminzeile( roh, zeile ) );
+			rows[ i ].setAttribute( 'data-wip-termin', zeile );
+			geaendert = true;
+		}
+		return geaendert;
 	}
 
 	// Kopieren-Logik (vorher am #wip_copy_btn), jetzt an einer beliebigen Bubble.
 	function wipCopyText( text, feedbackEl ) {
 		if ( ! text ) { return; }
+		// DIE TERMIN-ZEILE BEIM KOPIEREN (Plan Schritt 6): dieselbe Regel wie beim Zeigen.
+		text = wipMitTerminzeile( text, wipTerminZeileAusFacts( facts, wipFactLocale() ) );
 		var said = function ( msg ) {
 			feedbackEl.textContent = msg;
 			setTimeout( function () { feedbackEl.textContent = i18n.copy_btn || 'Copy text'; }, 2500 );
@@ -7956,10 +10386,42 @@
 	// Knopf neben der Meldung, der genau den zurueckgelegten Text noch einmal schickt. Bewusst
 	// mit der schon vorhandenen Beschriftung 'submit_label' ("Send") statt eines neuen Wortes:
 	// ein neuer Text stuende bis zum naechsten Uebersetzungslauf in 25 Sprachen englisch da.
-	function wipOfferManualResend() {
+	// EIN FEHLGESCHLAGENER ZUG IST NICHT WEG (Tobias 2026-12-03, Phase 5).
+	//
+	// Bisher gab es den "nochmal senden"-Knopf nur, wenn das Modell unlesbar geantwortet
+	// hatte. Bei einem Relay-Fehler (Zeitueberschreitung, 502, leerer Rumpf) stand die
+	// Fehlerzeile da und der Host musste seinen Satz neu tippen — oder den Chip erneut
+	// suchen. Jetzt merkt sich die Seite den Zug (Text, Schritt, Chip, offenes Feld) und
+	// schickt ihn auf einen Klick unveraendert noch einmal. Der Chip-Klick bleibt dabei
+	// ein Chip-Klick: ohne `flow_step`/`flow_choice` faellt der Fluss auf den Vorschritt
+	// zurueck und die Wahl waere verloren.
+	var wipFailedTurn = null;
+	function wipRememberFailedTurn( text, step, choice, field ) {
+		if ( ! text ) { return; }
+		wipFailedTurn = {
+			text: String( text ),
+			step: String( step || '' ),
+			choice: String( choice || '' ),
+			field: String( field || '' )
+		};
+	}
+	function wipResendFailedTurn() {
+		var t = wipFailedTurn;
+		wipFailedTurn = null;
+		setError( '' );
+		if ( ! t ) { sendChat(); return; }
+		wipFlowStep = t.step;
+		wipFlowChoice = t.choice;
+		wipPendingField = t.field;
+		chatInput.value = t.text;
+		try { chatInput.style.height = 'auto'; chatInput.style.height = chatInput.scrollHeight + 'px'; } catch ( e ) {}
+		sendChat();
+	}
+
+	function wipOfferManualResend( grund ) {
 		var errEl = document.getElementById( 'wip_error' );
 		if ( ! errEl ) { return; }
-		errEl.textContent = i18n.retry_kept_text || i18n.generic_error;
+		errEl.textContent = grund || i18n.retry_kept_text || i18n.generic_error;
 		var btn = document.getElementById( 'wip_resend_btn' );
 		if ( ! btn ) {
 			btn = document.createElement( 'button' );
@@ -7968,13 +10430,15 @@
 			btn.className = 'wip-resend-btn';
 			btn.addEventListener( 'click', function () {
 				btn.remove();
-				setError( '' );
-				sendChat();
+				wipResendFailedTurn();
 			} );
 			errEl.appendChild( document.createTextNode( ' ' ) );
 			errEl.appendChild( btn );
 		}
-		btn.textContent = i18n.submit_label || 'Send';
+		// DIE BESCHRIFTUNG SAGT, WAS DER KLICK TUT (Tobias 2026-12-03, "erneut senden"):
+		// "Senden" neben einer Fehlerzeile liest sich wie der normale Sender. `retry_button`
+		// ("Erneut versuchen") steht schon in allen 26 Sprachen und meint genau das.
+		btn.textContent = i18n.retry_button || 'Erneut senden';
 	}
 
 	// Eine neue Fassung wurde ausgeliefert, waehrend diese Seite offen ist. Der zweite Satz der
@@ -8061,7 +10525,7 @@
 		if ( el ) { el.textContent = text || ''; }
 	}
 
-	chatSend.addEventListener( 'click', sendChat );
+	chatSend.addEventListener( 'click', wipSendOrQueue );
 	chatInput.addEventListener( 'keydown', function ( e ) {
 		if ( e.key === 'Enter' && ! e.shiftKey ) {
 			e.preventDefault();
@@ -8471,6 +10935,13 @@
 			setError( i18n.generic_error );
 			return;
 		}
+		// DER ACTION-MODUS SCHREIBT ANDERS (Tobias 05.12.2026): am Schritt `texte` bleiben die
+		// Texte im Chat zur Ansicht, nicht als Chatverlauf; der Schritt schliesst erst mit
+		// "Passt so". Danach wandern sie in die Seitenleiste.
+		if ( wipActionTextRun && 'texte' === wipFlowAktion( wipFlow ) ) {
+			wipActionTextsDone( content );
+			return;
+		}
 		lastContent = content;
 		wipRememberGenerated( typeInput.value, lastContent );
 		// Kein „Fertig!"-Satz mehr (Tobias 2026-09-12): der fertige Text steht als Bubble da,
@@ -8501,10 +10972,10 @@
 			wipShowAcceptQuestion( false );
 		} else {
 			// THEMA-eine-frage-zur-zeit (2026-09-09): die langen Sorten (Liste, alle auf
-			// einmal, …) haben keine Freigabe-Runde — ihr naechster Schritt ist direkt die
-			// kurze Wahl "Noch ein Text?" (weitere Sorte / per E-Mail / weiter zur Webseite).
-			// Vorher stand hier still die E-Mail-Zeile, jetzt fuehrt der Weg ueber die Wahl.
-			wipAskMoreTextsQuestion();
+			// einmal, …) haben keine Freigabe-Runde — ihr naechster Schritt war frueher die
+			// kurze Wahl "Noch ein Text?". Seit 2026-11-28 geht es direkt weiter: "Der Grund
+			// zu kommen" fragt seine drei Fragen im Chat.
+			wipAfterTexts();
 		}
 		wipSaveSession();
 	}
@@ -8821,12 +11292,22 @@
 		box.appendChild( ends );
 
 		wipChatInsert( box );
+		// NUR EINE REIHE AUF EINMAL (Befund 05.12.2026, 13 von 30 Laeufen): die Freigabe
+		// "Passt das?" stand gleichzeitig mit der Chip-Reihe des Schritts `texte` im Host
+		// ("Kein Angebot / Text zeigen / Text aendern"). Beide fragen dasselbe, und der Host
+		// sieht zwei Reihen untereinander. Solange die Freigabe offen ist, gehoert die Reihe
+		// ihr; danach zeichnet wipHideAccept() den Schritt neu.
+		var hostReihe = document.getElementById( 'wip_flow_continue' );
+		if ( hostReihe ) { hostReihe.innerHTML = ''; }
 		chatLog.scrollTop = chatLog.scrollHeight;
 	}
 
 	function wipHideAccept() {
 		var old = chatLog.querySelectorAll( '.wip-accept' );
 		Array.prototype.forEach.call( old, function ( el ) { el.remove(); } );
+		// DIE REIHE DES SCHRITTS KOMMT ZURUECK (Befund 05.12.2026): wipRenderAcceptChoices
+		// hat sie fuer die Dauer der Freigabe geleert.
+		if ( typeof wipRenderFlowHost === 'function' ) { wipRenderFlowHost(); }
 	}
 
 	// [Passt]: die Bewertung ins Lernbuch tragen, die Chips wegraeumen und Gold feiern —
@@ -8835,12 +11316,23 @@
 	function wipAcceptInvitation() {
 		wipSendRating( wipRatingValue );
 		wipHideAccept();
-		wipFireGold();
+		// DIE FREIGABE WIRD HIER FESTGEHALTEN (Gegenpruefung Opus 29.11.2026): bisher schrieb
+		// wipFireGold() den freigegebenen Text aus `lastContent`. Gold wandert jetzt hinter die
+		// Mail, also koennte dort ein zwischenzeitlich nachgebesserter Text als „freigegeben"
+		// gespeichert werden. Der Text, der hier freigegeben wird, ist der freigegebene.
+		if ( lastContent ) {
+			facts.accepted_invitation = String( lastContent );
+			if ( typeof updateFacts === 'function' ) { updateFacts( { accepted_invitation: facts.accepted_invitation } ); }
+			if ( typeof wipRenderInviteAccordion === 'function' ) { wipRenderInviteAccordion(); }
+		}
 		// THEMA-eine-frage-zur-zeit (2026-09-09): nach dem Feiern kommt NICHT mehr das
 		// gebuendelte Paket (Bonus + Uebertragen + E-Mail), sondern die kurze Wahl
 		// "Noch ein Text?" — E-Mail-Feld, Bonus und Uebertragen-Knopf erscheinen erst
 		// auf dem jeweiligen Weg (wipOnMoreTextsEmail / wipOnMoreTextsWeb).
-		wipAskMoreTextsQuestion();
+		// Tobias 2026-11-29 (Variante A): die Wahl faellt weg. Diese Freigabe oeffnet die
+		// TEXT-Sektion mit der Mail; Gold und die drei Feinschliff-Fragen kommen erst, wenn
+		// diese Sektion geschlossen ist (wipTextSectionClose).
+		wipAfterTexts();
 	}
 
 	// [Nochmal aendern]: Refine als Chat-Eingabe. Der naechste abgeschickte Text ist der
@@ -8957,6 +11449,19 @@
 		} );
 	}
 
+	// DER STIFT AN DEN EINLADUNGSTEXTEN (Tobias 05.12.2026, Schritt-Modell S5). "Invitation
+	// texts" war der einzige Punkt der Faktenleiste ohne Stift. Er oeffnet DENSELBEN Weg wie
+	// der Chip "Text aendern" im Chat: die Sorten-Auswahl (wipRenderTypeChips), ein Klick
+	// erzeugt neu. Kein zweiter Aenderungsweg, keine zweite Quelle.
+	var inviteEdit = document.getElementById( 'wip_invite_edit' );
+	if ( inviteEdit ) {
+		inviteEdit.addEventListener( 'click', function ( e ) {
+			e.preventDefault();
+			e.stopPropagation();
+			if ( typeof wipRenderTypeChips === 'function' ) { wipRenderTypeChips(); }
+		} );
+	}
+
 	/**
 	 * Die Note ins Lernbuch. Eigener, billiger Endpunkt (wi_prompter_ajax_rate) — er ruft keine
 	 * KI und zaehlt deshalb nicht gegen die Gespraechsbremse. Schlaegt der Aufruf fehl, merkt
@@ -8992,7 +11497,10 @@
 		wipGenerating = true;
 		// NUR EIN HINWEIS (Tobias 2026-09-11): Statuszeile oben im Composer statt Wartezeile im Chat.
 		setGeneratingStatus( i18n.writing_texts || 'I am writing your texts now…' );
-		if ( chatSend ) { chatSend.disabled = true; }
+		// SCHLANGE VON EINER (Tobias 2026-12-01): der Sender bleibt frei, damit die naechste
+		// Nachricht warten kann. wipSyncSendButton sperrt ihn nur, wenn nichts zu senden ist
+		// oder die eine Wartestelle schon belegt ist.
+		wipSyncSendButton();
 
 		var payload = new URLSearchParams();
 		payload.append( 'action', 'wi_prompter_generate' );
@@ -9439,7 +11947,9 @@
 		wipChecklistPlan().forEach( function ( key ) { wipChecklistPass( key ); } );
 		// Kurz und konkret: was drueben liegt, und dass man wiederkommen darf.
 		var okText = i18n.hocheck_ok_v2 || i18n.hocheck_ok || 'Perfect. Carry on right there, your texts are waiting.';
-		if ( i18n.hocheck_ok_back ) { okText += '\n\n' + i18n.hocheck_ok_back; }
+		// DER ZWEITE SATZ FAELLT WEG (Tobias 05.12.2026): "If something is missing over there or
+		// looks unclear, just come back here." sagte nicht, was der Host tun soll, und liess ihn
+		// raetseln. Der Erfolg ist ein Ende; der Weg zurueck ist der Tab selbst.
 		// TERMINAL ABSCHLIESSEN (Befund 2026-09-12): Der Erfolgsfall ist ein ENDE, kein
 		// offener Schritt. Vorher blieb step='hocheck_step_arrived' und finished=false
 		// stehen — nach F5 nahm der Restore den Ask-Zweig, stellte die Frage erneut und
@@ -9867,7 +12377,6 @@
 	function wipBonusLooksDone( data ) {
 		if ( ! wipBonusAllFactsSet() ) { return false; }
 		if ( ! data || ! data.data ) { return false; }
-		if ( data.data.ask_field ) { return false; }
 		if ( data.data.ask && data.data.ask.groups && data.data.ask.groups.length ) { return false; }
 		if ( data.data.options && data.data.options.length ) { return false; }
 		if ( /\?\s*$/.test( String( data.data.say || '' ).trim() ) ) { return false; }
@@ -9876,7 +12385,7 @@
 
 	/** Der stille Start-Zug: nur dieser Text reist als "Host sagt gerade" zum Modell. */
 	function wipBonusTriggerText() {
-		return i18n.bonus_trigger || 'I am ready — please ask me the first of the three bonus questions.';
+		return i18n.bonus_trigger_v2 || i18n.bonus_trigger || 'I am ready — please ask me the first of the three questions.';
 	}
 
 	/**
@@ -9901,13 +12410,43 @@
 			}
 			return;
 		}
+		// SPRACHE VOR DEM SATZ: erst das Paket der Gespraechssprache holen, dann schreiben.
+		// DIE OBERFLAECHE, NICHT DAS WEBINAR (Tobias 2026-12-01, gemessen): hier stand
+		// `facts.language`. Das ist die Sprache der fertigen Texte — wer deutsch spricht und
+		// ein englisches Webinar will, bekam an dieser Stelle die ganze Seite auf Englisch,
+		// samt Auswahlfeld. Der Satz, den dieser Schritt zeigt, gehoert zur Oberflaeche.
+		if ( ! wipBonusLangDone ) {
+			wipBonusLangDone = true;
+			var wipBonusZiel = uiLocale;
+			if ( wipBonusZiel && typeof fetchUiStrings === 'function' && wipUiApplied !== wipBonusZiel ) {
+				var wipBonusWeiter = function () { wipBonusBegin( tries ); };
+				// Netz haengt oder Paket fehlt: nach 2,5 s geht es trotzdem weiter.
+				window.setTimeout( wipBonusWeiter, 2500 );
+				fetchUiStrings( wipBonusZiel, function () { window.setTimeout( wipBonusWeiter, 0 ); } );
+				return;
+			}
+		}
 		wipBonusStarted = true;
 		wipBonusActive = true;
 		wipBonusStartRetries = 0;
 		// bonus_intro_v2 (Tobias 2026-09-11): kein "Feld leer lassen" mehr — die drei Fragen
 		// laufen im Chat, der neue Satz laedt zum freien Erzaehlen ein. Alter Key bleibt im
 		// String-Set (wi_prompter_strings) stehen, wird hier aber nicht mehr gezeigt.
-		addBubble( 'assistant', i18n.bonus_intro_v2 || '' );
+		// EINMAL, AUCH WENN ZWEI WEGE STARTEN (Tobias 2026-11-28, lokal gemessen): der
+		// Fluss-Waechter und wipAfterTexts koennen im selben Moment starten. Steht der Satz
+		// schon im Verlauf, kommt er kein zweites Mal.
+		var wipBonusIntro = i18n.bonus_intro_v3 || i18n.bonus_intro_v2 || '';
+		var wipBonusIntroShown = false;
+		if ( wipBonusIntro && chatLog ) {
+			Array.prototype.forEach.call( chatLog.querySelectorAll( '.wip-msg--assistant .wip-bubble' ), function ( b ) {
+				if ( ! wipBonusIntroShown && b.textContent && b.textContent.trim() === String( wipBonusIntro ).trim() ) {
+					wipBonusIntroShown = true;
+				}
+			} );
+		}
+		if ( wipBonusIntro && ! wipBonusIntroShown ) {
+			addBubble( 'assistant', wipBonusIntro );
+		}
 		wipSaveSession();
 		wipBonusStartTurn();
 	}
@@ -9982,7 +12521,12 @@
 		if ( wipBonusDone ) { return; }
 		wipBonusDone = true;
 		wipBonusActive = false;
-		wipRevealBonusContinue();
+		// BLOCK 2b (Tobias 2026-12-01): das Interview schliesst seine Sektion. Gold klappt auf
+		// eine Zeile, darunter steht die Abschlusszeile, und die Uebergabe stellt ihre eine
+		// Frage. Der alte Weiter-Knopf im Gold-Block entfaellt damit: er war der Weg an der
+		// Sektion vorbei.
+		wipBonusSectionClose();
+		wipSaveSession();
 	}
 
 	/**
@@ -9991,13 +12535,12 @@
 	 * (invites) hat keinen Knopf — dort startet der gefuehrte Dialog.
 	 */
 	function wipRevealBonusContinue() {
-		if ( wipGoldNextIsPath() ) {
-			var btn = document.getElementById( 'wip_gold_next' );
-			if ( btn ) { btn.style.display = ''; }
-		} else if ( typeInput && 'invites' === typeInput.value
-			&& ! wipConnectStarted && typeof wipShowConnectIntro === 'function' ) {
-			wipShowConnectIntro();
-		}
+		// BLOCK 2b (Tobias 2026-12-01): nach dem Interview fuehrt die Uebergabe-Sektion, nicht
+		// mehr ein Knopf im Gold-Block. Der Knopf bleibt im Markup (der gefuehrte Dialog der
+		// frueheren Fassung haengt daran), wird aber nicht mehr eingeblendet. Die Sektion oeffnet
+		// wipBonusSectionClose() — hier NICHT, sonst stuende die Frage vor der Abschlusszeile.
+		var btn = document.getElementById( 'wip_gold_next' );
+		if ( btn ) { btn.style.display = 'none'; }
 		wipSaveSession();
 	}
 
@@ -10013,11 +12556,10 @@
 	var goldNextBtn = document.getElementById( 'wip_gold_next' );
 	if ( goldNextBtn ) {
 		goldNextBtn.addEventListener( 'click', function () {
-			// THEMA B (Tobias 2026-09-09): statt des statischen Uebergabe-Blocks (#wip_handoff)
-			// startet jetzt der gefuehrte Chat-Dialog — "Hast du schon eine WordPress-Seite?".
-			// wipHandoffOpened bleibt gesetzt: der Abbruch-Hinweis schweigt ab hier.
-			wipHandoffOpened = true;
-			wipConnectStart();
+			// BLOCK 2b (Tobias 2026-12-01): der Knopf ist nicht mehr sichtbar; falls ihn ein
+			// alter Stand doch zeigt, fuehrt er in die Uebergabe-Sektion und nicht mehr in den
+			// gefuehrten Dialog mit drei Achsen.
+			wipHandoffSectionOpen();
 		} );
 	}
 
@@ -10688,16 +13230,19 @@
 	 * geht an onPick statt an die KI. Die Antworten dieses Dialogs stehen fest und brauchen
 	 * keinen Modell-Aufruf (derselbe Grund wie bei wipHandleLocalOnlyOption).
 	 */
-	function wipConnectRenderChips( options, onPick ) {
+	function wipConnectRenderChips( options, onPick, extraClass, tones ) {
 		if ( ! options || ! options.length ) { return; }
 		var row = document.createElement( 'div' );
-		row.className = 'wip-optrow wip-optrow--connect';
-		options.forEach( function ( label ) {
+		row.className = 'wip-optrow wip-optrow--connect' + ( extraClass ? ' ' + extraClass : '' );
+		options.forEach( function ( label, idx ) {
 			label = ( label == null ) ? '' : String( label ).trim();
 			if ( ! label ) { return; }
 			var b = document.createElement( 'button' );
 			b.type = 'button';
 			b.className = 'wip-opt-btn';
+			// Der Ton je Antwort (Tobias 2026-12-01): "leise" schiebt auf, "wichtig" fuehrt
+			// weiter. Ohne Angabe bleibt es beim bisherigen Aussehen.
+			if ( tones && tones[ idx ] ) { b.className += ' wip-opt-btn--' + tones[ idx ]; }
 			b.textContent = label;
 			b.addEventListener( 'click', function () {
 				clearInlineChoices();
@@ -10910,7 +13455,16 @@
 		chatLog.scrollTop = chatLog.scrollHeight;
 	}
 
-	/** Schritt 1: die Einstiegsfrage. */
+	/**
+	 * NICHT MEHR IM ABLAUF (Tobias 2026-12-01, Block 2b): seit die Uebergabe ihre EINE Frage
+	 * selbst stellt (wipHandoffSectionOpen / wipHandoffBranch), hat diese Kette keinen Aufrufer
+	 * mehr — am 01.12.2026 mit grep geprueft. Sie bleibt als alter Weg stehen, weil die
+	 * Adress- und Karten-Schritte daraus weiterbenutzt werden (wipConnectAskUrl,
+	 * wipConnectShowNowp, wipConnectShowInstall, wipConnectShowConnect). Wer die Uebergabe
+	 * aendert, aendert die Sektion, NICHT diese drei Achsen.
+	 *
+	 * Schritt 1: die Einstiegsfrage.
+	 */
 	function wipConnectStart() {
 		if ( wipConnectStarted ) { return; }
 		wipConnectStarted = true;
@@ -10996,9 +13550,10 @@
 			href: 'https://wordpress.com/pricing/'
 		} );
 		// Tobias 2026-09-12: auch dieser Weg (gerade eine Seite besorgt) fuehrt zuerst durch die
-		// getrennte WebinarIgnition-Frage — nicht direkt in die Adressfrage.
+		// getrennte WebinarIgnition-Frage — nicht direkt in die Adressfrage. Tobias 2026-12-01
+		// (Block 2b): die Zwischenfrage faellt weg, die Pruefung der Adresse entscheidet selbst.
 		wipConnectRenderChips( [ i18n.connect_got_wp || 'Fertig — ich habe jetzt WordPress' ], function () {
-			wipConnectAskWi();
+			wipConnectAskUrl();
 		} );
 	}
 
@@ -11244,6 +13799,20 @@
 				addBubble( 'assistant', i18n.stage_install_after || i18n.stage_install_note || '' );
 			}
 		} );
+		// DER PLUGIN-LINK VON WP.ORG (Tobias 2026-12-03, Phase 8): die Karte oeffnet den
+		// Installationsdialog der EIGENEN Seite. Wer im Verzeichnis nachlesen will, bekommt
+		// hier den direkten, sichtbaren Link. Kein neuer Satz: die Adresse selbst, in jeder
+		// Sprache gleich.
+		var wporgRow = document.createElement( 'p' );
+		wporgRow.className = 'wip-connect-wporg';
+		var wporgLink = document.createElement( 'a' );
+		wporgLink.id = 'wip_wporg_link';
+		wporgLink.href = 'https://wordpress.org/plugins/webinar-ignition/';
+		wporgLink.target = '_blank';
+		wporgLink.rel = 'noopener noreferrer';
+		wporgLink.textContent = 'wordpress.org/plugins/webinar-ignition';
+		wporgRow.appendChild( wporgLink );
+		wipChatInsert( wporgRow );
 		// Fertig installiert -> dieselbe Adresse erneut pruefen (kein neues Tippen).
 		// `true` = frisch messen: sonst saehe der Host den gemerkten Befund „ohne WebinarIgnition",
 		// obwohl er das Plugin gerade aktiviert hat (Tobias 2026-09-11).
@@ -11266,6 +13835,14 @@
 		// Der erreichte Verbinden-Schritt reist in der Sitzung mit (Tobias 2026-09-13): so ist
 		// der Knopf nach einem Neuladen wieder da, ohne dass die Antworten in die Fakten gehen.
 		wipConnectReady = true;
+		// JETZT IST DIE UEBERGABE GEMACHT (Tobias 2026-12-01, Block 2b): die Adresse ist geprueft,
+		// der Uebergabe-Link steht bereit. Erst hier meldet die Seite `handoff_shown` und schliesst
+		// die Sektion zur Zeile — nicht schon bei der Antwort auf die Frage, sonst stuende
+		// „Uebertragen · fertig" ueber den Fragen nach der Adresse.
+		if ( window.WIFlow && window.WIFlow.signal ) {
+			window.WIFlow.signal( 'handoff_shown', facts );
+		}
+		wipHandoffSectionDone();
 		addBubble( 'assistant', ( i18n.stage_connect_title || '' ) + '\n\n' + ( i18n.stage_connect_body || '' ) );
 		var card = wipConnectRenderCard( {
 			desc: i18n.stage_connect_note || '',
@@ -11352,7 +13929,11 @@
 			} ).then( function ( r ) { return r.json(); } ).then( function ( data ) {
 				emailSendBtn.disabled = false;
 				if ( statusEl ) { statusEl.textContent = ( data && data.success ) ? i18n.mail_sent_ok : i18n.mail_sent_fail; }
-				if ( data && data.success ) { funnelStage = 'emailed';
+				if ( data && data.success ) {
+					// GESENDET STATT ZWEITER KNOPF (Tobias 2026-11-28): der Knopf hat seine
+					// Aufgabe erledigt und verschwindet; die Fortsetzung darunter bleibt stehen.
+					emailSendBtn.style.display = 'none';
+					funnelStage = 'emailed';
 					// P-84-2: bisher erfuhr die KI nie, dass die Mail raus ist — sie forderte den Host
 					// danach noch zweimal auf, seine Adresse einzutragen (belegt, Sitzung
 					// 6a8f224fcae9cf94). Derselbe Weg wie bei wipHandleLocalOnlyOption(): das Ereignis
@@ -11362,6 +13943,11 @@
 					// Nur die Assistenten-Zeile, KEINE erfundene Nutzer-Aeusserung — dieselbe
 					// Zurueckhaltung wie dort: nie etwas behaupten, das die KI noch nicht weiss.
 					history.push( { role: 'assistant', content: i18n.mail_sent_ok || 'The email is on its way to you.' } );
+					// DIE MAIL SCHLIESST DIE TEXT-SEKTION (Tobias 2026-11-29, Variante A): sie
+					// meldet nicht mehr dem Fluss-Schritt `uebertragen` (der fruehere Name
+					// `handoff_shown` war falsch geworden), sondern schliesst die Sektion —
+					// Zeile statt Block, und danach erst Gold und die drei Fragen.
+					wipTextSectionClose();
 					wipSaveSession();
 				}
 			} ).catch( function () {
@@ -11369,6 +13955,27 @@
 				if ( statusEl ) { statusEl.textContent = i18n.connection_error; }
 			} );
 		} );
+	}
+
+	// OHNE MAIL WEITER (Tobias 2026-11-29, Variante A): die Mail ist freiwillig. Dieser Knopf
+	// schliesst die Text-Sektion genauso wie ein erfolgreicher Versand, nur ohne Versand.
+	var wipEmailSkipBtn = document.getElementById( 'wip_email_skip' );
+	if ( wipEmailSkipBtn ) {
+		wipEmailSkipBtn.addEventListener( 'click', function () {
+			wipTextSectionClose();
+		} );
+	}
+
+	// DIE ADRESSE WIRD SOFORT GEMERKT (Tobias 2026-11-28): tippt der Host seine Adresse und
+	// laedt dann neu, steht sie wieder da — auch ohne Versand. Dasselbe fuer das Haekchen.
+	var wipEmailInput = document.getElementById( 'wip_email' );
+	if ( wipEmailInput ) {
+		wipEmailInput.addEventListener( 'input', function () { wipSaveSession(); } );
+		wipEmailInput.addEventListener( 'change', function () { wipSaveSession(); } );
+	}
+	var wipEmailConsentInput = document.getElementById( 'wip_email_consent' );
+	if ( wipEmailConsentInput ) {
+		wipEmailConsentInput.addEventListener( 'change', function () { wipSaveSession(); } );
 	}
 
 	// =========================================================================================
@@ -11828,7 +14435,15 @@
 	wipInitTestMarker();
 	wireFactsToggle();
 	wireFactsDrawer();
+	// Der Platzhalter wird an die Feldbreite angepasst (Phase 7) und bei jeder
+	// Fensteraenderung neu, weil das Feld auf dem Handy schmaler ist.
+	wipFitPlaceholder();
+	window.addEventListener( 'resize', function () { wipFitPlaceholder(); } );
 	wipRestoreSession();
+	// DER ERSTE SCREEN (Tobias 2026-12-03): mit Gespraech wird wiederaufgenommen, ohne
+	// Gespraech fragt der Fluss selbst — die erste Frage mit ihren Werten. Die alte Fassung
+	// fragte nur bei einer gespeicherten Sitzung und liess den ersten Screen ohne Stand.
+	wipFlowBoot();
 	// Sprung-Pfeil gleich nach der Wiederherstellung einmal ausrichten (der wiederhergestellte
 	// Verlauf steht dann schon, und wipChatPinned ist gueltig).
 	wipSyncJumpEnd();
@@ -11879,4 +14494,73 @@
 	}
 	window.addEventListener( 'resize', wipSyncKeyboardOffset );
 	wipSyncKeyboardOffset();
+
+	// TESTHAKEN (nur mit ?wipdebug=1): prueft den Sektions-Weg ohne Modell — Text zeigen,
+	// Sektion oeffnen, schliessen. Ohne den Parameter existiert der Haken nicht. Gebaut am
+	// 29.11.2026, weil der Weg sonst nur mit sieben Modell-Zuegen pruefbar waere.
+	if ( /[?&]wipdebug=1/.test( window.location.search ) ) {
+		window.wipDebug = {
+			text: function ( t ) {
+				lastContent = String( t || 'Testtext' );
+				wipShowGeneratedText( lastContent );
+				// Wie im Betrieb: ohne Verlauf wirft die Wiederherstellung den Schnappschuss weg.
+				history.push( { role: 'assistant', content: lastContent } );
+			},
+			sectionOpen: function () { wipTextSectionOpen(); },
+			sectionClose: function () { wipTextSectionClose( true ); },
+			// DIE TEXTE STEHEN (Tobias 2026-12-03): derselbe Weg wie nach einem fertigen
+			// Text — Fluss auf `termin`, Sektion bleibt zu. Ohne diesen Haken waere der
+			// Uebergang nur mit einem Modell-Zug pruefbar.
+			afterTexts: function () { wipAfterTexts(); },
+			// FAKTEN FUER EINEN LAUF OHNE MODELL: der Fluss rechnet aus Fakten und Signalen,
+			// also braucht ein Prueflauf dieselben Werte, die das Gespraech sonst liefert.
+			// Bewusst ohne updateFacts(): das loest bezahlte Ableitungen aus und gehoert nicht
+			// in einen Messlauf.
+			fakten: function ( patch ) {
+				if ( ! patch || 'object' !== typeof patch ) { return; }
+				Object.keys( patch ).forEach( function ( k ) { facts[ k ] = patch[ k ]; } );
+			},
+			// BLOCK 2b (2026-12-01): der Abschluss der Inhalte und die Uebergabe-Frage, ohne
+			// sieben Modell-Zuege und ohne einen dritten Termin zu erfinden.
+			bonusFinish: function () { wipBonusDone = true; wipBonusActive = false; wipBonusSectionClose(); },
+			handoffOpen: function () { wipHandoffSection = ''; wipHandoffSectionOpen(); },
+			handoffClose: function () { wipHandoffSectionClose(); },
+			// Phase 8: die Install-Karte der Uebergabe ohne Server-Probe zeigen (der echte Weg
+			// braucht eine WordPress-Seite OHNE WebinarIgnition). Derselbe Zeichner wie im Betrieb.
+			installCard: function () { wipConnectOpenOrigin = 'https://example.com'; wipConnectShowInstall(); },
+			// Wann sind die vier Einstiegs-Chips da? Der Fluss entscheidet (2026-12-01).
+			door: function ( step ) { wipDoorSyncFlow( String( step || '' ) ); },
+			stand: function () {
+				var row = document.getElementById( 'wip_email_row' );
+				var line = document.getElementById( 'wip_sec_line_texte' );
+				var gold = document.getElementById( 'wip_gold' );
+				var bonusLine = document.getElementById( 'wip_sec_line_bonus' );
+				var handoffLine = document.getElementById( 'wip_sec_line_uebertragen' );
+				var ab = document.getElementById( 'wip_abschluss' );
+				var handoffBlock = document.getElementById( 'wip_handoff' );
+				return {
+					textSection: wipTextSection,
+					handoffSection: wipHandoffSection,
+					emailRowSichtbar: !! ( row && 'none' !== row.style.display && row.getBoundingClientRect().height > 0 ),
+					zeile: line ? line.textContent : null,
+					goldSichtbar: !! ( gold && 'none' !== gold.style.display && gold.getBoundingClientRect().height > 0 ),
+					bonusZeile: bonusLine ? bonusLine.textContent : null,
+					abschluss: ab ? ab.textContent : null,
+					handoffZeile: handoffLine ? handoffLine.textContent : null,
+					tafelSichtbar: !! ( handoffBlock && ! handoffBlock.hidden && handoffBlock.getBoundingClientRect().height > 0 ),
+					frage: ( function () {
+						var rows = chatLog.querySelectorAll( '.wip-msg--assistant' );
+						var last = rows.length ? rows[ rows.length - 1 ] : null;
+						return last ? String( last.textContent || '' ).trim() : null;
+					} )(),
+					einstieg: !!( typeof wipDoorRow !== 'undefined' && wipDoorRow && ! wipDoorRow.hidden ),
+					antworten: ( function () {
+						var r = chatLog.querySelector( '.wip-optrow--uebergabe' );
+						if ( ! r ) { return []; }
+						return Array.prototype.map.call( r.querySelectorAll( 'button' ), function ( b ) { return b.textContent; } );
+					} )()
+				};
+			}
+		};
+	}
 })();

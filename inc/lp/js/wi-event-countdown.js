@@ -323,6 +323,59 @@
 		}
 	}
 
+	/**
+	 * Replace a countdown's target and server time, then tick from the new numbers.
+	 *
+	 * The page may have been rendered minutes or days before this runs (page cache), and the
+	 * webinar may have been moved since. Without this, the only way to correct a cached
+	 * countdown would be a fresh PHP render per visitor.
+	 *
+	 * @param {Element} el   Countdown root (or any element carrying the data attributes).
+	 * @param {Object}  opts { target: unix seconds, server: unix seconds, showElapsed: bool }
+	 */
+	function set( el, opts ) {
+		opts = opts || {};
+		var target = parseInt( opts.target, 10 );
+		if ( ! el || ! target || target <= 0 ) {
+			return;
+		}
+		var item = null;
+		var i;
+		for ( i = 0; i < items.length; i++ ) {
+			if ( items[ i ].root === el ) {
+				item = items[ i ];
+				break;
+			}
+		}
+
+		if ( ! item ) {
+			el.setAttribute( 'data-wi-cd-target-unix', String( target ) );
+			if ( opts.server ) {
+				el.setAttribute( 'data-wi-cd-server-unix', String( parseInt( opts.server, 10 ) ) );
+			}
+			el.classList.remove( 'wi-event-countdown--ready' );
+			add( el );
+			return;
+		}
+
+		item.targetMs = target * 1000;
+		if ( opts.server ) {
+			item.skewMs = Date.now() - ( parseInt( opts.server, 10 ) * 1000 );
+		}
+		if ( 'boolean' === typeof opts.showElapsed ) {
+			item.showElapsed = opts.showElapsed;
+		}
+		item.started = false;
+		item.done    = false;
+		item.last    = null;
+		el.classList.remove( 'wi-event-countdown--elapsed', 'wi-event-countdown--started' );
+		if ( item.label ) {
+			item.label.textContent = item.labelText;
+		}
+		render( item, Date.now() - item.skewMs );
+		start();
+	}
+
 	function start() {
 		if ( timer || ! items.length ) {
 			return;
@@ -355,4 +408,7 @@
 
 	// Public hook for markup inserted after page load (grid filtering, AJAX panels).
 	window.wiEventCountdownInit = init;
+
+	// Public hook for a corrected schedule on a cached page (see inc/lp/js/wi-live-channel.js).
+	window.wiEventCountdownSet = set;
 }() );

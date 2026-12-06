@@ -641,10 +641,29 @@ if ( ! function_exists( 'wi_frontend_edit_agent_enqueue' ) ) {
 		if ( function_exists( 'wi_voice_input_enqueue' ) ) {
 			wi_voice_input_enqueue();
 		}
+		// EIN FLUSS FUER ALLE TUEREN (Tobias 2026-11-28): derselbe Adapter, hier fuer die
+		// Mini-Tuer. Er steht vor dem Agenten-Skript, damit die Wiederaufnahme beim Laden laeuft.
+		wp_enqueue_script(
+			'wi-flow-client',
+			WEBINARIGNITION_URL . 'assets/wi-flow-client.js',
+			array(),
+			$wi_fea_asset_ver,
+			true
+		);
+		wp_localize_script(
+			'wi-flow-client',
+			'WIFlowConfig',
+			array(
+				'door'    => 'mini',
+				'mode'    => 'rest',
+				'restUrl' => esc_url_raw( rest_url( 'wi/v1' ) ),
+				'locale'  => function_exists( 'get_user_locale' ) ? get_user_locale() : get_locale(),
+			)
+		);
 		wp_enqueue_script(
 			'wi-frontend-edit-agent',
 			WEBINARIGNITION_URL . 'assets/wi-frontend-edit-agent.js',
-			array( 'wi-voice-input' ),
+			array( 'wi-voice-input', 'wi-flow-client' ),
 			$wi_fea_asset_ver,
 			true
 		);

@@ -2852,6 +2852,18 @@ if ( ! function_exists( 'wi_explainer_video_settings_section' ) ) {
 				<p class="help-block" style="margin-top:0;">
 					<?php esc_html_e( 'Clips for your registration page and your thank you page are made by the video service engy (model MiniMax-H3). Enter the engy key here. Without a key no clip can be created.', 'webinar-ignition' ); ?>
 				</p>
+				<p class="help-block" style="margin:0 0 8px;">
+					<?php
+					// Where the key comes from. Without this line the host reads "engy key" and has to
+					// search the provider's site himself (Tobias 2026-12-03).
+					printf(
+						/* translators: 1: link to the engy dashboard where the API key is created, 2: link to create an engy account */
+						esc_html__( 'You create the key in the engy dashboard under API keys. It starts with sk-engy-. A key alone is not enough, because engy bills every second of video against your account balance. %1$s. No account yet? %2$s.', 'webinar-ignition' ),
+						'<a href="' . esc_url( 'https://engy.ai/dashboard' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Open the dashboard', 'webinar-ignition' ) . '</a>',
+						'<a href="' . esc_url( 'https://engy.ai/signup' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Create an account', 'webinar-ignition' ) . '</a>'
+					);
+					?>
+				</p>
 				<?php if ( '' !== $state_line ) : ?>
 					<p id="wi-engy-key-state" style="margin:0 0 6px;color:#00844a;font-weight:600;">
 						<span class="dashicons dashicons-yes-alt" style="color:#00844a;"></span>
@@ -2864,7 +2876,7 @@ if ( ! function_exists( 'wi_explainer_video_settings_section' ) ) {
 				<?php endif; ?>
 				<input type="password" class="form-control" id="wi_explainer_video_api_key_field"
 					name="wi_explainer_video_api_key" value="" autocomplete="new-password" spellcheck="false"
-					placeholder="<?php echo esc_attr( $has ? __( 'Replace', 'webinar-ignition' ) : __( 'engy key', 'webinar-ignition' ) ); ?>"
+					placeholder="<?php echo esc_attr( $has ? __( 'Replace', 'webinar-ignition' ) : __( 'sk-engy-…', 'webinar-ignition' ) ); ?>"
 					style="max-width:520px;">
 				<span class="help-block">
 					<?php esc_html_e( 'Paste the key and press Save. It is stored once and never shown again, only its last four characters stay visible. Leave this field empty to keep the saved key.', 'webinar-ignition' ); ?>
